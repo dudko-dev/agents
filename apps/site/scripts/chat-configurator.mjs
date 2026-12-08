@@ -16,8 +16,12 @@ const LABEL = {
   svelte: 'Svelte',
 }
 
-/** A marker on a line of its own (the whole line). */
-export const CONFIGURATOR_MARKER = /^<!--\s*chat-configurator:\s*([a-z]+)\s*-->[ \t]*$/gm
+/** The tabs of the controls a marker may open first (`<!-- chat-configurator: element design -->`). */
+export const CONFIGURATOR_TABS = ['parts', 'design', 'agent', 'labels']
+
+/** A marker on a line of its own (the whole line): a framework, then optionally the first tab. */
+export const CONFIGURATOR_MARKER =
+  /^<!--\s*chat-configurator:\s*([a-z]+)(?:\s+([a-z]+))?\s*-->[ \t]*$/gm
 
 /** The size the poster announces: what a click loads (measured on a build, gzip). */
 export const CONFIGURATOR_LOAD = 'about 460 KB gzip'
@@ -35,19 +39,20 @@ const PARTS_SAMPLE = [
  * The poster for `framework`, as one block of raw HTML: no blank line (a Markdown HTML block ends
  * at one) and no indentation. Its art is `aria-hidden`; the button is the one thing to reach.
  */
-export const configuratorPoster = (framework) => {
+export const configuratorPoster = (framework, tab = 'parts') => {
   if (!CONFIGURATOR_FRAMEWORKS.includes(framework))
     throw new Error(`chat-configurator: unknown framework "${framework}"`)
+  if (!CONFIGURATOR_TABS.includes(tab)) throw new Error(`chat-configurator: unknown tab "${tab}"`)
   const rows = PARTS_SAMPLE.map(
     ([name, on]) =>
       `<div class="ccfg__poster-row"><i class="${on ? 'is-on' : ''}"></i><code>${name}</code></div>`,
   ).join('')
   return [
-    `<div class="ccfg not-content" id="chat-configurator" data-chat-configurator data-framework="${framework}">`,
+    `<div class="ccfg not-content" id="chat-configurator" data-chat-configurator data-framework="${framework}"${tab === 'parts' ? '' : ` data-tab="${tab}"`}>`,
     '<div class="ccfg__poster">',
     '<div class="ccfg__poster-art" aria-hidden="true">',
     '<div class="ccfg__poster-controls">',
-    '<div class="ccfg__poster-tabs"><span class="is-on">Parts</span><span>Design</span><span>Agent</span><span>Labels</span></div>',
+    `<div class="ccfg__poster-tabs">${['Parts', 'Design', 'Agent', 'Labels'].map((t) => `<span${t.toLowerCase() === tab ? ' class="is-on"' : ''}>${t}</span>`).join('')}</div>`,
     rows,
     '</div>',
     '<div class="ccfg__poster-chat">',
@@ -81,9 +86,9 @@ export const placeConfigurator = (markdown) => {
     .map((part, i) =>
       i % 2 === 1
         ? part
-        : part.replace(CONFIGURATOR_MARKER, (_m, framework) => {
+        : part.replace(CONFIGURATOR_MARKER, (_m, framework, tab) => {
             placed += 1
-            return configuratorPoster(framework)
+            return configuratorPoster(framework, tab)
           }),
     )
     .join('')

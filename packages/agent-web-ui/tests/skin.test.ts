@@ -405,3 +405,15 @@ test('icons: the icon buttons take --awr-icon, which is the secondary text colou
   const iconbtn = rulesOf(css, '.awr-iconbtn')[0]!
   assert.equal(iconbtn.color, 'var(--awr-icon)')
 })
+
+test('glass: the activity box (plan and steps) is a glass surface too', () => {
+  const skins = noComments(css.slice(css.indexOf('/* ── Skins')))
+  const surface = [...skins.matchAll(/([^{};]+)\{([^{}]*)\}/g)].find(
+    ([, selector, body]) =>
+      selector!.includes("[data-awr-skin='glass']") &&
+      selector!.includes('.awr-activity') &&
+      /background: var\(--awr-glass-surface\)/.test(body!) &&
+      /backdrop-filter: var\(--awr-glass-filter\)/.test(body!),
+  )
+  assert.ok(surface)
+})

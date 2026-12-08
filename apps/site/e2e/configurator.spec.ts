@@ -760,3 +760,108 @@ test('the code tabs, Copy, Replay and Wide view', async ({ page, context }) => {
   await page.keyboard.press('Escape')
   await expect(block(page)).not.toHaveClass(/is-wide/)
 })
+
+// ── the styling page: presets and every token ───────────────────────────────────────────────
+
+const openStyling = async (page: Page) => {
+  await offline(page)
+  await fast(page)
+  await page.goto('/docs/styling/')
+  await expect(page.locator('starlight-toc')).toHaveCount(0)
+  await expect(block(page)).toHaveAttribute('data-tab', 'design')
+  await openButton(page).click()
+  await expect(page.locator('dd-agent-chat .awr-approval')).toBeVisible({ timeout: 30_000 })
+}
+const hostToken = (page: Page, name: string) =>
+  page
+    .locator('dd-agent-chat')
+    .evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name)
+
+test('the styling page opens the Design tab; each preset is a whole look, on the chat and in the code', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await openStyling(page)
+  await expect(page.getByRole('tab', { name: 'Design', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(page.getByRole('tab', { name: '<dd-agent-chat>', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  const chips = page.locator('.ccfg__preset')
+  expect(await chips.count()).toBeGreaterThanOrEqual(6)
+  for (const id of await chips.evaluateAll((els) =>
+    els.map((e) => e.getAttribute('data-preset')!),
+  )) {
+    const chip = page.locator(`.ccfg__preset[data-preset="${id}"]`)
+    await chip.click()
+    await expect(chip).toHaveAttribute('aria-pressed', 'true')
+    const l = await look(page)
+    const glass = l.skin === 'glass'
+    // The code carries the look: its theme, its skin, every token of it.
+    await expect(code(page), id).toContainText(`theme="${l.theme}"`)
+    if (glass) await expect(code(page), id).toContainText('skin="glass"')
+    const text = (await code(page).textContent())!
+    const tokens = [...text.matchAll(/(--awr-[a-z0-9-]+): ([^;\n]+);/g)]
+    expect(tokens.length, id).toBeGreaterThan(10)
+    // And the chat draws it: each token's value is the one on the element.
+    for (const [, name, value] of tokens.slice(0, 12))
+      expect((await hostToken(page, name!)).replace(/\s+/g, ' '), `${id} ${name}`).toBe(
+        value!.trim().replace(/\s+/g, ' '),
+      )
+  }
+  // A change of the look after a preset: the chip lets go.
+  await page.getByRole('radio', { name: 'Compact' }).click()
+  await expect(page.locator('.ccfg__preset[aria-pressed="true"]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Reset the look' }).click()
+  await expect(code(page)).not.toContainText('--awr-')
+})
+
+test('every token of the stylesheet has a control; a token changes its part at once; group reset', async ({
+  page,
+}) => {
+  await openStyling(page)
+  await page.getByRole('radio', { name: 'Glass' }).click()
+  const names = await page
+    .locator('[data-token]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-token')))
+  expect(names.length).toBeGreaterThan(60)
+  await page.getByRole('radio', { name: 'Standard' }).click()
+  const activity = (prop: string) =>
+    page
+      .locator('dd-agent-chat')
+      .evaluate(
+        (el, p) => getComputedStyle(el.shadowRoot!.querySelector('.awr-activity')!)[p as 'color'],
+        prop,
+      )
+  // The activity box's surface, edge and corners: the parts the owner could not reach before.
+  const surfaces = page.locator('details[data-group="surfaces"]')
+  await surfaces.locator('summary').click()
+  await setInput(page, 'input[type="color"][aria-label="--awr-card-bg"]', '#3a1f5c')
+  expect(await activity('backgroundColor')).toBe('rgb(58, 31, 92)')
+  await page.locator('details[data-group="borders"] summary').click()
+  await setInput(page, 'input[type="color"][aria-label="--awr-card-border"]', '#f76b15')
+  expect(await activity('borderTopColor')).toBe('rgb(247, 107, 21)')
+  await page.locator('details[data-group="shape"] summary').click()
+  await setInput(page, 'input[aria-label="--awr-radius-card"]', '20')
+  expect(await activity('borderTopLeftRadius')).toBe('20px')
+  await expect(code(page)).toContainText('--awr-card-bg: #3a1f5c;')
+  await expect(code(page)).toContainText('--awr-radius-card: 20px;')
+  await expect(surfaces.locator('summary small')).toHaveText('1 changed')
+  await surfaces.getByRole('button', { name: 'Reset surfaces' }).click()
+  await expect(code(page)).not.toContainText('--awr-card-bg')
+  await expect(code(page)).toContainText('--awr-radius-card: 20px;')
+  // Glass: its translucency and blur are knobs too.
+  await page.getByRole('radio', { name: 'Glass' }).click()
+  await page.locator('details[data-group="glass"] summary').click()
+  await setInput(page, 'input[aria-label="--awr-glass-fill opacity"]', '20')
+  await setInput(page, 'input[aria-label="--awr-glass-blur"]', '6')
+  const header = await page.locator('dd-agent-chat').evaluate((el) => {
+    const cs = getComputedStyle(el.shadowRoot!.querySelector('.awr-chat__header')!, '::before')
+    return { bg: cs.backgroundColor, filter: cs.backdropFilter }
+  })
+  expect(header.bg).toMatch(/\/ 0\.2\)|, 0\.2\)/)
+  expect(header.filter).toContain('blur(6px)')
+})

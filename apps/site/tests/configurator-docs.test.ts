@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   CONFIGURATOR_FRAMEWORKS,
+  CONFIGURATOR_TABS,
   configuratorPoster,
   placeConfigurator,
 } from '../scripts/chat-configurator.mjs'
@@ -21,6 +22,8 @@ const ON = {
   'packages/agent-web-vue/README.md': 'vue',
   'packages/agent-web-angular/README.md': 'angular',
   'packages/agent-web-svelte/README.md': 'svelte',
+  // The styling page: the element's code, the Design tab first (the page is about the look).
+  'packages/agent-web-ui/docs/styling.md': 'element design',
 } as Record<string, string>
 
 test('the marker becomes the poster: one block of raw HTML, its framework, nothing else changed', () => {
@@ -49,6 +52,15 @@ test('a marker in a code fence, or not on a line of its own, is left as it is', 
   }
 })
 
+test('a marker may name the tab shown first; an unknown one fails the sync', () => {
+  const { text } = placeConfigurator('<!-- chat-configurator: element design -->\n')
+  assert.match(text, /data-framework="element" data-tab="design"/)
+  assert.match(text, /<span class="is-on">Design<\/span>/)
+  assert.doesNotMatch(placeConfigurator('<!-- chat-configurator: vue -->\n').text, /data-tab/)
+  assert.throws(() => placeConfigurator('<!-- chat-configurator: vue colours -->\n'), /unknown tab/)
+  for (const t of CONFIGURATOR_TABS) assert.doesNotThrow(() => configuratorPoster('vue', t))
+})
+
 test('an unknown framework or two blocks on a page fail the sync', () => {
   assert.throws(() => placeConfigurator('<!-- chat-configurator: solid -->\n'), /unknown framework/)
   assert.throws(
@@ -69,11 +81,13 @@ test('each component page carries one block, its framework first; no other page 
   for (const page of PAGES) {
     const source = readFileSync(new URL(page.source, repo), 'utf8')
     const { body, configurator } = pageMarkdown(source, page)
-    const framework = ON[page.source]
+    const [framework, tab] = (ON[page.source] ?? '').split(' ')
     assert.equal(configurator, Boolean(framework), page.source)
     if (!framework) continue
     assert.equal(body.match(/data-chat-configurator/g)?.length, 1, page.source)
     assert.match(body, new RegExp(`data-framework="${framework}"`), page.source)
+    if (tab) assert.match(body, new RegExp(`data-tab="${tab}"`), page.source)
+    else assert.doesNotMatch(body, /data-tab=/, page.source)
     // The poster is not maintainer material either.
     assert.deepEqual(maintainerOnly(body, page.source), [], page.source)
   }

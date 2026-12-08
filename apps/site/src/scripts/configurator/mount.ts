@@ -17,6 +17,7 @@ import {
   FONTS,
   MODELS,
   PARTS,
+  QUICK_TOKENS,
   SITE_COLOURS,
   defaultState,
   type ConfigState,
@@ -25,6 +26,8 @@ import {
 } from './options'
 import { buildPreviewConfig, type ScenarioSwitches } from './scenario'
 import { scenarioLang, scenarioWords } from './words'
+import { PRESETS, type Preset } from './presets'
+import { TOKEN_GROUPS, type TokenControl } from './tokens'
 
 type Attrs = Record<string, string | boolean | number | undefined | ((e: Event) => void)>
 const h = <K extends keyof HTMLElementTagNameMap>(
@@ -72,6 +75,8 @@ const AUTO_ANSWER_MS = 3500
 export interface MountOptions {
   /** The code tab shown first: the React page shows React, the element's page the element. */
   framework: Framework
+  /** The tab of the controls shown first (the styling page opens Design). */
+  tab?: 'parts' | 'design' | 'agent' | 'labels'
 }
 
 const addStyles = () => {
@@ -85,7 +90,7 @@ const addStyles = () => {
 export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
   addStyles()
   const state: ConfigState = defaultState()
-  let tab: Tab = 'Parts'
+  let tab: Tab = TABS.find((t) => t.toLowerCase() === opts.tab) ?? 'Parts'
   let framework: Framework = opts.framework
   let languageLabels: Record<string, unknown> = {}
   const hook = testHook()
@@ -216,9 +221,10 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
     stage.dataset.skin = d.skin
     stage.dataset.theme = d.theme
     // The frame around the chat follows its corners: outer = inner + gap (+ the frame's border).
-    preview.style.setProperty('--ccfg-r', `${d.radius}px`)
+    preview.style.setProperty('--ccfg-r', tokens['--awr-radius'] ?? `${d.radius}px`)
     // Glass: the person's background colour is the canvas of the picture behind the glass.
-    if (d.skin === 'glass' && d.bg) stage.style.setProperty('--ccfg-glass-canvas', d.bg)
+    const canvas = d.tokens['--awr-glass-canvas'] || d.bg
+    if (d.skin === 'glass' && canvas) stage.style.setProperty('--ccfg-glass-canvas', canvas)
     else stage.style.removeProperty('--ccfg-glass-canvas')
   }
   const applyParts = () => {
@@ -312,6 +318,8 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
     const value = h('code', { class: 'ccfg__hex' }, state.design[key] || 'default')
     const setTo = (v: string) => {
       state.design[key] = v
+      quick(key)
+      if (key === 'fg') delete state.design.tokens['--awr-icon']
       value.textContent = v || 'default'
       if (v) input.value = v
       changed('design')
@@ -361,7 +369,231 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
     return [...groups].map(([title, list]) => group(title, ...list))
   }
 
+  /** A quick choice made: the token control of the same name gives way, the preset is no more. */
+  const quick = (key: keyof typeof QUICK_TOKENS) => {
+    delete state.design.tokens[QUICK_TOKENS[key]]
+    state.design.preset = ''
+  }
+
+  // ── presets and every token ──────────────────────────────────────────────────────────────
+  const applyPreset = (p: Preset) => {
+    const keep = { lang: state.design.lang, title: state.design.title }
+    const radius = parseInt(p.tokens['--awr-radius'] ?? '', 10)
+    state.design = {
+      ...defaultState().design,
+      ...keep,
+      skin: p.skin,
+      theme: p.theme,
+      radius: Number.isFinite(radius) ? radius : defaultState().design.radius,
+      tokens: { ...p.tokens },
+      preset: p.id,
+    }
+    changed('design')
+    drawPanel()
+  }
+  const resetDesign = () => {
+    const keep = { lang: state.design.lang, title: state.design.title }
+    state.design = { ...defaultState().design, ...keep }
+    changed('design')
+    drawPanel()
+  }
+  const presetsRow = () => {
+    const row = h('div', { class: 'ccfg__presets', role: 'group', 'aria-label': 'Presets' })
+    for (const p of PRESETS) {
+      const t = p.tokens
+      const surface = t['--awr-bg'] ?? t['--awr-glass-canvas'] ?? '#111'
+      const ink = t['--awr-fg'] ?? t['--awr-glass-fg'] ?? '#eee'
+      const accent = t['--awr-accent'] ?? t['--awr-glass-accent'] ?? '#888'
+      row.append(
+        h(
+          'button',
+          {
+            type: 'button',
+            class: `ccfg__preset${p.skin === 'glass' ? ' is-glass' : ''}`,
+            'aria-pressed': String(state.design.preset === p.id),
+            title: p.mood,
+            'data-preset': p.id,
+            style: `--pv-bg:${surface};--pv-fg:${ink};--pv-ac:${accent};--pv-r:${Math.min(parseInt(t['--awr-radius'] ?? '12', 10), 12)}px;--pv-font:${t['--awr-font'] ?? 'inherit'}`,
+            onclick: () => applyPreset(p),
+          },
+          h('span', { class: 'ccfg__preset-art', 'aria-hidden': 'true' }, h('i'), h('b'), 'Aa'),
+          h('span', { class: 'ccfg__preset-name' }, p.name),
+        ),
+      )
+    }
+    return h(
+      'div',
+      { class: 'ccfg__field' },
+      h(
+        'div',
+        { class: 'ccfg__presets-head' },
+        h('span', { class: 'ccfg__label' }, 'Presets'),
+        h(
+          'button',
+          { type: 'button', class: 'ccfg__ghost ccfg__reset', onclick: resetDesign },
+          'Reset the look',
+        ),
+      ),
+      row,
+    )
+  }
+
+  /** What a token is now on the chat (its own or the default), as the browser computes it. */
+  const currentOf = (name: string) => getComputedStyle(chat).getPropertyValue(name).trim()
+  const paint = document.createElement('canvas').getContext('2d')
+  /** A colour as #rrggbb and its alpha (0-1), whatever CSS colour it is written in. */
+  const rgbaOf = (value: string): { hex: string; alpha: number } => {
+    if (!paint) return { hex: '#000000', alpha: 1 }
+    paint.fillStyle = '#000000'
+    paint.fillStyle = value
+    const v = String(paint.fillStyle)
+    if (v.startsWith('#')) return { hex: v, alpha: 1 }
+    const m = /rgba?\(([^)]+)\)/.exec(v)
+    if (!m) return { hex: '#000000', alpha: 1 }
+    const [r, g, b, a = '1'] = m[1]!.split(/[\s,/]+/).filter(Boolean)
+    const x = (n: string) => Math.round(Number(n)).toString(16).padStart(2, '0')
+    return { hex: `#${x(r!)}${x(g!)}${x(b!)}`, alpha: Number(a) }
+  }
+  const setToken = (name: string, value: string) => {
+    if (value) state.design.tokens[name] = value
+    else delete state.design.tokens[name]
+    state.design.preset = ''
+    changed('design')
+  }
+  /** The marks of the Design tab that follow the state: the chosen preset, what each group changed. */
+  const refreshMarks = () => {
+    for (const b of panel.querySelectorAll<HTMLElement>('.ccfg__preset'))
+      b.setAttribute('aria-pressed', String(b.dataset.preset === state.design.preset))
+    for (const g of TOKEN_GROUPS) {
+      const el = panel.querySelector(`details[data-group="${g.id}"]`)
+      if (!el) continue
+      const set = g.tokens.filter((c) => state.design.tokens[c.name]).length
+      el.querySelector('summary small')!.textContent = set ? `${set} changed` : `${g.tokens.length}`
+      for (const row of el.querySelectorAll<HTMLElement>('[data-token]'))
+        row.classList.toggle('is-set', Boolean(state.design.tokens[row.dataset.token!]))
+    }
+  }
+  const tokenControl = (c: TokenControl): HTMLElement => {
+    const own = state.design.tokens[c.name] ?? ''
+    const shown = own || currentOf(c.name)
+    const out = h('code', { class: 'ccfg__hex' }, own || 'default')
+    const reset = h(
+      'button',
+      {
+        type: 'button',
+        class: 'ccfg__tok-reset',
+        'aria-label': `Reset ${c.name}`,
+        title: 'Back to the default',
+        onclick: () => {
+          setToken(c.name, '')
+          drawPanel()
+        },
+      },
+      '×',
+    )
+    let input: HTMLElement
+    if (c.kind === 'colour' || c.kind === 'alpha') {
+      const { hex, alpha } = rgbaOf(shown)
+      const picker = h('input', { type: 'color', value: hex, 'aria-label': c.name })
+      const opacity = h('input', {
+        type: 'range',
+        min: 0,
+        max: 100,
+        step: 1,
+        value: Math.round(alpha * 100),
+        'aria-label': `${c.name} opacity`,
+      })
+      const write = () => {
+        const p = picker as HTMLInputElement
+        const o = Number((opacity as HTMLInputElement).value) / 100
+        const hexv = p.value
+        const v =
+          c.kind === 'alpha'
+            ? `rgb(${parseInt(hexv.slice(1, 3), 16)} ${parseInt(hexv.slice(3, 5), 16)} ${parseInt(hexv.slice(5, 7), 16)} / ${o})`
+            : hexv
+        out.textContent = v
+        setToken(c.name, v)
+      }
+      picker.addEventListener('input', write)
+      opacity.addEventListener('input', write)
+      input = h('div', { class: 'ccfg__tok-colour' }, picker, c.kind === 'alpha' ? opacity : false)
+    } else if (c.kind === 'length' || c.kind === 'number') {
+      const n = parseFloat(shown)
+      const r = h('input', {
+        type: 'range',
+        min: c.min!,
+        max: c.max!,
+        step: c.step ?? 1,
+        value: Number.isFinite(n) ? n : c.min!,
+        'aria-label': c.name,
+      })
+      r.addEventListener('input', () => {
+        const v = `${(r as HTMLInputElement).value}${c.unit ?? ''}`
+        out.textContent = v
+        setToken(c.name, v)
+      })
+      input = r
+    } else {
+      const t = h('input', {
+        type: 'text',
+        class: 'ccfg__input',
+        value: own,
+        placeholder: shown,
+        'aria-label': c.name,
+        spellcheck: 'false',
+      })
+      t.addEventListener('input', () => {
+        out.textContent = (t as HTMLInputElement).value || 'default'
+        setToken(c.name, (t as HTMLInputElement).value.trim())
+      })
+      input = t
+    }
+    return h(
+      'div',
+      { class: `ccfg__tok${own ? ' is-set' : ''}`, 'data-token': c.name },
+      h('span', { class: 'ccfg__tok-label' }, c.label, h('code', {}, c.name)),
+      h('div', { class: 'ccfg__tok-row' }, input, out, reset),
+    )
+  }
+  const tokenGroups = () =>
+    TOKEN_GROUPS.filter((g) => !g.glass || state.design.skin === 'glass').map((g) => {
+      const set = g.tokens.filter((c) => state.design.tokens[c.name]).length
+      const details = h(
+        'details',
+        { class: 'ccfg__tokens', 'data-group': g.id },
+        h(
+          'summary',
+          {},
+          h('span', {}, g.title),
+          h('small', {}, set ? `${set} changed` : `${g.tokens.length}`),
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'ccfg__ghost ccfg__tok-group-reset',
+            onclick: () => {
+              for (const c of g.tokens) delete state.design.tokens[c.name]
+              state.design.preset = ''
+              changed('design')
+              drawPanel()
+            },
+          },
+          `Reset ${g.title.toLowerCase()}`,
+        ),
+        ...g.tokens.map(tokenControl),
+      )
+      if (openGroups.has(g.id)) details.setAttribute('open', '')
+      details.addEventListener('toggle', () => {
+        if (details.open) openGroups.add(g.id)
+        else openGroups.delete(g.id)
+      })
+      return details
+    })
+  const openGroups = new Set<string>()
+
   const designPanel = () => [
+    presetsRow(),
     group(
       'Look',
       segmented(
@@ -373,7 +605,10 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
         state.design.skin,
         (v) => {
           state.design.skin = v
+          state.design.preset = ''
           changed('design')
+          // The glass groups of the token controls come and go with the skin.
+          drawPanel()
         },
       ),
       segmented(
@@ -386,6 +621,7 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
         state.design.theme,
         (v) => {
           state.design.theme = v
+          state.design.preset = ''
           changed('design')
         },
       ),
@@ -399,6 +635,7 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
         state.design.density,
         (v) => {
           state.design.density = v
+          quick('density')
           changed('design')
         },
       ),
@@ -422,6 +659,7 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
         })
         r.addEventListener('input', () => {
           state.design.radius = Number(r.value)
+          quick('radius')
           out.textContent = `${r.value}px`
           changed('design')
         })
@@ -434,6 +672,7 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
           state.design.font,
           (v) => {
             state.design.font = v
+            quick('font')
             changed('design')
           },
         ),
@@ -466,6 +705,15 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
         })
         return field('Title', t)
       })(),
+    ),
+    group(
+      'Every token',
+      h(
+        'p',
+        { class: 'ccfg__note' },
+        'Each --awr-* token of the chat, by part. The code writes only the ones you change.',
+      ),
+      ...tokenGroups(),
     ),
   ]
 
@@ -759,7 +1007,10 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
   // ── wiring ───────────────────────────────────────────────────────────────────────────────
   let rebuildTimer: ReturnType<typeof setTimeout> | undefined
   function changed(what: 'parts' | 'design' | 'agent' | 'labels' | 'code') {
-    if (what === 'design' || what === 'agent') applyDesign()
+    if (what === 'design' || what === 'agent') {
+      applyDesign()
+      if (tab === 'Design') refreshMarks()
+    }
     if (what === 'parts') applyParts()
     if (what === 'labels') applyLabels()
     if (what === 'agent') {

@@ -176,6 +176,10 @@ export interface ConfigState {
     font: string
     lang: string
     title: string
+    /** Every other token the Design tab set (`--awr-*` → value), over the quick choices above. */
+    tokens: Record<string, string>
+    /** The preset last applied (its id), until something of the look changes; '' for none. */
+    preset: string
   }
   agent: {
     planner: StageModel
@@ -224,6 +228,8 @@ export const defaultState = (): ConfigState => ({
     font: 'system',
     lang: 'en',
     title: 'Assistant',
+    tokens: {},
+    preset: '',
   },
   agent: {
     planner: { provider: 'google', model: 'gemini-3.5-pro' },
@@ -261,3 +267,13 @@ export const COMMON_LABELS = [
   'newChat',
   'files',
 ]
+
+/** The token each quick choice of the Design tab writes (a token control of the same name wins). */
+export const QUICK_TOKENS = {
+  accent: '--awr-accent',
+  bg: '--awr-bg',
+  fg: '--awr-fg',
+  radius: '--awr-radius',
+  font: '--awr-font',
+  density: '--awr-density',
+} as const

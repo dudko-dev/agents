@@ -181,6 +181,13 @@ export const tokensOf = (s: ConfigState): [string, string][] => {
   if (d.density !== 'default') t.push(['--awr-density', String(DENSITY[d.density])])
   const font = FONTS.find((f) => f.id === d.font)
   if (font?.css) t.push(['--awr-font', font.css])
+  // Every other token set in the Design tab (a preset's among them): over the quick choices.
+  for (const [name, value] of Object.entries(d.tokens)) {
+    if (!value) continue
+    const at = t.findIndex(([k]) => k === name)
+    if (at >= 0) t[at] = [name, value]
+    else t.push([name, value])
+  }
   return t
 }
 
@@ -192,7 +199,7 @@ export const tokensOf = (s: ConfigState): [string, string][] => {
 export const previewTokens = (s: ConfigState): Record<string, string> => {
   const d = s.design
   const out: Record<string, string> = {}
-  if (d.theme === 'dark' && d.skin === 'default') {
+  if (d.theme === 'dark' && d.skin === 'default' && !d.preset) {
     out['--awr-accent'] = SITE_COLOURS.accent
     out['--awr-bg'] = SITE_COLOURS.bg
     out['--awr-fg'] = SITE_COLOURS.fg

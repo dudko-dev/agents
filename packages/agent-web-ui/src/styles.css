@@ -34,6 +34,22 @@
      multiplied by it (0.75 compact, 1 the default, 1.25 roomy). Text and controls keep their size. */
   --awr-density: 1;
   --awr-scrim: rgb(15 17 21 / 0.32);
+  /* The parts' own tokens: each defaults to the look above, so a host changes one part without
+     the others - the activity box and the cards, the message box, the person's message, code,
+     links, the focus ring, the corners of cards / bubbles / buttons, the text size, a shadow. */
+  --awr-card-bg: var(--awr-subtle);
+  --awr-card-border: var(--awr-border);
+  --awr-composer-bg: var(--awr-bg);
+  --awr-user-bg: var(--awr-accent);
+  --awr-user-fg: var(--awr-accent-fg);
+  --awr-code-bg: color-mix(in srgb, var(--awr-fg) 6%, transparent);
+  --awr-link: var(--awr-accent);
+  --awr-focus: var(--awr-accent);
+  --awr-radius-card: 10px;
+  --awr-radius-bubble: 14px;
+  --awr-radius-control: 8px;
+  --awr-font-size: 14px;
+  --awr-shadow: none;
   /* Motion (the "Motion" section at the end): enter durations by size, a shorter exit, the
      curves, and how far a part travels. Durations of 0 turn motion off - as `motion="none"`
      (`data-awr-motion="none"`) does; `"reduced"`, and the device's reduced-motion setting, keep
@@ -93,7 +109,7 @@
   background: var(--awr-bg);
   border: 1px solid var(--awr-border);
   border-radius: var(--awr-radius);
-  font-size: 14px;
+  font-size: var(--awr-font-size);
   line-height: 1.5;
   overflow: hidden;
 }
@@ -384,19 +400,19 @@
 .awr-msg__bubble {
   max-width: 85%;
   padding: calc(8px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1));
-  border-radius: 14px;
+  border-radius: var(--awr-radius-bubble);
   white-space: pre-wrap;
   word-break: break-word;
 }
 .awr-msg--user .awr-msg__bubble {
-  background: var(--awr-accent);
-  color: var(--awr-accent-fg);
-  border-bottom-right-radius: 4px;
+  background: var(--awr-user-bg);
+  color: var(--awr-user-fg);
+  border-bottom-right-radius: min(4px, var(--awr-radius-bubble));
 }
 .awr-msg--assistant .awr-msg__bubble {
   background: var(--awr-assistant-bg);
   color: var(--awr-fg);
-  border-bottom-left-radius: 4px;
+  border-bottom-left-radius: min(4px, var(--awr-radius-bubble));
 }
 .awr-msg__pending {
   color: var(--awr-muted);
@@ -405,9 +421,10 @@
 
 /* ── Activity (plan + steps) ──────────────────────────────────────────────── */
 .awr-activity {
-  border: 1px solid var(--awr-border);
-  border-radius: 10px;
-  background: var(--awr-subtle);
+  border: 1px solid var(--awr-card-border);
+  border-radius: var(--awr-radius-card);
+  background: var(--awr-card-bg);
+  box-shadow: var(--awr-shadow);
   padding: calc(10px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1));
   display: flex;
   flex-direction: column;
@@ -826,7 +843,7 @@
 .awr-btn {
   padding: 4px 10px;
   border: 1px solid var(--awr-border, #e5e7eb);
-  border-radius: 8px;
+  border-radius: var(--awr-radius-control, 8px);
   background: var(--awr-bg, #fff);
   color: var(--awr-fg, #1a1a1a);
   font: inherit;
@@ -858,9 +875,10 @@
   gap: calc(8px * var(--awr-density, 1));
 }
 .awr-approval {
-  border: 1px solid color-mix(in srgb, var(--awr-accent) 45%, var(--awr-border));
+  border: 1px solid color-mix(in srgb, var(--awr-accent) 45%, var(--awr-card-border));
   background: color-mix(in srgb, var(--awr-accent) 7%, var(--awr-bg));
-  border-radius: 10px;
+  border-radius: var(--awr-radius-card);
+  box-shadow: var(--awr-shadow);
   padding: calc(10px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1));
   display: flex;
   flex-direction: column;
@@ -1196,7 +1214,7 @@
   height: 30px;
   flex: none;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--awr-radius-control);
   background: transparent;
   color: var(--awr-icon);
   cursor: pointer;
@@ -1222,8 +1240,9 @@
   flex-direction: column;
   gap: calc(6px * var(--awr-density, 1));
   border: 1px solid var(--awr-border);
-  border-radius: 14px;
-  background: var(--awr-bg);
+  border-radius: var(--awr-radius-bubble);
+  background: var(--awr-composer-bg);
+  box-shadow: var(--awr-shadow);
   padding: calc(8px * var(--awr-density, 1)) calc(8px * var(--awr-density, 1))
     calc(6px * var(--awr-density, 1));
 }
@@ -1639,7 +1658,7 @@
   border-top: 1px solid var(--awr-border);
 }
 .awr-menu__item:focus-visible {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: -2px;
 }
 
@@ -1930,7 +1949,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--awr-accent);
+  color: var(--awr-link);
   font: inherit;
   cursor: pointer;
   text-decoration: underline;
@@ -2492,7 +2511,7 @@
   font-size: 14px;
 }
 .awr-elicit__input:focus-visible {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: 1px;
   border-color: var(--awr-accent);
 }
@@ -2631,9 +2650,10 @@
   min-width: 0;
 }
 .awr-question {
-  border: 1px solid color-mix(in srgb, var(--awr-accent) 45%, var(--awr-border));
+  border: 1px solid color-mix(in srgb, var(--awr-accent) 45%, var(--awr-card-border));
   background: color-mix(in srgb, var(--awr-accent) 7%, var(--awr-bg));
-  border-radius: 10px;
+  border-radius: var(--awr-radius-card);
+  box-shadow: var(--awr-shadow);
   padding: calc(12px * var(--awr-density, 1));
   display: flex;
   flex-direction: column;
@@ -2725,7 +2745,7 @@
 }
 .awr-question__option:focus-visible,
 .awr-question__input:focus-visible {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: 1px;
   border-color: var(--awr-accent);
 }
@@ -2926,8 +2946,8 @@
   gap: 8px;
   min-width: 0;
   padding: 5px 4px 5px 6px;
-  border: 1px solid var(--awr-border);
-  border-radius: 10px;
+  border: 1px solid var(--awr-card-border);
+  border-radius: var(--awr-radius-card);
   background: var(--awr-bg);
 }
 .awr-filechip.is-open {
@@ -3798,7 +3818,7 @@
   cursor: zoom-in;
 }
 .awr-imgbtn:focus-visible {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: 2px;
 }
 .awr-viewer {
@@ -3844,7 +3864,7 @@
   text-decoration: none;
 }
 .awr-viewer .awr-iconbtn:focus-visible {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: -2px;
 }
 /* The picture fitted to what is left of the window; at full size it is panned by scrolling. */
@@ -3985,7 +4005,7 @@ button.awr-frame__state:focus-visible {
   text-decoration-thickness: 2px;
 }
 .awr-filelink:focus-visible {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: 2px;
 }
 .awr-filelink code {
@@ -4090,8 +4110,8 @@ button.awr-frame__state:focus-visible {
   overflow-x: auto;
   padding: 0.75em 1em;
   border: 1px solid var(--awr-border);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--awr-fg) 6%, transparent);
+  border-radius: var(--awr-radius-control, 8px);
+  background: var(--awr-code-bg, color-mix(in srgb, var(--awr-fg) 6%, transparent));
   white-space: pre;
 }
 :where(.awr-md) :where(pre code) {
@@ -4110,7 +4130,7 @@ button.awr-frame__state:focus-visible {
   border-top: 1px solid var(--awr-border);
 }
 :where(.awr-md) :where(a) {
-  color: var(--awr-accent);
+  color: var(--awr-link, var(--awr-accent));
   text-underline-offset: 2px;
 }
 :where(.awr-md) :where(.awr-md__table) {
@@ -4118,7 +4138,7 @@ button.awr-frame__state:focus-visible {
   overflow-x: auto;
 }
 :where(.awr-md) :where(.awr-md__table:focus-visible) {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: 2px;
 }
 :where(.awr-md) :where(table) {
@@ -4851,7 +4871,7 @@ details:is(
   border-color: var(--awr-accent);
 }
 .awr-graph-open:focus-visible {
-  outline: 2px solid var(--awr-accent);
+  outline: 2px solid var(--awr-focus, var(--awr-accent));
   outline-offset: 2px;
 }
 
@@ -4862,7 +4882,7 @@ details:is(
  * under `[data-awr-skin='<name>']`; a host writes its own the same way (the README, "Skins").
  *
  * `glass`: translucent surfaces - the header, the message box, the side panels, menus, dialogs
- * and the consent / question cards - over a soft backdrop behind the chat
+ * the activity box (plan and steps) and the consent / question cards - over a soft backdrop behind the chat
  * (`--awr-glass-backdrop`, the host's to replace), each with a blur of what is behind it, a
  * specular edge (an inset highlight) and a soft shadow, light and dark.
  *
@@ -5048,6 +5068,7 @@ details:is(
   :is(
     .awr-chat__sidebar,
     .awr-chat__files,
+    .awr-activity,
     .awr-menu,
     .awr-approval,
     .awr-question,
@@ -5096,6 +5117,7 @@ details:is(
     .awr-composer2,
     .awr-chat__sidebar,
     .awr-chat__files,
+    .awr-activity,
     .awr-menu,
     .awr-approval,
     .awr-question,
@@ -5105,6 +5127,7 @@ details:is(
   :is(
     .awr-chat__sidebar,
     .awr-chat__files,
+    .awr-activity,
     .awr-menu,
     .awr-approval,
     .awr-question,
@@ -5121,6 +5144,7 @@ details:is(
     .awr-composer2,
     .awr-chat__sidebar,
     .awr-chat__files,
+    .awr-activity,
     .awr-menu,
     .awr-approval,
     .awr-question,

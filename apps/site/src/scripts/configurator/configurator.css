@@ -584,3 +584,197 @@ html.ccfg-wide-open {
 html.ccfg-chat-in-view:not(.support-open) .support__fab {
   visibility: hidden;
 }
+
+/* ── presets: a row of chips, each a small picture of its look ──────── */
+.ccfg__presets-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ccfg__presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+  gap: var(--space-2);
+}
+.ccfg__preset {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 4px 6px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+}
+.ccfg__preset:hover {
+  border-color: var(--c-accent);
+}
+.ccfg__preset[aria-pressed='true'] {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 1px var(--c-accent);
+}
+.ccfg__preset-art {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  height: 2.6rem;
+  padding: 5px 6px;
+  overflow: hidden;
+  border-radius: calc(var(--radius-md) - 4px);
+  background: var(--pv-bg);
+  color: var(--pv-fg);
+  font-family: var(--pv-font);
+  font-size: 0.8rem;
+  line-height: 1;
+}
+.ccfg__preset.is-glass .ccfg__preset-art {
+  background:
+    radial-gradient(60% 70% at 20% 20%, rgb(56 189 248 / 0.8), transparent 70%),
+    radial-gradient(60% 70% at 85% 80%, rgb(236 72 153 / 0.65), transparent 70%), var(--pv-bg);
+}
+.ccfg__preset-art i {
+  position: absolute;
+  inset: 6px auto auto 6px;
+  width: 55%;
+  height: 0.7rem;
+  border-radius: var(--pv-r);
+  background: color-mix(in srgb, var(--pv-fg) 16%, transparent);
+}
+.ccfg__preset.is-glass .ccfg__preset-art i {
+  background: rgb(255 255 255 / 0.35);
+  backdrop-filter: blur(4px);
+}
+.ccfg__preset-art b {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--pv-ac);
+}
+.ccfg__preset-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── every token: collapsible groups of small rows ──────────────────── */
+.ccfg__tokens {
+  border-top: 1px solid var(--c-border);
+}
+.ccfg__tokens > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+.ccfg__tokens > summary::-webkit-details-marker {
+  display: none;
+}
+.ccfg__tokens > summary::after {
+  content: '▾';
+  color: var(--c-text-muted);
+}
+.ccfg__tokens[open] > summary::after {
+  content: '▴';
+}
+.ccfg__tokens > summary small {
+  margin-left: auto;
+  color: var(--c-text-faint);
+  font-weight: 400;
+}
+.ccfg__tokens[open] {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+}
+.ccfg__tok-group-reset {
+  justify-self: start;
+}
+.ccfg__tok {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ccfg__tok-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  color: var(--c-text-muted);
+  font-size: var(--text-xs);
+}
+.ccfg__tok-label code {
+  padding: 0;
+  background: none;
+  color: var(--c-text-faint);
+  font-size: 0.6875rem;
+}
+.ccfg__tok.is-set .ccfg__tok-label {
+  color: var(--c-accent-strong);
+}
+.ccfg__tok-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.ccfg__tok-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.ccfg__tok-row .ccfg__hex {
+  flex: none;
+  max-width: 6.5rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ccfg__tok-colour {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ccfg__tok-colour input[type='color'] {
+  flex: none;
+  width: 2rem;
+  height: 1.75rem;
+  padding: 2px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--c-bg);
+  cursor: pointer;
+}
+.ccfg__tok-colour input[type='range'],
+.ccfg__tok-row > input[type='range'] {
+  min-width: 0;
+  accent-color: var(--c-accent);
+}
+.ccfg__tok-reset {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--c-text-faint);
+  font: inherit;
+  cursor: pointer;
+}
+.ccfg__tok-reset:hover {
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+}
