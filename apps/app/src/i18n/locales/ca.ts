@@ -155,6 +155,22 @@ const ca: Catalog = {
     'El teu servidor no ha respost. Comprova que encara funciona i accepta aquesta pàgina (Configuració → Proveïdors).',
   'err.run':
     'No s’ha pogut acabar la resposta. Torna-ho a provar; si continua passant, revisa el proveïdor i els seus models a la configuració.',
+  'err.runContext':
+    'Aquesta conversa és massa llarga per a {model} (la seva finestra és de ~{window} tokens), fins i tot amb la part anterior resumida. Comenceu un xat nou o trieu un model amb una finestra més gran.',
+  'err.runContextNoSize':
+    'Aquesta conversa és massa llarga per a la finestra de {model}, fins i tot amb la part anterior resumida. Comenceu un xat nou o trieu un model amb una finestra més gran.',
+  'err.runOverhead':
+    "Només les instruccions i les eines de l'agent necessiten uns {tokens} tokens, més del que cap a la finestra de {model}. Trieu un model amb una finestra més gran o desactiveu alguns servidors MCP i habilitats.",
+  'err.runNoPlan':
+    "{model} no ha seguit el format de l'agent: no ha escrit cap pla que l'agent pugui llegir. Torneu-ho a provar o trieu un model més potent.",
+  'err.runCutOff':
+    "{model} s'ha tallat als {tokens} tokens abans d'acabar el pla. Trieu un model més potent o un amb una finestra més gran.",
+  'err.runCutAssumed':
+    "{model} s'ha tallat als {tokens} tokens abans d'acabar el pla: és la seva part d'una finestra de {window} tokens que l'app ha suposat perquè {server} no n'indica cap. Si el servidor l'executa amb una finestra més gran, indiqueu-la a Configuració → Proveïdors → {server}.",
+  'err.runNoAnswer':
+    '{model} no ha escrit cap resposta. Torneu-ho a provar o trieu un model més potent.',
+  'err.toolsRefused':
+    '{server} ha rebutjat les crides a eines per a {model}. A Configuració → Proveïdors, poseu les crides a eines a «Mitjançant instruccions», o trieu un altre model.',
   'tiers.title': 'Models',
   'tiers.providerTitle': 'Models de {provider}',
   'tiers.lead': 'Triats per a tu entre el que ofereix {provider}. Pots canviar-ne qualsevol.',
@@ -217,6 +233,14 @@ const ca: Catalog = {
   'chat.auto': 'Automàtic',
   'chat.autoAcross': 'Automàtic entre proveïdors',
   'chat.autoAcrossShort': 'Automàtic · tots',
+  'chat.fitDone':
+    "S'ha canviat a {model} (finestra de ~{window} tokens): {by} ha resumit la conversa anterior perquè hi càpiga.",
+  'chat.fitTooLong':
+    "S'ha canviat a {model} (finestra de ~{window} tokens): fins i tot resumida per {by}, aquesta conversa hi és massa llarga. Comenceu un xat nou o trieu un model amb una finestra més gran.",
+  'chat.fitNone':
+    "Aquesta conversa és massa llarga per a {model} (finestra de ~{window} tokens) i cap model connectat no l'ha pogut resumir. Comenceu un xat nou o trieu un model amb una finestra més gran.",
+  'chat.tooSmall': 'massa petit per a aquest xat',
+  'chat.noToolCalls': 'eines mitjançant instruccions',
   'chat.allModels': 'Tots els models…',
   'files.add': 'Afegeix fitxers',
   'files.downloadAll': 'Baixa-ho tot (.zip)',

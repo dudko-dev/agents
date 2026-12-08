@@ -4,7 +4,11 @@ import {
   type LanguageModel,
   type LanguageModelMiddleware,
 } from 'ai'
-import type { MediaImageModel, MediaTranscriptionModel } from '@dudko.dev/agent-web'
+import {
+  contextOverflowOf,
+  type MediaImageModel,
+  type MediaTranscriptionModel,
+} from '@dudko.dev/agent-web'
 import type { ProviderId } from '../providers/types.ts'
 import { describeFailure, isModelUnavailable } from '../providers/unavailable.ts'
 import {
@@ -12,7 +16,11 @@ import {
   noImageMarker,
   providerMarker,
   toUserError,
+  CONTEXT_REFUSED,
+  TOOLS_REFUSED,
 } from '../providers/user-error.ts'
+
+export { CONTEXT_REFUSED, TOOLS_REFUSED }
 
 /**
  * A model call the provider answered "not available to this key". Thrown in place of the SDK's
@@ -33,6 +41,12 @@ export class ModelUnavailableError extends Error {
 
 type Model = Parameters<typeof wrapLanguageModel>[0]['model']
 
+/** Whether a call carried tools or asked for JSON (what a server without them may refuse). */
+const carriesTools = (params: unknown): boolean => {
+  const p = params as { tools?: unknown[]; responseFormat?: { type?: string } } | undefined
+  return Boolean(p?.tools?.length) || p?.responseFormat?.type === 'json'
+}
+
 /**
  * What the marker says, after it, when the provider refused the request because of what was
  * attached (an image, a PDF, a file the model does not take). The provider's own text is still
@@ -45,6 +59,25 @@ export const INPUT_REFUSED = 'the provider refused the image or file input'
 const REFUSED_STATUS = new Set([400, 415, 422])
 const ABOUT_INPUT =
   /image|vision|multimodal|multi-modal|media.?type|mime.?type|\bpdf\b|document|inline_?data|file_?data|unsupported (file|content|part)/i
+
+const SIZE_STATUS = new Set([400, 413, 422])
+const ABOUT_TOOLS =
+  /\btools?\b|tool_choice|function.?call|response_format|json_schema|json.?mode|structured/i
+
+const answerText = (err: APICallError): string => `${err.message} ${err.responseBody ?? ''}`
+
+/** Whether a failed call is the provider refusing the prompt for its length (the core's check). */
+export const refusedForLength = (err: unknown): boolean =>
+  APICallError.isInstance(err) &&
+  SIZE_STATUS.has(err.statusCode ?? 0) &&
+  contextOverflowOf(new Error(answerText(err)), undefined) !== undefined
+
+/** Whether a failed call that carried tools or a JSON format was refused for them. */
+export const refusedTools = (err: unknown, carried: boolean): boolean =>
+  carried &&
+  APICallError.isInstance(err) &&
+  REFUSED_STATUS.has(err.statusCode ?? 0) &&
+  ABOUT_TOOLS.test(answerText(err))
 
 /** Whether a failed call reads like a refusal of attached input (never true without a 4xx above). */
 export const refusedInput = (err: unknown): boolean =>
@@ -78,7 +111,7 @@ export const watchModel = (
   onUnavailable: (modelId: string) => void,
   onRefused?: (refusal: ModelRefusal) => void,
 ): LanguageModel => {
-  const seen = (err: unknown): unknown => {
+  const seen = (err: unknown, carried: boolean): unknown => {
     if (isModelUnavailable(provider, err)) {
       onUnavailable(modelId)
       return new ModelUnavailableError(provider, modelId, describeFailure(err))
@@ -89,10 +122,15 @@ export const watchModel = (
     // retried), with the provider's text replaced by the marker - the run's error, shown and saved
     // with the chat, never quotes the provider (`providers/user-error.ts`).
     if (APICallError.isInstance(err)) {
+      const marker = providerMarker(provider, err)
       return new APICallError({
-        message: refusedInput(err)
-          ? `${providerMarker(provider, err)} ${INPUT_REFUSED}`
-          : providerMarker(provider, err),
+        message: refusedForLength(err)
+          ? `${marker} ${CONTEXT_REFUSED}`
+          : refusedInput(err)
+            ? `${marker} ${INPUT_REFUSED}`
+            : refusedTools(err, carried)
+              ? `${marker} ${TOOLS_REFUSED}`
+              : marker,
         url: err.url,
         requestBodyValues: {},
         ...(err.statusCode !== undefined ? { statusCode: err.statusCode } : {}),
@@ -104,18 +142,18 @@ export const watchModel = (
   }
   const middleware: LanguageModelMiddleware = {
     specificationVersion: 'v4',
-    wrapGenerate: async ({ doGenerate }) => {
+    wrapGenerate: async ({ doGenerate, params }) => {
       try {
         return await doGenerate()
       } catch (err) {
-        throw seen(err)
+        throw seen(err, carriesTools(params))
       }
     },
-    wrapStream: async ({ doStream }) => {
+    wrapStream: async ({ doStream, params }) => {
       try {
         return await doStream()
       } catch (err) {
-        throw seen(err)
+        throw seen(err, carriesTools(params))
       }
     },
   }

@@ -79,6 +79,12 @@ export interface ModelInfo {
   label: string
   /** Input window in tokens, when the listing says (or the app knows it). */
   contextWindow?: number
+  /**
+   * `contextWindow` is the app's conservative guess, not the model's: the person's own server
+   * whose listing says no window and whose form names none (`LOCAL_DEFAULT_WINDOW`). Sizes are
+   * fitted to it, but nothing is said or done because of it (`knownWindow`).
+   */
+  windowAssumed?: true
   /** US dollars per million tokens, when the listing says. */
   price?: { input: number; output: number }
   /** When the model was published (ms since the epoch), when the listing says. */

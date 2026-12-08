@@ -26,6 +26,8 @@ const frCA: Catalog = {
   'voice.sttCostOpenrouter': tight(fr['voice.sttCostOpenrouter']),
   'voice.notTranscript':
     'Le modèle n’a pas répondu par une transcription de ce qui a été dit : choisissez un autre modèle de parole en texte dans Paramètres → Voix.',
+  'err.runCutAssumed': fr['err.runCutAssumed'].replace('Réglages', 'Paramètres'),
+  'err.toolsRefused': fr['err.toolsRefused'].replace('Réglages', 'Paramètres'),
 }
 
 export default frCA

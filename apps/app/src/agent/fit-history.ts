@@ -1,0 +1,212 @@
+import {
+  compressHistory,
+  estimateMessagesTokens,
+  estimateTokens,
+  resolveCompaction,
+  type ContextStore,
+  type StoredMessage,
+} from '@dudko.dev/agent-web'
+import type { LanguageModel } from 'ai'
+import { TIERS } from '../models/families.ts'
+import type { RolePicks } from '../models/rank.ts'
+import type { ModelInfo } from '../providers/types.ts'
+
+/**
+ * A chat switched to a model whose window cannot hold it (the composer's menu, Settings → Models,
+ * Auto picking another): before the next run the conversation is summarised to fit THAT window,
+ * on a model that can read it (the model the chat ran on before, else the connected model with
+ * the largest window) - never on the small model, which cannot read what it would summarise.
+ *
+ * The full transcript is never rewritten for it: the summary is a VIEW (`FittingStore`) - the
+ * first messages replaced by one summary while the run's window is small. Switching back to a
+ * model that holds the whole conversation drops the view, and the model reads all of it again.
+ * A window the app does not know (`knownWindow`: a server whose listing and form name none) is
+ * never fitted to: the run's own compaction (the core's) is all there is.
+ */
+
+/** The core's default share of the window a prompt may fill before compaction (`thresholdRatio`). */
+export const THRESHOLD_RATIO = resolveCompaction(undefined).thresholdRatio
+/** What every call carries besides the transcript and the app's instruction (the core's `BASE_PROMPT_TOKENS`). */
+export const BASE_PROMPT_TOKENS = 1500
+
+/** A model's window when it is the model's own (listed, or said by the person): else undefined. */
+export const knownWindow = (model: ModelInfo): number | undefined =>
+  model.windowAssumed ? undefined : model.contextWindow
+
+/** The window a run must fit: the smallest KNOWN window of its three models (none known: undefined). */
+export const knownRunWindow = (picks: RolePicks | undefined): number | undefined => {
+  if (!picks) return undefined
+  const known = TIERS.map((t) => knownWindow(picks[t].model)).filter(
+    (w): w is number => w !== undefined,
+  )
+  return known.length ? Math.min(...known) : undefined
+}
+
+/** The fixed part of every call: the core's base and the app's instruction. */
+export const overheadTokens = (instruction: string): number =>
+  BASE_PROMPT_TOKENS + estimateTokens(instruction)
+
+/** How much of the window the conversation may take: the core's share of it, minus the fixed part. */
+export const historyRoom = (window: number, overhead: number): number =>
+  Math.floor(window * THRESHOLD_RATIO) - overhead
+
+/** THE decision: the conversation fits this window as it is. */
+export const historyFits = (historyTokens: number, window: number, overhead: number): boolean =>
+  historyTokens <= historyRoom(window, overhead)
+
+/** A model that may write the summary, with its window; built only when it is picked. */
+export interface Summariser {
+  model: () => Promise<LanguageModel>
+  label: string
+  window: number
+}
+
+/**
+ * Who summarises for a window: the previous model when it holds the whole conversation, else the
+ * model with the largest window that holds it, else the largest of all (it reads the newest part
+ * that fits it - the best it can do). Only models with a window larger than the target: a model
+ * no bigger than the new one reads no more than it does.
+ */
+export const pickSummariser = (
+  historyTokens: number,
+  target: number,
+  previous: Summariser | undefined,
+  others: readonly Summariser[],
+): Summariser | undefined => {
+  const holds = (s: Summariser) => historyTokens <= Math.floor(s.window * THRESHOLD_RATIO)
+  if (previous && previous.window > target && holds(previous)) return previous
+  const bigger = [...(previous ? [previous] : []), ...others]
+    .filter((s) => s.window > target)
+    .sort((a, b) => b.window - a.window)
+  return bigger.find(holds) ?? bigger[0]
+}
+
+/** What the fitting did - what the chat says. */
+export type FitOutcome =
+  /** Nothing to do: the window is unknown, or the conversation fits. */
+  | { kind: 'none' }
+  /** Summarised to fit. */
+  | { kind: 'compacted'; window: number; by: string }
+  /** Summarised as far as it goes, and still too long. */
+  | { kind: 'too-long'; window: number; by: string }
+  /** No model can write the summary, or it failed. */
+  | { kind: 'no-summary'; window: number }
+
+/** The summary in place of the first `covered` messages of a session's transcript. */
+interface View {
+  summary: StoredMessage
+  covered: number
+  /** The window it was made for. */
+  window: number
+}
+
+/**
+ * The core's memory with a fitted view per session: `load` gives the summary and what came after
+ * it while a view is set; `append` always goes to the whole transcript underneath. The core's own
+ * compaction (`replace`) rewrites the transcript as before (and the view goes).
+ */
+export class FittingStore implements ContextStore {
+  readonly dbName?: string
+  readonly inner: ContextStore
+  private readonly views = new Map<string, View>()
+  constructor(inner: ContextStore) {
+    this.inner = inner
+    this.dbName = inner.dbName
+  }
+  /** The whole transcript, whatever view is set. */
+  full(sessionId: string): Promise<StoredMessage[]> {
+    return this.inner.load(sessionId)
+  }
+  view(sessionId: string): View | undefined {
+    return this.views.get(sessionId)
+  }
+  setView(sessionId: string, view: View | undefined): void {
+    if (view) this.views.set(sessionId, view)
+    else this.views.delete(sessionId)
+  }
+  async load(sessionId: string): Promise<StoredMessage[]> {
+    const all = await this.inner.load(sessionId)
+    const view = this.views.get(sessionId)
+    if (!view || all.length < view.covered) return all
+    return [view.summary, ...all.slice(view.covered)]
+  }
+  append(sessionId: string, message: StoredMessage): Promise<void> {
+    return this.inner.append(sessionId, message)
+  }
+  async replace(sessionId: string, messages: StoredMessage[]): Promise<void> {
+    this.views.delete(sessionId)
+    await this.inner.replace(sessionId, messages)
+  }
+  async clear(sessionId: string): Promise<void> {
+    this.views.delete(sessionId)
+    await this.inner.clear(sessionId)
+  }
+}
+
+/** The most recent messages kept as they are: as many as fit half the room (at most 6). */
+const keptRecent = (messages: readonly StoredMessage[], room: number): number => {
+  for (const keep of [6, 4, 2]) {
+    if (messages.length <= keep) continue
+    if (estimateMessagesTokens(messages.slice(-keep)) <= room / 2) return keep
+  }
+  return 0
+}
+
+/**
+ * Fit a session's conversation to a run's window, before the run: nothing when the window is
+ * unknown or the conversation fits (a view made for a smaller window is dropped then - the whole
+ * transcript is back), else a summary on `pickSummariser`'s model as a view. Never throws: a
+ * failed summary is said (`no-summary`) and the run goes on with the core's own compaction.
+ */
+export const fitHistory = async (input: {
+  store: FittingStore
+  sessionId: string
+  window: number | undefined
+  overhead: number
+  previous: Summariser | undefined
+  others: readonly Summariser[]
+  signal?: AbortSignal
+  /** A bound on the summary's call. */
+  timeoutMs?: number
+  compress?: typeof compressHistory
+}): Promise<FitOutcome> => {
+  const { store, sessionId, window, overhead } = input
+  if (window === undefined) {
+    store.setView(sessionId, undefined)
+    return { kind: 'none' }
+  }
+  const all = await store.full(sessionId)
+  const tokens = estimateMessagesTokens(all)
+  if (historyFits(tokens, window, overhead)) {
+    store.setView(sessionId, undefined)
+    return { kind: 'none' }
+  }
+  const room = historyRoom(window, overhead)
+  // A view made for this window or a smaller one still serves, when it fits.
+  const held = store.view(sessionId)
+  if (held && held.window <= window && all.length >= held.covered) {
+    const viewed = [held.summary, ...all.slice(held.covered)]
+    if (historyFits(estimateMessagesTokens(viewed), window, overhead)) return { kind: 'none' }
+  }
+  const by = pickSummariser(tokens, window, input.previous, input.others)
+  if (!by || room <= 0) return { kind: 'no-summary', window }
+  const keep = keptRecent(all, room)
+  const compress = input.compress ?? compressHistory
+  const model = await by.model().catch(() => undefined)
+  if (!model) return { kind: 'no-summary', window }
+  const compacted = await compress(all, model, {
+    force: true,
+    keepRecent: keep,
+    // The summariser reads what its own window holds (the newest part, when not all of it).
+    maxInputTokens: Math.floor(by.window * 0.6),
+    summaryMaxTokens: Math.max(200, Math.min(1500, Math.floor(room / 3))),
+    ...(input.signal ? { abortSignal: input.signal } : {}),
+    ...(input.timeoutMs ? { timeoutMs: input.timeoutMs } : {}),
+  }).catch(() => all)
+  if (compacted === all || compacted.length === 0 || compacted[0]?.role !== 'system')
+    return { kind: 'no-summary', window }
+  store.setView(sessionId, { summary: compacted[0], covered: all.length - keep, window })
+  return historyFits(estimateMessagesTokens(compacted), window, overhead)
+    ? { kind: 'compacted', window, by: by.label }
+    : { kind: 'too-long', window, by: by.label }
+}

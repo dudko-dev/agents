@@ -195,6 +195,19 @@ not).
   on a machine with less than 24 GiB of VRAM (32k up to 48 GiB, 256k above:
   docs.ollama.com/context-length, read 2026-11-30). Set the window the server was started with
   in the form (Ollama: `OLLAMA_CONTEXT_LENGTH`, llama-server: `-c`, vLLM: `--max-model-len`).
+- **A chat that outgrows a model's window.** In the composer's model menu a model whose known
+  window cannot hold the conversation says "too small for this chat" (and a model without native
+  tool calls "tools through instructions"). Switch to it anyway - in the menu, in Settings →
+  Models, or by Auto - and before its next run the earlier conversation is summarised to fit it,
+  by the model the chat ran on, or else by the connected model with the largest window - never by
+  the small model, which cannot read it. The chat says so, and which model summarised it; the whole
+  conversation is kept, and a model with a larger window reads all of it again. A window nobody
+  stated (a server that lists none, the form left empty) is never fitted to.
+- **Why a run failed.** A failed run says what happened and what to do: the conversation too
+  long for the model's window (or the instructions and tools alone, in a new chat), a model that
+  wrote no plan the agent could read or none at all, a plan cut off at the share of a window the
+  app assumed (enter the server's window in its card), or a server that refused tool calls (set
+  them to "Through instructions"). The provider's own text is never shown.
 - **Tools.** By default the app asks for tool calls in the core's prompted JSON ("Through
   instructions"), which any model can write; "Native function calling" is for a model and a
   server that support it. A run that uses a model without native tool calls runs ALL its stages

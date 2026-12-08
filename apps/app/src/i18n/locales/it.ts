@@ -153,6 +153,22 @@ const it: Catalog = {
     'Il tuo server non ha risposto. Controlla che sia ancora in esecuzione e accetti questa pagina (Impostazioni → Fornitori).',
   'err.run':
     'Non è stato possibile completare la risposta. Riprova; se succede ancora, controlla il fornitore e i suoi modelli nelle impostazioni.',
+  'err.runContext':
+    'Questa conversazione è troppo lunga per {model} (la sua finestra è di ~{window} token), anche con la parte precedente riassunta. Inizia una nuova chat o scegli un modello con una finestra più ampia.',
+  'err.runContextNoSize':
+    'Questa conversazione è troppo lunga per la finestra di {model}, anche con la parte precedente riassunta. Inizia una nuova chat o scegli un modello con una finestra più ampia.',
+  'err.runOverhead':
+    "Le sole istruzioni e gli strumenti dell'agente richiedono circa {tokens} token, più di quanti ne contenga la finestra di {model}. Scegli un modello con una finestra più ampia o disattiva alcuni server MCP e skill.",
+  'err.runNoPlan':
+    "{model} non ha seguito il formato dell'agente: non ha scritto un piano che l'agente potesse leggere. Riprova o scegli un modello più potente.",
+  'err.runCutOff':
+    '{model} è stato interrotto a {tokens} token prima di finire il piano. Scegli un modello più potente o con una finestra più ampia.',
+  'err.runCutAssumed':
+    "{model} è stato interrotto a {tokens} token prima di finire il piano: è la sua quota di una finestra di {window} token che l'app ha ipotizzato perché {server} non ne indica una. Se il server lo esegue con una finestra più ampia, inseriscila in Impostazioni → Fornitori → {server}.",
+  'err.runNoAnswer':
+    '{model} non ha scritto alcuna risposta. Riprova o scegli un modello più potente.',
+  'err.toolsRefused':
+    '{server} ha rifiutato le chiamate agli strumenti per {model}. In Impostazioni → Fornitori imposta le chiamate agli strumenti su «Tramite istruzioni» o scegli un altro modello.',
   'tiers.title': 'Modelli',
   'tiers.providerTitle': 'Modelli di {provider}',
   'tiers.lead': 'Scelti per te tra quelli offerti da {provider}. Puoi cambiarli uno per uno.',
@@ -215,6 +231,14 @@ const it: Catalog = {
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto tra tutti i fornitori',
   'chat.autoAcrossShort': 'Auto · tutti',
+  'chat.fitDone':
+    'Passato a {model} (finestra di ~{window} token): la conversazione precedente è stata riassunta da {by} per starci.',
+  'chat.fitTooLong':
+    'Passato a {model} (finestra di ~{window} token): anche riassunta da {by}, questa conversazione è troppo lunga per lui. Inizia una nuova chat o scegli un modello con una finestra più ampia.',
+  'chat.fitNone':
+    'Questa conversazione è troppo lunga per {model} (finestra di ~{window} token) e nessun modello collegato è riuscito a riassumerla. Inizia una nuova chat o scegli un modello con una finestra più ampia.',
+  'chat.tooSmall': 'troppo piccolo per questa chat',
+  'chat.noToolCalls': 'strumenti tramite istruzioni',
   'chat.allModels': 'Tutti i modelli…',
   'files.add': 'Aggiungi file',
   'files.downloadAll': 'Scarica tutto (.zip)',

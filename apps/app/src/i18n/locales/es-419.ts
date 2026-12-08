@@ -72,6 +72,8 @@ const es419: Catalog = {
   'mcp.groupsNote': es['mcp.groupsNote'].replace('añada', 'agregue'),
   'mcp.err.notSaved':
     'El navegador no lo guardó: su almacenamiento para este sitio está lleno o no está disponible. No se cambió nada.',
+  'err.runCutAssumed': es['err.runCutAssumed'].replace('Ajustes', 'Configuración'),
+  'err.toolsRefused': es['err.toolsRefused'].replace('Ajustes', 'Configuración'),
 }
 
 export default es419

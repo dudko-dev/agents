@@ -152,6 +152,22 @@ const ptBR: Catalog = {
     'Seu servidor não respondeu. Verifique se ele ainda está rodando e aceita esta página (Configurações → Provedores).',
   'err.run':
     'Não foi possível concluir a resposta. Tente de novo; se continuar acontecendo, confira o provedor e os modelos dele nas configurações.',
+  'err.runContext':
+    'Esta conversa é longa demais para {model} (a janela dele é de ~{window} tokens), mesmo com a parte anterior resumida. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'err.runContextNoSize':
+    'Esta conversa é longa demais para a janela de {model}, mesmo com a parte anterior resumida. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'err.runOverhead':
+    'Só as instruções e as ferramentas do agente precisam de cerca de {tokens} tokens, mais do que cabe na janela de {model}. Escolha um modelo com uma janela maior ou desative alguns servidores MCP e habilidades.',
+  'err.runNoPlan':
+    '{model} não seguiu o formato do agente: não escreveu nenhum plano que o agente pudesse ler. Tente de novo ou escolha um modelo mais forte.',
+  'err.runCutOff':
+    '{model} foi cortado em {tokens} tokens antes de terminar o plano. Escolha um modelo mais forte ou um com uma janela maior.',
+  'err.runCutAssumed':
+    '{model} foi cortado em {tokens} tokens antes de terminar o plano: a parte dele de uma janela de {window} tokens que o app supôs porque {server} não informa nenhuma. Se o servidor o executa com uma janela maior, informe-a em Configurações → Provedores → {server}.',
+  'err.runNoAnswer':
+    '{model} não escreveu nenhuma resposta. Tente de novo ou escolha um modelo mais forte.',
+  'err.toolsRefused':
+    '{server} recusou chamadas de ferramentas para {model}. Em Configurações → Provedores, defina as chamadas de ferramentas como “Por instruções” ou escolha outro modelo.',
   'tiers.title': 'Modelos',
   'tiers.providerTitle': 'Modelos de {provider}',
   'tiers.lead':
@@ -215,6 +231,14 @@ const ptBR: Catalog = {
   'chat.auto': 'Automático',
   'chat.autoAcross': 'Automático entre provedores',
   'chat.autoAcrossShort': 'Automático · todos',
+  'chat.fitDone':
+    'Trocado para {model} (janela de ~{window} tokens): a conversa anterior foi resumida por {by} para caber.',
+  'chat.fitTooLong':
+    'Trocado para {model} (janela de ~{window} tokens): mesmo resumida por {by}, esta conversa é longa demais para ele. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'chat.fitNone':
+    'Esta conversa é longa demais para {model} (janela de ~{window} tokens) e nenhum modelo conectado conseguiu resumi-la. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'chat.tooSmall': 'pequeno demais para este chat',
+  'chat.noToolCalls': 'ferramentas por instruções',
   'chat.allModels': 'Todos os modelos…',
   'files.add': 'Adicionar arquivos',
   'files.downloadAll': 'Baixar tudo (.zip)',

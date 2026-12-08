@@ -150,6 +150,21 @@ const ht: Catalog = {
     'Sèvè ou pa reponn. Verifye li toujou ap mache epi li aksepte paj sa a (Paramèt → Founisè).',
   'err.run':
     'Repons lan pa t ka fini. Eseye ankò; si sa kontinye rive, verifye founisè a ak modèl li yo nan paramèt yo.',
+  'err.runContext':
+    'Konvèsasyon sa a twò long pou {model} (fenèt li se ~{window} token), menm avèk pati anvan an rezime. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
+  'err.runContextNoSize':
+    'Konvèsasyon sa a twò long pou fenèt {model}, menm avèk pati anvan an rezime. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
+  'err.runOverhead':
+    'Sèlman enstriksyon ak zouti ajan an bezwen anviwon {tokens} token, plis pase sa fenèt {model} ka kenbe. Chwazi yon modèl ki gen yon fenèt pi gwo, oswa fèmen kèk sèvè MCP ak konpetans.',
+  'err.runNoPlan':
+    '{model} pa swiv fòma ajan an: li pa ekri okenn plan ajan an ka li. Eseye ankò, oswa chwazi yon modèl ki pi fò.',
+  'err.runCutOff':
+    '{model} te koupe nan {tokens} token anvan li fini plan li. Chwazi yon modèl ki pi fò, oswa youn ki gen yon fenèt pi gwo.',
+  'err.runCutAssumed':
+    '{model} te koupe nan {tokens} token anvan li fini plan li: se pati pa li nan yon fenèt {window} token aplikasyon an te sipoze paske {server} pa bay okenn. Si sèvè a kouri l ak yon fenèt pi gwo, mete l nan Paramèt → Founisè → {server}.',
+  'err.runNoAnswer': '{model} pa ekri okenn repons. Eseye ankò, oswa chwazi yon modèl ki pi fò.',
+  'err.toolsRefused':
+    '{server} refize apèl zouti pou {model}. Nan Paramèt → Founisè, mete apèl zouti li yo sou “Atravè enstriksyon”, oswa chwazi yon lòt modèl.',
   'tiers.title': 'Modèl yo',
   'tiers.providerTitle': 'Modèl {provider} yo',
   'tiers.lead': 'Nou chwazi yo pou ou nan sa {provider} ofri. Ou ka chanje nenpòt nan yo.',
@@ -208,6 +223,14 @@ const ht: Catalog = {
   'chat.auto': 'Otomatik',
   'chat.autoAcross': 'Otomatik nan tout founisè yo',
   'chat.autoAcrossShort': 'Otomatik · tout',
+  'chat.fitDone':
+    'Chanje pou {model} (fenèt ~{window} token): {by} rezime konvèsasyon anvan an pou l ka anfòm.',
+  'chat.fitTooLong':
+    'Chanje pou {model} (fenèt ~{window} token): menm rezime pa {by}, konvèsasyon sa a twò long pou li. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
+  'chat.fitNone':
+    'Konvèsasyon sa a twò long pou {model} (fenèt ~{window} token), e okenn modèl ki konekte pa t ka rezime l. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
+  'chat.tooSmall': 'twò piti pou chat sa a',
+  'chat.noToolCalls': 'zouti atravè enstriksyon',
   'chat.allModels': 'Tout modèl yo…',
   'files.add': 'Ajoute fichye',
   'files.downloadAll': 'Telechaje tout (.zip)',

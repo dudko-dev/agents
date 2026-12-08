@@ -199,10 +199,10 @@ export const isStale = (fetchedAt: number, now: number): boolean =>
  * meaning"). 5: OpenRouter's embedding models are kept too (`/api/v1/models?output_modalities=
  * embeddings`, `embedding: true`; `embeddingsUnread` when they could not be read). 6: the local
  * server's image models are marked (`image: true`, `imageEdits`; never a chat model). 7: and its
- * speech models (`speech: true`). A stored
- * listing of an earlier schema is read again like a stale one.
+ * speech models (`speech: true`). 8: a server model's window the app assumed is marked
+ * (`windowAssumed`). A stored listing of an earlier schema is read again like a stale one.
  */
-export const LISTING_SCHEMA = 7
+export const LISTING_SCHEMA = 8
 
 export const isOutdated = (listing: { schema?: number }): boolean =>
   (listing.schema ?? 1) < LISTING_SCHEMA

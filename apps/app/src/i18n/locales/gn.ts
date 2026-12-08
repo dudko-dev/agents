@@ -153,6 +153,21 @@ const gn: Catalog = {
     'Nde servidor ndombohováiri. Ehecha omba’apopa gueteri ha omoneĩpa ko kuatiarogue (Ñemboheko → Me’ẽhára).',
   'err.run':
     'Mbohovái ndaikatúi oñembopaha. Eñeha’ã jey; ojejapo jeýramo, ehesa’ỹijo proveedor ha imodelokuéra ñemboheko-pe.',
+  'err.runContext':
+    'Ko ñemongeta ipukueterei {model}-pe guarã (iovetã ~{window} token), jepe oñembohapemi yma guare. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
+  'err.runContextNoSize':
+    'Ko ñemongeta ipukueterei {model} ovetãme guarã, jepe oñembohapemi yma guare. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
+  'err.runOverhead':
+    'Agente mbo’epy ha tembiporu añoite oikotevẽ {tokens} token rupi, hetave {model} ovetãme oikéva ári. Eiporavo modelo ovetã tuichavéva, térã emboguete MCP servidor ha katupyry.',
+  'err.runNoPlan':
+    '{model} ndohapykuéri agente formato: ndohai peteĩ plan agente ikatúva omoñe’ẽ. Eha’ã jey, térã eiporavo modelo imbaretevéva.',
+  'err.runCutOff':
+    '{model} oñekytĩ {tokens} token-pe omohu’ã mboyve iplan. Eiporavo modelo imbaretevéva, térã ovetã tuichavéva.',
+  'err.runCutAssumed':
+    '{model} oñekytĩ {tokens} token-pe omohu’ã mboyve iplan: kóva hína ipehẽngue peteĩ ovetã {window} token-gui, app oimo’ãva {server} ndohechaukáigui mba’eve. Pe servidor omomba’apóramo ovetã tuichavéva reheve, emoinge Ñemboheko → Me’ẽhára → {server}-pe.',
+  'err.runNoAnswer': '{model} ndohai mbohovái. Eha’ã jey, térã eiporavo modelo imbaretevéva.',
+  'err.toolsRefused':
+    '{server} ombotove tembiporu ñehenói {model}-pe guarã. Ñemboheko → Me’ẽhára-pe, emoĩ tembiporu ñehenói “Mbo’epy rupive”-pe, térã eiporavo ambue modelo.',
   'tiers.title': 'Modelokuéra',
   'tiers.providerTitle': '{provider} modelokuéra',
   'tiers.lead': 'Ojeporavo ndéve {provider} ome’ẽva apytégui. Ikatu emoambue oimeraẽva.',
@@ -211,6 +226,14 @@ const gn: Catalog = {
   'chat.auto': 'Ijeheguiete',
   'chat.autoAcross': 'Ijeheguiete opaite me’ẽhára ndive',
   'chat.autoAcrossShort': 'Ijeheguiete · opaite',
+  'chat.fitDone':
+    'Oñemoambue {model}-pe (ovetã ~{window} token): {by} ombohapemi ñemongeta yma guare oike hag̃ua.',
+  'chat.fitTooLong':
+    'Oñemoambue {model}-pe (ovetã ~{window} token): jepe {by} ombohapemi, ko ñemongeta ipukueterei chupe. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
+  'chat.fitNone':
+    'Ko ñemongeta ipukueterei {model}-pe guarã (ovetã ~{window} token), ha ni peteĩ modelo oñembojoajúva ndaikatúi ombohapemi. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
+  'chat.tooSmall': 'michĩeterei ko chat-pe guarã',
+  'chat.noToolCalls': 'tembiporu mbo’epy rupive',
   'chat.allModels': 'Opaite modelo…',
   'files.add': 'Embojoapy archivokuéra',
   'files.downloadAll': 'Emboguejy opavave (.zip)',

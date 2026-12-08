@@ -152,6 +152,21 @@ const hu: Catalog = {
     'A szervered nem válaszolt. Ellenőrizd, hogy még fut-e, és elfogadja-e ezt az oldalt (Beállítások → Szolgáltatók).',
   'err.run':
     'A választ nem sikerült befejezni. Próbálja újra; ha ismétlődik, ellenőrizze a szolgáltatót és modelljeit a beállításokban.',
+  'err.runContext':
+    'Ez a beszélgetés túl hosszú a(z) {model} számára (az ablaka ~{window} token), még a korábbi rész összefoglalásával is. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
+  'err.runContextNoSize':
+    'Ez a beszélgetés túl hosszú a(z) {model} ablakához, még a korábbi rész összefoglalásával is. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
+  'err.runOverhead':
+    'Már maguk az ügynök utasításai és eszközei is kb. {tokens} tokent igényelnek, többet, mint amennyi a(z) {model} ablakába fér. Válasszon nagyobb ablakú modellt, vagy kapcsoljon ki néhány MCP-kiszolgálót és képességet.',
+  'err.runNoPlan':
+    'A(z) {model} nem követte az ügynök formátumát: nem írt olyan tervet, amelyet az ügynök el tudna olvasni. Próbálja újra, vagy válasszon erősebb modellt.',
+  'err.runCutOff':
+    'A(z) {model} {tokens} tokennél megszakadt, mielőtt befejezte volna a tervét. Válasszon erősebb vagy nagyobb ablakú modellt.',
+  'err.runCutAssumed':
+    'A(z) {model} {tokens} tokennél megszakadt, mielőtt befejezte volna a tervét: ez a része egy {window} tokenes ablaknak, amelyet az alkalmazás feltételezett, mert a(z) {server} nem ad meg ablakot. Ha a kiszolgáló nagyobb ablakkal futtatja, adja meg itt: Beállítások → Szolgáltatók → {server}.',
+  'err.runNoAnswer': 'A(z) {model} nem írt választ. Próbálja újra, vagy válasszon erősebb modellt.',
+  'err.toolsRefused':
+    'A(z) {server} elutasította a(z) {model} eszközhívásait. A(z) Beállítások → Szolgáltatók alatt állítsa az eszközhívásokat erre: „Utasításokon át”, vagy válasszon másik modellt.',
   'tiers.title': 'Modellek',
   'tiers.providerTitle': 'A(z) {provider} modelljei',
   'tiers.lead': 'Az Ön számára választva a(z) {provider} kínálatából. Bármelyik lecserélhető.',
@@ -211,6 +226,14 @@ const hu: Catalog = {
   'chat.auto': 'Automatikus',
   'chat.autoAcross': 'Automatikus, minden szolgáltatóból',
   'chat.autoAcrossShort': 'Automatikus · mind',
+  'chat.fitDone':
+    'Átváltva erre: {model} (ablak ~{window} token): a korábbi beszélgetést a(z) {by} foglalta össze, hogy elférjen.',
+  'chat.fitTooLong':
+    'Átváltva erre: {model} (ablak ~{window} token): még a(z) {by} összefoglalásával is túl hosszú számára ez a beszélgetés. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
+  'chat.fitNone':
+    'Ez a beszélgetés túl hosszú a(z) {model} számára (ablak ~{window} token), és egyik csatlakoztatott modell sem tudta összefoglalni. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
+  'chat.tooSmall': 'túl kicsi ehhez a csevegéshez',
+  'chat.noToolCalls': 'eszközök utasításokon át',
   'chat.allModels': 'Minden modell…',
   'files.add': 'Fájlok hozzáadása',
   'files.downloadAll': 'Összes letöltése (.zip)',

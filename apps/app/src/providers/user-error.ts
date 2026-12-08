@@ -35,7 +35,7 @@ export const noImageMarker = (provider: ProviderId, reason: string | undefined):
 /** A reason word that means the provider's content policy refused the request. */
 const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|moderation/i
 
-const MARKER =
+export const MARKER =
   /\[provider ([a-z]+(?::[a-z0-9]{1,24})?) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(elsewhere)|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
 
 /**
@@ -87,11 +87,52 @@ export const isOutOfBalance = (provider: ProviderId, err: unknown): boolean => {
  */
 const CANNOT_TAKE = /can't take (images|PDF files|file attachments)/
 
+/**
+ * What the marker says, after it, when the provider refused the prompt for its length - read by
+ * the core's own check (`contextOverflowOf`) on the provider's answer, here where it is still
+ * there. The core turns it into its `ContextWindowExceededError` (it matches the core's words), so
+ * the chat says "too long for this model" instead of a bare 400.
+ */
+export const CONTEXT_REFUSED = 'the prompt is too long for the context window'
+
+/**
+ * What the marker says, after it, when the provider refused the TOOLS or the structured output a
+ * call carried (a server or a model without function calling): the chat says that, with the way
+ * to "Through instructions".
+ */
+export const TOOLS_REFUSED = 'the provider refused tool calls or structured output'
+
 /** A sentence of the catalog, with its parameters. */
 export interface UserError {
   key: MessageKey
   params?: Record<string, string | number>
 }
+
+/**
+ * What the chat knows of the run a failure ended, to name it in the sentence: the model that plans
+ * and answers (the Smart role's, or the one model chosen), its window, the person's server it runs
+ * on, and whether the chat had earlier turns. Never anything of the provider's answer.
+ */
+export interface RunErrorContext {
+  /** The model, as the chat names it. */
+  model?: string
+  /** Its window when the app knows it (the listing's, or the person's - `knownWindow`). */
+  window?: number
+  /** Its window is the app's guess: a server whose listing and form name none. */
+  windowAssumed?: boolean
+  /** The person's server it runs on (its card's name), when it is one. */
+  server?: string
+  /** The chat had no earlier turn: what did not fit is the instructions and tools alone. */
+  firstTurn?: boolean
+  /** The estimated size of the instructions and tools every call carries. */
+  overhead?: number
+  /** The reader of the core's own failures (`run-error.ts`' `runFailure`). */
+  failure?: (text: string, run: RunErrorContext) => UserError | undefined
+}
+
+/** A window as the chat says it: "32k", "4,096". */
+export const windowWords = (tokens: number): string =>
+  tokens >= 10_000 ? `${Math.round(tokens / 1000)}k` : tokens.toLocaleString('en-US')
 
 /**
  * Any error of a key check or a run, as a translated sentence (the key form and the chat both
@@ -100,13 +141,18 @@ export interface UserError {
  * not be finished". The provider's
  * own text is never part of it.
  */
-export const toUserError = (err: unknown): UserError => {
+export const toUserError = (err: unknown, run?: RunErrorContext): UserError => {
   if (err instanceof ProviderError)
     return { key: errorMessageKey(err.code), params: { status: err.status ?? 0, ...err.detail } }
   const text = typeof err === 'string' ? err : err instanceof Error ? err.message : ''
   // First: such a run's error also quotes the marker of the call that was refused.
   const refused = CANNOT_TAKE.exec(text)
   if (refused) return { key: refused[1] === 'images' ? 'att.noImages' : 'att.noFiles' }
+  // The core's own failures and a refusal of the tools: before the marker, which such a text may
+  // also carry (the call that was refused). The reader is handed in by the chat
+  // (`run-error.ts`): this module is in the first script (the key form), the core is not.
+  const failure = run?.failure?.(text, run)
+  if (failure) return failure
   const device = DEVICE_MARKER.exec(text)
   if (device) return { key: DEVICE_KEYS[device[1] as keyof typeof DEVICE_KEYS] }
   const m = MARKER.exec(text)

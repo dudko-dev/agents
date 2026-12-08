@@ -70,8 +70,11 @@ import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import type { SearchFailure } from '../agent/search.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import { toUserError } from '../providers/user-error.ts'
-import { isServerProvider, type ProviderId } from '../providers/types.ts'
+import { toUserError, windowWords, type RunErrorContext } from '../providers/user-error.ts'
+import { toRunError } from '../providers/run-error.ts'
+import { historyFits, knownRunWindow, knownWindow } from '../agent/fit-history.ts'
+import type { useFitHistory } from '../agent/use-fit-history.ts'
+import { isServerProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
 import type { Translate } from '../i18n/format.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { host } from '#app-host'
@@ -123,10 +126,56 @@ const EmptyState = ({
 }
 
 /** A run's error in words of the catalog (`toUserError`) - never the provider's own text. */
-const RunError = ({ content }: { content: string }) => {
+const RunError = ({ content, run }: { content: string; run: RunErrorContext | undefined }) => {
   const { t } = useI18n()
-  const { key, params } = toUserError(content)
+  const { key, params } = toRunError(content, run)
   return <p className="run-error">{t(key, params)}</p>
+}
+
+/** What a run's error names: the model that plans and answers, its window and server (`toUserError`). */
+const runContextOf = (
+  picks: RolePicks | undefined,
+  overhead: number,
+): Omit<RunErrorContext, 'firstTurn'> | undefined => {
+  if (!picks) return undefined
+  const { provider, model } = picks.smart
+  const window = knownRunWindow(picks)
+  return {
+    model: model.label,
+    ...(window ? { window } : {}),
+    ...(model.windowAssumed ? { windowAssumed: true } : {}),
+    ...(isServerProvider(provider) ? { server: PROVIDERS[provider].label } : {}),
+    overhead,
+  }
+}
+
+/** A conversation fitted to a smaller window, or not: said above the composer until dismissed. */
+const FitLine = ({ fit }: { fit: ReturnType<typeof useFitHistory> }) => {
+  const { t } = useI18n()
+  const notice = fit.notice
+  if (!notice) return null
+  const { outcome } = notice
+  const window = windowWords(outcome.window)
+  const text =
+    outcome.kind === 'compacted'
+      ? t('chat.fitDone', { model: notice.model, window, by: outcome.by })
+      : outcome.kind === 'too-long'
+        ? t('chat.fitTooLong', { model: notice.model, window, by: outcome.by })
+        : t('chat.fitNone', { model: notice.model, window })
+  return (
+    <p
+      className="notice notice--bar"
+      role="status"
+      data-testid="fit-notice"
+      data-kind={outcome.kind}
+    >
+      <InfoIcon />
+      <span>{text}</span>
+      <button type="button" className="btn btn--small" onClick={fit.dismiss}>
+        {t('common.dismiss')}
+      </button>
+    </p>
+  )
 }
 
 const UNAVAILABLE_TEXT = {
@@ -460,6 +509,9 @@ const modelOptions = (input: {
   acrossPicks: RolePicks | undefined
   rolesInUse: RolePicks | undefined
   chatModel: RoleModel | undefined
+  /** The conversation's estimated size and what every call carries besides it. */
+  size: number
+  overhead: number
 }): ComposerModelOption[] => {
   const { t } = input
   const several = input.connected.length > 1
@@ -469,6 +521,17 @@ const modelOptions = (input: {
     return listing ? [{ provider, eligible: eligibleModels(provider, listing.models) }] : []
   })
   const tierNames = (tiers: readonly Tier[]) => tiers.map((tier) => t(`tiers.${tier}`)).join(' · ')
+  // What the app knows a model cannot do for this chat: its window too small for the conversation
+  // (a window it knows - never a guess), tool calls only through instructions.
+  const caveats = (model: ModelInfo): string[] => {
+    const window = knownWindow(model)
+    return [
+      ...(window && input.size > 0 && !historyFits(input.size, window, input.overhead)
+        ? [t('chat.tooSmall')]
+        : []),
+      ...(!model.tools ? [t('chat.noToolCalls')] : []),
+    ]
+  }
   return menuRows({ providers, picks: input.rolesInUse, chosen: input.chatModel }).flatMap(
     (row): ComposerModelOption[] => {
       switch (row.kind) {
@@ -490,15 +553,20 @@ const modelOptions = (input: {
                 },
               ]
             : []
-        case 'model':
+        case 'model': {
+          const notes = [
+            ...(row.tiers?.length ? [tierNames(row.tiers)] : []),
+            ...caveats(row.model!),
+          ]
           return [
             {
               id: row.id,
               label: row.model!.label,
-              ...(row.tiers?.length ? { group: tierNames(row.tiers) } : {}),
+              ...(notes.length ? { group: notes.join(' · ') } : {}),
               ...(several ? { section: PROVIDERS[row.provider!].label } : {}),
             },
           ]
+        }
         case 'all':
           return [{ id: row.id, label: t('chat.allModels') }]
       }
@@ -530,6 +598,8 @@ export const ChatScreen = ({
   onChatModel,
   onAuto,
   run,
+  fit,
+  overhead,
   unavailable,
   imageRefusals,
   searchFailures,
@@ -569,6 +639,10 @@ export const ChatScreen = ({
   onAuto: (across: boolean) => void
   /** How a message is run: the agent's run, watched for models the key cannot use. */
   run: UseAgentReturn['run']
+  /** The conversation fitted to the run's window (`agent/use-fit-history.ts`). */
+  fit: ReturnType<typeof useFitHistory>
+  /** What every call carries besides the conversation (tokens, estimated). */
+  overhead: number
   /** By assistant message id: the models its run could not use (`agent/use-unavailable.ts`). */
   unavailable: Record<string, UnavailableModel[]>
   /** By assistant message id: the images a provider refused to make (their markers). */
@@ -738,11 +812,26 @@ export const ChatScreen = ({
         acrossPicks,
         rolesInUse: across && acrossPicks ? acrossPicks : autoPicks,
         chatModel,
+        size: fit.size,
+        overhead,
       }),
-    [t, operator, connected, listings, autoPicks, acrossPicks, across, chatModel],
+    [
+      t,
+      operator,
+      connected,
+      listings,
+      autoPicks,
+      acrossPicks,
+      across,
+      chatModel,
+      fit.size,
+      overhead,
+    ],
   )
   // What will answer: the one chosen model, Auto across providers, or Auto.
   const several = connected.length > 1
+  // What a failed run's sentence names (the model that plans and answers, its window and server).
+  const runContext = runContextOf(picks, overhead)
   // A run's failed models, as the chat says them: "not available to this key" always; a refused
   // key or an empty balance per role only with several providers (with one, the run's own error
   // says it already, for the one provider there is).
@@ -816,7 +905,20 @@ export const ChatScreen = ({
         ) : m.error && failed(m.id).some((f) => f.kind === 'unavailable') ? (
           <Unavailable models={failed(m.id)} onModels={onModels} named={several} />
         ) : m.error ? (
-          <RunError content={m.content} />
+          <RunError
+            content={m.content}
+            run={
+              runContext && {
+                ...runContext,
+                firstTurn: !agent.messages
+                  .slice(
+                    0,
+                    agent.messages.findIndex((x) => x.id === m.id),
+                  )
+                  .some((x) => x.role === 'assistant'),
+              }
+            }
+          />
         ) : (
           <Markdown text={m.content} streaming={m.pending} className="md" />
         )
@@ -980,6 +1082,7 @@ export const ChatScreen = ({
           <>
             {HostBar && <HostBar />}
             <ScanReadingLine readings={readings} />
+            <FitLine fit={fit} />
             <DeviceImageLine />
             <WriteProblem files={files} />
             {readOther && (

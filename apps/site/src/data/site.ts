@@ -92,7 +92,7 @@ export const APPS = [
 
 export const TERMS_UPDATED = '2026-12-07'
 /** The date of the privacy policy (`/privacy/`): change it with the text. */
-export const PRIVACY_UPDATED = '2026-12-06'
+export const PRIVACY_UPDATED = '2026-12-08'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =
   'Open-source TypeScript agents that plan, call MCP tools and answer. One loop for Node and the browser, with a chat for React, Vue, Angular, Svelte or any page.'

@@ -155,6 +155,22 @@ const fr: Catalog = {
     'Votre serveur n’a pas répondu. Vérifiez qu’il tourne toujours et accepte cette page (Réglages → Fournisseurs).',
   'err.run':
     'La réponse n’a pas pu être terminée. Réessayez ; si cela se répète, vérifiez le fournisseur et ses modèles dans les paramètres.',
+  'err.runContext':
+    'Cette conversation est trop longue pour {model} (sa fenêtre est de ~{window} jetons), même avec la partie précédente résumée. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.',
+  'err.runContextNoSize':
+    'Cette conversation est trop longue pour la fenêtre de {model}, même avec la partie précédente résumée. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.',
+  'err.runOverhead':
+    "Les seules instructions et outils de l'agent demandent environ {tokens} jetons, plus que ne contient la fenêtre de {model}. Choisissez un modèle avec une fenêtre plus grande, ou désactivez des serveurs MCP et des compétences.",
+  'err.runNoPlan':
+    "{model} n'a pas suivi le format de l'agent : il n'a écrit aucun plan que l'agent puisse lire. Réessayez ou choisissez un modèle plus puissant.",
+  'err.runCutOff':
+    "{model} a été coupé à {tokens} jetons avant d'avoir fini son plan. Choisissez un modèle plus puissant, ou avec une fenêtre plus grande.",
+  'err.runCutAssumed':
+    "{model} a été coupé à {tokens} jetons avant d'avoir fini son plan : sa part d'une fenêtre de {window} jetons que l'app a supposée, faute de fenêtre indiquée par {server}. Si le serveur l'exécute avec une fenêtre plus grande, indiquez-la dans Réglages → Fournisseurs → {server}.",
+  'err.runNoAnswer':
+    "{model} n'a écrit aucune réponse. Réessayez ou choisissez un modèle plus puissant.",
+  'err.toolsRefused':
+    "{server} a refusé les appels d'outils pour {model}. Dans Réglages → Fournisseurs, réglez ses appels d'outils sur « Par des instructions », ou choisissez un autre modèle.",
   'tiers.title': 'Modèles',
   'tiers.providerTitle': 'Modèles de {provider}',
   'tiers.lead': 'Choisis pour vous parmi l’offre de {provider}. Vous pouvez changer chacun d’eux.',
@@ -218,6 +234,14 @@ const fr: Catalog = {
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto, tous fournisseurs confondus',
   'chat.autoAcrossShort': 'Auto · tous',
+  'chat.fitDone':
+    'Passage à {model} (fenêtre de ~{window} jetons) : la conversation précédente a été résumée par {by} pour tenir.',
+  'chat.fitTooLong':
+    'Passage à {model} (fenêtre de ~{window} jetons) : même résumée par {by}, cette conversation est trop longue pour lui. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.',
+  'chat.fitNone':
+    "Cette conversation est trop longue pour {model} (fenêtre de ~{window} jetons), et aucun modèle connecté n'a pu la résumer. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.",
+  'chat.tooSmall': 'trop petit pour cette discussion',
+  'chat.noToolCalls': 'outils par des instructions',
   'chat.allModels': 'Tous les modèles…',
   'files.add': 'Ajouter des fichiers',
   'files.downloadAll': 'Tout télécharger (.zip)',

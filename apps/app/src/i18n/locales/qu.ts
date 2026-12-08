@@ -155,6 +155,22 @@ const qu: Catalog = {
     'Servidorniyki mana kutichirqanchu. Qhaway llamk’achkanraqchu, kay p’anqatapas chaskichkanchu (Churanakuykuna → Quqkuna).',
   'err.run':
     'Kutichiyqa manam tukusqachu. Yapamanta ruway; sapa kuti kaqlla kaptinqa, proveedorta modelonkunatapas qhawariy configuracionpi.',
+  'err.runContext':
+    'Kay rimanakuyqa nisyu sunilla {model}-paq (ventananqa ~{window} token), ñawpaq partenta pisiyachispapas. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
+  'err.runContextNoSize':
+    'Kay rimanakuyqa nisyu sunilla {model} ventananpaq, ñawpaq partenta pisiyachispapas. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
+  'err.runOverhead':
+    'Agentepa kamachikuyninkunalla llamk’anankunallapas yaqa {tokens} tokenta munan, {model} ventananman yaykusqanmanta aswan. Aswan hatun ventanayuq modelota akllay, utaq wakin MCP servidorkunata yachaykunatapas wañuchiy.',
+  'err.runNoPlan':
+    '{model}qa manam agentepa formatonta qatirqanchu: manam agente ñawinchananpaq planta qillqarqanchu. Huktawan ruray, utaq aswan kallpasapa modelota akllay.',
+  'err.runCutOff':
+    '{model}qa {tokens} tokenpi kuchusqa karqan planninta tukunanmanta ñawpaq. Aswan kallpasapa modelota akllay, utaq aswan hatun ventanayuqta.',
+  'err.runCutAssumed':
+    '{model}qa {tokens} tokenpi kuchusqa karqan planninta tukunanmanta ñawpaq: {window} token ventanamanta partenmi, appqa chayta yuyaykurqan {server} mana imatapas nisqanrayku. Servidorqa aswan hatun ventanawan purichiptinqa, Churanakuykuna → Quqkuna → {server}-pi qillqay.',
+  'err.runNoAnswer':
+    '{model}qa manam kutichiyta qillqarqanchu. Huktawan ruray, utaq aswan kallpasapa modelota akllay.',
+  'err.toolsRefused':
+    '{server}qa {model}-paq llamk’ana waqyakuykunata mana chaskirqanchu. Churanakuykuna → Quqkuna-pi, llamk’ana waqyakuykunata “Kamachikuykunawan”-man churay, utaq huk modelota akllay.',
   'tiers.title': 'Modelokuna',
   'tiers.providerTitle': '{provider} modelokuna',
   'tiers.lead': 'Qampaq akllasqa, {provider} haywasqanmanta. Mayqintapas tikrayta atinki.',
@@ -214,6 +230,14 @@ const qu: Catalog = {
   'chat.auto': 'Kikillanmanta',
   'chat.autoAcross': 'Kikillanmanta tukuy quqkunapi',
   'chat.autoAcrossShort': 'Kikillanmanta · tukuy',
+  'chat.fitDone':
+    '{model}-man tikrasqa (ventana ~{window} token): ñawpaq rimanakuytaqa {by} pisiyachirqan yaykunanpaq.',
+  'chat.fitTooLong':
+    '{model}-man tikrasqa (ventana ~{window} token): {by} pisiyachiptinpas, kay rimanakuyqa nisyu sunillam paypaq. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
+  'chat.fitNone':
+    'Kay rimanakuyqa nisyu sunillam {model}-paq (ventana ~{window} token), manataq ni mayqin tinkisqa modelopas pisiyachiyta atirqanchu. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
+  'chat.tooSmall': 'nisyu huch’uy kay chatpaq',
+  'chat.noToolCalls': 'llamk’anakuna kamachikuykunawan',
   'chat.allModels': 'Llapan modelokuna…',
   'files.add': 'Archivokunata yapay',
   'files.downloadAll': 'Llapanta uraykachiy (.zip)',

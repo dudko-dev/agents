@@ -151,6 +151,22 @@ const pl: Catalog = {
     'Twój serwer nie odpowiedział. Sprawdź, czy nadal działa i akceptuje tę stronę (Ustawienia → Dostawcy).',
   'err.run':
     'Nie udało się dokończyć odpowiedzi. Spróbuj ponownie; jeśli to się powtarza, sprawdź dostawcę i jego modele w ustawieniach.',
+  'err.runContext':
+    'Ta rozmowa jest za długa dla {model} (jego okno to ~{window} tokenów), nawet po streszczeniu wcześniejszej części. Zacznij nowy czat lub wybierz model z większym oknem.',
+  'err.runContextNoSize':
+    'Ta rozmowa jest za długa dla okna modelu {model}, nawet po streszczeniu wcześniejszej części. Zacznij nowy czat lub wybierz model z większym oknem.',
+  'err.runOverhead':
+    'Same instrukcje i narzędzia agenta potrzebują około {tokens} tokenów, więcej niż mieści okno modelu {model}. Wybierz model z większym oknem lub wyłącz część serwerów MCP i umiejętności.',
+  'err.runNoPlan':
+    '{model} nie zachował formatu agenta: nie napisał planu, który agent mógłby odczytać. Spróbuj ponownie lub wybierz mocniejszy model.',
+  'err.runCutOff':
+    '{model} został ucięty na {tokens} tokenach, zanim skończył plan. Wybierz mocniejszy model lub model z większym oknem.',
+  'err.runCutAssumed':
+    '{model} został ucięty na {tokens} tokenach, zanim skończył plan: to jego część okna {window} tokenów, które aplikacja przyjęła, bo {server} nie podaje żadnego. Jeśli serwer uruchamia go z większym oknem, wpisz je w Ustawienia → Dostawcy → {server}.',
+  'err.runNoAnswer':
+    '{model} nie napisał odpowiedzi. Spróbuj ponownie lub wybierz mocniejszy model.',
+  'err.toolsRefused':
+    '{server} odrzucił wywołania narzędzi dla {model}. W Ustawienia → Dostawcy ustaw wywołania narzędzi na „Przez instrukcje” albo wybierz inny model.',
   'tiers.title': 'Modele',
   'tiers.providerTitle': 'Modele dostawcy {provider}',
   'tiers.lead': 'Dobrane dla Ciebie z oferty {provider}. Każdy możesz zmienić.',
@@ -214,6 +230,14 @@ const pl: Catalog = {
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto u wszystkich dostawców',
   'chat.autoAcrossShort': 'Auto · wszyscy',
+  'chat.fitDone':
+    'Przełączono na {model} (okno ~{window} tokenów): wcześniejszą rozmowę streścił {by}, żeby się zmieściła.',
+  'chat.fitTooLong':
+    'Przełączono na {model} (okno ~{window} tokenów): nawet po streszczeniu przez {by} ta rozmowa jest dla niego za długa. Zacznij nowy czat lub wybierz model z większym oknem.',
+  'chat.fitNone':
+    'Ta rozmowa jest za długa dla {model} (okno ~{window} tokenów) i żaden podłączony model nie zdołał jej streścić. Zacznij nowy czat lub wybierz model z większym oknem.',
+  'chat.tooSmall': 'za mały na ten czat',
+  'chat.noToolCalls': 'narzędzia przez instrukcje',
   'chat.allModels': 'Wszystkie modele…',
   'files.add': 'Dodaj pliki',
   'files.downloadAll': 'Pobierz wszystko (.zip)',

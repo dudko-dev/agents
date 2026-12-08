@@ -1166,7 +1166,16 @@ its own.
   `providerFetch` (`redirect: 'error'` on every provider call, the SDKs' too) and the listings'
   size cap. `errors.ts`,
   `user-error.ts` (`toUserError`: every error of a key check or a run as a catalog sentence - never
-  the provider's text; `providerMarker` is what a run's error may contain), `unavailable.ts`
+  the provider's text; `providerMarker` is what a run's error may contain; the core's own failures
+  read with the core's `runErrorOf` - too long for the window (`err.runContext`, `err.runOverhead`
+  in a chat with no earlier turn), no plan (`err.runNoPlan`), a plan cut off (`err.runCutOff`;
+  `err.runCutAssumed` when the window was the app's guess - type it in the server's card), no
+  answer (`err.runNoAnswer`) - and a server refusing tools (`err.toolsRefused`), each naming the
+  model through `RunErrorContext` (`ChatScreen`'s `runContextOf`: the Smart role's model, its KNOWN
+  window, its server); `watchModel` marks a refusal for length (`CONTEXT_REFUSED`, read by the core's
+  `contextOverflowOf` on the provider's answer before its text is dropped) and of tools
+  (`TOOLS_REFUSED`, only for a call that carried them); `err.run` is what is left -
+  `tests/run-errors.test.ts` + mutation checks), `unavailable.ts`
   ("this model is not available to this key"; `tests/unavailable.test.ts` + mutation checks),
   `types.ts` (`PROVIDER_IDS`; `REMOVED_PROVIDERS`: what an install still holds of a provider
   the app no longer offers - its vault entry, model list, roles and model choice - is removed
@@ -1353,6 +1362,20 @@ its own.
   Always draw, shown only with an image model) has no version of its own: a record without it
   reads as `ask`. `e2e/pictures.spec.ts`: the two buttons, Generate → `generate_image`, Draw →
   an SVG in `/media` (through the `fs_write` card), the setting, phones.
+- `src/agent/fit-history.ts` + `use-fit-history.ts` — a chat moved to a model whose window cannot
+  hold it (the menu, Settings → Models, Auto): at the switch and, at the latest, before the next
+  run (`ChatRoute`'s `run` awaits `prepare`), the conversation is summarised to fit
+  (`historyFits`: the core's `thresholdRatio` of the NEW window minus the fixed prompt -
+  `overheadTokens`) on a model that can read it (`pickSummariser`: the model the chat ran on, else
+  the connected model with the largest window; never one no larger than the target), with the
+  core's `compressHistory`, as a VIEW (`FittingStore` around the core's `IndexedDBStore`: `load`
+  gives the summary and what came after; `append` goes to the whole transcript, so a larger window
+  reads everything again). Only a KNOWN window (`knownWindow`: `windowAssumed` - a server listing
+  no window and a form left empty - is never one). The chat says it (`FitLine`: `chat.fitDone` /
+  `chat.fitTooLong` / `chat.fitNone`), and the menu marks a model "too small for this chat"
+  (`chat.tooSmall`) and one without native tool calls (`chat.noToolCalls`). The view lives as long
+  as the page (a reload summarises again before the next run). `tests/run-errors.test.ts` +
+  mutation checks; `e2e/run-errors.spec.ts` (`RUN_ERRORS_RENDERS=<dir>` writes the renders).
 - `src/tools/sql/` — `run_sql` / `sql_tables`: `guard` (text checks, a first line: ATTACH /
   DETACH, `load_extension`, the size-cap PRAGMAs however quoted, `VACUUM INTO`, length), `engine`
   (the bounds that hold: `max_page_count`, temp storage in memory, `SQLITE_LIMIT_LENGTH`,

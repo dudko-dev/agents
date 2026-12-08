@@ -151,6 +151,21 @@ const tr: Catalog = {
     'Sunucunuz yanıt vermedi. Hâlâ çalıştığını ve bu sayfayı kabul ettiğini kontrol edin (Ayarlar → Sağlayıcılar).',
   'err.run':
     'Yanıt tamamlanamadı. Tekrar deneyin; yinelenirse ayarlardan sağlayıcıyı ve modellerini kontrol edin.',
+  'err.runContext':
+    'Bu konuşma, önceki kısmı özetlense bile {model} için çok uzun (penceresi ~{window} token). Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
+  'err.runContextNoSize':
+    'Bu konuşma, önceki kısmı özetlense bile {model} penceresi için çok uzun. Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
+  'err.runOverhead':
+    'Yalnızca ajanın talimatları ve araçları yaklaşık {tokens} token gerektiriyor; bu, {model} penceresinin alabileceğinden fazla. Daha büyük pencereli bir model seçin veya bazı MCP sunucularını ve becerileri kapatın.',
+  'err.runNoPlan':
+    '{model} ajanın biçimine uymadı: ajanın okuyabileceği bir plan yazmadı. Yeniden deneyin veya daha güçlü bir model seçin.',
+  'err.runCutOff':
+    '{model} planını bitirmeden {tokens} tokende kesildi. Daha güçlü veya daha büyük pencereli bir model seçin.',
+  'err.runCutAssumed':
+    '{model} planını bitirmeden {tokens} tokende kesildi: bu, {server} bir pencere belirtmediği için uygulamanın varsaydığı {window} tokenlik pencereden onun payı. Sunucu onu daha büyük bir pencereyle çalıştırıyorsa Ayarlar → Sağlayıcılar → {server} bölümüne girin.',
+  'err.runNoAnswer': '{model} bir yanıt yazmadı. Yeniden deneyin veya daha güçlü bir model seçin.',
+  'err.toolsRefused':
+    '{server}, {model} için araç çağrılarını reddetti. Ayarlar → Sağlayıcılar bölümünde araç çağrılarını “Talimatlar yoluyla” olarak ayarlayın veya başka bir model seçin.',
   'tiers.title': 'Modeller',
   'tiers.providerTitle': '{provider} modelleri',
   'tiers.lead':
@@ -210,6 +225,14 @@ const tr: Catalog = {
   'chat.auto': 'Otomatik',
   'chat.autoAcross': 'Tüm sağlayıcılarda otomatik',
   'chat.autoAcrossShort': 'Otomatik · tümü',
+  'chat.fitDone':
+    '{model} modeline geçildi (pencere ~{window} token): önceki konuşma sığması için {by} tarafından özetlendi.',
+  'chat.fitTooLong':
+    '{model} modeline geçildi (pencere ~{window} token): {by} tarafından özetlense bile bu konuşma onun için çok uzun. Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
+  'chat.fitNone':
+    'Bu konuşma {model} için çok uzun (pencere ~{window} token) ve bağlı hiçbir model onu özetleyemedi. Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
+  'chat.tooSmall': 'bu sohbet için çok küçük',
+  'chat.noToolCalls': 'talimatlar yoluyla araçlar',
   'chat.allModels': 'Tüm modeller…',
   'files.add': 'Dosya ekle',
   'files.downloadAll': 'Tümünü indir (.zip)',
