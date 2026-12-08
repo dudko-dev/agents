@@ -21,7 +21,12 @@ import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { runFacts } from '../models/roles.ts'
 import { watchImageModel, watchModel, watchTranscriptionModel } from '../models/watch.ts'
 import { deviceImageModel, deviceTranscriptionModel } from '../device-models/adapters.ts'
-import { DEVICE_MODELS, IMAGE_BOUND_MS, type DeviceModelId } from '../device-models/models.ts'
+import {
+  DEVICE_DECISION_MODEL,
+  DEVICE_MODELS,
+  IMAGE_BOUND_MS,
+  type DeviceModelId,
+} from '../device-models/models.ts'
 import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import {
@@ -59,6 +64,8 @@ import {
 } from './instructions.ts'
 import { decisionConfig, type DecisionChoice } from './decision.ts'
 import { DEVICE_DECISION_THRESHOLD, deviceDecisionModel } from '../device-models/decision.ts'
+import { defaultOf, deviceBackendId } from '../capabilities/registry.ts'
+import { registrySnapshot } from '../capabilities/store.ts'
 import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -274,6 +281,12 @@ export const useAppAgent = (options: {
         fetch: providerFetch as typeof fetch,
         device: deviceDecisionModel(),
         deviceThreshold: DEVICE_DECISION_THRESHOLD,
+        deviceBackend: deviceBackendId(DEVICE_DECISION_MODEL),
+        // The registry, read at each question: the backend in use, and ready.
+        inUse: (id) => {
+          const b = defaultOf(registrySnapshot(), 'decisions')
+          return b?.id === id && b.state.s === 'ready'
+        },
       }),
     // `decisionKey` stands for the choice; the key is read at each question.
     // eslint-disable-next-line react-hooks/exhaustive-deps

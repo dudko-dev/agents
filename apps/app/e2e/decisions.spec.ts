@@ -114,7 +114,7 @@ test('a cloud decision model (Google): picked in Settings, it answers the triage
   await expect(role).toContainText('Decisions')
   await expect(page.getByTestId('decision-select')).toHaveValue('')
   await render(page, 'settings-off', 'decision-role')
-  await page.getByTestId('decision-select').selectOption('p:google|gemini-decision-1')
+  await page.getByTestId('decision-select').selectOption('google/gemini-decision-1')
   await expect(role).toContainText('goes to Google')
   await render(page, 'settings', 'decision-role')
   await backToChat(page)
@@ -310,12 +310,12 @@ test('on this device: picked before it is here, its consent downloads it and onl
   await openModels(page)
   const select = page.getByTestId('decision-select')
   // The device as a provider of the picker, its state on its row.
-  await expect(select.locator('option[value="device"]')).toContainText(
+  await expect(select.locator('option[value="device:mdeberta-v3-xnli"]')).toContainText(
     'mDeBERTa-v3 XNLI · Download',
   )
 
   // Picked: nothing downloaded yet, the role unchanged until it is here; Cancel keeps it.
-  await select.selectOption('device')
+  await select.selectOption('device:mdeberta-v3-xnli')
   await expect(page.getByTestId('decision-device')).toBeVisible()
   await page.getByTestId('decision-device').getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByTestId('decision-device')).toHaveCount(0)
@@ -323,7 +323,7 @@ test('on this device: picked before it is here, its consent downloads it and onl
   expect(requests).toEqual([])
 
   // Picked again, the download asked and confirmed: then, and only then, the role.
-  await select.selectOption('device')
+  await select.selectOption('device:mdeberta-v3-xnli')
   const card = page.getByTestId(`device-model-card-${ID}`)
   await card
     .getByRole('button', { name: /Download/ })
@@ -336,7 +336,7 @@ test('on this device: picked before it is here, its consent downloads it and onl
     .getByRole('button', { name: /^Download/ })
     .last()
     .click()
-  await expect(select).toHaveValue('device', { timeout: 30_000 })
+  await expect(select).toHaveValue('device:mdeberta-v3-xnli', { timeout: 30_000 })
   await expect(page.getByTestId('decision-role')).toContainText('nothing is sent')
   expect(requests.length).toBe(DEVICE_MODELS[ID].files.length)
 

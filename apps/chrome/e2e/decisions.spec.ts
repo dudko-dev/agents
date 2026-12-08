@@ -82,7 +82,7 @@ test('Settings → Models → Decisions: a cloud decision model answers the tria
   await expect(role).toContainText('Decisions')
   const select = panel.getByTestId('decision-select')
   await expect(select).toHaveValue('')
-  await select.selectOption('p:google|gemini-decision-1')
+  await select.selectOption('google/gemini-decision-1')
   await expect(role).toContainText('goes to Google')
   await panel.getByRole('button', { name: 'Back to the chat' }).click()
 

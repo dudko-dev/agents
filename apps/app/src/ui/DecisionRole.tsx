@@ -1,100 +1,73 @@
-import { useEffect, useId, useMemo, useState } from 'react'
-import { DECISION_MODELS, offersDecisions } from '../agent/decision.ts'
-import {
-  abilityWith,
-  deviceModelsBuilt,
-  useDeviceModel,
-  useWebgpu,
-} from '../device-models/client.ts'
-import {
-  DEVICE_DECISION_MODEL,
-  DEVICE_MODELS,
-  cannotRunHere,
-  deviceFit,
-  modelBytes,
-} from '../device-models/models.ts'
+import { useEffect, useId, useState } from 'react'
+import { backendId, deviceBackendId, of, type Backend } from '../capabilities/registry.ts'
+import { useCapabilities } from '../capabilities/store.ts'
+import { useDeviceModel } from '../device-models/client.ts'
+import { DEVICE_DECISION_MODEL, DEVICE_MODELS, modelBytes } from '../device-models/models.ts'
 import { formatBytes } from '../i18n/format.ts'
 import { useI18n } from '../i18n/react.tsx'
-import type { ProviderListing } from '../models/rank.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { isServerProvider, type ProviderId } from '../providers/types.ts'
 import type { DecisionRole as Role } from '../state/settings.ts'
 import { DeviceModel } from './settings/DeviceModel.tsx'
 
 /**
- * The Decisions role in Settings → Models (off by default): ONE picker - Off, each connected
+ * The Decisions role in Settings → Models (off by default): ONE picker over the capability
+ * registry's Decisions backends (`of(useCapabilities(), 'decisions')`) - Off, each connected
  * provider's decision model (a cloud Decisions API, or a model of one of the person's servers),
  * and "On this device" as a provider of its own, its model's state on its row (downloaded, the
- * download and its size, downloading, or not available here and why - then it cannot be picked).
- * Picking it before it is here opens its download (the on-device card: its consent is the one
- * caller of the download) and the role takes it only once it is ready; Cancel keeps what was
- * chosen. Kept small on purpose: the app's shared picker replaces the `<select>` when it lands.
+ * download and its size, downloading, or not available here - then it cannot be picked). Picking
+ * it before it is here opens its download (the on-device card: its consent is the one caller of the
+ * download) and the role takes it only once it is ready; Cancel keeps what was chosen. Kept small
+ * on purpose: the app's shared picker replaces the `<select>` when it lands.
  */
 export interface DecisionRoleProps {
-  connected: readonly ProviderId[]
-  listings: readonly ProviderListing[]
   value: Role | undefined
   onChange: (role: Role | undefined) => void
 }
 
-const DEVICE = 'device'
-const valueOf = (role: Role | undefined): string =>
-  !role ? '' : role.engine === 'device' ? DEVICE : `p:${role.model.provider}|${role.model.id}`
-const roleOf = (value: string): Role | undefined => {
-  if (value === DEVICE) return { engine: 'device' }
-  if (!value.startsWith('p:')) return undefined
-  const [provider, ...rest] = value.slice(2).split('|')
-  return { engine: 'provider', model: { provider: provider as ProviderId, id: rest.join('|') } }
-}
-
-export const DecisionRole = ({ connected, listings, value, onChange }: DecisionRoleProps) => {
+export const DecisionRole = ({ value, onChange }: DecisionRoleProps) => {
   const { t, locale } = useI18n()
   const id = useId()
-  const offered = connected.filter(offersDecisions)
-  // The device as a provider: offered where the host builds the on-device worker.
-  const device = deviceModelsBuilt()
+  const backends = of(useCapabilities(), 'decisions')
+  const DEVICE = deviceBackendId(DEVICE_DECISION_MODEL)
+  const device = backends.find((b) => b.id === DEVICE)
   const status = useDeviceModel(DEVICE_DECISION_MODEL)
-  const webgpu = useWebgpu(false)
-  const fit = deviceFit(DEVICE_DECISION_MODEL, abilityWith(webgpu))
-  const unavailable = cannotRunHere(fit) || fit === 'too-big' || fit === 'unsupported'
+  const unavailable = device?.state.s === 'unavailable'
   const size = formatBytes(locale, modelBytes(DEVICE_DECISION_MODEL))
   const [pending, setPending] = useState(false)
   // Picked before it was here: it becomes the role once the download is done.
   useEffect(() => {
-    if (pending && status.state === 'ready') {
+    if (pending && device?.state.s === 'ready') {
       setPending(false)
       onChange({ engine: 'device' })
     }
-  }, [pending, status.state, onChange])
+  }, [pending, device?.state.s, onChange])
   const deviceState =
-    status.state === 'ready'
+    device?.state.s === 'ready'
       ? t('od.ready', { size })
-      : status.state === 'downloading'
+      : device?.state.s === 'downloading'
         ? t('od.downloading', {
             loaded: formatBytes(locale, status.loaded),
             total: formatBytes(locale, status.total || modelBytes(DEVICE_DECISION_MODEL)),
           })
         : unavailable
-          ? fit === 'too-big'
+          ? /memory/.test(device.state.s === 'unavailable' ? device.state.reason : '')
             ? t('od.tooBig')
             : t('od.unsupported')
           : t('od.download', { size })
-  const groups = useMemo(
-    () =>
-      offered.map((p) => {
-        const cloud = DECISION_MODELS[p]
-        const models = cloud
-          ? [{ id: cloud.model, label: cloud.model }]
-          : isServerProvider(p)
-            ? (listings.find((l) => l.provider === p)?.models ?? []).filter(
-                (m) => !m.image && !m.speech && !m.embedding,
-              )
-            : []
-        return { provider: p, models }
-      }),
-    [offered.join('|'), listings], // eslint-disable-line react-hooks/exhaustive-deps
-  )
-  const current = valueOf(value)
+  // The providers' backends, grouped by provider in the registry's order.
+  const groups: { provider: ProviderId; models: Backend[] }[] = []
+  for (const b of backends) {
+    if (b.provider === 'device') continue
+    const group = groups.find((g) => g.provider === b.provider)
+    if (group) group.models.push(b)
+    else groups.push({ provider: b.provider, models: [b] })
+  }
+  const current = !value
+    ? ''
+    : value.engine === 'device'
+      ? DEVICE
+      : backendId(value.model.provider, value.model.id)
   const sends = !value
     ? ''
     : value.engine === 'device'
@@ -117,19 +90,26 @@ export const DecisionRole = ({ connected, listings, value, onChange }: DecisionR
         value={pending ? DEVICE : current}
         onChange={(e) => {
           const next = e.target.value
-          if (next === DEVICE && status.state !== 'ready') {
+          if (next === DEVICE && device?.state.s !== 'ready') {
             setPending(true)
             return
           }
           setPending(false)
-          onChange(roleOf(next))
+          const b = backends.find((x) => x.id === next)
+          onChange(
+            !b
+              ? undefined
+              : b.provider === 'device'
+                ? { engine: 'device' }
+                : { engine: 'provider', model: { provider: b.provider, id: b.modelId } },
+          )
         }}
       >
         <option value="">{t('dec.off')}</option>
         {groups.map((g) => (
           <optgroup key={g.provider} label={PROVIDERS[g.provider].label}>
             {g.models.map((m) => (
-              <option key={m.id} value={`p:${g.provider}|${m.id}`}>
+              <option key={m.id} value={m.id}>
                 {m.label}
               </option>
             ))}

@@ -1,4 +1,5 @@
-import type { DecisionChoice } from './agent/decision.ts'
+import { decisionBackends, type DecisionChoice } from './agent/decision.ts'
+import { backendId, deviceBackendId } from './capabilities/registry.ts'
 import { DEVICE_DECISION_MODEL } from './device-models/models.ts'
 import type { DecisionRole } from './state/settings.ts'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -414,19 +415,25 @@ export const App = ({
       decisionVersion,
     ],
   )
+  // The Decisions role in the registry: the providers' decision models (the device's classifier is
+  // the registry's own device backend) and the one chosen - while it is here, as `decision` above.
+  const decisionList = useMemo(
+    () => decisionBackends(connected, all.listings),
+    [connected, all.listings],
+  )
+  const decisionSelected = !decision
+    ? undefined
+    : decision.kind === 'device'
+      ? deviceBackendId(DEVICE_DECISION_MODEL)
+      : backendId(decision.provider, decision.modelId)
   const setDecisionRole = useCallback(
     (role: DecisionRole | undefined) =>
       update(() => (role ? { decisionRole: role } : { decisionRole: undefined })),
     [update],
   )
   const decisionSettings = useMemo(
-    () => ({
-      connected,
-      listings: all.listings,
-      value: settings.decisionRole,
-      onChange: setDecisionRole,
-    }),
-    [connected, all.listings, settings.decisionRole, setDecisionRole],
+    () => ({ value: settings.decisionRole, onChange: setDecisionRole }),
+    [settings.decisionRole, setDecisionRole],
   )
   // Who searches the web (Settings: Web search) - or would, once it is on - and with which model
   // of its listing: the person's while that provider searches and lists it, else the app's pick.
@@ -645,7 +652,9 @@ export const App = ({
         : semanticOnProvider && semanticOnModel
           ? { embeddings: { provider: semanticOnProvider, modelId: semanticOnModel } }
           : {}),
+      ...(decisionSelected ? { decisions: decisionSelected } : {}),
     },
+    decisionBackends: decisionList,
   })
   const searchSettings = {
     enabled: settings.webSearch,

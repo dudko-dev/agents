@@ -8,7 +8,10 @@ import {
   type IDecisionModel,
   type IDecisionModelSpec,
 } from '@dudko.dev/agent-web'
+import { backendId, type Backend } from '../capabilities/registry.ts'
+import type { ProviderListing } from '../models/rank.ts'
 import { localBaseUrlOf, localHeadersOf } from '../providers/local.ts'
+import { PROVIDERS } from '../providers/registry.ts'
 import { isServerProvider, type Credential, type ProviderId } from '../providers/types.ts'
 import { credentialRef } from '../state/credentials.ts'
 
@@ -47,6 +50,51 @@ export const DECISION_MODELS: Partial<
 export const offersDecisions = (provider: ProviderId): boolean =>
   isServerProvider(provider) || DECISION_MODELS[provider] !== undefined
 
+/** A server's models that can answer as a decision model: its chat models (not its pictures,
+ * voices or embeddings). */
+const serverDecisionModels = (provider: ProviderId, listings: readonly ProviderListing[]) =>
+  (listings.find((l) => l.provider === provider)?.models ?? []).filter(
+    (m) => !m.image && !m.speech && !m.embedding,
+  )
+
+/**
+ * The registry's decision models from providers (`usePublishRegistry`'s `decisionBackends`): each
+ * connected provider's cloud Decisions API (paid with its key), and each model of the person's
+ * servers read through logprobs (free). The classifier on this device is the registry's own
+ * device backend (`device:<id>`, its download state with it).
+ */
+export const decisionBackends = (
+  connected: readonly ProviderId[],
+  listings: readonly ProviderListing[],
+): Backend[] => {
+  const out: Backend[] = []
+  for (const provider of connected) {
+    const cloud = DECISION_MODELS[provider]
+    const label = PROVIDERS[provider].label
+    const models = cloud
+      ? [{ id: cloud.model, label: cloud.model }]
+      : isServerProvider(provider)
+        ? serverDecisionModels(provider, listings)
+        : []
+    for (const m of models)
+      out.push({
+        id: backendId(provider, m.id),
+        capability: 'decisions',
+        label: m.label || m.id,
+        kind: cloud ? 'cloud' : 'server',
+        billing: cloud ? 'paid' : 'free',
+        state: { s: 'ready' },
+        provider,
+        modelId: m.id,
+        note: cloud
+          ? `${label}'s Decisions API, paid with the key's quota`
+          : `the person's own server (${label}) read through token logprobs, no provider's bill`,
+        isDefault: false,
+      })
+  }
+  return out
+}
+
 /** The decision model in use. */
 export type DecisionChoice =
   | {
@@ -75,7 +123,32 @@ export interface DecisionDeps {
   device?: IDecisionModel
   /** Its threshold. */
   deviceThreshold?: number
+  /** Its backend id in the capability registry (`device:<id>`). */
+  deviceBackend?: string
+  /**
+   * Whether the registry's Decisions backend in use is this one and ready, read at EACH question
+   * (`registrySnapshot()`): a model that left (a disconnected key, a deleted download) is not
+   * asked - the ordinary model call runs. Absent: not checked (tests).
+   */
+  inUse?: (backendId: string) => boolean
 }
+
+/** The model, asked only while the registry says it is the Decisions backend in use and ready. */
+const whileInUse = (
+  model: IDecisionModel,
+  id: string,
+  inUse: DecisionDeps['inUse'],
+): IDecisionModel =>
+  inUse
+    ? {
+        ...(model.name ? { name: model.name } : {}),
+        decide: async (question, options) => {
+          if (!inUse(id))
+            throw new Error('decisionModel: not the Decisions model in use, or not ready here')
+          return model.decide(question, options)
+        },
+      }
+    : model
 
 /** A store that gives one key, for one ref, once: nothing is kept. */
 const oneKey = (ref: string, key: string | undefined): CredentialStore => ({
@@ -236,13 +309,17 @@ export const decisionConfig = (
   if (choice.kind === 'device') {
     if (!deps.device) return undefined
     return {
-      decisionModel: deps.device,
+      decisionModel: whileInUse(deps.device, deps.deviceBackend ?? 'device', deps.inUse),
       decision: { confidenceThreshold: deps.deviceThreshold ?? PROVIDER_DECISION_THRESHOLD },
       planning: 'auto',
     }
   }
   return {
-    decisionModel: providerDecisionModel(choice, deps),
+    decisionModel: whileInUse(
+      providerDecisionModel(choice, deps),
+      backendId(choice.provider, choice.modelId),
+      deps.inUse,
+    ),
     decision: { confidenceThreshold: PROVIDER_DECISION_THRESHOLD },
     planning: 'auto',
   }

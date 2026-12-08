@@ -98,3 +98,65 @@ test('a cloud decision model: built from the SDK the app bundles, the key read f
   assert.match(seen[0]!.url, /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\//)
   assert.equal(seen[0]!.key, 'AIza-test')
 })
+
+test('the registry lists the Decisions backends: a cloud API per connected key, a server’s models, the classifier with its download', async () => {
+  const { decisionBackends } = await import('../src/agent/decision.ts')
+  const { computeRegistry, of, defaultOf, deviceBackendId } =
+    await import('../src/capabilities/registry.ts')
+  const listings = [
+    { provider: 'local:abc' as const, models: [{ id: 'decider-small', label: 'decider-small' }] },
+  ]
+  const backends = decisionBackends(['google', 'anthropic', 'local:abc'], listings as never)
+  assert.deepEqual(
+    backends.map((b) => [b.id, b.kind, b.billing]),
+    [
+      ['google/gemini-decision-1', 'cloud', 'paid'],
+      ['local:abc/decider-small', 'server', 'free'],
+    ],
+    'Anthropic offers none',
+  )
+  const DEVICE = deviceBackendId('mdeberta-v3-xnli')
+  const registry = (state: 'missing' | 'ready', selected?: string) =>
+    computeRegistry({
+      connected: ['google', 'local:abc'],
+      listings: listings as never,
+      selected: selected ? { decisions: selected } : {},
+      device: { state: () => state, fit: () => 'ok', built: { wasm: true, gpu: false } },
+      decisionBackends: backends,
+    })
+  const missing = of(registry('missing'), 'decisions').find((b) => b.id === DEVICE)!
+  assert.equal(missing.kind, 'device')
+  assert.equal(missing.state.s, 'needs-download')
+  assert.ok(missing.state.s === 'needs-download' && missing.state.bytes > 300_000_000)
+  const chosen = registry('ready', DEVICE)
+  assert.equal(defaultOf(chosen, 'decisions')?.id, DEVICE)
+  assert.equal(defaultOf(chosen, 'decisions')?.state.s, 'ready')
+  assert.equal(defaultOf(registry('ready', 'google/gemini-decision-1'), 'decisions')?.kind, 'cloud')
+  // Only the Decisions role's: no chat model of the connected keys is a decision model.
+  assert.equal(of(chosen, 'decisions').length, 3)
+})
+
+test('the registry is read at each question: a model no longer in use, or not ready, is not asked', async () => {
+  let inUse = true
+  let asked = 0
+  const c = decisionConfig(
+    { kind: 'device' },
+    {
+      credential: async () => undefined,
+      fetch,
+      device: {
+        decide: async () => {
+          asked++
+          return { choice: 'direct', confidence: 0.9 }
+        },
+      },
+      deviceBackend: 'device:mdeberta-v3-xnli',
+      inUse: (id) => inUse && id === 'device:mdeberta-v3-xnli',
+    },
+  )!
+  const q = triageQuestion('Hi there')
+  assert.equal((await c.decisionModel.decide(q, {})).choice, 'direct')
+  inUse = false
+  await assert.rejects(c.decisionModel.decide(q, {}), /not the Decisions model in use/)
+  assert.equal(asked, 1)
+})

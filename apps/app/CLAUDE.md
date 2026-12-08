@@ -597,7 +597,12 @@ its own.
   `decision-threshold.ts`): change the hypotheses or the threshold only with a new measurement.
   Picking the device before it is downloaded shows its `<DeviceModel>` card (its consent is the
   one caller of the download) and selects it only when ready; Cancel keeps the previous choice.
-  `e2e/decisions.spec.ts`: each kind with a scripted endpoint, the fallback, the usage.
+  In the capability registry: the providers' decision models are `decisionBackends(...)`
+  (`usePublishRegistry`'s `decisionBackends`), the classifier is the registry's own device backend
+  (`classifier` → `decisions`), the role's choice is `selections.decisions`; the picker lists
+  `of(useCapabilities(), 'decisions')`, and the agent asks the model only while
+  `defaultOf(registrySnapshot(), 'decisions')` is that backend and ready (`inUse`, read at each
+  question). `e2e/decisions.spec.ts`: each kind with a scripted endpoint, the fallback, the usage.
 - **Models on this device** (`src/device-models/`, the owner's phase B of local models; checked
   2026-11-30). Search by meaning and speech to text can run on the device: "On this device" in
   Settings → Memory's provider select and Settings → Voice's "Recognised by". transformers.js
