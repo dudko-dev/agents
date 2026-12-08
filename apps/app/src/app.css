@@ -2477,3 +2477,7 @@ h1 {
 .run-window {
   margin: 4px 0 0;
 }
+.tier__tune,
+.tune__row .btn {
+  min-height: 40px;
+}
