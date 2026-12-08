@@ -112,7 +112,7 @@ export const pictureRule = (
         : `made by the image model ${model} with their key; it uses that key's image quota`
   switch (choice) {
     case 'ask':
-      return `- When the user asks for a picture and has not said how it should be made, ask them ONCE with ask_user before making anything: one short question in their language with two options - "Generate an image" (description: ${made}) and "Draw it as SVG" (description: a vector illustration you draw; no image quota) - both labels in their language. Then do what they chose. Remember the choice for the rest of the conversation and do not ask again: say in your answer which way you made it. If they skip the question or do not answer, draw it as SVG. When they chose drawing, draw it yourself as SVG the way the rule above says (an SVG file in /media), without the sentence about why a generated picture could not be made. If they already said how - a photo or a generated image, or a drawing, an SVG or a vector - do that without asking.`
+      return `- When the user asks for a picture and has not said how it should be made, ask them ONCE with ask_user before making anything: one short question in their language with two options - "Generate an image" (description: ${made}) and "Draw it as SVG" (description: a vector illustration you draw; no image quota) - both labels in their language. Then do what they chose. Remember the choice for the rest of the conversation and do not ask again: say in your answer which way you made it. That choice is between generating and drawing only - never a choice of an image model: when the user asks for a model or a kind of model, the image-model rule decides. If they skip the question or do not answer, draw it as SVG. When they chose drawing, draw it yourself as SVG the way the rule above says (an SVG file in /media), without the sentence about why a generated picture could not be made. If they already said how - a photo or a generated image, or a drawing, an SVG or a vector - do that without asking.`
     case 'generate':
       return `- When the user asks for a picture, make it with generate_image (the image model ${model}) without asking how. Draw it as SVG instead only when they ask for a drawing, an SVG or a vector, or when generate_image failed for good.`
     case 'draw':
@@ -139,7 +139,16 @@ export const referenceRule = (imageModel: string | undefined, references: boolea
  * to ask it - one fixed sentence, only while it is the image model.
  */
 export const DEVICE_PICTURE_LINE =
-  '- generate_image runs on this device: it makes one small square picture (384, 512 or 1024 pixels a side, by the model on this device) and takes a few minutes; it takes no size, aspect ratio or reference picture - say so when the user wants another shape or size. Write its prompt in English (the model understands English best), a short concrete description of what is seen and its style, even when the user writes in another language.'
+  "- The image model of this device (generate_image's default) makes one small square picture (384, 512 or 1024 pixels a side, by the model on this device) and takes a few minutes; it takes no size, aspect ratio or reference picture - say so when the user wants another shape or size. Write its prompt in English (the model understands English best), a short concrete description of what is seen and its style, even when the user writes in another language."
+
+/**
+ * Which image model makes a picture: the person's word wins, and cost is never a surprise. The
+ * list itself is in the STATE of every request (`image-tool.ts`' `imageModelsNow`, read from the
+ * capability registry at each run) - this sentence only says how to use it, so it never goes
+ * stale. `generate_image` enforces the same in code (`capabilities/policy.ts`).
+ */
+export const IMAGE_CHOICE_LINE =
+  '- Image models: "Image models now" in the STATE lists every image model available right now - its id, where it runs (cloud, the user\'s own server, this device), whether it is PAID with the key\'s quota or free, whether it is ready or still to be downloaded, and which is the Settings default. It is the truth now and wins over anything said earlier in this conversation. "The local model", "on this device" or "free" about a picture means an IMAGE model of that list, never the chat model on this device or a helper. When the user names a model or a kind that is ready, pass its id as generate_image\'s model. When it is listed but not downloaded, say so and that they can download it in Settings → Images; when it is not listed, say so plainly and name what is available. Never use a paid model in place of what they asked for without their yes: ask with ask_user first (one option per model they may want, each label naming the model and whether it is paid or free), and plan the picture as the step AFTER that question, so the answer goes on to make it. In your answer say which model made the picture and whether it used the key\'s quota (generate_image\'s result says).'
 
 /**
  * The instruction with the picture rule of the setting (none without an image model), the rule
@@ -163,6 +172,7 @@ export const systemInstruction = (
   compact = false,
 ): string => {
   const rules = [
+    imageModel ? IMAGE_CHOICE_LINE : '',
     pictureRule(choice, imageModel, maker),
     imageModel && maker === 'device' ? DEVICE_PICTURE_LINE : '',
     referenceRule(imageModel, references),

@@ -244,7 +244,7 @@ test('pictures on this device: the Images group and its consent, nothing fetched
     await expect(page.getByTestId('device-image-progress')).toHaveCount(0)
     // The executor was told the picture is made here, and the tool gave the file.
     const executor = gemini.calls.find((c) => c.stage === 'executor')!
-    expect(executor.system).toContain('generate_image runs on this device')
+    expect(executor.system).toContain('The image model of this device (generate_image')
     expect(executor.system).toContain('made on this device by the image model "Janus-Pro-1B"')
     // No image request to the provider; nothing to any other host; the download only, once.
     expect(gemini.calls.filter((c) => c.model.includes('image'))).toEqual([])
