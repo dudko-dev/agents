@@ -150,7 +150,11 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         to a model whose context window cannot hold it, the earlier conversation is first summarised
         - by the model the chat ran on, or, when that one cannot hold it either, by the connected
         model with the largest window - so that model's provider receives the conversation to
-        summarise it, with your key; the chat names which model did it. The site is served by Cloudflare, which
+        summarise it, with your key; the chat names which model did it. A decision model (Settings →
+        Models → Decisions, off by default; in the Chrome extension too) gets the agent's closed
+        questions - your message, or the end of a run's record, and the options: a provider's
+        Decisions API with your key for that provider, a model of your own server, or a classifier
+        downloaded to your device (nothing sent). The site is served by Cloudflare, which
         processes technical data of each request (such as the IP address) to deliver and protect
         it. The site sets no cookies of its own and runs no analytics.
       </p>

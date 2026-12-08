@@ -1109,6 +1109,34 @@ can be any model of any connected provider:
   retried by the app (the core's escalation may still finish a light step on the Smart model, and
   the notice says what failed).
 
+## Decisions
+
+A small **decision model** can answer the agent's closed questions - does this message need a
+plan or a direct answer, continue or finish after a step failed - with a choice and a
+probability, in place of a call to the chat model. Off by default: Settings → Models →
+Decisions, one picker:
+
+- **A connected provider's Decisions API**: Google (`gemini-decision-1`), OpenAI (`gpt-6-luna`),
+  OpenRouter (`typesafe/jev-1.13`) - with the key you already connected, read for each question
+  and sent to that provider only. Anthropic is not offered: its decision model gives no
+  probabilities.
+- **A model of your own server** that returns token logprobs (llama.cpp, vLLM): the question as
+  a lettered choice cut to one token, the probabilities read from the letters. A server that
+  returns no logprobs is said once in the run and not asked again.
+- **On this device**: a multilingual zero-shot classifier (mDeBERTa-v3 XNLI, MIT, about 340 MB),
+  downloaded once after a consent that names its size, pinned and checked by size and SHA-256,
+  run on WebAssembly in a worker - nothing is sent. Picked before it is here, it downloads in
+  place and is used once it is ready; Cancel keeps what was chosen. It is a weaker judge: its
+  threshold is 0.7, measured on the agent's own questions (below it the model answers). On 40
+  labelled requests it was right 9 of 9 times above that threshold and answered 9; the
+  continue / finish question it never answered sure enough, so the model always does.
+
+With a decision model the app sets the core's `planning: 'auto'`: the triage is asked of it
+first. Below the threshold (0.8 for a provider's), on an error or a timeout, the ordinary model
+call runs. Each answer is in the run's activity ("decision model: direct (0.96)" or "decision
+model fell back: low confidence"), and the calls are counted in the usage. A decision model
+never decides consent, egress or anything that lets the agent do more.
+
 ## Helpers on other providers
 
 With two or more providers connected the assistant has one more tool, `ask_model` - the core's
