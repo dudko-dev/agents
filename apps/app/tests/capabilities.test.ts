@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { createRunLedger } from '../src/capabilities/ledger.ts'
 import { decideUse, personPicked } from '../src/capabilities/policy.ts'
+import { registryEntries } from '../src/device-chat/catalogue.ts'
 import {
+  BROWSER_VOICES_ID,
   CAPABILITIES,
   backendId,
   computeRegistry,
@@ -94,6 +96,46 @@ describe('the registry', () => {
     assert.equal(flux.state.s, 'unavailable')
     const noGpuBuild = computeRegistry(inputs({ ready: ['flux2-klein-4b'], gpu: false }))
     assert.equal(find(noGpuBuild, 'image', FLUX)!.state.s, 'unavailable')
+  })
+
+  test('chat on this device: the catalogue beside the downloads; the browser voices; decisions are their own', () => {
+    const reg = computeRegistry({
+      ...inputs({}),
+      deviceChat: registryEntries(['Qwen3-8B-q4f16_1-MLC']),
+      browserVoices: 3,
+      decisionBackends: [
+        {
+          id: 'google/gemini-decision',
+          capability: 'decisions',
+          label: 'Gemini Decision',
+          kind: 'cloud',
+          billing: 'paid',
+          state: { s: 'ready' },
+          provider: 'google',
+          modelId: 'gemini-decision',
+          note: '',
+          isDefault: false,
+        },
+      ],
+      selected: { image: NANO, speech: BROWSER_VOICES_ID, decisions: 'google/gemini-decision' },
+    })
+    const qwen4 = find(reg, 'chat', 'webllm/Qwen3-4B-q4f16_1-MLC')!
+    assert.equal(qwen4.state.s, 'needs-download')
+    assert.ok(qwen4.state.s === 'needs-download' && qwen4.state.bytes > 1e9)
+    assert.equal(qwen4.kind, 'device')
+    assert.equal(qwen4.chat?.windowSource, 'device')
+    assert.equal(find(reg, 'chat', 'webllm/Qwen3-8B-q4f16_1-MLC')!.state.s, 'ready')
+    assert.equal(defaultOf(reg, 'speech')?.id, BROWSER_VOICES_ID)
+    assert.deepEqual(
+      of(reg, 'decisions').map((b) => b.id),
+      ['google/gemini-decision'],
+    )
+    assert.equal(defaultOf(reg, 'decisions')?.capability, 'decisions')
+    // No voices: no such backend.
+    assert.equal(
+      of(computeRegistry(inputs({})), 'speech').some((b) => b.id === BROWSER_VOICES_ID),
+      false,
+    )
   })
 
   test('the same inputs give the same version; a download changes it', () => {

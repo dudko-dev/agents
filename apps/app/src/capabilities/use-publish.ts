@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { host } from '#app-host'
 import {
   abilityWith,
   deviceModelsBuilt,
@@ -16,10 +17,13 @@ import type { ProviderListing } from '../models/rank.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
 import {
+  BROWSER_VOICES_ID,
   backendId,
   computeRegistry,
   deviceBackendId,
+  type Backend,
   type Capability,
+  type DeviceChatEntry,
   type ModelOverride,
 } from './registry.ts'
 import { publishRegistry } from './store.ts'
@@ -30,6 +34,8 @@ export interface Selections {
   image?: { provider: ProviderId; modelId: string } | { device: DeviceModelId }
   voice?: ChatVoice
   embeddings?: { provider: ProviderId | 'device'; modelId: string }
+  /** The decision model in use (a backend id of `decisionBackends`), when the Decisions role has one. */
+  decisions?: string
 }
 
 const idOf = (c: { provider: ProviderId; modelId: string } | { device: DeviceModelId }): string =>
@@ -46,6 +52,8 @@ export const selectedOf = (s: Selections): Partial<Record<Capability, string>> =
   if (read?.engine === 'provider') out.speech = idOf(read.choice)
   else if (read?.engine === 'clone' || read?.engine === 'model')
     out.speech = deviceBackendId(read.model)
+  else if (read?.engine === 'device') out.speech = BROWSER_VOICES_ID
+  if (s.decisions) out.decisions = s.decisions
   if (s.embeddings)
     out.embeddings =
       s.embeddings.provider === 'device'
@@ -64,7 +72,20 @@ export const usePublishRegistry = (input: {
   listings: readonly ProviderListing[]
   selections: Selections
   overrides?: (provider: ProviderId, modelId: string) => ModelOverride | undefined
+  /** The decision models (the Decisions role's). */
+  decisionBackends?: readonly Backend[]
+  /** Changes when "Chat on this device"'s downloads do. Default: its listing's model ids. */
+  deviceChatKey?: string
 }): void => {
+  const deviceChat = useDeviceChatEntries(
+    input.deviceChatKey ??
+      (input.listings
+        .find((l) => l.provider === 'webllm')
+        ?.models.map((m) => m.id)
+        .join('|') ||
+        ''),
+  )
+  const browserVoices = useBrowserVoices()
   const states = useDeviceModelStates(DEVICE_MODEL_IDS)
   const gpuHere = DEVICE_MODEL_IDS.some(
     (id) => DEVICE_MODELS[id].device === 'webgpu' && states[id] === 'ready',
@@ -95,10 +116,64 @@ export const usePublishRegistry = (input: {
           built: { wasm: deviceModelsBuilt(), gpu: deviceModelsGpuBuilt() },
         },
         ...(input.overrides ? { overrides: input.overrides } : {}),
+        ...(deviceChat ? { deviceChat } : {}),
+        browserVoices,
+        ...(input.decisionBackends ? { decisionBackends: input.decisionBackends } : {}),
       }),
     // The keys stand for the selections and the device's states.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [input.connected, input.listings, selectedKey, statesKey, webgpu, input.overrides],
+    [
+      input.connected,
+      input.listings,
+      selectedKey,
+      statesKey,
+      webgpu,
+      input.overrides,
+      deviceChat,
+      browserVoices,
+      input.decisionBackends,
+    ],
   )
   useEffect(() => publishRegistry(registry), [registry])
+}
+
+/**
+ * "Chat on this device"'s catalogue entries, read from its lazy chunk once the page is idle (a
+ * host without it: none). Read again when `version` changes (a download, a deletion).
+ */
+const useDeviceChatEntries = (version: string): DeviceChatEntry[] | undefined => {
+  const [entries, setEntries] = useState<DeviceChatEntry[] | undefined>(undefined)
+  useEffect(() => {
+    const chat = host.deviceChat
+    if (!chat) return
+    let gone = false
+    const read = () =>
+      void chat
+        .load()
+        .then(async (m) => m.registryEntries(await m.downloadedModels(m.pageCaches())))
+        .then((list) => !gone && setEntries(list))
+        .catch(() => undefined)
+    const idle = (globalThis as { requestIdleCallback?: (f: () => void) => number })
+      .requestIdleCallback
+    if (idle) idle(read)
+    else setTimeout(read, 1_500)
+    return () => {
+      gone = true
+    }
+  }, [version])
+  return entries
+}
+
+/** How many voices the browser's speech synthesis has (it lists them late: `voiceschanged`). */
+const useBrowserVoices = (): number => {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    const synth = (globalThis as { speechSynthesis?: SpeechSynthesis }).speechSynthesis
+    if (!synth) return
+    const read = () => setCount(synth.getVoices().length)
+    read()
+    synth.addEventListener?.('voiceschanged', read)
+    return () => synth.removeEventListener?.('voiceschanged', read)
+  }, [])
+  return count
 }

@@ -119,9 +119,39 @@ export interface RegistryInputs {
     /** This build runs models on the CPU (`wasm`) / on the graphics chip (`gpu`). */
     built: { wasm: boolean; gpu: boolean }
   }
+  /**
+   * "Chat on this device" beyond its listing (which holds only the models downloaded here): the
+   * catalogue's short list with each one's size and window (`device-chat`'s `registryEntries`,
+   * read from its lazy chunk). Absent: a host without it, or not read yet.
+   */
+  deviceChat?: readonly DeviceChatEntry[]
+  /** How many voices the browser's own speech synthesis offers (0 or absent: none). */
+  browserVoices?: number
+  /**
+   * The decision models (the Decisions role fills them: a provider's decision model per connected
+   * key, a server's logprobs, the classifier on this device). Absent: none listed yet.
+   */
+  decisionBackends?: readonly Backend[]
   /** The fine settings' override of a model, if any. */
   overrides?: (provider: ProviderId, modelId: string) => ModelOverride | undefined
 }
+
+/** A chat model of "Chat on this device"'s catalogue, as the registry lists it. */
+export interface DeviceChatEntry {
+  /** WebLLM's model id. */
+  id: string
+  label: string
+  /** The window WebLLM loads it with. */
+  window: number
+  /** Its download. */
+  bytes: number
+  downloaded: boolean
+  /** Why it cannot run here, when that is known (fit is judged in Settings before a download). */
+  unavailable?: string
+}
+
+/** The browser's own voices (read aloud by `speechSynthesis`) as a backend id. */
+export const BROWSER_VOICES_ID = 'device:browser-voices'
 
 /** A provider's model as a backend id. */
 export const backendId = (provider: ProviderId, modelId: string): string => `${provider}/${modelId}`
@@ -244,8 +274,10 @@ const providerModels = (
   const models = modelsOf(provider, listings)
   switch (capability) {
     case 'chat':
-    case 'decisions':
       return offeredModels(provider, listings)
+    case 'decisions':
+      // The decision models are the Decisions role's (`decisionBackends`), not the chat list.
+      return []
     case 'image':
       return canMakeImages(provider, listings) ? imageModels(provider, models) : []
     case 'transcription':
@@ -297,6 +329,46 @@ export const computeRegistry = (inputs: RegistryInputs): CapabilityRegistry => {
         ...(capability === 'image' ? { image: { references: false, side: imageSizeOf(id) } } : {}),
       })
     }
+    if (capability === 'chat') {
+      for (const e of inputs.deviceChat ?? []) {
+        const id = backendId('webllm', e.id)
+        // A downloaded one is in the listing already (as a model of the connected provider).
+        if (backends.some((b) => b.id === id)) continue
+        backends.push({
+          id,
+          capability,
+          label: e.label,
+          kind: 'device',
+          billing: 'free',
+          state: e.unavailable
+            ? { s: 'unavailable', reason: e.unavailable }
+            : e.downloaded
+              ? { s: 'ready' }
+              : { s: 'needs-download', bytes: e.bytes },
+          provider: 'webllm',
+          modelId: e.id,
+          note: `a chat model on this device (the graphics chip), free; ${gb(e.bytes)} download`,
+          isDefault: inputs.selected.chat === id,
+          chat: { window: e.window, windowSource: 'device', tools: 'prompted', vision: false },
+        })
+      }
+    }
+    if (capability === 'speech' && (inputs.browserVoices ?? 0) > 0)
+      backends.push({
+        id: BROWSER_VOICES_ID,
+        capability,
+        label: "The browser's voices",
+        kind: 'device',
+        billing: 'free',
+        state: { s: 'ready' },
+        provider: 'device',
+        modelId: 'browser-voices',
+        note: "read aloud by the browser's own speech synthesis on this device, free",
+        isDefault: inputs.selected.speech === BROWSER_VOICES_ID,
+      })
+    if (capability === 'decisions')
+      for (const b of inputs.decisionBackends ?? [])
+        backends.push({ ...b, capability, isDefault: inputs.selected.decisions === b.id })
     const sorted = backends
       .map((b, i) => [b, i] as const)
       .sort(([a, i], [b, j]) => order(a, b) || i - j)

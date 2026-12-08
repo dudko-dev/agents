@@ -5,7 +5,7 @@
  * names those libraries' addresses - in its build.
  */
 export { deleteAllDeviceModels, downloadedModels, pageCaches } from './cache.ts'
-export { deviceModels } from './catalogue.ts'
+export { deviceModels, registryEntries } from './catalogue.ts'
 export { stopWorker } from './client.ts'
 export { createDeviceModel } from './model.ts'
 export { syncChatRuntimeOffline } from './offline.ts'
