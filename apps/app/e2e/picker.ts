@@ -6,6 +6,7 @@ export const DEVICE_MODEL_FIELD = {
   stt: 'stt-device-model',
   tts: 'read-model',
   semantic: 'semantic-device-model',
+  decision: 'decision-device-model',
 } as const
 
 export type PickerCap = keyof typeof DEVICE_MODEL_FIELD

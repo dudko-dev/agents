@@ -80,9 +80,10 @@ test('Settings → Models → Decisions: a cloud decision model answers the tria
   await openSettings(panel, 'Models')
   const role = panel.getByTestId('decision-role')
   await expect(role).toContainText('Decisions')
-  const select = panel.getByTestId('decision-select')
-  await expect(select).toHaveValue('')
-  await select.selectOption('google/gemini-decision-1')
+  const provider = panel.getByTestId('decision-provider')
+  await expect(provider).toHaveValue('')
+  await provider.selectOption('google')
+  await expect(panel.getByTestId('decision-model')).toHaveValue('google/gemini-decision-1')
   await expect(role).toContainText('goes to Google')
   await panel.getByRole('button', { name: 'Back to the chat' }).click()
 

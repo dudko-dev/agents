@@ -638,8 +638,8 @@ its own.
   one caller of the download) and selects it only when ready; Cancel keeps the previous choice.
   In the capability registry: the providers' decision models are `decisionBackends(...)`
   (`usePublishRegistry`'s `decisionBackends`), the classifier is the registry's own device backend
-  (`classifier` → `decisions`), the role's choice is `selections.decisions`; the picker lists
-  `of(useCapabilities(), 'decisions')`, and the agent asks the model only while
+  (`classifier` → `decisions`), the role's choice is `selections.decisions`; the picker is the shared `CapabilityPicker`
+  (`testId` `decision`) over `of(useCapabilities(), 'decisions')`, and the agent asks the model only while
   `defaultOf(registrySnapshot(), 'decisions')` is that backend and ready (`inUse`, read at each
   question). `e2e/decisions.spec.ts`: each kind with a scripted endpoint, the fallback, the usage.
 - **Models on this device** (`src/device-models/`, the owner's phase B of local models; checked

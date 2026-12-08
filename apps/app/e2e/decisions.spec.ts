@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserContext, Locator, Page, Route } from '@playwright/test'
 import { DEVICE_DECISION_MODEL, DEVICE_MODELS, modelFileUrl } from '../src/device-models/models.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { startLocalLlm, type LocalLlm, type LocalLlmCall } from './local-llm.ts'
 import { connectGoogle, mockGemini, sidewaysScroll, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
@@ -112,9 +113,10 @@ test('a cloud decision model (Google): picked in Settings, it answers the triage
   await openModels(page)
   const role = page.getByTestId('decision-role')
   await expect(role).toContainText('Decisions')
-  await expect(page.getByTestId('decision-select')).toHaveValue('')
+  await expect(page.getByTestId('decision-provider')).toHaveValue('')
   await render(page, 'settings-off', 'decision-role')
-  await page.getByTestId('decision-select').selectOption('google/gemini-decision-1')
+  await page.getByTestId('decision-provider').selectOption('google')
+  await expect(page.getByTestId('decision-model')).toHaveValue('google/gemini-decision-1')
   await expect(role).toContainText('goes to Google')
   await render(page, 'settings', 'decision-role')
   await backToChat(page)
@@ -214,7 +216,8 @@ test('your own server as the decision model: a lettered question read through lo
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await openModels(page)
-  await page.getByTestId('decision-select').selectOption({ label: 'decider-small' })
+  await page.getByTestId('decision-provider').selectOption({ index: 1 })
+  await page.getByTestId('decision-model').selectOption({ label: 'decider-small' })
   await expect(page.getByTestId('decision-role')).toContainText('token probabilities')
   await backToChat(page)
 
@@ -308,35 +311,27 @@ test('on this device: picked before it is here, its consent downloads it and onl
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await openModels(page)
-  const select = page.getByTestId('decision-select')
-  // The device as a provider of the picker, its state on its row.
-  await expect(select.locator('option[value="device:mdeberta-v3-xnli"]')).toContainText(
-    'mDeBERTa-v3 XNLI · Download',
-  )
+  // "On this device" is a provider of the picker; its model's state on its row.
+  await page.getByTestId('decision-provider').selectOption('device')
+  const model = page.getByTestId('decision-device-model')
+  await expect(model.locator(`option[value="${ID}"]`)).toContainText('mDeBERTa-v3 XNLI · Download')
+  await expect(model).toHaveValue('')
 
-  // Picked: nothing downloaded yet, the role unchanged until it is here; Cancel keeps it.
-  await select.selectOption('device:mdeberta-v3-xnli')
-  await expect(page.getByTestId('decision-device')).toBeVisible()
-  await page.getByTestId('decision-device').getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.getByTestId('decision-device')).toHaveCount(0)
-  await expect(select).toHaveValue('')
+  // Picked: its consent at the picker, nothing fetched; Cancel keeps the role as it was (off).
+  const first = await askAtPicker(page, 'decision', ID)
+  await expect(first.getByTestId('device-consent')).toBeVisible()
+  await first.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByTestId('decision-pending')).toHaveCount(0)
+  await expect(model).toHaveValue('')
   expect(requests).toEqual([])
 
-  // Picked again, the download asked and confirmed: then, and only then, the role.
-  await select.selectOption('device:mdeberta-v3-xnli')
-  const card = page.getByTestId(`device-model-card-${ID}`)
-  await card
-    .getByRole('button', { name: /Download/ })
-    .first()
-    .click()
-  await expect(card).toContainText('Hugging Face')
-  await render(page, 'consent', 'decision-device')
+  // Picked again, the download confirmed: then, and only then, the role.
+  const card = await askAtPicker(page, 'decision', ID)
+  await expect(card.getByTestId('device-consent')).toContainText('huggingface.co')
+  await render(page, 'consent', 'decision-role')
   expect(requests).toEqual([])
-  await card
-    .getByRole('button', { name: /^Download/ })
-    .last()
-    .click()
-  await expect(select).toHaveValue('device:mdeberta-v3-xnli', { timeout: 30_000 })
+  await card.getByTestId('device-consent-ok').click()
+  await expectChosen(page, 'decision', ID, 30_000)
   await expect(page.getByTestId('decision-role')).toContainText('nothing is sent')
   expect(requests.length).toBe(DEVICE_MODELS[ID].files.length)
 
