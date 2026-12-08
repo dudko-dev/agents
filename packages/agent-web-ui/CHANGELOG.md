@@ -1,3 +1,11 @@
+# 1.6.0 / 2026-12-08
+
+### :tada: Enhancements
+- Presets as a value the chat takes: `ChatPresetId`, `CHAT_PRESET_IDS`, `chatPresetIdOf`, `chatPresetLook` (an explicit theme / skin wins over the preset's), `chatPresetSelector`; each preset's tokens as a rule on `[data-awr-preset='<id>']` in `styles.css`, which the host's own `--awr-*` overrides (#354)
+
+### :bug: Fixes
+- The glass skin's dark palette weighs one attribute, like the light one, so a preset or the host's `.awr-chat` rule can set its colours; the default look is unchanged (#354)
+
 # 1.5.0 / 2026-12-08
 
 ### :tada: Enhancements
