@@ -1,3 +1,8 @@
+# 1.5.0 / 2026-12-08
+
+### :tada: Enhancements
+- `<AgentChat preset="paper" />`: one of the seven presets (`graphite`, `paper`, `liquid`, `frost`, `terminal`, `contrast`, `orchid`) as the chat's base look; explicit `theme` / `skin` props and the host's `--awr-*` win over it; on `@dudko.dev/agent-web-ui` 1.6.0 (#354)
+
 # 1.4.0 / 2026-12-08
 
 ### :tada: Enhancements

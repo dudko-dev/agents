@@ -1,3 +1,8 @@
+# 1.5.0 / 2026-12-08
+
+### :tada: Enhancements
+- `<dd-agent-chat preset="paper">` (attribute and `preset` property, live in shadow and light DOM): a preset as the chat's base look; explicit `theme` / `skin` and the page's `--awr-*` win over it; on `@dudko.dev/agent-web-ui` 1.6.0 (#354)
+
 # 1.4.0 / 2026-12-08
 
 ### :bug: Fixes
