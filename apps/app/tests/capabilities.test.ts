@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { createRunLedger } from '../src/capabilities/ledger.ts'
-import { decideUse, personPicked } from '../src/capabilities/policy.ts'
+import {
+  decideUse,
+  personPicked,
+  quoteIsTheirs,
+  type UseChoice,
+} from '../src/capabilities/policy.ts'
 import { registryEntries } from '../src/device-chat/catalogue.ts'
 import {
   BROWSER_VOICES_ID,
@@ -15,7 +20,6 @@ import {
   of,
   type RegistryInputs,
 } from '../src/capabilities/registry.ts'
-import { imageWishOf } from '../src/capabilities/wishes.ts'
 import type { DeviceModelId } from '../src/device-models/models.ts'
 import { pickImageModel } from '../src/models/image.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
@@ -55,10 +59,16 @@ const inputs = (over: {
   },
 })
 
-const ctx = (goal: string, choices: string[] = [], requested?: string) => ({
-  goal,
-  choices,
-  ...(requested !== undefined ? { requested } : {}),
+const ctx = (
+  said: string,
+  choice: UseChoice,
+  extra: { requested?: string; quote?: string; choices?: string[] } = {},
+) => ({
+  said: [said],
+  choice,
+  choices: extra.choices ?? [],
+  ...(extra.requested !== undefined ? { requested: extra.requested } : {}),
+  ...(extra.quote !== undefined ? { quote: extra.quote } : {}),
 })
 
 describe('the registry', () => {
@@ -152,96 +162,121 @@ describe('the registry', () => {
   })
 })
 
-describe('what the person asks for', () => {
-  test('families and kinds, in English and Russian', () => {
-    assert.deepEqual(imageWishOf('через flux')?.families, ['flux'])
-    assert.deepEqual(imageWishOf('а локальная модель?')?.kinds, ['device', 'server'])
-    assert.deepEqual(imageWishOf('make it on this device')?.kinds, ['device'])
-    assert.equal(imageWishOf('сделай бесплатно')?.billing, 'free')
-    assert.deepEqual(imageWishOf('use nano banana')?.families, ['nano-banana'])
-    assert.equal(imageWishOf('картинку велика создай'), undefined)
-    assert.equal(imageWishOf('feel free to draw a cat'), undefined)
-  })
-})
-
-describe('the policy', () => {
-  test('P1: the paid default runs when the person asks for nothing else', () => {
+describe('the policy: whose choice it is, checked against what the person did', () => {
+  test('default: the Settings default runs; nothing else does, paid or free', () => {
     const reg = computeRegistry(inputs({ ready: ['flux2-klein-4b'] }))
-    const d = decideUse(reg, 'image', ctx('картинку велика создай'))
+    const d = decideUse(reg, 'image', ctx('картинку слона', 'default'))
     assert.equal(d.ok && d.backend.id, NANO)
+    const flux = decideUse(reg, 'image', ctx('картинку слона', 'default', { requested: FLUX }))
+    assert.equal(!flux.ok && flux.need, 'ask')
+    const paid = computeRegistry(inputs({ selectedImage: FLUX, ready: ['flux2-klein-4b'] }))
+    const nano = decideUse(paid, 'image', ctx('a cat', 'default', { requested: NANO }))
+    assert.equal(!nano.ok && nano.need, 'ask')
   })
 
-  test('P1: a paid model that is not the default needs the person to name or pick it', () => {
-    const reg = computeRegistry(inputs({ selectedImage: FLUX, ready: ['flux2-klein-4b'] }))
-    const refused = decideUse(reg, 'image', ctx('a cat', [], NANO))
-    assert.equal(!refused.ok && refused.need, 'ask')
-    const named = decideUse(reg, 'image', ctx('a cat with nano banana', [], NANO))
-    assert.equal(named.ok, true)
-    const picked = decideUse(reg, 'image', ctx('a cat', ['Nano Banana (paid)'], NANO))
-    assert.equal(picked.ok, true)
-  })
-
-  test('the person names a downloaded model: it is used, with no model given and the paid default aside', () => {
+  test('user-named: a ready backend runs when the quote is in what the person wrote', () => {
     const reg = computeRegistry(inputs({ ready: ['flux2-klein-4b'] }))
-    const d = decideUse(reg, 'image', ctx('через flux'))
-    assert.equal(d.ok && d.backend.id, FLUX)
-    assert.equal(d.ok && d.byWish, true)
-    const local = decideUse(reg, 'image', ctx('а локальная модель?'))
-    assert.equal(local.ok && local.backend.id, FLUX)
-  })
-
-  test('P2: the person names a model that is not downloaded: no substitute, paid or free', () => {
-    const reg = computeRegistry(inputs({ ready: ['janus-pro-1b'] }))
-    const d = decideUse(reg, 'image', ctx('через flux'))
-    assert.equal(d.ok, false)
-    assert.equal(!d.ok && d.need, 'ask')
-    assert.match(!d.ok ? d.message : '', /not downloaded/)
-    // The model passes the paid default by name: still refused.
-    const nanoByName = decideUse(reg, 'image', ctx('через flux', [], NANO))
-    assert.equal(nanoByName.ok, false)
-    // A free substitute too.
-    const janus = decideUse(reg, 'image', ctx('через flux', [], 'device:janus-pro-1b'))
-    assert.equal(janus.ok, false)
-  })
-
-  test('P2: the person names a model that does not exist: refused until they pick in a card', () => {
-    const reg = computeRegistry(inputs({}))
-    const d = decideUse(reg, 'image', ctx('сделай через midjourney'))
-    assert.equal(!d.ok && d.need, 'ask')
-    assert.match(!d.ok ? d.message : '', /no such model/)
-    const after = decideUse(
+    const d = decideUse(
       reg,
       'image',
-      ctx('сделай через midjourney', ['Nano Banana — платно, квота ключа'], NANO),
+      ctx('картинку слона через FLUX', 'user-named', { requested: FLUX, quote: 'через  flux' }),
     )
-    assert.equal(after.ok && after.backend.id, NANO)
+    assert.equal(d.ok && d.backend.id, FLUX)
   })
 
-  test('P3: a backend that is not ready never runs; one to download says so', () => {
+  test('user-named: a quote that is not in what the person wrote is refused - the model cannot invent a request', () => {
+    const reg = computeRegistry(inputs({ selectedImage: FLUX, ready: ['flux2-klein-4b'] }))
+    const d = decideUse(
+      reg,
+      'image',
+      ctx('a cat, please', 'user-named', { requested: NANO, quote: 'use nano banana' }),
+    )
+    assert.equal(!d.ok && d.need, 'ask')
+    const empty = decideUse(
+      reg,
+      'image',
+      ctx('a cat', 'user-named', { requested: NANO, quote: '' }),
+    )
+    assert.equal(empty.ok, false)
+  })
+
+  test('the quote check is the same in every language and script', () => {
+    const said = [
+      'Нарисуй слона через Flux, пожалуйста',
+      'Draw an elephant with   FLUX please',
+      '象の絵をＦＬＵＸで描いて',
+      'ارسم فيلا باستخدام flux من فضلك',
+    ]
+    const quotes = ['через flux', 'with flux', 'fluxで描いて', 'باستخدام flux']
+    said.forEach((s, i) => assert.equal(quoteIsTheirs(quotes[i], [s]), true, s))
+    assert.equal(quoteIsTheirs('через nano banana', said), false)
+    assert.equal(quoteIsTheirs('ナノバナナ', said), false)
+    assert.equal(quoteIsTheirs('باستخدام nano', said), false)
+    assert.equal(quoteIsTheirs('   ', said), false)
+  })
+
+  test('user-picked: only after a real pick of an option that names the backend', () => {
+    const reg = computeRegistry(inputs({ selectedImage: FLUX, ready: ['flux2-klein-4b'] }))
+    const label = find(reg, 'image', NANO)!.label
+    const none = decideUse(reg, 'image', ctx('a cat', 'user-picked', { requested: NANO }))
+    assert.equal(!none.ok && none.need, 'ask')
+    const other = decideUse(
+      reg,
+      'image',
+      ctx('a cat', 'user-picked', { requested: NANO, choices: ['FLUX.2 klein 4B free'] }),
+    )
+    assert.equal(other.ok, false)
+    const picked = decideUse(
+      reg,
+      'image',
+      ctx('a cat', 'user-picked', { requested: NANO, choices: [`${label} (paid)`] }),
+    )
+    assert.equal(picked.ok && picked.backend.id, NANO)
+  })
+
+  test('not ready: never runs, whoever chose it - one to download says where', () => {
     const reg = computeRegistry(inputs({ downloading: ['sana-sprint-0.6b'] }))
-    const flux = decideUse(reg, 'image', ctx('a cat', [], FLUX))
+    const flux = decideUse(
+      reg,
+      'image',
+      ctx('через flux', 'user-named', { requested: FLUX, quote: 'flux' }),
+    )
     assert.equal(!flux.ok && flux.need, 'download')
     assert.match(!flux.ok ? flux.message : '', /Settings → Images/)
-    const sana = decideUse(reg, 'image', ctx('a cat', [], 'device:sana-sprint-0.6b'))
+    const sana = decideUse(
+      reg,
+      'image',
+      ctx('x', 'user-picked', {
+        requested: 'device:sana-sprint-0.6b',
+        choices: ['SANA-Sprint 0.6B'],
+      }),
+    )
     assert.equal(!sana.ok && sana.need, 'download')
     const cannot = computeRegistry(inputs({ ready: ['flux2-klein-4b'], noF16: ['flux2-klein-4b'] }))
-    const d = decideUse(cannot, 'image', ctx('a cat', [], FLUX))
+    const d = decideUse(
+      cannot,
+      'image',
+      ctx('flux', 'user-named', { requested: FLUX, quote: 'flux' }),
+    )
     assert.equal(!d.ok && d.need, 'setup')
   })
 
-  test('P4: an unknown model is refused with the list', () => {
+  test('an unknown model is refused with the list; no default is "setup"', () => {
     const reg = computeRegistry(inputs({ ready: ['flux2-klein-4b'] }))
-    const d = decideUse(reg, 'image', ctx('a cat', [], 'dall-e-9'))
+    const d = decideUse(reg, 'image', ctx('a cat', 'default', { requested: 'dall-e-9' }))
     assert.equal(!d.ok && d.need, 'unknown')
     assert.match(!d.ok ? d.message : '', /device:flux2-klein-4b/)
+    const none = computeRegistry({ ...inputs({}), selected: {} })
+    const n = decideUse(none, 'image', ctx('a cat', 'default'))
+    assert.equal(!n.ok && n.need, 'setup')
   })
 
-  test("a pick matches the backend by its names, never by another's", () => {
+  test("a pick matches the backend by its id, model id or label - never by another's", () => {
     const reg = computeRegistry(inputs({ ready: ['flux2-klein-4b'] }))
-    const nanoB = find(reg, 'image', NANO)!
-    assert.equal(personPicked(nanoB, ['Нарисовать SVG']), false)
-    assert.equal(personPicked(nanoB, ['FLUX.2 klein (бесплатно)']), false)
-    assert.equal(personPicked(nanoB, ['Через Nano Banana']), true)
+    const flux = find(reg, 'image', FLUX)!
+    assert.equal(personPicked(flux, ['Нарисовать SVG']), false)
+    assert.equal(personPicked(flux, [`${find(reg, 'image', NANO)!.label} (платно)`]), false)
+    assert.equal(personPicked(flux, ['FLUX.2 klein 4B — бесплатно']), true)
   })
 })
 
@@ -263,6 +298,8 @@ describe('the run ledger: only a real click is a choice', () => {
       choice: ['Nano Banana'],
     })
     assert.equal(l.goal(), 'через flux')
+    l.observe({ type: 'message.delivered', id: 'm', text: 'лучше SANA', at: 'step' })
+    assert.deepEqual(l.said(), ['через flux', 'лучше SANA'])
     assert.deepEqual(l.choices(), ['Nano Banana paid'])
   })
   test('nothing the person did not click: automatic, declined, a label not offered, a new run', () => {

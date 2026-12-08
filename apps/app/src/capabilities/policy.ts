@@ -6,40 +6,43 @@ import {
   type Capability,
   type CapabilityRegistry,
 } from './registry.ts'
-import { imageWishOf, namesOf, satisfies, type Wish } from './wishes.ts'
 
 /**
- * The policy over the registry, ENFORCED by the tool wrappers (not only said in a prompt):
+ * The policy over the registry, ENFORCED by the tool wrappers (not only said in a prompt). No
+ * word lists: the chat model maps the person's words - in any language - to a backend of the
+ * registry (the per-run state lists them), and says WHOSE choice it is; the code checks that
+ * claim against what the person actually did in this run (`ledger.ts`):
  *
- * P1. A paid backend runs only when it is the Settings default and the person's words ask for
- *     nothing else - or the person's words name it - or the person picked it in a question card
- *     in this run (`ledger.ts`: a real click, never the model's text).
- * P2. The person asked for something (a model, "local", "free"): another backend - paid or free -
- *     is not used in its place without that pick. The tool refuses and tells the model to ask
- *     (`ask_user`), naming what IS available.
- * P3. A backend that is not ready never runs: one to download says its size and where the
- *     consent card is (the download itself stays the person's click in Settings).
- * P4. `model` is checked against the registry: an unknown one is refused with the list.
+ * - `default`: only the Settings default runs. Any other backend is refused (`ask`).
+ * - `user-named`: the person named it in their own words; the call quotes them, and the quote
+ *   must be in the person's message of this run (case, width and spacing aside) - the model
+ *   cannot invent a request. Then any READY backend runs.
+ * - `user-picked`: the person picked it in a question card of this run - a REAL answer (not
+ *   automatic) whose option names the backend (its id, model id or label).
+ * - A backend that is not ready never runs (`download` / `setup`, with what exists); an unknown
+ *   id is refused with the list (`unknown`).
  *
- * Pure. Every rule has a test in `tests/capabilities.test.ts` and a mutation check.
+ * So a paid backend that is not the default runs only on the person's word or pick. Pure. Every
+ * rule has a test in `tests/capabilities.test.ts` and a mutation check.
  */
 
 export type Refusal = 'ask' | 'download' | 'setup' | 'unknown'
 
+/** Whose choice the backend of a call is, as the model says it. */
+export type UseChoice = 'default' | 'user-named' | 'user-picked'
+export const USE_CHOICES: readonly UseChoice[] = ['default', 'user-named', 'user-picked']
+
 export type UseDecision =
-  | {
-      ok: true
-      backend: Backend
-      /** Chosen by the person's words (no `model` given): the tool's result says so. */
-      byWish?: true
-    }
-  | { ok: false; need: Refusal; message: string }
+  { ok: true; backend: Backend } | { ok: false; need: Refusal; message: string }
 
 export interface UseContext {
-  /** The `model` the call names (an id, a model id or a label), if any. */
+  /** The backend the call names (an id, a model id or a label); absent: the Settings default. */
   requested?: string
-  /** The person's message of this run. */
-  goal: string
+  choice: UseChoice
+  /** For `user-named`: the person's own words, quoted. */
+  quote?: string
+  /** What the person wrote in this run (their message, and any sent while it ran). */
+  said: readonly string[]
   /** The options the person picked in this run's question cards. */
   choices: readonly string[]
 }
@@ -67,29 +70,35 @@ const stateWords = (b: Backend): string => {
 export const backendLine = (b: Backend): string =>
   `${b.id} - ${b.label}: ${kindWords[b.kind]}, ${b.billing === 'paid' ? "PAID (the key's quota)" : 'free'}, ${stateWords(b)}${b.isDefault ? ', the Settings default' : ''}`
 
-const readyList = (reg: CapabilityRegistry, capability: Capability): string => {
-  const ready = of(reg, capability).filter((b) => b.state.s === 'ready')
-  return ready.length ? ready.map(backendLine).join('; ') : 'none'
+const listOf = (reg: CapabilityRegistry, capability: Capability): string => {
+  const all = of(reg, capability)
+  return all.length ? all.map(backendLine).join('; ') : 'none'
 }
+
+/**
+ * Text as compared for a quote: Unicode-normalised (NFKC: full-width forms, ligatures), lower
+ * case, every run of white space one space, trimmed. Nothing language-specific.
+ */
+export const normalizeQuote = (text: string): string =>
+  text.normalize('NFKC').toLocaleLowerCase().replace(/\s+/gu, ' ').trim()
+
+/** Whether the quote is in something the person wrote in this run. */
+export const quoteIsTheirs = (quote: string | undefined, said: readonly string[]): boolean => {
+  const q = normalizeQuote(quote ?? '')
+  return q.length > 0 && said.some((s) => normalizeQuote(s).includes(q))
+}
+
+/** The names an option may call a backend by: its id, model id and label. */
+export const namesOf = (b: Pick<Backend, 'id' | 'label' | 'modelId'>): string[] =>
+  [...new Set([b.id, b.modelId, b.label].map(normalizeQuote))].filter((n) => n.length >= 2)
 
 /** Whether the person picked this backend in a question card of this run. */
 export const personPicked = (backend: Backend, choices: readonly string[]): boolean => {
   const names = namesOf(backend)
   return choices.some((c) => {
-    const text = c.toLowerCase()
+    const text = normalizeQuote(c)
     return names.some((n) => text.includes(n))
   })
-}
-
-const wishOf = (capability: Capability, goal: string): Wish | undefined =>
-  capability === 'image' ? imageWishOf(goal) : undefined
-
-/** What the person asked for, and how it stands, in words for the model. */
-const wishWords = (reg: CapabilityRegistry, capability: Capability, wish: Wish): string => {
-  const matches = of(reg, capability).filter((b) => satisfies(b, wish))
-  const asked = `The person asked for "${wish.said.join(', ')}"`
-  if (!matches.length) return `${asked}, and there is no such model here.`
-  return `${asked}: ${matches.map(backendLine).join('; ')}.`
 }
 
 /** Decide whether a call may run, and on which backend. */
@@ -98,38 +107,20 @@ export const decideUse = (
   capability: Capability,
   ctx: UseContext,
 ): UseDecision => {
-  const wish = wishOf(capability, ctx.goal)
-  let backend: Backend | undefined
-  let byWish = false
-  if (ctx.requested !== undefined && ctx.requested.trim()) {
-    backend = find(reg, capability, ctx.requested)
-    // P4.
-    if (!backend)
-      return {
-        ok: false,
-        need: 'unknown',
-        message: `There is no model "${ctx.requested}". Available now: ${readyList(reg, capability)}. Pass one of these ids as model, or leave model out for the Settings default.`,
-      }
-  } else {
-    // The person's words name what to use: the best ready match (free first, then the default).
-    const matches = wish
-      ? of(reg, capability).filter((b) => b.state.s === 'ready' && satisfies(b, wish))
-      : []
-    const best = [...matches].sort(
-      (a, b) =>
-        Number(a.billing === 'paid') - Number(b.billing === 'paid') ||
-        Number(b.isDefault) - Number(a.isDefault),
-    )[0]
-    backend = best ?? defaultOf(reg, capability)
-    byWish = Boolean(best)
-    if (!backend)
-      return {
-        ok: false,
-        need: 'setup',
-        message: `No model is chosen for this in Settings. Available now: ${readyList(reg, capability)}.`,
-      }
-  }
-  // P3.
+  const requested = ctx.requested?.trim()
+  const backend = requested ? find(reg, capability, requested) : defaultOf(reg, capability)
+  if (!backend)
+    return requested
+      ? {
+          ok: false,
+          need: 'unknown',
+          message: `There is no model "${requested}". The models: ${listOf(reg, capability)}. Pass one of these ids.`,
+        }
+      : {
+          ok: false,
+          need: 'setup',
+          message: `No model is chosen for this in Settings. The models: ${listOf(reg, capability)}.`,
+        }
   if (backend.state.s !== 'ready') {
     const need = backend.state.s === 'unavailable' ? 'setup' : 'download'
     return {
@@ -137,25 +128,40 @@ export const decideUse = (
       need,
       message:
         need === 'download'
-          ? `${backend.label} is ${stateWords(backend)}. Nothing was made. Tell the person it is not on this device yet and that they can download it in Settings → Images → On this device (a card there names the size and the licence before anything is downloaded); do not use another model instead without asking them. Available now: ${readyList(reg, capability)}.`
-          : `${backend.label} ${stateWords(backend)}. Nothing was made. Say so; available now: ${readyList(reg, capability)}.`,
+          ? `${backend.label} is ${stateWords(backend)}. Nothing was made. Tell the person it is not on this device yet and that they can download it in Settings → Images → On this device (a card there names the size and the licence before anything is downloaded) - offer that; do not use another model in its place without asking them (ask_user). The models: ${listOf(reg, capability)}.`
+          : `${backend.label}: ${stateWords(backend)}. Nothing was made. Say so plainly; do not use another model in its place without asking them (ask_user). The models: ${listOf(reg, capability)}.`,
     }
   }
-  const picked = personPicked(backend, ctx.choices)
-  // P2.
-  if (wish && !satisfies(backend, wish) && !picked)
-    return {
-      ok: false,
-      need: 'ask',
-      message: `${wishWords(reg, capability, wish)} Nothing was made. Do not use ${backend.label} (${backend.billing === 'paid' ? "paid with the key's quota" : 'free'}) in its place on your own: say plainly what is and is not available, then ask the person with ask_user, one option per model they may want, each label naming the model and whether it is paid or free. Call generate_image again with model set to their pick only after they picked it.`,
-    }
-  // P1.
-  const named = Boolean(wish && satisfies(backend, wish))
-  if (backend.billing === 'paid' && !backend.isDefault && !named && !picked)
-    return {
-      ok: false,
-      need: 'ask',
-      message: `${backend.label} is paid with the key's quota and is not the model chosen in Settings. Nothing was made. Ask the person with ask_user first (its label naming ${backend.label} and that it is paid), or use the Settings default.`,
-    }
-  return byWish ? { ok: true, backend, byWish: true } : { ok: true, backend }
+  switch (ctx.choice) {
+    case 'default':
+      if (!backend.isDefault)
+        return {
+          ok: false,
+          need: 'ask',
+          message: `${backend.label} is not the model chosen in Settings (${defaultOf(reg, capability)?.label ?? 'none'}). Use it only when the person named it (choice "user-named", quoting their words) or picked it in ask_user (choice "user-picked"); otherwise leave model out.`,
+        }
+      return { ok: true, backend }
+    case 'user-named':
+      if (!quoteIsTheirs(ctx.quote, ctx.said))
+        return {
+          ok: false,
+          need: 'ask',
+          message: `The quote ${JSON.stringify(ctx.quote ?? '')} is not in what the person wrote in this message. Nothing was made. "user-named" needs their own words, quoted exactly; if they did not name a model, use the default or ask them with ask_user.`,
+        }
+      return { ok: true, backend }
+    case 'user-picked':
+      if (!personPicked(backend, ctx.choices))
+        return {
+          ok: false,
+          need: 'ask',
+          message: `The person has not picked ${backend.label} in a question in this run. Nothing was made. Ask them with ask_user first - one option per model, each label naming the model (as in the list) and whether it is paid or free - and call again only after they picked it.`,
+        }
+      return { ok: true, backend }
+    default:
+      return {
+        ok: false,
+        need: 'ask',
+        message: `choice must be one of ${USE_CHOICES.join(', ')}.`,
+      }
+  }
 }
