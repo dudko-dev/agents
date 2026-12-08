@@ -22,6 +22,7 @@ const render = async (page: Page, name: string) => {
   mkdirSync(renders, { recursive: true })
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 1400 })
+    await page.evaluate(() => window.scrollTo(0, 0))
     await page.screenshot({ path: join(renders, `${name}-${width}.png`), fullPage: true })
   }
   await page.setViewportSize({ width: 390, height: 844 })
@@ -64,6 +65,7 @@ test("a model's fine settings and the agent's: in the requests, compaction at th
   baseURL,
 }) => {
   test.setTimeout(180_000)
+  let essays = 0
   server = await startLocalLlm({
     cors: new URL(baseURL!).origin,
     models: [MODEL],
@@ -72,7 +74,7 @@ test("a model's fine settings and the agent's: in the requests, compaction at th
       call.stage === 'planner'
         ? JSON.stringify({ reply: 'Answering.', plan: [], skills: [] })
         : call.stage === 'synthesizer'
-          ? call.user.includes('Essay')
+          ? call.user.includes('Essay') && essays++ === 0
             ? LONG
             : 'Pong.'
           : 'Summary: the person asked for an essay about rivers and got it.',
@@ -137,7 +139,14 @@ test("a model's fine settings and the agent's: in the requests, compaction at th
   expect(asked(server, 'PLANNER').at(-1)).toEqual({ max: 1500, effort: 'high' })
   expect(asked(server, 'SYNTHESIZER').at(-1)).toEqual({ max: 1500, effort: 'high' })
   await expect(page.getByTestId('run-window').last()).toHaveText('window ~100K')
+  let shown = await page.getByTestId('run-window').count()
   const summaries = () => server!.calls.filter((c) => c.stage === 'other').length
+  // Two more turns at Auto (85%): the essay leaves the last four messages kept as they are, and
+  // ~60k of it plus the instructions is still under 85% of 100k - nothing is summarised.
+  for (const _ of [1, 2]) {
+    await send(page, 'Ping')
+    await expect(page.getByTestId('run-window')).toHaveCount(++shown)
+  }
   expect(summaries()).toBe(0)
 
   // The agent's Advanced: compaction at 50% of the window. ~60k of essay is under 85% of 100k,
@@ -177,7 +186,6 @@ test("a model's fine settings and the agent's: in the requests, compaction at th
   await page.getByRole('button', { name: 'Reset all to Auto' }).click()
   await expect(field('tune-cap')).not.toContainText('Reset to Auto')
   await page.getByRole('button', { name: 'Back to the chat' }).click()
-  await page.getByRole('button', { name: 'New chat' }).click()
   await send(page, 'Ping')
   await expect(page.locator('.awr-msg--assistant').last()).toContainText('Pong.')
   expect(asked(server, 'PLANNER').at(-1)).toEqual({ max: 256, effort: undefined })
