@@ -81,6 +81,9 @@ import { createRunLedger } from '../capabilities/ledger.ts'
 import { defaultOf, deviceBackendId, type Backend } from '../capabilities/registry.ts'
 import { registrySnapshot } from '../capabilities/store.ts'
 import { createImageRouter, imageModelsNow } from './image-tool.ts'
+import { createTranscribeRouter } from './transcribe-tool.ts'
+import { voiceAndSearchNow } from '../capabilities/now.ts'
+import { semanticChoice } from '../knowledge/progress.ts'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
 export const SANDBOX_LIMITS = {
@@ -214,6 +217,8 @@ export const useAppAgent = (options: {
    * `voice-clone/tool.ts`), and it goes to THAT server with ITS key only.
    */
   ownServer?: ServerProviderId
+  /** What Settings → Voice has on (the STATE says what voice can do now, from the registry). */
+  voiceOn?: { speechToText: boolean; readAloud: boolean }
 }) => {
   const { picks, image, transcription, listings, versions } = options
   // The helpers' profiles: from the listings of more than one provider (none with one).
@@ -374,6 +379,9 @@ export const useAppAgent = (options: {
   // The language and the date change between runs, not the agent: read at each run.
   const context = useRef({ locale: options.locale, languageName: options.languageName })
   context.current = { locale: options.locale, languageName: options.languageName }
+  // What voice and search have switched on, read at each run with the registry (`describeState`).
+  const switches = useRef({ voiceOn: options.voiceOn, localSearch: options.knowledge.on })
+  switches.current = { voiceOn: options.voiceOn, localSearch: options.knowledge.on }
 
   const files = getWorkspace()
   const [sql] = useState(() =>
@@ -564,6 +572,32 @@ export const useAppAgent = (options: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ready],
   )
+  // `transcribe_audio` likewise over every speech-to-text model that can run now
+  // (`transcribe-tool.ts`): mounted with a speech-to-text model of Settings (voice messages on), the
+  // core's own tool of that name replaced by it; the core still transcribes voice messages with
+  // the Settings model (the registry's ready default).
+  const transcribeRouter = useMemo(
+    () =>
+      ready?.transcription
+        ? createTranscribeRouter({
+            registry: registrySnapshot,
+            ledger,
+            build: async (b: Backend) => {
+              if (b.provider === 'device')
+                return deviceTranscriptionModel(b.modelId as DeviceModelId, context.current.locale)
+              const own = await getCredential(b.provider)
+              const factory = PROVIDERS[b.provider].transcription
+              if (!own || !factory) return undefined
+              return watchTranscriptionModel(await factory.build(b.modelId, own), b.provider)
+            },
+            files,
+            maxCalls: MAX_IMAGES_PER_RUN,
+            timeoutMs: () => undefined,
+          })
+        : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ready],
+  )
   const config = useMemo<BrowserAgentConfig>(
     () => ({
       model: ready?.medium as LanguageModel,
@@ -583,6 +617,12 @@ export const useAppAgent = (options: {
         [
           describeContext(new Date(), context.current.locale, context.current.languageName),
           imageRouter ? imageModelsNow(registrySnapshot()) : '',
+          // Voice, search by meaning and chat on this device as they are NOW (the registry).
+          voiceAndSearchNow(registrySnapshot(), {
+            speechToText: Boolean(switches.current.voiceOn?.speechToText),
+            readAloud: Boolean(switches.current.voiceOn?.readAloud),
+            meaning: switches.current.localSearch && typeof semanticChoice() === 'object',
+          }),
         ]
           .filter(Boolean)
           .join('\n'),
@@ -600,6 +640,7 @@ export const useAppAgent = (options: {
         ...(extras.localSearch ? knowledgeTools : {}),
         ...(options.ownServer ? voiceTools : {}),
         ...(imageRouter ? { generate_image: imageRouter } : {}),
+        ...(transcribeRouter ? { transcribe_audio: transcribeRouter } : {}),
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
@@ -701,6 +742,7 @@ export const useAppAgent = (options: {
       instruction,
       helperTool,
       imageRouter,
+      transcribeRouter,
       searching,
       deciding,
       memoryTools,

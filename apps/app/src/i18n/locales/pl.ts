@@ -434,6 +434,13 @@ const pl: Catalog = {
     'Model nie odpowiedział transkrypcją tego, co zostało powiedziane: wybierz inny model mowy na tekst w Ustawienia → Głos.',
   'voice.unreadable': 'Ta przeglądarka nie mogła odczytać nagrania.',
   'voice.tooLong': 'Nagranie jest dłuższe niż 5 minut.',
+  'voice.pendingStt':
+    'Zamiana mowy na tekst jest ustawiona na {model}, którego jeszcze nie ma na tym urządzeniu: dyktowanie i wiadomości głosowe są wyłączone, dopóki go nie pobierzesz.',
+  'voice.pendingRead':
+    'Czytanie na głos jest ustawione na {model}, którego jeszcze nie ma na tym urządzeniu: dopóki go nie pobierzesz, czytają głosy urządzenia.',
+  'voice.pendingSetup':
+    '{model}, wybrany w Ustawienia → Głos, nie może działać na tym urządzeniu: wybierz tam inny model.',
+  'voice.pendingAction': 'Ustawienia głosu',
   'set.title': 'Ustawienia',
   'set.back': 'Wróć do czatu',
   'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',

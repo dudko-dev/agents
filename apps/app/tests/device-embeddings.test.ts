@@ -166,6 +166,8 @@ describe('EmbeddingGemma 2 on this device', () => {
       /semanticEngine: 'device', deviceEmbeddingModel: deviceEmbeddingModelOf\(model\)/,
     )
     assert.match(app, /update\(\{ deviceEmbeddingModel: deviceEmbeddingModelOf\(id\) \}\)/)
-    assert.match(app, /key: deviceEmbeddingKey\(DEVICE_MODELS\[deviceEmbedModel\]\)/)
+    // The embedder is the registry's device backend - the model saved - with its key (`route.ts`).
+    assert.match(app, /\? deviceBackendId\(deviceEmbedModel\)/)
+    assert.match(src('capabilities/route.ts'), /key: deviceEmbeddingKey\(DEVICE_MODELS\[device\]\)/)
   })
 })

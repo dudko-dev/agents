@@ -438,6 +438,13 @@ const es: Catalog = {
     'El modelo no respondió con una transcripción de lo que se dijo: elige otro modelo de voz a texto en Ajustes → Voz.',
   'voice.unreadable': 'Este navegador no pudo leer la grabación.',
   'voice.tooLong': 'La grabación dura más de 5 minutos.',
+  'voice.pendingStt':
+    'La conversión de voz a texto usa {model}, que aún no está en este dispositivo: el dictado y los mensajes de voz están desactivados hasta que lo descargues.',
+  'voice.pendingRead':
+    'La lectura en voz alta usa {model}, que aún no está en este dispositivo: hasta que lo descargues, leen las voces del dispositivo.',
+  'voice.pendingSetup':
+    '{model}, elegido en Ajustes → Voz, no puede funcionar en este dispositivo: elige otro modelo allí.',
+  'voice.pendingAction': 'Ajustes de voz',
   'set.title': 'Ajustes',
   'set.back': 'Volver al chat',
   'set.closeConfirm': '¿Cerrar sin guardar? Lo que has escrito en el formulario se perderá.',

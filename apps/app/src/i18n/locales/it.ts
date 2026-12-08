@@ -435,6 +435,13 @@ const it: Catalog = {
     'Il modello non ha risposto con una trascrizione di ciò che è stato detto: scegliete un altro modello da voce a testo in Impostazioni → Voce.',
   'voice.unreadable': 'Questo browser non è riuscito a leggere la registrazione.',
   'voice.tooLong': 'La registrazione dura più di 5 minuti.',
+  'voice.pendingStt':
+    'La trascrizione vocale usa {model}, che non è ancora su questo dispositivo: dettatura e messaggi vocali sono disattivati finché non lo scarichi.',
+  'voice.pendingRead':
+    'La lettura ad alta voce usa {model}, che non è ancora su questo dispositivo: finché non lo scarichi, leggono le voci del dispositivo.',
+  'voice.pendingSetup':
+    '{model}, scelto in Impostazioni → Voce, non può funzionare su questo dispositivo: scegli lì un altro modello.',
+  'voice.pendingAction': 'Impostazioni voce',
   'set.title': 'Impostazioni',
   'set.back': 'Torna alla chat',
   'set.closeConfirm': 'Chiudere senza salvare? Ciò che hai scritto nel modulo andrà perso.',

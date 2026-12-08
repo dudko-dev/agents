@@ -417,6 +417,13 @@ const ht: Catalog = {
     'Modèl la pa reponn ak yon transkripsyon sa ki te di: chwazi yon lòt modèl vwa an tèks nan Paramèt → Vwa.',
   'voice.unreadable': 'Navigatè sa a pa t ka li anrejistreman an.',
   'voice.tooLong': 'Anrejistreman an pi long pase 5 minit.',
+  'voice.pendingStt':
+    'Vwa an tèks se {model}, ki poko sou aparèy sa a: dikte ak mesaj vokal yo fèmen jiskaske ou telechaje l.',
+  'voice.pendingRead':
+    'Li awotvwa se {model}, ki poko sou aparèy sa a: jiskaske ou telechaje l, se vwa aparèy la ki li.',
+  'voice.pendingSetup':
+    '{model}, ou chwazi nan Paramèt → Vwa, pa ka mache sou aparèy sa a: chwazi yon lòt modèl la.',
+  'voice.pendingAction': 'Paramèt vwa',
   'set.title': 'Paramèt',
   'set.back': 'Retounen nan chat la',
   'set.closeConfirm': 'Fèmen san anrejistre? Sa ou te tape nan fòm nan ap pèdi.',

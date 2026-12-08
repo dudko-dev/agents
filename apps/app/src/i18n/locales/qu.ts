@@ -438,6 +438,13 @@ const qu: Catalog = {
     'Modeloqa manam rimasqapa qillqasqanwan kutichirqanchu: Kamachinakuna → Kunka nisqapi huk rimaymanta qillqaman modelota akllay.',
   'voice.unreadable': 'Kay navegadorqa manam grabacionta ñawinchayta atirqanchu.',
   'voice.tooLong': 'Grabacionqa 5 minutomanta aswan unaymi.',
+  'voice.pendingStt':
+    "Rimaymanta qillqaman {model} nisqawan churasqa, kay antachapitaq manaraq kanchu: dictado, rimay willakuykunapas wisq'asqa kanku uraykachinaykikama.",
+  'voice.pendingRead':
+    'Kunkawan ñawinchayqa {model} nisqawan churasqa, kay antachapitaq manaraq kanchu: uraykachinaykikama antachaq kunkankuna ñawinchanqa.',
+  'voice.pendingSetup':
+    "{model}, Allichanakuna → Kunka nisqapi akllasqa, manam kay antachapi llamk'ayta atinchu: chaypi huk modelota akllay.",
+  'voice.pendingAction': 'Kunka allichanakuna',
   'set.title': 'Kamachinakuna',
   'set.back': 'Chatman kutiy',
   'set.closeConfirm': '¿Mana waqaychaspa wichqankichu? Formulariopi qillqasqayki chinkanqa.',

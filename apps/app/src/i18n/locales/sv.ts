@@ -429,6 +429,13 @@ const sv: Catalog = {
     'Modellen svarade inte med en transkription av det som sades: välj en annan tal-till-text-modell under Inställningar → Röst.',
   'voice.unreadable': 'Den här webbläsaren kunde inte läsa inspelningen.',
   'voice.tooLong': 'Inspelningen är längre än 5 minuter.',
+  'voice.pendingStt':
+    'Tal till text är inställt på {model}, som ännu inte finns på den här enheten: diktering och röstmeddelanden är av tills den har laddats ned.',
+  'voice.pendingRead':
+    'Uppläsning är inställd på {model}, som ännu inte finns på den här enheten: tills den har laddats ned läser enhetens röster.',
+  'voice.pendingSetup':
+    '{model}, vald under Inställningar → Röst, kan inte köras på den här enheten: välj en annan modell där.',
+  'voice.pendingAction': 'Röstinställningar',
   'set.title': 'Inställningar',
   'set.back': 'Tillbaka till chatten',
   'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',

@@ -440,6 +440,13 @@ const fr: Catalog = {
     'Le modèle n’a pas répondu par une transcription de ce qui a été dit : choisissez un autre modèle de parole en texte dans Réglages → Voix.',
   'voice.unreadable': 'Ce navigateur n’a pas pu lire l’enregistrement.',
   'voice.tooLong': 'L’enregistrement dure plus de 5 minutes.',
+  'voice.pendingStt':
+    'La transcription de la voix utilise {model}, qui n’est pas encore sur cet appareil : la dictée et les messages vocaux sont désactivés jusqu’à son téléchargement.',
+  'voice.pendingRead':
+    'La lecture à voix haute utilise {model}, qui n’est pas encore sur cet appareil : jusqu’à son téléchargement, les voix de l’appareil lisent.',
+  'voice.pendingSetup':
+    '{model}, choisi dans Réglages → Voix, ne peut pas fonctionner sur cet appareil : choisissez-y un autre modèle.',
+  'voice.pendingAction': 'Réglages de la voix',
   'set.title': 'Réglages',
   'set.back': 'Retour à la discussion',
   'set.closeConfirm':

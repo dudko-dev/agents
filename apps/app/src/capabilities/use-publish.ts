@@ -15,9 +15,7 @@ import {
 } from '../device-models/models.ts'
 import type { ProviderListing } from '../models/rank.ts'
 import type { ProviderId } from '../providers/types.ts'
-import type { ChatVoice } from '../state/use-voice.ts'
 import {
-  BROWSER_VOICES_ID,
   backendId,
   computeRegistry,
   deviceBackendId,
@@ -32,7 +30,9 @@ import { publishRegistry } from './store.ts'
 export interface Selections {
   chat?: { provider: ProviderId; id: string }
   image?: { provider: ProviderId; modelId: string } | { device: DeviceModelId }
-  voice?: ChatVoice
+  /** Speech to text and read aloud as Settings chose them (`useVoice`'s `selected`), ready or not. */
+  transcription?: string
+  speech?: string
   embeddings?: { provider: ProviderId | 'device'; modelId: string }
   /** The decision model in use (a backend id of `decisionBackends`), when the Decisions role has one. */
   decisions?: string
@@ -46,13 +46,8 @@ export const selectedOf = (s: Selections): Partial<Record<Capability, string>> =
   const out: Partial<Record<Capability, string>> = {}
   if (s.chat) out.chat = backendId(s.chat.provider, s.chat.id)
   if (s.image) out.image = idOf(s.image)
-  const stt = s.voice?.voiceMessages
-  if (stt) out.transcription = idOf(stt)
-  const read = s.voice?.readAloud
-  if (read?.engine === 'provider') out.speech = idOf(read.choice)
-  else if (read?.engine === 'clone' || read?.engine === 'model')
-    out.speech = deviceBackendId(read.model)
-  else if (read?.engine === 'device') out.speech = BROWSER_VOICES_ID
+  if (s.transcription) out.transcription = s.transcription
+  if (s.speech) out.speech = s.speech
   if (s.decisions) out.decisions = s.decisions
   if (s.embeddings)
     out.embeddings =
@@ -119,6 +114,7 @@ export const usePublishRegistry = (input: {
         ...(input.overrides ? { overrides: input.overrides } : {}),
         ...(deviceChat ? { deviceChat } : {}),
         browserVoices,
+        browserRecognition: BROWSER_RECOGNITION,
         ...(input.decisionBackends ? { decisionBackends: input.decisionBackends } : {}),
       }),
     // The keys stand for the selections and the device's states.
@@ -139,17 +135,23 @@ export const usePublishRegistry = (input: {
 }
 
 /**
- * "Chat on this device"'s catalogue entries, read from its lazy chunk once the page is idle - only
- * once the person has set it up (its provider connected): someone who never opens it never loads
- * that chunk (`e2e/device-chat.spec.ts`). A host without it: none. Read again when `version`
- * changes (a download, a deletion).
+ * "Chat on this device"'s catalogue entries: before it is set up, the host's STATIC short list
+ * (`device-chat/shortlist.ts` - no chunk of it loads: `e2e/device-chat.spec.ts`); once set up (its
+ * provider connected), read from its lazy chunk once the page is idle, with the downloads. A host
+ * without it: none. Read again when `version` changes (a download, a deletion).
  */
 const useDeviceChatEntries = (on: boolean, version: string): DeviceChatEntry[] | undefined => {
   const [entries, setEntries] = useState<DeviceChatEntry[] | undefined>(undefined)
   useEffect(() => {
     const chat = host.deviceChat
-    if (!chat || !on) {
+    if (!chat) {
       setEntries(undefined)
+      return
+    }
+    // Not set up: its static short list (no chunk of it loads), each to download - or why it
+    // cannot run here, when that is plain without asking the graphics chip.
+    if (!on) {
+      setEntries(chat.listed ? [...chat.listed()] : undefined)
       return
     }
     let gone = false
@@ -169,6 +171,12 @@ const useDeviceChatEntries = (on: boolean, version: string): DeviceChatEntry[] |
   }, [on, version])
   return entries
 }
+
+/** The browser has its own speech recognition (dictation's explicit choice). */
+const BROWSER_RECOGNITION = (() => {
+  const g = globalThis as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }
+  return Boolean(g.SpeechRecognition ?? g.webkitSpeechRecognition)
+})()
 
 /** How many voices the browser's speech synthesis has (it lists them late: `voiceschanged`). */
 const useBrowserVoices = (): number => {
