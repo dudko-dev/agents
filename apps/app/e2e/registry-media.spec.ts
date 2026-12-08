@@ -12,6 +12,7 @@ import {
   type GeminiCall,
   type GeminiReply,
 } from './providers.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 import { HEARD_ON_DEVICE, tinyByUrl, tinyFiles } from './tiny-models.ts'
 
@@ -148,34 +149,10 @@ test('speech to text on this device, not downloaded: never run - the chat offers
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await openTab(page, 'Voice')
-  await page.getByTestId('stt-engine').getByLabel('On this device').check()
-  await expect(page.getByTestId('stt-device-model')).toHaveValue('whisper-base')
-  await backToChat(page)
-
-  // Not here: no dictation, no voice message - never Google's speech to text instead - and the
-  // chat says what is off and offers the way to download it.
-  const pending = page.getByTestId('voice-pending')
-  await expect(pending).toBeVisible()
-  const row = pending.locator('[data-capability="transcription"]')
-  await expect(row).toHaveAttribute('data-backend', 'device:whisper-base')
-  await expect(row).toHaveAttribute('data-need', 'download')
-  await expect(row).toContainText(DEVICE_MODELS['whisper-base'].label)
-  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
-  // The state of the request says so, from the registry: chosen, not downloaded.
-  const before = gemini.calls.length
-  await send(page, 'Book it')
-  await expect(answer(page)).toContainText(ANSWER)
-  expect(stateOf(gemini.calls, before)).toMatch(
-    /Speech to text[^\n]*in use: device:whisper-base[^\n]*not downloaded/,
-  )
-  expect(requests).toEqual([])
-
-  // The offer leads to Settings → Voice, where the download is the person's click.
-  await pending.getByRole('button', { name: 'Open Voice' }).click()
-  const card = page.getByTestId('device-model-whisper-base')
-  await card.getByTestId('device-download').click()
+  // Whisper on this device, picked and downloaded at the picker (the person's click).
+  const card = await askAtPicker(page, 'stt', 'whisper-base')
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
+  await expectChosen(page, 'stt', 'whisper-base')
   await backToChat(page)
   await expect(page.getByTestId('voice-pending')).toHaveCount(0)
 
@@ -206,6 +183,43 @@ test('speech to text on this device, not downloaded: never run - the chat offers
   expect(stateOf(gemini.calls, asked)).toMatch(
     /Speech to text[^\n]*in use: device:whisper-base[^\n]*ready/,
   )
+
+  // Deleted while still the choice: it never runs, and no cloud model takes its place.
+  await openTab(page, 'Voice')
+  const manage = page.getByTestId('stt-manage')
+  await manage.locator('summary').click()
+  const row = manage.getByTestId('device-model-whisper-base')
+  await row.getByTestId('device-delete').click()
+  await row.getByTestId('device-delete-confirm').click()
+  await expect(page.getByTestId('stt-needs')).toBeVisible()
+  await backToChat(page)
+  // The chat says what is off and offers the way to download it again.
+  const pending = page.getByTestId('voice-pending')
+  await expect(pending).toBeVisible()
+  const line = pending.locator('[data-capability="transcription"]')
+  await expect(line).toHaveAttribute('data-backend', 'device:whisper-base')
+  await expect(line).toHaveAttribute('data-need', 'download')
+  await expect(line).toContainText(DEVICE_MODELS['whisper-base'].label)
+  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
+  // The state of the request says so, from the registry: chosen, not downloaded.
+  const before = gemini.calls.length
+  await send(page, 'Book it')
+  await expect(answer(page)).toContainText(ANSWER)
+  expect(stateOf(gemini.calls, before)).toMatch(
+    /Speech to text[^\n]*in use: device:whisper-base[^\n]*not downloaded/,
+  )
+  expect(gemini.transcriptions).toHaveLength(0)
+
+  // The offer leads to Settings → Voice, where the download is still the person's click.
+  const downloads = requests.length
+  await pending.getByRole('button', { name: 'Open Voice' }).click()
+  await page.getByTestId('stt-redownload').click()
+  await page.getByTestId('stt-pending').getByTestId('device-consent-ok').click()
+  await expectChosen(page, 'stt', 'whisper-base')
+  expect(requests.length).toBeGreaterThan(downloads)
+  await backToChat(page)
+  await expect(page.getByTestId('voice-pending')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toBeVisible()
 })
 
 /** The browser's voices, recorded: what each was asked to say. */
@@ -284,9 +298,9 @@ test("read aloud: the browser's voices by default; a voice model on this device 
   )
   await page.reload()
   await openTab(page, 'Voice')
-  const choice = page.locator('input[name="read-engine"][value="model"]')
-  await choice.check()
-  await expect(page.getByTestId('read-model')).toHaveValue(model)
+  // Here already: picking it at the picker makes it the choice at once.
+  await askAtPicker(page, 'tts', model)
+  await expectChosen(page, 'tts', model)
   await backToChat(page)
   const heardBefore = await said(page)
   await answer(page).getByRole('button', { name: 'Listen' }).click()
