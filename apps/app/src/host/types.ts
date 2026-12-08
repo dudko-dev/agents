@@ -78,6 +78,12 @@ export interface HostDeviceChat {
   /** Its setup screen (the catalogue, the consent, the download): a lazy chunk. */
   Setup: () => Promise<typeof import('../ui/OnDeviceSetup.tsx')>
   worker: () => Worker
+  /**
+   * Its short list for the capability registry BEFORE it is set up (ids, names, sizes, windows; a
+   * quick fit with no adapter asked) - static data of its own, never the lazy chunk
+   * (`device-chat/shortlist.ts`).
+   */
+  listed?: () => readonly import('../capabilities/registry.ts').DeviceChatEntry[]
 }
 
 /** What the host's tools may read of the run, at the moment of a call. */

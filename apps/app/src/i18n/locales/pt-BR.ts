@@ -436,6 +436,13 @@ const ptBR: Catalog = {
     'O modelo não respondeu com uma transcrição do que foi dito: escolha outro modelo de fala para texto em Configurações → Voz.',
   'voice.unreadable': 'Este navegador não conseguiu ler a gravação.',
   'voice.tooLong': 'A gravação tem mais de 5 minutos.',
+  'voice.pendingStt':
+    'A conversão de voz em texto usa {model}, que ainda não está neste dispositivo: o ditado e as mensagens de voz ficam desligados até que ele seja baixado.',
+  'voice.pendingRead':
+    'A leitura em voz alta usa {model}, que ainda não está neste dispositivo: até que ele seja baixado, as vozes do dispositivo leem.',
+  'voice.pendingSetup':
+    '{model}, escolhido em Configurações → Voz, não pode funcionar neste dispositivo: escolha outro modelo lá.',
+  'voice.pendingAction': 'Configurações de voz',
   'set.title': 'Configurações',
   'set.back': 'Voltar ao chat',
   'set.closeConfirm': 'Fechar sem salvar? O que você digitou no formulário será perdido.',

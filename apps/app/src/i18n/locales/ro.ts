@@ -435,6 +435,13 @@ const ro: Catalog = {
     'Modelul nu a răspuns cu o transcriere a ce s-a spus: alegeți alt model de vorbire în text în Setări → Voce.',
   'voice.unreadable': 'Acest browser nu a putut citi înregistrarea.',
   'voice.tooLong': 'Înregistrarea depășește 5 minute.',
+  'voice.pendingStt':
+    'Transcrierea vocii folosește {model}, care nu este încă pe acest dispozitiv: dictarea și mesajele vocale sunt oprite până când îl descărcați.',
+  'voice.pendingRead':
+    'Citirea cu voce tare folosește {model}, care nu este încă pe acest dispozitiv: până când îl descărcați, citesc vocile dispozitivului.',
+  'voice.pendingSetup':
+    '{model}, ales în Setări → Voce, nu poate rula pe acest dispozitiv: alegeți acolo alt model.',
+  'voice.pendingAction': 'Setări voce',
   'set.title': 'Setări',
   'set.back': 'Înapoi la conversație',
   'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',

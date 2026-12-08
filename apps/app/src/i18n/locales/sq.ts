@@ -427,6 +427,13 @@ const sq: Catalog = {
     'Modeli nuk u përgjigj me transkriptimin e asaj që u tha: zgjidhni një model tjetër zë-në-tekst te Cilësimet → Zëri.',
   'voice.unreadable': 'Ky shfletues nuk arriti ta lexojë regjistrimin.',
   'voice.tooLong': 'Regjistrimi është më i gjatë se 5 minuta.',
+  'voice.pendingStt':
+    'Shndërrimi i të folurit në tekst është vendosur te {model}, që ende nuk është në këtë pajisje: diktimi dhe mesazhet zanore janë të fikura derisa të shkarkohet.',
+  'voice.pendingRead':
+    'Leximi me zë është vendosur te {model}, që ende nuk është në këtë pajisje: derisa të shkarkohet, lexojnë zërat e pajisjes.',
+  'voice.pendingSetup':
+    '{model}, i zgjedhur te Cilësimet → Zëri, nuk mund të punojë në këtë pajisje: zgjidhni atje një model tjetër.',
+  'voice.pendingAction': 'Cilësimet e zërit',
   'set.title': 'Cilësimet',
   'set.back': 'Kthehu te biseda',
   'set.closeConfirm': 'Të mbyllet pa u ruajtur? Ajo që shkruat në formular do të humbasë.',

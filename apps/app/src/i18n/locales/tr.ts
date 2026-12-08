@@ -419,6 +419,13 @@ const tr: Catalog = {
     'Model, söylenenin dökümüyle yanıt vermedi: Ayarlar → Ses bölümünden başka bir konuşmadan metne modeli seçin.',
   'voice.unreadable': 'Bu tarayıcı kaydı okuyamadı.',
   'voice.tooLong': 'Kayıt 5 dakikadan uzun.',
+  'voice.pendingStt':
+    'Konuşmayı metne çevirme {model} olarak ayarlı ve bu model henüz bu cihazda yok: indirilene kadar dikte ve sesli mesajlar kapalı.',
+  'voice.pendingRead':
+    'Sesli okuma {model} olarak ayarlı ve bu model henüz bu cihazda yok: indirilene kadar cihazın sesleri okur.',
+  'voice.pendingSetup':
+    'Ayarlar → Ses bölümünde seçilen {model} bu cihazda çalışamıyor: oradan başka bir model seçin.',
+  'voice.pendingAction': 'Ses ayarları',
   'set.title': 'Ayarlar',
   'set.back': 'Sohbete dön',
   'set.closeConfirm': 'Kaydetmeden kapatılsın mı? Forma yazdıklarınız kaybolacak.',

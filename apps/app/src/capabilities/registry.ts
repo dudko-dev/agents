@@ -128,6 +128,11 @@ export interface RegistryInputs {
   /** How many voices the browser's own speech synthesis offers (0 or absent: none). */
   browserVoices?: number
   /**
+   * The browser's own speech recognition (`SpeechRecognition`) exists here: offered for DICTATION
+   * only, as an explicit choice - it sends the voice to the browser's maker.
+   */
+  browserRecognition?: boolean
+  /**
    * The decision models (the Decisions role fills them: a provider's decision model per connected
    * key, a server's logprobs, the classifier on this device). Absent: none listed yet.
    */
@@ -152,6 +157,8 @@ export interface DeviceChatEntry {
 
 /** The browser's own voices (read aloud by `speechSynthesis`) as a backend id. */
 export const BROWSER_VOICES_ID = 'device:browser-voices'
+/** The browser's own speech recognition (dictation only) as a backend id. */
+export const BROWSER_RECOGNITION_ID = 'browser:speech-recognition'
 
 /** A provider's model as a backend id. */
 export const backendId = (provider: ProviderId, modelId: string): string => `${provider}/${modelId}`
@@ -370,6 +377,21 @@ export const computeRegistry = (inputs: RegistryInputs): CapabilityRegistry => {
         modelId: 'browser-voices',
         note: "read aloud by the browser's own speech synthesis on this device, free",
         isDefault: inputs.selected.speech === BROWSER_VOICES_ID,
+      })
+    if (capability === 'transcription' && inputs.browserRecognition)
+      backends.push({
+        id: BROWSER_RECOGNITION_ID,
+        capability,
+        label: "The browser's own speech recognition",
+        // The voice goes to the browser's maker (Google in Chrome, Apple in Safari): not this
+        // device, and no key of the person's is billed.
+        kind: 'cloud',
+        billing: 'free',
+        state: { s: 'ready' },
+        provider: 'device',
+        modelId: 'browser-recognition',
+        note: "dictation only; the browser sends the voice to its maker's service (Google in Chrome, Apple in Safari), no key billed",
+        isDefault: inputs.selected.transcription === BROWSER_RECOGNITION_ID,
       })
     if (capability === 'decisions')
       for (const b of inputs.decisionBackends ?? [])

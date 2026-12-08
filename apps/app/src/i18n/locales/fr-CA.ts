@@ -28,6 +28,9 @@ const frCA: Catalog = {
     'Le modèle n’a pas répondu par une transcription de ce qui a été dit : choisissez un autre modèle de parole en texte dans Paramètres → Voix.',
   'err.runCutAssumed': fr['err.runCutAssumed'].replace('Réglages', 'Paramètres'),
   'err.toolsRefused': fr['err.toolsRefused'].replace('Réglages', 'Paramètres'),
+  'voice.pendingSetup':
+    '{model}, choisi dans Paramètres → Voix, ne peut pas fonctionner sur cet appareil : choisissez-y un autre modèle.',
+  'voice.pendingAction': 'Paramètres de la voix',
 }
 
 export default frCA

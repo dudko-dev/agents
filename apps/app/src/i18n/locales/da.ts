@@ -422,6 +422,13 @@ const da: Catalog = {
     'Modellen svarede ikke med en udskrift af det, der blev sagt: vælg en anden tale-til-tekst-model under Indstillinger → Stemme.',
   'voice.unreadable': 'Denne browser kunne ikke læse optagelsen.',
   'voice.tooLong': 'Optagelsen er længere end 5 minutter.',
+  'voice.pendingStt':
+    'Tale til tekst er sat til {model}, som endnu ikke er på denne enhed: diktering og talebeskeder er slået fra, indtil den er hentet.',
+  'voice.pendingRead':
+    'Oplæsning er sat til {model}, som endnu ikke er på denne enhed: indtil den er hentet, læser enhedens stemmer op.',
+  'voice.pendingSetup':
+    '{model}, valgt under Indstillinger → Stemme, kan ikke køre på denne enhed: vælg en anden model dér.',
+  'voice.pendingAction': 'Stemmeindstillinger',
   'set.title': 'Indstillinger',
   'set.back': 'Tilbage til chatten',
   'set.closeConfirm': 'Luk uden at gemme? Det, du har skrevet i formularen, går tabt.',

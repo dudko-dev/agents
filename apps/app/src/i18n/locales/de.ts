@@ -438,6 +438,13 @@ const de: Catalog = {
     'Das Modell hat nicht mit einer Abschrift des Gesagten geantwortet: Wählen Sie unter Einstellungen → Sprache ein anderes Sprache-zu-Text-Modell.',
   'voice.unreadable': 'Dieser Browser konnte die Aufnahme nicht lesen.',
   'voice.tooLong': 'Die Aufnahme ist länger als 5 Minuten.',
+  'voice.pendingStt':
+    'Die Spracherkennung ist auf {model} gestellt, das noch nicht auf diesem Gerät ist: Diktat und Sprachnachrichten sind aus, bis es heruntergeladen ist.',
+  'voice.pendingRead':
+    'Das Vorlesen ist auf {model} gestellt, das noch nicht auf diesem Gerät ist: Bis es heruntergeladen ist, lesen die Stimmen des Geräts vor.',
+  'voice.pendingSetup':
+    '{model}, gewählt unter Einstellungen → Sprache, kann auf diesem Gerät nicht laufen: Wählen Sie dort ein anderes Modell.',
+  'voice.pendingAction': 'Spracheinstellungen',
   'set.title': 'Einstellungen',
   'set.back': 'Zurück zum Chat',
   'set.closeConfirm': 'Ohne Speichern schließen? Ihre Eingaben im Formular gehen verloren.',

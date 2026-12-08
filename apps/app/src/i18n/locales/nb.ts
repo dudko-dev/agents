@@ -424,6 +424,13 @@ const nb: Catalog = {
     'Modellen svarte ikke med en transkripsjon av det som ble sagt: velg en annen tale-til-tekst-modell under Innstillinger → Tale.',
   'voice.unreadable': 'Denne nettleseren kunne ikke lese opptaket.',
   'voice.tooLong': 'Opptaket er lengre enn 5 minutter.',
+  'voice.pendingStt':
+    'Tale til tekst er satt til {model}, som ennå ikke er på denne enheten: diktering og talemeldinger er av til den er lastet ned.',
+  'voice.pendingRead':
+    'Opplesning er satt til {model}, som ennå ikke er på denne enheten: til den er lastet ned, leser enhetens stemmer.',
+  'voice.pendingSetup':
+    '{model}, valgt under Innstillinger → Stemme, kan ikke kjøre på denne enheten: velg en annen modell der.',
+  'voice.pendingAction': 'Stemmeinnstillinger',
   'set.title': 'Innstillinger',
   'set.back': 'Tilbake til chatten',
   'set.closeConfirm': 'Lukke uten å lagre? Det du har skrevet i skjemaet, går tapt.',

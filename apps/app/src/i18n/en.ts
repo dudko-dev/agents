@@ -446,6 +446,13 @@ export const en = {
     'The model did not answer with a transcript of what was said: choose another speech-to-text model in Settings → Voice.',
   'voice.unreadable': 'This browser could not read the recording.',
   'voice.tooLong': 'The recording is longer than 5 minutes.',
+  'voice.pendingStt':
+    'Speech to text is set to {model}, which is not on this device yet: dictation and voice messages are off until it is downloaded.',
+  'voice.pendingRead':
+    'Read aloud is set to {model}, which is not on this device yet: the device’s voices read until it is downloaded.',
+  'voice.pendingSetup':
+    '{model}, chosen in Settings → Voice, cannot run on this device: choose another model there.',
+  'voice.pendingAction': 'Voice settings',
 
   // ── settings ──
   'set.title': 'Settings',

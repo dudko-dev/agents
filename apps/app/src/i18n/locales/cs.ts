@@ -430,6 +430,13 @@ const cs: Catalog = {
     'Model neodpověděl přepisem toho, co zaznělo: zvolte jiný model řeči na text v Nastavení → Hlas.',
   'voice.unreadable': 'Tento prohlížeč nahrávku nedokázal přečíst.',
   'voice.tooLong': 'Nahrávka je delší než 5 minut.',
+  'voice.pendingStt':
+    'Převod řeči na text je nastaven na {model}, který v tomto zařízení ještě není: diktování a hlasové zprávy jsou vypnuté, dokud se nestáhne.',
+  'voice.pendingRead':
+    'Předčítání je nastaveno na {model}, který v tomto zařízení ještě není: dokud se nestáhne, čtou hlasy zařízení.',
+  'voice.pendingSetup':
+    '{model}, zvolený v Nastavení → Hlas, v tomto zařízení nemůže běžet: zvolte tam jiný model.',
+  'voice.pendingAction': 'Nastavení hlasu',
   'set.title': 'Nastavení',
   'set.back': 'Zpět do chatu',
   'set.closeConfirm': 'Zavřít bez uložení? To, co jste zadali do formuláře, se ztratí.',
