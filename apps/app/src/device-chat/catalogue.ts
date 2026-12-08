@@ -508,3 +508,28 @@ export const deviceChatFit = (modelId: string, device: GpuInfo): Fit | 'unknown-
   const r = deviceChatWindow(modelId, device)
   return 'window' in r ? 'ok' : r.unavailable
 }
+
+/**
+ * The capability registry's entries for "Chat on this device" (`capabilities/registry.ts`'
+ * `DeviceChatEntry`): every short-listed model (its 16-bit build - the smaller; the GPU's fit is
+ * judged in Settings before a download, so nothing here asks for an adapter) and every model
+ * downloaded here, each with its size and window. Pure.
+ */
+export const registryEntries = (
+  downloaded: readonly string[],
+): { id: string; label: string; window: number; bytes: number; downloaded: boolean }[] => {
+  const ids = [...new Set([...SHORTLIST.map((s) => s.f16), ...downloaded])]
+  return ids.flatMap((id) => {
+    const r = recordOf(id)
+    if (!r) return []
+    return [
+      {
+        id,
+        label: labelOf(id),
+        window: r.window,
+        bytes: r.download,
+        downloaded: downloaded.includes(id),
+      },
+    ]
+  })
+}

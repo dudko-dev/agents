@@ -8,6 +8,7 @@ import type { ImageChoice } from './agent/use-app-agent.ts'
 import { imagesTakeReferences, resolveImageSource } from './models/image.ts'
 import { pickSearchModel, resolveSearchProvider } from './models/search.ts'
 import { useVoice } from './state/use-voice.ts'
+import { usePublishRegistry } from './capabilities/use-publish.ts'
 import { effectivePicks } from './models/quick.ts'
 import {
   acrossOn,
@@ -571,6 +572,22 @@ export const App = ({
     connected,
     versions: connections.versions,
     update,
+  })
+  // THE capability registry (`capabilities/`): what can run now, for every capability - Settings,
+  // the agent's per-run instruction and its tools read it from the store, never a list of their own.
+  usePublishRegistry({
+    connected,
+    listings: all.listings,
+    selections: {
+      ...(settings.chatModel ? { chat: settings.chatModel } : {}),
+      ...(image ? { image } : {}),
+      voice: voice.chat,
+      ...(semantic.kind === 'device'
+        ? { embeddings: { provider: 'device' as const, modelId: deviceEmbedModel } }
+        : semanticOnProvider && semanticOnModel
+          ? { embeddings: { provider: semanticOnProvider, modelId: semanticOnModel } }
+          : {}),
+    },
   })
   const searchSettings = {
     enabled: settings.webSearch,
