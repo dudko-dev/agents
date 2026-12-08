@@ -242,6 +242,13 @@ const fr: Catalog = {
     "Cette conversation est trop longue pour {model} (fenêtre de ~{window} jetons), et aucun modèle connecté n'a pu la résumer. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.",
   'chat.tooSmall': 'trop petit pour cette discussion',
   'chat.noToolCalls': 'outils par des instructions',
+  'models.showAll': 'Afficher tous les modèles',
+  'models.hideUnfit': "Masquer les modèles qui ne peuvent pas faire tourner l'agent",
+  'models.hiddenNote':
+    "Modèles masqués qui ne peuvent pas faire tourner l'agent : {count}. Activez pour les voir avec la raison ; vous pouvez toujours en choisir un.",
+  'models.whyNotChat': 'pas un modèle de discussion',
+  'models.whyNoTools': "pas d'appels d'outils",
+  'models.whyTooSmall': "trop petit pour l'agent",
   'chat.allModels': 'Tous les modèles…',
   'files.add': 'Ajouter des fichiers',
   'files.downloadAll': 'Tout télécharger (.zip)',

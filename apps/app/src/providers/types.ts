@@ -85,6 +85,16 @@ export interface ModelInfo {
    * fitted to it, but nothing is said or done because of it (`knownWindow`).
    */
   windowAssumed?: true
+  /**
+   * The listing itself says the model takes no tools (an OpenRouter-style `supported_parameters`
+   * without `tools`): it leaves the chat lists (`models/fitness.ts`).
+   */
+  listedNoTools?: true
+  /**
+   * The listing itself says it is no chat model (a `type` of embeddings, output modalities
+   * without text): it leaves the chat lists.
+   */
+  listedNonChat?: true
   /** US dollars per million tokens, when the listing says. */
   price?: { input: number; output: number }
   /** When the model was published (ms since the epoch), when the listing says. */

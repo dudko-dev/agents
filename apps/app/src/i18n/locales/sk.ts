@@ -239,6 +239,13 @@ const sk: Catalog = {
     'Táto konverzácia je pre {model} príliš dlhá (okno ~{window} tokenov) a žiadny pripojený model ju nedokázal zhrnúť. Začnite nový chat alebo vyberte model s väčším oknom.',
   'chat.tooSmall': 'na tento chat príliš malý',
   'chat.noToolCalls': 'nástroje pomocou pokynov',
+  'models.showAll': 'Zobraziť všetky modely',
+  'models.hideUnfit': 'Skryť modely, ktoré nezvládnu agenta',
+  'models.hiddenNote':
+    'Skryté modely, ktoré nezvládnu agenta: {count}. Zapnite, aby ste ich videli aj s dôvodom; vybrať niektorý môžete aj tak.',
+  'models.whyNotChat': 'nie je chatovací model',
+  'models.whyNoTools': 'bez volaní nástrojov',
+  'models.whyTooSmall': 'na agenta príliš malý',
   'chat.allModels': 'Všetky modely…',
   'files.add': 'Pridať súbory',
   'files.downloadAll': 'Stiahnuť všetko (.zip)',

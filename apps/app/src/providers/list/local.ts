@@ -39,11 +39,18 @@ const Model = z.object({
   context_length: Window,
   context_window: Window,
   max_context_length: Window,
+  // What some listings say a model can do (OpenRouter-style gateways, LM Studio's native API).
+  supported_parameters: z.array(z.string().max(64)).max(200).optional().catch(undefined),
+  architecture: z
+    .object({ output_modalities: z.array(z.string().max(32)).max(20).optional() })
+    .optional()
+    .catch(undefined),
+  type: z.string().max(32).optional().catch(undefined),
 })
 type RawModel = z.infer<typeof Model>
 
 /** At most this many models are kept (a server that lists more is not a person's own). */
-export const MAX_LOCAL_MODELS = 500
+export const MAX_LOCAL_MODELS = 5000
 
 const itemsOf = (body: unknown): unknown[] => {
   if (Array.isArray(body)) return body
@@ -54,6 +61,19 @@ const itemsOf = (body: unknown): unknown[] => {
   }
   throw new ProviderError('bad-response')
 }
+
+/** A listing's own word that the model takes no tools (`supported_parameters` without `tools`). */
+const saysNoTools = (m: RawModel): boolean =>
+  m.supported_parameters !== undefined &&
+  m.supported_parameters.length > 0 &&
+  !m.supported_parameters.includes('tools')
+
+/** A listing's own word that the model does not chat: a `type` of embeddings, or no text out. */
+const saysNonChat = (m: RawModel): boolean =>
+  /^(embeddings?|rerank|tts|stt|asr|image|audio)$/i.test(m.type ?? '') ||
+  (m.architecture?.output_modalities !== undefined &&
+    m.architecture.output_modalities.length > 0 &&
+    !m.architecture.output_modalities.includes('text'))
 
 const windowOf = (m: RawModel): number | undefined =>
   m.max_model_len ?? m.context_length ?? m.context_window ?? m.max_context_length ?? undefined
@@ -94,6 +114,8 @@ export const parseLocalModels = (body: unknown, credential: Credential = {}): Mo
       ...(facts.window === undefined && listed === undefined
         ? { windowAssumed: true as const }
         : {}),
+      ...(saysNoTools(m) ? { listedNoTools: true as const } : {}),
+      ...(saysNonChat(m) ? { listedNonChat: true as const } : {}),
       ...(m.created ? { created: m.created * 1000 } : {}),
       tools: facts.tools,
       vision: facts.vision,

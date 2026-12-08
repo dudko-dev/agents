@@ -234,6 +234,13 @@ const gn: Catalog = {
     'Ko ñemongeta ipukueterei {model}-pe guarã (ovetã ~{window} token), ha ni peteĩ modelo oñembojoajúva ndaikatúi ombohapemi. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
   'chat.tooSmall': 'michĩeterei ko chat-pe guarã',
   'chat.noToolCalls': 'tembiporu mbo’epy rupive',
+  'models.showAll': 'Ehechauka opaite modelo',
+  'models.hideUnfit': 'Emokañy umi modelo ndaikatúiva omomba’apo agente',
+  'models.hiddenNote':
+    'Modelo okañýva ndaikatúiva omomba’apo agente: {count}. Emyandy ehecha hag̃ua mba’érepa; ikatu gueteri eiporavo peteĩ.',
+  'models.whyNotChat': 'ndaha’éi modelo chat-pe guarã',
+  'models.whyNoTools': 'ndaipóri tembiporu ñehenói',
+  'models.whyTooSmall': 'michĩeterei agente-pe guarã',
   'chat.allModels': 'Opaite modelo…',
   'files.add': 'Embojoapy archivokuéra',
   'files.downloadAll': 'Emboguejy opavave (.zip)',

@@ -1,5 +1,6 @@
 import { isOnDeviceProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
-import { classify, isChatModel } from './classify.ts'
+import { classify } from './classify.ts'
+import { agentModels, choosableModels } from './fitness.ts'
 import { DEFAULT_WINDOW, TIERS, compareVersions, type Classified, type Tier } from './families.ts'
 
 /** Why a model got its role: shown under it, in words (`reason.*` in the catalog). */
@@ -111,8 +112,8 @@ const roughRank = (c: Classified): number =>
   (c.version[0] ?? 0) / 100
 
 /** The models the tiers may be picked from - and a person may choose for one: chat models that call tools. */
-export const eligibleModels = (provider: ProviderId, models: ModelInfo[]): ModelInfo[] =>
-  models.filter((m) => isChatModel(provider, m))
+export const eligibleModels = (provider: ProviderId, models: readonly ModelInfo[]): ModelInfo[] =>
+  agentModels(provider, models)
 
 /**
  * Pick the smart, medium and cheap model from a provider's listing. Pure: the same listing gives
@@ -122,7 +123,10 @@ export const eligibleModels = (provider: ProviderId, models: ModelInfo[]): Model
  * model that already has a role (`reused`). Undefined when nothing can drive the agent.
  */
 export const pickTiers = (provider: ProviderId, models: ModelInfo[]): TierPicks | undefined => {
-  const pool = eligibleModels(provider, models)
+  // A provider whose every chat model is one the lists hide (a server of small models only) is not
+  // a dead end: Auto takes them, and the menu says why each is hidden (`fitness.ts`).
+  const fit = eligibleModels(provider, models)
+  const pool = (fit.length ? fit : choosableModels(provider, models))
     .map((m) => classify(provider, m))
     .filter((c) => c.kind !== 'premium')
   if (pool.length === 0) return undefined
@@ -200,9 +204,10 @@ export const isStale = (fetchedAt: number, now: number): boolean =>
  * embeddings`, `embedding: true`; `embeddingsUnread` when they could not be read). 6: the local
  * server's image models are marked (`image: true`, `imageEdits`; never a chat model). 7: and its
  * speech models (`speech: true`). 8: a server model's window the app assumed is marked
- * (`windowAssumed`). A stored listing of an earlier schema is read again like a stale one.
+ * (`windowAssumed`). 9: and what a server's listing says a model cannot do (`listedNoTools`,
+ * `listedNonChat`). A stored listing of an earlier schema is read again like a stale one.
  */
-export const LISTING_SCHEMA = 8
+export const LISTING_SCHEMA = 9
 
 export const isOutdated = (listing: { schema?: number }): boolean =>
   (listing.schema ?? 1) < LISTING_SCHEMA

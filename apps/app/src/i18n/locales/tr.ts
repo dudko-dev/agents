@@ -233,6 +233,13 @@ const tr: Catalog = {
     'Bu konuşma {model} için çok uzun (pencere ~{window} token) ve bağlı hiçbir model onu özetleyemedi. Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
   'chat.tooSmall': 'bu sohbet için çok küçük',
   'chat.noToolCalls': 'talimatlar yoluyla araçlar',
+  'models.showAll': 'Tüm modelleri göster',
+  'models.hideUnfit': 'Ajanı çalıştıramayan modelleri gizle',
+  'models.hiddenNote':
+    'Ajanı çalıştıramayan gizli modeller: {count}. Nedeniyle görmek için açın; yine de birini seçebilirsiniz.',
+  'models.whyNotChat': 'sohbet modeli değil',
+  'models.whyNoTools': 'araç çağrısı yok',
+  'models.whyTooSmall': 'ajan için çok küçük',
   'chat.allModels': 'Tüm modeller…',
   'files.add': 'Dosya ekle',
   'files.downloadAll': 'Tümünü indir (.zip)',

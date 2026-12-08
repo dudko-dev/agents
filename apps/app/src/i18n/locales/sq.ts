@@ -232,6 +232,13 @@ const sq: Catalog = {
     'Kjo bisedë është shumë e gjatë për {model} (dritare ~{window} tokenë) dhe asnjë model i lidhur nuk mundi ta përmbledhë. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
   'chat.tooSmall': 'shumë i vogël për këtë bisedë',
   'chat.noToolCalls': 'mjete përmes udhëzimeve',
+  'models.showAll': 'Shfaq të gjitha modelet',
+  'models.hideUnfit': 'Fshih modelet që nuk mund ta ekzekutojnë agjentin',
+  'models.hiddenNote':
+    "Modele të fshehura që nuk mund ta ekzekutojnë agjentin: {count}. Aktivizojeni për t'i parë me arsyen; mund të zgjidhni përsëri një.",
+  'models.whyNotChat': 'nuk është model bisede',
+  'models.whyNoTools': 'pa thirrje mjetesh',
+  'models.whyTooSmall': 'shumë i vogël për agjentin',
   'chat.allModels': 'Të gjitha modelet…',
   'files.add': 'Shto skedarë',
   'files.downloadAll': 'Shkarko të gjitha (.zip)',

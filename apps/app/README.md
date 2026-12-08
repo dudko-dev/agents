@@ -195,6 +195,13 @@ not).
   on a machine with less than 24 GiB of VRAM (32k up to 48 GiB, 256k above:
   docs.ollama.com/context-length, read 2026-11-30). Set the window the server was started with
   in the form (Ollama: `OLLAMA_CONTEXT_LENGTH`, llama-server: `-c`, vLLM: `--max-model-len`).
+- **Only models that can run the agent.** A server may list thousands of models (a gateway does).
+  The chat's lists - the model menu, Settings → Models - offer the ones that can run the agent:
+  not a model that is no chat model (embeddings, speech, pictures, rerankers, classifiers - by what
+  the listing says, else by the task its name says), not one whose listing says it takes no tools,
+  and not one under 3 billion parameters by its name (the smallest that drove the agent's tools in
+  our measurements). A model nothing is known of stays. "Show all models" lists the hidden ones a
+  person may still pick, each with why; a model already chosen stays, with its reason.
 - **A chat that outgrows a model's window.** In the composer's model menu a model whose known
   window cannot hold the conversation says "too small for this chat" (and a model without native
   tool calls "tools through instructions"). Switch to it anyway - in the menu, in Settings →

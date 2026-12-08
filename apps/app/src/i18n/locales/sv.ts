@@ -235,6 +235,13 @@ const sv: Catalog = {
     'Den här konversationen är för lång för {model} (fönster ~{window} token), och ingen ansluten modell kunde sammanfatta den. Starta en ny chatt eller välj en modell med större fönster.',
   'chat.tooSmall': 'för liten för den här chatten',
   'chat.noToolCalls': 'verktyg via instruktioner',
+  'models.showAll': 'Visa alla modeller',
+  'models.hideUnfit': 'Dölj modeller som inte kan köra agenten',
+  'models.hiddenNote':
+    'Dolda modeller som inte kan köra agenten: {count}. Slå på för att se dem med orsaken; du kan ändå välja en.',
+  'models.whyNotChat': 'inte en chattmodell',
+  'models.whyNoTools': 'inga verktygsanrop',
+  'models.whyTooSmall': 'för liten för agenten',
   'chat.allModels': 'Alla modeller…',
   'files.add': 'Lägg till filer',
   'files.downloadAll': 'Ladda ned alla (.zip)',

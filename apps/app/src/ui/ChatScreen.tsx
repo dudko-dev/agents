@@ -65,7 +65,7 @@ import { TIERS, type Tier } from '../models/families.ts'
 import { QUICK, menuRows, parseQuickId, quickModelId } from '../models/quick.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { providersOf, runFacts, type RoleModel } from '../models/roles.ts'
-import { eligibleModels } from '../models/tiers.ts'
+import { UNFIT_TEXT, chatList, hiddenModels, unfitReason } from '../models/fitness.ts'
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import type { SearchFailure } from '../agent/search.ts'
 import type { MessageKey } from '../i18n/en.ts'
@@ -512,20 +512,29 @@ const modelOptions = (input: {
   /** The conversation's estimated size and what every call carries besides it. */
   size: number
   overhead: number
+  /** "Show all models": the models that cannot run the agent too, with why. */
+  showAll: boolean
 }): ComposerModelOption[] => {
   const { t } = input
   const several = input.connected.length > 1
   const order = [input.operator, ...input.connected.filter((p) => p !== input.operator)]
+  let hidden = 0
   const providers = order.flatMap((provider) => {
     const listing = input.listings.find((l) => l.provider === provider)
-    return listing ? [{ provider, eligible: eligibleModels(provider, listing.models) }] : []
+    if (!listing) return []
+    const keep = input.chatModel?.provider === provider ? [input.chatModel.id] : []
+    const listed = chatList(provider, listing.models, { showAll: input.showAll, keep })
+    hidden += hiddenModels(provider, listing.models).length
+    return [{ provider, eligible: listed.map((l) => l.model) }]
   })
   const tierNames = (tiers: readonly Tier[]) => tiers.map((tier) => t(`tiers.${tier}`)).join(' · ')
   // What the app knows a model cannot do for this chat: its window too small for the conversation
   // (a window it knows - never a guess), tool calls only through instructions.
-  const caveats = (model: ModelInfo): string[] => {
+  const caveats = (provider: ProviderId, model: ModelInfo): string[] => {
     const window = knownWindow(model)
+    const unfit = unfitReason(provider, model)
     return [
+      ...(unfit ? [t(UNFIT_TEXT[unfit])] : []),
       ...(window && input.size > 0 && !historyFits(input.size, window, input.overhead)
         ? [t('chat.tooSmall')]
         : []),
@@ -556,7 +565,7 @@ const modelOptions = (input: {
         case 'model': {
           const notes = [
             ...(row.tiers?.length ? [tierNames(row.tiers)] : []),
-            ...caveats(row.model!),
+            ...caveats(row.provider!, row.model!),
           ]
           return [
             {
@@ -568,7 +577,18 @@ const modelOptions = (input: {
           ]
         }
         case 'all':
-          return [{ id: row.id, label: t('chat.allModels') }]
+          return [
+            // Only with models hidden: show them (with why), or hide them again.
+            ...(hidden > 0
+              ? [
+                  {
+                    id: QUICK.showAll,
+                    label: t(input.showAll ? 'models.hideUnfit' : 'models.showAll'),
+                  },
+                ]
+              : []),
+            { id: row.id, label: t('chat.allModels') },
+          ]
       }
     },
   )
@@ -799,6 +819,8 @@ export const ChatScreen = ({
   // the active tab, its selection, the focus - each a switch, off by default).
   const pageContext = host.usePageContext()
   const HostBar = host.ChatBar
+  // "Show all models" in the menu: the models that cannot run the agent too (`models/fitness.ts`).
+  const [showAll, setShowAll] = useState(false)
   // The model chip's menu: Auto, Auto across providers (with several providers), then each
   // provider's models under its name (the chat provider's first), then "All models…".
   const modelMenu = useMemo(
@@ -814,8 +836,10 @@ export const ChatScreen = ({
         chatModel,
         size: fit.size,
         overhead,
+        showAll,
       }),
     [
+      showAll,
       t,
       operator,
       connected,
@@ -1047,6 +1071,7 @@ export const ChatScreen = ({
             const choice = parseQuickId(id)
             if (!choice) return
             if (choice.kind === 'all') onModels()
+            else if (choice.kind === 'showAll') setShowAll((on) => !on)
             else if (choice.kind === 'auto') onAuto(false)
             else if (choice.kind === 'across') onAuto(true)
             else onChatModel(choice.choice)

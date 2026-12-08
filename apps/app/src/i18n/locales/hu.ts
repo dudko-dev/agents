@@ -234,6 +234,13 @@ const hu: Catalog = {
     'Ez a beszélgetés túl hosszú a(z) {model} számára (ablak ~{window} token), és egyik csatlakoztatott modell sem tudta összefoglalni. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
   'chat.tooSmall': 'túl kicsi ehhez a csevegéshez',
   'chat.noToolCalls': 'eszközök utasításokon át',
+  'models.showAll': 'Az összes modell megjelenítése',
+  'models.hideUnfit': 'Az ügynököt futtatni nem tudó modellek elrejtése',
+  'models.hiddenNote':
+    'Elrejtett modellek, amelyek nem tudják futtatni az ügynököt: {count}. Kapcsolja be, hogy indoklással lássa őket; így is választhat egyet.',
+  'models.whyNotChat': 'nem csevegőmodell',
+  'models.whyNoTools': 'nincs eszközhívás',
+  'models.whyTooSmall': 'túl kicsi az ügynökhöz',
   'chat.allModels': 'Minden modell…',
   'files.add': 'Fájlok hozzáadása',
   'files.downloadAll': 'Összes letöltése (.zip)',

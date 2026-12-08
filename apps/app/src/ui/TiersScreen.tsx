@@ -1,10 +1,9 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { formatDateTime, formatTokens, type Translate } from '../i18n/format.ts'
 import { TIERS, type Tier } from '../models/families.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import {
-  offeredModels,
   providerRoles,
   type ProviderSelect,
   type RoleFallback,
@@ -12,7 +11,8 @@ import {
   type RoleModels,
 } from '../models/roles.ts'
 import { useModels } from '../models/store.ts'
-import { eligibleModels, type PickReason } from '../models/tiers.ts'
+import { type PickReason } from '../models/tiers.ts'
+import { UNFIT_TEXT, chatList, hiddenModels, type ListedModel } from '../models/fitness.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import { ErrorText } from './KeyForm.tsx'
@@ -152,14 +152,22 @@ export const TiersScreen = ({
   const base = useId()
   const several = connected.length > 1
   // The selects' groups: each connected provider's models, the one the screen is for first.
+  // Only models that can run the agent (`models/fitness.ts`), the chosen ones always; "Show all
+  // models" lists the others with why.
+  const [showAll, setShowAll] = useState(false)
   const groups = [provider, ...connected.filter((p) => p !== provider)].flatMap((p) => {
     const listing = listings.find((l) => l.provider === p)
-    return listing ? [{ provider: p, models: eligibleModels(p, listing.models) }] : []
+    const keep = TIERS.flatMap((tier) => (choices[tier]?.provider === p ? [choices[tier]!.id] : []))
+    return listing ? [{ provider: p, models: chatList(p, listing.models, { showAll, keep }) }] : []
   })
-  const options = (models: ModelInfo[], p: ProviderId) =>
-    models.map((m) => (
+  const hidden = connected.reduce((n, p) => {
+    const listing = listings.find((l) => l.provider === p)
+    return n + (listing ? hiddenModels(p, listing.models).length : 0)
+  }, 0)
+  const options = (models: ListedModel[], p: ProviderId) =>
+    models.map(({ model: m, reason }) => (
       <option key={`${p}|${m.id}`} value={choiceValue({ provider: p, id: m.id })}>
-        {optionLabel(m)}
+        {reason ? `${optionLabel(m)} (${t(UNFIT_TEXT[reason])})` : optionLabel(m)}
       </option>
     ))
   return (
@@ -227,6 +235,7 @@ export const TiersScreen = ({
           )
         })}
       </ul>
+      <ShowAllModels hidden={hidden} on={showAll} onChange={setShowAll} />
       {picks.distinct < 3 && <p className="note">{t('tiers.reused')}</p>}
       {groups.map((g) => (
         <ListingLine key={g.provider} provider={g.provider} named={several} />
@@ -272,7 +281,13 @@ export const ProviderModelsScreen = ({
   const label = PROVIDERS[provider].label
   // Its own three (what Auto picks from it, as its card in Settings shows them).
   const own = useModels(provider).picks
-  const offered = offeredModels(provider, listings)
+  const [showAll, setShowAll] = useState(false)
+  const listing = listings.find((l) => l.provider === provider)
+  const keep = TIERS.flatMap((tier) =>
+    choices[tier]?.provider === provider ? [choices[tier]!.id] : [],
+  )
+  const offered = listing ? chatList(provider, listing.models, { showAll, keep }) : []
+  const hidden = listing ? hiddenModels(provider, listing.models).length : 0
   const rows = providerRoles({ provider, picks, choices, own })
   return (
     <section className="tiers" aria-label={t('tiers.providerTitle', { provider: label })}>
@@ -336,9 +351,9 @@ export const ProviderModelsScreen = ({
                   </option>
                 )}
                 <option value="">{t('tiers.auto')}</option>
-                {offered.map((m) => (
+                {offered.map(({ model: m, reason }) => (
                   <option key={m.id} value={choiceValue({ provider, id: m.id })}>
-                    {optionLabel(m)}
+                    {reason ? `${optionLabel(m)} (${t(UNFIT_TEXT[reason])})` : optionLabel(m)}
                   </option>
                 ))}
               </select>
@@ -346,11 +361,38 @@ export const ProviderModelsScreen = ({
           )
         })}
       </ul>
+      <ShowAllModels hidden={hidden} on={showAll} onChange={setShowAll} />
       {own && own.distinct < 3 && <p className="note">{t('tiers.reused')}</p>}
       <ListingLine provider={provider} named={false} />
       <button type="button" className="btn btn--primary" onClick={onContinue}>
         {t('tiers.continue')}
       </button>
     </section>
+  )
+}
+
+/**
+ * "Show all models": the chat lists show only the models that can run the agent; this lists the
+ * others too, each with why (`models/fitness.ts`). Shown only when some are hidden.
+ */
+const ShowAllModels = ({
+  hidden,
+  on,
+  onChange,
+}: {
+  hidden: number
+  on: boolean
+  onChange: (on: boolean) => void
+}) => {
+  const { t } = useI18n()
+  if (hidden === 0) return null
+  return (
+    <div className="card across" data-testid="show-all-models">
+      <div className="across__row">
+        <span className="across__name">{t('models.showAll')}</span>
+        <Switch checked={on} label={t('models.showAll')} onChange={onChange} />
+      </div>
+      <p className="muted small">{t('models.hiddenNote', { count: hidden })}</p>
+    </div>
   )
 }

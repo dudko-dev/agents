@@ -239,6 +239,13 @@ const pt: Catalog = {
     'Esta conversa é demasiado longa para {model} (janela de ~{window} tokens) e nenhum modelo ligado conseguiu resumi-la. Comece um novo chat ou escolha um modelo com uma janela maior.',
   'chat.tooSmall': 'demasiado pequeno para este chat',
   'chat.noToolCalls': 'ferramentas através de instruções',
+  'models.showAll': 'Mostrar todos os modelos',
+  'models.hideUnfit': 'Ocultar modelos que não conseguem executar o agente',
+  'models.hiddenNote':
+    'Modelos ocultos que não conseguem executar o agente: {count}. Ative para os ver com o motivo; pode ainda escolher um.',
+  'models.whyNotChat': 'não é um modelo de chat',
+  'models.whyNoTools': 'sem chamadas de ferramentas',
+  'models.whyTooSmall': 'demasiado pequeno para o agente',
   'chat.allModels': 'Todos os modelos…',
   'files.add': 'Adicionar ficheiros',
   'files.downloadAll': 'Transferir tudo (.zip)',

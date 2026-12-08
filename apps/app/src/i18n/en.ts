@@ -250,6 +250,13 @@ export const en = {
     'This conversation is too long for {model} (window ~{window} tokens), and no connected model could summarise it. Start a new chat, or pick a model with a larger window.',
   'chat.tooSmall': 'too small for this chat',
   'chat.noToolCalls': 'tools through instructions',
+  'models.showAll': 'Show all models',
+  'models.hideUnfit': 'Hide models that cannot run the agent',
+  'models.hiddenNote':
+    'Models that cannot run the agent are hidden: {count}. Switch this on to list them with the reason; you can still pick one.',
+  'models.whyNotChat': 'not a chat model',
+  'models.whyNoTools': 'no tool calling',
+  'models.whyTooSmall': 'too small for the agent',
   'chat.allModels': 'All models…',
 
   // ── files, documents, images ──

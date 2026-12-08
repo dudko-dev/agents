@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { unfitReason } from '../src/models/fitness.ts'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import {
@@ -63,7 +64,9 @@ describe('one model for everything', () => {
     )
     assert.deepEqual(one.single, { provider: 'google', id: auto.medium.model.id })
     assert.equal(one.picks?.distinct, 1)
-    const notChat = listing.find((m) => !eligible.includes(m))
+    const notChat = listing.find(
+      (m) => !eligible.includes(m) && unfitReason('google', m) !== 'too-small',
+    )
     for (const gone of ['no-such-model', notChat?.id ?? 'x']) {
       const back = effectivePicks(auto, singleRolePicks(listings, { provider: 'google', id: gone }))
       assert.equal(back.picks, auto, gone)
