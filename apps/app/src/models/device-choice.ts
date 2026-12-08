@@ -1,5 +1,5 @@
 import type { AppSettings } from '../state/settings.ts'
-import type { Backend } from '../capabilities/types.ts'
+import type { Backend } from '../capabilities/registry.ts'
 import {
   deviceEmbeddingModelOf,
   deviceImageModelOf,
@@ -87,15 +87,17 @@ export const fitOfChatModel = (
  * even downloaded it would not work here. A progress of 0-1 or 0-100 reads the same.
  */
 export const rowStateOf = (
-  backend: Pick<Backend, 'state' | 'note'>,
+  backend: Pick<Backend, 'state'>,
   selected: boolean,
+  page: { checking?: boolean; progress?: number } = {},
 ): DeviceRowState => {
   const st = backend.state
   if (st.s === 'unavailable') return { kind: 'unavailable', reason: unavailableOf(st.reason) }
-  if (backend.note === 'checking') return { kind: 'checking' }
+  // Not read yet (the registry says "needs a download" for that too): never offered as missing.
+  if (page.checking) return { kind: 'checking' }
   if (st.s === 'ready') return { kind: 'downloaded' }
   if (st.s === 'downloading') {
-    const p = st.progress ?? 0
+    const p = page.progress ?? st.progress ?? 0
     const percent = p <= 1 ? p * 100 : p
     return { kind: 'downloading', percent: Math.max(0, Math.min(99, Math.floor(percent))) }
   }
@@ -114,11 +116,22 @@ const REASONS: readonly DeviceUnavailable[] = [
 ]
 
 /**
- * A registry's reason as the pickers say it: one of their codes (said in the UI's language), else
- * the registry's own words, shown as they are.
+ * The registry's reasons (its words, `capabilities/registry.ts`' `FIT_REASONS`) as the pickers'
+ * codes, which they say in the UI's language; a reason they do not know is shown as it is.
  */
+const REGISTRY_REASONS: Record<string, DeviceUnavailable> = {
+  'this browser cannot run models on the device': 'unsupported',
+  'this build of the app does not run it': 'unsupported',
+  'it needs a graphics chip (WebGPU), which this browser does not offer': 'no-webgpu',
+  'it needs 16-bit math on the graphics chip, which this one lacks': 'no-f16',
+  "it is too large for this device's memory": 'memory',
+}
+
+/** A registry's reason as the pickers say it: a code of theirs, else the registry's own words. */
 export const unavailableOf = (reason: string | undefined): DeviceUnavailable | string =>
-  REASONS.includes(reason as DeviceUnavailable) ? (reason as DeviceUnavailable) : (reason ?? '')
+  REASONS.includes(reason as DeviceUnavailable)
+    ? (reason as DeviceUnavailable)
+    : (REGISTRY_REASONS[reason ?? ''] ?? reason ?? '')
 
 /**
  * What picking a row does: `select` - it becomes the selection now (it is on the device);

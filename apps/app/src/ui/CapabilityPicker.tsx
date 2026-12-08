@@ -10,7 +10,7 @@ import {
   type DeviceRowState,
   type DeviceUnavailable,
 } from '../models/device-choice.ts'
-import type { Backend } from '../capabilities/types.ts'
+import type { Backend } from '../capabilities/registry.ts'
 
 /**
  * ONE picker per capability (images, speech to text, read aloud, search by meaning, the chat's
@@ -46,6 +46,8 @@ export interface DevicePickerRow {
 export interface DeviceSource {
   /** The capability's device backends (`kind: 'device'`), in the registry's order. */
   backends: readonly Backend[]
+  /** What only the page knows of a model: its state not read yet, how far its download is. */
+  page?: (modelId: string) => { checking?: boolean; progress?: number }
   /**
    * The download of ONE model, attached under the picker: its consent opened at once (the
    * existing one - the size, the licence, where from; only its confirm downloads), then its
@@ -161,7 +163,7 @@ export const CapabilityPicker = ({
     id: b.modelId,
     label: b.label,
     backend: b,
-    state: rowStateOf(b, b.modelId === chosenModel),
+    state: rowStateOf(b, b.modelId === chosenModel, device!.source.page?.(b.modelId)),
   }))
   const rowOf = (m: string | undefined) => rows.find((r) => r.id === m)
   const pendingRow = rowOf(pending)

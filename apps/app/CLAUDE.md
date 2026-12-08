@@ -1402,9 +1402,10 @@ its own.
   choice" keep the selection there was; switching the provider to "On this device" picks a model
   only if one is here. "Manage downloads" (`<cap>-manage`) is the models on the device with sizes,
   the total and Delete - not a second picker. The words under it follow the provider SHOWN
-  (`note`). `renderAdvanced` is the per-row "Advanced" slot (the fine settings). Rows come from the
-  capability registry's `Backend`s (`capabilities/`, PR #361) - until it lands through the thin
-  `capabilities/adapter.ts` + `types.ts` (marked TEMPORARY) and `ui/settings/device-source.tsx`.
+  (`note`). `renderAdvanced` is the per-row "Advanced" slot (the fine settings). Rows are the
+  capability registry's device `Backend`s (`of(useCapabilities(), cap)`, `ui/settings/device-source.tsx`)
+  with what only the page knows (a state not read yet, a download's progress: `rowStateOf`'s
+  `page`); the registry's reasons are said in the UI's words (`unavailableOf`).
   The stored settings are unchanged (engine + device model per capability); `deviceChoiceOf` /
   `deviceChoicePatch` are the one view / writer of them, so a backup, another tab and an older copy
   read them as before. "Chat on this device" in the chat roles is not on it yet (its rows come with

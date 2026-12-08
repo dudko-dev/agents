@@ -18,72 +18,69 @@ import {
   unavailableOf,
   type DeviceRowState,
 } from '../src/models/device-choice.ts'
-import { deviceBackendOf } from '../src/capabilities/adapter.ts'
+import type { BackendState } from '../src/capabilities/registry.ts'
 import { DEFAULT_SETTINGS, parseSettings } from '../src/state/settings.ts'
 
 const src = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
 const GB = 1024 ** 3
-type Phase = Parameters<typeof deviceBackendOf>[0]['phase']
-type Fit = Parameters<typeof deviceBackendOf>[0]['fit']
-const backend = (phase: Phase, fit: Fit = 'ok', progress?: number) =>
-  deviceBackendOf({
-    capability: 'image',
-    id: 'lcm-dreamshaper-v7',
-    label: 'LCM',
-    phase,
-    fit,
-    bytes: 1.4 * GB,
-    ...(progress !== undefined ? { progress } : {}),
-  })
+const ready: BackendState = { s: 'ready' }
+const missing: BackendState = { s: 'needs-download', bytes: 1.4 * GB }
+const backend = (state: BackendState) => ({ state })
 
-describe('a row of "On this device": its state', () => {
+describe('a row of "On this device": its state (the registry’s, and what only the page knows)', () => {
   test('downloaded, download with its size, downloading with its share', () => {
-    assert.deepEqual(rowStateOf(backend('ready'), false), { kind: 'downloaded' })
-    assert.deepEqual(rowStateOf(backend('missing'), false), { kind: 'download', bytes: 1.4 * GB })
-    assert.deepEqual(rowStateOf(backend('downloading', 'ok', 0.427), false), {
+    assert.deepEqual(rowStateOf(backend(ready), false), { kind: 'downloaded' })
+    assert.deepEqual(rowStateOf(backend(missing), false), { kind: 'download', bytes: 1.4 * GB })
+    // The page's progress (0-1) wins over the registry's; 0-100 reads the same; never 100 %.
+    const dl = backend({ s: 'downloading', progress: 10 })
+    assert.deepEqual(rowStateOf(dl, false, { progress: 0.427 }), {
       kind: 'downloading',
       percent: 42,
     })
-    // The registry's progress as 0-100 reads the same; never "100 %" while it still downloads.
-    const of = (progress: number) =>
-      rowStateOf({ state: { s: 'downloading', progress }, note: '' }, false)
-    assert.deepEqual(of(42.7), { kind: 'downloading', percent: 42 })
-    assert.deepEqual(of(100), { kind: 'downloading', percent: 99 })
-    assert.deepEqual(rowStateOf(backend('downloading'), false), { kind: 'downloading', percent: 0 })
+    assert.deepEqual(rowStateOf(dl, false), { kind: 'downloading', percent: 10 })
+    assert.deepEqual(rowStateOf(backend({ s: 'downloading', progress: 100 }), false), {
+      kind: 'downloading',
+      percent: 99,
+    })
+    assert.deepEqual(rowStateOf(backend({ s: 'downloading' }), false), {
+      kind: 'downloading',
+      percent: 0,
+    })
   })
-  test('the SELECTED model gone from the device needs a download (stopped and failed too)', () => {
-    for (const phase of ['missing', 'stopped', 'failed'] as const)
-      assert.deepEqual(rowStateOf(backend(phase), true), {
-        kind: 'needs-download',
-        bytes: 1.4 * GB,
-      })
+  test('the SELECTED model gone from the device needs a download', () => {
+    assert.deepEqual(rowStateOf(backend(missing), true), {
+      kind: 'needs-download',
+      bytes: 1.4 * GB,
+    })
   })
-  test('not read yet: checking - never offered as missing', () => {
-    assert.deepEqual(rowStateOf(backend('unknown'), true), { kind: 'checking' })
+  test('not read yet: checking - never offered as missing (the registry says needs-download)', () => {
+    assert.deepEqual(rowStateOf(backend(missing), true, { checking: true }), { kind: 'checking' })
   })
-  test('unavailable wins over everything, with its reason - even downloaded', () => {
-    for (const fit of ['no-webgpu', 'no-f16', 'memory', 'memory-unknown', 'unsupported'] as const)
-      for (const phase of ['ready', 'missing', 'unknown'] as const)
-        assert.deepEqual(rowStateOf(backend(phase, fit), false), {
-          kind: 'unavailable',
-          reason: fit,
-        })
-    // The registry's own words (not a code of the pickers') are shown as they are.
-    assert.deepEqual(
-      rowStateOf(
-        { state: { s: 'unavailable', reason: 'this build does not run it' }, note: '' },
-        false,
-      ),
-      { kind: 'unavailable', reason: 'this build does not run it' },
+  test('unavailable wins over everything, with its reason in the UI’s words', () => {
+    const cases: [string, string][] = [
+      ['it needs a graphics chip (WebGPU), which this browser does not offer', 'no-webgpu'],
+      ['it needs 16-bit math on the graphics chip, which this one lacks', 'no-f16'],
+      ["it is too large for this device's memory", 'memory'],
+      ['this browser cannot run models on the device', 'unsupported'],
+      ['this build of the app does not run it', 'unsupported'],
+      ['not-chat', 'not-chat'],
+    ]
+    for (const [reason, code] of cases)
+      assert.deepEqual(
+        rowStateOf(backend({ s: 'unavailable', reason }), true, { checking: true }),
+        { kind: 'unavailable', reason: code },
+      )
+    // A reason the pickers do not know is shown in the registry's own words.
+    assert.equal(
+      unavailableOf('this build does not run it today'),
+      'this build does not run it today',
     )
-    assert.equal(unavailableOf('not-chat'), 'not-chat')
   })
   test('the fit rules map onto the reasons: the memory rule, the f16 rule, WebGPU', () => {
     assert.equal(fitOfDeviceModel('too-big', false), 'memory')
     assert.equal(fitOfDeviceModel('too-big', true), 'memory-unknown')
     assert.equal(fitOfDeviceModel('no-f16', false), 'no-f16')
     assert.equal(fitOfDeviceModel('no-webgpu', false), 'no-webgpu')
-    // Heavy and "not sure" are offered (their notes say why).
     assert.equal(fitOfDeviceModel('heavy', false), 'heavy')
     assert.equal(fitOfDeviceModel('gpu-unsure', false), 'gpu-unsure')
     assert.equal(fitOfChatModel('f16'), 'no-f16')
@@ -223,32 +220,11 @@ describe('the settings as one choice per capability (migration: nothing rewritte
   })
 })
 
-describe('the registry adapter (temporary: the registry’s Backend, PR #361)', () => {
-  test('a device backend: id, kind, billing, provider, model, state with bytes, progress, reason', () => {
-    const b = deviceBackendOf({
-      capability: 'transcription',
-      id: 'whisper-base',
-      label: 'Whisper base',
-      phase: 'ready',
-      fit: 'ok',
-      bytes: 1,
-      selected: true,
-    })
-    assert.deepEqual(b, {
-      id: 'device:whisper-base',
-      capability: 'transcription',
-      label: 'Whisper base',
-      kind: 'device',
-      billing: 'free',
-      provider: 'device',
-      modelId: 'whisper-base',
-      note: '',
-      isDefault: true,
-      state: { s: 'ready' },
-    })
-    assert.deepEqual(backend('downloading', 'ok', 0.5).state, { s: 'downloading', progress: 0.5 })
-    for (const phase of ['missing', 'stopped', 'failed'] as const)
-      assert.deepEqual(backend(phase).state, { s: 'needs-download', bytes: 1.4 * GB })
-    assert.deepEqual(backend('ready', 'no-f16').state, { s: 'unavailable', reason: 'no-f16' })
+describe('the pickers read the capability registry', () => {
+  test('the device rows are the registry’s backends of the capability - no list of their own', () => {
+    const source = src('ui/settings/device-source.tsx')
+    assert.match(source, /of\(registry, capability\)\.filter\(/)
+    assert.match(source, /useCapabilities\(\)/)
+    assert.doesNotMatch(source, /deviceFit|DEVICE_MODELS\[/)
   })
 })

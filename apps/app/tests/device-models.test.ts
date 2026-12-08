@@ -496,12 +496,10 @@ describe('whether a model fits - said before the download', () => {
     // Voice's pickers list it greyed, with why (the fit through the registry's device backends).
     const voice = src('ui/settings/VoiceSection.tsx')
     assert.match(voice, /useDeviceModelsSource\('transcription', DEVICE_STT_MODELS\)/)
+    // ... through the capability registry, judged by the WebGPU probe the picker asks for.
     const source = src('ui/settings/device-source.tsx')
-    assert.match(
-      source,
-      /fitOfDeviceModel\(deviceFit\(id, ability\), ability\.memoryGb === undefined\)/,
-    )
-    assert.match(source, /abilityWith\(webgpu\)/)
+    assert.match(source, /useWebgpu\(\)/)
+    assert.match(source, /of\(registry, capability\)/)
     assert.equal(cannotRunHere('no-webgpu'), true)
     assert.equal(cannotRunHere('no-f16'), true)
     assert.equal(cannotRunHere('too-big'), false)
