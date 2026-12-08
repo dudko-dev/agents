@@ -419,7 +419,7 @@ Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 
 ## What it does not do
 
-- No components, no markup, no CSS. (`<dd-agent-chat>` and `<dd-pipeline-editor>` have them.) Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
+- No components, no markup, no CSS. (`<dd-agent-chat>` and `<dd-pipeline-editor>` have them.) Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins"). Presets too: `<dd-agent-chat preset="paper" />` - a whole look (tokens, theme, skin) in one attribute, with your own `theme`, `skin` and `--awr-*` over it ([Presets](https://agent.dudko.dev/docs/styling/#presets)).
 - No logic of its own. Whatever the agent does in a view is the controller's, in
   `@dudko.dev/agent-web-ui`; a fix there reaches React, the web component and this package alike.
 - No `Observable`s. Need one? `toObservable(agent.state)` from `@angular/core/rxjs-interop`.

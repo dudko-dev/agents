@@ -6,12 +6,16 @@ import type { VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
   activeElementOf,
   ChatHistoryStore,
+  chatPresetIdOf,
+  chatPresetLook,
+  chatPresetOf,
   motionAttribute,
   nothingFocused,
   rootOf,
   skinAttribute,
   type AgentMotion,
   type AgentSkin,
+  type ChatPresetId,
 } from '@dudko.dev/agent-web-ui'
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
@@ -278,7 +282,10 @@ export interface AgentChatProps {
   components?: AgentChatComponents
   /** Override any text (i18n); applies to every part inside. */
   labels?: AgentLabelsOverride
-  /** Force a colour scheme (default 'auto' = follow the OS). */
+  /**
+   * Force a colour scheme (default 'auto' = follow the OS; with a `preset`, the preset's). Given,
+   * it wins over the preset's.
+   */
   theme?: 'auto' | 'light' | 'dark'
   /**
    * How the chat moves (`data-awr-motion` on its root): `'auto'` (default) - soft transitions,
@@ -290,9 +297,19 @@ export interface AgentChatProps {
    * The chat's look as a whole (`data-awr-skin` on its root), switched at run time: `'default'`
    * (the look it always had), `'glass'` (translucent, blurred surfaces over a soft backdrop; opaque
    * where the device asks for less transparency or more contrast) or a name of your own whose
-   * `[data-awr-skin='name']` rules your CSS brings (the ui package's README, "Skins").
+   * `[data-awr-skin='name']` rules your CSS brings (the ui package's README, "Skins"). With a
+   * `preset`, the preset's unless given: given, it wins.
    */
   skin?: AgentSkin
+  /**
+   * A whole look in one word (`data-awr-preset` on the root): one of the ui package's
+   * `CHAT_PRESETS` - `'graphite'`, `'paper'`, `'liquid'`, `'frost'`, `'terminal'`, `'contrast'`,
+   * `'orchid'`. It sets the preset's tokens (the stylesheet's "Presets" section), and its `theme`
+   * and `skin` unless those props are given. A base to tweak: your `style`, and your CSS on
+   * `.awr-chat` after the chat's sheet, win over its tokens. An unknown id is ignored (a warning
+   * in development).
+   */
+  preset?: ChatPresetId
   classNames?: AgentChatClassNames
   className?: string
   /** Inline styles on the root — handy for sizing (e.g. `{ height: 520 }`). */
@@ -368,6 +385,29 @@ export interface GraphSheetRenderProps {
   onClose: () => void
   /** The answer whose graph it is (absent: the run under way). */
   message?: ChatMessage
+}
+
+declare const process: { env: { NODE_ENV?: string } }
+
+/** Development only (a bundler's `process.env.NODE_ENV`; no `process` at all counts as production). */
+const inDevelopment = (): boolean => {
+  try {
+    return process.env.NODE_ENV !== 'production'
+  } catch {
+    return false
+  }
+}
+
+/** A `preset` the chat does not know: said once per value, in development only. */
+const warnedPresets = new Set<string>()
+const useWarnUnknownPreset = (given: unknown, known: ChatPresetId | undefined): void => {
+  useEffect(() => {
+    if (given === undefined || given === null || known || !inDevelopment()) return
+    const key = String(given)
+    if (warnedPresets.has(key)) return
+    warnedPresets.add(key)
+    console.warn(`<AgentChat preset="${key}">: not a preset (CHAT_PRESETS); ignored`)
+  }, [given, known])
 }
 
 /** Follows the OS colour scheme (for `theme="auto"`): what an app is told. */
@@ -512,9 +552,10 @@ const AgentChatInner = ({
   imageViewer = true,
   renderImageViewer,
   components = {},
-  theme = 'auto',
+  theme: themeProp,
   motion = 'auto',
-  skin = 'default',
+  skin: skinProp,
+  preset: presetProp,
   classNames = {},
   className,
   style,
@@ -640,6 +681,13 @@ const AgentChatInner = ({
     downloads: appDownloads,
     sampling: appSampling,
     ...(agent.sampleForApp ? { sample: agent.sampleForApp } : {}),
+  })
+  // A preset: its tokens by its attribute, its theme and skin unless the props say otherwise.
+  const presetId = chatPresetIdOf(presetProp)
+  useWarnUnknownPreset(presetProp, presetId)
+  const { theme, skin } = chatPresetLook(presetId ? chatPresetOf(presetId) : undefined, {
+    theme: themeProp,
+    skin: skinProp,
   })
   const prefersDark = usePrefersDark()
   const appTheme: 'light' | 'dark' = theme === 'auto' ? (prefersDark ? 'dark' : 'light') : theme
@@ -992,6 +1040,7 @@ const AgentChatInner = ({
       data-awr-theme={theme === 'auto' ? undefined : theme}
       data-awr-motion={motionAttr}
       data-awr-skin={skinAttr}
+      data-awr-preset={presetId}
     >
       {scrimShown.shown && (
         <div
@@ -1194,6 +1243,7 @@ const AgentChatInner = ({
               data-awr-theme={theme === 'auto' ? undefined : theme}
               data-awr-motion={motionAttr}
               data-awr-skin={skinAttr}
+              data-awr-preset={presetId}
             >
               {appPanelNode}
             </div>,

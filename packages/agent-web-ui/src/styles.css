@@ -4901,7 +4901,10 @@ details:is(
  * The tokens of a skin are between the two markers below: the element (`<dd-agent-chat>`)
  * moves them onto its host in a shadow root, as it does the theme's - keep every rule there a
  * token rule (`--awr-*` only) on `:where(.awr-chat, .awr-theme)[data-awr-skin='<name>']`,
- * optionally `[data-awr-theme='dark']` or `:not([data-awr-theme='light'])`.
+ * optionally `:where([data-awr-theme='dark'])` or `:where(:not([data-awr-theme='light']))`.
+ * Every rule of the block weighs ONE attribute (the scheme's part is weightless): a host's own
+ * rule on `.awr-chat` after this sheet, and a preset (the "Presets" section below), win over
+ * the skin's dark palette as over its light one.
  */
 
 /* awr-skin-tokens:start */
@@ -4934,7 +4937,7 @@ details:is(
 }
 /* Dark: the device's scheme, and a dark theme forced. */
 @media (prefers-color-scheme: dark) {
-  :where(.awr-chat, .awr-theme)[data-awr-skin='glass']:not([data-awr-theme='light']) {
+  :where(.awr-chat, .awr-theme)[data-awr-skin='glass']:where(:not([data-awr-theme='light'])) {
     --awr-glass-fg: #f1f3f6;
     --awr-glass-muted: #cdd2da;
     --awr-glass-accent: #c7d2fe;
@@ -4961,7 +4964,7 @@ details:is(
     --awr-glass-shade: rgb(0 0 0 / 0.45);
   }
 }
-:where(.awr-chat, .awr-theme)[data-awr-skin='glass'][data-awr-theme='dark'] {
+:where(.awr-chat, .awr-theme)[data-awr-skin='glass']:where([data-awr-theme='dark']) {
   --awr-glass-fg: #f1f3f6;
   --awr-glass-muted: #cdd2da;
   --awr-glass-accent: #c7d2fe;
@@ -5190,3 +5193,223 @@ details:is(
 :where(.awr-chat[data-awr-skin='glass']) > .awr-chat__main:last-child > .awr-chat__header::before {
   border-top-right-radius: max(0px, calc(var(--awr-radius) - 1px));
 }
+
+/* ── Presets ──────────────────────────────────────────────────────────────────────────────────
+ * A whole look in one attribute: `data-awr-preset` on the chat's root (`<AgentChat preset>`,
+ * `<dd-agent-chat preset>`), with the preset's `data-awr-theme` / `data-awr-skin` beside it. The
+ * tokens of `CHAT_PRESETS` (`src/presets.ts`, the one copy: `tests/presets.test.ts` holds this
+ * section equal to it), one rule per preset, LAST in the sheet and of ONE attribute's weight: over
+ * every token rule above (the theme's, a skin's palette), and under a host's own rule on
+ * `.awr-chat` after this sheet, its inline style - a preset is a base to tweak. Nothing above
+ * names a preset: without the attribute the chat is as it was.
+ *
+ * The element (`<dd-agent-chat>`) moves the rules between the markers onto its host in a shadow
+ * root, as it does the theme's and the skins' - keep every rule there a token rule (`--awr-*`
+ * only) on `:where(.awr-chat, .awr-theme)[data-awr-preset='<id>']`.
+ */
+
+/* awr-preset-tokens:start */
+/* Graphite: dark */
+:where(.awr-chat, .awr-theme)[data-awr-preset='graphite'] {
+  --awr-bg: #111317;
+  --awr-subtle: #181b20;
+  --awr-card-bg: #1b1f25;
+  --awr-assistant-bg: #1d2128;
+  --awr-composer-bg: #15181d;
+  --awr-code-bg: #0c0e11;
+  --awr-border: #262a31;
+  --awr-card-border: #2d323b;
+  --awr-fg: #e8eaef;
+  --awr-muted: #a0a7b2;
+  --awr-icon: #a9b0bb;
+  --awr-accent: #6b96ff;
+  --awr-accent-fg: #0a0f1c;
+  --awr-user-bg: #26324d;
+  --awr-user-fg: #eef2ff;
+  --awr-link: #93b4ff;
+  --awr-focus: #93b4ff;
+  --awr-ok: #6fd39a;
+  --awr-warn: #e9bd5f;
+  --awr-danger: #f47c82;
+  --awr-danger-fg: #1a0809;
+  --awr-radius: 14px;
+  --awr-radius-card: 12px;
+  --awr-radius-bubble: 16px;
+  --awr-shadow: 0 1px 0 rgb(255 255 255 / 0.03), 0 8px 24px rgb(0 0 0 / 0.25);
+  --awr-font: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+/* Paper: light */
+:where(.awr-chat, .awr-theme)[data-awr-preset='paper'] {
+  --awr-bg: #fbf7ef;
+  --awr-subtle: #f4ede0;
+  --awr-card-bg: #f6efe3;
+  --awr-assistant-bg: #f2e9da;
+  --awr-composer-bg: #fffdf8;
+  --awr-code-bg: #efe6d6;
+  --awr-border: #e4d8c3;
+  --awr-card-border: #d9c9ae;
+  --awr-fg: #2b2118;
+  --awr-muted: #6b5b4a;
+  --awr-icon: #6b5b4a;
+  --awr-accent: #a84a24;
+  --awr-accent-fg: #fffaf3;
+  --awr-user-bg: #43342a;
+  --awr-user-fg: #fbf7ef;
+  --awr-link: #99401c;
+  --awr-focus: #a84a24;
+  --awr-ok: #3d7136;
+  --awr-warn: #8f5a0b;
+  --awr-danger: #a8261d;
+  --awr-danger-fg: #fffaf3;
+  --awr-radius: 10px;
+  --awr-radius-card: 8px;
+  --awr-radius-bubble: 12px;
+  --awr-radius-control: 6px;
+  --awr-shadow: 0 1px 2px rgb(60 40 20 / 0.07);
+  --awr-font: 'Iowan Old Style', 'Palatino Linotype', Palatino, Charter, Georgia, serif;
+  --awr-font-size: 15px;
+}
+/* Liquid glass: dark, glass */
+:where(.awr-chat, .awr-theme)[data-awr-preset='liquid'] {
+  --awr-glass-fg: #f6f4ff;
+  --awr-glass-muted: #d4d0ec;
+  --awr-glass-accent: #c9bcff;
+  --awr-glass-accent-fg: #170f33;
+  --awr-glass-ok: #8ff0b4;
+  --awr-glass-warn: #ffd479;
+  --awr-glass-danger: #ffb8c0;
+  --awr-glass-fill: rgb(16 18 32 / 0.42);
+  --awr-glass-fill-strong: rgb(16 18 32 / 0.66);
+  --awr-glass-subtle: rgb(36 38 64 / 0.5);
+  --awr-glass-assistant: rgb(28 30 52 / 0.56);
+  --awr-glass-highlight: rgb(255 255 255 / 0.3);
+  --awr-glass-edge: rgb(255 255 255 / 0.16);
+  --awr-glass-line: rgb(255 255 255 / 0.11);
+  --awr-glass-tint-1: rgb(124 58 237 / 0.5);
+  --awr-glass-tint-2: rgb(6 182 212 / 0.38);
+  --awr-glass-canvas: #0a0b16;
+  --awr-glass-blur: 28px;
+  --awr-glass-saturate: 190%;
+  --awr-radius: 22px;
+  --awr-radius-card: 16px;
+  --awr-radius-bubble: 18px;
+  --awr-radius-control: 10px;
+}
+/* Frost: light, glass */
+:where(.awr-chat, .awr-theme)[data-awr-preset='frost'] {
+  --awr-glass-fg: #0f172a;
+  --awr-glass-muted: #334155;
+  --awr-glass-accent: #1d4ed8;
+  --awr-glass-accent-fg: #ffffff;
+  --awr-glass-ok: #166534;
+  --awr-glass-warn: #854d0e;
+  --awr-glass-danger: #9f1239;
+  --awr-glass-fill: rgb(255 255 255 / 0.55);
+  --awr-glass-fill-strong: rgb(255 255 255 / 0.76);
+  --awr-glass-subtle: rgb(241 245 252 / 0.62);
+  --awr-glass-assistant: rgb(255 255 255 / 0.64);
+  --awr-glass-highlight: rgb(255 255 255 / 0.95);
+  --awr-glass-edge: rgb(255 255 255 / 0.8);
+  --awr-glass-line: rgb(15 23 42 / 0.1);
+  --awr-glass-tint-1: rgb(125 211 252 / 0.55);
+  --awr-glass-tint-2: rgb(244 114 182 / 0.38);
+  --awr-glass-canvas: #eef3fb;
+  --awr-glass-blur: 24px;
+  --awr-glass-saturate: 170%;
+  --awr-radius: 20px;
+  --awr-radius-card: 14px;
+  --awr-radius-bubble: 16px;
+}
+/* Terminal: dark */
+:where(.awr-chat, .awr-theme)[data-awr-preset='terminal'] {
+  --awr-bg: #0a0e0b;
+  --awr-subtle: #0f1511;
+  --awr-card-bg: #0d130f;
+  --awr-assistant-bg: #101813;
+  --awr-composer-bg: #0a0e0b;
+  --awr-code-bg: #060907;
+  --awr-border: #1c2a21;
+  --awr-card-border: #24392c;
+  --awr-fg: #c9f5d2;
+  --awr-muted: #80b08c;
+  --awr-icon: #8fd3a0;
+  --awr-accent: #3ddc63;
+  --awr-accent-fg: #03140a;
+  --awr-user-bg: #143322;
+  --awr-user-fg: #d6fbe0;
+  --awr-link: #7ef0a6;
+  --awr-focus: #3ddc63;
+  --awr-ok: #3ddc63;
+  --awr-warn: #e6c85e;
+  --awr-danger: #ff7a7a;
+  --awr-danger-fg: #1a0505;
+  --awr-radius: 4px;
+  --awr-radius-card: 2px;
+  --awr-radius-bubble: 3px;
+  --awr-radius-control: 2px;
+  --awr-font: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --awr-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --awr-font-size: 13px;
+  --awr-density: 0.8;
+}
+/* High contrast: light */
+:where(.awr-chat, .awr-theme)[data-awr-preset='contrast'] {
+  --awr-bg: #ffffff;
+  --awr-subtle: #f1f1f1;
+  --awr-card-bg: #ffffff;
+  --awr-assistant-bg: #f1f1f1;
+  --awr-composer-bg: #ffffff;
+  --awr-code-bg: #f1f1f1;
+  --awr-border: #4a4a4a;
+  --awr-card-border: #000000;
+  --awr-fg: #000000;
+  --awr-muted: #2e2e2e;
+  --awr-icon: #000000;
+  --awr-accent: #0038b8;
+  --awr-accent-fg: #ffffff;
+  --awr-user-bg: #000000;
+  --awr-user-fg: #ffffff;
+  --awr-link: #0030a0;
+  --awr-focus: #c2410c;
+  --awr-ok: #0a5c28;
+  --awr-warn: #7a3f00;
+  --awr-danger: #a3001b;
+  --awr-danger-fg: #ffffff;
+  --awr-radius: 8px;
+  --awr-radius-card: 6px;
+  --awr-radius-bubble: 10px;
+  --awr-radius-control: 6px;
+  --awr-font-size: 15px;
+}
+/* Orchid: light */
+:where(.awr-chat, .awr-theme)[data-awr-preset='orchid'] {
+  --awr-bg: #fcfaff;
+  --awr-subtle: #f4effc;
+  --awr-card-bg: #f6f1fe;
+  --awr-assistant-bg: #f1eafd;
+  --awr-composer-bg: #ffffff;
+  --awr-code-bg: #efe7fb;
+  --awr-border: #e6dbf6;
+  --awr-card-border: #dccdf3;
+  --awr-fg: #24163a;
+  --awr-muted: #5d4c79;
+  --awr-icon: #6a5888;
+  --awr-accent: #7034e0;
+  --awr-accent-fg: #ffffff;
+  --awr-user-bg: #7034e0;
+  --awr-user-fg: #ffffff;
+  --awr-link: #6527d3;
+  --awr-focus: #8b5cf6;
+  --awr-ok: #13743a;
+  --awr-warn: #94540a;
+  --awr-danger: #b3203f;
+  --awr-danger-fg: #ffffff;
+  --awr-radius: 22px;
+  --awr-radius-card: 18px;
+  --awr-radius-bubble: 20px;
+  --awr-radius-control: 12px;
+  --awr-shadow: 0 6px 18px rgb(76 29 149 / 0.08);
+  --awr-font: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  --awr-density: 1.1;
+}
+/* awr-preset-tokens:end */

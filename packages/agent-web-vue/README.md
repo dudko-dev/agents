@@ -367,7 +367,7 @@ Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 ## What this package does not do
 
 - No components and no CSS (use `<dd-agent-chat>` and `<dd-pipeline-editor>`, or the ui package's `styles.css` with your own
-  markup). Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
+  markup). Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins"). Presets too: `<dd-agent-chat preset="paper" />` - a whole look (tokens, theme, skin) in one attribute, with your own `theme`, `skin` and `--awr-*` over it ([Presets](https://agent.dudko.dev/docs/styling/#presets)).
 - No agent logic: building the agent, folding its events, consent, questions, other tabs - all of
   it is the ui package's controller. A change there reaches React, the web component and Vue alike.
 

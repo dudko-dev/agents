@@ -202,6 +202,7 @@ Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 | `theme` | `'auto'` (the device's scheme), `'light'`, `'dark'` |
 | `motion` | How the chat moves: `'auto'` (default: soft transitions - panels slide, menus and cards ease in, disclosures open by height; a short fade with no movement when the device asks for reduced motion), `'reduced'` (that fade always), `'none'` (nothing moves). The `--awr-motion-*` tokens tune it |
 | `skin` | The chat's look as a whole, switched at run time: `'default'` (the look it always had), `'glass'` (liquid glass: translucent, blurred surfaces over a soft backdrop; opaque where the device asks for less transparency or more contrast), or a name of your own - its tokens set on the element, `dd-agent-chat[skin='paper'] { --awr-bg: … }` (the ui package's README, "Skins"). The `--awr-glass-*` tokens tune glass |
+| `preset` | A whole look in one word: `'graphite'`, `'paper'`, `'liquid'`, `'frost'`, `'terminal'`, `'contrast'`, `'orchid'` - the preset's `--awr-*` tokens, and its `theme` and `skin` unless those are set. A base to tweak: `theme` / `skin` set win over the preset's, and your own `--awr-*` on the element (`dd-agent-chat { --awr-accent: … }`, or its `style`) win over its tokens. Switched at run time; `undefined` gives the attribute back ([Presets](https://agent.dudko.dev/docs/styling/#presets)) |
 | `chatTitle` | The title (text) |
 | `placeholder` | The message box's placeholder (text) |
 | `markdown` | Answers and `.md` files as Markdown - **true by default** (the React package's `markdownContent` / `markdownFileContent`); `false` draws them as plain text |
@@ -229,6 +230,7 @@ For plain HTML, strings only. A property of the same meaning wins over its attri
 | `theme` / `data-awr-theme` | `auto` \| `light` \| `dark` (anything else is `auto`) |
 | `motion` / `data-awr-motion` | `auto` \| `reduced` \| `none` (anything else is `auto`) |
 | `skin` / `data-awr-skin` | `default` \| `glass` \| a name of your own (letters, digits, dashes; anything else is `default`) |
+| `preset` | `graphite` \| `paper` \| `liquid` \| `frost` \| `terminal` \| `contrast` \| `orchid` (any case; anything else is no preset, with a warning): `<dd-agent-chat preset="paper">`. Set, changed or removed at run time; `theme` / `skin` and your own `--awr-*` win over it |
 | `placeholder` | The message box's placeholder |
 | `markdown` | `markdown="off"` (or `false`, `no`, `0`) draws answers as plain text |
 | `link-hosts` | The same list, separated by blanks or commas: `link-hosts="example.com github.com/your-org"` |

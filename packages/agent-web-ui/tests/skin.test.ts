@@ -20,8 +20,10 @@ const css = readFileSync(new URL('../dist/styles.css', import.meta.url), 'utf8')
 const noComments = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, '')
 
 const GLASS = ":where(.awr-chat, .awr-theme)[data-awr-skin='glass']"
-const GLASS_DARK_DEVICE = `${GLASS}:not([data-awr-theme='light'])`
-const GLASS_DARK = `${GLASS}[data-awr-theme='dark']`
+// The scheme's part is weightless: every rule of the skin weighs one attribute, so a host's rule
+// on `.awr-chat` after the sheet, and a preset, win over the dark palette as over the light one.
+const GLASS_DARK_DEVICE = `${GLASS}:where(:not([data-awr-theme='light']))`
+const GLASS_DARK = `${GLASS}:where([data-awr-theme='dark'])`
 
 /** Every rule (at any depth) whose selector is exactly `selector`: its declarations. */
 const rulesOf = (sheet: string, selector: string): Record<string, string>[] => {
@@ -121,7 +123,7 @@ test('the default look carries nothing of a skin: its token rule and the rules b
 })
 
 test('guard default unchanged: every rule of the Skins section names a skin', () => {
-  const skins = noComments(css.slice(css.indexOf('/* ── Skins')))
+  const skins = noComments(css.slice(css.indexOf('/* ── Skins'), css.indexOf('/* ── Presets')))
   for (const m of skins.matchAll(/([^{};]+)\{[^{}]*\}/g)) {
     const selector = m[1]!.trim()
     if (selector.startsWith('@')) continue

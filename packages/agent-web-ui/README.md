@@ -513,6 +513,25 @@ selector?)` writes it as one CSS rule (on `dd-agent-chat` by default; `.awr-chat
 for `<AgentChat>` or a front end of your own, after the chat's sheet). They are what the docs'
 configurator and the "Presets" of [Styling the chat](docs/styling.md) show.
 
+The components take one by its id: `<AgentChat preset="paper" />`, `<dd-agent-chat preset="paper">`.
+`styles.css` carries every preset's tokens (its "Presets" section, last in the sheet), drawn by
+`data-awr-preset` on the chat's root - on a front end of your own set it there beside the preset's
+`data-awr-theme` / `data-awr-skin`. A preset is a base: a host's own rule on `.awr-chat` after the
+sheet, or its inline style, wins over its tokens. `ChatPresetId` / `CHAT_PRESET_IDS` are the ids,
+`chatPresetIdOf(value)` reads one from a prop or an attribute (any other value: `undefined`), and
+`chatPresetLook(preset, { theme, skin })` is the theme and skin the chat draws - what the host set
+explicitly, else the preset's, else the defaults.
+
+```ts
+import { chatPresetIdOf, chatPresetLook, chatPresetOf } from '@dudko.dev/agent-web-ui'
+
+const id = chatPresetIdOf('paper') // 'paper'
+const { theme, skin } = chatPresetLook(chatPresetOf(id!), {}) // 'light', 'default'
+root.dataset.awrPreset = id
+```
+
+Without the attribute, `chatPresetCss` writes a preset as a rule of your own:
+
 ```ts
 import { chatPresetCss, chatPresetOf } from '@dudko.dev/agent-web-ui'
 

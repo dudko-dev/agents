@@ -360,8 +360,9 @@ const TOKEN_RULE =
  * has not the three token rules it is written for (the build would ship a chat without colours).
  */
 export const shadowChatCss = (sheet: string): string => {
-  const skins = skinTokens(sheet)
-  const css = skins?.rest ?? sheet
+  const presets = presetTokens(sheet)
+  const skins = skinTokens(presets?.rest ?? sheet)
+  const css = skins?.rest ?? presets?.rest ?? sheet
   const tokens = { base: '', dark: '' }
   let found = 0
   const out = css.replace(TOKEN_RULE, (rule, variant: string | undefined, body: string) => {
@@ -384,6 +385,7 @@ export const shadowChatCss = (sheet: string): string => {
   if (found !== 3 || !tokens.base || !tokens.dark)
     throw new Error(`the chat's sheet has ${found} token rules, not the 3 the element expects`)
   if (!skins) throw new Error("the chat's sheet has not the skin tokens the element expects")
+  if (!presets) throw new Error("the chat's sheet has not the preset tokens the element expects")
   const motion = shadowMotion(css, tokens.base)
   const withoutModes = cut(out, modeRules(out))
   const reducedSpan = reducedRule(withoutModes)
@@ -409,7 +411,60 @@ ${hostSkinTokens(skins.block, 'state')}
 @supports not selector(:state(a)) {
 ${hostSkinTokens(skins.block, 'attribute')}
 }
+${hostPresetTokens(presets.block, 'state')}
+@supports not selector(:state(a)) {
+${hostPresetTokens(presets.block, 'attribute')}
+}
 `
+}
+
+/** The chat sheet's presets: their token rules between these markers (the "Presets" section). */
+const PRESET_START = '/* awr-preset-tokens:start */'
+const PRESET_END = '/* awr-preset-tokens:end */'
+const PRESET_HEAD = ":where(.awr-chat, .awr-theme)[data-awr-preset='"
+
+/** The presets' token block of the chat's sheet, and the sheet without it. */
+export const presetTokens = (css: string): { block: string; rest: string } | undefined => {
+  const start = css.indexOf(PRESET_START)
+  const end = start < 0 ? -1 : css.indexOf(PRESET_END, start)
+  if (end < 0) return undefined
+  return {
+    block: css.slice(start + PRESET_START.length, end),
+    rest: css.slice(0, start) + css.slice(end + PRESET_END.length),
+  }
+}
+
+/**
+ * Presets in a shadow root: like the theme and the skins, their tokens are the HOST's - a page's
+ * rule on the element (`dd-agent-chat { --awr-accent: … }`) or its inline style wins, and the chat
+ * inherits them. Each rule of the block (`:where(.awr-chat, .awr-theme)[data-awr-preset='<id>']`)
+ * becomes a rule on the host by the element's custom state (`preset-<id>`, set from the preset it
+ * draws: the property wins) - or, without custom states, by its `preset` attribute. Of three
+ * pseudo-classes' / attributes' weight, after the theme's and the skins' rules (two and three):
+ * over both, as the preset's section is last in the chat's sheet. Scanned with `indexOf`.
+ */
+export const hostPresetTokens = (block: string, by: 'state' | 'attribute'): string => {
+  let out = ''
+  let at = 0
+  for (;;) {
+    const head = block.indexOf(PRESET_HEAD, at)
+    if (head < 0) return out + block.slice(at)
+    const quote = block.indexOf("'", head + PRESET_HEAD.length)
+    if (quote < 0) return out + block.slice(at)
+    const id = block.slice(head + PRESET_HEAD.length, quote)
+    const open = skipSpace(block, quote + 2)
+    if (block[quote + 1] !== ']' || block[open] !== '{' || !/^[a-z][a-z0-9-]{0,63}$/.test(id)) {
+      out += block.slice(at, quote + 1)
+      at = quote + 1
+      continue
+    }
+    const selector =
+      by === 'state'
+        ? `:host(:state(preset-${id}):state(preset-${id}))`
+        : `:host([preset='${id}'][preset])`
+    out += `${block.slice(at, head)}${selector} `
+    at = open
+  }
 }
 
 /** The chat sheet's skins: their token rules between these markers (the "Skins" section). */
@@ -418,6 +473,10 @@ const SKIN_END = '/* awr-skin-tokens:end */'
 const SKIN_HEAD = ":where(.awr-chat, .awr-theme)[data-awr-skin='"
 const SKIN_DARK = "[data-awr-theme='dark']"
 const SKIN_NOT_LIGHT = ":not([data-awr-theme='light'])"
+// The chat's own skins write the scheme weightless (`:where(…)`: a host's rule and a preset win
+// over a dark palette); a skin written the plain way is read the same.
+const SKIN_DARK_WEIGHTLESS = `:where(${SKIN_DARK})`
+const SKIN_NOT_LIGHT_WEIGHTLESS = `:where(${SKIN_NOT_LIGHT})`
 
 /** The skins' token block of the chat's sheet, and the sheet without it. */
 export const skinTokens = (css: string): { block: string; rest: string } | undefined => {
@@ -476,7 +535,13 @@ export const hostSkinTokens = (block: string, by: 'state' | 'attribute'): string
       continue
     }
     let variant: 'base' | 'dark' | 'not-light' = 'base'
-    if (block.startsWith(SKIN_DARK, next)) {
+    if (block.startsWith(SKIN_DARK_WEIGHTLESS, next)) {
+      variant = 'dark'
+      next += SKIN_DARK_WEIGHTLESS.length
+    } else if (block.startsWith(SKIN_NOT_LIGHT_WEIGHTLESS, next)) {
+      variant = 'not-light'
+      next += SKIN_NOT_LIGHT_WEIGHTLESS.length
+    } else if (block.startsWith(SKIN_DARK, next)) {
       variant = 'dark'
       next += SKIN_DARK.length
     } else if (block.startsWith(SKIN_NOT_LIGHT, next)) {

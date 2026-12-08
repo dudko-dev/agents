@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import { CHAT_PRESETS } from '@dudko.dev/agent-web-ui'
 import { expect, test, type Page } from './test.ts'
 
 // The chat configurator (a README's marker -> scripts/chat-configurator.mjs -> the poster; the
@@ -801,24 +802,30 @@ test('the styling page opens the Design tab; each preset is a whole look, on the
     const chip = page.locator(`.ccfg__preset[data-preset="${id}"]`)
     await chip.click()
     await expect(chip).toHaveAttribute('aria-pressed', 'true')
+    const preset = CHAT_PRESETS.find((p) => p.id === id)!
+    // The code is the preset by its id: no token block, its theme and skin not repeated.
+    await expect(code(page), id).toContainText(`preset="${id}"`)
+    await expect(code(page), id).not.toContainText('--awr-')
+    await expect(code(page), id).not.toContainText('theme="')
+    await expect(code(page), id).not.toContainText('skin="')
+    // And the chat draws it: its scheme, its skin and every token of it on the element.
     const l = await look(page)
-    const glass = l.skin === 'glass'
-    // The code carries the look: its theme, its skin, every token of it.
-    await expect(code(page), id).toContainText(`theme="${l.theme}"`)
-    if (glass) await expect(code(page), id).toContainText('skin="glass"')
-    const text = (await code(page).textContent())!
-    const tokens = [...text.matchAll(/(--awr-[a-z0-9-]+): ([^;\n]+);/g)]
-    expect(tokens.length, id).toBeGreaterThan(10)
-    // And the chat draws it: each token's value is the one on the element.
-    for (const [, name, value] of tokens.slice(0, 12))
-      expect((await hostToken(page, name!)).replace(/\s+/g, ' '), `${id} ${name}`).toBe(
-        value!.trim().replace(/\s+/g, ' '),
+    expect(l.theme, id).toBe(preset.theme)
+    expect(l.skin ?? 'default', id).toBe(preset.skin)
+    for (const [name, value] of Object.entries(preset.tokens).slice(0, 12))
+      expect((await hostToken(page, name)).replace(/\s+/g, ' '), `${id} ${name}`).toBe(
+        value.trim().replace(/\s+/g, ' '),
       )
   }
-  // A change of the look after a preset: the chip lets go.
+  // A change of the look after a preset: the preset stays the base, the change goes on top.
   await page.getByRole('radio', { name: 'Compact' }).click()
-  await expect(page.locator('.ccfg__preset[aria-pressed="true"]')).toHaveCount(0)
+  await expect(page.locator('.ccfg__preset[aria-pressed="true"]')).toHaveCount(1)
+  await expect(code(page)).toContainText(`preset="${CHAT_PRESETS.at(-1)!.id}"`)
+  await expect(code(page)).toContainText('--awr-density: 0.75;')
+  await expect(code(page)).not.toContainText('--awr-bg')
   await page.getByRole('button', { name: 'Reset the look' }).click()
+  await expect(page.locator('.ccfg__preset[aria-pressed="true"]')).toHaveCount(0)
+  await expect(code(page)).not.toContainText('preset=')
   await expect(code(page)).not.toContainText('--awr-')
 })
 

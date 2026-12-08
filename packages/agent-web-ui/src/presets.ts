@@ -3,16 +3,36 @@
  * differ from the chat's defaults. Each was drawn as a concept (its `mood`), with surfaces in a
  * clear order (page < panel < card), the accent kept for what acts, states tuned to the palette,
  * and every text colour at WCAG AA or better over every surface it sits on. Pure data: the docs
- * site's configurator (Design → Presets) and `docs/styling.md`'s "Presets" show exactly these, and
- * a host applies one with `chatPresetCss` (or sets the tokens itself) and the preset's `theme` /
- * `skin` on the chat.
+ * site's configurator (Design → Presets) and `docs/styling.md`'s "Presets" show exactly these.
+ *
+ * A host applies one by its id: `<AgentChat preset="paper">`, `<dd-agent-chat preset="paper">`
+ * (or `data-awr-preset` on the chat's root of a front end of its own, with the preset's `theme` /
+ * `skin`). The tokens are `styles.css`' "Presets" section - one rule per preset, of one
+ * attribute's weight, at the end of the sheet (`tests/presets.test.ts` holds it equal to these),
+ * so a host's own rule on `.awr-chat` after the sheet, or its inline style, wins. The theme and
+ * skin: `chatPresetLook` (what the host set explicitly wins). Or, without the attribute,
+ * `chatPresetCss` writes a preset as a rule of the host's own.
  */
-import type { BuiltInAgentSkin } from './skin.js'
+import type { AgentSkin, BuiltInAgentSkin } from './skin.js'
+
+/** The ids of the presets (`CHAT_PRESETS`), in their order. */
+export const CHAT_PRESET_IDS = [
+  'graphite',
+  'paper',
+  'liquid',
+  'frost',
+  'terminal',
+  'contrast',
+  'orchid',
+] as const
+
+/** A preset's id: `<AgentChat preset>`, `<dd-agent-chat preset>`, `data-awr-preset`. */
+export type ChatPresetId = (typeof CHAT_PRESET_IDS)[number]
 
 /** One preset (`CHAT_PRESETS`). */
 export interface ChatPreset {
   /** A stable id: `graphite`, `paper`, `liquid`, `frost`, `terminal`, `contrast`, `orchid`. */
-  readonly id: string
+  readonly id: ChatPresetId
   /** Its name, in English (a host names it in its own words). */
   readonly name: string
   /** One sentence: what the look is for. */
@@ -279,6 +299,37 @@ export const CHAT_PRESETS: readonly ChatPreset[] = [
 /** The preset of an id, or `undefined`. */
 export const chatPresetOf = (id: string): ChatPreset | undefined =>
   CHAT_PRESETS.find((p) => p.id === id)
+
+/**
+ * A preset's id from what a host gave (a prop, an attribute): one of `CHAT_PRESET_IDS`, any case,
+ * blanks around ignored; anything else - an unknown name, an empty string, not a string - is
+ * `undefined` (no preset: the chat's own look).
+ */
+export const chatPresetIdOf = (value: unknown): ChatPresetId | undefined => {
+  if (typeof value !== 'string') return undefined
+  const id = value.trim().toLowerCase()
+  return (CHAT_PRESET_IDS as readonly string[]).includes(id) ? (id as ChatPresetId) : undefined
+}
+
+/** A chat's scheme (`<AgentChat theme>`, `<dd-agent-chat theme>`). */
+export type ChatTheme = 'auto' | 'light' | 'dark'
+
+/**
+ * The theme and the skin a chat draws with a preset: what the host set explicitly (`theme`,
+ * `skin`: a prop, an attribute) wins over the preset's, and without either the chat's defaults
+ * (`'auto'`, `'default'`). The preset's tokens stay under both (a base to tweak).
+ */
+export const chatPresetLook = (
+  preset: Pick<ChatPreset, 'theme' | 'skin'> | undefined,
+  explicit: { theme?: ChatTheme | undefined; skin?: AgentSkin | undefined } = {},
+): { theme: ChatTheme; skin: AgentSkin } => ({
+  theme: explicit.theme ?? preset?.theme ?? 'auto',
+  skin: explicit.skin ?? preset?.skin ?? 'default',
+})
+
+/** The selector of a preset's rule in `styles.css`' "Presets" section. */
+export const chatPresetSelector = (id: ChatPresetId): string =>
+  `:where(.awr-chat, .awr-theme)[data-awr-preset='${id}']`
 
 /**
  * A preset as the CSS a page writes: a comment naming its theme (and skin), and one rule on

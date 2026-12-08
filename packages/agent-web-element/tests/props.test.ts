@@ -270,3 +270,24 @@ test('chatPropsOf: the skin goes to the chat as given, a custom name too', () =>
   for (const skin of ['default', 'glass', 'ocean'])
     assert.equal(chatPropsOf({ skin }, md).props.skin, skin)
 })
+
+test('guard chatPropsOf preset: its id, theme and skin; the page’s theme / skin win; unknown is none', () => {
+  // The preset alone: its theme and skin, its id passed on (`data-awr-preset`).
+  const liquid = chatPropsOf({ preset: 'liquid' }, md).props
+  assert.equal(liquid.preset, 'liquid')
+  assert.equal(liquid.theme, 'dark')
+  assert.equal(liquid.skin, 'glass')
+  // What the page set wins, each on its own; the preset (its tokens) stays.
+  const mine = chatPropsOf({ preset: 'liquid', theme: 'light', skin: 'default' }, md).props
+  assert.equal(mine.preset, 'liquid')
+  assert.equal(mine.theme, 'light')
+  assert.equal(mine.skin, 'default')
+  assert.equal(chatPropsOf({ preset: 'paper', theme: 'auto' }, md).props.theme, 'auto')
+  // No preset, or one the chat does not know: as before.
+  for (const preset of [undefined, 'nope' as never, '' as never]) {
+    const props = chatPropsOf({ preset }, md).props
+    assert.equal(props.preset, undefined)
+    assert.equal(props.theme, 'auto')
+    assert.equal(props.skin, 'default')
+  }
+})

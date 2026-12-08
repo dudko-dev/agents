@@ -4,9 +4,13 @@ import { test } from 'node:test'
 import {
   AGENT_SKINS,
   CHAT_PRESETS,
+  CHAT_PRESET_IDS,
   WCAG_AA_TEXT,
   chatPresetCss,
+  chatPresetIdOf,
+  chatPresetLook,
   chatPresetOf,
+  chatPresetSelector,
   contrastRatio,
   parseCssColor,
 } from '../dist/index.js'
@@ -75,4 +79,122 @@ test('chatPresetCss: the comment, one rule on the selector, every token', () => 
   const liquid = chatPresetCss(chatPresetOf('liquid')!, '.awr-chat[data-awr-theme]')
   assert.match(liquid, /skin="glass"/)
   assert.match(liquid, /\n\.awr-chat\[data-awr-theme\] \{\n/)
+})
+
+test('the ids: CHAT_PRESET_IDS is the presets, in order; chatPresetIdOf takes only those', () => {
+  assert.deepEqual(
+    CHAT_PRESETS.map((p) => p.id),
+    [...CHAT_PRESET_IDS],
+  )
+  assert.equal(chatPresetIdOf('paper'), 'paper')
+  assert.equal(chatPresetIdOf('  Liquid '), 'liquid')
+  for (const bad of ['', ' ', 'nope', 'paper2', 'liquid-glass', null, undefined, 3, {}])
+    assert.equal(chatPresetIdOf(bad), undefined, String(bad))
+})
+
+test('guard chatPresetLook: an explicit theme / skin wins over the preset, the preset over the defaults', () => {
+  const liquid = chatPresetOf('liquid')!
+  // The preset alone: its scheme and skin.
+  assert.deepEqual(chatPresetLook(liquid), { theme: 'dark', skin: 'glass' })
+  assert.deepEqual(chatPresetLook(liquid, {}), { theme: 'dark', skin: 'glass' })
+  // What the host said wins, each on its own.
+  assert.deepEqual(chatPresetLook(liquid, { theme: 'light' }), { theme: 'light', skin: 'glass' })
+  assert.deepEqual(chatPresetLook(liquid, { skin: 'default' }), { theme: 'dark', skin: 'default' })
+  assert.deepEqual(chatPresetLook(liquid, { theme: 'auto', skin: 'mine' }), {
+    theme: 'auto',
+    skin: 'mine',
+  })
+  // `undefined` is "not set": the preset's.
+  assert.deepEqual(chatPresetLook(liquid, { theme: undefined, skin: undefined }), {
+    theme: 'dark',
+    skin: 'glass',
+  })
+  // No preset: the chat's own defaults, or what was set.
+  assert.deepEqual(chatPresetLook(undefined), { theme: 'auto', skin: 'default' })
+  assert.deepEqual(chatPresetLook(undefined, { theme: 'dark' }), { theme: 'dark', skin: 'default' })
+})
+
+/** The `--awr-*` declarations of a rule body. */
+const declsOf = (body: string): Record<string, string> =>
+  Object.fromEntries(
+    body
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .split(';')
+      .map((d) => d.trim())
+      .filter(Boolean)
+      .map((d) => {
+        const colon = d.indexOf(':')
+        return [
+          d.slice(0, colon).trim(),
+          d
+            .slice(colon + 1)
+            .trim()
+            .replace(/\s+/g, ' '),
+        ]
+      }),
+  )
+
+const START = '/* awr-preset-tokens:start */'
+const END = '/* awr-preset-tokens:end */'
+
+test('guard the sheet: the "Presets" section is CHAT_PRESETS, one rule each, last in the sheet', () => {
+  const start = css.indexOf(START)
+  const end = css.indexOf(END)
+  assert.ok(start > 0 && end > start, 'the markers')
+  // Last: nothing but blanks after it, and nothing before it names a preset.
+  assert.equal(css.slice(end + END.length).trim(), '')
+  assert.ok(
+    !css
+      .slice(0, start)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .includes('data-awr-preset'),
+    'a preset named before its section',
+  )
+  const block = css.slice(start + START.length, end).replace(/\/\*[\s\S]*?\*\//g, '')
+  const rules = [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+    selector: m[1]!.trim(),
+    decls: declsOf(m[2]!),
+  }))
+  assert.deepEqual(
+    rules.map((r) => r.selector),
+    CHAT_PRESETS.map((p) => chatPresetSelector(p.id)),
+  )
+  for (const [i, p] of CHAT_PRESETS.entries())
+    assert.deepEqual(
+      rules[i]!.decls,
+      Object.fromEntries(Object.entries(p.tokens).map(([k, v]) => [k, v.replace(/\s+/g, ' ')])),
+      `${p.id}: styles.css' rule is not the preset's tokens`,
+    )
+})
+
+/** Specificity (a, b, c) of a simple selector of this sheet: ids, classes / attributes, types. */
+const weightOf = (selector: string): [number, number, number] => {
+  const bare = selector.replace(/:where\((?:[^()]|\([^()]*\))*\)/g, '')
+  return [
+    (bare.match(/#/g) ?? []).length,
+    // :not() / :is() weigh what is in them (counted here); any other pseudo-class one.
+    (bare.match(/\.[a-z]|\[|:(?!:|not\(|is\()[a-z]/g) ?? []).length,
+    (bare.match(/(^|[\s>+~])[a-z]/g) ?? []).length,
+  ]
+}
+
+test('guard the weight: a preset beats every token rule of the theme and the skins, a host rule beats it', () => {
+  const preset = weightOf(chatPresetSelector('liquid'))
+  assert.deepEqual(preset, [0, 1, 0])
+  // Every rule that declares a token, before the section, weighs at most as much (and comes earlier).
+  const before = css.slice(0, css.indexOf(START)).replace(/\/\*[\s\S]*?\*\//g, '')
+  let checked = 0
+  for (const m of before.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
+    if (!/(^|;)\s*--awr-/.test(m[2]!)) continue
+    for (const selector of m[1]!.split(/,(?![^()]*\))/).map((x) => x.trim())) {
+      if (!/awr-chat|awr-theme/.test(selector) || /\s/.test(selector.replace(/\([^()]*\)/g, '')))
+        continue
+      checked += 1
+      const w = weightOf(selector)
+      assert.ok(w[0] === 0 && w[1] <= 1, `${selector}: heavier than a preset`)
+    }
+  }
+  assert.ok(checked > 8, `only ${checked} token rules found`)
+  // A host's rule on the chat after the sheet: one class - the same weight, later: it wins.
+  assert.deepEqual(weightOf('.awr-chat'), [0, 1, 0])
 })

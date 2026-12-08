@@ -5,7 +5,9 @@ import {
   ICON_SHAPES,
   RESET_TAGS,
   elementCss,
+  hostPresetTokens,
   hostSkinTokens,
+  presetTokens,
   shadowChatCss,
   skinTokens,
   shadowCss,
@@ -311,4 +313,59 @@ test('skins: the sheet must carry its skin tokens; their scan is linear', () => 
   hostSkinTokens(evil + "'".repeat(1000), 'state')
   hostSkinTokens(":where(.awr-chat, .awr-theme)[data-awr-skin='a']".repeat(40_000), 'state')
   assert.ok(performance.now() - started < 1000, 'a hostile sheet must parse in linear time')
+})
+
+test('guard presets in a shadow root: the host’s, by state then attribute, after the theme and skins', () => {
+  const css = shadowChatCss(CHAT_CSS)
+  // Nothing of the presets is declared on the chat's own root: a page's rule on the element wins.
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ''), /\[data-awr-preset=/)
+  const ids = ['graphite', 'paper', 'liquid', 'frost', 'terminal', 'contrast', 'orchid']
+  for (const id of ids) {
+    const state = `:host(:state(preset-${id}):state(preset-${id})) {`
+    const attr = `:host([preset='${id}'][preset]) {`
+    assert.ok(css.includes(state), state)
+    assert.ok(css.includes(attr), attr)
+    // After every theme and skin rule on the host (equal or lower weight: later wins).
+    assert.ok(css.indexOf(state) > css.lastIndexOf(':host(:state(skin-glass)'), id)
+    assert.ok(css.indexOf(state) > css.lastIndexOf(':host(:state(dark))'), id)
+  }
+  // The attribute only where the browser has no custom states.
+  const outside = css.slice(0, css.lastIndexOf('@supports not selector(:state(a)) {'))
+  assert.doesNotMatch(outside, /:host\(\[preset=/)
+  // The preset's own tokens, as the sheet has them.
+  const liquid = topLevelRules(css).find(
+    (r) => r.prelude === ':host(:state(preset-liquid):state(preset-liquid))',
+  )
+  assert.match(liquid!.body, /--awr-glass-fg: #f6f4ff;/)
+  assert.match(liquid!.body, /--awr-radius: 22px;/)
+})
+
+test('presets: the sheet must carry them; a bad id is left alone; the scan is linear', () => {
+  assert.ok(presetTokens(CHAT_CSS)?.block.includes("[data-awr-preset='paper']"))
+  assert.throws(
+    () => shadowChatCss(CHAT_CSS.replace('/* awr-preset-tokens:start */', '')),
+    /preset tokens/,
+  )
+  const block = `:where(.awr-chat, .awr-theme)[data-awr-preset='mine'] { --awr-accent: teal; }
+:where(.awr-chat, .awr-theme)[data-awr-preset='Bad Name'] { --awr-accent: red; }`
+  assert.match(
+    hostPresetTokens(block, 'state'),
+    /:host\(:state\(preset-mine\):state\(preset-mine\)\) \{ --awr-accent: teal/,
+  )
+  assert.match(
+    hostPresetTokens(block, 'state'),
+    /\[data-awr-preset='Bad Name'\] \{ --awr-accent: red/,
+  )
+  assert.match(hostPresetTokens(block, 'attribute'), /:host\(\[preset='mine'\]\[preset\]\) \{/)
+  const started = performance.now()
+  hostPresetTokens(":where(.awr-chat, .awr-theme)[data-awr-preset='a".repeat(40_000), 'state')
+  assert.ok(performance.now() - started < 1000, 'a hostile sheet must parse in linear time')
+})
+
+test('presets in the light DOM: the chat’s sheet as it is - one attribute’s weight, last', () => {
+  // A page's `dd-agent-chat .awr-chat { … }` (a class and a tag) outweighs them.
+  const rules = topLevelRules(CHAT_CSS).filter((r) => r.prelude.includes('data-awr-preset'))
+  assert.equal(rules.length, 7)
+  for (const r of rules)
+    assert.match(r.prelude, /^:where\(\.awr-chat, \.awr-theme\)\[data-awr-preset='[a-z]+'\]$/)
 })

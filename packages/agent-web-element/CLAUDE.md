@@ -68,7 +68,13 @@ this file is the why.
     (`hostSkinTokens`), by the custom states (`skin-<name>` from `#showSkin`, with `dark` /
     `light`), and by the `skin` / `data-awr-skin` / `theme` attributes only under `@supports not
     selector(:state(a))` - in a browser with custom states a stale attribute never beats the
-    property; the skins' surface rules stay inside (the chat's root carries `data-awr-skin`). `shadowCss`: the host a block of 560 px
+    property; the skins' surface rules stay inside (the chat's root carries `data-awr-skin`).
+    Presets the same way, after the skins: the block between `awr-preset-tokens:start` / `:end`
+    is cut out and declared on the host (`hostPresetTokens`) by the custom state `preset-<id>`
+    (`#showPreset`) at three pseudo-classes' weight (over the theme's and the skins' host rules),
+    the `preset` attribute only under `@supports not selector(:state(a))`. `preset` (property and
+    attribute) gives its theme and skin where `theme` / `skin` are not set (`chatPresetLook`, in
+    `chatPropsOf` and the getters); `e2e/preset.spec.ts`. `shadowCss`: the host a block of 560 px
     (a page's rule on the element wins over `:host`), the inherited text properties reset on the
     root (they cross the boundary), `border-box` on the chat's parts only, the slots `contents`.
     A page's `* { all: revert }` matches the HOST (the page's element) and makes it inline: the

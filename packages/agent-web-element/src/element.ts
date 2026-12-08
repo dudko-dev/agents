@@ -12,12 +12,16 @@ import {
   AGENT_MOTIONS,
   agentMotionOf,
   agentSkinOf,
+  chatPresetIdOf,
+  chatPresetLook,
+  chatPresetOf,
   defaultLabels,
   mergeLabels,
   type AgentLabelsOverride,
   type AgentMotion,
   type AgentSkin,
   type ChatMessage,
+  type ChatPresetId,
   type PageContextOptions,
   type ToolCallView,
 } from '@dudko.dev/agent-web-ui'
@@ -82,6 +86,8 @@ export {
   shadowChatCss,
   shadowCss,
   hostSkinTokens,
+  hostPresetTokens,
+  presetTokens,
   skinTokens,
   ICON_SHAPES,
   RESET_TAGS,
@@ -124,6 +130,7 @@ export const OBSERVED_ATTRIBUTES = [
   'data-awr-motion',
   'skin',
   'data-awr-skin',
+  'preset',
   'placeholder',
   'markdown',
   'link-hosts',
@@ -173,6 +180,9 @@ export class AgentChatElement extends Base {
   #skin: AgentSkin | undefined
   /** The custom state the host carries for its skin (`skin-<name>`), to take off at a change. */
   #skinState: string | undefined
+  #preset: ChatPresetId | undefined
+  /** The custom state the host carries for its preset (`preset-<id>`), to take off at a change. */
+  #presetState: string | undefined
   #chatTitle: string | undefined
   #placeholder: string | undefined
   #markdown: boolean | undefined
@@ -259,9 +269,12 @@ export class AgentChatElement extends Base {
     this.#update()
   }
 
-  /** `'auto'` (the device's scheme), `'light'` or `'dark'`. Wins over the attributes. */
+  /**
+   * `'auto'` (the device's scheme), `'light'` or `'dark'`. Wins over the attributes; with a
+   * `preset` and neither, the preset's.
+   */
   get theme(): ElementTheme {
-    return this.#theme ?? this.#themeAttribute() ?? 'auto'
+    return this.#look().theme
   }
   set theme(value: ElementTheme | undefined) {
     this.#theme = parseTheme(value)
@@ -285,10 +298,26 @@ export class AgentChatElement extends Base {
    * styles `dd-agent-chat[skin='name']`). Switched at run time; wins over the attributes.
    */
   get skin(): AgentSkin {
-    return this.#skin ?? this.#skinAttribute() ?? 'default'
+    return this.#look().skin
   }
   set skin(value: AgentSkin | undefined) {
     this.#skin = agentSkinOf(value)
+    this.#update()
+  }
+
+  /**
+   * A whole look in one word: a preset of `CHAT_PRESETS` (`'graphite'`, `'paper'`, `'liquid'`,
+   * `'frost'`, `'terminal'`, `'contrast'`, `'orchid'`) - its tokens, and its theme and skin unless
+   * `theme` / `skin` are set. A base to tweak: the page's own `--awr-*` on the element win over
+   * its tokens. Wins over the `preset` attribute (an unknown id, a warning, or `undefined` leave
+   * it to the attribute).
+   */
+  get preset(): ChatPresetId | undefined {
+    return this.#preset ?? this.#presetAttribute()
+  }
+  set preset(value: ChatPresetId | undefined) {
+    this.#preset = chatPresetIdOf(value)
+    if (!this.#preset && typeof value === 'string' && value.trim()) this.#warnPreset(value)
     this.#update()
   }
 
@@ -702,6 +731,26 @@ export class AgentChatElement extends Base {
     }
   }
 
+  /**
+   * The same for the preset: `:host(:state(preset-paper))` (`shadowChatCss` moves the presets'
+   * tokens onto the host, after the theme's and the skins'; without custom states it falls back
+   * to the `preset` attribute).
+   */
+  #showPreset(preset: ChatPresetId | undefined): void {
+    if (!this.#inShadow) return
+    const state = preset ? `preset-${preset}` : undefined
+    if (state === this.#presetState) return
+    try {
+      this.#internals ??= this.attachInternals()
+      const states = this.#internals.states
+      if (this.#presetState) states.delete(this.#presetState)
+      if (state) states.add(state)
+      this.#presetState = state
+    } catch {
+      // No custom states in this browser: the `preset` attribute still applies.
+    }
+  }
+
   #baseUri(): string | undefined {
     return typeof document === 'undefined' ? undefined : (this.ownerDocument?.baseURI ?? undefined)
   }
@@ -799,6 +848,29 @@ export class AgentChatElement extends Base {
     return agentSkinOf(this.getAttribute('skin')) ?? agentSkinOf(this.getAttribute('data-awr-skin'))
   }
 
+  #presetAttribute(): ChatPresetId | undefined {
+    const value = this.getAttribute('preset')
+    const id = chatPresetIdOf(value)
+    if (!id && value !== null && value.trim() !== '') this.#warnPreset(value)
+    return id
+  }
+
+  #warnPreset(value: unknown): void {
+    this.#warnOnce(
+      `preset:${String(value)}`,
+      `<${this.localName}> preset="${String(value)}": not a preset (CHAT_PRESETS); ignored`,
+    )
+  }
+
+  /** The theme and the skin drawn: the page's own (property, attributes) over the preset's. */
+  #look(): { theme: ElementTheme; skin: AgentSkin } {
+    const id = this.preset
+    return chatPresetLook(id ? chatPresetOf(id) : undefined, {
+      theme: this.#theme ?? this.#themeAttribute(),
+      skin: this.#skin ?? this.#skinAttribute(),
+    })
+  }
+
   #titleAttribute(): string | undefined {
     return parseText(this.getAttribute('chat-title')) ?? parseText(this.getAttribute('title'))
   }
@@ -893,6 +965,7 @@ export class AgentChatElement extends Base {
         theme: this.theme,
         motion: this.motion,
         skin: this.skin,
+        preset: this.preset,
         markdown: this.markdown,
         options: this.#options,
         composer: this.#composer,
@@ -911,6 +984,7 @@ export class AgentChatElement extends Base {
     this.#showTheme(this.theme)
     this.#showMotion(this.motion)
     this.#showSkin(this.skin)
+    this.#showPreset(this.preset)
     const lang = this.#langLabels?.labels
     const labels =
       lang || this.#labels ? mergeLabels(mergeLabels(defaultLabels, lang), this.#labels) : undefined
