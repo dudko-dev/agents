@@ -24,9 +24,9 @@ import {
   CONTEXT_REFUSED,
   TOOLS_REFUSED,
   providerMarker,
-  toUserError,
   type RunErrorContext,
 } from '../src/providers/user-error.ts'
+import { toRunError as toUserError } from '../src/providers/run-error.ts'
 import { refusedForLength, refusedTools } from '../src/models/watch.ts'
 import type { RolePicks } from '../src/models/rank.ts'
 import type { ModelInfo } from '../src/providers/types.ts'

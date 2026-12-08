@@ -1,4 +1,3 @@
-import { runErrorOf } from '@dudko.dev/agent-web'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from './registry.ts'
 import { ProviderError, errorMessageKey, errorOfStatus, type ProviderErrorCode } from './errors.ts'
@@ -36,7 +35,7 @@ export const noImageMarker = (provider: ProviderId, reason: string | undefined):
 /** A reason word that means the provider's content policy refused the request. */
 const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|moderation/i
 
-const MARKER =
+export const MARKER =
   /\[provider ([a-z]+(?::[a-z0-9]{1,24})?) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(elsewhere)|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
 
 /**
@@ -116,7 +115,7 @@ export interface UserError {
  */
 export interface RunErrorContext {
   /** The model, as the chat names it. */
-  model: string
+  model?: string
   /** Its window when the app knows it (the listing's, or the person's - `knownWindow`). */
   window?: number
   /** Its window is the app's guess: a server whose listing and form name none. */
@@ -127,48 +126,13 @@ export interface RunErrorContext {
   firstTurn?: boolean
   /** The estimated size of the instructions and tools every call carries. */
   overhead?: number
+  /** The reader of the core's own failures (`run-error.ts`' `runFailure`). */
+  failure?: (text: string, run: RunErrorContext) => UserError | undefined
 }
 
 /** A window as the chat says it: "32k", "4,096". */
 export const windowWords = (tokens: number): string =>
   tokens >= 10_000 ? `${Math.round(tokens / 1000)}k` : tokens.toLocaleString('en-US')
-
-/**
- * The core's own failures of a run (`runErrorOf`: the prompt did not fit, no plan, no answer) and
- * a refusal of the tools, each as its own sentence that names the model and what to do.
- */
-const runFailure = (text: string, ctx: RunErrorContext | undefined): UserError | undefined => {
-  if (text.includes(TOOLS_REFUSED)) {
-    const provider = MARKER.exec(text)?.[1]
-    const server =
-      ctx?.server ?? (provider && isProviderId(provider) ? PROVIDERS[provider].label : '—')
-    return { key: 'err.toolsRefused', params: { server, model: ctx?.model ?? '—' } }
-  }
-  const info = runErrorOf(text)
-  if (!info) return undefined
-  const model = ctx?.model ?? (info.kind === 'context-window' ? info.model : undefined) ?? '—'
-  if (info.kind === 'context-window') {
-    if (ctx?.firstTurn)
-      return {
-        key: 'err.runOverhead',
-        params: { model, tokens: ctx.overhead ? windowWords(ctx.overhead) : '—' },
-      }
-    const window = info.windowTokens ?? (ctx?.windowAssumed ? undefined : ctx?.window)
-    return window
-      ? { key: 'err.runContext', params: { model, window: windowWords(window) } }
-      : { key: 'err.runContextNoSize', params: { model } }
-  }
-  if (info.kind === 'no-answer') return { key: 'err.runNoAnswer', params: { model } }
-  if (!info.cut) return { key: 'err.runNoPlan', params: { model } }
-  const tokens = String(info.capTokens ?? '—')
-  // Cut by a share of a window nobody said: the window to type is the way out.
-  if (info.windowTokens && ctx?.windowAssumed && ctx.server)
-    return {
-      key: 'err.runCutAssumed',
-      params: { model, tokens, window: windowWords(info.windowTokens), server: ctx.server },
-    }
-  return { key: 'err.runCutOff', params: { model, tokens } }
-}
 
 /**
  * Any error of a key check or a run, as a translated sentence (the key form and the chat both
@@ -185,8 +149,9 @@ export const toUserError = (err: unknown, run?: RunErrorContext): UserError => {
   const refused = CANNOT_TAKE.exec(text)
   if (refused) return { key: refused[1] === 'images' ? 'att.noImages' : 'att.noFiles' }
   // The core's own failures and a refusal of the tools: before the marker, which such a text may
-  // also carry (the call that was refused).
-  const failure = runFailure(text, run)
+  // also carry (the call that was refused). The reader is handed in by the chat
+  // (`run-error.ts`): this module is in the first script (the key form), the core is not.
+  const failure = run?.failure?.(text, run)
   if (failure) return failure
   const device = DEVICE_MARKER.exec(text)
   if (device) return { key: DEVICE_KEYS[device[1] as keyof typeof DEVICE_KEYS] }

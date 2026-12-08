@@ -71,6 +71,7 @@ import type { SearchFailure } from '../agent/search.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { toUserError, windowWords, type RunErrorContext } from '../providers/user-error.ts'
+import { toRunError } from '../providers/run-error.ts'
 import { historyFits, knownRunWindow, knownWindow } from '../agent/fit-history.ts'
 import type { useFitHistory } from '../agent/use-fit-history.ts'
 import { isServerProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
@@ -127,7 +128,7 @@ const EmptyState = ({
 /** A run's error in words of the catalog (`toUserError`) - never the provider's own text. */
 const RunError = ({ content, run }: { content: string; run: RunErrorContext | undefined }) => {
   const { t } = useI18n()
-  const { key, params } = toUserError(content, run)
+  const { key, params } = toRunError(content, run)
   return <p className="run-error">{t(key, params)}</p>
 }
 
