@@ -137,7 +137,7 @@ describe('where its parts run', () => {
     // A model of pictures is never built as a pipeline of the others.
     assert.match(
       worker,
-      /if \(m\.kind === 'image' \|\| m\.kind === 'speech'\) throw new RuntimeRefused\(\)/,
+      /if \(m\.kind === 'image' \|\| m\.kind === 'speech' \|\| m\.kind === 'classifier'\)\s+throw new RuntimeRefused\(\)/,
     )
     // The unconditional row: the prompt's first and last tokens, pads between, attended.
     const uncond = worker.slice(worker.indexOf('const unconditionalAsJanus'))
