@@ -2,6 +2,7 @@
 
 ### :tada: Enhancements
 - An answer that selects work leads to that work in the same run: after a step in which the person answered `ask_user` (a pick or their own words), the replanner is consulted, the plan's last step included, and told the answer may select work not done yet. Event `replan.decision` carries `cause: 'user-answer'` (#366)
+- `compaction.model`: the model that writes the history and step-log summaries and `agent.compact()` (default: the synthesizer's model) (#367)
 
 # 1.4.0 / 2026-12-08
 
