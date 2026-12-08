@@ -389,6 +389,13 @@ const cs: Catalog = {
   'set.closeConfirm': 'Zavřít bez uložení? To, co jste zadali do formuláře, se ztratí.',
   'set.language': 'Jazyk',
   'set.languageAuto': 'Automaticky: {language}',
+  'set.appearance': 'Vzhled',
+  'set.appearanceStandard': 'Standardní',
+  'set.appearanceGlass': 'Sklo',
+  'set.appearancePaper': 'Papír',
+  'set.appearanceContrast': 'Vysoký kontrast',
+  'set.appearanceNote':
+    'Sklo se samo změní na plné, když zařízení žádá méně průhlednosti nebo vyšší kontrast.',
   'set.providers': 'Poskytovatelé',
   'set.operator': 'Odpovídá v chatu',
   'set.useForChat': 'Použít v chatu',

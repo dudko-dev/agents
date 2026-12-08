@@ -397,6 +397,13 @@ const qu: Catalog = {
   'set.closeConfirm': '¿Mana waqaychaspa wichqankichu? Formulariopi qillqasqayki chinkanqa.',
   'set.language': 'Simi',
   'set.languageAuto': 'Kikinmanta: {language}',
+  'set.appearance': 'Rikchay',
+  'set.appearanceStandard': 'Sapsi',
+  'set.appearanceGlass': 'Qispi',
+  'set.appearancePaper': 'Raphi',
+  'set.appearanceContrast': 'Hatun chiqanchay',
+  'set.appearanceNote':
+    "Qispiqa kikinmanta hunt'asqa kapun, aparatoyki pisi qispiyta utaq aswan chiqanchayta mañakuptin.",
   'set.providers': 'Quqkuna',
   'set.operator': 'Chatpi kutichin',
   'set.useForChat': 'Chatpi llamk’achiy',

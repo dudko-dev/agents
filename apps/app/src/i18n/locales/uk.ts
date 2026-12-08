@@ -391,6 +391,13 @@ const uk: Catalog = {
   'set.closeConfirm': 'Закрити без збереження? Введене у формі буде втрачено.',
   'set.language': 'Мова',
   'set.languageAuto': 'Автоматично: {language}',
+  'set.appearance': 'Вигляд',
+  'set.appearanceStandard': 'Стандартний',
+  'set.appearanceGlass': 'Скло',
+  'set.appearancePaper': 'Папір',
+  'set.appearanceContrast': 'Висока контрастність',
+  'set.appearanceNote':
+    'Скло саме стає суцільним, коли пристрій просить менше прозорості або більше контрасту.',
   'set.providers': 'Постачальники',
   'set.operator': 'Відповідає в чаті',
   'set.useForChat': 'Використовувати в чаті',

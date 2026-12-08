@@ -81,6 +81,7 @@ import { HTML_PREVIEW } from './HtmlFilePreview.tsx'
 import { SvgPicture } from './SvgPicture.tsx'
 import { WorkspacePanel } from './WorkspacePanel.tsx'
 import { openInStudio } from './open-in-studio.ts'
+import { appearanceSkin, appearanceTheme, useAppearance } from './appearance.ts'
 
 // The graph sheet of an Orchestrator run: a chunk of its own, loaded when a graph is opened.
 const GraphView = lazy(() => import('./GraphView.tsx'))
@@ -594,6 +595,7 @@ export const ChatScreen = ({
   mcpApps: McpAppsConnectionLike | undefined
 }) => {
   const { t, labels, locale } = useI18n()
+  const appearance = useAppearance()
   const controller = useMemo(() => ({ ...agent, run }), [agent, run])
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own
@@ -787,7 +789,9 @@ export const ChatScreen = ({
         ) : undefined
       }
       className="chat"
-      theme="dark"
+      // The app's look (Settings → Appearance): its scheme, and the glass skin for Glass.
+      theme={appearanceTheme(appearance)}
+      skin={appearanceSkin(appearance)}
       labels={labels}
       history={chats}
       // A host that draws its own title (Chrome's side panel names the extension) shows the mark

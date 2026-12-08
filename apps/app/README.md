@@ -97,6 +97,8 @@ a model of your own - and ask.
   open source, provided as is, with no warranty) and link the site's
   [terms of use](https://agent.dudko.dev/terms/) and how to
   [support the project](https://agent.dudko.dev/support/).
+- **Appearance**: Settings → App and data → Appearance - Standard (the default), Glass, Paper or
+  High contrast. See "Appearance".
 - **Backup and restore**: Settings → App and data → "Back up" makes ONE file (your chats,
   settings, model choices, skills, MCP servers and, if you want, your files; your keys only
   under a passphrase); "Restore from a backup" - also on the start screen of an empty copy -
@@ -1113,6 +1115,27 @@ anywhere. With no provider connected there is no chat to close to: Back leads to
 screen, and there is no Close. In a wide window the tabs stay under the header; on a phone only
 the header stays.
 
+## Appearance
+
+Settings → App and data → **Appearance** picks how the app looks, each choice with a small picture
+of it:
+
+- **Standard** - the app's dark look, as it has always been (the default).
+- **Glass** - the same dark palette, with the app's frame on frosted glass: the header, the message
+  box, the chats and files panels, the settings' header, dialogs and menus, over a soft field of
+  colour behind them. What you read stays on solid ground: answers, the steps and tool calls,
+  questions and permission cards are never see-through. Nothing in it moves. Where your device asks
+  for less transparency or more contrast (Settings of the system: "Reduce transparency",
+  "Increase contrast"), in forced colours, and in a browser that cannot blur, Glass turns solid by
+  itself.
+- **Paper** - light: warm paper and ink, a terracotta accent, a serif to read in.
+- **High contrast** - light: black on white, drawn edges, a strong blue and an orange focus ring.
+
+Paper and High contrast are two of the chat's presets (the same as in the docs' configurator),
+worn by the whole app. Every text of every look is at least WCAG AA over what it sits on. The
+choice is a setting like the others: kept on this device, followed by your other tabs at once, and
+in a backup.
+
 ## Names that meet (files)
 
 A NEW file of yours never replaces another:
@@ -1214,7 +1237,7 @@ without a reload:
   models, the roles and the menu with it. To know that, a tab lists which keys are stored; it
   decrypts none of them, and no key crosses between tabs.
 - **Settings** (the consent mode, the models of the roles, pictures, skills on or off, the
-  language, ...): a change in one tab applies in the others, and a tab never writes its older copy
+  language, the appearance, ...): a change in one tab applies in the others, and a tab never writes its older copy
   over it later.
 - **Files, your skills, your MCP servers, the memory** follow: a note saved, changed or deleted in
   one tab is in the other's Settings, and in its next answer; a lesson written or deleted in one is

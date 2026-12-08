@@ -779,6 +779,20 @@ describe('restoring: nothing of the person is lost', () => {
     assert.equal(to.settings.language, 'fr')
   })
 
+  test('settings: the appearance travels in a backup; one from before it restores as Standard', async () => {
+    const w = fullWorld()
+    w.settings = { ...DEFAULT_SETTINGS, appearance: 'glass' }
+    const to = new World()
+    await restoreInto(to, await open((await made(w)).archive))
+    assert.equal(to.settings.appearance, 'glass')
+    const old = fullWorld()
+    const { appearance: _, ...before } = DEFAULT_SETTINGS
+    old.settings = before as never
+    const back = new World()
+    await restoreInto(back, await open((await made(old)).archive))
+    assert.equal(back.settings.appearance, 'standard')
+  })
+
   test('settings: a version-3 backup restores - the one model of the chat provider, the role choices read from its models', async () => {
     const w = fullWorld()
     w.settings = {

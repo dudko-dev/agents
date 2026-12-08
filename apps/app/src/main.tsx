@@ -15,6 +15,7 @@ import { watchViewport } from './pwa/viewport.ts'
 import { followReplacements, takeReplacedNote } from './state/other-tabs.ts'
 import { followSettings, readSettings, updateSettings } from './state/settings.ts'
 import { reloadOnStaleChunks } from './stale-chunks.ts'
+import { applyAppearance } from './ui/appearance.ts'
 
 // An OAuth answer in the address (a sign-in to an MCP server coming back) is taken out of it
 // before anything else runs.
@@ -30,6 +31,8 @@ watchViewport()
 
 const boot = async () => {
   const settings = readSettings()
+  // The look before the first paint (the static shell above it is the standard one).
+  applyAppearance(settings.appearance)
   const locale = settings.language === 'auto' ? browserLocale() : settings.language
   // The one language chunk the page shows - the app's catalog and the chat's labels - before the
   // first paint (English is in this bundle).

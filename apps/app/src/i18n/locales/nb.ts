@@ -384,6 +384,13 @@ const nb: Catalog = {
   'set.closeConfirm': 'Lukke uten å lagre? Det du har skrevet i skjemaet, går tapt.',
   'set.language': 'Språk',
   'set.languageAuto': 'Automatisk: {language}',
+  'set.appearance': 'Utseende',
+  'set.appearanceStandard': 'Standard',
+  'set.appearanceGlass': 'Glass',
+  'set.appearancePaper': 'Papir',
+  'set.appearanceContrast': 'Høy kontrast',
+  'set.appearanceNote':
+    'Glass blir helt av seg selv når enheten din ber om mindre gjennomsiktighet eller mer kontrast.',
   'set.providers': 'Leverandører',
   'set.operator': 'Svarer i chatten',
   'set.useForChat': 'Bruk i chatten',

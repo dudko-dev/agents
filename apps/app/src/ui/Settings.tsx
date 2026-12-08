@@ -1,5 +1,5 @@
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
-import { Suspense, lazy, useState } from 'react'
+import { Suspense, lazy, useState, type CSSProperties } from 'react'
 import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
 import { TIERS } from '../models/families.ts'
@@ -16,7 +16,13 @@ import { isServerProvider, type ProviderId } from '../providers/types.ts'
 import { deviceModelsBuilt } from '../device-models/client.ts'
 import { DEVICE_MODELS, type DeviceModelId } from '../device-models/models.ts'
 import type { useInstall } from '../pwa/use-install.ts'
-import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
+import {
+  APPEARANCES,
+  PICTURE_CHOICES,
+  type Appearance,
+  type PictureChoice,
+} from '../state/settings.ts'
+import { appearanceChip } from './appearance.ts'
 import type { VoiceSettings } from '../state/use-voice.ts'
 import { Dialog } from './Dialog.tsx'
 import { InstallSection } from './Install.tsx'
@@ -613,6 +619,72 @@ const DeleteEverything = ({
   )
 }
 
+const APPEARANCE_LABEL: Record<Appearance, MessageKey> = {
+  standard: 'set.appearanceStandard',
+  glass: 'set.appearanceGlass',
+  paper: 'set.appearancePaper',
+  contrast: 'set.appearanceContrast',
+}
+
+/**
+ * How the app looks: a radio card per look, each with a small picture of it (its page, the
+ * service bar, an answer, the accent) in the look's own colours.
+ */
+const AppearanceSection = ({
+  value,
+  onChange,
+}: {
+  value: Appearance
+  onChange: (appearance: Appearance) => void
+}) => {
+  const { t } = useI18n()
+  return (
+    <section className="settings__section" aria-labelledby="set-appearance">
+      <fieldset className="choice looks" data-testid="appearance">
+        <legend id="set-appearance" className="section-title">
+          {t('set.appearance')}
+        </legend>
+        <div className="looks__options">
+          {APPEARANCES.map((look) => {
+            const chip = appearanceChip(look)
+            return (
+              <label key={look} className="look" data-look={look}>
+                <input
+                  type="radio"
+                  name="appearance"
+                  value={look}
+                  checked={value === look}
+                  onChange={() => onChange(look)}
+                />
+                <span
+                  className={`look__chip look__chip--${look}`}
+                  aria-hidden="true"
+                  style={
+                    {
+                      '--look-bg': chip.bg,
+                      '--look-bar': chip.bar,
+                      '--look-text': chip.text,
+                      '--look-accent': chip.accent,
+                      '--look-bubble': chip.bubble,
+                    } as CSSProperties
+                  }
+                >
+                  <i className="look__bar" />
+                  <i className="look__bubble" />
+                  <i className="look__line" />
+                  <i className="look__dot" />
+                </span>
+                <span className="look__name">{t(APPEARANCE_LABEL[look])}</span>
+              </label>
+            )
+          })}
+        </div>
+        <p className="muted small">{t('set.appearanceNote')}</p>
+      </fieldset>
+    </section>
+  )
+}
+
 export const SettingsScreen = ({
   tab: asked,
   onTab,
@@ -623,6 +695,8 @@ export const SettingsScreen = ({
   imageDevice,
   pictures,
   onPictures,
+  appearance,
+  onAppearance,
   search,
   voice,
   skillsOff,
@@ -657,6 +731,9 @@ export const SettingsScreen = ({
   imageDevice: ImageDeviceSettings
   pictures: PictureChoice
   onPictures: (choice: PictureChoice) => void
+  /** How the app looks (App and data → Appearance). */
+  appearance: Appearance
+  onAppearance: (appearance: Appearance) => void
   /** Web search: on or off, the provider that searches (or would), the person's model. */
   search: {
     enabled: boolean
@@ -836,6 +913,7 @@ export const SettingsScreen = ({
               </h2>
               <LanguageSelect id="settings-language" />
             </section>
+            <AppearanceSection value={appearance} onChange={onAppearance} />
             {(install.installed || install.canInstall || install.iosHint) && (
               <section className="settings__section" aria-labelledby="set-install">
                 <h2 id="set-install" className="section-title">

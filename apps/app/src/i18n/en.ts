@@ -408,6 +408,13 @@ export const en = {
   'set.closeConfirm': 'Close without saving? What you typed in the form will be lost.',
   'set.language': 'Language',
   'set.languageAuto': 'Automatic: {language}',
+  'set.appearance': 'Appearance',
+  'set.appearanceStandard': 'Standard',
+  'set.appearanceGlass': 'Glass',
+  'set.appearancePaper': 'Paper',
+  'set.appearanceContrast': 'High contrast',
+  'set.appearanceNote':
+    'Glass turns solid by itself when your device asks for less transparency or more contrast.',
   'set.providers': 'Providers',
   'set.operator': 'Answers in the chat',
   'set.useForChat': 'Use for the chat',

@@ -387,6 +387,13 @@ const fi: Catalog = {
   'set.closeConfirm': 'Suljetaanko tallentamatta? Lomakkeeseen kirjoittamasi häviää.',
   'set.language': 'Kieli',
   'set.languageAuto': 'Automaattinen: {language}',
+  'set.appearance': 'Ulkoasu',
+  'set.appearanceStandard': 'Vakio',
+  'set.appearanceGlass': 'Lasi',
+  'set.appearancePaper': 'Paperi',
+  'set.appearanceContrast': 'Suuri kontrasti',
+  'set.appearanceNote':
+    'Lasi muuttuu itsestään umpinaiseksi, kun laitteesi pyytää vähemmän läpinäkyvyyttä tai enemmän kontrastia.',
   'set.providers': 'Tarjoajat',
   'set.operator': 'Vastaa keskustelussa',
   'set.useForChat': 'Käytä keskustelussa',

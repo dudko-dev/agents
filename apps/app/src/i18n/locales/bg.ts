@@ -392,6 +392,13 @@ const bg: Catalog = {
   'set.closeConfirm': 'Да се затвори ли без запазване? Въведеното във формата ще се загуби.',
   'set.language': 'Език',
   'set.languageAuto': 'Автоматично: {language}',
+  'set.appearance': 'Външен вид',
+  'set.appearanceStandard': 'Стандартен',
+  'set.appearanceGlass': 'Стъкло',
+  'set.appearancePaper': 'Хартия',
+  'set.appearanceContrast': 'Висок контраст',
+  'set.appearanceNote':
+    'Стъклото само става плътно, когато устройството ви иска по-малко прозрачност или повече контраст.',
   'set.providers': 'Доставчици',
   'set.operator': 'Отговаря в разговора',
   'set.useForChat': 'Използвай в разговора',

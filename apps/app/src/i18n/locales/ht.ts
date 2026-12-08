@@ -377,6 +377,13 @@ const ht: Catalog = {
   'set.closeConfirm': 'Fèmen san anrejistre? Sa ou te tape nan fòm nan ap pèdi.',
   'set.language': 'Lang',
   'set.languageAuto': 'Otomatik: {language}',
+  'set.appearance': 'Aparans',
+  'set.appearanceStandard': 'Estanda',
+  'set.appearanceGlass': 'Vit',
+  'set.appearancePaper': 'Papye',
+  'set.appearanceContrast': 'Gwo kontras',
+  'set.appearanceNote':
+    'Vit la vin solid poukont li lè aparèy ou mande mwens transparans oswa plis kontras.',
   'set.providers': 'Founisè yo',
   'set.operator': 'Li reponn nan chat la',
   'set.useForChat': 'Sèvi avè l nan chat la',

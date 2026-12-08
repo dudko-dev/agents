@@ -197,6 +197,7 @@ describe('stored state', () => {
         localSearch: true,
         semanticSearch: false,
         semanticEngine: 'provider',
+        appearance: 'standard',
       },
     )
     assert.equal(parseSettings('{"imageGeneration":false}').imageGeneration, false)
@@ -279,6 +280,7 @@ describe('stored state', () => {
         localSearch: true,
         semanticSearch: false,
         semanticEngine: 'provider',
+        appearance: 'standard',
       },
     )
     assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 5, roles: {} })

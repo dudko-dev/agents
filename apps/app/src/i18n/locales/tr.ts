@@ -379,6 +379,13 @@ const tr: Catalog = {
   'set.closeConfirm': 'Kaydetmeden kapatılsın mı? Forma yazdıklarınız kaybolacak.',
   'set.language': 'Dil',
   'set.languageAuto': 'Otomatik: {language}',
+  'set.appearance': 'Görünüm',
+  'set.appearanceStandard': 'Standart',
+  'set.appearanceGlass': 'Cam',
+  'set.appearancePaper': 'Kâğıt',
+  'set.appearanceContrast': 'Yüksek kontrast',
+  'set.appearanceNote':
+    'Cihazınız daha az saydamlık ya da daha fazla kontrast istediğinde cam kendiliğinden opak olur.',
   'set.providers': 'Sağlayıcılar',
   'set.operator': 'Sohbette yanıt veriyor',
   'set.useForChat': 'Sohbette kullan',

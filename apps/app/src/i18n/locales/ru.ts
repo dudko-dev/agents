@@ -393,6 +393,13 @@ const ru: Catalog = {
   'set.closeConfirm': 'Закрыть без сохранения? Введённое в форме будет потеряно.',
   'set.language': 'Язык',
   'set.languageAuto': 'Автоматически: {language}',
+  'set.appearance': 'Оформление',
+  'set.appearanceStandard': 'Стандартное',
+  'set.appearanceGlass': 'Стекло',
+  'set.appearancePaper': 'Бумага',
+  'set.appearanceContrast': 'Высокий контраст',
+  'set.appearanceNote':
+    'Стекло само становится сплошным, когда устройство просит меньше прозрачности или больше контраста.',
   'set.providers': 'Провайдеры',
   'set.operator': 'Отвечает в чате',
   'set.useForChat': 'Использовать в чате',

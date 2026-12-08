@@ -382,6 +382,13 @@ const da: Catalog = {
   'set.closeConfirm': 'Luk uden at gemme? Det, du har skrevet i formularen, går tabt.',
   'set.language': 'Sprog',
   'set.languageAuto': 'Automatisk: {language}',
+  'set.appearance': 'Udseende',
+  'set.appearanceStandard': 'Standard',
+  'set.appearanceGlass': 'Glas',
+  'set.appearancePaper': 'Papir',
+  'set.appearanceContrast': 'Høj kontrast',
+  'set.appearanceNote':
+    'Glas bliver selv massivt, når din enhed beder om mindre gennemsigtighed eller mere kontrast.',
   'set.providers': 'Udbydere',
   'set.operator': 'Svarer i chatten',
   'set.useForChat': 'Brug i chatten',

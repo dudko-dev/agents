@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { flushSync } from 'react-dom'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
+import { applyAppearance } from './ui/appearance.ts'
 import type { Tier } from './models/families.ts'
 import type { ImageChoice } from './agent/use-app-agent.ts'
 import { imagesTakeReferences, resolveImageSource } from './models/image.ts'
@@ -193,6 +194,8 @@ export const App = ({
   useEffect(() => followSettings(setSettings), [])
   // A write of this tab's from elsewhere (an agent's tool: `make_voice`).
   useEffect(() => onSettingsWritten(setSettings), [])
+  // The look follows the settings: a choice here, or another tab's (read back above).
+  useEffect(() => applyAppearance(settings.appearance), [settings.appearance])
   const [note, setNote] = useState(replaced)
   const setChatProvider = useCallback(
     (id: ProviderId) => update((stored) => ({ roles: { ...stored.roles, chat: id } })),
@@ -811,6 +814,8 @@ export const App = ({
           imageDevice={imageDeviceSettings}
           pictures={settings.pictures}
           onPictures={setPictures}
+          appearance={settings.appearance}
+          onAppearance={(appearance) => update({ appearance })}
           search={searchSettings}
           voice={voice.settings}
           install={install}

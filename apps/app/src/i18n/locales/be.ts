@@ -391,6 +391,13 @@ const be: Catalog = {
   'set.closeConfirm': 'Закрыць без захавання? Уведзенае ў форме будзе страчана.',
   'set.language': 'Мова',
   'set.languageAuto': 'Аўтаматычна: {language}',
+  'set.appearance': 'Выгляд',
+  'set.appearanceStandard': 'Стандартны',
+  'set.appearanceGlass': 'Шкло',
+  'set.appearancePaper': 'Папера',
+  'set.appearanceContrast': 'Высокі кантраст',
+  'set.appearanceNote':
+    'Шкло само становіцца суцэльным, калі прылада просіць менш празрыстасці або больш кантрасту.',
   'set.providers': 'Пастаўшчыкі',
   'set.operator': 'Адказвае ў чаце',
   'set.useForChat': 'Выкарыстоўваць у чаце',

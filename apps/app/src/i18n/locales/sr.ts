@@ -389,6 +389,13 @@ const sr: Catalog = {
   'set.closeConfirm': 'Затворити без чувања? Оно што сте унели у образац биће изгубљено.',
   'set.language': 'Језик',
   'set.languageAuto': 'Аутоматски: {language}',
+  'set.appearance': 'Изглед',
+  'set.appearanceStandard': 'Стандардни',
+  'set.appearanceGlass': 'Стакло',
+  'set.appearancePaper': 'Папир',
+  'set.appearanceContrast': 'Висок контраст',
+  'set.appearanceNote':
+    'Стакло само постаје пуно када уређај тражи мање провидности или више контраста.',
   'set.providers': 'Добављачи',
   'set.operator': 'Одговара у разговору',
   'set.useForChat': 'Користи у разговору',

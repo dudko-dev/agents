@@ -392,6 +392,13 @@ const hr: Catalog = {
   'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',
   'set.language': 'Jezik',
   'set.languageAuto': 'Automatski: {language}',
+  'set.appearance': 'Izgled',
+  'set.appearanceStandard': 'Standardni',
+  'set.appearanceGlass': 'Staklo',
+  'set.appearancePaper': 'Papir',
+  'set.appearanceContrast': 'Visoki kontrast',
+  'set.appearanceNote':
+    'Staklo samo postaje puno kada vaš uređaj traži manje prozirnosti ili više kontrasta.',
   'set.providers': 'Pružatelji',
   'set.operator': 'Odgovara u razgovoru',
   'set.useForChat': 'Koristi u razgovoru',

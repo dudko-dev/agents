@@ -28,7 +28,7 @@ type, glass - and the code for your framework under it:
 
 ## Presets
 
-A whole look in one rule: a theme, a skin where it says so, and the tokens that differ from the defaults. Pick one in the configurator above (Design → Presets) to see it on a running chat, or copy its CSS - on `dd-agent-chat` for the element (your page's rule on the element wins over the chat's own), and for `<AgentChat>` or a front end of your own on `.awr-chat[data-awr-theme]` after the chat's sheet, with the preset's `theme` (and `skin`) set on the chat. Every text colour in them holds WCAG AA over every surface it sits on.
+A whole look in one rule: a theme, a skin where it says so, and the tokens that differ from the defaults. Pick one in the configurator above (Design → Presets) to see it on a running chat, or copy its CSS - on `dd-agent-chat` for the element (your page's rule on the element wins over the chat's own), and for `<AgentChat>` or a front end of your own on `.awr-chat[data-awr-theme]` after the chat's sheet, with the preset's `theme` (and `skin`) set on the chat. Every text colour in them holds WCAG AA over every surface it sits on. In code they are `CHAT_PRESETS` of `@dudko.dev/agent-web-ui` (`chatPresetOf(id)`, and `chatPresetCss(preset, selector)` writes exactly the CSS below).
 
 ### Graphite
 
