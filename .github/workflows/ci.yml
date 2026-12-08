@@ -70,8 +70,9 @@ jobs:
 
   # The browser suites run as jobs side by side: in one job they took ~20 minutes and the job's
   # limit cancelled a green run on main (the release after it was skipped). The three long ones
-  # (demo, app, app under the site's headers: 10-14 minutes each) are split in three by
-  # Playwright's --shard, one job per third. Each job builds what its suite needs itself; the
+  # (demo, app, app under the site's headers) are split by Playwright's --shard: demo in three,
+  # the two app suites in five (at three, a ~130-test app shard ran past its 20-minute limit and
+  # the release after it was skipped again). Each job builds what its suite needs itself; the
   # names below are the checks a PR shows.
   e2e:
     name: Browser (demo ${{ matrix.shard }}/3)
@@ -313,7 +314,7 @@ jobs:
           retention-days: 7
 
   e2e-app:
-    name: Browser (app ${{ matrix.shard }}/3)
+    name: Browser (app ${{ matrix.shard }}/5)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -321,7 +322,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -335,7 +336,7 @@ jobs:
       # The app (/app/) over its built dist: every provider answered by a scripted route, the
       # service worker, installability and the languages. Same Playwright, same Chromium.
       - run: pnpm nx run app:build
-      - run: pnpm --filter app exec playwright test --shard=${{ matrix.shard }}/3
+      - run: pnpm --filter app exec playwright test --shard=${{ matrix.shard }}/5
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -345,7 +346,7 @@ jobs:
           retention-days: 7
 
   e2e-site:
-    name: Browser (app under the site's headers ${{ matrix.shard }}/3)
+    name: Browser (app under the site's headers ${{ matrix.shard }}/5)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -353,7 +354,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -367,7 +368,7 @@ jobs:
       # The same suite against the built site served with apps/site/public/_headers: the app as
       # deployed, under its Content-Security-Policy; any violation fails the test that caused it.
       - run: pnpm nx build site
-      - run: pnpm --filter app exec playwright test -c playwright.site.config.ts --shard=${{ matrix.shard }}/3
+      - run: pnpm --filter app exec playwright test -c playwright.site.config.ts --shard=${{ matrix.shard }}/5
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v7
