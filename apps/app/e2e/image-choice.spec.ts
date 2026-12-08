@@ -17,6 +17,7 @@ import {
   type GeminiCall,
   type GeminiReply,
 } from './providers.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 import { tinyByUrl, tinyFiles } from './tiny-models.ts'
 
@@ -209,16 +210,17 @@ const render = async (page: Page, name: string, selector: string) => {
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
-/** Download FLUX (stand-ins) through Settings → Images' consent card, Settings left on Google. */
+/**
+ * Download FLUX (stand-ins) at Settings → Images' picker (#368: picked there, its consent there),
+ * then Settings put back on Google: FLUX is on the device but not the default.
+ */
 const downloadFlux = async (page: Page) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Images' }).click()
-  const part = page.getByTestId('image-device')
-  await part.getByTestId('image-device-model').selectOption(FLUX)
-  const card = part.getByTestId(`device-model-${FLUX}`)
-  await card.getByTestId('device-download').click()
+  const card = await askAtPicker(page, 'image', FLUX)
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
+  await expectChosen(page, 'image', FLUX)
+  await page.getByTestId('image-provider').selectOption('google')
   await expect(page.getByTestId('image-provider')).toHaveValue('google')
   await page.getByRole('button', { name: 'Back to the chat' }).click()
 }
@@ -344,11 +346,11 @@ test('"на этом устройстве" with a model downloaded but not chose
     await page.getByRole('button', { name: 'Start chatting' }).click()
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('tab', { name: 'Images' }).click()
-    const card = page.getByTestId(`device-model-${JANUS}`)
-    await card.getByTestId('device-download').click()
+    // Downloaded at the picker (#368), then Settings put back on Google: here, not chosen.
+    const card = await askAtPicker(page, 'image', JANUS)
     await card.getByTestId('device-consent-ok').click()
-    await expect(card.getByTestId('device-ready')).toBeVisible({ timeout: 60_000 })
-    // Settings stays on Google.
+    await expectChosen(page, 'image', JANUS, 60_000)
+    await page.getByTestId('image-provider').selectOption('google')
     await expect(page.getByTestId('image-provider')).toHaveValue('google')
     await page.getByRole('button', { name: 'Back to the chat' }).click()
     await send(page, 'нарисуй слона на этом устройстве')
