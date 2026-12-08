@@ -78,6 +78,7 @@ export const usePublishRegistry = (input: {
   deviceChatKey?: string
 }): void => {
   const deviceChat = useDeviceChatEntries(
+    input.connected.includes('webllm'),
     input.deviceChatKey ??
       (input.listings
         .find((l) => l.provider === 'webllm')
@@ -138,14 +139,19 @@ export const usePublishRegistry = (input: {
 }
 
 /**
- * "Chat on this device"'s catalogue entries, read from its lazy chunk once the page is idle (a
- * host without it: none). Read again when `version` changes (a download, a deletion).
+ * "Chat on this device"'s catalogue entries, read from its lazy chunk once the page is idle - only
+ * once the person has set it up (its provider connected): someone who never opens it never loads
+ * that chunk (`e2e/device-chat.spec.ts`). A host without it: none. Read again when `version`
+ * changes (a download, a deletion).
  */
-const useDeviceChatEntries = (version: string): DeviceChatEntry[] | undefined => {
+const useDeviceChatEntries = (on: boolean, version: string): DeviceChatEntry[] | undefined => {
   const [entries, setEntries] = useState<DeviceChatEntry[] | undefined>(undefined)
   useEffect(() => {
     const chat = host.deviceChat
-    if (!chat) return
+    if (!chat || !on) {
+      setEntries(undefined)
+      return
+    }
     let gone = false
     const read = () =>
       void chat
@@ -160,7 +166,7 @@ const useDeviceChatEntries = (version: string): DeviceChatEntry[] | undefined =>
     return () => {
       gone = true
     }
-  }, [version])
+  }, [on, version])
   return entries
 }
 
