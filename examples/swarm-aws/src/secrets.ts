@@ -10,7 +10,12 @@ import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-sec
 import { ConfigError, str, type Env } from './env.ts'
 
 // The variables that may come from Secrets Manager.
-export const SECRET_NAMES = ['GATEWAY_TOKENS', 'AGENT_API_KEY', 'MCP_SERVERS'] as const
+export const SECRET_NAMES = [
+  'GATEWAY_TOKENS',
+  'AGENT_API_KEY',
+  'AGENT_DECISION_API_KEY',
+  'MCP_SERVERS',
+] as const
 
 // A secret's name or ARN.
 const SECRET_ID = /^[A-Za-z0-9/_+=.@:-]{1,2048}$/

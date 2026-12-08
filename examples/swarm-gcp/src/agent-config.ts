@@ -33,6 +33,7 @@ import {
   str,
   type Env,
 } from './env.ts'
+import { decisionFromEnv } from './decision-config.ts'
 import { checkPipelines, preparedDefinition, type IPipelineConfig } from './pipelines.ts'
 import { checkSubagentProfiles, type ISubagentProfile } from './subagents.ts'
 
@@ -336,6 +337,7 @@ export const agentSetupFromEnv = (env: Env, extra: Partial<IAgentConfig> = {}): 
     ...(planner ? { planner: modelOf(planner) } : {}),
     ...(synthesizer ? { synthesizer: modelOf(synthesizer) } : {}),
     mcpServers: mcpServers(env),
+    ...decisionFromEnv(env, { providerType, apiKey }, secret(env, 'AGENT_DECISION_API_KEY')),
     maxIterations: int(env, 'AGENT_MAX_ITERATIONS', 10, { min: 1 }),
     maxStepsPerTask: int(env, 'AGENT_MAX_STEPS_PER_TASK', 8, { min: 1 }),
     ...(maxRevisions !== undefined ? { maxRevisions } : {}),

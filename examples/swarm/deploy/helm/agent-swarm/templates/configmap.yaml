@@ -92,6 +92,15 @@ data:
   {{- with $a.systemPrompt }}
   AGENT_SYSTEM_PROMPT: {{ . | quote }}
   {{- end }}
+  {{- with $a.decisionModel }}
+  AGENT_DECISION_MODEL: {{ . | quote }}
+  {{- end }}
+  {{- with $a.decisionThreshold }}
+  AGENT_DECISION_THRESHOLD: {{ . | quote }}
+  {{- end }}
+  {{- with $a.decisionTimeoutMs }}
+  AGENT_DECISION_TIMEOUT_MS: {{ . | quote }}
+  {{- end }}
   AGENT_TOOL_APPROVAL: {{ $a.toolApproval | quote }}
   CHILD_ASK: {{ $a.childAsk | quote }}
   {{- with $a.toolRules }}

@@ -22,6 +22,7 @@ import {
   type SearchEngine,
   type ToolApprovalAnswer,
 } from '@dudko.dev/agent'
+import { buildDecisionModel, decisionConfigOf, readDecisionSetting } from './decision.ts'
 import { createWebSearchEngine } from './web-search.ts'
 import type { ComposedPermissions, InstructionSwitches } from './conventions.ts'
 import { allowedContext } from './editor-context.ts'
@@ -204,6 +205,8 @@ export interface AgentRunnerOptions {
   webSearch?: () => boolean
   /** Tests: the search engine with `modelOverride`. */
   searchOverride?: () => SearchEngine | undefined
+  /** `dudkoAgent.decisionModel` and `dudkoAgent.decisionThreshold`, as read. */
+  decision?: () => { model: unknown; threshold: unknown }
 }
 
 export interface AgentRunner {
@@ -613,6 +616,18 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
     }
   }
 
+  /** The decision model of `dudkoAgent.decisionModel`, with its provider's key (off when empty). */
+  const decisionOf = async (): Promise<Pick<IAgentConfig, 'decisionModel' | 'decision'>> => {
+    const read = options.decision?.()
+    const setting = readDecisionSetting(read?.model)
+    if (!setting) return {}
+    const key = (await options.key(setting.provider))?.trim() || undefined
+    return {
+      decisionModel: buildDecisionModel(setting, key),
+      decision: decisionConfigOf(read?.threshold),
+    }
+  }
+
   const reviews = createReviewStore()
   const commandStore = createCommandStore()
   const jobs = options.jobs ?? createBackgroundJobs()
@@ -620,6 +635,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
     const trusted = options.trusted?.() === true
     const conventions = trusted ? await options.conventions?.() : undefined
     const { models: built, search } = await models()
+    const decision = await decisionOf()
     const mode = options.approvalMode?.() ?? 'read-only'
     const review = kind === 'review'
     // MCP servers: trusted, 'ask-writes', never a review - asked about before they start.
@@ -627,8 +643,8 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
       trusted && mode === 'ask-writes' && !review && options.loadMcpServers
         ? await options.loadMcpServers()
         : undefined
-    return createAgent(
-      agentConfig(built, options.settings().maxIterations, {
+    return createAgent({
+      ...agentConfig(built, options.settings().maxIterations, {
         ...options,
         ...windowOf(options.settings().contextWindow),
         trusted,
@@ -644,7 +660,8 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
           ? { semantic: options.semantic }
           : { semantic: undefined }),
       }),
-    )
+      ...decision,
+    })
   }
 
   const agent = (kind: 'chat' | 'review'): Promise<IAgent> => {

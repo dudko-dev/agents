@@ -211,6 +211,8 @@ How well a given local model plans and calls tools is the model's: try a bigger 
 | `dudkoAgent.mcp.servers` | `{}` | Your MCP servers: `"name": { "command": "npx", "args": ["-y", "pkg"], "env": {…}, "cwd": "/abs" }` (stdio) or `"name": { "url": "https://…/mcp", "oauth": true }` (`"type": "sse"` for an HTTP+SSE server); `"enabled": false` switches one off. `headers` only with the secret from the environment (`"Authorization": "Bearer ${env:MY_TOKEN}"`): a literal secret does not belong in a setting. **User setting only** |
 | `dudkoAgent.skills.folders` | `[]` | More folders of your own skills (absolute paths). **User setting only** |
 | `dudkoAgent.webSearch.enabled` | `false` | `web_search` through the chat's provider's own search. **User setting only** |
+| `dudkoAgent.decisionModel` | empty (off) | **Decisions**: a small, fast model that answers the agent's closed questions (a direct answer or a plan, continue or finish) with a choice and a probability, in place of a model call. `google:<model>` or `openai:<model>` (their Decisions APIs, with the key you set for that provider), or `openai-compatible:<base URL>#<model>` - a server of yours (llama.cpp, vLLM) that returns token logprobs, https or http on this machine. Unsure, slow or failing, the ordinary model call runs. The question's context (your request, the plan, the results) goes to that provider. **User setting only** |
+| `dudkoAgent.decisionThreshold` | `0.8` | Below this confidence the decision model's answer is not used |
 
 VS Code's settings page groups them: Model, Approvals and commands, Sharing with each message,
 Project instructions, Files, Code index, Advanced (a model per role, plan revisions); each with a

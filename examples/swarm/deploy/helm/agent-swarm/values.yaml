@@ -45,6 +45,11 @@ secrets:
   agentApiKey:
     name: agent-swarm
     key: agent-api-key
+  # AGENT_DECISION_API_KEY (the workers only): the key of agent.decisionModel's provider when it
+  # is not the agent's own (then AGENT_API_KEY serves). Empty name: none.
+  decisionApiKey:
+    name: ''
+    key: decision-api-key
   # TEMPORAL_API_KEY (gateway, workers, KEDA): Temporal Cloud or an API-key frontend. Empty: none.
   temporalApiKey:
     name: ''
@@ -208,6 +213,15 @@ agent:
   # Pipelines: {"review": {"description": "...", "definition": <the core's PipelineDefinition>,
   # "readOnly"?}}. A node's tools and mcpServers must be the workers' own; no skills, no settings.
   pipelines: {}
+  # AGENT_DECISION_MODEL: a decision model for the agent's closed questions (direct or plan,
+  # continue or finish, a pipeline's route) - google:gemini-decision-1 | openai:gpt-6-luna |
+  # openai-compatible:<base URL>#<model> (your own server, read through token logprobs). Empty:
+  # off. Its key: secrets.decisionApiKey, else the agent's when on the same provider.
+  decisionModel: ''
+  # Below this confidence (0..1) the ordinary model call runs. Empty: 0.8.
+  decisionThreshold: ''
+  # Past this (ms) the ordinary model call runs. Empty: 5000.
+  decisionTimeoutMs: ''
   maxIterations: 10
   maxStepsPerTask: 8
   logLevel: warn

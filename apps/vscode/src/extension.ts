@@ -301,6 +301,10 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   const runner = createAgentRunner({
     loadMcpServers: () => mcp.servers(),
     webSearch: () => config().get<boolean>('webSearch.enabled') === true,
+    decision: () => ({
+      model: config().get<string>('decisionModel'),
+      threshold: config().get<number>('decisionThreshold'),
+    }),
     autoModel: (provider) => setup.autoModel(provider),
     onSetupNeeded: () => view?.refreshSetup(),
     settings: readSettings,

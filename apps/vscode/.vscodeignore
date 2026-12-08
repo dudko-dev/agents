@@ -9,4 +9,5 @@
 !media/walkthrough/*.md
 !package.json
 !README.md
+!CHANGELOG.md
 !LICENSE

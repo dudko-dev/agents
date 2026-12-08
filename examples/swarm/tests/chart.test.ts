@@ -148,7 +148,7 @@ test("every variable the chart's ConfigMaps set is one the app reads", async () 
   const src = new URL('../src/', import.meta.url)
   const code = (
     await Promise.all(
-      ['config.ts', 'agent-config.ts', 'env.ts', 'log.ts'].map((f) =>
+      ['config.ts', 'agent-config.ts', 'decision-config.ts', 'env.ts', 'log.ts'].map((f) =>
         readFile(new URL(f, src), 'utf8'),
       ),
     )
@@ -156,7 +156,13 @@ test("every variable the chart's ConfigMaps set is one the app reads", async () 
   const unread = names.filter((n) => !code.includes(`'${n}'`))
   assert.deepEqual(unread, [], 'set by the chart, read by nobody')
   // And the secrets go as files: the chart never puts a secret's value in a ConfigMap.
-  for (const secret of ['DATABASE_URL', 'GATEWAY_TOKENS', 'AGENT_API_KEY', 'TEMPORAL_API_KEY']) {
+  for (const secret of [
+    'DATABASE_URL',
+    'GATEWAY_TOKENS',
+    'AGENT_API_KEY',
+    'AGENT_DECISION_API_KEY',
+    'TEMPORAL_API_KEY',
+  ]) {
     assert.ok(!names.includes(secret), secret)
   }
   const helpers = await read('templates/_helpers.tpl')
@@ -165,6 +171,7 @@ test("every variable the chart's ConfigMaps set is one the app reads", async () 
     'MIGRATE_DATABASE_URL_FILE',
     'GATEWAY_TOKENS_FILE',
     'AGENT_API_KEY_FILE',
+    'AGENT_DECISION_API_KEY_FILE',
     'TEMPORAL_API_KEY_FILE',
   ]) {
     assert.match(helpers, new RegExp(`"env" "${file}"`))

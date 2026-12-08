@@ -77,13 +77,13 @@ variable "gateway_env" {
 }
 
 variable "worker_env" {
-  description = "More environment variables of the worker: AGENT_PROVIDER_TYPE, AGENT_MODEL, AGENT_TOOL_APPROVAL, SUBAGENTS, PIPELINES, LIMITER_*, ... Never a secret (MCP_SERVERS with a token in its headers is one: see worker_secret_env)."
+  description = "More environment variables of the worker: AGENT_PROVIDER_TYPE, AGENT_MODEL, AGENT_TOOL_APPROVAL, AGENT_DECISION_MODEL / _THRESHOLD / _TIMEOUT_MS, SUBAGENTS, PIPELINES, LIMITER_*, ... Never a secret (MCP_SERVERS with a token in its headers is one: see worker_secret_env)."
   type        = map(string)
   default     = {}
 }
 
 variable "worker_secret_env" {
-  description = "More secrets of the worker, as environment variable -> Secret Manager secret id (an existing secret; its latest version is read). E.g. { MCP_SERVERS = \"swarm-mcp-servers\" }."
+  description = "More secrets of the worker, as environment variable -> Secret Manager secret id (an existing secret; its latest version is read). E.g. { MCP_SERVERS = \"swarm-mcp-servers\", AGENT_DECISION_API_KEY = \"swarm-decision-key\" }."
   type        = map(string)
   default     = {}
 }
