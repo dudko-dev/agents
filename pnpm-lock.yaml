@@ -885,12 +885,18 @@ importers:
       '@ai-sdk/provider-utils':
         specifier: ^5.0.88
         version: 5.0.88(zod@4.6.7)
+      '@ai-sdk/typesafe-ai':
+        specifier: ^3.0.47
+        version: 3.0.47(zod@4.6.7)
       '@ai-sdk/xai':
         specifier: ^5.0.57
         version: 5.0.57(zod@4.6.7)
       '@dudko.dev/test-servers':
         specifier: workspace:*
         version: link:../test-servers
+      '@openrouter/ai-sdk-provider':
+        specifier: ^3.1.0
+        version: 3.1.0(ai@7.1.1(zod@4.6.7))(zod@4.6.7)
       '@types/node':
         specifier: ^22.9.0
         version: 22.20.7
@@ -958,6 +964,9 @@ importers:
       '@modelcontextprotocol/client':
         specifier: ^2.4.0
         version: 2.4.0
+      '@openrouter/ai-sdk-provider':
+        specifier: ^3.1.0
+        version: 3.1.0(ai@7.1.1(zod@4.6.7))(zod@4.6.7)
       '@types/node':
         specifier: ^22.9.0
         version: 22.20.7
@@ -1358,6 +1367,12 @@ packages:
   '@ai-sdk/provider@4.0.40':
     resolution: {integrity: sha512-NtOF+ZFG6L1LIADoPAWy3yKMJgUOMlnB26eF/Qo9G5rMT6QkorqjJ03jX+i0t0Qm8fpC6ZkL7cInn92r6cmngA==}
     engines: {node: '>=22'}
+
+  '@ai-sdk/typesafe-ai@3.0.47':
+    resolution: {integrity: sha512-AJP7swsNRlUPOEZwesfBS2f2Kaomi85jXaB91UbkNUWEO9kMW8apod9KELUcVxESoW3yUmWVyc0rF5SleEuDlQ==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      zod: ^3.25.76 || ^4.1.8
 
   '@ai-sdk/xai@5.0.57':
     resolution: {integrity: sha512-29uh+clwhezh1kwtGrXVsAMEp8e0S/j27NIbxH6q0435pOzKc4UXpkdVfS3QW9xpNgliYFhnx5UxxJiNuJObAA==}
@@ -7057,6 +7072,12 @@ snapshots:
   '@ai-sdk/provider@4.0.40':
     dependencies:
       json-schema: 0.4.0
+
+  '@ai-sdk/typesafe-ai@3.0.47(zod@4.6.7)':
+    dependencies:
+      '@ai-sdk/provider': 4.0.40
+      '@ai-sdk/provider-utils': 5.0.88(zod@4.6.7)
+      zod: 4.6.7
 
   '@ai-sdk/xai@5.0.57(zod@4.6.7)':
     dependencies:

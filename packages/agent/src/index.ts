@@ -187,6 +187,19 @@ export type {
   IDecisionOutcome,
   IDecisionQuestion,
 } from './decision.ts'
+export {
+  decisionEgressPolicy,
+  resolveDecisionModel,
+  parseDecisionModelSpec,
+  DECISION_PROVIDERS,
+} from './decision-provider.ts'
+export type { IDecisionModelSpec } from './decision-provider.ts'
+export {
+  logprobsDecisionModel,
+  logprobsDecisionPrompt,
+  LOGPROBS_DECISION_LETTERS,
+} from './decision-logprobs.ts'
+export type { ILogprobsDecisionOptions } from './decision-logprobs.ts'
 // Triage (`planning: 'auto'`): the question a decision model is asked, for a host that tunes one.
 export { TRIAGE_GRAPH_OPTIONS, TRIAGE_OPTIONS, triageQuestion } from './triage.ts'
 export {

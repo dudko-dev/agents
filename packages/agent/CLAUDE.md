@@ -562,6 +562,17 @@
     without `decisionModel`: the golden requests of `tests/model-tiers.test.ts` must pass
     untouched. Every guard has a test in `tests/decision.test.ts` and a mutation check; the vendor
     adapter is tested against a local imitation of the documented response, never a real API.
+    `decision-provider.ts` (`config.decisionModel` as a SPEC: `providerType` 'google' | 'openai' |
+    'openrouter' | 'typesafe' | 'openai-compatible' - the browser sibling's names, plus 'typesafe';
+    the key in the spec as in every stage block; `resolveDecisionModel` validates at `createAgent`
+    and builds on the first question, one model per spec object; the three use sites call it.
+    The request through `createSafeFetch` under `decisionEgressPolicy` - the API's host, scheme
+    and port, POST, `maxRedirects: 0`, 1 MB). `decision-logprobs.ts` (pure, no imports: the
+    'openai-compatible' adapter - a lettered question, `max_tokens: 1`, `top_logprobs`, the
+    letters renormalised over the options; no logprobs = refused once and never asked again) is a
+    COPY of the browser sibling's, byte for byte, and so is `tests/helpers/decision-servers.ts`
+    (local imitations of every vendor's documented answer): `tests/decision-provider.test.ts`
+    compares them and tests every guard; each has a mutation check.
   - `subagent-dynamic.ts` + `subagent-dynamic-shared.ts` (`config.subagents.dynamic`: the
     `spawn_subagent` tool, with which the MODEL starts a helper for a sub-task). A helper is a
     nested `runAgentLoop` over a context DERIVED from the calling run's (`ISpawnScope` in

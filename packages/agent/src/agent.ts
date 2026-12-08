@@ -1,4 +1,5 @@
 import type { LanguageModel, ToolSet } from 'ai'
+import { resolveDecisionModel } from './decision-provider.ts'
 import { createApprovalController, isReadOnlyTool } from './approval.ts'
 import { compactionMaxTokens, noteStageModels } from './call-options.ts'
 import { compactHistory, resolveCompaction } from './compaction.ts'
@@ -316,6 +317,8 @@ export const createAgent = async (
   const dynamicSubagents = resolveDynamicSubagents(config.subagents)
   // A bad mode or orchestrator setting is a configuration error, here and not mid-run.
   resolveAgentMode(config.mode)
+  // A decision-model spec that cannot work is a configuration error, here and not mid-run.
+  resolveDecisionModel(config.decisionModel)
   resolveOrchestrator(config.orchestrator)
   // The agent's context, for the helpers the model starts (ctx is assigned below).
   let ctxRef: (() => IAgentInternalContext) | undefined

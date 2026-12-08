@@ -114,7 +114,9 @@
     "@ai-sdk/google-vertex": "^5.0.0",
     "@ai-sdk/openai": "^4.0.0",
     "@ai-sdk/openai-compatible": "^3.0.0",
+    "@ai-sdk/typesafe-ai": "^3.0.0",
     "@ai-sdk/xai": "^4.0.0",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
     "quickjs-emscripten": "^0.32.0",
     "sharp": ">=0.33.0",
     "workers-ai-provider": "^4.0.0"
@@ -144,7 +146,13 @@
     "@ai-sdk/openai-compatible": {
       "optional": true
     },
+    "@ai-sdk/typesafe-ai": {
+      "optional": true
+    },
     "@ai-sdk/xai": {
+      "optional": true
+    },
+    "@openrouter/ai-sdk-provider": {
       "optional": true
     },
     "quickjs-emscripten": {
@@ -167,8 +175,10 @@
     "@ai-sdk/openai": "^4.0.130",
     "@ai-sdk/openai-compatible": "^3.0.100",
     "@ai-sdk/provider-utils": "^5.0.88",
+    "@ai-sdk/typesafe-ai": "^3.0.47",
     "@ai-sdk/xai": "^5.0.57",
     "@dudko.dev/test-servers": "workspace:*",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
     "@types/node": "^22.9.0",
     "prettier": "^3.10.2",
     "quickjs-emscripten": "^0.32.0",

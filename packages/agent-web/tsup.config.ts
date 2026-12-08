@@ -9,6 +9,7 @@ const OPTIONAL_PEERS = [
   '@ai-sdk/openai-compatible',
   '@ai-sdk/xai',
   '@ai-sdk/deepseek',
+  '@openrouter/ai-sdk-provider',
   '@browser-ai/web-llm',
   '@browser-ai/core',
   '@mlc-ai/web-llm',

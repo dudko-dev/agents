@@ -6,6 +6,7 @@ import {
   decisionUsageOf,
   replanDecisionQuestion,
 } from './decision.ts'
+import { resolveDecisionModel } from './decision-provider.ts'
 import type { IAgentInternalContext } from './internal.ts'
 import {
   PlanSchema,
@@ -139,7 +140,7 @@ export const decideWithDecisionModel = async (
   ctx: IAgentInternalContext,
   signal?: AbortSignal,
 ): Promise<{ decision: ReplanDecision; confidence: number } | undefined> => {
-  const model = ctx.config.decisionModel
+  const model = resolveDecisionModel(ctx.config.decisionModel)
   if (!model || ctx.config.decision?.replan === false) {
     return undefined
   }
