@@ -430,6 +430,13 @@ const nl: Catalog = {
     'Het model antwoordde niet met een transcriptie van wat er werd gezegd: kies een ander spraak-naar-tekstmodel bij Instellingen → Spraak.',
   'voice.unreadable': 'Deze browser kon de opname niet lezen.',
   'voice.tooLong': 'De opname duurt langer dan 5 minuten.',
+  'voice.pendingStt':
+    'Spraak naar tekst staat op {model}, dat nog niet op dit apparaat staat: dicteren en spraakberichten staan uit tot het is gedownload.',
+  'voice.pendingRead':
+    'Voorlezen staat op {model}, dat nog niet op dit apparaat staat: tot het is gedownload, lezen de stemmen van het apparaat voor.',
+  'voice.pendingSetup':
+    '{model}, gekozen bij Instellingen → Spraak, kan niet op dit apparaat draaien: kies daar een ander model.',
+  'voice.pendingAction': 'Spraakinstellingen',
   'set.title': 'Instellingen',
   'set.back': 'Terug naar de chat',
   'set.closeConfirm':

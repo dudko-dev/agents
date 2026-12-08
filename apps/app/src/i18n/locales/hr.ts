@@ -432,6 +432,13 @@ const hr: Catalog = {
     'Model nije odgovorio prijepisom onoga što je rečeno: odaberite drugi model govora u tekst u Postavke → Glas.',
   'voice.unreadable': 'Ovaj preglednik nije mogao pročitati snimku.',
   'voice.tooLong': 'Snimka je dulja od 5 minuta.',
+  'voice.pendingStt':
+    'Pretvaranje govora u tekst postavljeno je na {model}, kojeg još nema na ovom uređaju: diktiranje i glasovne poruke isključeni su dok se ne preuzme.',
+  'voice.pendingRead':
+    'Čitanje naglas postavljeno je na {model}, kojeg još nema na ovom uređaju: dok se ne preuzme, čitaju glasovi uređaja.',
+  'voice.pendingSetup':
+    '{model}, odabran u Postavke → Glas, ne može raditi na ovom uređaju: ondje odaberite drugi model.',
+  'voice.pendingAction': 'Postavke glasa',
   'set.title': 'Postavke',
   'set.back': 'Natrag na razgovor',
   'set.closeConfirm': 'Zatvoriti bez spremanja? Ono što ste upisali u obrazac bit će izgubljeno.',

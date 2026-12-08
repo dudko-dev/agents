@@ -431,6 +431,13 @@ const hu: Catalog = {
     'A modell nem az elhangzottak átiratával válaszolt: válasszon másik beszéd-szöveg modellt a Beállítások → Hang menüben.',
   'voice.unreadable': 'Ez a böngésző nem tudta beolvasni a felvételt.',
   'voice.tooLong': 'A felvétel hosszabb 5 percnél.',
+  'voice.pendingStt':
+    'A beszédfelismerés {model} modellre van állítva, amely még nincs ezen az eszközön: a diktálás és a hangüzenetek ki vannak kapcsolva, amíg le nem tölti.',
+  'voice.pendingRead':
+    'A felolvasás {model} modellre van állítva, amely még nincs ezen az eszközön: amíg le nem tölti, az eszköz hangjai olvasnak fel.',
+  'voice.pendingSetup':
+    'A Beállítások → Hang alatt választott {model} nem futhat ezen az eszközön: válasszon ott másik modellt.',
+  'voice.pendingAction': 'Hangbeállítások',
   'set.title': 'Beállítások',
   'set.back': 'Vissza a csevegéshez',
   'set.closeConfirm': 'Bezárja mentés nélkül? Az űrlapba beírt adatok elvesznek.',

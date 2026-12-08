@@ -189,8 +189,8 @@ its own.
   (`use-publish.ts`' `usePublishRegistry`); `store.ts` holds it (`useCapabilities`,
   `registrySnapshot`, `subscribeRegistry`). EVERY reader derives from it and builds no list of
   its own: Settings' pickers, the agent's per-run instruction (`describeState`, at every run - never
-  frozen when the agent was built), the tools (`generate_image`'s `model`, and later voice and
-  embeddings), the run's error messages.
+  frozen when the agent was built), the tools (`generate_image`'s and `transcribe_audio`'s
+  `model`), the voice and the embeddings plumbing (below), the run's error messages.
   The POLICY (`policy.ts`' `decideUse`) is enforced in the tool wrappers, not only said in a
   prompt, and holds NO word list (the app speaks 33 languages; the owner's call of 2026-12-08: no
   keyword matching): the chat model maps the person's words, in any language, to a registry id and
@@ -228,6 +228,45 @@ its own.
   downloaded: refused and asked; cannot run: asked, and only the click on Nano Banana spends - the
   picture shown; a quote the person never wrote: refused; a tiny Janus not chosen in Settings,
   asked for "on this device": made there with its progress line; `IMGC_RENDERS=<dir>`).
+  VOICE AND SEARCH BY MEANING ARE ROUTED BY IT TOO (`route.ts`, pure; the owner's rule of 2026-12-08:
+  no part of the app keeps its own list of models). Settings' choices go INTO the registry as
+  `selected`, ready or not (`useVoice`'s `selected`: the device model chosen, a provider's model,
+  `BROWSER_VOICES_ID`, a voice model, a clone model; the embeddings model saved); what RUNS is read
+  back OUT of it: `routeChatVoice` (`use-route.ts`' `useRoutedVoice`, in `App`) gives the chat its
+  dictation, voice messages and Listen from the registry's transcription and speech backends, each
+  only while READY - not ready: speech to text is off and Listen is the browser's voices (free, here,
+  never a provider), and the backend is `pending`: the chat says what is off and leads to Settings →
+  Voice (`ChatScreen`'s `VoicePendingLine`, `voice.pending*`), where the download stays the
+  person's click. The browser's own recognition is a backend of its own (`BROWSER_RECOGNITION_ID`,
+  dictation only, an explicit choice; never a file's transcriber). `semanticFromRegistry` gives the
+  index its embedder from the registry's embeddings backend - only while ready AND the one Settings
+  saved (a registry a render behind is `unknown`: nothing sent, nothing cleared - never a re-embed
+  with the old model); off / gone are off; the vectors' key is as before, so another backend clears
+  them and embeds again. `transcribe_audio` is the app's own tool of that name
+  (`agent/transcribe-tool.ts`' `createTranscribeRouter`), exactly as `generate_image`: `model` /
+  `choice` / `quote` decided by `decideUse` at each call, then the core's media tool for that
+  backend, `heardBy` in its result; mounted with a ready speech-to-text model of Settings (voice
+  messages on), still asked under "Ask before changes" (a write for consent, as the core's was).
+  There is no tool that makes or reads audio aloud (`generate_speech` is not mounted): read aloud
+  is the person's Listen button, by the registry's speech backend. `decideUse`'s download message
+  names each capability's place (`SETTINGS_PLACE`). "Chat on this device" is in the registry
+  BEFORE it is set up: the host's static short list (`device-chat/shortlist.ts`, `AppHost.
+  deviceChat.listed`: ids, names, sizes, windows, graphics memory - no WebLLM, no library address,
+  held equal to the catalogue by `tests/capability-routing.test.ts`) with a quick fit asked of
+  nobody (`quickUnfit`: no `navigator.gpu`, or more than half the memory the browser says -
+  `unavailable` with the reason; else `needs-download`); the real fit is Settings', with the adapter,
+  before a download; once set up, the lazy chunk's `registryEntries` with the downloads as before.
+  The STATE of every request (`now.ts`' `voiceAndSearchNow`, in `describeState` beside
+  `imageModelsNow`): speech to text, read aloud, search by meaning (each "switched off" when off)
+  and chat on this device - the one in use, a few others ready, a few to download - "the truth
+  NOW", so the assistant never says a capability is or is not there from memory. Guards:
+  `tests/capability-routing.test.ts` (every rule, mutation checks in the PR),
+  `e2e/registry-media.spec.ts` (Whisper chosen and not here: the offer, the state, no dictation -
+  then downloaded (a tiny Whisper, for real): dictation on the device, nothing to Google; and
+  `transcribe_audio` with a paid model in its place: refused, nothing sent; Listen by the browser's
+  voices, then by a voice model here (stand-in files and a stand-in worker answering `say`) - the
+  browser's voice silent; search by meaning embedding with the registry's model, the state naming
+  it; the device-chat short list in the state with no chunk or worker of it loaded).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
@@ -1278,7 +1317,8 @@ its own.
   when the app opens: `forgetRemovedProviders` in `state/vault.ts`, `migrateSettings`;
   `e2e/removed-provider.spec.ts`).
 - `src/device-chat/` — "Chat on this device" (see Principles): `catalogue` + `catalogue-data` and
-  `licence-data` (generated), `gpu`, `gate` (the worker's guards), `engine` (the worker's one engine), `cache` (the page's
+  `licence-data` (generated), `shortlist` (static: the registry's list before setup, through the
+  web host - the one module of it in the first script), `gpu`, `gate` (the worker's guards), `engine` (the worker's one engine), `cache` (the page's
   reading, recording and deleting of the models' caches), `protocol`, `client` (the page's one
   worker, `downloadModel`, `stopWorker`), `model` (the AI SDK proxy), `offline` (its worker kept by the service worker across updates), `device-chat.worker`. UI:
   `ui/OnDeviceSetup.tsx` (lazy; the connect screen of an `onDevice` provider in `App.tsx`, and
@@ -1329,7 +1369,9 @@ its own.
   (types, `computeRegistry`, `of` / `defaultOf` / `find`, `backendId` / `deviceBackendId`),
   `store.ts`, `use-publish.ts` (App's one publisher; `selectedOf`), `ledger.ts` (what the person
   wrote and really picked in a run), `policy.ts` (`decideUse`, `quoteIsTheirs`, `personPicked`,
-  `backendLine`).
+  `backendLine`, `SETTINGS_PLACE`), `route.ts` (`routeOf`, `routeChatVoice`, `sttRunOf`,
+  `speechRunOf`, `semanticFromRegistry`), `use-route.ts` (`useRoutedVoice`), `now.ts`
+  (`voiceAndSearchNow`).
 - `src/models/image.ts` — the image role: `pickImageModel` (pure, from the listing:
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:

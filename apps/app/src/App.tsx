@@ -15,6 +15,9 @@ import { imagesTakeReferences, resolveImageSource } from './models/image.ts'
 import { pickSearchModel, resolveSearchProvider } from './models/search.ts'
 import { useVoice } from './state/use-voice.ts'
 import { usePublishRegistry } from './capabilities/use-publish.ts'
+import { semanticFromRegistry } from './capabilities/route.ts'
+import { useCapabilities } from './capabilities/store.ts'
+import { useRoutedVoice } from './capabilities/use-route.ts'
 import { effectivePicks } from './models/quick.ts'
 import {
   acrossOn,
@@ -52,7 +55,6 @@ import { deleteEverything } from './state/wipe.ts'
 import { dropKnowledgeIndex, dropKnowledgeVectors } from './knowledge/drop.ts'
 import { setSemanticChoice } from './knowledge/progress.ts'
 import {
-  embeddingKey,
   resolveEmbeddingProvider,
   resolveDeviceSemantic,
   resolveSemantic,
@@ -66,7 +68,6 @@ import {
 } from './device-models/client.ts'
 import {
   DEVICE_MODELS,
-  deviceEmbeddingKey,
   deviceEmbeddingModelOf,
   deviceImageModelOf,
   type DeviceModelId,
@@ -516,31 +517,29 @@ export const App = ({
   const semantic = semanticDevice
     ? resolveDeviceSemantic({ on: semanticOn, state: deviceEmbed.state })
     : providerSemantic
-  const embedVersion = embedProvider ? (connections.versions[embedProvider] ?? 0) : 0
   const semanticOnProvider = semantic.kind === 'on' ? semantic.provider : undefined
   const semanticOnModel = semantic.kind === 'on' ? semantic.modelId : undefined
+  // The embedder is the REGISTRY's embeddings backend (`route.ts`' `semanticFromRegistry`): the
+  // one Settings saved, as the registry lists it now - only while it is ready; else nothing is
+  // sent and nothing cleared (unknown), as before. Another backend means other vectors: the
+  // index clears them and embeds again (its key), as before.
+  const registry = useCapabilities()
+  const savedEmbedder =
+    semantic.kind === 'device'
+      ? deviceBackendId(deviceEmbedModel)
+      : semanticOnProvider && semanticOnModel
+        ? backendId(semanticOnProvider, semanticOnModel)
+        : undefined
+  const embedChoice = semanticFromRegistry(
+    registry,
+    semantic.kind,
+    savedEmbedder,
+    connections.versions,
+  )
+  const embedChoiceKey = JSON.stringify(embedChoice)
   useEffect(
-    () =>
-      setSemanticChoice(
-        semantic.kind === 'device'
-          ? {
-              provider: 'device',
-              modelId: deviceEmbedModel,
-              key: deviceEmbeddingKey(DEVICE_MODELS[deviceEmbedModel]),
-              credentialVersion: 0,
-            }
-          : semanticOnProvider && semanticOnModel
-            ? {
-                provider: semanticOnProvider,
-                modelId: semanticOnModel,
-                key: embeddingKey(semanticOnProvider, semanticOnModel),
-                credentialVersion: embedVersion,
-              }
-            : semantic.kind === 'off' || semantic.kind === 'gone'
-              ? 'off'
-              : 'unknown',
-      ),
-    [semantic.kind, semanticOnProvider, semanticOnModel, embedVersion, deviceEmbedModel],
+    () => setSemanticChoice(JSON.parse(embedChoiceKey) as Parameters<typeof setSemanticChoice>[0]),
+    [embedChoiceKey],
   )
   // Why it turned itself off (`semanticOffOf`), as a string the effect can depend on - the
   // resolution is a new object at every render.
@@ -644,6 +643,9 @@ export const App = ({
     versions: connections.versions,
     update,
   })
+  // The chat's voice is the REGISTRY's (`route.ts`): its transcription and speech backends, each
+  // only while ready; a chosen one that is not ready is `pending` - the chat offers its download.
+  const routedVoice = useRoutedVoice(voice.switches)
   // THE capability registry (`capabilities/`): what can run now, for every capability - Settings,
   // the agent's per-run instruction and its tools read it from the store, never a list of their own.
   usePublishRegistry({
@@ -652,7 +654,7 @@ export const App = ({
     selections: {
       ...(settings.chatModel ? { chat: settings.chatModel } : {}),
       ...(image ? { image } : {}),
-      voice: voice.chat,
+      ...voice.selected,
       ...(semantic.kind === 'device'
         ? { embeddings: { provider: 'device' as const, modelId: deviceEmbedModel } }
         : semanticOnProvider && semanticOnModel
@@ -941,7 +943,16 @@ export const App = ({
           pictures={settings.pictures}
           search={search}
           decision={decision}
-          voice={voice.chat}
+          voice={routedVoice.voice}
+          voicePending={routedVoice.pending}
+          voiceOn={{
+            speechToText: voice.switches.dictation || voice.switches.voiceMessages,
+            readAloud: voice.switches.readAloud,
+          }}
+          onVoiceSettings={() => {
+            setSettingsTab('voice')
+            open({ name: 'settings' })
+          }}
           skillsOff={settings.skillsOff}
           memory={settings.memory}
           localSearch={settings.localSearch}

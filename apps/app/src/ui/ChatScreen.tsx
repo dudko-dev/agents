@@ -53,6 +53,7 @@ import type { LessonsSnapshot, LessonsStore } from '../memory/lesson-store.ts'
 import type { FactsStore } from '../memory/store.ts'
 import { getCredential } from '../state/vault.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
+import type { Pending } from '../capabilities/route.ts'
 import { memoryProblem } from './settings/memory-text.ts'
 import { HeldAttachments, createAttachConverter, keepSentAttachments } from '../files/attach.ts'
 import { fileProblemMessage } from '../files/errors.ts'
@@ -306,6 +307,58 @@ const SearchFailed = ({
       })}
       <button type="button" className="btn" onClick={onSettings}>
         {t('search.action')}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * A voice backend Settings chose that is not ready (the capability registry's state): it never
+ * runs - the chat says what is off until it is downloaded (or why it cannot run here), with the
+ * way to Settings → Voice, where the download is the person's click. Dismissed for this page.
+ */
+const VoicePendingLine = ({
+  pending,
+  onSettings,
+}: {
+  pending: readonly Pending[]
+  onSettings: () => void
+}) => {
+  const { t } = useI18n()
+  const [dismissed, setDismissed] = useState<readonly string[]>([])
+  const shown = pending.filter((p) => !dismissed.includes(`${p.capability}|${p.backend.id}`))
+  if (!shown.length) return null
+  return (
+    <div className="unavailable" role="status" data-testid="voice-pending">
+      {shown.map((p) => (
+        <p
+          key={`${p.capability}|${p.backend.id}`}
+          className="notice"
+          data-capability={p.capability}
+          data-backend={p.backend.id}
+          data-need={p.need}
+        >
+          <InfoIcon />
+          <span>
+            {p.need === 'setup'
+              ? t('voice.pendingSetup', { model: p.backend.label })
+              : t(p.capability === 'speech' ? 'voice.pendingRead' : 'voice.pendingStt', {
+                  model: p.backend.label,
+                })}
+          </span>
+        </p>
+      ))}
+      <button type="button" className="btn" onClick={onSettings}>
+        {t('voice.pendingAction')}
+      </button>
+      <button
+        type="button"
+        className="btn btn--small"
+        onClick={() =>
+          setDismissed((d) => [...d, ...shown.map((p) => `${p.capability}|${p.backend.id}`)])
+        }
+      >
+        {t('common.dismiss')}
       </button>
     </div>
   )
@@ -617,6 +670,8 @@ const modelOptions = (input: {
  */
 export const ChatScreen = ({
   voice,
+  voicePending,
+  onVoiceSettings,
   agent,
   files,
   chats,
@@ -651,6 +706,9 @@ export const ChatScreen = ({
 }: {
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
+  /** A chosen voice backend that cannot run yet (the registry): offered, never run. */
+  voicePending: readonly Pending[]
+  onVoiceSettings: () => void
   agent: UseAgentReturn
   /** The person's files: attachments are saved there, the assistant reads and writes it. */
   files: Workspace
@@ -1172,6 +1230,7 @@ export const ChatScreen = ({
               />
             )}
             <DeviceImageLine />
+            <VoicePendingLine pending={voicePending} onSettings={onVoiceSettings} />
             <WriteProblem files={files} />
             {readOther && (
               <p className="notice notice--bar" role="status" data-testid="read-other-language">

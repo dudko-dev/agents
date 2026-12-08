@@ -1,3 +1,4 @@
+import { quickAbility, shortlistEntries } from '../device-chat/shortlist.ts'
 import type { AppHost } from './types.ts'
 
 /**
@@ -41,6 +42,8 @@ export const host: AppHost = {
         type: 'module',
         name: 'on-device-model',
       }),
+    // Static (a few hundred bytes, no WebLLM): the registry lists the short list before setup.
+    listed: () => shortlistEntries(quickAbility()),
   },
   useRunTools: () => undefined,
   usePageContext: () => undefined,

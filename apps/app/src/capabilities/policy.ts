@@ -47,6 +47,16 @@ export interface UseContext {
   choices: readonly string[]
 }
 
+/** Where the person downloads or sets up a backend of a capability (the model's words). */
+export const SETTINGS_PLACE: Record<Capability, string> = {
+  chat: 'Settings → Providers → Chat on this device',
+  image: 'Settings → Images → On this device',
+  transcription: 'Settings → Voice → Speech to text',
+  speech: 'Settings → Voice → Read aloud',
+  embeddings: 'Settings → Memory → Search by meaning',
+  decisions: 'Settings → Models',
+}
+
 const kindWords: Record<Backend['kind'], string> = {
   cloud: 'cloud',
   server: "the person's own server",
@@ -128,8 +138,8 @@ export const decideUse = (
       need,
       message:
         need === 'download'
-          ? `${backend.label} is ${stateWords(backend)}. Nothing was made. Tell the person it is not on this device yet and that they can download it in Settings → Images → On this device (a card there names the size and the licence before anything is downloaded) - offer that; do not use another model in its place without asking them (ask_user). The models: ${listOf(reg, capability)}.`
-          : `${backend.label}: ${stateWords(backend)}. Nothing was made. Say so plainly; do not use another model in its place without asking them (ask_user). The models: ${listOf(reg, capability)}.`,
+          ? `${backend.label} is ${stateWords(backend)}. Nothing was done. Tell the person it is not on this device yet and that they can download it in ${SETTINGS_PLACE[capability]} (a card there names the size and the licence before anything is downloaded) - offer that; do not use another model in its place without asking them (ask_user). The models: ${listOf(reg, capability)}.`
+          : `${backend.label}: ${stateWords(backend)}. Nothing was done. Say so plainly; do not use another model in its place without asking them (ask_user). The models: ${listOf(reg, capability)}.`,
     }
   }
   switch (ctx.choice) {

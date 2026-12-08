@@ -74,7 +74,10 @@ a model of your own - and ask.
   or a provider's - or [a voice of your own](#a-voice-of-your-own-your-server-your-consent) on your
   own server). Speech to text through a provider you connected that has it (Google, OpenAI,
   OpenRouter), with its key, or [on this device](#models-on-this-device) - Whisper, up to large v3
-  turbo on the graphics chip (WebGPU); see "Voice".
+  turbo on the graphics chip (WebGPU); see "Voice". A model you chose that is not on this device
+  yet is never replaced by another: the chat says what is off until it is downloaded and leads to
+  Settings → Voice. When you ask the assistant to transcribe an audio file with a model other than
+  the one in Settings, it uses it only when you named it or picked it in its question.
 - **Remembers between chats** (Settings → Memory, on unless you turn it off): the assistant keeps
   its own memory on this device and writes it itself - short notes on what will help later (your
   projects, decisions taken, what you prefer, the context of your work), in every new chat, and

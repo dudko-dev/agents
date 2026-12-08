@@ -437,6 +437,13 @@ const ca: Catalog = {
     'El model no ha respost amb una transcripció del que s’ha dit: trieu un altre model de veu a text a Configuració → Veu.',
   'voice.unreadable': 'Aquest navegador no ha pogut llegir la gravació.',
   'voice.tooLong': 'La gravació dura més de 5 minuts.',
+  'voice.pendingStt':
+    'La conversió de veu a text és {model}, que encara no és en aquest dispositiu: el dictat i els missatges de veu estan desactivats fins que es baixi.',
+  'voice.pendingRead':
+    'La lectura en veu alta és {model}, que encara no és en aquest dispositiu: fins que es baixi, llegeixen les veus del dispositiu.',
+  'voice.pendingSetup':
+    '{model}, triat a Configuració → Veu, no pot funcionar en aquest dispositiu: trieu-hi un altre model.',
+  'voice.pendingAction': 'Configuració de veu',
   'set.title': 'Configuració',
   'set.back': 'Torna al xat',
   'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',

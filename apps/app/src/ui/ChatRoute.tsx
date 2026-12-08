@@ -7,6 +7,7 @@ import { useFitHistory } from '../agent/use-fit-history.ts'
 import type { SearchChoice } from '../agent/search.ts'
 import type { DecisionChoice } from '../agent/decision.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
+import type { Pending } from '../capabilities/route.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
 import { LOCALE_META } from '../i18n/meta.ts'
 import { useI18n } from '../i18n/react.tsx'
@@ -66,6 +67,12 @@ export default function ChatRoute(props: {
   decision?: DecisionChoice | undefined
   /** Dictation, voice messages and read aloud as Settings: Voice has them. */
   voice: ChatVoice
+  /** A voice backend Settings chose that cannot run yet (the registry's state): the chat offers it. */
+  voicePending: readonly Pending[]
+  /** What Settings → Voice switched on (whatever can run now: the registry says that). */
+  voiceOn: { speechToText: boolean; readAloud: boolean }
+  /** Settings, on Voice (where a model not downloaded yet is downloaded). */
+  onVoiceSettings: () => void
   /** The skills switched off in Settings, by name. */
   skillsOff: string[]
   /** Memory (Settings → Memory): the assistant keeps its notes and its lessons between chats. */
@@ -154,6 +161,7 @@ export default function ChatRoute(props: {
     facts,
     knowledge: { on: props.localSearch, index: knowledge, chats: CHATS },
     ownServer: props.voice.ownServer,
+    voiceOn: props.voiceOn,
     approvalMode: props.approvalMode,
     pictures: props.pictures,
     locale,
@@ -255,6 +263,8 @@ export default function ChatRoute(props: {
       {props.banner}
       <ChatScreen
         voice={props.voice}
+        voicePending={props.voicePending}
+        onVoiceSettings={props.onVoiceSettings}
         agent={agent}
         files={files}
         chats={chats}

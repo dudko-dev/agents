@@ -424,6 +424,13 @@ const gn: Catalog = {
     "Pe modelo ndombohováiri oje'éva jehaípe: eiporavo ambue modelo ñe'ẽ jehai Ñemboheko → Ñe'ẽ-pe.",
   'voice.unreadable': "Ko kundaharaha ndaikatúi omoñe'ẽ pe grabación.",
   'voice.tooLong': "Pe grabación ipukuve 5 aravo'ívagui.",
+  'voice.pendingStt':
+    "Ñe'ẽ jehai {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: dictado ha ñe'ẽ marandu oñemboguejy peve ndojapói.",
+  'voice.pendingRead':
+    "Moñe'ẽ hatã {model} rupi oñemboheko, ha ndaipóri gueteri ko mba'e'ápe: oñemboguejy peve, mba'e'apo ñe'ẽ omoñe'ẽ.",
+  'voice.pendingSetup':
+    "{model}, ojeiporavova Ñemboheko → Ñe'ẽme, ndaikatúi omba'apo ko mba'e'ápe: eiporavo ambue modelo upépe.",
+  'voice.pendingAction': "Ñe'ẽ ñemboheko",
   'set.title': 'Ñemboheko',
   'set.back': 'Eho jey chat-pe',
   'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',

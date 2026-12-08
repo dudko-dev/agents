@@ -428,6 +428,13 @@ const fi: Catalog = {
     'Malli ei vastannut litteroinnilla siitä, mitä sanottiin: valitse toinen puhe tekstiksi -malli kohdassa Asetukset → Ääni.',
   'voice.unreadable': 'Tämä selain ei pystynyt lukemaan tallennetta.',
   'voice.tooLong': 'Tallenne on yli 5 minuutin pituinen.',
+  'voice.pendingStt':
+    'Puheentunnistukseksi on valittu {model}, jota ei vielä ole tällä laitteella: sanelu ja ääniviestit ovat pois päältä, kunnes se on ladattu.',
+  'voice.pendingRead':
+    'Ääneen lukemiseksi on valittu {model}, jota ei vielä ole tällä laitteella: kunnes se on ladattu, laitteen äänet lukevat.',
+  'voice.pendingSetup':
+    '{model}, valittu kohdassa Asetukset → Ääni, ei voi toimia tällä laitteella: valitse siellä toinen malli.',
+  'voice.pendingAction': 'Ääniasetukset',
   'set.title': 'Asetukset',
   'set.back': 'Takaisin keskusteluun',
   'set.closeConfirm': 'Suljetaanko tallentamatta? Lomakkeeseen kirjoittamasi häviää.',

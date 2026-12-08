@@ -23,6 +23,8 @@ import {
   type ProviderId,
   type ServerProviderId,
 } from '../providers/types.ts'
+import { BROWSER_VOICES_ID, backendId, deviceBackendId } from '../capabilities/registry.ts'
+import type { VoiceSwitches } from '../capabilities/route.ts'
 import type {
   AppSettings,
   DeviceVoice,
@@ -163,7 +165,14 @@ export const useVoice = (input: {
   connected: readonly ProviderId[]
   versions: Partial<Record<ProviderId, number>>
   update: (patch: SettingsPatch) => void
-}): { chat: ChatVoice; settings: VoiceSettings } => {
+}): {
+  chat: ChatVoice
+  settings: VoiceSettings
+  /** The backends Settings chose, as registry ids - ready or not (the registry says which). */
+  selected: { transcription?: string; speech?: string }
+  /** What is switched on and the voices chosen: `route.ts`' `routeChatVoice` reads them. */
+  switches: VoiceSwitches
+} => {
   const { settings, operator, connected, versions, update } = input
   // The local server reads aloud only with a speech model in its listing (`onlyListed`).
   const { listings } = useListings(connected)
@@ -312,8 +321,63 @@ export const useVoice = (input: {
     [dictation, settings.voiceMessages, sttOf, readAloud, ownServer],
   )
 
+  // What Settings chose, ready or not: the registry's `selected`. Routing reads the registry.
+  const selectedStt = onDevice
+    ? deviceBackendId(deviceModel)
+    : sttChoice
+      ? backendId(sttChoice.provider, sttChoice.modelId)
+      : undefined
+  const selectedSpeech =
+    readEngine === 'provider' && ttsChoice
+      ? backendId(ttsChoice.provider, ttsChoice.modelId)
+      : readEngine === 'clone'
+        ? deviceBackendId(cloneModel)
+        : readEngine === 'model' && settings.readModel
+          ? deviceBackendId(settings.readModel)
+          : BROWSER_VOICES_ID
+  const selected = useMemo(
+    () => ({
+      ...(selectedStt ? { transcription: selectedStt } : {}),
+      speech: selectedSpeech,
+    }),
+    [selectedStt, selectedSpeech],
+  )
+  const chosenModelVoice = settings.readModelVoice
+  // The versions by content (a new object at a render is not a change).
+  const versionsKey = JSON.stringify(versions)
+  const switches = useMemo<VoiceSwitches>(
+    () => ({
+      dictation: dictationOn,
+      browserDictation: engine === 'browser',
+      voiceMessages: settings.voiceMessages,
+      readAloud: readOn,
+      ownServer,
+      versions,
+      deviceVoice,
+      providerVoice: ttsVoice,
+      cloneVoice,
+      modelVoice: (model) =>
+        DEVICE_MODELS[model].voices?.find((v) => v === chosenModelVoice) ??
+        DEVICE_MODELS[model].voices?.[0],
+    }),
+    [
+      dictationOn,
+      engine,
+      settings.voiceMessages,
+      readOn,
+      ownServer,
+      versionsKey,
+      deviceVoice,
+      ttsVoice,
+      cloneVoice,
+      chosenModelVoice,
+    ],
+  )
+
   const set = useCallback((patch: SettingsPatch) => update(patch), [update])
   return {
+    selected,
+    switches,
     chat,
     settings: {
       dictation: settings.dictation,

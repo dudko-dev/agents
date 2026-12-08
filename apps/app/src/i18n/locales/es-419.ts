@@ -74,6 +74,9 @@ const es419: Catalog = {
     'El navegador no lo guardó: su almacenamiento para este sitio está lleno o no está disponible. No se cambió nada.',
   'err.runCutAssumed': es['err.runCutAssumed'].replace('Ajustes', 'Configuración'),
   'err.toolsRefused': es['err.toolsRefused'].replace('Ajustes', 'Configuración'),
+  'voice.pendingSetup':
+    '{model}, elegido en Configuración → Voz, no puede funcionar en este dispositivo: elige otro modelo ahí.',
+  'voice.pendingAction': 'Configuración de voz',
 }
 
 export default es419
