@@ -172,7 +172,7 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 | `step.reasoning-delta` / `final.reasoning-delta` | The executor's / synthesizer's thoughts, when [thinking](docs/capabilities.md#thinking-reasoning) is on and the provider streams them. |
 | `step.tool-call` / `step.tool-result` | A tool was called (`name`, `input`) / returned (`output`, `ok`). |
 | `step.complete` | The step finished (`result`; with tiers it carries `tier`, `model` and `escalations`). |
-| `replan.decision` | The replanner's verdict: `mode: 'continue' \| 'revise' \| 'finish'`, `reason`, and `cause: 'last-step' \| 'clean-step' \| 'llm-decision' \| 'user-message' \| 'decision-model'` (the last with `confidence`: a [decision model](docs/capabilities.md#decision-models) decided and the replanner was not called). `failed: true` when the replanner call itself failed and `continue` is the fallback (see [When the replanner fails](docs/capabilities.md#when-the-replanner-fails)). |
+| `replan.decision` | The replanner's verdict: `mode: 'continue' \| 'revise' \| 'finish'`, `reason`, and `cause: 'last-step' \| 'clean-step' \| 'llm-decision' \| 'user-message' \| 'user-answer' \| 'decision-model'` (`user-answer`: the person answered a question in the step just done) (the last with `confidence`: a [decision model](docs/capabilities.md#decision-models) decided and the replanner was not called). `failed: true` when the replanner call itself failed and `continue` is the fallback (see [When the replanner fails](docs/capabilities.md#when-the-replanner-fails)). |
 | `revisions.exceeded` | The cap on plan revisions (`cap`) was reached; the run goes on to synthesize. |
 | `final.text-delta` | The final answer, streamed. |
 | `final` | The final answer, whole (`text`). |

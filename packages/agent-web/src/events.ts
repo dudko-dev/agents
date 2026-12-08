@@ -88,7 +88,8 @@ type AgentEventBody =
   | { type: 'step.complete'; step: IPlanStep; result: IStepResult }
   /**
    * `byUser`: the replanner ran because the user sent a message (`RunControl.send`), not because a
-   * step failed. `failed`: the replanner call itself failed (unparsable output, the provider
+   * step failed. `byAnswer`: it ran because the person answered a question (`ask_user`: a pick or
+   * their own words) in the step just done - their answer may select work the plan does not hold. `failed`: the replanner call itself failed (unparsable output, the provider
    * down) and `mode: 'continue'` is the fallback, not the model's decision — the failure is the
    * `error` event (phase 'replan') just before this one. `confidence`: `config.decisionModel`
    * made this decision (the replanner was not called) - the probability it gave its choice.
@@ -152,6 +153,7 @@ type AgentEventBody =
       mode: ReplanMode
       reason: string
       byUser?: boolean
+      byAnswer?: true
       failed?: true
       confidence?: number
     }

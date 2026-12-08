@@ -91,7 +91,11 @@ export type TierReason = 'planned' | 'default' | 'fallback'
 // text and no successful tool call; it kept calling a tool with arguments that did not parse;
 // its output was cut by the per-call cap; or its model call failed.
 export type EscalationReason =
-  'blocked' | 'empty-result' | 'tool-arguments' | 'output-cut' | 'error'
+  | 'blocked'
+  | 'empty-result'
+  | 'tool-arguments'
+  | 'output-cut'
+  | 'error'
 
 // One escalation of a step, kept on its result.
 export interface IStepEscalation {
@@ -111,7 +115,13 @@ export interface IEscalationConfig {
 // knob. 'none' explicitly disables thinking; 'provider-default' sends the
 // provider's default level.
 export type ThinkingLevel =
-  'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh'
+  | 'provider-default'
+  | 'none'
+  | 'minimal'
+  | 'low'
+  | 'medium'
+  | 'high'
+  | 'xhigh'
 
 export interface IThinkingConfig {
   // Default 'medium'.
@@ -312,7 +322,8 @@ export interface IToolApprovalContext {
 // `remember: true` on an approval allows the tool for the rest of this agent
 // instance's life without asking again.
 export type ToolApprovalAnswer =
-  boolean | { approved: boolean; reason?: string; remember?: boolean }
+  | boolean
+  | { approved: boolean; reason?: string; remember?: boolean }
 
 // What `onRequest` may answer: an answer, or `{ park: true }` - "the answer will come later, from
 // outside the run". The run then parks at the end of the tool round (needs
@@ -876,13 +887,22 @@ export interface IStepResult {
 
 // When the LLM replanner is consulted after a step; see IAgentConfig.replanAfter.
 export type ReplanTrigger =
-  'failure' | 'always' | ((result: IStepResult) => boolean | Promise<boolean>)
+  | 'failure'
+  | 'always'
+  | ((result: IStepResult) => boolean | Promise<boolean>)
 
 // 'user-message': the replanner ran because the user sent a message mid-run (RunControl.send),
 // not because a step failed or the replan trigger fired.
 // 'decision-model': `config.decisionModel` decided, and the replanner was not called.
+// 'user-answer': the person answered a question (ask_user: a pick or their own words) in the step
+// just done - their answer may select work the plan does not hold.
 export type ReplanCause =
-  'last-step' | 'clean-step' | 'llm-decision' | 'user-message' | 'decision-model'
+  | 'last-step'
+  | 'clean-step'
+  | 'llm-decision'
+  | 'user-message'
+  | 'user-answer'
+  | 'decision-model'
 
 // Phase of a `usage` event. 'compact' is a compaction summary call;
 // 'subagent' is usage a subagent tool spent (it counts against this run's
@@ -1530,7 +1550,10 @@ export interface IJournalAnswerEntry extends IJournalEntryBase {
 }
 
 export type IJournalEntry =
-  IJournalModelEntry | IJournalToolEntry | IJournalPendingEntry | IJournalAnswerEntry
+  | IJournalModelEntry
+  | IJournalToolEntry
+  | IJournalPendingEntry
+  | IJournalAnswerEntry
 
 // What a run in the Orchestrator mode keeps in its snapshot.
 export interface IOrchestratorSnapshot {

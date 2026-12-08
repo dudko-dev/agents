@@ -58,6 +58,8 @@ export const decideNextAction = async (
   // How many of the user's latest messages (ctx.run.userUpdates) the plan has not been
   // weighed against yet.
   newUpdates = 0,
+  // The person answered a question (ask_user) in the step just done.
+  answered = false,
 ): Promise<ReplanDecision> =>
   withSpan('agent.replan', { [ATTR.PHASE]: 'replan' }, async (span) => {
     const catalogMode = catalogModeFor(effectiveToolStrategy(ctx))
@@ -93,6 +95,7 @@ export const decideNextAction = async (
               ctx.run?.userUpdates.map((u) => u.text),
               newUpdates,
               ctx.run?.pageContext,
+              answered,
             ),
             abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
           }).catch((err) => {
