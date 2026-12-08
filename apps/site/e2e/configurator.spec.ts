@@ -792,6 +792,9 @@ test('the styling page opens the Design tab; each preset is a whole look, on the
   )
   const chips = page.locator('.ccfg__preset')
   expect(await chips.count()).toBeGreaterThanOrEqual(6)
+  await expect(page.locator('.ccfg__preset[aria-pressed="true"]')).toHaveCount(0)
+  // The support bubble stays out of the way of the controls as well as the chat.
+  await expect(page.locator('.support__fab')).toBeHidden()
   for (const id of await chips.evaluateAll((els) =>
     els.map((e) => e.getAttribute('data-preset')!),
   )) {

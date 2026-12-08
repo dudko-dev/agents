@@ -1081,13 +1081,14 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
   root.classList.add('is-open')
 
   // The docs' support bubble sits over the bottom right corner of the window - over this chat's
-  // send button while the chat is on screen. It steps aside meanwhile (configurator.css), and is
-  // back as soon as the chat scrolls away; an open support chat is never touched.
+  // send button, or a control, while the block is on screen. It steps aside meanwhile
+  // (configurator.css), and is back as soon as the block scrolls away; an open support chat is
+  // never touched.
   if ('IntersectionObserver' in window)
     new IntersectionObserver((entries) => {
       const on = entries.some((e) => e.isIntersecting)
       document.documentElement.classList.toggle('ccfg-chat-in-view', on)
-    }).observe(stage)
+    }).observe(root)
 
   drawPanel()
   drawCode()
