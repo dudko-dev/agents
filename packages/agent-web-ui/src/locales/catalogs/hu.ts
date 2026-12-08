@@ -427,4 +427,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Módosítások',
   graphVisitsUsed: 'Látogatások eddig',
   graphNote: 'Megjegyzés',
+  usageDecisions: 'Döntési hívások: {count}',
+  decisionAccepted: 'döntési modell: {choice} ({confidence})',
+  decisionFellBack: 'a döntési modell nem lett használva: {reason}',
+  'decision.lowConfidence': 'túl kicsi a bizonyosság',
+  'decision.invalidChoice': 'olyan válasz, amely nem a lehetőségek egyike',
+  'decision.invalidConfidence': 'olyan bizonyosság, amely nem valószínűség',
+  'decision.error': 'a hívás nem sikerült',
+  'decision.timeout': 'lejárt az idő',
+  'decision.needsModel': 'a választáshoz a modell kell',
 }

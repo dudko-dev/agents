@@ -176,6 +176,9 @@ const DEVICE_CAPABILITY: Record<DeviceModelKind, Capability> = {
   transcription: 'transcription',
   speech: 'speech',
   embeddings: 'embeddings',
+  // The Decisions role's classifier on this device (the role's provider models come as
+  // `decisionBackends`).
+  classifier: 'decisions',
 }
 
 const deviceNote = (id: DeviceModelId): string => {
@@ -188,7 +191,9 @@ const deviceNote = (id: DeviceModelId): string => {
         ? 'speech to text'
         : m.kind === 'speech'
           ? 'reads aloud'
-          : 'search by meaning'
+          : m.kind === 'classifier'
+            ? "answers the agent's closed questions"
+            : 'search by meaning'
   return `on this device (${where}), free, ${what}; ${gb(modelBytes(id))} download`
 }
 

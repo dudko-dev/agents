@@ -1102,6 +1102,20 @@ const ca: Catalog = {
   'app.resetChat': 'Restableix aquest xat',
   'pwa.offline':
     'No tens connexió. L’aplicació s’obre sense xarxa, però les respostes necessiten connexió amb el proveïdor.',
+  'dec.title': 'Decisions',
+  'dec.lead':
+    'Un model petit i ràpid respon les preguntes tancades de l’agent - si un missatge necessita un pla, si la feina està feta - i les deixa al model del xat quan no n’està segur.',
+  'dec.off': 'Desactivat',
+  'dec.sends':
+    'Cada pregunta - el teu missatge, el pla, els resultats fins ara - va a {provider} amb la teva clau.',
+  'dec.sendsServer':
+    'Cada pregunta va al teu servidor {provider}, que ha de retornar les probabilitats dels tokens (logprobs); un que no ho fa no s’utilitza.',
+  'dec.sendsDevice':
+    'Es respon en aquest dispositiu: no s’envia res. Un classificador petit - respon només quan n’està segur.',
+  'od.consentDecisions':
+    '{size} de Hugging Face (huggingface.co), desats en aquest navegador d’aquest dispositiu. Funciona aquí: el que llegeix no s’envia enlloc per a això. Respon les preguntes tancades de l’agent només quan n’està segur, i deixa la resta al model del xat. El seu entorn d’execució ({runtime}) ve d’aquest lloc.',
+  'od.deleteAskDecisions':
+    'Vols suprimir {model} ({size}) d’aquest dispositiu? Les decisions en aquest dispositiu s’aturen fins que el tornis a baixar.',
 }
 
 export default ca

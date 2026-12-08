@@ -1,4 +1,5 @@
 import type { DownloadConsent } from './download.ts'
+import { NLI_HYPOTHESIS_CHARS, NLI_MAX_OPTIONS, NLI_PREMISE_CHARS } from './nli.ts'
 import {
   CLIP_SECONDS,
   SPEAK_MAX_CHARS,
@@ -55,6 +56,15 @@ export type DeviceRequest =
     }
   | {
       rid: number
+      op: 'classify'
+      model: DeviceModelId
+      /** What the question is about (`nli.ts`' `nliPremise`). */
+      premise: string
+      /** One statement per option (`nliHypotheses`). */
+      hypotheses: string[]
+    }
+  | {
+      rid: number
       op: 'image'
       model: DeviceModelId
       /** The picture's description, as `generate_image` was given it. */
@@ -92,6 +102,8 @@ export type DeviceResponse =
       rid: number
       op: 'ok'
       vectors?: number[][]
+      /** A classifier's entailment logit for each hypothesis, in their order. */
+      scores?: number[]
       text?: string
       image?: Uint8Array
       /** A stage's result for the next stage (FLUX.2 klein), at most `MAX_TENSOR_BYTES`. */
@@ -135,6 +147,12 @@ export const readResponse = (data: unknown): DeviceResponse | undefined => {
     out.vectors = m.vectors.filter(
       (v): v is number[] => Array.isArray(v) && v.every((x) => typeof x === 'number'),
     )
+  if (
+    Array.isArray(m.scores) &&
+    m.scores.length <= NLI_MAX_OPTIONS &&
+    m.scores.every((x) => typeof x === 'number' && Number.isFinite(x))
+  )
+    out.scores = m.scores as number[]
   if (typeof m.text === 'string') out.text = m.text
   if (m.image instanceof Uint8Array && m.image.byteLength <= MAX_IMAGE_BYTES) out.image = m.image
   if (m.tensor instanceof Uint8Array && m.tensor.byteLength <= MAX_TENSOR_BYTES)
@@ -170,6 +188,21 @@ export const readRequest = (data: unknown): DeviceRequest | undefined => {
       m.texts.every((t) => typeof t === 'string') &&
       (m.purpose === 'document' || m.purpose === 'query')
       ? { rid: m.rid, op: 'embed', model, texts: m.texts as string[], purpose: m.purpose }
+      : undefined
+  if (m.op === 'classify')
+    return typeof m.premise === 'string' &&
+      m.premise.length <= NLI_PREMISE_CHARS &&
+      Array.isArray(m.hypotheses) &&
+      m.hypotheses.length >= 2 &&
+      m.hypotheses.length <= NLI_MAX_OPTIONS &&
+      m.hypotheses.every((h) => typeof h === 'string' && h.length <= NLI_HYPOTHESIS_CHARS)
+      ? {
+          rid: m.rid,
+          op: 'classify',
+          model,
+          premise: m.premise,
+          hypotheses: m.hypotheses as string[],
+        }
       : undefined
   if (m.op === 'speak')
     return typeof m.text === 'string' &&

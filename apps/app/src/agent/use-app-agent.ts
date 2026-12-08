@@ -21,7 +21,12 @@ import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { runFacts } from '../models/roles.ts'
 import { watchImageModel, watchModel, watchTranscriptionModel } from '../models/watch.ts'
 import { deviceImageModel, deviceTranscriptionModel } from '../device-models/adapters.ts'
-import { DEVICE_MODELS, IMAGE_BOUND_MS, type DeviceModelId } from '../device-models/models.ts'
+import {
+  DEVICE_DECISION_MODEL,
+  DEVICE_MODELS,
+  IMAGE_BOUND_MS,
+  type DeviceModelId,
+} from '../device-models/models.ts'
 import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import {
@@ -57,6 +62,8 @@ import {
   systemInstruction,
   withoutConverters,
 } from './instructions.ts'
+import { decisionConfig, type DecisionChoice } from './decision.ts'
+import { DEVICE_DECISION_THRESHOLD, deviceDecisionModel } from '../device-models/decision.ts'
 import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -71,7 +78,7 @@ import { createVoiceTools } from '../voice-clone/tool.ts'
 import { getPersonClips } from '../voice-clone/person-clips.ts'
 import { readSettings, updateSettings } from '../state/settings.ts'
 import { createRunLedger } from '../capabilities/ledger.ts'
-import type { Backend } from '../capabilities/registry.ts'
+import { defaultOf, deviceBackendId, type Backend } from '../capabilities/registry.ts'
 import { registrySnapshot } from '../capabilities/store.ts'
 import { createImageRouter, imageModelsNow } from './image-tool.ts'
 
@@ -176,6 +183,11 @@ export const useAppAgent = (options: {
   transcription: SttChoice | undefined
   /** Who searches the web, with which model (Settings: Web search); undefined: no `web_search`. */
   search: SearchChoice | undefined
+  /**
+   * The Decisions role (Settings → Models): who answers the agent's closed questions; undefined -
+   * off: no decision model, `planning` as before.
+   */
+  decision?: DecisionChoice | undefined
   /** The skills in use (built-in and the person's own, minus the ones off) and what changes with them. */
   skills: { list: Skill[]; key: string }
   /** The tools of the person's connected MCP servers, and what changes with them. */
@@ -251,6 +263,32 @@ export const useAppAgent = (options: {
     // `searchKey` stands for the choice; the key is read at each search.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [searchKey],
+  )
+
+  // The Decisions role: its model (a provider's, its key read from the vault at each question; or
+  // the classifier on this device), its threshold, and the triage it answers (`planning: 'auto'`).
+  const decisionKey = !options.decision
+    ? ''
+    : options.decision.kind === 'device'
+      ? 'device'
+      : `${options.decision.provider}|${options.decision.modelId}|${options.decision.credentialVersion}`
+  const deciding = useMemo(
+    () =>
+      decisionConfig(options.decision, {
+        credential: getCredential,
+        fetch: providerFetch as typeof fetch,
+        device: deviceDecisionModel(),
+        deviceThreshold: DEVICE_DECISION_THRESHOLD,
+        deviceBackend: deviceBackendId(DEVICE_DECISION_MODEL),
+        // The registry, read at each question: the backend in use, and ready.
+        inUse: (id) => {
+          const b = defaultOf(registrySnapshot(), 'decisions')
+          return b?.id === id && b.state.s === 'ready'
+        },
+      }),
+    // `decisionKey` stands for the choice; the key is read at each question.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [decisionKey],
   )
 
   useEffect(() => {
@@ -609,6 +647,10 @@ export const useAppAgent = (options: {
             ...(searching.credentials ? { credentials: searching.credentials } : {}),
           }
         : {}),
+      // The Decisions role: a decision model answers "does this need a plan?" first (the core's
+      // `planning: 'auto'`) and the replanner's continue / finish; unsure, slow or failing, the
+      // ordinary call runs. Never asked about consent. Helpers (`ask_model`) never get it.
+      ...(deciding ?? {}),
       // What the listing says of the three models (OpenRouter's does): a model known not to read
       // images refuses an attached one in words, before a token is spent.
       ...(vision !== undefined ? { inputs: { images: vision } } : {}),
@@ -660,6 +702,7 @@ export const useAppAgent = (options: {
       helperTool,
       imageRouter,
       searching,
+      deciding,
       memoryTools,
       learning,
       compact,
@@ -672,7 +715,14 @@ export const useAppAgent = (options: {
 
   const agent = useAgent(config, {
     onEvent: ledger.observe,
-    deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey, options.ownServer ?? ''],
+    deps: [
+      ready?.key ?? '',
+      extrasKey(extras),
+      instruction,
+      searchKey,
+      decisionKey,
+      options.ownServer ?? '',
+    ],
   })
   session.current = agent.sessionId
   modeRef.current = agent.approvalMode as ToolApprovalMode

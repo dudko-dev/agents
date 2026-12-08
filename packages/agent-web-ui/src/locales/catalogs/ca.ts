@@ -448,4 +448,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Canvis',
   graphVisitsUsed: 'Visites fins ara',
   graphNote: 'Nota',
+  usageDecisions: 'Crides de decisió: {count}',
+  decisionAccepted: 'model de decisió: {choice} ({confidence})',
+  decisionFellBack: 'model de decisió descartat: {reason}',
+  'decision.lowConfidence': 'confiança baixa',
+  'decision.invalidChoice': 'una resposta que no és cap opció',
+  'decision.invalidConfidence': 'una confiança que no és una probabilitat',
+  'decision.error': 'la crida ha fallat',
+  'decision.timeout': 's’ha esgotat el temps',
+  'decision.needsModel': 'l’elecció necessita el model',
 }

@@ -1076,6 +1076,20 @@ const gn: Catalog = {
   'app.resetChat': 'Emoñepyrũ jey ko ñe’ẽnguéra',
   'pwa.offline':
     'Ndereguerekói internet. Aplicación ojepe’a red’ỹre, ha katu mbohovái oikotevẽ joaju me’ẽhára ndive.',
+  'dec.title': 'Jeporavo',
+  'dec.lead':
+    'Peteĩ modelo michĩ ha pya’e ombohovái agente porandu mboty - peteĩ marandu oikotevẽpa plan, ojapopa tembiapo - ha ohejavaerã chat modelo-pe ndoikuaái porãvéramo.',
+  'dec.off': 'Mbogue',
+  'dec.sends':
+    'Opa porandu - nde marandu, plan, umi resultado ko’ãgã peve - oho {provider}-pe nde clave reheve.',
+  'dec.sendsServer':
+    'Opa porandu oho nde servidor {provider}-pe, ome’ẽvaerã token probabilidad (logprobs); ndome’ẽiva ndojepuruí.',
+  'dec.sendsDevice':
+    'Ombohovái ko mba’e’okápe: ndojeguerahaukái mba’eve. Peteĩ clasificador michĩ - ombohovái oikuaa porãrõ añoite.',
+  'od.consentDecisions':
+    '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe: ha’e omoñe’ẽva ndojeguerahaukái mamove upévare. Ombohovái agente porandu mboty oikuaa porãrõ añoite, ha ohejavaerã ambue chat modelo-pe. Itembiporu ({runtime}) ou ko sitio-gui.',
+  'od.deleteAskDecisions':
+    'Ñamboguépa {model} ({size}) ko mba’e’okágui? Jeporavo ko mba’e’okápe opa remboguejy jey peve.',
 }
 
 export default gn

@@ -1707,6 +1707,7 @@ const syncRunMessage = (state: AgentUiState): AgentUiState => {
     patch.writtenFiles = state.writtenFiles
   if (state.apps && m.apps !== state.apps) patch.apps = state.apps
   if (state.graph && m.graph !== state.graph) patch.graph = state.graph
+  if (state.decisions && m.decisions !== state.decisions) patch.decisions = state.decisions
   if (
     (m.approvals?.length ?? 0) !== decided.length ||
     decided.some((a, k) => m.approvals?.[k] !== a)

@@ -1073,6 +1073,20 @@ const da: Catalog = {
   'app.resetChat': 'Nulstil denne chat',
   'pwa.offline':
     'Du er offline. Appen åbner også uden net, men svar kræver forbindelse til udbyderen.',
+  'dec.title': 'Beslutninger',
+  'dec.lead':
+    'En lille, hurtig model besvarer agentens lukkede spørgsmål - skal en besked have en plan, er arbejdet færdigt - og overlader dem til chattens model, når den ikke er sikker.',
+  'dec.off': 'Fra',
+  'dec.sends':
+    'Hvert spørgsmål - din besked, planen, resultaterne indtil nu - sendes til {provider} med din nøgle.',
+  'dec.sendsServer':
+    'Hvert spørgsmål sendes til din server {provider}, som skal returnere token-sandsynligheder (logprobs); en server uden dem bruges ikke.',
+  'dec.sendsDevice':
+    'Besvares på denne enhed: intet sendes. En lille klassifikator - den svarer kun, når den er sikker.',
+  'od.consentDecisions':
+    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her: det, den læser, sendes ingen steder hen for den. Den besvarer agentens lukkede spørgsmål kun, når den er sikker, og overlader resten til chattens model. Dens køretidsmiljø ({runtime}) kommer fra dette websted.',
+  'od.deleteAskDecisions':
+    'Slet {model} ({size}) fra denne enhed? Beslutninger på denne enhed stopper, indtil du henter den igen.',
 }
 
 export default da

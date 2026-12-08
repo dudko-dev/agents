@@ -1085,6 +1085,20 @@ const fi: Catalog = {
   'app.resetChat': 'Nollaa tämä keskustelu',
   'pwa.offline':
     'Ei verkkoyhteyttä. Sovellus aukeaa ilman verkkoakin, mutta vastaukset tarvitsevat yhteyden tarjoajaan.',
+  'dec.title': 'Päätökset',
+  'dec.lead':
+    'Pieni, nopea malli vastaa agentin suljettuihin kysymyksiin - tarvitseeko viesti suunnitelman, onko työ valmis - ja jättää ne keskustelun mallille, kun se ei ole varma.',
+  'dec.off': 'Pois',
+  'dec.sends':
+    'Jokainen kysymys - viestisi, suunnitelma, tähänastiset tulokset - lähtee avaimellasi palveluun {provider}.',
+  'dec.sendsServer':
+    'Jokainen kysymys lähtee palvelimellesi {provider}, jonka on palautettava tokenien todennäköisyydet (logprobs); palvelinta, joka ei niitä palauta, ei käytetä.',
+  'dec.sendsDevice':
+    'Vastataan tällä laitteella: mitään ei lähetetä. Pieni luokittelija - vastaa vain, kun se on varma.',
+  'od.consentDecisions':
+    '{size} Hugging Facesta (huggingface.co), tallennettuna tähän selaimeen tällä laitteella. Se toimii täällä: mitä se lukee, ei lähetetä sen vuoksi minnekään. Se vastaa agentin suljettuihin kysymyksiin vain, kun se on varma, ja jättää loput keskustelun mallille. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
+  'od.deleteAskDecisions':
+    'Poistetaanko {model} ({size}) tältä laitteelta? Päätökset tällä laitteella loppuvat, kunnes lataat sen uudelleen.',
 }
 
 export default fi

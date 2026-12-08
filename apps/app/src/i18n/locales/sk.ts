@@ -1086,6 +1086,20 @@ const sk: Catalog = {
   'app.resetChat': 'Obnoviť túto konverzáciu',
   'pwa.offline':
     'Ste offline. Aplikácia sa otvorí aj bez siete, ale odpovede potrebujú spojenie s poskytovateľom.',
+  'dec.title': 'Rozhodnutia',
+  'dec.lead':
+    'Malý rýchly model odpovedá na uzavreté otázky agenta - potrebuje správa plán, je práca hotová - a keď si nie je istý, nechá ich modelu chatu.',
+  'dec.off': 'Vypnuté',
+  'dec.sends':
+    'Každá otázka - vaša správa, plán, doterajšie výsledky - ide s vaším kľúčom do {provider}.',
+  'dec.sendsServer':
+    'Každá otázka ide na váš server {provider}, ktorý musí vracať pravdepodobnosti tokenov (logprobs); server, ktorý ich nevracia, sa nepoužije.',
+  'dec.sendsDevice':
+    'Zodpovedané na tomto zariadení: nič sa neodosiela. Malý klasifikátor - odpovedá, len keď si je istý.',
+  'od.consentDecisions':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači na tomto zariadení. Beží tu: čo číta, sa kvôli tomu nikam neodosiela. Na uzavreté otázky agenta odpovedá, len keď si je istý, a zvyšok nechá modelu chatu. Jeho prostredie na spustenie ({runtime}) pochádza z tejto stránky.',
+  'od.deleteAskDecisions':
+    'Odstrániť {model} ({size}) z tohto zariadenia? Rozhodovanie na tomto zariadení sa zastaví, kým ho znova nestiahnete.',
 }
 
 export default sk

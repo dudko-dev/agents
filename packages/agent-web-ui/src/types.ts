@@ -112,6 +112,11 @@ export interface ChatMessage {
   apps?: AppView[]
   /** Assistant turn: the graph of agents of a run in the Orchestrator mode. */
   graph?: GraphView
+  /**
+   * Assistant turn: what `config.decisionModel` was asked before any step existed (the triage of
+   * `planning: 'auto'`); a decision after a step is on that step. Absent when none.
+   */
+  decisions?: DecisionView[]
   /** Assistant turn ended with an error. */
   error?: boolean
   /**

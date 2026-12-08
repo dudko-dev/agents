@@ -583,6 +583,26 @@ its own.
   concepts, at the size the request asks for -; the chat moved to another provider sends nothing to it, the key removed turns it
   off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
   `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
+- **Decisions** (`agent/decision.ts`, `ui/DecisionRole.tsx`, `settings.decisionRole`; the owner's
+  decision 2026-12-08): a role in Settings → Models, OFF by default (absent = off). One picker: a
+  connected provider's Decisions API (`DECISION_MODELS`: Google, OpenAI, OpenRouter - never
+  Anthropic, whose decision model gives no probabilities), a model of a server card (the core's
+  `openai-compatible` logprobs spec, `allowPrivateNetwork` as its chat calls), or "On this device"
+  as a provider of its own (`device-models/decision.ts`: mDeBERTa-v3 XNLI through the worker's
+  `classify`, the hypotheses and the premise in `device-models/nli.ts`). The key is read from the
+  vault AT EACH QUESTION (`providerDecisionModel`, a one-key store) and never kept; the agent is
+  keyed on the credential's version. With a role the config adds `planning: 'auto'`. The device's
+  threshold `DEVICE_DECISION_THRESHOLD` (0.7) is MEASURED (`tests/decision-device.test.ts`, the
+  live part under `DEVICE_DECISION_LIVE=1` with the real weights; the numbers in
+  `decision-threshold.ts`): change the hypotheses or the threshold only with a new measurement.
+  Picking the device before it is downloaded shows its `<DeviceModel>` card (its consent is the
+  one caller of the download) and selects it only when ready; Cancel keeps the previous choice.
+  In the capability registry: the providers' decision models are `decisionBackends(...)`
+  (`usePublishRegistry`'s `decisionBackends`), the classifier is the registry's own device backend
+  (`classifier` → `decisions`), the role's choice is `selections.decisions`; the picker lists
+  `of(useCapabilities(), 'decisions')`, and the agent asks the model only while
+  `defaultOf(registrySnapshot(), 'decisions')` is that backend and ready (`inUse`, read at each
+  question). `e2e/decisions.spec.ts`: each kind with a scripted endpoint, the fallback, the usage.
 - **Models on this device** (`src/device-models/`, the owner's phase B of local models; checked
   2026-11-30). Search by meaning and speech to text can run on the device: "On this device" in
   Settings → Memory's provider select and Settings → Voice's "Recognised by". transformers.js

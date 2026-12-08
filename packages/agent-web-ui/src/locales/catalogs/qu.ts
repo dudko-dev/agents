@@ -441,4 +441,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Tikraykuna',
   graphVisitsUsed: 'Kunankama watukuykuna',
   graphNote: 'Willakuy',
+  usageDecisions: 'Akllay waqyakuna: {count}',
+  decisionAccepted: 'akllay modelo: {choice} ({confidence})',
+  decisionFellBack: 'akllay modelo mana llamk’achisqa: {reason}',
+  'decision.lowConfidence': 'pisi atiy',
+  'decision.invalidChoice': 'mana akllanakunamanta kutichiy',
+  'decision.invalidConfidence': 'mana yaqa-kayniyuq atiy',
+  'decision.error': 'waqyay mana atikurqanchu',
+  'decision.timeout': 'pacha tukukurqan',
+  'decision.needsModel': 'akllayqa modelota munan',
 }

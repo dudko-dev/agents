@@ -136,9 +136,10 @@ describe('the registry', () => {
     assert.equal(qwen4.chat?.windowSource, 'device')
     assert.equal(find(reg, 'chat', 'webllm/Qwen3-8B-q4f16_1-MLC')!.state.s, 'ready')
     assert.equal(defaultOf(reg, 'speech')?.id, BROWSER_VOICES_ID)
+    // The role's decision models, then the classifier on this device (the registry's own).
     assert.deepEqual(
       of(reg, 'decisions').map((b) => b.id),
-      ['google/gemini-decision'],
+      ['google/gemini-decision', deviceBackendId('mdeberta-v3-xnli')],
     )
     assert.equal(defaultOf(reg, 'decisions')?.capability, 'decisions')
     // No voices: no such backend.

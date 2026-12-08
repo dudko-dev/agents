@@ -77,7 +77,7 @@ export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number => {
   )
 }
 
-export type DeviceModelKind = 'embeddings' | 'transcription' | 'image' | 'speech'
+export type DeviceModelKind = 'embeddings' | 'transcription' | 'image' | 'speech' | 'classifier'
 
 export type ModelDtype = 'q8' | 'q4' | 'q4f16' | 'fp32'
 
@@ -242,6 +242,7 @@ export const DEVICE_MODEL_IDS = [
   'kitten-tts-2-mini-en',
   'qwen3-asr-0.6b',
   'phonon-31m-en',
+  'mdeberta-v3-xnli',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -269,6 +270,57 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
    * paraphrase-multilingual-MiniLM-L12-v2 is the same size and is a paraphrase model, not one
    * trained for retrieval; bge-m3 is about 540 MB at 8 bits - too much for a phone.
    */
+  /**
+   * The Decisions role on this device (checked 2026-12-08): a zero-shot NLI classifier answers the
+   * agent's closed questions (`nli.ts`, `decision.ts`). MoritzLaurer's mDeBERTa-v3-base XNLI
+   * (multilingual: about 100 languages, trained on XNLI and 2.7 million multilingual NLI pairs),
+   * Xenova's ONNX at a pinned commit, its 8-bit weights on WebAssembly - 338.9 MB; MIT (the base
+   * model's card; Xenova's conversion carries it). A WEAK judge next to a decision model: its
+   * threshold is the one measured on the agent's own questions (`decision-threshold.ts`).
+   */
+  'mdeberta-v3-xnli': {
+    id: 'mdeberta-v3-xnli',
+    kind: 'classifier',
+    label: 'mDeBERTa-v3 XNLI',
+    repo: 'Xenova/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7',
+    revision: '0864ced79bf1ef851bfaf9dd9de0aa54d735d9d0',
+    license: 'MIT',
+    licenseUrl: 'https://huggingface.co/MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 1_061,
+        sha256: '6fa26b4513097fd276f824ee3eedb695eff1f96b992d2df5fcff85b6a33990a0',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 492,
+        sha256: '64c74bfe22b045501100885982d45e3280d33fd17e8ea576cdca4988e10a6ad9',
+      },
+      {
+        path: 'special_tokens_map.json',
+        bytes: 173,
+        sha256: '311de3f4eed9d76a43bf0d71f10e62e086ca65ccce9f15d5da0d2098bf519ecc',
+      },
+      {
+        path: 'added_tokens.json',
+        bytes: 23,
+        sha256: 'fb697283833d25e2c711f1bc37730ecd8b20f4bd5f015db1d84aefe0adc9155a',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 16_316_151,
+        sha256: 'e23095eb61ba944c7be3a5d3e8ec19e37ce7ced0daa03550bde03e83c21b3f8a',
+      },
+      {
+        path: 'onnx/model_quantized.onnx',
+        bytes: 338_679_132,
+        sha256: 'ccb655bf617edf1d3b0ccdc5b4576a4322e28cee5ce9ab8cd21af4b1f13e6836',
+      },
+    ],
+    dtype: 'q8',
+    device: 'wasm',
+  },
   'multilingual-e5-small': {
     id: 'multilingual-e5-small',
     kind: 'embeddings',
@@ -2741,6 +2793,9 @@ export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
   'voxtral-mini-realtime',
   'qwen3-asr-0.6b',
 ]
+
+/** The model of the Decisions role on this device. */
+export const DEVICE_DECISION_MODEL: DeviceModelId = 'mdeberta-v3-xnli'
 
 /** The models of Search by meaning on this device, each a separate choice; e5 the default. */
 export const DEVICE_EMBEDDING_MODELS: readonly DeviceModelId[] = [

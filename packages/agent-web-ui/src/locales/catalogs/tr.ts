@@ -418,4 +418,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Değişiklikler',
   graphVisitsUsed: 'Şimdiye kadarki ziyaretler',
   graphNote: 'Not',
+  usageDecisions: 'Karar çağrıları: {count}',
+  decisionAccepted: 'karar modeli: {choice} ({confidence})',
+  decisionFellBack: 'karar modeli kullanılmadı: {reason}',
+  'decision.lowConfidence': 'düşük güven',
+  'decision.invalidChoice': 'seçeneklerden biri olmayan bir yanıt',
+  'decision.invalidConfidence': 'olasılık olmayan bir güven değeri',
+  'decision.error': 'çağrı başarısız oldu',
+  'decision.timeout': 'süre doldu',
+  'decision.needsModel': 'seçim modele ihtiyaç duyuyor',
 }

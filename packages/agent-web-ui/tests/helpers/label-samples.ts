@@ -134,6 +134,12 @@ export const SAMPLES: Record<string, Args[]> = {
   sessionBusy: [['this-tab'], ['another-tab']],
   escalated: [['light', 'strong', S]],
   usageMedia: [...COUNTS.map((n) => [n, made(n)]), [3, made(0)], [1, made(2)]],
+  usageDecisions: counts,
+  decisionAccepted: [['direct', '0.96']],
+  decisionFellBack: [
+    [S, ''],
+    [S, '0.41 < 0.8'],
+  ],
   'notices.compacted': [
     ['run', 12345, 1234],
     ['session', 1500000, 0],

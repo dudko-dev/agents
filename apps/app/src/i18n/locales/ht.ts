@@ -1057,6 +1057,20 @@ const ht: Catalog = {
   'app.resetChat': 'Reyinisyalize konvèsasyon sa a',
   'pwa.offline':
     'Ou pa sou entènèt. Aplikasyon an louvri san rezo, men repons yo bezwen koneksyon ak founisè a.',
+  'dec.title': 'Desizyon',
+  'dec.lead':
+    'Yon ti modèl rapid reponn kesyon fèmen ajan an - èske yon mesaj bezwen yon plan, èske travay la fini - epi li kite yo pou modèl chat la lè li pa sèten.',
+  'dec.off': 'Etenn',
+  'dec.sends':
+    'Chak kesyon - mesaj ou, plan an, rezilta yo jiska kounye a - ale bay {provider} ak kle ou.',
+  'dec.sendsServer':
+    'Chak kesyon ale sou sèvè ou {provider}, ki dwe voye pwobabilite token yo (logprobs); yon sèvè ki pa fè sa pa sèvi.',
+  'dec.sendsDevice':
+    'Repons sou aparèy sa a: anyen pa voye. Yon ti klasifikatè - li reponn sèlman lè li sèten.',
+  'od.consentDecisions':
+    '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la: sa li li pa voye okenn kote pou sa. Li reponn kesyon fèmen ajan an sèlman lè li sèten, epi li kite rès la pou modèl chat la. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a.',
+  'od.deleteAskDecisions':
+    'Efase {model} ({size}) sou aparèy sa a? Desizyon sou aparèy sa a ap kanpe jiskaske ou telechaje l ankò.',
 }
 
 export default ht

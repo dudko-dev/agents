@@ -1083,6 +1083,20 @@ const sq: Catalog = {
   'app.resetChat': 'Rivendosni këtë bisedë',
   'pwa.offline':
     'Jeni jashtë linje. Aplikacioni hapet edhe pa rrjet, por përgjigjet kërkojnë lidhje me ofruesin.',
+  'dec.title': 'Vendime',
+  'dec.lead':
+    'Një model i vogël e i shpejtë u përgjigjet pyetjeve të mbyllura të agjentit - a i duhet një mesazhi një plan, a ka mbaruar puna - dhe ia lë ato modelit të bisedës kur nuk është i sigurt.',
+  'dec.off': 'Joaktiv',
+  'dec.sends':
+    'Çdo pyetje - mesazhi juaj, plani, rezultatet deri tani - shkon te {provider} me çelësin tuaj.',
+  'dec.sendsServer':
+    'Çdo pyetje shkon te serveri juaj {provider}, i cili duhet të kthejë probabilitetet e token-ave (logprobs); një që nuk e bën nuk përdoret.',
+  'dec.sendsDevice':
+    'Përgjigjet në këtë pajisje: nuk dërgohet asgjë. Një klasifikues i vogël - përgjigjet vetëm kur është i sigurt.',
+  'od.consentDecisions':
+    '{size} nga Hugging Face (huggingface.co), të ruajtura në këtë shfletues në këtë pajisje. Punon këtu: ajo që lexon nuk dërgohet askund për këtë. U përgjigjet pyetjeve të mbyllura të agjentit vetëm kur është i sigurt dhe pjesën tjetër ia lë modelit të bisedës. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
+  'od.deleteAskDecisions':
+    'Të fshihet {model} ({size}) nga kjo pajisje? Vendimet në këtë pajisje ndalen derisa ta shkarkoni përsëri.',
 }
 
 export default sq

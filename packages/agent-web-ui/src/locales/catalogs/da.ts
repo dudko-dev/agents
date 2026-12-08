@@ -413,4 +413,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Ændringer',
   graphVisitsUsed: 'Besøg indtil nu',
   graphNote: 'Note',
+  usageDecisions: 'Beslutningskald: {count}',
+  decisionAccepted: 'beslutningsmodel: {choice} ({confidence})',
+  decisionFellBack: 'beslutningsmodel ikke brugt: {reason}',
+  'decision.lowConfidence': 'for lav sikkerhed',
+  'decision.invalidChoice': 'et svar, der ikke er en mulighed',
+  'decision.invalidConfidence': 'en sikkerhed, der ikke er en sandsynlighed',
+  'decision.error': 'kaldet mislykkedes',
+  'decision.timeout': 'tiden løb ud',
+  'decision.needsModel': 'valget kræver modellen',
 }

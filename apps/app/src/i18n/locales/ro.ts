@@ -1090,6 +1090,20 @@ const ro: Catalog = {
   'app.resetChat': 'Resetați această conversație',
   'pwa.offline':
     'Sunteți offline. Aplicația se deschide și fără rețea, dar răspunsurile au nevoie de o conexiune cu furnizorul.',
+  'dec.title': 'Decizii',
+  'dec.lead':
+    'Un model mic și rapid răspunde la întrebările închise ale agentului - are nevoie un mesaj de un plan, este gata lucrul - și le lasă modelului din chat când nu este sigur.',
+  'dec.off': 'Oprit',
+  'dec.sends':
+    'Fiecare întrebare - mesajul tău, planul, rezultatele de până acum - merge la {provider} cu cheia ta.',
+  'dec.sendsServer':
+    'Fiecare întrebare merge la serverul tău {provider}, care trebuie să returneze probabilitățile tokenurilor (logprobs); unul care nu o face nu este folosit.',
+  'dec.sendsDevice':
+    'Se răspunde pe acest dispozitiv: nu se trimite nimic. Un clasificator mic - răspunde doar când este sigur.',
+  'od.consentDecisions':
+    '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: ce citește nu este trimis nicăieri pentru asta. Răspunde la întrebările închise ale agentului doar când este sigur și lasă restul modelului din chat. Mediul său de execuție ({runtime}) vine de pe acest site.',
+  'od.deleteAskDecisions':
+    'Ștergi {model} ({size}) de pe acest dispozitiv? Deciziile pe acest dispozitiv se opresc până îl descarci din nou.',
 }
 
 export default ro

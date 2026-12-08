@@ -435,4 +435,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Αλλαγές',
   graphVisitsUsed: 'Επισκέψεις ως τώρα',
   graphNote: 'Σημείωση',
+  usageDecisions: 'Κλήσεις απόφασης: {count}',
+  decisionAccepted: 'μοντέλο αποφάσεων: {choice} ({confidence})',
+  decisionFellBack: 'το μοντέλο αποφάσεων δεν χρησιμοποιήθηκε: {reason}',
+  'decision.lowConfidence': 'χαμηλή βεβαιότητα',
+  'decision.invalidChoice': 'μια απάντηση που δεν είναι επιλογή',
+  'decision.invalidConfidence': 'μια βεβαιότητα που δεν είναι πιθανότητα',
+  'decision.error': 'η κλήση απέτυχε',
+  'decision.timeout': 'έληξε ο χρόνος',
+  'decision.needsModel': 'η επιλογή χρειάζεται το μοντέλο',
 }

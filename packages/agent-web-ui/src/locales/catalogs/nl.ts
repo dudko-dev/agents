@@ -432,4 +432,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Wijzigingen',
   graphVisitsUsed: 'Bezoeken tot nu toe',
   graphNote: 'Opmerking',
+  usageDecisions: 'Beslissingsaanroepen: {count}',
+  decisionAccepted: 'beslissingsmodel: {choice} ({confidence})',
+  decisionFellBack: 'beslissingsmodel niet gebruikt: {reason}',
+  'decision.lowConfidence': 'te weinig zekerheid',
+  'decision.invalidChoice': 'een antwoord dat geen optie is',
+  'decision.invalidConfidence': 'een zekerheid die geen kans is',
+  'decision.error': 'de aanroep is mislukt',
+  'decision.timeout': 'de tijd is verstreken',
+  'decision.needsModel': 'de keuze heeft het model nodig',
 }

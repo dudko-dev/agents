@@ -426,4 +426,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Ndryshime',
   graphVisitsUsed: 'Vizita deri tani',
   graphNote: 'Shënim',
+  usageDecisions: 'Thirrje vendimi: {count}',
+  decisionAccepted: 'modeli i vendimeve: {choice} ({confidence})',
+  decisionFellBack: 'modeli i vendimeve nuk u përdor: {reason}',
+  'decision.lowConfidence': 'besueshmëri e ulët',
+  'decision.invalidChoice': 'një përgjigje që nuk është mundësi',
+  'decision.invalidConfidence': 'një besueshmëri që nuk është probabilitet',
+  'decision.error': 'thirrja dështoi',
+  'decision.timeout': 'skadoi koha',
+  'decision.needsModel': 'zgjedhja ka nevojë për modelin',
 }

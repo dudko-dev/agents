@@ -421,4 +421,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Промени',
   graphVisitsUsed: 'Посещения досега',
   graphNote: 'Бележка',
+  usageDecisions: 'Извиквания за решение: {count}',
+  decisionAccepted: 'модел за решения: {choice} ({confidence})',
+  decisionFellBack: 'моделът за решения не е използван: {reason}',
+  'decision.lowConfidence': 'твърде ниска увереност',
+  'decision.invalidChoice': 'отговор, който не е от опциите',
+  'decision.invalidConfidence': 'увереност, която не е вероятност',
+  'decision.error': 'извикването не успя',
+  'decision.timeout': 'времето изтече',
+  'decision.needsModel': 'изборът изисква модела',
 }

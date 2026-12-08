@@ -1076,6 +1076,20 @@ const tr: Catalog = {
   'app.resetChat': 'Bu sohbeti sıfırla',
   'pwa.offline':
     'Çevrimdışısınız. Uygulama ağ olmadan da açılır, ancak yanıtlar için sağlayıcıyla bağlantı gerekir.',
+  'dec.title': 'Kararlar',
+  'dec.lead':
+    'Küçük ve hızlı bir model, ajanın kapalı sorularını yanıtlar - bir mesajın plana ihtiyacı var mı, iş bitti mi - ve emin olmadığında bunları sohbetin modeline bırakır.',
+  'dec.off': 'Kapalı',
+  'dec.sends':
+    'Her soru - mesajınız, plan, şimdiye kadarki sonuçlar - anahtarınızla {provider} sağlayıcısına gider.',
+  'dec.sendsServer':
+    'Her soru, token olasılıklarını (logprobs) döndürmesi gereken {provider} sunucunuza gider; döndürmeyen bir sunucu kullanılmaz.',
+  'dec.sendsDevice':
+    'Bu cihazda yanıtlanır: hiçbir şey gönderilmez. Küçük bir sınıflandırıcı - yalnızca emin olduğunda yanıtlar.',
+  'od.consentDecisions':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: okuduğu şey bunun için hiçbir yere gönderilmez. Ajanın kapalı sorularını yalnızca emin olduğunda yanıtlar ve gerisini sohbetin modeline bırakır. Çalışma ortamı ({runtime}) bu siteden gelir.',
+  'od.deleteAskDecisions':
+    '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki kararlar, onu yeniden indirene kadar durur.',
 }
 
 export default tr

@@ -1,3 +1,4 @@
+import { DecisionRole, type DecisionRoleProps } from './DecisionRole.tsx'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { Suspense, lazy, useState, type CSSProperties } from 'react'
 import type { MessageKey } from '../i18n/en.ts'
@@ -695,6 +696,7 @@ export const SettingsScreen = ({
   semantic,
   single,
   roles,
+  decision,
   across,
   onAcross,
   install,
@@ -746,6 +748,8 @@ export const SettingsScreen = ({
   /** The one model chosen in the chat's menu (none: Auto). */
   single: RoleModel | undefined
   /** The roles in use, and the choices that fell back to Auto. */
+  /** The Decisions role (off by default): who answers the agent's closed questions. */
+  decision?: DecisionRoleProps
   roles: { picks: RolePicks | undefined; fallbacks: RoleFallback[] }
   /** "Auto across providers" (with more than one provider connected). */
   across: boolean
@@ -841,6 +845,7 @@ export const SettingsScreen = ({
                 ))}
               </ul>
             )}
+            {decision && <DecisionRole {...decision} />}
           </section>
         )}
         {tab === 'images' && (
