@@ -94,10 +94,23 @@ test('a plan cut off at the share of a window the app assumed: enter the window'
   const said = lastAnswer(page)
   await expect(said).toContainText(`${SMALL} was cut off at`)
   await expect(said).toContainText('4,096-token window, which the app assumed')
-  await expect(said).toContainText('Settings → Providers →')
+  await expect(said).toContainText("set it in this model's fine settings")
   // The planner's cap is the default share of the assumed window.
   expect(server!.calls[0].maxTokens).toBeLessThan(1000)
   await render(page, 'run-error-cut-assumed')
+  // The error links straight to the model's fine settings, the window focused.
+  await page.getByTestId('run-error-tune').click()
+  const window = page.getByTestId('tune-window').getByRole('textbox')
+  await expect(window).toBeFocused()
+  await expect(page.getByTestId('tune-window')).toContainText('assumed: the server names none')
+  await window.fill('128000')
+  await page.getByTestId('tune-window').getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByTestId('tune-window')).toContainText('Reset to Auto')
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await send(page, 'Пинг')
+  await expect.poll(() => server!.calls.filter((c) => c.stage === 'planner').length).toBe(2)
+  // The planner's share of the window the person set (128k: 800), not of the assumed 4k (256).
+  expect(server!.calls.filter((c) => c.stage === 'planner')[1].maxTokens).toBe(800)
 })
 
 test('the server refuses the prompt for its length in a new chat: the instructions alone', async ({
