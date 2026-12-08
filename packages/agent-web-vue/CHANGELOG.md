@@ -1,3 +1,8 @@
+# 1.4.0 / 2026-12-08
+
+### :tada: Enhancements
+- On `@dudko.dev/agent-web-ui` 1.4.0: new styling tokens (`--awr-icon`, `--awr-card-bg`, `--awr-composer-bg`, `--awr-user-bg`, radii, font size, shadow) and translucent glass parts (#349, #350)
+
 # 1.3.0 / 2026-12-07
 
 ### :tada: Enhancements

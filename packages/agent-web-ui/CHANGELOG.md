@@ -1,3 +1,11 @@
+# 1.4.0 / 2026-12-08
+
+### :tada: Enhancements
+- New tokens, each defaulting to the current look: `--awr-icon` (icon buttons), `--awr-card-bg` / `--awr-card-border` (the activity card), `--awr-composer-bg`, `--awr-user-bg` / `--awr-user-fg`, `--awr-code-bg`, `--awr-link`, `--awr-focus`, `--awr-radius-card` / `--awr-radius-bubble` / `--awr-radius-control`, `--awr-font-size`, `--awr-shadow`; seven presets in `docs/styling.md` (#349, #350)
+
+### :bug: Fixes
+- Glass: buttons, file cards, tool names, chips and question options are translucent (`--awr-subtle`), the activity box is a glass surface, the header's layer follows the chat's inner corner (#349)
+
 # 1.3.0 / 2026-12-07
 
 ### :tada: Enhancements
