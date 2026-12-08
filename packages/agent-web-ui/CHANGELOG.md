@@ -1,3 +1,8 @@
+# 1.5.0 / 2026-12-08
+
+### :tada: Enhancements
+- The chat presets as an export: `CHAT_PRESETS`, `chatPresetOf`, `chatPresetCss` (Graphite, Paper, Liquid glass, Frost, Terminal, High contrast, Orchid - the tokens, skin and theme of each); README "Presets" (#352)
+
 # 1.4.0 / 2026-12-08
 
 ### :tada: Enhancements
