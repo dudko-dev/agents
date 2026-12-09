@@ -1,3 +1,8 @@
+# 1.7.1 / 2026-12-09
+
+### :bug: Fixes
+- The server client (`createRemoteAgentController`): a message typed while a turn runs goes into that turn (`steer: true`, matched to `message.queued` / `message.delivered` by `messageId`); `ask_user` questions shown (`pendingQuestions`) and answered (`answerQuestion`); one approval card per id when a parked approval resumes; the gateway's protocol version read from `agent-protocol-version`, an unknown major refused with a clear error (#381)
+
 # 1.7.0 / 2026-12-08
 
 ### :tada: Enhancements
