@@ -247,7 +247,10 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   changes), `codegen.ts` (`pipelineToCode`), `labels.ts` (`PipelineLabels`, its own object, not
   `AgentLabels`).
 - `src/canvas/` — the generic canvas's maths (`geometry.ts`) and strings (`labels.ts`). It knows
-  nothing about agents and imports NOTHING (`tests/canvas.test.ts`): liftable as it is.
+  nothing about agents and imports NOTHING (`tests/canvas.test.ts`): liftable as it is. Ported to
+  Dart in `packages/agent-flutter` (`lib/src/canvas/`, with `graphSheetLayout` / `autoLayout`): a
+  change here is made there too - its `tool/gen_canvas_fixtures.mjs --check` (a Flutter test)
+  fails until the fixtures are generated again and the port gives the same answers.
 - `src/markdown/` — the answers' Markdown as a tree (`./markdown`; imports nothing but
   `workspacePathOf` from `named-files.ts`): `parse.ts` (`parseMarkdown`, `parseMarkdownInline`,
   `safeHref`, `workspaceLinkPath`, the `Markdown*` node types), `stream.ts` (a text still being

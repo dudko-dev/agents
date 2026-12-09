@@ -133,15 +133,25 @@ the device, or a server's): the answer's activity says its visits and agents ("5
 agents") with a row per visit in the order they ran (its status, route, error), each opening the
 graph at that visit; a "Graph of agents · v1" button under the answer and an entry in the agents
 chip's menu open it while the run goes or after. `GraphSheet` (over the chat, `showGraphSheet`,
-following the run) draws it read-only: the nodes in layers from the entry with their status and
-visits, the edges (the ones that fired in the accent), a node that never ran marked "Not run"; the
+following the run) draws it read-only, as the web's sheet draws it (`GraphCanvas`: one
+CustomPainter on the ported canvas maths): the dot grid, the node cards (status icon, the name cut
+with an ellipsis, the model line, the visit counter ×N, the ENTRY badge, a reviewer's route ports
+approve / revise / any), port circles, the edges routed as the web routes them (forward S curves,
+loops back through lanes of their own) with arrowheads along each edge's end tangent, the labels as
+pills, the run's tones (fired, live, decided and not fired dashed), a node that never ran marked
+"Not run"; laid out in bands as the web lays it out (`graphSheetLayout`), fitted to its box when it
+opens, panned by a drag or the wheel, zoomed by a pinch, ctrl + wheel or + / − / 0, each node a
+button (at least 44 px) that opens its visits; the
 versions of the graph (the planner's, then each edit - one picked draws it with what changed:
 added nodes marked, removed ones as ghosts) and the edits refused or waiting; a summary (nodes,
 connections, visits per node, runs, edits used, visits so far, the planner's thought). A node
 picked shows its visits (`GraphVisitsPanel`): its task, what each visit was handed (a reviewer's
 notes among them), its steps and tool calls, its answer as Markdown, the route and why, tokens and
 time, the error in full. `GraphCanvas` and `GraphVisitRows` are usable on their own; the state is
-the web UI's `graph` (`pipeline_state.dart` ports its `pipelineStateReducer`).
+the web UI's `graph` (`pipeline_state.dart` ports its `pipelineStateReducer`). The canvas's maths
+are agent-web-ui's `./canvas` (`geometry.dart`: viewports, fitting, hit testing, curves, the router
+`routeEdges`) and `graphSheetLayout` / `autoLayout`, ported function for function with the same
+names - public, for a canvas of your own.
 
 **Every part can be hidden or replaced**: `showHeader`, `showStatus`, `showTotalUsage`,
 `showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showAgents`, `showContext`
@@ -241,7 +251,8 @@ by default); this one is the Flutter package's own.
 The other chat parts of the React package: files and the workspace panel, generated media, MCP
 Apps and elicitation cards, voice, the image viewer, the model and thinking menus, slash commands
 (with them the composer's `/orchestrate`, which runs one message as a graph of agents), page
-context; the graph sheet's "Open in Studio" / "Download JSON" and its canvas zoom.
+context; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
+web sheet has none either: pinch, ctrl + wheel and the keys zoom).
 And in the core: MCP; skills and the agent's lessons; models on the device; voice; attachments to a local agent (the core takes
 text); other tabs / several windows on one conversation.
 

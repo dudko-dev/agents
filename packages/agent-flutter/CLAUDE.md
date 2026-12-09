@@ -38,8 +38,22 @@ avoided goes in the README.
   `steps.dart`, `prompts.dart` (approval, mode switch, question), `composer.dart`, `parts.dart`
   (usage, context meter, plan, status, `ChatCard`, `ChatButton`), `subagents.dart`
   (`SubagentTree`, `SubagentRow`, the composer's `AgentsChip`), `graph.dart` (the graph of agents:
-  `GraphSheet`, `GraphCanvas` - a layered read-only layout -, `GraphVisitsPanel`, `GraphVisitRows`,
-  `showGraphSheet`), `markdown_view.dart`, `format.dart`.
+  `GraphSheet` - the web sheet's panel, summary and timeline -, `GraphVisitsPanel`,
+  `GraphVisitRows`, `showGraphSheet`), `graph_canvas.dart` (`GraphCanvas`: the web canvas drawn by
+  one CustomPainter - grid, cards with the stylesheet's box (`graphCardLayout`), ports, routed edges
+  and arrowheads, pills, tones, ghosts - pan / pinch / wheel, fit on open, a Semantics button per
+  node; `graphScene` is the editor's `canvasNodes` / `canvasEdges` + the canvas's routing),
+  `svg_path.dart` (the web's inline icons drawn from their SVG path data), `markdown_view.dart`,
+  `format.dart`.
+- `lib/src/canvas/` — `geometry.dart`, `labels.dart`: agent-web-ui's `src/canvas/` ported file for
+  file, the same function names; `lib/src/pipeline/` — `edit.dart` (`autoLayout` only),
+  `graph_layout.dart` (`graphSheetLayout`). Pure Dart. A change to those TypeScript files is made
+  here too: `tool/gen_canvas_fixtures.mjs` writes `test/generated/canvas_cases.json` (each function
+  run by the TypeScript on fixed and seeded random inputs) and `graph_owner_run.json` (an
+  Orchestrator run folded by the web reducer), and `test/canvas_geometry_test.dart` runs the port on
+  the same inputs and runs the generator's `--check` - stale fixtures or a differing answer are red.
+  JavaScript's half-up `Math.round`, stable sort and number printing are written out
+  (`jsRound`, `jsNumber`). Every condition of the port is mutation-checked against these cases.
 - `tool/gen_ui_data.mjs` — writes the GENERATED files from agent-web-ui's `dist` (the catalogs,
   the tokens and presets, the plural samples, the Markdown cases of `tool/markdown_corpus.json`);
   `--check` fails when they are stale (`test/labels_test.dart` runs it). Never edit a `.g.dart`.
@@ -59,7 +73,9 @@ avoided goes in the README.
   `store_test.dart`, `reducer_test.dart`, `remote_controller_test.dart`, `labels_test.dart`,
   `theme_test.dart`, `markdown_test.dart` (the corpus against the TypeScript trees),
   `widgets_test.dart` (what a person sees and does; 320 px in every preset and scheme with the
-  tap-target, label and contrast guidelines), `golden_test.dart` (Linux only, `goldens/`);
+  tap-target, label and contrast guidelines), `golden_test.dart` (Linux only, `goldens/`),
+  `graph_golden_test.dart` (the graph sheet at 1280 / 390, light / dark, text in Roboto from the
+  pinned SDK's cache - Linux only), `canvas_geometry_test.dart` (above);
   `helpers/matchers.dart` (agent-protocol's matchers), `helpers/fake_controller.dart`.
 
 ## Commands
@@ -96,8 +112,8 @@ own archive). Dart's formatter, page width 100; `flutter analyze --fatal-infos` 
   a new part goes into that test's conversation.
 - Material widgets come from `package:material_ui` (Flutter 3.50 deprecates
   `package:flutter/material.dart`).
-- Goldens: `flutter test --update-goldens test/golden_test.dart` after a deliberate change of the
-  look (Linux, the pinned Flutter).
+- Goldens: `flutter test --update-goldens test/golden_test.dart test/graph_golden_test.dart` after a
+  deliberate change of the look (Linux, the pinned Flutter).
 
 ## Security guards
 

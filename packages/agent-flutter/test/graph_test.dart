@@ -157,26 +157,64 @@ void main() {
     expect(identical(AgentUiState(s).graph!.json, before), isTrue);
   });
 
-  test('the layout: layers from the entry, a node no edge reaches at the end', () {
-    final layout = graphLayout({
-      'entry': 'a',
-      'nodes': [
-        {'id': 'a'},
-        {'id': 'b'},
-        {'id': 'c'},
-        {'id': 'ghost'},
-      ],
-      'edges': [
-        {'from': 'a', 'to': 'b'},
-        {'from': 'a', 'to': 'c'},
-        {'from': 'b', 'to': 'a'},
+  test("a card's box: the stylesheet's rows, a reviewer's ports down its right edge", () {
+    final plain = graphCardLayout({'id': 'a'});
+    expect(plain.size.width, graphCardWidth);
+    expect(plain.ports.keys, [outputPort]);
+    expect(plain.ports[outputPort]!.x, graphCardWidth);
+    expect(plain.ports[outputPort]!.y, plain.size.height / 2);
+    expect(graphCardLayout({'id': 'a'}, note: true).size.height, plain.size.height + 21);
+    final review = graphCardLayout({
+      'id': 'r',
+      'routes': [
+        {'label': 'approve'},
+        {'label': 'revise'},
       ],
     });
-    final p = layout.positions;
-    expect(p['b']!.dy, p['c']!.dy);
-    expect(p['b']!.dy, greaterThan(p['a']!.dy));
-    expect(p['ghost']!.dy, greaterThan(p['b']!.dy));
-    expect(p['b']!.dx, lessThan(p['c']!.dx));
+    expect(review.ports.keys, ['route:approve', 'route:revise', outputPort]);
+    final ys = [for (final p in review.ports.values) p.y];
+    expect(ys[1] - ys[0], 26);
+    expect(ys[2] - ys[1], 26);
+    expect(ys.last, lessThan(review.size.height));
+    expect(review.size.height, greaterThan(plain.size.height + 26 * 3));
+  });
+
+  test("the owner's run as a scene: the sheet's layout, the loop back in a lane, the tones", () {
+    final fixture =
+        (jsonDecode(File('test/generated/graph_owner_run.json').readAsStringSync()) as Map)
+            .cast<String, Object?>();
+    final graph = GraphView(Json.of(fixture['graph']! as Map<String, Object?>));
+    final definition = graphSheetLayout(
+      graph.latest!.definition,
+      width: 1100,
+      height: 640,
+      maxZoom: 1.5,
+    );
+    final scene = graphScene(definition, runEdges: graph.run.edges, labels: AgentLabels.english);
+    expect(scene.nodes.keys.first, 'collect');
+    final byTo = {for (final e in scene.edges) '${e.from}>${e.to}': e};
+    final revise = byTo['review>score']!;
+    expect(revise.label, 'revise');
+    expect(revise.route.kind, 'orthogonal');
+    expect(byTo['collect>pick']!.route.kind, 'curve');
+    expect(byTo['review>assemble']!.label, 'approve');
+    // Every edge leaves a port on its source's right edge and ends level, heading right: an
+    // arrowhead along its end tangent points into the target's left side.
+    for (final e in scene.edges) {
+      final to = scene.nodes[e.to]!;
+      final points = e.route.kind == 'curve'
+          ? [e.route.curve!.p2, e.route.curve!.p3]
+          : e.route.points.sublist(e.route.points.length - 2);
+      expect(points.last.x, to.x, reason: e.id);
+      expect(points.last.y, points.first.y, reason: e.id);
+      expect(points.last.x, greaterThan(points.first.x), reason: e.id);
+    }
+    // The run: every edge that fired is "done"; one never decided stays the default.
+    expect({for (final e in scene.edges) e.tone}, {'done'});
+    final idle = graphScene(definition, labels: AgentLabels.english);
+    expect({for (final e in idle.edges) e.tone}, {'default'});
+    expect(graphEdgeTone({'live': true, 'count': 1}), 'active');
+    expect(graphEdgeTone({'live': false, 'count': 0, 'fired': false}), 'muted');
   });
 
   for (final width in [320.0, 390.0]) {
@@ -203,7 +241,13 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('graph-row-review#2')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('Graph of agents · v1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(GraphSheet),
+          matching: find.textContaining('Graph of agents · v1'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const ValueKey('graph-node-draft')), findsOneWidget);
       expect(find.byKey(const ValueKey('graph-visit-review#2')), findsOneWidget);
       // Its open visit: what it received, its answer, its route and why.
@@ -216,7 +260,16 @@ void main() {
       await tester.tap(find.byTooltip('Close').last);
       await tester.pump();
       expect(find.text('About this graph', skipOffstage: false), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('graph-node-build')));
+      // A phone opens a graph too wide for it at its entry, readable: the canvas is dragged to
+      // the last node, as a finger would.
+      final canvas = tester.getRect(find.byKey(const ValueKey('graph-canvas')));
+      final node = find.byKey(const ValueKey('graph-node-build'));
+      for (var i = 0; i < 6 && tester.getRect(node).right > canvas.right; i++) {
+        await tester.dragFrom(canvas.center, const Offset(-120, 0));
+        await tester.pump();
+      }
+      expect(canvas.contains(tester.getCenter(node)), isTrue);
+      await tester.tap(node);
       await tester.pump();
       expect(find.byKey(const ValueKey('graph-visit-build#1')), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -256,10 +309,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
     await tester.pumpAndSettle();
     final build = find.byKey(const ValueKey('graph-node-build'));
-    expect(
-      find.descendant(of: find.byType(GraphCanvas), matching: find.text('Not run')),
-      findsOneWidget,
-    );
+    // The canvas paints its "Not run" tag; a screen reader hears it on the node.
+    expect(find.bySemanticsLabel(RegExp('Not run')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('graph-node-fetch')));
     await tester.pump();
     expect(find.text('Why it failed'), findsOneWidget);
@@ -284,7 +335,11 @@ void main() {
     expect(find.text('Visits so far'), findsOneWidget);
     expect(find.text('5 / 48'), findsOneWidget);
     expect(find.byKey(const ValueKey('graph-version-1')), findsOneWidget);
-    expect(find.textContaining('Planned · Done'), findsOneWidget);
+    // The newest version's chip: its number, who made it, the run's state beside it.
+    final chip = find.byKey(const ValueKey('graph-version-1'));
+    expect(find.descendant(of: chip, matching: find.text('v1')), findsOneWidget);
+    expect(find.descendant(of: chip, matching: find.text('Planned')), findsOneWidget);
+    expect(find.descendant(of: chip, matching: find.text('Done')), findsOneWidget);
     c.dispose();
   });
 
@@ -298,7 +353,13 @@ void main() {
     expect(find.byKey(const ValueKey('agents-graph')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('agents-graph')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Graph of agents · v1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(GraphSheet),
+        matching: find.textContaining('Graph of agents · v1'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     // The sheet follows the run: the next visit arrives while it is open.
     c.events(review.skip(upTo + 1).take(5).toList());
@@ -306,6 +367,69 @@ void main() {
     expect(find.byKey(const ValueKey('graph-node-review')), findsOneWidget);
     c.dispose();
   });
+
+  // The owner's run (tool/gen_canvas_fixtures.mjs): six nodes, a review loop taken twice.
+  final ownerFixture =
+      (jsonDecode(File('test/generated/graph_owner_run.json').readAsStringSync()) as Map)
+          .cast<String, Object?>();
+  final owner = [
+    for (final e in ownerFixture['events']! as List) (e as Map).cast<String, Object?>(),
+  ];
+
+  test("the owner's run folds here into the web reducer's graph", () {
+    var s = createInitialAgentState();
+    for (final (i, e) in owner.indexed) {
+      s = agentStateReducer(s, EventAction(e, at: 1700000000000 + (i + 1) * 1000));
+    }
+    expect(jsonDiff(ownerFixture['graph'], AgentUiState(s).graph!.json), isNull);
+  });
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets("$width px: the owner's graph - every node a button that opens its visits", (
+      tester,
+    ) async {
+      final c = FakeController()..events(owner);
+      final handle = tester.ensureSemantics();
+      await pumpChat(tester, AgentChat(controller: c), size: Size(width, 760));
+      await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await guidelines(tester);
+      final canvas = tester.getRect(find.byKey(const ValueKey('graph-canvas')));
+      for (final id in ['collect', 'pick', 'criteria', 'score', 'review', 'assemble']) {
+        final node = find.byKey(ValueKey('graph-node-$id'));
+        expect(tester.getSemantics(node), isSemantics(isButton: true, hasTapAction: true));
+        // Bring it into view the way a finger would, then open it.
+        for (var i = 0; i < 12 && tester.getRect(node).right > canvas.right; i++) {
+          await tester.dragFrom(canvas.center, const Offset(-120, 0));
+          await tester.pump();
+        }
+        await tester.tap(node);
+        await tester.pump();
+        expect(find.byKey(ValueKey('graph-visit-$id#1')), findsOneWidget, reason: id);
+        await tester.tap(find.byTooltip('Close').last);
+        await tester.pump();
+      }
+      // A node's label says what it is and where it leads.
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Review, Done, 3 visits, Connects to: Score \(revise\)')),
+        findsOneWidget,
+      );
+      final score = find.byKey(const ValueKey('graph-node-score'));
+      for (var i = 0; i < 12 && tester.getRect(score).left < canvas.left; i++) {
+        await tester.dragFrom(canvas.center, const Offset(120, 0));
+        await tester.pump();
+      }
+      await tester.tap(score);
+      await tester.pump();
+      // Its three visits, the last one open.
+      expect(find.byKey(const ValueKey('graph-visit-score#1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('graph-visit-score#3')), findsOneWidget);
+      await guidelines(tester);
+      handle.dispose();
+      c.dispose();
+    });
+  }
 
   testWidgets('the labels in another language', (tester) async {
     final c = FakeController()..events(review);

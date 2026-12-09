@@ -88,8 +88,10 @@ package, six private apps and private examples (with their shared package):
   in 33 languages, its tokens and seven presets and its Markdown cases GENERATED from the ui
   package's `dist` by `tool/gen_ui_data.mjs` (its `--check` is a test: a change to the ui package's
   locales, `styles.css` tokens, presets or Markdown parser makes the Flutter job red until the
-  files are generated again). A change to the ui package's reducer, remote controller or Markdown
-  parser it ports is made there too. Its nx targets are `flutter:*` (never `test` / `format:check`); CI runs them in `ci.yml`'s
+  files are generated again); the graph sheet's canvas drawn as the web draws it, on the ui
+  package's canvas maths (`./canvas`, `graphSheetLayout`) ported to Dart and held to the TypeScript
+  by fixtures `tool/gen_canvas_fixtures.mjs` writes (its `--check` a test too). A change to the ui
+  package's reducer, remote controller, Markdown parser or canvas maths it ports is made there too. Its nx targets are `flutter:*` (never `test` / `format:check`); CI runs them in `ci.yml`'s
   "Flutter" job. Its own `CLAUDE.md` has the rules.
 - `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
   no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
