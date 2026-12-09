@@ -23,7 +23,7 @@ avoided goes in the README.
   `questions.dart` (`withoutOwnWords`), `types.dart` (typed views).
 - `lib/src/controller/` — `controller.dart` (`AgentController`, `AgentSnapshot`, answers),
   `remote_controller.dart` (agent-protocol: sessions, messages, answers, stop, SSE with
-  `Last-Event-ID`, the restore hold; `steer` / `answerQuestions` opt-ins), `sse.dart`,
+  `Last-Event-ID`, the restore hold, steering, questions, the protocol version), `sse.dart`,
   `local_controller.dart` (the Dart core), `queues.dart` (consent + question queues).
 - `lib/src/vault/` — `vault.dart` (`SecretVault`, `ProviderCredentialStore`), `vault_io.dart`
   (flutter_secure_storage), `vault_web.dart` (WebCrypto + IndexedDB), picked by a conditional
@@ -52,9 +52,8 @@ own archive). Dart's formatter, page width 100; `flutter analyze --fatal-infos` 
 ## Conformance
 
 - The traces are the web UI's snapshot after each frame; this controller must reach the same JSON
-  (minus the event log). Never edit a trace; when agent-protocol regenerates them, this test
-  follows. Known gaps of the web client stay gaps BY DEFAULT (`steer`, `answerQuestions` are
-  opt-ins, off).
+  (minus the event log). Never edit a trace; when agent-protocol regenerates them (a known gap
+  fixed upstream, a reducer change), this port follows main in the same pull request.
 - The reference test plays `conformance/scenarios/*.json` through the controller; a step the
   runner does not know fails it - a new scenario step is added to the runner here.
 

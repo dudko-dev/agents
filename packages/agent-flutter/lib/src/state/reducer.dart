@@ -1274,6 +1274,9 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
       return _answerQuestion(state, event);
 
     case 'tool.approval-requested':
+      // Once per id: a run that resumes after a park asks the same request again (an agent on a
+      // server: the resumed attempt replays the call up to its answer) - one card, not two.
+      if (_l(state, 'approvals').any((a) => a['id'] == event['id'])) return state;
       final step = obj(event, 'step');
       return spread(state, {
         'approvals': [

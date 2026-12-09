@@ -64,16 +64,17 @@ await local.run('Plan my week.');
 consent requests and the model's questions into `pendingApprovals` / `pendingQuestions` (unless the
 config has its own `onRequest` / `onQuestion`); `update(config)` builds it again.
 
-**`RemoteAgentController(baseUrl:)`** speaks agent-protocol: `POST /sessions`, `/messages`,
-`/answers/:id`, `/stop`, and the SSE stream `GET /sessions/:id/events`, resumed with
+**`RemoteAgentController(baseUrl:)`** speaks agent-protocol: `POST /sessions`, `/messages` (a
+message typed while a turn runs goes INTO it: `steer: true`, or an ordinary message to a gateway
+that answers `steer_not_allowed`), `/answers/:id` (an approval `{ approved, reason? }`, a question
+`{ output: answer }`), `/stop`, and the SSE stream `GET /sessions/:id/events`, resumed with
 `Last-Event-ID` after a drop (frames at or before the last cursor skipped, a later attempt's copy
-of a step replacing the earlier one). `sessionId:` continues a session (its stream is read back,
-the view held until it is in: `restoring`); `headers:` adds auth to every request (a function,
-called each time); `onSessionId:` tells the host the id to keep. By default it behaves exactly as
-the web UI's remote controller - which does not steer and does not answer the model's questions
-(agent-protocol's known gaps 2 and 3); two opt-ins do: `steer: true` (a message typed while a turn
-runs goes into it) and `answerQuestions: true` (questions in `pendingQuestions`, answered with
-`{ output: answer }`).
+of a step replacing the earlier one). Every answer of the gateway names the protocol version
+(`agent-protocol-version`); a server of another major version is refused with a clear error and
+nothing more is sent to it. `sessionId:` continues a session (its stream is read back, the view
+held until it is in: `restoring`); `headers:` adds auth to every request (a function, called each
+time); `onSessionId:` tells the host the id to keep. It is the web UI's remote controller, frame
+for frame (the client traces).
 
 ## Keys at rest
 

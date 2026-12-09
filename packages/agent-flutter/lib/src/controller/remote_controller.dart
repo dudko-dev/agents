@@ -6,15 +6,16 @@
 // through the same reducer.
 //
 //   POST /sessions                         the first message starts the session
-//   POST /sessions/:id/messages            every later one (or `steer: true`, see below)
-//   POST /sessions/:id/answers/:requestId  a parked approval / question
+//   POST /sessions/:id/messages            every later one: a turn of its own, or - sent while a
+//                                          turn runs (`send`) - `steer: true`, INTO that turn
+//   POST /sessions/:id/answers/:requestId  a parked approval: { approved, reason? }; a question
+//                                          (`ask_user`): { output: <the answer> }
 //   POST /sessions/:id/stop                Stop
 //   GET  /sessions/:id/events              SSE, resumed with Last-Event-ID after a drop
 //
-// Two things the web controller does not do are here as OPT-INS (agent-protocol's "Known gaps"
-// 2 and 3), off by default so that the default behaviour is the web UI's, frame for frame:
-// `steer` (a message typed while a turn runs goes INTO that turn) and `answerQuestions` (the
-// model's `ask_user` questions are offered in `pendingQuestions` and answered here).
+// The protocol's version: every answer of the gateway names it (`agent-protocol-version`); a
+// MAJOR version this controller does not know is refused with a clear error - nothing of such a
+// server is folded or sent again. A server that names none is taken as version 1.
 
 import 'dart:async';
 import 'dart:convert';
@@ -39,6 +40,14 @@ class GatewayError implements Exception {
   const GatewayError(this.status, this.code, this.message);
   final int status;
   final String? code;
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// A server whose protocol version this controller does not speak.
+class RemoteProtocolError implements Exception {
+  const RemoteProtocolError(this.message);
   final String message;
   @override
   String toString() => message;
@@ -94,8 +103,6 @@ class RemoteAgentController extends AgentController {
     this.maxEvents,
     int reconnectMinMs = 1000,
     int reconnectMaxMs = 30000,
-    this.steer = false,
-    this.answerQuestions = false,
     int Function()? now,
     String Function()? newMessageId,
   }) : _base = baseUrl.replaceFirst(RegExp(r'(?<!/)/+$'), ''),
@@ -128,12 +135,6 @@ class RemoteAgentController extends AgentController {
   final void Function(Json event, RemoteEventInfo info)? onEvent;
   final int? maxEvents;
 
-  /// A message sent while a turn runs goes INTO it (`steer: true`), not into a turn of its own.
-  final bool steer;
-
-  /// Offer the model's questions in `pendingQuestions` and answer them here.
-  final bool answerQuestions;
-
   final int _minWait;
   late final int _maxWait;
   final int Function() _now;
@@ -164,6 +165,10 @@ class RemoteAgentController extends AgentController {
   int _serverRetry = 0;
   int _streamGeneration = 0;
 
+  // Set once a server named a protocol version this controller does not speak: nothing more is
+  // sent to it, and its stream is not opened again.
+  String? _refused;
+
   String? get sessionId => _sessionId;
 
   /// A session is being read back (the view held).
@@ -177,13 +182,6 @@ class RemoteAgentController extends AgentController {
 
   @override
   Json snapshotOf(Json s) {
-    final pendingQuestions = answerQuestions
-        ? [
-            for (final q in objs(s, 'questions'))
-              if (q['status'] == 'pending' && q['remote'] != true && !_answering.contains(q['id']))
-                q,
-          ]
-        : const <Json>[];
     return {
       ...s,
       'isRunning': s['status'] == 'running',
@@ -192,12 +190,29 @@ class RemoteAgentController extends AgentController {
         for (final a in objs(s, 'approvals'))
           if (a['status'] == 'pending' && a['remote'] != true && !_answering.contains(a['id'])) a,
       ],
-      'pendingQuestions': pendingQuestions,
+      // The model's questions (`ask_user`): its turn parks on them; `answerQuestion` posts it.
+      'pendingQuestions': _pendingQuestionsOf(s),
       'approvalMode': 'ask-writes',
       'sessionId': _sessionId ?? '',
       'restoring': _restoring,
     };
   }
+
+  /// The model's questions the person may answer here: asked, not answered, not answered here yet.
+  List<Json> _pendingQuestionsOf(Json s) => [
+    for (final q in objs(s, 'questions'))
+      if (q['status'] == 'pending' &&
+          q['remote'] != true &&
+          !isTruthy(q['subagent']) &&
+          !_answering.contains(q['id']))
+        {
+          'id': q['id'],
+          'question': q['question'],
+          'options': [for (final o in objs(q, 'options')) Json.of(o)],
+          'multiple': q['multiple'],
+          'allowOther': q['allowOther'],
+        },
+  ];
 
   void _restored() {
     _quietTimer?.cancel();
@@ -309,7 +324,7 @@ class RemoteAgentController extends AgentController {
     RemoteEventInfo info() => RemoteEventInfo(live: _turnIsOurs(), id: frame.id);
     _frameInfo = info();
     final attempt = cursor?.attempt ?? 0;
-    var shown = remoteEventOf(raw);
+    final shown = remoteEventOf(raw);
     final type = raw['type'];
     if (type == 'turn.started') {
       final ids = [
@@ -329,6 +344,14 @@ class RemoteAgentController extends AgentController {
       _fold(_event({'type': 'run.start', 'goal': goal}));
       _queueShown();
     } else if (type == 'turn.ended') {
+      // What the turn took in while it ran is no turn of its own.
+      final steered = list(raw, 'steered');
+      if (steered.isNotEmpty) {
+        _waiting = [
+          for (final w in _waiting)
+            if (!steered.contains(w.id)) w,
+        ];
+      }
       _endTurn(raw);
     } else if (type == 'tool.approval-resolved' && raw['parked'] == true) {
       // The run parked on the question: still the person's to answer, not refused.
@@ -336,17 +359,17 @@ class RemoteAgentController extends AgentController {
       if (type == 'tool.approval-resolved' && raw['id'] is String) {
         _answering.remove(raw['id']);
       }
+      if (type == 'final') _turnFinal = true;
+      // A message steered into this turn reached it: it waits for no turn of its own.
+      if (type == 'message.delivered' && raw['messageId'] is String) {
+        _waiting = [
+          for (final w in _waiting)
+            if (w.id != raw['messageId']) w,
+        ];
+      }
       if (type == 'user.question-answered' && raw['id'] is String) {
         _answering.remove(raw['id']);
       }
-      // With `steer`, the server's steering events name the message as `messageId` (their own
-      // `id` is the run's): the queue entry this controller showed is that message.
-      if (steer &&
-          (type == 'message.queued' || type == 'message.delivered') &&
-          raw['messageId'] is String) {
-        shown = {...shown, 'id': raw['messageId']};
-      }
-      if (type == 'final') _turnFinal = true;
       _fold(_event(shown), attempt, remoteEventScope(raw));
     }
     if (type == 'turn.started' || type == 'turn.ended') _tell(shown);
@@ -372,6 +395,12 @@ class RemoteAgentController extends AgentController {
     );
     if (body != null) req.body = jsStringify(body);
     final res = await _client.send(req);
+    final versionProblem = remoteProtocolProblem(res.headers[remoteProtocolHeader]);
+    if (versionProblem != null) {
+      _refused = versionProblem;
+      unawaited(res.stream.listen(null).cancel());
+      throw RemoteProtocolError(versionProblem);
+    }
     if (res.statusCode < 200 || res.statusCode >= 300) {
       String? code;
       var message = "the agent's server answered ${res.statusCode}";
@@ -425,7 +454,11 @@ class RemoteAgentController extends AgentController {
   Future<void> _openStream([int? gen]) async {
     final generation = gen ?? _streamGeneration;
     final sid = _sessionId;
-    if (disposed || sid == null || generation != _streamGeneration || _streamAbort != null) {
+    if (disposed ||
+        _refused != null ||
+        sid == null ||
+        generation != _streamGeneration ||
+        _streamAbort != null) {
       return;
     }
     final abort = Completer<void>();
@@ -466,6 +499,13 @@ class RemoteAgentController extends AgentController {
             cancelOnError: true,
           );
       await Future.any([done.future, abort.future]);
+    } on RemoteProtocolError catch (err) {
+      if (generation == _streamGeneration && !disposed) {
+        _sayError(err);
+        if (identical(_streamAbort, abort)) _streamAbort = null;
+        _restored();
+        return;
+      }
     } on GatewayError catch (err) {
       if (generation == _streamGeneration && !disposed) {
         if (err.status == 404) {
@@ -520,6 +560,10 @@ class RemoteAgentController extends AgentController {
     if (disposed) return null;
     _restored();
     if (state['status'] == 'running') return null;
+    if (_refused != null) {
+      _sayError(RemoteProtocolError(_refused!));
+      return null;
+    }
     if (attachments != null && attachments.isNotEmpty) {
       _sayError('this agent takes text only: attachments are not sent');
       return null;
@@ -584,34 +628,36 @@ class RemoteAgentController extends AgentController {
     _waiting.add(_Waiting(id, clean));
     _sentHere.add(id);
     _fold(_event({'type': 'message.queued', 'id': id, 'text': clean}));
-    _post('/sessions/${Uri.encodeComponent(sid)}/messages', {
-      'text': clean,
-      'id': id,
-      if (steer) 'steer': true,
-    }).then(
-      (answer) {
-        // Taken into the running turn: no turn of its own will take it.
-        if (steer && answer is Map && answer['steer'] == true) {
-          _waiting = [
-            for (final w in _waiting)
-              if (w.id != id) w,
-          ];
-        }
-      },
-      onError: (Object err) {
-        _waiting = [
-          for (final w in _waiting)
-            if (w.id != id) w,
-        ];
-        _fold(
-          UndeliveredAction([
-            ...list(state, 'undelivered').map((x) => '$x'),
-            clean,
-          ], keepQueued: true),
+    final path = '/sessions/${Uri.encodeComponent(sid)}/messages';
+    final body = {'text': clean, 'id': id};
+    // INTO the running turn (as the local controller's `send` steers its run): the gateway takes
+    // it at the turn's next boundary and names it on the stream (`messageId`). A turn that ends
+    // first, or a gateway that only queues, makes it the next turn's - it waits here until a turn
+    // takes it either way.
+    _post(path, {...body, 'steer': true})
+        .catchError((Object err) {
+          // A gateway that takes no message into a running turn: an ordinary one, then.
+          if (err is GatewayError && err.status == 400 && err.code == 'steer_not_allowed') {
+            return _post(path, body);
+          }
+          throw err;
+        })
+        .then(
+          (_) {},
+          onError: (Object err) {
+            _waiting = [
+              for (final w in _waiting)
+                if (w.id != id) w,
+            ];
+            _fold(
+              UndeliveredAction([
+                ...list(state, 'undelivered').map((x) => '$x'),
+                clean,
+              ], keepQueued: true),
+            );
+            _sayError(err);
+          },
         );
-        _sayError(err);
-      },
-    );
     return true;
   }
 
@@ -640,60 +686,50 @@ class RemoteAgentController extends AgentController {
     });
   }
 
-  /// POST an answer; the event may come before the item is answerable (agent-protocol's gap 5):
-  /// a 404 is tried again a few times, then said.
-  void _answer(String id, Json body, {required bool question}) {
+  void _answer(String id, Json body) {
     final sid = _sessionId;
     if (disposed || sid == null || _answering.contains(id)) return;
-    final items = objs(state, question ? 'questions' : 'approvals');
-    if (!items.any((a) => a['id'] == id && a['status'] == 'pending')) return;
     _answering.add(id);
     changed();
-    Future<void> attempt(int n) async {
-      try {
-        await _post(
-          '/sessions/${Uri.encodeComponent(sid)}/answers/${Uri.encodeComponent(id)}',
-          body,
-        );
-      } on GatewayError catch (err) {
-        if (err.status == 409) return;
-        if (err.status == 404 && n < 6 && !disposed && _sessionId == sid) {
-          await Future<void>.delayed(Duration(milliseconds: 100 * (1 << n)));
-          return attempt(n + 1);
-        }
-        _answering.remove(id);
-        changed();
-        _sayError(err);
-      } catch (err) {
-        _answering.remove(id);
-        changed();
-        _sayError(err);
-      }
-    }
+    _post(
+      '/sessions/${Uri.encodeComponent(sid)}/answers/${Uri.encodeComponent(id)}',
+      body,
+    ).catchError((Object err) {
+      // Answered already (another tab, a retry): the stream will say how.
+      if (err is GatewayError && err.status == 409) return null;
+      _answering.remove(id);
+      changed();
+      _sayError(err);
+      return null;
+    });
+  }
 
-    unawaited(attempt(0));
+  bool _pendingApproval(String id) =>
+      objs(state, 'approvals').any((a) => a['id'] == id && a['status'] == 'pending');
+
+  @override
+  void approve(String id, {bool remember = false}) {
+    // "Always allow" is not a server's: every call is decided on its own there.
+    if (_pendingApproval(id)) _answer(id, {'approved': true});
   }
 
   @override
-  void approve(String id, {bool remember = false}) =>
-      _answer(id, {'approved': true}, question: false);
+  void deny(String id, [String? reason]) {
+    if (!_pendingApproval(id)) return;
+    _answer(id, {
+      'approved': false,
+      if (reason != null && reason.isNotEmpty)
+        'reason': reason.length > 2000 ? reason.substring(0, 2000) : reason,
+    });
+  }
 
-  @override
-  void deny(String id, [String? reason]) => _answer(id, {
-    'approved': false,
-    if (reason != null && reason.isNotEmpty)
-      'reason': reason.length > 2000 ? reason.substring(0, 2000) : reason,
-  }, question: false);
-
+  /// A question of the model (`ask_user`): its turn parked on a `tool` item with the question's
+  /// id, answered with the person's answer as the tool's output.
   @override
   bool answerQuestion(String id, QuestionAnswer answer) {
-    if (!answerQuestions || disposed || _answering.contains(id)) return false;
-    final waiting = objs(
-      state,
-      'questions',
-    ).any((q) => q['id'] == id && q['status'] == 'pending' && q['remote'] != true);
-    if (!waiting) return false;
-    _answer(id, {'output': answer.toJson()}, question: true);
+    if (disposed || _sessionId == null || _answering.contains(id)) return false;
+    if (!_pendingQuestionsOf(state).any((q) => q['id'] == id)) return false;
+    _answer(id, {'output': answer.toJson()});
     return true;
   }
 

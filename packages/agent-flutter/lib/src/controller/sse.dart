@@ -104,12 +104,37 @@ String? remoteEventScope(Map<String, Object?> event) {
   return null;
 }
 
-/// A server event as the reducer reads it: the Node core's `error` carries `{ name, message }`.
+/// A server event as the reducer reads it: the Node core's `error` carries `{ name, message }`;
+/// a steering event names its message as `messageId`.
 Map<String, Object?> remoteEventOf(Map<String, Object?> event) {
+  // A message steered into the running turn: the run's control names it with an id of its own,
+  // the gateway adds the message's (`messageId`) - the one this controller sent and shows queued.
+  if ((event['type'] == 'message.queued' || event['type'] == 'message.delivered') &&
+      event['messageId'] is String) {
+    return {...event, 'id': event['messageId']};
+  }
   if (event['type'] == 'error' && event['error'] is! String) {
     final err = event['error'];
     final message = err is Map && err['message'] is String ? err['message'] : 'error';
     return {...event, 'error': message};
   }
   return event;
+}
+
+/// The protocol version this controller speaks (packages/agent-protocol).
+const remoteProtocolVersion = '1';
+
+/// The header every answer of the gateway names it in.
+const remoteProtocolHeader = 'agent-protocol-version';
+
+/// Why a server's protocol version cannot be spoken here - or null when it can: none named (a
+/// gateway before the header: taken as 1), or the same MAJOR version (`1`, `1.2`).
+String? remoteProtocolProblem(String? named) {
+  if (named == null || named.trim().isEmpty) return null;
+  final major = RegExp(r'^\s*(\d+)(?:\.\d+)*\s*$').firstMatch(named)?[1];
+  if (major == remoteProtocolVersion) return null;
+  final shown = named.trim().length > 32 ? named.trim().substring(0, 32) : named.trim();
+  return "the agent's server speaks protocol version \"$shown\"; this chat speaks version "
+      '$remoteProtocolVersion - update the chat (or point it at a server of version '
+      '$remoteProtocolVersion)';
 }

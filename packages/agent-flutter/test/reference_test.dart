@@ -95,8 +95,6 @@ Future<void> _play(Map<String, Object?> scenario, ScriptedModel model, String ga
   final http.Client raw = http.Client();
   final controller = RemoteAgentController(
     baseUrl: gateway,
-    steer: true,
-    answerQuestions: true,
     reconnectMinMs: 60000,
     reconnectMaxMs: 60000,
     newMessageId: () =>

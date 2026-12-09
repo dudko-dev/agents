@@ -4,7 +4,7 @@
 // recorded it (minus the raw event log), field by field. The traces are made with a clock that is
 // the frame's index (`TRACE_EPOCH + index * 1000`) and the message id the gateway's
 // `turn.started` names; the controller here gets the same. Known gaps of the web client (the
-// README's "Known gaps") are in the traces, and so in this controller's default behaviour.
+// README's "Known gaps") are in the traces, and so in this controller.
 
 import 'dart:async';
 import 'dart:convert';
@@ -25,11 +25,7 @@ Future<void> settle() async {
 }
 
 /// The trace replayed: the snapshot after the send, then after each frame.
-Future<({Json initial, List<Json> states})> replay(
-  Json trace, {
-  bool steer = false,
-  bool answerQuestions = false,
-}) async {
+Future<({Json initial, List<Json> states})> replay(Json trace) async {
   final steps = (trace['steps'] as List).cast<Map<String, Object?>>();
   final frames = [for (final s in steps) (s['frame'] as Map).cast<String, Object?>()];
   var firstId = 'm-1';
@@ -47,14 +43,14 @@ Future<({Json initial, List<Json> states})> replay(
       return http.StreamedResponse(
         Stream.value(utf8.encode(jsonEncode({'sessionId': 'SESSION', 'messageId': firstId}))),
         201,
-        headers: {'content-type': 'application/json'},
+        headers: {'content-type': 'application/json', 'agent-protocol-version': '1'},
       );
     }
     if (request.method == 'GET' && url.endsWith('/events')) {
       return http.StreamedResponse(
         body.stream,
         200,
-        headers: {'content-type': 'text/event-stream'},
+        headers: {'content-type': 'text/event-stream', 'agent-protocol-version': '1'},
       );
     }
     return http.StreamedResponse(Stream.value(utf8.encode('{}')), 202);
@@ -67,8 +63,6 @@ Future<({Json initial, List<Json> states})> replay(
     reconnectMaxMs: 60000,
     now: () => traceEpoch + tick * 1000,
     newMessageId: () => firstId,
-    steer: steer,
-    answerQuestions: answerQuestions,
   );
   final run = controller.run(trace['input'] as String);
   await settle();
@@ -112,39 +106,6 @@ void main() {
         final frame = steps[i]['frame'] as Map;
         final diff = jsonDiff(got.states[i], steps[i]['state']);
         expect(diff, isNull, reason: 'after frame ${frame['id']} (#$i): $diff');
-      }
-    });
-  }
-
-  // The opt-ins change only what they are about: with them on, every trace's transcript, steps
-  // and answer are still the web UI's.
-  for (final file in files) {
-    final trace = (jsonDecode(file.readAsStringSync()) as Map).cast<String, Object?>();
-    test('trace ${trace['scenario']} with steer + answerQuestions: the same transcript', () async {
-      final got = await replay(trace, steer: true, answerQuestions: true);
-      final steps = (trace['steps'] as List).cast<Map<String, Object?>>();
-      final last = (steps.last['state'] as Map).cast<String, Object?>();
-      // With `steer`, a steering event's note carries the MESSAGE's id (`messageId`), not the
-      // run's: the one difference, by design.
-      Object? noteIdsOff(Object? v) => v is Map
-          ? {
-              for (final e in v.entries)
-                e.key: e.key == 'notes' && e.value is List
-                    ? [
-                        for (final n in e.value as List) {...(n as Map), 'id': '-'},
-                      ]
-                    : noteIdsOff(e.value),
-            }
-          : v is List
-          ? [for (final x in v) noteIdsOff(x)]
-          : v;
-      for (final key in ['messages', 'steps', 'finalText', 'status', 'approvals', 'queued']) {
-        final diff = jsonDiff(noteIdsOff(got.states.last[key]), noteIdsOff(last[key]));
-        expect(diff, isNull, reason: '$key: $diff');
-      }
-      if (trace['scenario'] == 'steering') {
-        final notes = got.states.last['notes'] as List;
-        expect((notes.single as Map)['id'], 'm-steer-2');
       }
     });
   }
