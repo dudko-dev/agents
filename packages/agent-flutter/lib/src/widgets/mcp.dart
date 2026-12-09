@@ -522,9 +522,14 @@ class McpServersPanel extends StatelessWidget {
     required this.servers,
     this.showAdd = true,
     this.showTitle = true,
+    this.offerApps = false,
   });
   final McpServers servers;
   final bool showAdd;
+
+  /// Offer the switch of a server's MCP Apps (only where the app hosts them: a sandbox page, an
+  /// `McpAppHost` in its `AgentChat`). Default false.
+  final bool offerApps;
 
   /// The screen's heading (off under an app bar that says it).
   final bool showTitle;
@@ -555,7 +560,10 @@ class McpServersPanel extends StatelessWidget {
               padding: EdgeInsets.only(bottom: t.gap(10)),
               child: _ServerCard(servers: servers, view: s),
             ),
-          if (showAdd) ...[SizedBox(height: t.gap(8)), McpServerForm(servers: servers)],
+          if (showAdd) ...[
+            SizedBox(height: t.gap(8)),
+            McpServerForm(servers: servers, offerApps: offerApps),
+          ],
         ],
       );
     },
@@ -775,8 +783,11 @@ class _ToolRow extends StatelessWidget {
 /// The form that adds a server. A header's value goes straight to the vault (`McpServers.add`)
 /// and is cleared from the form when saved.
 class McpServerForm extends StatefulWidget {
-  const McpServerForm({super.key, required this.servers});
+  const McpServerForm({super.key, required this.servers, this.offerApps = false});
   final McpServers servers;
+
+  /// Offer the switch of the server's MCP Apps (off by default).
+  final bool offerApps;
 
   @override
   State<McpServerForm> createState() => _McpServerFormState();
@@ -792,6 +803,7 @@ class _McpServerFormState extends State<McpServerForm> {
   McpAuthKind _auth = McpAuthKind.none;
   bool _skills = false;
   bool _skillsDynamic = false;
+  bool _apps = false;
   String? _error;
 
   @override
@@ -817,6 +829,7 @@ class _McpServerFormState extends State<McpServerForm> {
           // Skills need 2026-07-28: never with the 2025-only choices.
           skills: _skills && _transport != 'sse' && _protocol != 'legacy',
           skillsDynamic: _skills && _skillsDynamic && _transport != 'sse' && _protocol != 'legacy',
+          apps: widget.offerApps && _apps,
         ),
         headers: _auth == McpAuthKind.headers && _value.text.isNotEmpty
             ? {_header.text.trim(): _value.text}
@@ -920,6 +933,20 @@ class _McpServerFormState extends State<McpServerForm> {
                       minTileHeight: minTarget,
                     ),
                 ],
+              ),
+            ),
+          if (widget.offerApps)
+            Material(
+              type: MaterialType.transparency,
+              child: CheckboxListTile(
+                key: const ValueKey('mcp-apps'),
+                value: _apps,
+                onChanged: (v) => setState(() => _apps = v == true),
+                title: Text(l.t('mcpApps'), style: t.text()),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                dense: true,
+                minTileHeight: minTarget,
               ),
             ),
           gap,

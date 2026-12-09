@@ -12,6 +12,7 @@ import '../l10n/labels.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'mcp_app.dart';
 import 'parts.dart';
 
 /// The consent cards: "The assistant wants to run …" with Allow once / Always allow / Deny.
@@ -61,22 +62,29 @@ class ToolApprovalPrompt extends StatelessWidget {
               padding: EdgeInsets.only(bottom: t.gap(8)),
               child: Semantics(
                 container: true,
-                label: '${l.t('approvalLead')} ${a.name}',
+                label: a.app != null
+                    ? '${l.t('approvalLeadApp', {'server': a.app!['server']})} ${a.app!['tool']}'
+                    : '${l.t('approvalLead')} ${a.name}',
                 child: ChatCard(
                   accent: t.accent,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        l.t('approvalLead'),
+                        a.app != null
+                            ? l.t('approvalLeadApp', {'server': a.app!['server']})
+                            : l.t('approvalLead'),
                         style: t.text(size: t.fontSize * 0.88, color: t.muted),
                       ),
                       Wrap(
                         spacing: t.gap(6),
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Text(a.name, style: t.text(weight: FontWeight.w700, mono: true)),
-                          if (a.readOnly)
+                          Text(
+                            a.app != null ? '${a.app!['tool']}' : a.name,
+                            style: t.text(weight: FontWeight.w700, mono: true),
+                          ),
+                          if (a.readOnly && a.app == null)
                             Text(
                               l.t('readOnlyTool'),
                               style: t.text(size: t.fontSize * 0.82, color: t.ok),
@@ -103,21 +111,46 @@ class ToolApprovalPrompt extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (a.app != null) ...[
+                        SizedBox(height: t.gap(6)),
+                        Text(
+                          l.t(a.readOnly ? 'approvalFromAppRead' : 'approvalFromAppWrite', {
+                            'server': a.app!['server'],
+                          }),
+                          style: t.text(size: t.fontSize * 0.82, color: t.muted),
+                        ),
+                      ],
                       SizedBox(height: t.gap(8)),
                       Wrap(
                         spacing: t.gap(8),
                         runSpacing: t.gap(6),
                         children: [
-                          ChatButton(
-                            label: l.t('approve'),
-                            filled: true,
-                            onPressed: () => onApprove(a.id, remember: false),
-                          ),
-                          if (allowRemember && a.rule == null)
+                          // An app chooses when its request appears: its "yes" takes a press only
+                          // once it has been shown and still for a moment (`ArmedButton`).
+                          if (a.app != null)
+                            ArmedButton(
+                              key: ValueKey('approve-${a.id}'),
+                              label: l.t('approve'),
+                              filled: true,
+                              onActivate: () => onApprove(a.id, remember: false),
+                            )
+                          else
                             ChatButton(
-                              label: l.t('alwaysAllow'),
-                              onPressed: () => onApprove(a.id, remember: true),
+                              label: l.t('approve'),
+                              filled: true,
+                              onPressed: () => onApprove(a.id, remember: false),
                             ),
+                          if (allowRemember && a.rule == null)
+                            a.app != null
+                                ? ArmedButton(
+                                    key: ValueKey('always-${a.id}'),
+                                    label: l.t('alwaysAllow'),
+                                    onActivate: () => onApprove(a.id, remember: true),
+                                  )
+                                : ChatButton(
+                                    label: l.t('alwaysAllow'),
+                                    onPressed: () => onApprove(a.id, remember: true),
+                                  ),
                           ChatButton(
                             label: l.t('deny'),
                             danger: true,

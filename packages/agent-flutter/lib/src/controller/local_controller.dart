@@ -297,6 +297,54 @@ class LocalAgentController extends AgentController {
     if (!disposed && identical(current, _agent)) apply(NotebookAction(lessonsOf(lessons)));
   }
 
+  /// An MCP App asks to call a tool of its server: the agent's consent gate for it
+  /// (`Agent.approveAppToolCall`). [frame] - the asking frame's app id - rides on the request's
+  /// `app`, so the card is drawn with THAT frame. Throws when the agent is not ready or the call
+  /// was refused.
+  Future<void> approveAppToolCall(
+    AppToolCallRequest call, {
+    String? frame,
+    AbortSignal? signal,
+  }) async {
+    final current = _agent;
+    if (disposed || current == null) throw StateError('The agent is not ready');
+    await current.approveAppToolCall(
+      call,
+      signal: signal,
+      onEvent: (event) {
+        if (disposed) return;
+        final json = event.toJson();
+        final app = json['app'];
+        if (frame != null && json['type'] == 'tool.approval-requested' && app is Map) {
+          json['app'] = {...app.cast<String, Object?>(), 'frame': frame};
+        }
+        apply(EventAction(json, maxEvents: maxEvents, at: _now()));
+      },
+    );
+  }
+
+  /// An MCP App asks the agent's model for an answer (`Agent.sampleForApp`), after [approve].
+  Future<Map<String, Object?>> sampleForApp({
+    required String server,
+    required String resourceUri,
+    required Object? params,
+    required Future<bool> Function(AppSamplingView view) approve,
+    AbortSignal? signal,
+  }) async {
+    final current = _agent;
+    if (disposed || current == null) throw StateError('The agent is not ready');
+    return current.sampleForApp(
+      server: server,
+      resourceUri: resourceUri,
+      params: params,
+      approve: (view, _) => approve(view),
+      signal: signal,
+      onEvent: (event) {
+        if (!disposed) apply(EventAction(event.toJson(), maxEvents: maxEvents, at: _now()));
+      },
+    );
+  }
+
   @override
   bool send(String text) => _control?.send(text) ?? false;
 

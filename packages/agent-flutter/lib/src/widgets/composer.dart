@@ -47,6 +47,7 @@ class AgentComposer extends StatefulWidget {
     this.onOpenGraph,
     this.textOnly = false,
     this.placeholder,
+    this.draft,
   });
 
   final bool running;
@@ -84,6 +85,10 @@ class AgentComposer extends StatefulWidget {
   final bool textOnly;
   final String? placeholder;
 
+  /// Text to append to the box once per id (an MCP App's message the person accepted): never
+  /// sent for them.
+  final ({String id, String text})? draft;
+
   @override
   State<AgentComposer> createState() => _AgentComposerState();
 }
@@ -91,6 +96,25 @@ class AgentComposer extends StatefulWidget {
 class _AgentComposerState extends State<AgentComposer> {
   final _text = TextEditingController();
   final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _takeDraft(null);
+  }
+
+  @override
+  void didUpdateWidget(AgentComposer old) {
+    super.didUpdateWidget(old);
+    _takeDraft(old.draft?.id);
+  }
+
+  void _takeDraft(String? before) {
+    final d = widget.draft;
+    if (d == null || d.id == before) return;
+    final now = _text.text;
+    _text.text = now.trim().isEmpty ? d.text : '$now\n\n${d.text}';
+  }
 
   @override
   void dispose() {

@@ -112,6 +112,10 @@ class ApprovalView extends JsonView {
   /// A helper the model started asks: its name / role.
   Json? get subagent => obj(json, 'subagent');
 
+  /// Set when an MCP App asks (not the agent): `server`, `tool` (the server's own name),
+  /// `resourceUri` and the asking frame (`frame`, its app id).
+  Json? get app => obj(json, 'app');
+
   /// Set on a request about an MCP server's skill about to enter the agent's context, not a tool
   /// call (the core's `McpSkillConsentView`): the SERVER's words, shown as plain text. A decided
   /// request keeps who and what, not the text (`body`).
@@ -289,6 +293,9 @@ class ChatMessageView extends JsonView {
   UsageView? get usage => obj(json, 'usage') == null ? null : UsageView(obj(json, 'usage')!);
   int? get durationMs => iOrNull('durationMs');
   List<String> get skills => [for (final x in list(json, 'skills')) '$x'];
+
+  /// The MCP Apps its tool calls came with (`AgentUiState.apps` entries).
+  List<Json> get apps => objs(json, 'apps');
 
   /// The lessons the agent wrote down while it produced this answer (`learned: a, b`).
   List<String> get learned => [for (final x in list(json, 'learned')) '$x'];

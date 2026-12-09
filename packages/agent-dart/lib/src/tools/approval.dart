@@ -47,6 +47,7 @@ class ToolApprovalRequest {
     this.summary,
     this.mcpSkills,
     this.skill,
+    this.app,
   });
 
   /// Unique per request - echo it back from a UI.
@@ -72,6 +73,10 @@ class ToolApprovalRequest {
   /// to enter the model's context (`toolName` is `load_skill`): the TypeScript
   /// `McpSkillConsentView` as JSON - the SERVER's words, to show as plain text.
   final Map<String, Object?>? skill;
+
+  /// Set when the call comes from an MCP App (`Agent.approveAppToolCall`), not the model: the
+  /// app's server, the tool's own name there and the app's `ui://` resource. A UI says so.
+  final ({String server, String tool, String resourceUri})? app;
 }
 
 /// What the gate hands `onRequest` beside the request: [signal] aborts when the question ends
@@ -273,6 +278,7 @@ Future<void> gateToolCall(
   ApprovalSummarizer? summarize,
   bool codeExecution = false,
   List<String>? mcpSkills,
+  ({String server, String tool, String resourceUri})? app,
   required ApprovalEvents events,
   AbortSignal? signal,
 }) async {
@@ -336,6 +342,7 @@ Future<void> gateToolCall(
     toolCallId: toolCallId,
     summary: summary,
     mcpSkills: bySkill ? mcpSkills : null,
+    app: app,
   );
   events.requested(req);
   final asked = AbortController();

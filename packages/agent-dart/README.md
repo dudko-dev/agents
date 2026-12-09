@@ -212,6 +212,17 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   generated skills (`McpSkillsOptions(dynamic: true)`: read whole into a snapshot before anyone
   is asked, the yes bound to its digests, its files served from memory; 512 files, 16 MiB, 64
   directories, 8 levels, 64 MiB for all of one agent's copies).
+- **MCP Apps** (`ConnectMcpOptions.apps` / `McpHttpServerConfig.apps`; the browser core's
+  `mcp/apps.ts`, the apps part of `mcp/http.ts` and `app-sampling.ts`, ported): the
+  `io.modelcontextprotocol/ui` extension declared, a tool's `_meta.ui` read (`visibility`: a tool
+  for its app only is not mounted, its own key kept for the app), `mcp.app` emitted when such a
+  tool returns, and `ConnectedMcp.apps` for the host: `readUiResource` (only a `ui://` its server
+  declared, the MIME type and size checked, cached), `appTool`, `readResource` (a file an app hands
+  over, from its own server) and `callAppTool`. `Agent.approveAppToolCall` puts an app's call
+  through the consent gate (the request says it is the app's; "always allow" kept under the app's
+  own key, `appGrantKey`, apart from the model's) and `Agent.sampleForApp` answers an app's
+  `sampling/createMessage` with the agent's model after the person said yes (`config.appSampling`:
+  caps, a rate per app, no tools). The frame is the Flutter package's.
 - **MCP elicitation** (`onElicitation`, `elicitation` of `ConnectMcpOptions`): a server's question
   in the middle of a tool call - a form, or with `elicitation.url` a link - answered by the HOST,
   never the model, as the browser core does (`mcp/elicitation.ts` ported): the form reduced to the
@@ -244,7 +255,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 ## Not yet (later stages)
 
-MCP Apps (sandboxed frames); a graph's `mcpServers`; skills
+A graph's `mcpServers`; skills
 a graph's `skills` and a node of kind `human` (the Orchestrator mode names
 none of them yet); `chooseMode` (the triage
 alone, for a host that runs the stages itself); media tools (images, speech, transcription) and attachments

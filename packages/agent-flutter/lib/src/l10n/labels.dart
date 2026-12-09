@@ -15,6 +15,30 @@ export 'catalogs/all.g.dart' show agentLabelLocales;
 /// The strings a Flutter chat needs that agent-web-ui's catalogs do not have (yet): English, the
 /// host's to translate (`withOverrides`). Kept few on purpose.
 const Map<String, Object> flutterOnlyLabels = {
+  'appCancel': 'Cancel',
+  'mcpApps': 'Its apps (drawn in the chat, on an origin of their own)',
+  'appReason.platform': 'this device has no web view to run it in',
+  'appFullscreenBadge': 'full screen',
+  'appFullscreenExit': 'Exit full screen',
+  'appDownloadLead': 'The app “{server}” wants to save a file to your device',
+  'appDownloadNoType': 'type not given',
+  'appDownloadFromServer': 'Read from the server “{server}” for the app.',
+  'appDownloadFromApp': 'Made by the app inside its frame.',
+  'appDownloadNote':
+      'This app saves it, not the MCP App. Programs, scripts and web pages are never saved; check the name before you save.',
+  'appDownloadSave': 'Save file',
+  'appSamplingLead': 'The app “{server}” asks the agent’s model for an answer',
+  'appSamplingSystem': 'Its instructions',
+  'appSamplingUser': 'Asks',
+  'appSamplingAssistant': 'Earlier answer',
+  'appSamplingImages': {'one': '{count} image', 'other': '{count} images'},
+  'appSamplingTokens': 'Up to {tokens} tokens.',
+  'appSamplingTokensCut': 'Up to {tokens} tokens (the app asked for {asked}).',
+  'appSamplingNote':
+      'Only this text is sent - not your chat. The answer goes to the app only, and its tokens count in your total.',
+  'appSamplingAllow': 'Allow once',
+  'appSamplingAlways': 'Always for this app',
+  'appSamplingDeny': 'Deny',
   'emptyState': 'Ask the agent to do something.',
   'restoring': 'Loading the conversation…',
   'subagentStatus.running': 'running',

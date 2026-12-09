@@ -64,7 +64,18 @@ avoided goes in the README.
   vault bound to the address, the OAuth round trip through `flutter_web_auth_2`, a rule per tool,
   `applyTo`), `elicitation_form.dart` (a port of agent-web-ui's `elicitation.ts`: the queue, the
   form's fields / draft / answer, the link). Widgets: `widgets/mcp.dart` (`ElicitationPrompt`,
-  `McpServersPanel`, `McpServerForm`). Tests: `test/mcp_servers_test.dart` (against the real test
+  `McpServersPanel`, `McpServerForm`). MCP Apps: `mcp_app.dart` (PURE Dart, a port of
+  agent-web-ui's `mcp-app.ts` / `mcp-app-policy.ts` / `prompt-arming.ts`: the policy and its token,
+  the sandbox target, the shell, `McpAppSandboxLink`, `McpAppBridge`, links, messages, downloads,
+  display modes, `PromptArming`, a WHATWG-href subset that is stricter than a browser, never looser),
+  `mcp_app_host.dart` (`McpAppHost`, a port of the React package's `useMcpAppHost`),
+  `mcp_app_surface*.dart` (the drawing surface: a WebView page with the shell and a relay on
+  Android / iOS / macOS, an `<iframe>` on the web, none on Linux / Windows); widgets
+  `widgets/mcp_app.dart` (`McpAppFrame`, `AppRequestPrompt`, `ArmedButton`). A change to those
+  TypeScript files is made here too: `tool/gen_mcp_app_fixtures.mjs` writes
+  `test/generated/mcp_app_cases.json` (each function and scripted bridge / link / arming
+  conversations run by the TypeScript) and `test/mcp_app_test.dart` runs the port on them and the
+  generator's `--check`; `test/mcp_app_frame_test.dart` drives the frame over a fake surface. Tests: `test/mcp_servers_test.dart` (against the real test
   servers, through the Dart core's `test/helpers/mcp_servers.ts`), `test/mcp_widgets_test.dart`.
 - `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`,
 - `lib/src/widgets/notebook.dart` — `LearnedSkills` (the notebook) and `MemoryCard` (a fact with
@@ -140,7 +151,14 @@ deleted with the server, the host's rules over the servers'; the question card: 
 plain, the form checked before it is sent and sent once, an unsafe link never offered, a new
 question from an empty form, the queue cancelled on a stop and on dispose; the skill consent card:
 the server's text plain, its preview collapsed, Deny with the skill's reason, "Always for this
-server" only where offered), and the notebook's
+server" only where offered; MCP Apps: the policy from declared origins only, the policy token
+canonical, the sandbox target on another origin (https, loopback http), the shell pinned to the
+proxy's exact URL, the handshake by window AND origin and once, the bridge's allow-list, checks,
+cap and order, nothing but `ping` before `ui/initialize`, links / messages / downloads checked,
+a linked file read from the app's own server and judged again, full screen only declared and on a
+press, every "yes" an `ArmedButton` (shown, uncovered and still 500 ms; a held key never counts),
+an app's tool call through the agent's gate with its frame, one request per app at a time, no app
+without an origin of its own), and the notebook's
 (never a lesson's instructions in the state, only the agent's own lessons, a stored record that is
 not a skill skipped, a bad name never written, Undo once): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).

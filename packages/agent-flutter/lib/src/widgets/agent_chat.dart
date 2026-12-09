@@ -15,6 +15,7 @@ import '../controller/controller.dart';
 import '../controller/remote_controller.dart';
 import '../l10n/labels.dart';
 import '../mcp/elicitation_form.dart';
+import '../mcp/mcp_app_host.dart';
 import '../mcp/mcp_servers.dart';
 import '../state/json.dart';
 import '../state/types.dart';
@@ -24,6 +25,7 @@ import '../theme/theme.dart';
 import 'composer.dart';
 import 'graph.dart';
 import 'mcp.dart';
+import 'mcp_app.dart';
 import 'messages.dart';
 import 'parts.dart';
 import 'prompts.dart';
@@ -151,6 +153,8 @@ class AgentChat extends StatefulWidget {
     this.elicitationBuilder,
     this.onOpenElicitationLink,
     this.toolCardBuilder,
+    this.mcpApps,
+    this.showApps = true,
   });
 
   final AgentController controller;
@@ -242,6 +246,13 @@ class AgentChat extends StatefulWidget {
   /// A tool call as a card in its answer (a fact remembered: `MemoryCard`); null for the rest.
   final ToolCardBuilder? toolCardBuilder;
 
+  /// MCP Apps: drawn in their answers (`McpAppFrame`), on an origin of their own through the
+  /// host's sandbox page; what they ask besides a tool call as cards above the message box.
+  final McpAppHost? mcpApps;
+
+  /// Draw MCP Apps (default true; needs [mcpApps]).
+  final bool showApps;
+
   @override
   State<AgentChat> createState() => _AgentChatState();
 }
@@ -260,6 +271,7 @@ class _AgentChatState extends State<AgentChat> {
   void initState() {
     super.initState();
     widget.controller.addListener(_onChange);
+    widget.mcpApps?.addListener(_bound);
     _watchHistory();
     _bind();
   }
@@ -309,6 +321,10 @@ class _AgentChatState extends State<AgentChat> {
       old.controller.removeListener(_onChange);
       widget.controller.addListener(_onChange);
     }
+    if (old.mcpApps != widget.mcpApps) {
+      old.mcpApps?.removeListener(_bound);
+      widget.mcpApps?.addListener(_bound);
+    }
     if (old.history != widget.history) {
       _listed = false;
       _watchHistory();
@@ -336,6 +352,7 @@ class _AgentChatState extends State<AgentChat> {
   @override
   void dispose() {
     widget.controller.removeListener(_onChange);
+    widget.mcpApps?.removeListener(_bound);
     unawaited(_watch?.cancel());
     _binding?.removeListener(_bound);
     _binding?.dispose();
@@ -429,7 +446,13 @@ class _AgentChatState extends State<AgentChat> {
         labels: labels,
         child: ValueListenableBuilder<AgentSnapshot>(
           valueListenable: widget.controller,
-          builder: (context, s, _) => _panel(context, theme, labels, s),
+          builder: (context, s, _) => McpAppApprovalScope(
+            onApprove: (id, {required remember}) =>
+                widget.controller.approve(id, remember: remember),
+            onDeny: (id, reason) => widget.controller.deny(id, reason),
+            allowRemember: widget.allowRemember ?? widget.controller is! RemoteAgentController,
+            child: _panel(context, theme, labels, s),
+          ),
         ),
       ),
     );
@@ -576,10 +599,16 @@ class _AgentChatState extends State<AgentChat> {
             },
           )
         : null;
-    final waiting = (approvals != null || questions != null || elicitations != null)
+    final apps = widget.showApps ? widget.mcpApps : null;
+    apps?.approvals = [for (final a in s.pendingApprovals) a.json];
+    final appRequests = apps != null && apps.requests.isNotEmpty
+        ? AppRequestPrompt(requests: apps.requests, onAnswer: apps.answer)
+        : null;
+    final waiting =
+        (approvals != null || questions != null || elicitations != null || appRequests != null)
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [?approvals, ?questions, ?elicitations],
+            children: [?approvals, ?questions, ?elicitations, ?appRequests],
           )
         : null;
     final composerFallback = AgentComposer(
@@ -607,6 +636,7 @@ class _AgentChatState extends State<AgentChat> {
       onStopSubagent: (id) => c.stopSubagent(id),
       graph: s.graph ?? _runMessage(s)?.graph,
       onOpenGraph: () => _openGraph(context, s.runMessageId, null),
+      draft: apps?.draft,
     );
     final composer = widget.showComposer
         ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)
@@ -651,6 +681,13 @@ class _AgentChatState extends State<AgentChat> {
             onOpenFile: widget.onOpenFile,
             onOpenGraph: (id, focus) => _openGraph(context, id, focus),
             toolCardBuilder: widget.toolCardBuilder,
+            appBuilder: apps == null
+                ? null
+                : (context, app, m) => McpAppFrame(
+                    key: ValueKey('mcp-app-${app['id']}'),
+                    app: McpAppRef.fromJson(app),
+                    host: apps,
+                  ),
           );
     Widget pane(Widget child) => t.isGlass
         ? ClipRect(

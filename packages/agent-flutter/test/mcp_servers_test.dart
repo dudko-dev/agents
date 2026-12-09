@@ -141,6 +141,32 @@ void main() {
     },
   );
 
+  test('a server\'s apps: off by default; on, the host reads them from that server only', () async {
+    final mcp = await LocalMcp.start({'appTools': true});
+    addTearDown(mcp.close);
+    final vault = MemoryVaultForTests();
+    final m = McpServers(vault: vault, redirectUrl: _redirect);
+    addTearDown(m.dispose);
+    await m.add(McpServerSpec(name: 'travel', url: mcp.url));
+    expect(m.appsOf('travel'), isNull);
+    // Off: an app-only tool is not mounted at all.
+    expect(m.tools.keys, isNot(contains('travel__flights.refresh')));
+    await m.add(McpServerSpec(name: 'travel', url: mcp.url, apps: true));
+    expect(
+      m.server('travel')!.status,
+      McpServerStatus.connected,
+      reason: m.server('travel')!.error,
+    );
+    expect(jsonDecode(vault.raw['mcp-servers']!), [containsPair('apps', true)]);
+    final apps = m.appsOf('travel')!;
+    final res = await apps.readUiResource('travel', 'ui://travel/results.html');
+    expect(res.html, isNotEmpty);
+    expect(m.appsOf('elsewhere'), isNull);
+    // Switched off (disabled) again: nothing to read from.
+    await m.setEnabled('travel', false);
+    expect(m.appsOf('travel'), isNull);
+  });
+
   group('headers (guard: kept in the vault, bound to the address)', () {
     late LocalMcp mcp;
     setUpAll(() async => mcp = await LocalMcp.start({'requireAuth': true}));

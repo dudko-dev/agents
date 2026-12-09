@@ -8,6 +8,7 @@
 // every stream and session.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
@@ -15,9 +16,10 @@ import '../abort.dart';
 import '../json.dart' show asJson;
 import '../tools/schema.dart';
 import '../tools/tool.dart';
-import '../tools/wrap.dart' show ToolRunContext;
+import '../tools/wrap.dart' show ToolRunContext, toolRunContextOf;
 import '../events.dart' show JsonAgentEvent;
 import 'elicitation.dart';
+import 'apps.dart';
 import 'listen.dart';
 import 'oauth.dart';
 import 'shared.dart';
@@ -37,6 +39,7 @@ class McpHttpServerConfig {
     this.protocol,
     this.transport,
     this.skills,
+    this.apps,
   });
 
   final String url;
@@ -77,6 +80,11 @@ class McpHttpServerConfig {
   /// `modern`). The skills come with the server's tools (each mounted tool carries them), so
   /// merging `tools` into the agent's config is all a host does. Third-party text: knowledge only.
   final Object? skills;
+
+  /// MCP Apps for THIS server, over the connection's `apps`: `false` keeps its apps off while other
+  /// servers' are shown (nothing declared, no app read, no `mcp.app` event, a tool for its app only
+  /// not mounted); `true` turns them on for this server alone. Left out, the connection's decides.
+  final bool? apps;
 }
 
 /// A mounted tool, for a catalogue.
@@ -86,17 +94,23 @@ class McpCatalogEntry {
     required this.description,
     required this.server,
     this.readOnly = false,
+    this.app,
   });
   final String name;
   final String description;
   final String server;
   final bool readOnly;
 
+  /// With `apps`: the MCP App (`ui://…`) the tool declares. Its results then come with an
+  /// `mcp.app` event, and the host can show the app (`ConnectedMcp.apps`).
+  final String? app;
+
   Map<String, Object?> toJson() => {
     'name': name,
     'description': description,
     'server': server,
     if (readOnly) 'readOnly': true,
+    'app': ?app,
   };
 }
 
@@ -112,6 +126,8 @@ class McpListedTool {
     required this.description,
     required this.readOnly,
     required this.destructive,
+    this.app,
+    this.visibility,
   });
   final String server;
   final String name;
@@ -127,6 +143,16 @@ class McpListedTool {
   /// says `false`.
   final bool destructive;
 
+  /// The MCP App (`ui://…`) it declares in `_meta.ui`, read for this description whatever the
+  /// server's apps mode.
+  final String? app;
+
+  /// `_meta.ui.visibility` (the default both when absent), with [app] only.
+  final List<String>? visibility;
+
+  /// An app of the server may call it (`ConnectedMcp.apps.appTool` answers for it).
+  bool appCallable = false;
+
   Map<String, Object?> toJson() => {
     'server': server,
     'name': name,
@@ -136,7 +162,9 @@ class McpListedTool {
     'description': description,
     'readOnly': readOnly,
     'destructive': destructive,
-    'appCallable': false,
+    'app': ?app,
+    'visibility': ?visibility,
+    'appCallable': appCallable,
   };
 }
 
@@ -175,8 +203,13 @@ class ConnectedMcp {
     required this.protocols,
     required Future<void> Function(String name) refresh,
     required Future<void> Function() close,
+    this.apps,
   }) : _refresh = refresh,
        _close = close;
+
+  /// MCP Apps, present only on a connection made with `apps`: read an app's HTML and make the
+  /// tool calls an app asks for.
+  final McpAppsConnection? apps;
 
   /// The tools, keyed `server__tool`, to merge into the agent's `tools`. Rewritten in place by
   /// [refreshServer].
@@ -196,6 +229,50 @@ class ConnectedMcp {
   Future<void> close() => _close();
 }
 
+/// The host's side of MCP Apps for one connection (`apps`). Every call names the server: an app
+/// may read and call only what its own server declared.
+///
+/// - [readUiResource] reads an app's document with `resources/read` - only a `ui://` URI that a
+///   tool of THAT server declares in its current listing, from that server and nowhere else;
+///   checked (MIME type, size, URI) and cached per connection.
+/// - [appTool] is a server's tool an app may call: listed, with `visibility` including `app`.
+/// - [readResource] reads a resource of that server for a file its app asks the host to save.
+/// - [callAppTool] sends that tool call and returns the raw result for the app. It does NOT ask
+///   the user: a host calls it only after its consent (`Agent.approveAppToolCall`).
+class McpAppsConnection {
+  McpAppsConnection({
+    required this.readUiResource,
+    required this.appTool,
+    required this.readResource,
+    required this.callAppTool,
+  });
+  final Future<McpAppResource> Function(String server, String uri, {AbortSignal? signal})
+  readUiResource;
+  final McpAppTool? Function(String server, String name) appTool;
+  final Future<McpAppDownloadResource> Function(
+    String server,
+    String uri, {
+    AbortSignal? signal,
+    int? maxBytes,
+  })
+  readResource;
+  final Future<Map<String, Object?>> Function(
+    String server,
+    String name,
+    Map<String, Object?> args, {
+    AbortSignal? signal,
+  })
+  callAppTool;
+}
+
+var _serverIdSeq = 0;
+
+String _newServerId() {
+  _serverIdSeq += 1;
+  final r = math.Random.secure();
+  return 'mcp-server-${List.generate(8, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}-$_serverIdSeq';
+}
+
 /// Options of [connectMcpHttp].
 class ConnectMcpOptions {
   const ConnectMcpOptions({
@@ -207,6 +284,7 @@ class ConnectMcpOptions {
     this.httpClient,
     this.onElicitation,
     this.elicitation,
+    this.apps,
   });
   final String? clientName;
   final String? clientVersion;
@@ -232,6 +310,12 @@ class ConnectMcpOptions {
   /// Its settings: `timeoutMs` (300 000), `maxPerToolCall` (5), `maxPerRun` (20), `url`,
   /// `subagents`.
   final McpElicitationOptions? elicitation;
+
+  /// MCP Apps (the `io.modelcontextprotocol/ui` extension): declare it in the handshake, read each
+  /// tool's `_meta.ui`, emit an `mcp.app` event in a run when such a tool returns, and give the host
+  /// `ConnectedMcp.apps` to read the app and make the calls it asks for. A tool whose `visibility`
+  /// leaves out `model` is then not mounted. Off by default: the wire is unchanged.
+  final bool? apps;
 }
 
 /// Hard stop for a server whose pagination never ends.
@@ -345,6 +429,20 @@ Future<ConnectedMcp> connectMcpHttp(
   final unmountedKeys = <String, Set<String>>{};
   // server name -> its skills (`skills: true`, 2026-07-28, the server offers the extension).
   final skillCatalogs = <String, McpSkillCatalog>{};
+  // MCP Apps (`apps`): per server, the tools as an app sees them (every listed tool, by its own
+  // name) and the app documents read so far (a failed read is not kept). Each server has a mode
+  // of its own (`McpHttpServerConfig.apps` over `ConnectMcpOptions.apps`).
+  final appsModes = {
+    for (final e in servers.entries) e.key: mcpAppsModeOf(e.value.apps, opts.apps),
+  };
+  final appsOn = appsModes.values.contains('on');
+  final appToolsOf = <String, Map<String, McpAppTool>>{};
+  final appResources = <String, Map<String, Future<McpAppResource>>>{};
+  // Per server, this connection's identity (`McpAppTool.serverId`): opaque, made here, so that an
+  // app's "always allow" never passes to another connection under the same name.
+  final serverIds = <String, String>{};
+  String serverIdOf(String name) => serverIds.putIfAbsent(name, _newServerId);
+  var appEventSeq = 0;
 
   Future<_ServerConnect> open(String name, McpHttpServerConfig cfg) async {
     final out = _ServerConnect(name);
@@ -358,6 +456,7 @@ Future<ConnectedMcp> connectMcpHttp(
       // is declared only where that revision may be spoken.
       final skillsSetting = mcpSkillsSettingOf(cfg.skills, name);
       final skillsWanted = skillsSetting.on && mode != 'legacy';
+      final appsOn = mcpAppsModeOf(cfg.apps, opts.apps) == 'on';
       if (skillsSetting.on && mode == 'legacy') {
         log(
           'warn',
@@ -431,9 +530,14 @@ Future<ConnectedMcp> connectMcpHttp(
         // Elicitation is declared only with a handler: without one a server cannot ask.
         capabilities: {
           if (sessionOf(name) != null) 'elicitation': sessionOf(name)!.capability,
-          if (provider is McpEnterpriseOAuthProvider || skillsWanted)
+          if (provider is McpEnterpriseOAuthProvider || skillsWanted || appsOn)
             'extensions': {
               if (provider is McpEnterpriseOAuthProvider) provider.extension: {},
+              // MCP Apps: declared only where they are on for this server.
+              if (appsOn)
+                mcpAppsExtension: {
+                  'mimeTypes': [mcpAppMimeType],
+                },
               if (skillsWanted) mcpSkillsExtension: {},
             },
         },
@@ -630,7 +734,9 @@ Future<ConnectedMcp> connectMcpHttp(
       return false;
     }
 
-    final unmounted = <({McpListedTool entry, String prefixed})>[];
+    final unmounted = <({McpListedTool entry, String prefixed, McpAppTool? app})>[];
+    final appTools = <String, McpAppTool>{};
+    final appsMode = appsModes[name] ?? 'off';
     var mounted = 0;
     for (final t in descriptors) {
       final toolName = t['name'] as String;
@@ -639,6 +745,7 @@ Future<ConnectedMcp> connectMcpHttp(
       final readOnly = annotations['readOnlyHint'] == true;
       final titled = t['title'] is String ? t['title'] as String : annotations['title'];
       final description = t['description'] is String ? t['description'] as String : '';
+      final declared = mcpAppToolMeta(t);
       final entry = McpListedTool(
         server: name,
         name: toolName,
@@ -648,20 +755,59 @@ Future<ConnectedMcp> connectMcpHttp(
         description: description,
         readOnly: readOnly,
         destructive: !readOnly && annotations['destructiveHint'] != false,
+        app: declared.resourceUri,
+        visibility: declared.resourceUri != null ? declared.visibility : null,
       );
       listed.add(entry);
+      // MCP Apps: read only with apps on for this server - or declined, for `visibility` alone. A
+      // tool for its app only is not the model's either way.
+      final ui = appsMode != 'off' ? declared : null;
+      if (appsMode == 'on' && ui?.refusedUri != null) {
+        log(
+          'warn',
+          '[mcp] $name: tool "$toolName" declares an app that is not a ui:// URI (${ui!.refusedUri}); ignored',
+        );
+      }
+      if (ui != null && !ui.visibility.contains('model')) {
+        if (appsMode == 'declined') {
+          log(
+            'info',
+            '[mcp] $name: tool "$toolName" is for its app only, and apps are off for this server; not mounted',
+          );
+          unmounted.add((entry: entry, prefixed: prefixed, app: null));
+          continue;
+        }
+        unmounted.add((
+          entry: entry,
+          prefixed: prefixed,
+          app: ui.visibility.contains('app')
+              ? McpAppTool(
+                  name: toolName,
+                  key: '',
+                  description: description,
+                  inputSchema: t['inputSchema'],
+                  readOnly: readOnly,
+                  visibility: ui.visibility,
+                  resourceUri: ui.resourceUri,
+                  serverId: serverIdOf(name),
+                )
+              : null,
+        ));
+        log('info', '[mcp] $name: tool "$toolName" is for its app only; not mounted');
+        continue;
+      }
       if (prefixed.length > _maxToolNameLength) {
         log(
           'warn',
           '[mcp] $name: tool "$toolName" exceeds the $_maxToolNameLength-char name limit; skipping',
         );
-        unmounted.add((entry: entry, prefixed: prefixed));
+        unmounted.add((entry: entry, prefixed: prefixed, app: null));
         continue;
       }
       final key = _uniqueKey(prefixed, (k) => tools.containsKey(k) || takenByOthers(k));
       if (key.isEmpty) {
         log('warn', '[mcp] $name: cannot find a free name for tool "$toolName"; skipping');
-        unmounted.add((entry: entry, prefixed: prefixed));
+        unmounted.add((entry: entry, prefixed: prefixed, app: null));
         continue;
       }
       if (key != prefixed) {
@@ -670,6 +816,20 @@ Future<ConnectedMcp> connectMcpHttp(
       entry
         ..key = key
         ..mounted = true;
+      final appUri = appsMode == 'on' ? ui?.resourceUri : null;
+      if (appsMode == 'on' && ui!.visibility.contains('app')) {
+        entry.appCallable = true;
+        appTools[toolName] = McpAppTool(
+          name: toolName,
+          key: key,
+          description: description,
+          inputSchema: t['inputSchema'],
+          readOnly: readOnly,
+          visibility: ui.visibility,
+          resourceUri: appUri,
+          serverId: serverIdOf(name),
+        );
+      }
       final outputSchema = t['outputSchema'] is Map
           ? (t['outputSchema'] as Map).cast<String, Object?>()
           : null;
@@ -685,6 +845,30 @@ Future<ConnectedMcp> connectMcpHttp(
         execute: (input, options) async {
           final args = input is Map ? input.cast<String, Object?>() : <String, Object?>{};
           final res = await callTool(name, transport, key, toolName, args, options);
+          // MCP Apps: the app of this tool can show the result. Told to the run (a UI is listening
+          // there), with the call's arguments and the result the app is given - never the app
+          // itself, which the host reads with `apps.readUiResource`.
+          if (appUri != null) {
+            final run = toolRunContextOf(options);
+            if (run != null) {
+              final result = mcpAppToolResultOf(res);
+              appEventSeq += 1;
+              run.emit(
+                JsonAgentEvent({
+                  'type': 'mcp.app',
+                  'id':
+                      'mcp-app-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}-$appEventSeq',
+                  'server': name,
+                  'tool': key,
+                  'toolName': toolName,
+                  'resourceUri': appUri,
+                  'input': args,
+                  'result': ?result,
+                  if (run.step != null) 'step': run.step!.toJson(),
+                }),
+              );
+            }
+          }
           String? note;
           final violation = outputSchema != null
               ? outputSchemaViolation(toolName, res, outputSchema)
@@ -718,7 +902,13 @@ Future<ConnectedMcp> connectMcpHttp(
       markMcpTool(tool, name, instructionsOf[name], skillCatalogs[name]);
       tools[key] = tool;
       catalog.add(
-        McpCatalogEntry(name: key, description: description, server: name, readOnly: readOnly),
+        McpCatalogEntry(
+          name: key,
+          description: description,
+          server: name,
+          readOnly: readOnly,
+          app: appUri,
+        ),
       );
       keys.add(key);
       mounted += 1;
@@ -731,9 +921,26 @@ Future<ConnectedMcp> connectMcpHttp(
         u.prefixed,
         (k) => tools.containsKey(k) || own.contains(k) || takenByOthers(k),
       );
-      if (key.isEmpty) continue;
+      if (key.isEmpty) {
+        if (u.app != null) {
+          log(
+            'warn',
+            '[mcp] $name: cannot find a free name for tool "${u.entry.name}"; its app may not call it',
+          );
+        }
+        continue;
+      }
       u.entry.key = key;
       own.add(key);
+      if (u.app != null) {
+        u.entry.appCallable = true;
+        appTools[u.app!.name] = u.app!.withKey(key);
+      }
+    }
+    if (appsMode == 'on') {
+      appToolsOf[name] = appTools;
+      // A new listing may declare other apps: what was read for the old one is read again.
+      appResources.remove(name);
     }
     log('info', '[mcp] $name: $mounted tools mounted');
   }
@@ -770,7 +977,101 @@ Future<ConnectedMcp> connectMcpHttp(
     results.add(McpServerResult(name: s.name, connected: true));
   }
 
+  McpTransport connectedTransport(String server) {
+    final t = transports[server];
+    if (t == null || t.closed) throw StateError('MCP server "$server" is not connected');
+    return t;
+  }
+
+  final apps = !appsOn
+      ? null
+      : McpAppsConnection(
+          readUiResource: (server, uri, {signal}) {
+            McpTransport t;
+            try {
+              t = connectedTransport(server);
+            } catch (e) {
+              return Future.error(e);
+            }
+            // Only an app a tool of THIS server declares: an app cannot be pointed at another
+            // server's resources, nor at a resource its server did not tie to a tool.
+            final declared = (appToolsOf[server]?.values ?? const <McpAppTool>[]).any(
+              (a) => a.resourceUri == uri,
+            );
+            if (!declared) {
+              return Future.error(
+                StateError('no tool of MCP server "$server" declares the app $uri'),
+              );
+            }
+            final cache = appResources.putIfAbsent(server, () => {});
+            final cached = cache[uri];
+            if (cached != null) return cached;
+            final reading = t.request('resources/read', {'uri': uri}, signal: signal).then((
+              result,
+            ) {
+              final resource = mcpAppResourceOf(server, uri, result);
+              // The audit trail the specification asks a host for: what the app may reach.
+              log('info', '[mcp] $server: app $uri - ${describeMcpAppPolicy(resource)}');
+              return resource;
+            });
+            // A failed read is not kept: the next one asks again.
+            reading.then<void>(
+              (_) {},
+              onError: (Object _) {
+                if (appResources[server]?[uri] == reading) cache.remove(uri);
+              },
+            );
+            cache[uri] = reading;
+            return reading;
+          },
+          appTool: (server, toolName) => appToolsOf[server]?[toolName],
+          readResource: (server, uri, {signal, maxBytes}) async {
+            final t = connectedTransport(server);
+            // Only a server whose apps are on: a declined one's app never runs here.
+            if (!appToolsOf.containsKey(server)) {
+              throw StateError('MCP Apps are off for the MCP server "$server"');
+            }
+            if (uri.isEmpty ||
+                uri.length > 2048 ||
+                RegExp(r'[\u0000-\u001f\u007f\s]').hasMatch(uri)) {
+              throw ArgumentError('a resource URI is one line of at most 2048 characters');
+            }
+            log(
+              'info',
+              '[mcp] $server: an app\'s download reads ${uri.length > 200 ? uri.substring(0, 200) : uri}',
+            );
+            final result = await t.request('resources/read', {'uri': uri}, signal: signal);
+            return mcpAppDownloadOf(uri, result, maxBytes ?? mcpAppMaxDownloadBytes);
+          },
+          callAppTool: (server, toolName, args, {signal}) async {
+            final t = connectedTransport(server);
+            final tool = appToolsOf[server]?[toolName];
+            // A call from an app to a tool whose visibility leaves out 'app' (or that its server
+            // does not list) is refused, and never reaches the server.
+            if (tool == null) {
+              throw StateError('MCP server "$server" has no tool "$toolName" that an app may call');
+            }
+            log('info', '[mcp] $server: an app called $toolName');
+            final res = await callTool(
+              server,
+              t,
+              tool.key,
+              toolName,
+              args,
+              ToolCallOptions(toolCallId: 'app', abortSignal: signal),
+            );
+            return mcpAppToolResultOf(res) ??
+                {
+                  'content': [
+                    {'type': 'text', 'text': 'The result was too large to hand to the app.'},
+                  ],
+                  'isError': true,
+                };
+          },
+        );
+
   return ConnectedMcp._(
+    apps: apps,
     tools: tools,
     catalog: catalog,
     listed: listed,
