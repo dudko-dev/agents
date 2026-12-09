@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 / 2026-12-09
+
+- A message typed while the agent works goes into that turn, not the next one; the local gateway says its protocol version (#381)
+
 ## 1.1.0 / 2026-12-08
 
 - **Decisions**: `dudkoAgent.decisionModel` lets a small decision model answer the agent's closed

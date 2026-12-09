@@ -1,3 +1,8 @@
+# 1.6.1 / 2026-12-09
+
+### :bug: Fixes
+- On `@dudko.dev/agent-web-ui` 1.7.1: a chat on a server steers the running turn, answers the assistant's questions, shows one card per approval and checks the protocol version (#381)
+
 # 1.6.0 / 2026-12-08
 
 ### :tada: Enhancements
