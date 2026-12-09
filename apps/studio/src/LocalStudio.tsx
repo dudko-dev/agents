@@ -980,6 +980,9 @@ export const LocalStudio = ({
   // once rather than after the list is read (on a phone it is above the column - an "Opening…"
   // first moved the whole column down when it came: a layout shift of 0.7).
   const [draftAtStart] = useState(() => readDraft() !== undefined)
+  // What the page opened on is shown (the address read, the draft put back or not): until then a
+  // page with something to put back says "Opening…" - the welcome never flashes before it.
+  const [settled, setSettled] = useState(false)
   const [selected, setSelected] = useState<string>()
   // The address this page was opened on (read once: later the address follows the canvas).
   const [startRoute] = useState<StudioRoute>(() => parseStudioPath(window.location.pathname, BASE))
@@ -1274,7 +1277,7 @@ export const LocalStudio = ({
       if (draft.input !== undefined) setInput(draft.input)
     }
     const route = startRoute
-    void (async () => {
+    const resolve = async () => {
       if (route.kind === 'import') {
         // Exactly the record this address names: no other slot is read.
         let handed: PipelineDocument | undefined
@@ -1323,7 +1326,8 @@ export const LocalStudio = ({
       }
       if (handed && (await openHanded(handed))) return
       await putDraft()
-    })()
+    }
+    void resolve().finally(() => setSettled(true))
     // Once, when the list is read: the handoff slots are empty after it.
   }, [listed, open])
   const draftNow = useRef<Draft | undefined>(undefined)
@@ -2117,7 +2121,7 @@ export const LocalStudio = ({
     )
   } else if (!definition) {
     work =
-      listed || !draftAtStart ? (
+      settled || (!draftAtStart && startRoute.kind === 'home') ? (
         <Welcome
           onNew={newPipeline}
           onExample={fromExample}

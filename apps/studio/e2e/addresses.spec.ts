@@ -19,7 +19,18 @@ const addressOf = (page: Page) => {
 
 /** A new pipeline saved under `name`; answers its address. */
 const saveNew = async (page: Page, name: string) => {
-  await importDefinition(page)
+  // From the welcome, or over a canvas (another tab's draft put back): a new pipeline either way.
+  const welcome = page.getByRole('button', { name: 'New pipeline' })
+  await expect(welcome.or(page.locator('.st-editor'))).toBeVisible()
+  if (await welcome.isVisible()) await importDefinition(page)
+  else {
+    await page.getByRole('button', { name: 'New', exact: true }).click()
+    await page.locator('.st-editor .awr-pipeline input[type=file]').setInputFiles({
+      name: 'review-loop.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(REVIEW_LOOP)),
+    })
+  }
   await page.getByLabel('Pipeline id').fill(name)
   await page.getByRole('button', { name: 'Save version' }).click()
   await expect(page.locator('.st-notice').first()).toHaveText(`Saved ${name} v1 in this browser.`)
