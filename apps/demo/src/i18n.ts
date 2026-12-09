@@ -246,6 +246,8 @@ export const ES_LABELS: AgentLabels = {
   bytes,
 
   historyEmpty: 'Aún no hay chats guardados.',
+  chatNotHere:
+    'Este chat no está en este dispositivo. Los chats se guardan en el navegador donde se crearon: un enlace a un chat solo lo abre allí.',
   deleteChat: 'Eliminar chat',
   messagesCount: (n) => count(n, 'mensaje', 'mensajes'),
 
@@ -874,6 +876,8 @@ export const DE_LABELS: AgentLabels = {
   bytes,
 
   historyEmpty: 'Noch keine gespeicherten Chats.',
+  chatNotHere:
+    'Dieser Chat ist nicht auf diesem Gerät. Chats bleiben in dem Browser, in dem sie entstanden sind: Ein Link zu einem Chat öffnet ihn nur dort.',
   deleteChat: 'Chat löschen',
   messagesCount: (n) => count(n, 'Nachricht', 'Nachrichten'),
 
