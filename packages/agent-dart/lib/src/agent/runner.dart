@@ -7,6 +7,8 @@ import 'dart:async';
 
 import '../abort.dart';
 import '../config.dart';
+import '../decision.dart';
+import '../decision_provider.dart';
 import '../events.dart';
 import '../json.dart';
 import '../limits.dart';
@@ -24,6 +26,7 @@ import '../tiers.dart';
 import '../tools/approval.dart';
 import '../tools/ask_user.dart';
 import '../tools/mode.dart';
+import '../tools/search.dart';
 import '../tools/tool.dart';
 import '../tools/wrap.dart';
 import '../util.dart';
@@ -34,6 +37,7 @@ import 'internal.dart';
 import 'planner.dart';
 import 'replanner.dart';
 import 'synthesizer.dart';
+import 'triage.dart';
 
 const _directDescriptionChars = 160;
 
@@ -67,8 +71,9 @@ class RunOptions {
   /// Steer the run while it goes (`createRunControl()`).
   final RunControl? control;
 
-  /// This run with or without the planner, whatever `config.planning` says.
-  final bool? planning;
+  /// This run with or without the planner (true | false | 'auto'), whatever `config.planning`
+  /// says.
+  final Object? planning;
 }
 
 class RunResult {
@@ -173,7 +178,19 @@ class Agent implements HelperAgent {
     required this.askUserRoute,
     required this.spawnBuiltIn,
     required this.builtinNames,
+    required this.decisionModel,
+    required this.strategy,
+    required this.catalog,
+    required this.toolDefTokens,
   }) : _cfg = cfg;
+
+  /// `config.decisionModel`, resolved (a spec built into a model). Absent when the feature is off.
+  final DecisionModel? decisionModel;
+
+  /// The effective tool selection: 'all' | 'plan-narrowed' | 'search' ('auto' resolved).
+  final String strategy;
+  final List<ToolCatalogEntryOf> catalog;
+  final int toolDefTokens;
 
   /// Set when this agent IS a helper the model started: what it takes over from its caller.
   final SpawnSeed? seed;
@@ -219,8 +236,7 @@ class Agent implements HelperAgent {
   int get contextWindowTokens => _cfg.compaction.contextWindowTokens;
 
   /// The effective tool selection ('auto' resolved).
-  String get toolStrategy =>
-      _cfg.toolSelectionStrategy == 'plan-narrowed' ? 'plan-narrowed' : 'all';
+  String get toolStrategy => strategy;
 
   List<ToolCatalogEntry> listTools() => [
     for (final e in baseTools.entries)
@@ -235,22 +251,15 @@ class Agent implements HelperAgent {
   /// What every call carries whatever the transcript (`promptOverheadTokens`): the stage
   /// instructions, the host's system prompt, the tool definitions.
   int _fixedPromptTokens() {
-    var tools = 0;
-    for (final e in baseTools.entries) {
-      tools += estimateTokens(
-        jsonStringify({
-          'name': e.key,
-          'description': e.value.description ?? '',
-          'parameters': e.value.inputSchema,
-        }),
-      );
-    }
+    // Under tool search only a few definitions are sent at a time (SEARCH_TOOLS_ALLOWANCE).
+    final tools = strategy == 'search' && toolDefTokens > 3000 ? 3000 : toolDefTokens;
     // 1500: the base allowance of the TypeScript cores; '\n': the empty skills text.
     return 1500 + estimateTokens(config.systemPrompt ?? '') + tools + estimateTokens('\n');
   }
 
-  String _plannerCatalog() =>
-      renderCatalog(baseTools, (n) => baseTools[n] != null ? schemaHintOf(baseTools[n]!) : null);
+  String _plannerCatalog() => strategy == 'search'
+      ? renderSearchCatalog(catalog)
+      : renderCatalog(baseTools, (n) => baseTools[n] != null ? schemaHintOf(baseTools[n]!) : null);
 
   @override
   Future<({String finalText, bool stopped})> runHelper(
@@ -362,9 +371,20 @@ class Agent implements HelperAgent {
         ? seed.askUser
         : (askUserRoute ??
               AskUserChannel(handler: askSettings!.onQuestion!, settings: askSettings.settings));
+    // Tool search: what `find_tools` found in this run, most recent last.
+    final discovered = <String>[];
     final builtins = <String, AgentTool>{
       if (askChannel != null)
         askUserTool: createAskUserTool(askChannel.settings.maxPerRun, (m) => log.warn(m)),
+      if (strategy == 'search')
+        findToolsName: createFindToolsTool(() => catalog, (query, names) {
+          for (final n in names) {
+            discovered
+              ..remove(n)
+              ..add(n);
+          }
+          emit(ToolsDiscoveredEvent(step: currentStep, query: query, names: names));
+        }, (n) => baseTools[n] != null ? schemaHintOf(baseTools[n]!) : null),
     };
     final tools = wrapToolsForRun(
       {...baseTools, ...builtins},
@@ -483,6 +503,8 @@ class Agent implements HelperAgent {
       caching: config.promptCaching ?? true,
       askUser: askChannel != null,
       subagents: spawnBuiltIn,
+      decisionModel: decisionModel,
+      discovered: () => discovered,
       builtinTools: builtinNames,
       toolHint: (n) => tools[n] != null ? schemaHintOf(tools[n]!) : null,
       overBudget: (extra) => breach(extra) != null,
@@ -500,7 +522,23 @@ class Agent implements HelperAgent {
     }
 
     try {
-      final planning = opts.planning ?? cfg.planning;
+      var planning = (opts.planning ?? cfg.planning) != false;
+      // 'auto': one short question first - does this request need a plan at all (triage.dart)?
+      if ((opts.planning ?? cfg.planning) == 'auto') {
+        final triage = await triageRun(ctx, text);
+        if (triage.decisionUsage != null) bumpUsage(triage.decisionUsage!, 'decision');
+        if (triage.usage.totalTokens > 0) bumpUsage(triage.usage, 'plan');
+        if (isAborted()) return await stop();
+        emit(
+          TriageDecidedEvent(
+            planning: triage.planning,
+            reason: triage.reason,
+            by: triage.by,
+            mode: triage.mode,
+          ),
+        );
+        planning = triage.planning;
+      }
       var planned = planning
           ? await createPlan(ctx, text)
           : PlanOutcome(plan: directPlan(text), usage: Usage.empty);
@@ -806,15 +844,24 @@ class Agent implements HelperAgent {
                       log.warn('replanAfter predicate threw — using the failure rule', err),
                 ));
         if (wantReplan && !isAborted()) {
-          final decision = await decideReplan(
-            ctx,
-            text,
-            done,
-            [for (final s in remaining) s.description],
-            newUpdates: fresh,
-            answered: byAnswer,
-          );
-          bumpUsage(decision.usage, 'replan');
+          // A message from the user is weighed by the replanner itself: what the user wants now
+          // is not a closed question.
+          final quick = byUser || byAnswer
+              ? null
+              : await decideReplanWithDecisionModel(ctx, text, done, [
+                  for (final s in remaining) s.description,
+                ], (u) => bumpUsage(u, 'decision'));
+          final decision =
+              quick ??
+              await decideReplan(
+                ctx,
+                text,
+                done,
+                [for (final s in remaining) s.description],
+                newUpdates: fresh,
+                answered: byAnswer,
+              );
+          if (quick == null) bumpUsage(decision.usage, 'replan');
           if (decision.failed) {
             log.warn('replanner failed — continuing with the existing plan:', decision.error);
             emit(ErrorEvent(phase: 'replan', error: decision.error ?? decision.reason));
@@ -828,8 +875,11 @@ class Agent implements HelperAgent {
                   ? ReplanCause.userMessage
                   : byAnswer
                   ? ReplanCause.userAnswer
+                  : quick != null
+                  ? ReplanCause.decisionModel
                   : ReplanCause.llmDecision,
               failed: decision.failed,
+              confidence: decision.confidence,
             ),
           );
           if (!decision.failed) {
@@ -1029,9 +1079,8 @@ Future<Agent> createAgent(AgentConfig config) async {
   // The caps were resolved before the models were known: read them again.
   cfg.budgets = resolveBudgets(config, cfg.compaction.contextWindowTokens);
 
-  final strategy = cfg.toolSelectionStrategy;
-  if (!const ['all', 'plan-narrowed', 'auto', 'search'].contains(strategy)) {
-    throw ArgumentError('unknown toolSelectionStrategy "$strategy"');
+  if (!const ['all', 'plan-narrowed', 'auto', 'search'].contains(cfg.toolSelectionStrategy)) {
+    throw ArgumentError('unknown toolSelectionStrategy "${cfg.toolSelectionStrategy}"');
   }
   final ask = resolveAskUser(config.askUser);
   // What `subagents.dynamic` switches on (spawn_subagent), and - when this agent IS a helper the
@@ -1083,6 +1132,20 @@ Future<Agent> createAgent(AgentConfig config) async {
       dynamicSubagents != null &&
       config.tools?[spawnSubagentTool] == null &&
       baseTools[spawnSubagentTool] != null;
+  final catalog = toolCatalogOf(baseTools);
+  // 'auto' searches instead of listing once the catalogue is long, or once its definitions would
+  // take a large share of the window (TOOL_SEARCH_WINDOW_SHARE).
+  final toolDefTokens = toolDefinitionTokens(baseTools);
+  final strategy = cfg.toolSelectionStrategy == 'auto'
+      ? (catalog.length > cfg.toolSearchThreshold ||
+                toolDefTokens > cfg.compaction.contextWindowTokens * toolSearchWindowShare
+            ? 'search'
+            : 'all')
+      : cfg.toolSelectionStrategy;
+  if (strategy == 'search') builtinNames.add(findToolsName);
+  // Off unless set. A spec is resolved here: the key from `credentials`, the request pinned to
+  // the API's host.
+  final decisionModel = await resolveDecisionModel(config.decisionModel, config.credentials);
   for (final name in builtinNames) {
     if (baseTools.containsKey(name)) {
       throw ArgumentError(
@@ -1107,5 +1170,27 @@ Future<Agent> createAgent(AgentConfig config) async {
     askUserRoute: askUserRoute,
     spawnBuiltIn: spawnBuiltIn,
     builtinNames: builtinNames,
+    decisionModel: decisionModel,
+    strategy: strategy,
+    catalog: catalog,
+    toolDefTokens: toolDefTokens,
   );
+}
+
+/// 'auto' switches to tool search once the definitions would take this share of the window.
+const toolSearchWindowShare = 0.25;
+
+/// Estimated tokens of the tool definitions a model is sent (`toolDefinitionTokens`).
+int toolDefinitionTokens(ToolSet tools) {
+  var n = 0;
+  for (final e in tools.entries) {
+    n += estimateTokens(
+      jsonStringify({
+        'name': e.key,
+        'description': e.value.description ?? '',
+        'parameters': e.value.inputSchema,
+      }),
+    );
+  }
+  return n;
 }

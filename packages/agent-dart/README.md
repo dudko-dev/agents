@@ -79,14 +79,29 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `dynamic`, `role`, `tools`), `subagent.event` (the child's events nested, at any depth),
   `subagent.complete`, `subagent.error` (`stopped` when the host stopped it); the child's tokens
   charged to the parent (`usage`, phase `subagent`).
+- **The decision model** (`decisionModel`, `decision`): a [DecisionModel] of yours, or a
+  `DecisionModelSpec` the agent resolves - Google's, OpenAI's and OpenRouter's Decisions APIs, or an
+  OpenAI-compatible server of yours that returns token logprobs (the question as a lettered
+  multiple choice cut to one token). Asked for the replanner's continue / finish and the triage;
+  below `confidenceThreshold` (0.8), on an error, a timeout or an answer that is not an option, the
+  ordinary model call runs. Its request goes through a guarded post: the API's origin only, POST,
+  no redirect, the answer bounded in bytes and time, no private address unless
+  `allowPrivateNetwork`. Events `decision`, `usage` (phase `decision`, `decisionCalls`).
+- **Triage** (`planning: 'auto'`): one short question first - one piece of work (a direct step, no
+  planner) or a plan - to the decision model, else the light tier or the planner's model; whatever
+  fails, it plans. Event `triage.decided`.
+- **Tool search** (`toolSelectionStrategy: 'search'`, or `'auto'` above `toolSearchThreshold` (40)
+  tools or a quarter of the window): the executor starts with `find_tools` (keyword search over the
+  catalogue), the tools it finds are offered from the next round on (`tools.discovered`); the
+  planner sees the catalogue grouped and shortened.
 
 ## Not yet (later stages)
 
-MCP; skills and the agent's own lessons (learning); the decision model; the pipelines engine and the Orchestrator mode; persistence and resume
+MCP; skills and the agent's own lessons (learning); the pipelines engine and the Orchestrator mode
+(and with it the `route` decision point and `mode: 'auto'`); persistence and resume
 (`persistence`, `resumeFromRunId`); media tools (images, speech, transcription) and attachments
-(the providers already send pictures); web fetch / web search; the sandbox (`run_js`); tool search
-(`find_tools` - `toolSelectionStrategy: 'auto'` is `'all'` here); `planning: 'auto'` (triage);
-page context; the action record; on-device models (the WebLLM equivalents); the vault - keys go
+(the providers already send pictures); web fetch / web search; the sandbox (`run_js`); page
+context; the action record; on-device models (the WebLLM equivalents); the vault - keys go
 through a `CredentialStore` the host gives, and the Flutter package will add one on the platform's
 secure storage; the client of the swarm gateway (HTTP + SSE).
 
@@ -105,6 +120,11 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   base config (`SubagentProfile.apply`) rather than a partial config object. The subagent tools'
   input reaches them unchecked (`AgentTool.rawInput`, as the AI SDK's `jsonSchema()` without a
   validator), so `spawn_subagent` REFUSES an unknown key instead of the schema check dropping it.
+- **The Decisions APIs** are spoken over plain HTTP (the browser core goes through the AI SDK's
+  providers): the same requests and answers. A key-holding gateway is sent no key at all (the
+  SDKs send a placeholder). The private-address guard reads the host's literal (`localhost`,
+  private and loopback IPv4 / IPv6 ranges); it does not resolve a name - the browser core's
+  guarded fetch cannot either.
 - **Cancellation** is the package's own `AbortController` / `AbortSignal` (Dart has none).
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
 

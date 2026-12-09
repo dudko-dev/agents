@@ -1,0 +1,151 @@
+{
+  "protocolVersion": "1",
+  "name": "tool-search",
+  "description": "toolSelectionStrategy 'search': the executor starts with find_tools only; it searches by keywords, the tools it found are announced (tools.discovered) and offered from the next round on, and the model calls one of them.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "toolSelectionStrategy": "search",
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "tools": [
+    {
+      "name": "weather_now",
+      "description": "The current weather in a city. Read-only.",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "city"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "weather": "sunny"
+      }
+    },
+    {
+      "name": "send_mail",
+      "description": "Send an e-mail to someone.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "sent": true
+      }
+    }
+  ],
+  "goal": "What is the weather in Oslo?",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 0
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "find_tools",
+              "args": {
+                "query": "weather"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 1,
+          "offersTool": "weather_now"
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "weather_now",
+              "args": {
+                "city": "Oslo"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "text": "It is sunny in Oslo."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "step.tool-call",
+        "name": "find_tools",
+        "input": {
+          "query": "weather"
+        }
+      },
+      {
+        "type": "tools.discovered",
+        "query": "weather",
+        "names": [
+          "weather_now"
+        ]
+      },
+      {
+        "type": "step.tool-result",
+        "name": "find_tools",
+        "ok": true
+      },
+      {
+        "type": "step.tool-call",
+        "name": "weather_now",
+        "input": {
+          "city": "Oslo"
+        }
+      },
+      {
+        "type": "step.tool-result",
+        "name": "weather_now",
+        "ok": true,
+        "output": {
+          "weather": "sunny"
+        }
+      },
+      {
+        "type": "final",
+        "text": "It is sunny in Oslo."
+      }
+    ],
+    "absent": [
+      {
+        "type": "step.tool-call",
+        "name": "send_mail"
+      }
+    ],
+    "result": {
+      "text": "It is sunny in Oslo.",
+      "steps": 1
+    },
+    "stages": [
+      "executor",
+      "executor",
+      "executor"
+    ]
+  }
+}

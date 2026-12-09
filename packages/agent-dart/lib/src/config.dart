@@ -11,6 +11,7 @@ import 'llm/model.dart';
 import 'loop_types.dart';
 import 'memory/compress.dart';
 import 'memory/store.dart';
+import 'decision.dart';
 import 'prompts.dart';
 import 'subagent/dynamic_shared.dart';
 import 'providers/registry.dart';
@@ -84,6 +85,9 @@ class AgentConfig {
     this.logger,
     this.httpClient,
     this.subagents,
+    this.decisionModel,
+    this.decision,
+    this.toolSearchThreshold,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -164,8 +168,9 @@ class AgentConfig {
   final bool? promptCaching;
   final CompactionConfig? compaction;
 
-  /// Make a plan with the planner (default true); false = one direct step.
-  final bool? planning;
+  /// Make a plan with the planner (default true); false = one direct step; 'auto' = a short
+  /// triage question first decides (`triage.decided`).
+  final Object? planning;
 
   /// Master switch for the replan phase (default true).
   final bool? replan;
@@ -188,6 +193,16 @@ class AgentConfig {
 
   /// Let the model start helper agents (`spawn_subagent`): `SubagentsConfig(dynamic: true)`.
   final SubagentsConfig? subagents;
+
+  /// A decision model (`config.decisionModel`): a [DecisionModel] of yours or a
+  /// `DecisionModelSpec` the agent resolves (its key from [credentials]). Off unless set.
+  final Object? decisionModel;
+
+  /// When and how the decision model is asked (threshold, timeout, which points).
+  final DecisionConfig? decision;
+
+  /// 'auto' tool selection searches (`find_tools`) above this many tools (default 40).
+  final int? toolSearchThreshold;
 
   /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
   /// (a helper's config leaves out the caller's memory, session, ...).
@@ -224,7 +239,7 @@ class AgentConfig {
     Map<String, Object?>? stageThinking,
     bool? promptCaching,
     CompactionConfig? compaction,
-    bool? planning,
+    Object? planning,
     bool? replan,
     Object? replanAfter,
     Object? synthesize,
@@ -233,6 +248,9 @@ class AgentConfig {
     AgentLoggerSink? logger,
     http.Client? httpClient,
     SubagentsConfig? subagents,
+    Object? decisionModel,
+    DecisionConfig? decision,
+    int? toolSearchThreshold,
     Set<String> clear = const {},
   }) => AgentConfig(
     model: model ?? this.model,
@@ -284,6 +302,11 @@ class AgentConfig {
     logger: clear.contains('logger') ? null : (logger ?? this.logger),
     httpClient: clear.contains('httpClient') ? null : (httpClient ?? this.httpClient),
     subagents: clear.contains('subagents') ? null : (subagents ?? this.subagents),
+    decisionModel: clear.contains('decisionModel') ? null : (decisionModel ?? this.decisionModel),
+    decision: clear.contains('decision') ? null : (decision ?? this.decision),
+    toolSearchThreshold: clear.contains('toolSearchThreshold')
+        ? null
+        : (toolSearchThreshold ?? this.toolSearchThreshold),
   );
 }
 
@@ -324,6 +347,7 @@ class ResolvedConfig {
     required this.sessionId,
     required this.toolMode,
     required this.toolSelectionStrategy,
+    this.toolSearchThreshold = 40,
     required this.maxIterations,
     required this.maxStepsPerTask,
     required this.maxRevisions,
@@ -345,6 +369,7 @@ class ResolvedConfig {
   final String sessionId;
   final String toolMode;
   final String toolSelectionStrategy;
+  final int toolSearchThreshold;
   final int maxIterations;
   final int maxStepsPerTask;
   final int maxRevisions;
@@ -356,7 +381,9 @@ class ResolvedConfig {
   ResolvedBudgets budgets;
   final TokenLimits limits;
   final double? temperature;
-  final bool planning;
+
+  /// true | false | 'auto'
+  final Object planning;
   final bool replan;
   final Object replanAfter;
   final Object synthesize;
@@ -369,6 +396,7 @@ class ResolvedConfig {
     sessionId: sessionId,
     toolMode: toolMode,
     toolSelectionStrategy: toolSelectionStrategy,
+    toolSearchThreshold: toolSearchThreshold,
     maxIterations: maxIterations,
     maxStepsPerTask: maxStepsPerTask,
     maxRevisions: maxRevisions,
@@ -496,6 +524,7 @@ ResolvedConfig resolveConfig(AgentConfig c) {
   if (synthesize != true && synthesize != false && synthesize != 'auto') {
     throw ArgumentError('synthesize must be true, false or "auto"');
   }
+  final planning = c.planning ?? true;
   final replanAfter = c.replanAfter ?? 'failure';
   if (replanAfter != 'failure' && replanAfter != 'always' && replanAfter is! ReplanPredicate) {
     throw ArgumentError('replanAfter must be "failure", "always" or a predicate');
@@ -505,6 +534,7 @@ ResolvedConfig resolveConfig(AgentConfig c) {
     sessionId: c.sessionId ?? 'default',
     toolMode: c.toolMode ?? 'auto',
     toolSelectionStrategy: c.toolSelectionStrategy ?? 'auto',
+    toolSearchThreshold: c.toolSearchThreshold ?? 40,
     maxIterations: c.maxIterations ?? 8,
     maxStepsPerTask: c.maxStepsPerTask ?? 4,
     maxRevisions: c.maxRevisions ?? 2,
@@ -514,7 +544,7 @@ ResolvedConfig resolveConfig(AgentConfig c) {
     budgets: resolveBudgets(c, compaction.contextWindowTokens),
     limits: c.limits ?? const TokenLimits(),
     temperature: c.temperature,
-    planning: c.planning ?? true,
+    planning: planning,
     replan: c.replan ?? true,
     replanAfter: replanAfter,
     synthesize: synthesize,

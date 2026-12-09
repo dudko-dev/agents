@@ -83,16 +83,20 @@ class PlanRevisedEvent extends AgentEvent {
 }
 
 class TriageDecidedEvent extends AgentEvent {
-  TriageDecidedEvent({required this.planning, required this.reason, required this.by});
+  TriageDecidedEvent({required this.planning, required this.reason, required this.by, this.mode});
   final bool planning;
   final String reason;
 
   /// 'decision-model' | 'model' | 'fallback'
   final String by;
+
+  /// `mode: 'auto'` only: 'orchestrator' when the request is laid out as a graph.
+  final String? mode;
   @override
   String get type => 'triage.decided';
   @override
-  Map<String, Object?> body() => {'planning': planning, 'reason': reason, 'by': by};
+  Map<String, Object?> body() =>
+      compact({'planning': planning, 'reason': reason, 'by': by, 'mode': mode});
 }
 
 class StepStartEvent extends AgentEvent {
@@ -634,6 +638,48 @@ class SubagentErrorEvent extends AgentEvent {
     'error': error,
     'stopped': stopped ? true : null,
     'usage': usage?.toJson(),
+  });
+}
+
+/// What a consumer sees of one question (`decision`).
+class DecisionEvent extends AgentEvent {
+  DecisionEvent({
+    required this.point,
+    required this.accepted,
+    this.choice,
+    this.confidence,
+    required this.threshold,
+    this.reason,
+    this.error,
+    required this.durationMs,
+    this.model,
+  });
+
+  /// 'replan' | 'route' | 'triage'
+  final String point;
+
+  /// true = the decision model's choice was used; false = the ordinary model call ran.
+  final bool accepted;
+  final String? choice;
+  final double? confidence;
+  final double threshold;
+  final String? reason;
+  final String? error;
+  final int durationMs;
+  final String? model;
+  @override
+  String get type => 'decision';
+  @override
+  Map<String, Object?> body() => compact({
+    'point': point,
+    'accepted': accepted,
+    'choice': choice,
+    'confidence': confidence,
+    'threshold': threshold,
+    'reason': reason,
+    'error': error,
+    'durationMs': durationMs,
+    'model': model,
   });
 }
 

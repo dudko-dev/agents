@@ -31,6 +31,9 @@ Dart port differs").
 - `lib/src/subagent/` — `dynamic_shared` (the rules of `spawn_subagent`: input, narrowing, depth,
   budgets, the gate, the event tree - a privilege boundary), `dynamic` (the tool, the helper's
   seed: one consent state and one count for the tree), `tool` (`createSubagentTool`, in-process).
+- `lib/src/decision.dart` (the judge: threshold, options, timeout), `decision_logprobs.dart`,
+  `decision_provider.dart` (the spec, the three Decisions APIs over HTTP, the guarded post - a
+  security boundary), `agent/triage.dart` (`planning: 'auto'`), `tools/search.dart` (`find_tools`).
 - `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
   deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
 - `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
@@ -54,5 +57,7 @@ these in `ci.yml`'s "Dart core" job (the SDK pinned there). Dart's formatter, pa
 The consent gate (`tools/approval.dart`), the call budget, the output cap and the write guard
 (`tools/wrap.dart`), `ask_user` (`tools/ask_user.dart`), the run-level limits, the wait clock and
 the subagents' rules (`subagent/`: refused keys, narrowing, depth, the shares of budgets, a
-helper's calls counted up the tree, the shared consent state - `test/subagent_test.dart`):
+helper's calls counted up the tree, the shared consent state - `test/subagent_test.dart`) and the
+decision model's (the threshold and the options, the guarded post's origin / private address /
+redirect / size / time, the spec's validation, triage's safe side - `test/decision_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).
