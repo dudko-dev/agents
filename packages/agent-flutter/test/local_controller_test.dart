@@ -1,0 +1,358 @@
+// The local controller over the Dart core: a real agent (`dudko_agent`) against the scripted
+// OpenAI-compatible model on loopback, its key in the provider-bound credential store - the run's
+// events folded into the snapshot, a write tool behind the consent queue (approve / deny), a
+// question answered, Stop, steering, the undelivered follow-up and dispose.
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/scripted_model.dart';
+
+Future<void> _until(bool Function() ok, String what) async {
+  final end = DateTime.now().add(const Duration(seconds: 20));
+  while (!ok()) {
+    if (DateTime.now().isAfter(end)) fail('timed out waiting for $what');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
+}
+
+void main() {
+  late ScriptedModel model;
+  late ProviderCredentialStore credentials;
+  final notes = <String>[];
+
+  setUpAll(() async => model = await ScriptedModel.start());
+  tearDownAll(() => model.close());
+  setUp(() async {
+    notes.clear();
+    credentials = ProviderCredentialStore(MemoryVaultForTests());
+    await credentials.saveKey(
+      ref: 'local',
+      providerType: 'openai-compatible',
+      baseURL: model.baseURL,
+      apiKey: 'sk-test',
+    );
+  });
+
+  AgentConfig config({Object? askUser, ToolApprovalMode mode = ToolApprovalMode.askWrites}) =>
+      AgentConfig(
+        model: ProviderModelSpec(
+          providerType: 'openai-compatible',
+          model: 'conformance',
+          baseURL: model.baseURL,
+          credentialRef: 'local',
+        ),
+        credentials: credentials,
+        planning: false,
+        synthesize: false,
+        askUser: askUser,
+        toolApproval: ToolApprovalConfig(mode: mode),
+        tools: {
+          'write_note': defineTool(
+            description: 'Save a note.',
+            readOnly: false,
+            inputSchema: const {
+              'type': 'object',
+              'properties': {
+                'text': {'type': 'string'},
+              },
+              'required': ['text'],
+            },
+            execute: (input, _) async {
+              notes.add('${(input as Map)['text']}');
+              return {'saved': true};
+            },
+          ),
+        },
+      );
+
+  Future<LocalAgentController> ready(AgentConfig c) async {
+    final controller = LocalAgentController(c);
+    await _until(() => controller.value.isReady, 'the agent to be built');
+    return controller;
+  }
+
+  test('a plain answer: the transcript, the usage, the status', () async {
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Hello there.'},
+    });
+    final c = await ready(config());
+    var told = 0;
+    c.addListener(() => told++);
+    final result = await c.run('Say hello.');
+    expect(result?.finalText, 'Hello there.');
+    final s = c.value;
+    expect(s.status, 'ready');
+    expect(s.messages.map((m) => m.role), ['user', 'assistant']);
+    expect(s.messages.last.content, 'Hello there.');
+    expect(s.messages.last.pending, isFalse);
+    expect(s.totalUsage.totalTokens, greaterThan(0));
+    expect(told, greaterThan(2));
+    expect(model.lastAuthorization, 'Bearer sk-test', reason: 'its own key, for its provider');
+    c.dispose();
+  });
+
+  test('a write asks: approve runs it, the card is decided', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'toolResults': 0},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'write_note',
+                'args': {'text': 'buy milk'},
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Saved.'},
+    });
+    final c = await ready(config());
+    final run = c.run('Note: buy milk.');
+    await _until(() => c.value.pendingApprovals.isNotEmpty, 'the consent card');
+    final card = c.value.pendingApprovals.single;
+    expect(card.name, 'write_note');
+    expect(notes, isEmpty, reason: 'nothing runs before the person says yes');
+    c.approve(card.id);
+    await run;
+    expect(notes, ['buy milk']);
+    expect(c.value.approvals.single.status, 'approved');
+    expect(c.value.pendingApprovals, isEmpty);
+    expect(c.value.messages.last.approvals.single.status, 'approved');
+    c.dispose();
+  });
+
+  test('a write denied does not run', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'toolResults': 0},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'write_note',
+                'args': {'text': 'nope'},
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Not saved.'},
+    });
+    final c = await ready(config());
+    final run = c.run('Note: nope.');
+    await _until(() => c.value.pendingApprovals.isNotEmpty, 'the consent card');
+    c.deny(c.value.pendingApprovals.single.id, 'no');
+    await run;
+    expect(notes, isEmpty);
+    expect(c.value.approvals.single.status, 'denied');
+    c.dispose();
+  });
+
+  test('the mode switches live: autopilot asks nothing', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'toolResults': 0},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'write_note',
+                'args': {'text': 'auto'},
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Saved.'},
+    });
+    final c = await ready(config());
+    c.setApprovalMode('autopilot');
+    expect(c.value.approvalMode, 'autopilot');
+    await c.run('Note: auto.');
+    expect(notes, ['auto']);
+    expect(c.value.approvals, isEmpty);
+    c.dispose();
+  });
+
+  test('a question waits in pendingQuestions and the answer reaches the model', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'toolResults': 0},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'ask_user',
+                'args': {
+                  'question': 'Which colour?',
+                  'options': [
+                    {'label': 'Red'},
+                    {'label': 'Blue'},
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Blue it is.'},
+    });
+    final c = await ready(config(askUser: true));
+    final run = c.run('Pick a colour.');
+    await _until(() => c.value.pendingQuestions.isNotEmpty, 'the question');
+    final q = c.value.pendingQuestions.single;
+    expect(q.question, 'Which colour?');
+    expect(q.options.map((o) => o.label), ['Red', 'Blue']);
+    expect(q.expiresAt, isNotNull);
+    expect(c.answerQuestion(q.id, const QuestionChoice(['Blue'])), isTrue);
+    expect(c.answerQuestion(q.id, const QuestionChoice(['Red'])), isFalse, reason: 'once');
+    await run;
+    expect(c.value.questions.single.status, 'choice');
+    expect(c.value.questions.single.choice, ['Blue']);
+    expect(c.value.pendingQuestions, isEmpty);
+    final toolResults = model.requests.last['messages'] as List;
+    expect(toolResults.toString(), contains('Blue'));
+    c.dispose();
+  });
+
+  test('own words never stay in the state', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'toolResults': 0},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'ask_user',
+                'args': {
+                  'question': 'Anything else?',
+                  'options': [
+                    {'label': 'No'},
+                    {'label': 'Yes'},
+                  ],
+                  'allowOther': true,
+                },
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Noted.'},
+    });
+    final c = await ready(config(askUser: true));
+    final run = c.run('Ask me.');
+    await _until(() => c.value.pendingQuestions.isNotEmpty, 'the question');
+    c.answerQuestion(c.value.pendingQuestions.single.id, const QuestionOther('my secret plan'));
+    await run;
+    expect(jsStringify(c.value.json), isNot(contains('my secret plan')));
+    c.dispose();
+  });
+
+  test('stop: the run ends stopped, the queue answered', () async {
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Too late.', 'hold': true},
+    });
+    final c = await ready(config());
+    final run = c.run('Take your time.');
+    await model.waitForRequests(1);
+    c.stop();
+    final result = await run;
+    model.release();
+    expect(result?.stopped ?? true, isTrue);
+    expect(c.value.stopped, isTrue);
+    expect(c.value.messages.last.stopped, isTrue);
+    expect(c.value.status, 'ready');
+    c.dispose();
+  });
+
+  test('send steers the running run; nothing to steer when idle', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'toolResults': 0},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'write_note',
+                'args': {'text': 'one'},
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Done.'},
+    });
+    final c = await ready(config(mode: ToolApprovalMode.askAll));
+    expect(c.send('too early'), isFalse);
+    final run = c.run('Write one.');
+    await _until(() => c.value.pendingApprovals.isNotEmpty, 'the consent card');
+    expect(c.send('also two'), isTrue);
+    expect(c.value.queued.single.text, 'also two');
+    c.approve(c.value.pendingApprovals.single.id);
+    await run;
+    expect(c.value.notes.single.text, 'also two');
+    c.dispose();
+  });
+
+  test('a key saved for another provider is not handed out', () async {
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Hello.'},
+    });
+    await credentials.saveKey(ref: 'other', providerType: 'anthropic', apiKey: 'sk-ant');
+    final c = LocalAgentController(
+      AgentConfig(
+        model: ProviderModelSpec(
+          providerType: 'openai-compatible',
+          model: 'conformance',
+          baseURL: model.baseURL,
+          credentialRef: 'other',
+        ),
+        credentials: credentials,
+        planning: false,
+        synthesize: false,
+      ),
+    );
+    await _until(() => c.value.isReady || c.value.status == 'error', 'the build');
+    model.lastAuthorization = '';
+    await c.run('Hi');
+    // The anthropic key never reaches the openai-compatible endpoint: the stage has no key (the
+    // build or the call fails, or goes without one).
+    expect(model.lastAuthorization, isNot(contains('sk-ant')));
+    expect(await credentials.scopedTo(c.config).getApiKey('other'), isNull);
+    c.dispose();
+  });
+
+  test('dispose: the pending card is answered, nothing is told after', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'toolResults': 0},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'write_note',
+                'args': {'text': 'x'},
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Done.'},
+    });
+    final c = await ready(config());
+    final run = c.run('Write.');
+    await _until(() => c.value.pendingApprovals.isNotEmpty, 'the consent card');
+    c.dispose();
+    await run.timeout(const Duration(seconds: 10));
+    expect(notes, isEmpty);
+    expect(c.disposed, isTrue);
+    expect(await c.run('again'), isNull);
+  });
+}

@@ -1,0 +1,204 @@
+// One controller for two sources: an agent on this device (`LocalAgentController`, the Dart core
+// `dudko_agent`) and an agent on a server (`RemoteAgentController`, the agent-protocol gateway).
+// The same snapshot and the same methods as @dudko.dev/agent-web-ui's `createAgentController` /
+// `createRemoteAgentController`, so a view draws either unchanged. A controller is a
+// `ValueListenable<AgentSnapshot>`: a widget listens, reads `value`, calls the methods.
+
+import 'package:flutter/foundation.dart';
+
+import '../state/json.dart';
+import '../state/reducer.dart';
+import '../state/types.dart';
+
+/// An error as the person reads it (`errMessage`): its message, without Dart's prefixes.
+String errorText(Object err) => switch (err) {
+  StateError(:final message) => message,
+  ArgumentError(:final message) => '$message',
+  final String s => s,
+  _ => '$err'.replaceFirst(RegExp(r'^(Exception|Bad state|Invalid argument\(s\)): '), ''),
+};
+
+/// The answer of a run (the core's `RunResult`, or a server turn's end).
+class ChatRunResult {
+  const ChatRunResult({
+    required this.finalText,
+    required this.stopped,
+    required this.usage,
+    this.runId = '',
+    this.steps = 0,
+  });
+  final String finalText;
+  final bool stopped;
+  final Json usage;
+  final String runId;
+  final int steps;
+}
+
+/// An answer to one of the model's questions (`AskUserAnswer`): a choice of the labels offered,
+/// the person's own words, or a decline.
+sealed class QuestionAnswer {
+  const QuestionAnswer();
+  Json toJson();
+}
+
+class QuestionChoice extends QuestionAnswer {
+  const QuestionChoice(this.choice);
+  final List<String> choice;
+  @override
+  Json toJson() => {'choice': choice};
+}
+
+class QuestionOther extends QuestionAnswer {
+  const QuestionOther(this.other);
+  final String other;
+  @override
+  Json toJson() => {'other': other};
+}
+
+class QuestionDeclined extends QuestionAnswer {
+  const QuestionDeclined();
+  @override
+  Json toJson() => {'declined': true};
+}
+
+/// Everything a view renders at one moment: the state (`AgentUiState`) and what the controller
+/// adds - `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`,
+/// `sessionId`, `restoring`. Immutable: a new snapshot on every change. [json] is exactly the web
+/// UI controller's snapshot object.
+@immutable
+class AgentSnapshot extends AgentUiState {
+  AgentSnapshot(super.json);
+
+  bool get isRunning => json['isRunning'] == true;
+  bool get isReady => json['isReady'] == true;
+  List<ApprovalView> get pendingApprovals => [
+    for (final a in objs(json, 'pendingApprovals')) ApprovalView(a),
+  ];
+
+  /// The model's questions waiting for the person in THIS view, oldest first.
+  List<PendingQuestion> get pendingQuestions => [
+    for (final q in objs(json, 'pendingQuestions')) PendingQuestion(q),
+  ];
+  String get approvalMode => '${json['approvalMode'] ?? 'autopilot'}';
+  String get sessionId => '${json['sessionId'] ?? ''}';
+
+  /// A conversation is being read back from a server: show a placeholder, not the empty state.
+  bool get restoring => json['restoring'] == true;
+
+  /// The snapshot without the raw event log - what the client traces record.
+  Json toJson() => without(json, const ['events']);
+}
+
+/// A question waiting for the person (the core's `AskUserRequest`, plus `expiresAt`).
+class PendingQuestion extends QuestionView {
+  PendingQuestion(super.json);
+  int? get expiresAt => numOf(json, 'expiresAt')?.toInt();
+}
+
+/// What a view calls. Both controllers implement it.
+abstract class AgentController extends ChangeNotifier implements ValueListenable<AgentSnapshot> {
+  AgentController(Json initial) : _state = initial;
+
+  Json _state;
+  AgentSnapshot? _snapshot;
+  bool _disposed = false;
+
+  /// The state as the reducer keeps it.
+  @protected
+  Json get state => _state;
+
+  /// The current snapshot: the same object until something changes.
+  @override
+  AgentSnapshot get value => _snapshot ??= AgentSnapshot(snapshotOf(viewState));
+
+  /// The state a view is shown (a remote controller holds the view while it reads a session back).
+  @protected
+  Json get viewState => _state;
+
+  /// The snapshot's JSON for a state (the controller's own fields added).
+  @protected
+  Json snapshotOf(Json state);
+
+  /// Fold an action; listeners are told when the state changed.
+  @protected
+  void apply(AgentAction action) {
+    if (_disposed) return;
+    final next = agentStateReducer(_state, action);
+    if (identical(next, _state)) return;
+    _state = next;
+    changed();
+  }
+
+  /// Replace the state (a turn folded again).
+  @protected
+  void setState(Json next) {
+    _state = next;
+    changed();
+  }
+
+  /// The snapshot is stale: tell the listeners.
+  @protected
+  void changed() {
+    _snapshot = null;
+    if (!_disposed && !holdView) notifyListeners();
+  }
+
+  /// While true, changes are folded but nobody is told (a session read back).
+  @protected
+  bool get holdView => false;
+
+  /// Tell the listeners now (after a held view is let go).
+  @protected
+  void notifyNow() {
+    _snapshot = null;
+    if (!_disposed) notifyListeners();
+  }
+
+  bool get disposed => _disposed;
+
+  /// Run a goal (a new turn). Resolves with the result, or null when it could not start.
+  Future<ChatRunResult?> run(String goal, {String? label, List<Json>? attachments});
+
+  /// Say something to the agent while it works. False when nothing runs or the text is empty.
+  bool send(String text);
+
+  /// Stop the run.
+  void stop();
+
+  /// Let a pending tool call run (`remember`: never ask for this tool again, where the source
+  /// allows it).
+  void approve(String id, {bool remember = false});
+
+  /// Refuse a pending tool call.
+  void deny(String id, [String? reason]);
+
+  /// Answer one of `pendingQuestions`. False when no such question is waiting.
+  bool answerQuestion(String id, QuestionAnswer answer);
+
+  /// Switch the consent policy (`autopilot` | `ask-writes` | `ask-all` | `read-only`).
+  void setApprovalMode(String mode);
+
+  /// Clear the whole conversation.
+  void reset();
+
+  /// Build the agent again / open the stream again.
+  void reload();
+
+  /// Switch to another conversation (a saved chat).
+  void loadChat(String sessionId, {List<Json>? messages, Json? totalUsage});
+
+  /// Send the `undelivered` messages as a new message.
+  void sendUndelivered();
+
+  /// Drop the `undelivered` messages.
+  void discardUndelivered() => apply(const UndeliveredAction([]));
+
+  /// Tear everything down; every method is then a no-op. Idempotent.
+  @override
+  @mustCallSuper
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    super.dispose();
+  }
+}

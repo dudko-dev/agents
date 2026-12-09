@@ -400,3 +400,38 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-dart --parallel=1
       - run: pnpm nx run agent-dart:dart:conformance
+
+  # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
+  # format, its unit and widget tests - with agent-protocol's client traces replayed frame by
+  # frame and the gateway's conformance flows played through its remote controller against the
+  # reference backend (Node, started by the test) - and the web vault's tests in Chrome. Flutter is
+  # pinned (the SDK's own archive, no third-party action); its nx targets are `flutter:*`, never
+  # run by the Checks job.
+  flutter:
+    name: Flutter
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FLUTTER_VERSION: 3.50.2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/flutter.tar.xz" \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar -xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter --parallel=1
+      - run: pnpm nx run agent-flutter:flutter:test
+      - run: pnpm nx run agent-flutter:flutter:test-web

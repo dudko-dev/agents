@@ -1,0 +1,67 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "agent-flutter",
+  "projectType": "library",
+  "sourceRoot": "packages/agent-flutter/lib",
+  "tags": ["lang:dart", "flutter"],
+  "implicitDependencies": ["agent-dart"],
+  "targets": {
+    "flutter:get": {
+      "command": "flutter pub get",
+      "options": { "cwd": "packages/agent-flutter" }
+    },
+    "flutter:analyze": {
+      "command": "flutter analyze --fatal-infos",
+      "options": { "cwd": "packages/agent-flutter" },
+      "dependsOn": ["flutter:get"],
+      "cache": true,
+      "inputs": ["default", "^default"]
+    },
+    "flutter:format-check": {
+      "command": "dart format --output=none --set-exit-if-changed lib test",
+      "options": { "cwd": "packages/agent-flutter" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "flutter:test": {
+      "command": "flutter test",
+      "options": { "cwd": "packages/agent-flutter" },
+      "dependsOn": [
+        "flutter:get",
+        {
+          "projects": [
+            "@dudko.dev/agent",
+            "@dudko.dev/agent-web",
+            "@dudko.dev/agent-web-ui",
+            "swarm-shared"
+          ],
+          "target": "build"
+        }
+      ],
+      "cache": false
+    },
+    "flutter:test-web": {
+      "command": "flutter test --platform chrome test/web",
+      "options": { "cwd": "packages/agent-flutter" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
+    "flutter:conformance": {
+      "command": "flutter test test/traces_test.dart test/reference_test.dart",
+      "options": { "cwd": "packages/agent-flutter" },
+      "dependsOn": [
+        "flutter:get",
+        {
+          "projects": [
+            "@dudko.dev/agent",
+            "@dudko.dev/agent-web",
+            "@dudko.dev/agent-web-ui",
+            "swarm-shared"
+          ],
+          "target": "build"
+        }
+      ],
+      "cache": false
+    }
+  }
+}
