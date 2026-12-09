@@ -131,3 +131,99 @@ test('sse: /sse is the stream only - a streamable-HTTP POST there is refused', a
     await mcp.close()
   }
 })
+
+// `sseFaults` / `dropSseStreams`: the stream cut, a call taken and never run, a server that does
+// not come back. Off by default: the first test above runs without them.
+const initializeOn = async (mcp: { origin: string }, stream: SseReader, endpoint: string) => {
+  const post = (body: unknown) =>
+    fetch(new URL(endpoint, mcp.origin), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  await post({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2024-11-05',
+      capabilities: {},
+      clientInfo: { name: 't', version: '1' },
+    },
+  })
+  await stream.next()
+  await post({ jsonrpc: '2.0', method: 'notifications/initialized' })
+  return post
+}
+
+test('sse: dropSseStreams cuts every open stream, and the session goes with it', async () => {
+  const mcp = await startLocalMcpServer({ sse: true })
+  try {
+    assert.deepEqual(mcp.sseFaults, {})
+    const stream = await openSse(mcp.sseUrl!)
+    const endpoint = (await stream.next()).data
+    assert.equal(mcp.sseStreams(), 1)
+    assert.equal(mcp.dropSseStreams(), 1)
+    await assert.rejects(stream.next())
+    assert.equal(mcp.sseStreams(), 0)
+    const after = await fetch(new URL(endpoint, mcp.origin), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"jsonrpc":"2.0","id":9,"method":"ping"}',
+    })
+    assert.equal(after.status, 404)
+    assert.equal(mcp.dropSseStreams(), 0)
+  } finally {
+    await mcp.close()
+  }
+})
+
+test('sse: dropOnCall takes the call, never runs it, cuts the stream once', async () => {
+  const mcp = await startLocalMcpServer({ sse: true })
+  try {
+    mcp.sseFaults.dropOnCall = 'echo'
+    const stream = await openSse(mcp.sseUrl!)
+    const post = await initializeOn(mcp, stream, (await stream.next()).data)
+    const taken = await post({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'echo', arguments: { text: 'lost' } },
+    })
+    assert.equal(taken.status, 202)
+    await assert.rejects(stream.next())
+    assert.deepEqual(mcp.calls, [])
+    assert.equal(mcp.sseFaults.dropOnCall, undefined)
+    // A new stream (a new session) works: the switch was one shot.
+    const again = await openSse(mcp.sseUrl!)
+    const post2 = await initializeOn(mcp, again, (await again.next()).data)
+    await post2({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'echo', arguments: { text: 'back' } },
+    })
+    const call = JSON.parse((await again.next()).data) as { id: number }
+    assert.equal(call.id, 3)
+    assert.deepEqual(mcp.calls, [{ name: 'echo', args: { text: 'back' } }])
+    again.stop()
+  } finally {
+    await mcp.close()
+  }
+})
+
+test('sse: refuse answers every new stream 503 while it is set', async () => {
+  const mcp = await startLocalMcpServer({ sse: true })
+  try {
+    mcp.sseFaults.refuse = true
+    const refused = await fetch(mcp.sseUrl!, { headers: { accept: 'text/event-stream' } })
+    assert.equal(refused.status, 503)
+    await refused.body?.cancel()
+    mcp.sseFaults.refuse = false
+    const stream = await openSse(mcp.sseUrl!)
+    assert.equal((await stream.next()).event, 'endpoint')
+    stream.stop()
+  } finally {
+    await mcp.close()
+  }
+})

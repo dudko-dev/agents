@@ -526,6 +526,19 @@ waiting for it. OFF
   `tests/mcp-listen.test.ts` compares them and tests every rule; `tests/mcp-protocol.test.ts`
   here drives it against the test server on virtual time, and `tests/fixtures/mcp-listen-exit.ts`
   in a child process proves close leaves no timer). No setting: `docs/design.md` says why.
+- `src/mcp/sse-reconnect.ts` (pure, no imports) — `transport: 'sse'`: a dropped HTTP+SSE stream
+  opened again (`createMcpSseReconnector`, wired in `http.ts`: an `SseError` after the connect is the
+  drop - the connector is told FIRST, then the transport is closed, so the SDK's EventSource never
+  opens a session nobody initialized and the calls in flight fail at once). A new stream is a new
+  session: `openConnection` again, the client swapped in `clients`, the mounted names kept, a
+  listing that differs announced through `onToolsChanged`; a call in flight fails `dropped` (never
+  sent again), a call made meanwhile waits (`readyClient`, the connect deadline), the retries spent
+  = `down`. The backoff is `reconnection` (Streamable HTTP's options and defaults). A COPY of the
+  server's `src/mcp-sse-reconnect.ts`, byte for byte - change both, and the Dart port
+  (`sse_reconnect.dart`); the server's `tests/mcp-sse-reconnect.test.ts` compares them and tests
+  every rule on fakes; `tests/mcp-sse-reconnect.test.ts` here drives it against the test server's
+  `sseFaults` / `dropSseStreams`; core scenario `mcp-legacy-sse-drop`. Every rule has a mutation
+  check.
 - `src/mcp/skills.ts` (pure, no imports; `McpHttpServerConfig.skills`, EXPERIMENTAL - the MCP
   Skills extension `io.modelcontextprotocol/skills`, Beta, written against 2026-07-28): the rules
   on a server's entries, the `<server>/<skill>` names (by the HOST's label; no host skill or lesson

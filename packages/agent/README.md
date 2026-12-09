@@ -287,6 +287,23 @@ wider scope (whatever the provider). It has no
 `transport` that is neither `'streamable-http'` (the default) nor `'sse'`, fails that server with
 the reason and the others still mount.
 
+On this transport the stream IS the session, so a stream that drops (the network, a proxy, a
+server restart) takes the session with it. The connector opens a new one by itself, with the
+backoff Streamable HTTP's `reconnection` describes - the same option and defaults:
+`initialReconnectionDelay` 1 000 ms, `reconnectionDelayGrowFactor` 1.5, `maxReconnectionDelay`
+30 000 ms, `maxRetries` 5. A new stream is a new session: the handshake (`initialize`) and the
+listing run again, and the mounted tool names stay as they are; when the new listing differs
+from the one the tools were mounted from, the tools-changed callback fires as it does for
+`notifications/tools/list_changed` (the refresh is yours, as ever). A call that was in flight when
+the stream dropped fails with `McpSseUnavailableError` (`reason: 'dropped'`) and is **never sent
+again** - a tool call is not idempotent, and whether the server ran it is unknown. A call made
+while the connector reconnects waits for it, at most the server's connect deadline
+(`connectTimeoutMs`, 30 s by default), and then fails (`'reconnecting'`). After `maxRetries` failed
+attempts the server is given up on: an `error` line in the log, and every call fails (`'down'`)
+until you connect it again (`agent.reconnect()`, as ever). Each drop and each failed
+attempt is a `warn` line in the log, the reconnection an `info` one; nothing is tried after
+`close()`.
+
 ### MCP protocol revision
 
 Per server, `protocol` says which revisions of the protocol the connection may use:
@@ -478,7 +495,7 @@ const agent = await createAgent({
 | `decisionModel` | Off by default. A [decision model](docs/capabilities.md#decision-models): an object with `decide(question, { abortSignal })` that answers a closed question with `{ choice, confidence }` (`decisionModelFromAiSdk(...)` adapts Gemini Decision 1, TypeSafe's Jev or any AI SDK decision model), or a spec the agent builds: `{ providerType: 'google' \| 'openai' \| 'openrouter' \| 'typesafe' \| 'openai-compatible', model, apiKey?, baseURL? }` (the last is your own server, read through token logprobs). Where it is confident it replaces the replanner's continue / finish call and a pipeline node's route call. Never consulted for tool approval or egress. |
 | `decision` | `{ confidenceThreshold?, timeoutMs?, replan?, route?, triage? }` (defaults `0.8`, `5000`, `true`, `true`, `true`; `triage`: ask it the question of [`planning: 'auto'`](docs/capabilities.md#deciding-per-request-planning-auto), of `mode: 'auto'` and of `agent.chooseMode`). Below the threshold, on an error, a timeout or an answer that is not an option, the ordinary model call runs unchanged. |
 | `plannerModel` / `synthesizerModel` | **Deprecated** model-only shortcuts. Equivalent to `planner: { model }` / `synthesizer: { model }`. The override block, if present, wins. |
-| `mcpServers` | `Record<name, { url, headers?, getHeaders?, authProvider?, fetch?, connectTimeoutMs?, protocol? } \| { command, args?, env?, cwd?, connectTimeoutMs?, protocol? }>` — StreamableHTTP for remote (legacy HTTP+SSE servers are **not** supported), stdio for locally-spawned servers. `protocol`: `'legacy'` (default) \| `'auto'` \| `'modern'` - the 2025 revisions, 2026-07-28 when the server offers it, or 2026-07-28 only; see [MCP protocol revision](#mcp-protocol-revision). `skills: true` or `{ consent: 'once-per-skill' \| 'ask' \| 'never', dynamic?: boolean }` (**experimental**, needs `'auto'` / `'modern'`): load the server's skills into the catalog as `<server>/<skill>`, each let into the model's context only once a person allowed it (`consent`); `dynamic: true` also takes its generated skills (no checksums: each read whole into a snapshot before anyone is asked, and only that copy used); off by default - see [MCP skills](docs/capabilities.md#mcp-skills-experimental). |
+| `mcpServers` | `Record<name, { url, headers?, getHeaders?, authProvider?, fetch?, connectTimeoutMs?, protocol? } \| { command, args?, env?, cwd?, connectTimeoutMs?, protocol? }>` — StreamableHTTP for remote (or the deprecated HTTP+SSE with `transport: 'sse'`; `reconnection` its backoff - see [MCP over HTTP+SSE](#mcp-over-httpsse)), stdio for locally-spawned servers. `protocol`: `'legacy'` (default) \| `'auto'` \| `'modern'` - the 2025 revisions, 2026-07-28 when the server offers it, or 2026-07-28 only; see [MCP protocol revision](#mcp-protocol-revision). `skills: true` or `{ consent: 'once-per-skill' \| 'ask' \| 'never', dynamic?: boolean }` (**experimental**, needs `'auto'` / `'modern'`): load the server's skills into the catalog as `<server>/<skill>`, each let into the model's context only once a person allowed it (`consent`); `dynamic: true` also takes its generated skills (no checksums: each read whole into a snapshot before anyone is asked, and only that copy used); off by default - see [MCP skills](docs/capabilities.md#mcp-skills-experimental). |
 | `tools` | Optional `ToolSet` of native AI-SDK tools registered alongside MCP-discovered ones. Names must not collide with MCP-prefixed names or the built-in tools (`createAgent` throws on conflict). Mark read-only tools with `markReadOnly(tool)`, and tools that run code with `markCodeExecution(tool)` (always asked while a run acts on an MCP server's skill). |
 | `availableTools` / `excludedTools` | Whitelist / blacklist applied to **all** tools (MCP and native). |
 | `maxIterations` | Cap on **executed steps** across the run (every step counts, including those run after a `revise`). |
