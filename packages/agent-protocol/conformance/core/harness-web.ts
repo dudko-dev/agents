@@ -1,0 +1,87 @@
+// The core-conformance harness of the BROWSER core (@dudko.dev/agent-web), run under Node: a
+// scenario on stdin, one run, its events and result on stdout (the contract:
+// src/core-scenario.ts). The conversation before the run goes in through the core's own memory
+// (an in-memory ContextStore), as a page's would.
+//
+//   node --experimental-strip-types conformance/core/harness-web.ts < scenario.json
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import {
+  createAgent,
+  defineTool,
+  MemoryStore,
+  type AgentToolSet,
+  type BrowserAgentConfig,
+} from '@dudko.dev/agent-web'
+import { jsonSchema } from 'ai'
+import type { ICoreResult } from '../../src/core-scenario.ts'
+import { harness, modelEnv } from './harness-io.ts'
+
+const SESSION = 'core-conformance'
+
+const version = (): string => {
+  const main = createRequire(import.meta.url).resolve('@dudko.dev/agent-web')
+  return (
+    JSON.parse(readFileSync(join(dirname(main), '..', 'package.json'), 'utf8')) as {
+      version: string
+    }
+  ).version
+}
+
+await harness({ core: 'web', version: version() }, async (scenario, emit) => {
+  const { baseURL, model } = modelEnv()
+  const tools: AgentToolSet = {}
+  for (const t of scenario.tools ?? []) {
+    tools[t.name] = defineTool({
+      description: t.description,
+      inputSchema: jsonSchema(t.inputSchema as Parameters<typeof jsonSchema>[0]),
+      execute: async () => {
+        if (t.error !== undefined) throw new Error(t.error)
+        return t.result
+      },
+      ...(t.readOnly ? { readOnly: true } : {}),
+    })
+  }
+  const memory = new MemoryStore()
+  for (const turn of scenario.history ?? []) await memory.append(SESSION, turn)
+  const answers = scenario.approval?.answers ?? {}
+  const config = {
+    model: { providerType: 'openai-compatible', baseURL, model, apiKey: 'not-a-real-key' },
+    // The model is a plain OpenAI-compatible endpoint: native tool calls, as the Node core's.
+    toolMode: 'native',
+    clientName: 'core-conformance',
+    logLevel: 'silent',
+    memory,
+    sessionId: SESSION,
+    ...scenario.agent,
+    tools,
+    ...(scenario.approval
+      ? {
+          toolApproval: {
+            ...(scenario.approval.mode ? { mode: scenario.approval.mode } : {}),
+            ...(scenario.approval.rules ? { rules: scenario.approval.rules } : {}),
+            onRequest: (req: { toolName: string }) =>
+              answers[req.toolName] ?? { approved: false, reason: 'no answer in the scenario' },
+          },
+        }
+      : {}),
+    ...(scenario.askUser
+      ? { askUser: { onQuestion: () => scenario.askUser!.answer as { choice: string[] } } }
+      : {}),
+  } as unknown as BrowserAgentConfig
+  const agent = await createAgent(config)
+  const result = await agent.run(scenario.goal, { onEvent: emit, sessionId: SESSION })
+  const out: ICoreResult = {
+    text: result.final,
+    steps: result.trace.length,
+    stopped: result.stopped,
+    usage: {
+      inputTokens: result.usage.inputTokens,
+      outputTokens: result.usage.outputTokens,
+      totalTokens: result.usage.totalTokens,
+    },
+    raw: result,
+  }
+  return out
+})

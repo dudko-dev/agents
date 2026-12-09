@@ -9,7 +9,29 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
+// Which stage of a planning agent a request is, by the role its system prompt gives the model
+// (the cores' own markers, case-insensitive): "You are the Planner / Executor / Replanner /
+// Synthesizer"; `summary` - a compaction call ("You compress ...", "Summarize ..."); `other` -
+// anything else (a router, a triage).
+export type ModelStage = 'planner' | 'executor' | 'replanner' | 'synthesizer' | 'summary' | 'other'
+
+export const stageOf = (req: IChatRequest): ModelStage => {
+  const system = (req.messages ?? [])
+    .filter((m) => m.role === 'system')
+    .map((m) => textOf(m.content))
+    .join('\n')
+    .toLowerCase()
+  if (system.includes('you are the replanner')) return 'replanner'
+  if (system.includes('you are the planner')) return 'planner'
+  if (system.includes('you are the executor')) return 'executor'
+  if (system.includes('you are the synthesizer')) return 'synthesizer'
+  if (system.includes('you compress') || system.startsWith('summarize')) return 'summary'
+  return 'other'
+}
+
 export interface IModelWhen {
+  // The stage the request is (stageOf).
+  stage?: ModelStage
   // The request asks for structured output (`response_format.type` is `json_schema` or
   // `json_object`).
   structured?: boolean
@@ -29,6 +51,8 @@ export interface IModelReply {
   toolCalls?: { name: string; args: unknown }[]
   // Answer only once the runner releases the model (`releaseModel`).
   hold?: boolean
+  // End the answer as a model its output cap cut off does (`finish_reason: 'length'`).
+  cutOff?: boolean
 }
 
 export interface IModelRule {
@@ -60,6 +84,7 @@ export const matchesWhen = (req: IChatRequest, when: IModelWhen | undefined): bo
   const structured =
     req.response_format?.type === 'json_schema' || req.response_format?.type === 'json_object'
   if (when.structured !== undefined && when.structured !== structured) return false
+  if (when.stage !== undefined && when.stage !== stageOf(req)) return false
   if (when.toolResults !== undefined && when.toolResults !== toolResults) return false
   if (when.minToolResults !== undefined && toolResults < when.minToolResults) return false
   if (
@@ -123,7 +148,7 @@ const streamBody = (reply: IModelReply): string => {
     const size = Math.max(1, Math.ceil(text.length / 3))
     for (let i = 0; i < text.length; i += size)
       parts.push(chunk({ content: text.slice(i, i + size) }))
-    parts.push(chunk({}, 'stop'))
+    parts.push(chunk({}, reply.cutOff ? 'length' : 'stop'))
   }
   parts.push(sse({ ...HEAD, object: 'chat.completion.chunk', choices: [], usage: USAGE }))
   parts.push('data: [DONE]\n\n')
@@ -148,7 +173,7 @@ const jsonBody = (reply: IModelReply): string =>
               })),
             }
           : { role: 'assistant', content: contentOf(reply) },
-        finish_reason: reply.toolCalls?.length ? 'tool_calls' : 'stop',
+        finish_reason: reply.toolCalls?.length ? 'tool_calls' : reply.cutOff ? 'length' : 'stop',
       },
     ],
     usage: USAGE,

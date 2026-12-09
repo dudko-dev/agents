@@ -1,0 +1,140 @@
+{
+  "protocolVersion": "1",
+  "name": "replanner-unparseable",
+  "description": "After a question is answered the replanner is asked; it answers something that is not its JSON: the run does not fail - the decision falls back to `continue` and the run ends with the step's answer. How each core says so differs (see `cores`).",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "askUser": {
+    "answer": {
+      "choice": [
+        "Red"
+      ]
+    }
+  },
+  "goal": "Pick a colour with me.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "text": "I think we are done here."
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 0
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "ask_user",
+              "args": {
+                "question": "Which colour?",
+                "options": [
+                  {
+                    "label": "Red"
+                  },
+                  {
+                    "label": "Blue"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "text": "Red it is."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "user.question-answered",
+        "action": "choice",
+        "choice": [
+          "Red"
+        ]
+      },
+      {
+        "type": "replan.decision",
+        "mode": "continue"
+      },
+      {
+        "type": "final",
+        "text": "Red it is."
+      }
+    ],
+    "result": {
+      "text": "Red it is.",
+      "steps": 1,
+      "stopped": false
+    },
+    "stages": [
+      "executor",
+      "executor",
+      "replanner"
+    ],
+    "cores": {
+      "node": {
+        "note": "Node: one replanner call; the failure is an `error` event (phase `replan`), a warn `log`, and `replan.decision` with `failed: true`.",
+        "events": [
+          {
+            "type": "error",
+            "phase": "replan"
+          },
+          {
+            "type": "log",
+            "level": "warn"
+          },
+          {
+            "type": "replan.decision",
+            "mode": "continue",
+            "failed": true
+          }
+        ],
+        "absent": [
+          {
+            "type": "retry"
+          }
+        ]
+      },
+      "web": {
+        "note": "The browser core retries the replanner call once (a `retry` event, phase `replan`), then falls back to `continue` with an empty reason and no `failed` flag; no `error` event.",
+        "events": [
+          {
+            "type": "retry",
+            "phase": "replan"
+          },
+          {
+            "type": "replan.decision",
+            "mode": "continue",
+            "reason": "",
+            "failed": {
+              "$absent": true
+            }
+          }
+        ],
+        "absent": [
+          {
+            "type": "error"
+          }
+        ],
+        "stages": [
+          "executor",
+          "executor",
+          "replanner",
+          "replanner"
+        ]
+      }
+    }
+  }
+}

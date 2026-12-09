@@ -1,0 +1,179 @@
+{
+  "protocolVersion": "1",
+  "name": "plan-two-steps",
+  "description": "The planner lays out two steps, the executor runs each (the replanner lets the first go on), the synthesizer writes the answer from both.",
+  "agent": {
+    "planning": true,
+    "synthesize": true,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "goal": "Tell me two facts.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "planner"
+        },
+        "reply": {
+          "json": {
+            "thought": "Two steps.",
+            "steps": [
+              {
+                "id": "s1",
+                "description": "Find the first fact",
+                "expectedOutcome": "The first fact",
+                "suggestedTools": []
+              },
+              {
+                "id": "s2",
+                "description": "Find the second fact",
+                "expectedOutcome": "The second fact",
+                "suggestedTools": []
+              }
+            ]
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "json": {
+            "mode": "continue",
+            "decision": "continue",
+            "reason": "the second step is still needed"
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "synthesizer"
+        },
+        "reply": {
+          "text": "Fact one and fact two."
+        }
+      },
+      {
+        "when": {
+          "stage": "executor"
+        },
+        "reply": {
+          "text": "Found it."
+        }
+      }
+    ],
+    "fallback": {
+      "text": "Unexpected request."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "plan.created",
+        "plan": {
+          "steps": [
+            {
+              "description": "Find the first fact"
+            },
+            {
+              "description": "Find the second fact"
+            }
+          ]
+        }
+      },
+      {
+        "type": "step.start",
+        "step": {
+          "description": "Find the first fact"
+        }
+      },
+      {
+        "type": "step.complete"
+      },
+      {
+        "type": "step.start",
+        "step": {
+          "description": "Find the second fact"
+        }
+      },
+      {
+        "type": "step.complete"
+      },
+      {
+        "type": "final",
+        "text": "Fact one and fact two."
+      }
+    ],
+    "result": {
+      "text": "Fact one and fact two.",
+      "steps": 2,
+      "stopped": false
+    },
+    "stages": [
+      "planner",
+      "executor",
+      "executor",
+      "synthesizer"
+    ],
+    "cores": {
+      "node": {
+        "note": "Node streams the plan's steps (`plan.step-added`) BEFORE `plan.created`, and announces a skipped replanner after a clean step (cause `clean-step`) and after the last (cause `last-step`).",
+        "events": [
+          {
+            "type": "plan.step-added",
+            "index": 0
+          },
+          {
+            "type": "plan.step-added",
+            "index": 1
+          },
+          {
+            "type": "plan.created"
+          },
+          {
+            "type": "step.complete"
+          },
+          {
+            "type": "replan.decision",
+            "mode": "continue",
+            "cause": "clean-step"
+          },
+          {
+            "type": "step.complete"
+          },
+          {
+            "type": "replan.decision",
+            "mode": "finish",
+            "cause": "last-step"
+          }
+        ]
+      },
+      "web": {
+        "note": "The browser core emits `plan.step-added` AFTER `plan.created` (one per step) and no `replan.decision` for the replanner it skipped.",
+        "events": [
+          {
+            "type": "run.start"
+          },
+          {
+            "type": "plan.created"
+          },
+          {
+            "type": "plan.step-added",
+            "index": 0
+          },
+          {
+            "type": "plan.step-added",
+            "index": 1
+          }
+        ],
+        "absent": [
+          {
+            "type": "replan.decision"
+          }
+        ]
+      }
+    }
+  }
+}

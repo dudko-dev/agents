@@ -1,0 +1,139 @@
+{
+  "protocolVersion": "1",
+  "name": "failed-step-replan",
+  "description": "The first of two steps calls a tool that fails: its result is a failure (`ok: false`), the replanner is asked and decides to finish, the synthesizer answers.",
+  "agent": {
+    "planning": true,
+    "synthesize": true,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "tools": [
+    {
+      "name": "fetch_data",
+      "description": "Fetch the data. Read-only.",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "additionalProperties": false
+      },
+      "error": "the data service is down"
+    }
+  ],
+  "goal": "Fetch the data and report it.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "planner"
+        },
+        "reply": {
+          "json": {
+            "thought": "Two steps.",
+            "steps": [
+              {
+                "id": "s1",
+                "description": "Find the first fact",
+                "expectedOutcome": "The first fact",
+                "suggestedTools": []
+              },
+              {
+                "id": "s2",
+                "description": "Find the second fact",
+                "expectedOutcome": "The second fact",
+                "suggestedTools": []
+              }
+            ]
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "json": {
+            "mode": "finish",
+            "decision": "finish",
+            "reason": "the data cannot be fetched"
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "synthesizer"
+        },
+        "reply": {
+          "text": "The data could not be fetched."
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 0
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "fetch_data",
+              "args": {
+                "what": "the data"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "when": {
+          "stage": "executor"
+        },
+        "reply": {
+          "text": "The data service is down: I could not fetch the data."
+        }
+      }
+    ],
+    "fallback": {
+      "text": "Unexpected request."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "step.tool-call",
+        "name": "fetch_data"
+      },
+      {
+        "type": "step.tool-result",
+        "name": "fetch_data",
+        "ok": false
+      },
+      {
+        "type": "replan.decision",
+        "mode": "finish"
+      },
+      {
+        "type": "final",
+        "text": "The data could not be fetched."
+      }
+    ],
+    "result": {
+      "text": "The data could not be fetched.",
+      "steps": 1
+    },
+    "stages": [
+      "planner",
+      "executor",
+      "executor",
+      "replanner",
+      "synthesizer"
+    ]
+  }
+}

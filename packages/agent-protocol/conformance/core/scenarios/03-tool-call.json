@@ -1,0 +1,105 @@
+{
+  "protocolVersion": "1",
+  "name": "tool-call",
+  "description": "Planning off: the model calls a read-only tool, the stub's fixed result comes back on the stream and to the model, which then answers.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Look something up. Read-only.",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "result": "sunny"
+      }
+    }
+  ],
+  "goal": "What is the weather?",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "json": {
+            "mode": "finish",
+            "decision": "finish",
+            "reason": "done"
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 0
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "lookup",
+              "args": {
+                "query": "weather"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "text": "It is sunny."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "step.tool-call",
+        "name": "lookup",
+        "input": {
+          "query": "weather"
+        }
+      },
+      {
+        "type": "step.tool-result",
+        "name": "lookup",
+        "ok": true,
+        "output": {
+          "result": "sunny"
+        }
+      },
+      {
+        "type": "final",
+        "text": "It is sunny."
+      }
+    ],
+    "absent": [
+      {
+        "type": "tool.approval-requested"
+      }
+    ],
+    "result": {
+      "text": "It is sunny.",
+      "steps": 1
+    },
+    "stages": [
+      "executor",
+      "executor"
+    ]
+  }
+}

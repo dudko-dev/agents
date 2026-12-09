@@ -10,6 +10,7 @@
 //   { "$contains": m }       an array with at least one element that matches m
 //   { "$var": "name" }       equal to a value captured earlier in the scenario
 //   { "$gte": n }            a number at least n
+//   { "$includes": "text" }  a string that contains the text
 
 export type Vars = Record<string, unknown>
 
@@ -64,6 +65,11 @@ export const mismatch = (
       const name = String(expected.$var)
       if (!(name in vars)) return `${at}: the scenario captured no "${name}"`
       return mismatch(actual, vars[name], vars, path)
+    }
+    if ('$includes' in expected) {
+      return typeof actual === 'string' && actual.includes(String(expected.$includes))
+        ? undefined
+        : `${at}: expected text with ${show(expected.$includes)}, got ${show(actual)}`
     }
     if ('$gte' in expected) {
       return typeof actual === 'number' && actual >= Number(expected.$gte)

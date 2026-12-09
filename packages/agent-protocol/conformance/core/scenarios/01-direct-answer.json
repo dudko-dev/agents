@@ -1,0 +1,119 @@
+{
+  "protocolVersion": "1",
+  "name": "direct-answer",
+  "description": "Planning off, no tool: one direct step whose reply is the answer; the planner and the synthesizer are never asked.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "goal": "What is the capital of France?",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "json": {
+            "mode": "finish",
+            "decision": "finish",
+            "reason": "done"
+          }
+        }
+      }
+    ],
+    "fallback": {
+      "text": "Paris."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "step.start"
+      },
+      {
+        "type": "step.complete"
+      },
+      {
+        "type": "final",
+        "text": "Paris."
+      }
+    ],
+    "absent": [
+      {
+        "type": "plan.revised"
+      },
+      {
+        "type": "step.tool-call"
+      }
+    ],
+    "result": {
+      "text": "Paris.",
+      "steps": 1,
+      "stopped": false,
+      "usage": {
+        "inputTokens": {
+          "$gte": 1
+        },
+        "outputTokens": {
+          "$gte": 1
+        }
+      }
+    },
+    "stages": [
+      "executor"
+    ],
+    "cores": {
+      "node": {
+        "note": "The Node core announces the replanner it skipped after the last step (`replan.decision`, cause `last-step`, no model call) and emits no `run.start`.",
+        "events": [
+          {
+            "type": "plan.created"
+          },
+          {
+            "type": "step.complete"
+          },
+          {
+            "type": "replan.decision",
+            "mode": "finish",
+            "cause": "last-step"
+          },
+          {
+            "type": "final"
+          }
+        ],
+        "absent": [
+          {
+            "type": "run.start"
+          }
+        ]
+      },
+      "web": {
+        "note": "The browser core starts with `run.start`, announces the direct step with `plan.step-added` after `plan.created`, and emits no `replan.decision` for a replanner it did not ask.",
+        "events": [
+          {
+            "type": "run.start",
+            "goal": "What is the capital of France?"
+          },
+          {
+            "type": "plan.created"
+          },
+          {
+            "type": "plan.step-added",
+            "index": 0
+          },
+          {
+            "type": "step.start"
+          }
+        ],
+        "absent": [
+          {
+            "type": "replan.decision"
+          }
+        ]
+      }
+    }
+  }
+}
