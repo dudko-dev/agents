@@ -130,6 +130,13 @@ export interface UseMcpOptions {
    * See `McpOAuthOptions.clientMetadataUrl`.
    */
   clientMetadataUrl?: string
+  /**
+   * Where the authorization server sends the user back, for every OAuth server unless its own
+   * `oauth.redirectUrl` says otherwise (default: this page, without query or hash). Set it on a
+   * page whose address changes as the user works (a path per document): the redirect must be the
+   * one address your client registered, or listed in your `clientMetadataUrl` document.
+   */
+  redirectUrl?: string
   /** Called with connector log lines — handy while debugging a server. */
   onLog?: (level: string, message: string) => void
   /**
@@ -494,19 +501,19 @@ export const defaultRedirectUrl = (): string =>
 /**
  * The options of the core's OAuth provider for one server: the server's own
  * `oauth` details first, then the hook-level defaults (`clientName`,
- * `clientMetadataUrl`), then this page as the redirect. Pure - both hooks build
+ * `clientMetadataUrl`, `redirectUrl`), then this page as the redirect. Pure - both hooks build
  * every provider through it, on connect, on the way back from the redirect and
  * when forgetting, so the three always describe the same client.
  */
 export const mcpOAuthProviderOptions = (
   serverUrl: string,
   oauth: McpOAuthOptions = {},
-  defaults: Pick<McpOAuthOptions, 'clientName' | 'clientMetadataUrl'> = {},
+  defaults: Pick<McpOAuthOptions, 'clientName' | 'clientMetadataUrl' | 'redirectUrl'> = {},
 ): BrowserOAuthProviderOptions => {
   const clientMetadataUrl = oauth.clientMetadataUrl ?? defaults.clientMetadataUrl
   return {
     serverUrl,
-    redirectUrl: oauth.redirectUrl ?? defaultRedirectUrl(),
+    redirectUrl: oauth.redirectUrl ?? defaults.redirectUrl ?? defaultRedirectUrl(),
     clientName: oauth.clientName ?? defaults.clientName,
     scope: oauth.scope,
     // Left out when unset: a provider built without it keeps registering dynamically.

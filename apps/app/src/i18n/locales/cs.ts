@@ -220,6 +220,8 @@ const cs: Catalog = {
   'reason.across': '{reason}, nejlepší z vašich poskytovatelů pro tuto roli',
   'chat.emptyTitle': 'S čím pomoci?',
   'chat.voiceMessage': 'Hlasová zpráva',
+  'chat.notHere':
+    'Tento chat na tomto zařízení není. Chaty se ukládají v prohlížeči, ve kterém vznikly: odkaz na chat ho otevře jen tam.',
   'chat.emptyLead':
     'Ptejte se v jakémkoli jazyce. Pro přesné odpovědi — součty, data, úklid seznamu — umím spustit malý program.',
   'chat.try1': 'Kolik dní zbývá do konce roku?',

@@ -217,6 +217,8 @@ const fi: Catalog = {
   'reason.across': '{reason}, tarjoajiesi paras tähän rooliin',
   'chat.emptyTitle': 'Miten voin auttaa?',
   'chat.voiceMessage': 'Ääniviesti',
+  'chat.notHere':
+    'Tätä keskustelua ei ole tällä laitteella. Keskustelut säilyvät selaimessa, jossa ne aloitettiin: linkki keskusteluun avaa sen vain siellä.',
   'chat.emptyLead':
     'Kysy millä kielellä tahansa. Tarkkoja vastauksia varten, kuten summia, päivämääriä tai luettelon siistimistä, voin ajaa pienen ohjelman.',
   'chat.try1': 'Montako päivää on vuoden loppuun?',

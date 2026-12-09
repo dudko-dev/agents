@@ -6,12 +6,27 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { IDBFactory } from 'fake-indexeddb'
 import { emptyPipelineDocument } from '@dudko.dev/agent-web-ui/pipeline-format'
-import { LocalStoreError, LocalStudioStore, RUNS_KEPT, type LocalRun } from '../src/local-store.ts'
+import {
+  DB_VERSION,
+  LOCAL_DB,
+  LocalStoreError,
+  LocalStudioStore,
+  RUNS_KEPT,
+  migratePipelineIds,
+  type LocalRun,
+} from '../src/local-store.ts'
+import { isPipelineId } from '../src/routes.ts'
 
 const fresh = () => {
   let t = 1000
-  return new LocalStudioStore({ indexedDB: new IDBFactory(), now: () => t++ })
+  let n = 0
+  return new LocalStudioStore({
+    indexedDB: new IDBFactory(),
+    now: () => t++,
+    newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
+  })
 }
+const idOf = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
 const run = (
   runId: string,
@@ -32,10 +47,15 @@ test('save: v1, then v2; each version kept as it was; the list is the last chang
   const s = fresh()
   assert.deepEqual(await s.pipelines(), [])
   const a = emptyPipelineDocument('alpha')
-  assert.deepEqual(await s.save(a), { name: 'alpha', version: 1 })
+  assert.deepEqual(await s.save(a), { name: 'alpha', version: 1, id: idOf(1) })
   const a2 = { ...a, title: 'Alpha', nodes: [{ ...a.nodes[0]!, instructions: 'Say hi.' }] }
-  assert.deepEqual(await s.save(a2), { name: 'alpha', version: 2 })
-  assert.deepEqual(await s.save(emptyPipelineDocument('beta')), { name: 'beta', version: 1 })
+  // A new version keeps the pipeline's id; another pipeline gets one of its own.
+  assert.deepEqual(await s.save(a2), { name: 'alpha', version: 2, id: idOf(1) })
+  assert.deepEqual(await s.save(emptyPipelineDocument('beta')), {
+    name: 'beta',
+    version: 1,
+    id: idOf(2),
+  })
   const list = await s.pipelines()
   assert.deepEqual(
     list.map((p) => [p.name, p.latestVersion]),
@@ -109,4 +129,130 @@ test('remove: the pipeline, its versions and its runs', async () => {
   )
   assert.deepEqual(await s.versions('alpha'), [])
   assert.deepEqual(await s.runs('alpha'), [])
+})
+
+// ── Every pipeline has an id (its address: /studio/pipeline/<id>/v/<n>) ────────────────────────
+
+test('pipelineById: the pipeline of that id; a string that is not a UUID finds nothing', async () => {
+  const s = fresh()
+  await s.save(emptyPipelineDocument('alpha'))
+  await s.save(emptyPipelineDocument('beta'))
+  assert.equal((await s.pipelineById(idOf(2)))?.name, 'beta')
+  assert.equal((await s.pipelineById(idOf(1)))?.name, 'alpha')
+  assert.equal(await s.pipelineById(idOf(9)), undefined)
+  for (const bad of ['alpha', '', '..', `${idOf(1)}/v/1`, `${idOf(1)} `])
+    assert.equal(await s.pipelineById(bad), undefined, bad)
+})
+
+test('saveAsNew: never a version of a pipeline already here - the first free name', async () => {
+  const s = fresh()
+  await s.save(emptyPipelineDocument('graph-v1'))
+  const second = await s.saveAsNew(emptyPipelineDocument('graph-v1'))
+  assert.deepEqual(second, { name: 'graph-v1-2', version: 1, id: idOf(2) })
+  const third = await s.saveAsNew(emptyPipelineDocument('graph-v1'))
+  assert.equal(third.name, 'graph-v1-3')
+  assert.equal((await s.version('graph-v1-2', 1))?.document.name, 'graph-v1-2')
+  assert.equal((await s.pipeline('graph-v1'))?.latestVersion, 1, 'the first one untouched')
+  // A free name is kept as it is.
+  assert.equal((await s.saveAsNew(emptyPipelineDocument('fresh'))).name, 'fresh')
+})
+
+/** A database as Studio's version 2 left it: pipelines without an id. */
+const version2 = async (factory: IDBFactory, names: string[]) => {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = factory.open(LOCAL_DB, 2)
+    r.onupgradeneeded = () => {
+      const d = r.result
+      d.createObjectStore('pipelines', { keyPath: 'name' })
+      d.createObjectStore('versions', { keyPath: ['name', 'version'] })
+      d.createObjectStore('runs', { keyPath: 'runId' }).createIndex('pipeline', 'pipeline')
+      d.createObjectStore('snapshots', { keyPath: ['runId', 'seq'] }).createIndex('run', 'runId')
+      d.createObjectStore('blobs', { keyPath: 'hash' })
+    }
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+  const tx = db.transaction(['pipelines', 'versions'], 'readwrite')
+  for (const name of names) {
+    tx.objectStore('pipelines').put({ name, latestVersion: 1, createdAt: 1, updatedAt: 1 })
+    tx.objectStore('versions').put({
+      name,
+      version: 1,
+      createdAt: 1,
+      document: emptyPipelineDocument(name),
+    })
+  }
+  await new Promise<void>((resolve) => (tx.oncomplete = () => resolve()))
+  db.close()
+}
+
+test('migration to version 3: every pipeline of an older Studio gets an id, once', async () => {
+  const factory = new IDBFactory()
+  await version2(factory, ['alpha', 'beta'])
+  let n = 0
+  const s = new LocalStudioStore({
+    indexedDB: factory,
+    newId: () => idOf(++n),
+  })
+  const list = await s.pipelines()
+  assert.deepEqual(list.map((p) => p.name).sort(), ['alpha', 'beta'])
+  const ids = list.map((p) => p.id)
+  assert.ok(
+    ids.every((id) => isPipelineId(id)),
+    ids.join(),
+  )
+  assert.equal(new Set(ids).size, 2, 'each its own')
+  assert.equal(n, 2)
+  // Found by it, and a new version keeps it.
+  const alpha = list.find((p) => p.name === 'alpha')!
+  assert.equal((await s.pipelineById(alpha.id))?.name, 'alpha')
+  assert.equal((await s.save(emptyPipelineDocument('alpha'))).id, alpha.id)
+  s.close()
+  // Opened again (version 3 already): nothing is given again, nothing changes.
+  const again = new LocalStudioStore({ indexedDB: factory, newId: () => idOf(++n) })
+  assert.deepEqual(
+    (await again.pipelines()).map((p) => [p.name, p.id]).sort(),
+    list.map((p) => [p.name, p.id]).sort(),
+  )
+  assert.equal(n, 2)
+  again.close()
+})
+
+test('migratePipelineIds is idempotent: a pipeline that has an id keeps it', async () => {
+  const factory = new IDBFactory()
+  await version2(factory, ['alpha'])
+  // One pipeline already carries an id (a record written by a newer Studio, then an older one).
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = factory.open(LOCAL_DB, 2)
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+  const tx = db.transaction('pipelines', 'readwrite')
+  tx.objectStore('pipelines').put({
+    name: 'kept',
+    id: idOf(77),
+    latestVersion: 1,
+    createdAt: 1,
+    updatedAt: 1,
+  })
+  await new Promise<void>((resolve) => (tx.oncomplete = () => resolve()))
+  db.close()
+  let n = 0
+  const s = new LocalStudioStore({ indexedDB: factory, newId: () => idOf(++n) })
+  const byName = Object.fromEntries((await s.pipelines()).map((p) => [p.name, p.id]))
+  assert.equal(byName.kept, idOf(77))
+  assert.equal(byName.alpha, idOf(1))
+  assert.equal(n, 1)
+  // Run on the upgraded database again: nothing given.
+  const db3 = await new Promise<IDBDatabase>((resolve, reject) => {
+    const r = factory.open(LOCAL_DB, DB_VERSION + 1)
+    r.onupgradeneeded = () =>
+      void migratePipelineIds(r.transaction!, () => {
+        throw new Error('no pipeline lacks an id')
+      })
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+  db3.close()
+  s.close()
 })

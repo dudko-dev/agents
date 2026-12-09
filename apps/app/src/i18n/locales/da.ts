@@ -214,6 +214,8 @@ const da: Catalog = {
   'reason.across': '{reason}, den bedste blandt dine udbydere til denne rolle',
   'chat.emptyTitle': 'Hvad kan jeg hjælpe med?',
   'chat.voiceMessage': 'Talebesked',
+  'chat.notHere':
+    'Denne chat findes ikke på denne enhed. Chats gemmes i den browser, de blev oprettet i: et link til en chat åbner den kun dér.',
   'chat.emptyLead':
     'Spørg på et hvilket som helst sprog. Til præcise svar – summer, datoer, at rydde op i en liste – kan jeg køre et lille program.',
   'chat.try1': 'Hvor mange dage er der tilbage af året?',

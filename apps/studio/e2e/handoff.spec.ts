@@ -43,7 +43,10 @@ test('a handed graph opens on the canvas even when another pipeline is the draft
   // The app hands a graph and opens Studio.
   const [key, value] = handoffRecord('graph-v1')
   await page.evaluate(([k, v]) => localStorage.setItem(k, v), [key, value] as const)
-  await page.reload()
+  // An app of the first version (this single slot) opens Studio's own address, `/studio/`: the
+  // page is on the saved pipeline's address now, and an address that names a pipeline is never
+  // replaced by a handed graph (e2e/addresses.spec.ts has the handoff by id).
+  await page.goto('./')
 
   await expect(page.getByText(/Opened graph-v1 v1 from the app/)).toBeVisible()
   await expect(page.getByLabel('Pipeline id')).toHaveValue('graph-v1')

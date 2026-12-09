@@ -76,8 +76,10 @@ test('offline: the app shell opens and says the provider needs a network; nothin
   })
   expect(cached.length).toBeGreaterThan(5)
   for (const url of cached) expect(new URL(url).pathname.startsWith('/app/')).toBe(true)
-  // The New chat shortcut, and any other page of the app never fetched before, open the shell.
-  for (const path of ['./?action=new-chat', './index.html']) {
+  // The New chat shortcut, a chat's own address (/app/chat/<id>: the site rewrites it to the page,
+  // the worker answers it with the shell) and any other page of the app never fetched before open
+  // the shell.
+  for (const path of ['./?action=new-chat', './index.html', './chat/chat-mgx3k2a1-0a1b2c3d4e5f']) {
     await page.goto(path)
     await expect(
       page.getByRole('heading', { name: 'Your assistant, in this browser' }),

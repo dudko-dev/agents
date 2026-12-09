@@ -1,6 +1,6 @@
 // The BUILT site (apps/site/dist), served as Cloudflare serves it, for the site's own browser
 // tests (e2e/support-chat.spec.ts): files by path (a directory's index.html), the rules of
-// public/_redirects (exact paths and a trailing `*`), and the headers of public/_headers applied
+// public/_redirects (exact paths, `:name` segments, a trailing `*`; 200 rewrites), and the headers of public/_headers applied
 // rule by rule. Every CSP gets `report-uri /__csp-report` for the tests
 // only (`GET /__csp-reports` lists what was reported); the policy is otherwise the one deployed.
 // A copy of apps/app/e2e/serve-site.mjs (the apps import nothing of each other).
@@ -43,7 +43,11 @@ const headersFor = (path) => {
   return out
 }
 
-/** `_redirects`: `from to status` per line, `*` at the end of `from` matches the rest. */
+/**
+ * `_redirects`: `from to status` per line, as Cloudflare's static assets read it - a `*` matches
+ * the rest of the path, a `:name` one segment (never a slash); 200 REWRITES (the target is served
+ * at the address asked, with that address's headers), any other status redirects.
+ */
 const redirects = existsSync(join(SITE, '_redirects'))
   ? readFileSync(join(SITE, '_redirects'), 'utf8')
       .split('\n')
@@ -51,13 +55,16 @@ const redirects = existsSync(join(SITE, '_redirects'))
       .filter((line) => line && !line.startsWith('#'))
       .map((line) => {
         const [from, to, status] = line.split(/\s+/)
-        return { from, to, status: Number(status) || 302 }
+        const re = new RegExp(
+          `^${from
+            .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+            .replace(/\*/g, '.*')
+            .replace(/:[A-Za-z0-9_]+/g, '[^/]+')}$`,
+        )
+        return { re, to, status: Number(status) || 302 }
       })
   : []
-const redirectFor = (path) =>
-  redirects.find((r) =>
-    r.from.endsWith('*') ? path.startsWith(r.from.slice(0, -1)) : path === r.from,
-  )
+const redirectFor = (path) => redirects.find((r) => r.re.test(path))
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -97,14 +104,15 @@ createServer((req, res) => {
     return
   }
   const moved = redirectFor(url.pathname)
-  if (moved) {
+  if (moved && moved.status !== 200) {
     res.writeHead(moved.status, {
       location: moved.to,
       ...Object.fromEntries(headersFor(url.pathname)),
     })
     return res.end()
   }
-  const path = normalize(decodeURIComponent(url.pathname))
+  // A rewrite serves its target's file; the headers stay the ones of the address asked.
+  const path = normalize(decodeURIComponent(moved ? moved.to : url.pathname))
   let file = join(SITE, path)
   if (!file.startsWith(SITE)) return res.writeHead(400).end()
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')

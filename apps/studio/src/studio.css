@@ -2028,3 +2028,13 @@ a.st-btn {
     max-height: 75dvh;
   }
 }
+/* What an address that names nothing here says (routes.ts): above whatever is shown. */
+.st-notice--route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--c-text);
+  overflow-wrap: anywhere;
+}

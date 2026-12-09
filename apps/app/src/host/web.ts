@@ -15,6 +15,7 @@ export const host: AppHost = {
     mcpOAuth: true,
     brand: true,
     studio: true,
+    paths: true,
   },
   workers: {
     pdf: () =>

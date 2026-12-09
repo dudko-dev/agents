@@ -119,7 +119,10 @@ test('the files an answer names are chips: in order, only those that exist; a pi
       .click(),
   ])
   expect(download.suggestedFilename()).toBe(attachment.split('/').pop())
-  expect(page.url()).toBe(url)
+  // The same page (its address moves only to the chat's own once the chat is saved).
+  expect(page.url().replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, '')).toBe(
+    url.replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, ''),
+  )
   expect(opened, 'a window was opened').toHaveLength(0)
 
   // Deleted afterwards: the chip stays, saying so, with nothing to open.

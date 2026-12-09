@@ -213,6 +213,8 @@ const ht: Catalog = {
   'reason.across': '{reason}, pi bon nan founisè ou yo pou wòl sa a',
   'chat.emptyTitle': 'Kijan m ka ede w?',
   'chat.voiceMessage': 'Mesaj vokal',
+  'chat.notHere':
+    'Konvèsasyon sa a pa sou aparèy sa a. Konvèsasyon yo rete nan navigatè kote yo te kreye yo: yon lyen pou youn louvri l sèlman la.',
   'chat.emptyLead':
     'Poze kesyon nan nenpòt lang. Pou repons egzak, tankou adisyon, dat oswa ranje yon lis, mwen ka lanse yon ti pwogram.',
   'chat.try1': 'Konbyen jou ki rete anvan ane a fini?',

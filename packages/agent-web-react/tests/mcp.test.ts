@@ -357,6 +357,26 @@ test("mcpOAuthProviderOptions: the hook-level clientMetadataUrl is the default, 
   assert.equal(fromServer.clientName, 'other')
 })
 
+test("mcpOAuthProviderOptions: the hook-level redirectUrl is the default, a server's own wins", () => {
+  // A page whose address changes as the person works (Pipeline Studio's /studio/pipeline/<id>)
+  // sends every sign-in back to ONE address: the page's own, whatever path it is on.
+  const studio = 'https://app.example.test/studio/'
+  const fromHook = mcpOAuthProviderOptions(
+    'https://mcp.example.test/mcp',
+    {},
+    { redirectUrl: studio },
+  )
+  assert.equal(fromHook.redirectUrl, studio)
+  const own = mcpOAuthProviderOptions(
+    'https://mcp.example.test/mcp',
+    { redirectUrl: 'https://app.example.test/other/' },
+    { redirectUrl: studio },
+  )
+  assert.equal(own.redirectUrl, 'https://app.example.test/other/')
+  // Without either: this page (no `location` under Node: '').
+  assert.equal(mcpOAuthProviderOptions('https://mcp.example.test/mcp').redirectUrl, '')
+})
+
 test('mcpOAuthProviderOptions: with no clientMetadataUrl the field is absent, not undefined', () => {
   const opts = mcpOAuthProviderOptions('https://mcp.example.test/mcp', undefined, {
     clientName: 'my-app',

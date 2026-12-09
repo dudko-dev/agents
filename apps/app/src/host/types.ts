@@ -52,6 +52,13 @@ export interface AppHostFeatures {
    * the graph through its shared storage. Off where the host's origin has no Studio.
    */
   studio: boolean
+  /**
+   * Addresses by PATH: a saved chat at `/app/chat/<id>` (`src/routes.ts`), which a link, a
+   * bookmark or another tab opens. Off where the page has one address only (an extension's side
+   * panel): the open chat is then kept in the history entry's state, so Back / Forward still go
+   * from chat to chat and the address never changes.
+   */
+  paths: boolean
 }
 
 /** The module workers a feature runs in: named only by a host that offers the feature. */
