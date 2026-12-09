@@ -134,7 +134,8 @@ unscoped store answering nothing, a ref two providers share, the record's shape)
 `withoutOwnWords`, the remote controller (the protocol version, the cursor skip), and the Markdown
 parser (links only http(s) / mailto never decoded, workspace paths decoded before the check, a
 link's words hold no link, raw HTML as text), and MCP's (headers and tokens in the vault bound to
-the server's address, https only for credentials, only the app's own redirect read back, secrets
+the server's address, https only for credentials, an enterprise provider only for its own address
+and its token forgotten with the server, only the app's own redirect read back, secrets
 deleted with the server, the host's rules over the servers'; the question card: the server's text
 plain, the form checked before it is sent and sent once, an unsafe link never offered, a new
 question from an empty form, the queue cancelled on a stop and on dispose), and the notebook's

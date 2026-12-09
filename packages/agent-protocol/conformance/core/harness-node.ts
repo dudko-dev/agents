@@ -5,10 +5,41 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { createAgent, markReadOnly, type IAgentConfig } from '@dudko.dev/agent'
+import {
+  createAgent,
+  createEnterpriseOAuthProvider,
+  markReadOnly,
+  type IAgentConfig,
+} from '@dudko.dev/agent'
 import { jsonSchema, tool, type ToolSet } from 'ai'
 import type { ICoreResult } from '../../src/core-scenario.ts'
-import { harness, mcpServersEnv, modelEnv } from './harness-io.ts'
+import { fetchIdToken, harness, mcpServersEnv, modelEnv, type IMcpServerEnv } from './harness-io.ts'
+
+// The core's enterprise-managed provider (ID-JAG) for a server the runner put behind one; its
+// token kept in memory for the run.
+const enterpriseProvider = (
+  url: string,
+  ent: NonNullable<IMcpServerEnv['enterprise']>,
+): ReturnType<typeof createEnterpriseOAuthProvider> => {
+  const kept = new Map<string, string>()
+  return createEnterpriseOAuthProvider({
+    serverUrl: url,
+    clientId: ent.as.clientId,
+    clientSecret: ent.as.clientSecret,
+    expectedIssuer: ent.as.issuer,
+    idp: ent.idp,
+    getIdToken: () => fetchIdToken(ent.idTokenEndpoint),
+    store: {
+      get: async (k) => kept.get(k),
+      set: async (k, v) => {
+        kept.set(k, v)
+      },
+      delete: async (k) => {
+        kept.delete(k)
+      },
+    },
+  })
+}
 
 const version = (): string => {
   const main = createRequire(import.meta.url).resolve('@dudko.dev/agent')
@@ -48,6 +79,7 @@ await harness({ core: 'node', version: version() }, async (scenario, emit) => {
           url: s.url,
           ...(s.protocol === 'modern' ? { protocol: 'modern' } : {}),
           ...(s.transport === 'sse' ? { transport: 'sse' } : {}),
+          ...(s.enterprise ? { authProvider: enterpriseProvider(s.url, s.enterprise) } : {}),
         },
       ]),
     ),

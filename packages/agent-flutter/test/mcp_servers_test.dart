@@ -46,6 +46,67 @@ void main() {
     expect(m.server('bad')!.error, contains('the 2025 revisions only'));
   });
 
+  test('enterprise sign-in (ID-JAG): no human step, the token in the vault, forgotten with the '
+      'server; without the app\'s provider nothing connects', () async {
+    final s = await LocalMcp.start(const {}, 'enterprise_servers.ts');
+    addTearDown(s.close);
+    final idp = (s.info['idp'] as Map).cast<String, Object?>();
+    final as = (s.info['as'] as Map).cast<String, Object?>();
+    final url = (s.info['mcp'] as Map)['url'] as String;
+    final vault = MemoryVaultForTests();
+    final made = <String>[];
+    final m = McpServers(
+      vault: vault,
+      redirectUrl: _redirect,
+      enterpriseProvider: (spec, storage) {
+        made.add(spec.url);
+        return McpEnterpriseOAuthProvider(
+          serverUrl: spec.url,
+          clientId: as['clientId'] as String,
+          clientSecret: as['clientSecret'] as String,
+          expectedIssuer: as['issuer'] as String,
+          idp: EnterpriseIdpOptions(
+            tokenEndpoint: idp['tokenEndpoint'] as String,
+            clientId: idp['clientId'] as String,
+            clientSecret: idp['clientSecret'] as String,
+          ),
+          getIdToken: () async => (await s.send({'cmd': 'idToken'}))['idToken'] as String,
+          storage: storage,
+        );
+      },
+    );
+    addTearDown(m.dispose);
+    await m.add(McpServerSpec(name: 'corp', url: url, auth: McpAuthKind.enterprise));
+    expect(m.server('corp')!.status, McpServerStatus.connected, reason: m.server('corp')!.error);
+    expect(m.tools.keys, contains('corp__echo'));
+    expect(made, [url]);
+    final kept = vault.raw.keys.where((k) => k.startsWith('mcp-enterprise-oauth:')).toList();
+    expect(kept, isNotEmpty);
+    expect(vault.raw['mcp-servers'], isNot(contains('access_token')));
+    await m.remove('corp');
+    expect(vault.raw.keys.where((k) => k.startsWith('mcp-enterprise-oauth:')), isEmpty);
+    // An app without an enterprise provider: the server is said to fail, nothing is sent.
+    final plain = McpServers(vault: MemoryVaultForTests(), redirectUrl: _redirect);
+    addTearDown(plain.dispose);
+    await plain.add(McpServerSpec(name: 'corp', url: url, auth: McpAuthKind.enterprise));
+    expect(plain.server('corp')!.status, McpServerStatus.error);
+    expect(plain.server('corp')!.error, contains('no enterprise sign-in'));
+    // A provider made for another address is refused (it would get this server's grant).
+    final wrong = McpServers(
+      vault: MemoryVaultForTests(),
+      redirectUrl: _redirect,
+      enterpriseProvider: (spec, storage) => McpEnterpriseOAuthProvider(
+        serverUrl: '$url?tenant=other',
+        clientId: 'c',
+        idp: EnterpriseIdpOptions(tokenEndpoint: idp['tokenEndpoint'] as String, clientId: 'c'),
+        getIdToken: () => 't',
+      ),
+    );
+    addTearDown(wrong.dispose);
+    await wrong.add(McpServerSpec(name: 'corp', url: url, auth: McpAuthKind.enterprise));
+    expect(wrong.server('corp')!.error, contains('was made for'));
+  });
+
   group('headers (guard: kept in the vault, bound to the address)', () {
     late LocalMcp mcp;
     setUpAll(() async => mcp = await LocalMcp.start({'requireAuth': true}));

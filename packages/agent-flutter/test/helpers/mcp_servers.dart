@@ -26,11 +26,16 @@ class LocalMcp {
 
   /// Start the pair with the `startLocalMcp` options [options] (`requireAuth`, `protocol`,
   /// `instructions`, `structuredTools`, `elicitationTools`, `clientIdMetadataDocument`, ...).
-  static Future<LocalMcp> start([Map<String, Object?> options = const {}]) async {
+  /// [script]: another helper of that directory (`enterprise_servers.ts`: the IdP, the
+  /// enterprise authorization server and the MCP server).
+  static Future<LocalMcp> start([
+    Map<String, Object?> options = const {},
+    String script = 'mcp_servers.ts',
+  ]) async {
     final process = await Process.start('node', [
       '--experimental-strip-types',
       '--disable-warning=ExperimentalWarning',
-      _script,
+      '${_script.substring(0, _script.lastIndexOf('/'))}/$script',
       jsonEncode(options),
     ]);
     process.stderr.transform(utf8.decoder).listen((e) => stderr.write(e));

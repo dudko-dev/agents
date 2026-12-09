@@ -278,6 +278,13 @@ connects what is on.
   Open and only when it is https (http on a loopback host) without credentials, what was typed kept
   in the card only, the questions nobody answered said so. The core's guards stand behind it: the
   caps, the time limit, a helper's call never asking, no value in an event.
+- **Enterprise sign-in** (ID-JAG): an app that signs its people in with the organization's identity
+  provider gives `McpServers(enterpriseProvider: (spec, storage) => McpEnterpriseOAuthProvider(...))`
+  - the IdP's settings and its single sign-on (`getIdToken`) are the app's configuration, never
+  typed by the person. A server set to `McpAuthKind.enterprise` then connects with no human step
+  (the core's provider: the guards of the browser core), the access token in the vault under the
+  server's address and deleted with it; a provider made for another address is refused. Without
+  `enterpriseProvider` the form does not offer the kind and such a server does not connect.
 - `McpServersPanel` is the screen: each server's state and protocol, its tools (the server's words
   as text, read-only / may change things) with a rule each, Sign in / Sign out, Connect again,
   Remove, and the form that adds one (a header's value straight to the vault).
@@ -311,7 +318,7 @@ no general `resources/*` or `prompts/*` API (only what skills and apps read), so
 | OAuth 2.1: discovery, PKCE, state, `iss`, the token bound to its server, https only | yes | yes (`flutter_web_auth_2`, `web/auth.html`) | `mcp_test.dart` "OAuth", `mcp_servers_test.dart` |
 | OAuth client by metadata document (CIMD) or dynamic registration (DCR) | yes | yes (`clientMetadataUrl`) | `mcp_test.dart` |
 | Refresh before the connect and on a 401 | yes | yes | `mcp_test.dart` "an expired token is refreshed…" |
-| Enterprise-managed authorization (ID-JAG: the IdP's token exchange, `private_key_jwt` / secret, the JWT bearer grant) | no | no | - |
+| Enterprise-managed authorization (ID-JAG: the IdP's token exchange, `private_key_jwt` / secret, the JWT bearer grant) | yes (`McpEnterpriseOAuthProvider`) | yes (`McpAuthKind.enterprise` with the app's `enterpriseProvider`; the web's React package has no UI for it - a host passes the core's provider) | `mcp_enterprise_test.dart`, `mcp_servers_test.dart` "enterprise sign-in…", core scenario `mcp-enterprise` |
 | **Tools** | | | |
 | `tools/list` paging (100 pages, a repeated cursor ends it) | yes | yes | `mcp_test.dart` "pagination…" |
 | Naming `<server>__<tool>`, sanitized, 64 characters, no two tools one key | yes | yes | `mcp_test.dart` "names" |

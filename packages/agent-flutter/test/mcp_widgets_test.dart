@@ -267,5 +267,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Protocol'), findsNothing);
     await guidelines(tester);
+    // Enterprise sign-in is the app's configuration: not offered without it.
+    await tester.tap(find.text('None'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in (OAuth)'), findsWidgets);
+    expect(find.text('Your organization (enterprise sign-in)'), findsNothing);
+    await tester.tap(find.text('None').last);
+    await tester.pumpAndSettle();
   });
 }

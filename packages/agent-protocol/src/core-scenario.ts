@@ -37,6 +37,24 @@ export interface ICoreMcpServer {
   // 'sse': reached over the deprecated HTTP+SSE transport (2024-11-05; the 2025 revisions only),
   // at its stream's URL. Absent: Streamable HTTP.
   transport?: 'sse'
+  // 'enterprise': behind enterprise-managed authorization (ID-JAG) - the runner starts the test
+  // enterprise IdP and an authorization server that takes only the jwt-bearer grant with the
+  // server, and the harness connects through its core's enterprise provider (`enterprise` in
+  // MCP_SERVERS_ENV: the client's credentials at both, and where a fresh ID token is fetched).
+  auth?: 'enterprise'
+}
+
+// One server as MCP_SERVERS_ENV hands it to a harness.
+export interface ICoreMcpServerEnv {
+  url: string
+  protocol: string
+  transport?: string
+  enterprise?: {
+    // GET it for `{ "id_token": "..." }`: the single sign-on a harness cannot perform.
+    idTokenEndpoint: string
+    idp: { tokenEndpoint: string; issuer: string; clientId: string; clientSecret: string }
+    as: { issuer: string; clientId: string; clientSecret: string }
+  }
 }
 
 export interface ICoreScenario {

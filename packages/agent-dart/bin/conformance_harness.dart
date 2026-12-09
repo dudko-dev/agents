@@ -16,6 +16,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:http/http.dart' as http;
 
 const _session = 'core-conformance';
 const _version = '0.0.1';
@@ -75,6 +76,10 @@ Future<Map<String, Object?>> _run(
               url: asObject(e.value)!['url'] as String,
               protocol: asObject(e.value)!['protocol'] == 'modern' ? 'modern' : null,
               transport: asObject(e.value)!['transport'] == 'sse' ? 'sse' : null,
+              authProvider: _enterpriseProvider(
+                asObject(e.value)!['url'] as String,
+                asObject(asObject(e.value)!['enterprise']),
+              ),
             ),
         });
   for (final r in mcp?.results ?? const <McpServerResult>[]) {
@@ -223,6 +228,30 @@ Future<Map<String, Object?>> _run(
     },
     'raw': result.toJson(),
   };
+}
+
+/// The core's enterprise-managed provider (ID-JAG) for a server the runner put behind one.
+McpEnterpriseOAuthProvider? _enterpriseProvider(String url, Map<String, Object?>? ent) {
+  if (ent == null) return null;
+  final idp = asObject(ent['idp'])!;
+  final as = asObject(ent['as'])!;
+  return McpEnterpriseOAuthProvider(
+    serverUrl: url,
+    clientId: as['clientId'] as String,
+    clientSecret: as['clientSecret'] as String,
+    expectedIssuer: as['issuer'] as String,
+    idp: EnterpriseIdpOptions(
+      tokenEndpoint: idp['tokenEndpoint'] as String,
+      issuer: idp['issuer'] as String,
+      clientId: idp['clientId'] as String,
+      clientSecret: idp['clientSecret'] as String,
+    ),
+    // The single sign-on a harness cannot perform: a fresh ID token from the test IdP.
+    getIdToken: () async {
+      final res = await http.get(Uri.parse(ent['idTokenEndpoint'] as String));
+      return asObject(jsonDecode(res.body))!['id_token'] as String;
+    },
+  );
 }
 
 Future<void> main() async {

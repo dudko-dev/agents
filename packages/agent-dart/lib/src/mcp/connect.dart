@@ -46,7 +46,11 @@ class McpHttpServerConfig {
 
   /// OAuth 2.1 (see `oauth.dart`): its token is sent, refreshed on a 401 and before the connect
   /// when it has expired; when a person must sign in, the server reports `needsAuthorization`.
-  final McpOAuthProvider? authProvider;
+  /// Or the enterprise-managed [McpEnterpriseOAuthProvider] (ID-JAG, no human step): its
+  /// extension is declared, the token is got before the connect when there is none and again on
+  /// a 401, and a refusal by the IdP or the authorization server fails the server with the error
+  /// that names who refused.
+  final McpAuthProvider? authProvider;
 
   /// Give up on this server after this many ms of connect + listing.
   final int? connectTimeoutMs;
@@ -350,9 +354,22 @@ Future<ConnectedMcp> connectMcpHttp(
           );
         }
         assertSecureOAuthUrl(cfg.url, name);
-        // An expired token is renewed before the first request (refresh only: a sign-in is
-        // the host's to start, never this connect's).
-        if (await provider.isAccessTokenExpired()) {
+        if (provider is McpEnterpriseOAuthProvider) {
+          // No human step and no refresh token (the ID-JAG replaces it): get the token now. A
+          // refusal by the IdP or the authorization server is final - asking again through the
+          // 401 path would only repeat the exchange - so it fails this server with the error that
+          // names who refused. Only a discovery failure is left to the transport: the server's
+          // 401 may say where its metadata lives, or it may need no authorization at all.
+          if (await provider.isAccessTokenExpired()) {
+            try {
+              await provider.authorize(client: client, onLog: opts.onLog);
+            } on EnterpriseOAuthError catch (e) {
+              if (e.hop != 'discovery') rethrow;
+              log('info', '[mcp] $name: ${e.message}; continuing');
+            }
+          }
+          auth = McpEnterpriseTransportAuth(provider, client, opts.onLog);
+        } else if (provider is McpOAuthProvider && await provider.isAccessTokenExpired()) {
           final held = await provider.tokens();
           if (held?['refresh_token'] is String) {
             try {
@@ -371,7 +388,7 @@ Future<ConnectedMcp> connectMcpHttp(
             }
           }
         }
-        auth = McpOAuthTransportAuth(provider, client);
+        if (provider is McpOAuthProvider) auth = McpOAuthTransportAuth(provider, client);
       }
       final t = McpTransport(
         url: Uri.parse(cfg.url),
@@ -388,7 +405,10 @@ Future<ConnectedMcp> connectMcpHttp(
           'version': opts.clientVersion ?? '0.0.0',
         },
         // Elicitation is declared only with a handler: without one a server cannot ask.
-        capabilities: {if (sessionOf(name) != null) 'elicitation': sessionOf(name)!.capability},
+        capabilities: {
+          if (sessionOf(name) != null) 'elicitation': sessionOf(name)!.capability,
+          if (provider is McpEnterpriseOAuthProvider) 'extensions': {provider.extension: {}},
+        },
         requestTimeoutMs: cfg.requestTimeoutMs ?? mcpDefaultRequestTimeoutMs,
         log: (level, message) => log(level, '[mcp] $name: $message'),
         sse: httpTransport == 'sse',

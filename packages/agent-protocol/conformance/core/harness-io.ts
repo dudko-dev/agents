@@ -4,6 +4,7 @@ import {
   MCP_SERVERS_ENV,
   MODEL_ID_ENV,
   MODEL_URL_ENV,
+  type ICoreMcpServerEnv,
   type ICoreScenario,
 } from '../../src/core-scenario.ts'
 
@@ -25,11 +26,16 @@ export const mcpServersEnv = (): Record<string, IMcpServerEnv> => {
   return raw ? (JSON.parse(raw) as Record<string, IMcpServerEnv>) : {}
 }
 
-// One server: its URL (the stream's, with `transport: 'sse'`), its revision and transport.
-export interface IMcpServerEnv {
-  url: string
-  protocol: string
-  transport?: string
+// One server: its URL (the stream's, with `transport: 'sse'`), its revision and transport, and
+// with `enterprise` what an enterprise-managed provider is made of.
+export type IMcpServerEnv = ICoreMcpServerEnv
+
+// The enterprise server's ID token: fetched afresh each time the core asks (its single sign-on).
+export const fetchIdToken = async (endpoint: string): Promise<string> => {
+  const res = await fetch(endpoint)
+  const body = (await res.json()) as { id_token?: unknown }
+  if (typeof body.id_token !== 'string') throw new Error('the test IdP gave no ID token')
+  return body.id_token
 }
 
 const replacer = (_key: string, value: unknown): unknown =>

@@ -224,7 +224,10 @@ The runner serves the scripted model, starts the HARNESS command once per scenar
   run and puts `{ "<name>": { "url", "protocol", "transport"? } }` in
   `AGENT_CONFORMANCE_MCP_SERVERS`: the harness connects them through its core's own MCP client
   (Streamable HTTP, `protocol` 'legacy' or 'modern'; with `transport: 'sse'` the deprecated
-  HTTP+SSE transport, `url` being its stream) and adds their tools, named `<server>__<tool>`;
+  HTTP+SSE transport, `url` being its stream; with `enterprise` - `{ idTokenEndpoint, idp, as }`,
+  the client's credentials at the test enterprise IdP and authorization server and where a fresh
+  ID token is fetched - through its core's enterprise-managed provider) and adds their tools, named
+  `<server>__<tool>`;
 - out, one JSON object per line on stdout: `{"harness": {"core": "<name>", "version": "<x>"}}`
   first, then `{"event": <AgentEvent>}` for every event in order, then
   `{"result": {"text", "steps", "stopped", "usage": {"inputTokens", "outputTokens", "totalTokens"}, "raw"?}}`
@@ -258,6 +261,7 @@ is the `web` entry).
 | `orchestrator-node-failed` | `mode: 'orchestrator'`: a node whose step says [BLOCKER] in one sentence fails its visit; the editor keeps the graph, so it stops there, the next node never runs and the synthesizer says what failed |
 | `mcp-tool-call` | `mcp`: two MCP servers the runner starts (`packages/test-servers`), one on the 2025 revisions and one on 2026-07-28; their tools mounted as `<server>__<tool>`, one of each called, the servers' answers the tools' results |
 | `mcp-legacy-sse` | `mcp`: one MCP server on the deprecated HTTP+SSE transport (2024-11-05: the stream names where to POST, the answers come back on it); its tool mounted and called |
+| `mcp-enterprise` | `mcp`: one MCP server (2026-07-28) behind enterprise-managed authorization the runner starts with the test enterprise IdP: the core's enterprise provider gets a token with no human step (ID token -> ID-JAG at the IdP -> access token at the authorization server); its tool mounted and called |
 | `learned-lesson` | `learning: true`: the model writes a lesson down with `save_skill`; the core keeps it as a skill of its own and says so (`skill.learned`: its normalized name, the description, a source without its query - never the instructions) |
 
 The model's JSON replies are SUPERSETS of what both cores take (a plan's step with `id`,
