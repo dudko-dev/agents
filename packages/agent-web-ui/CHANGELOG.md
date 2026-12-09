@@ -1,3 +1,8 @@
+# 1.9.1 / 2026-12-09
+
+### :bug: Fixes
+- `--awr-muted` is #636a77 in the light theme: muted text reaches 4.5:1 on the light answer bubble (it measured 4.39:1); the default light and dark tokens checked against WCAG AA in a test (#401)
+
 # 1.9.0 / 2026-12-09
 
 ### :tada: Enhancements
