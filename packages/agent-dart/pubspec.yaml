@@ -1,0 +1,18 @@
+name: dudko_agent
+description: >-
+  A plan -> execute -> replan -> synthesize LLM agent in pure Dart (the Dart VM, Flutter on every
+  platform, Flutter web): the Dart port of the @dudko.dev/agent-web core. Bring your own key.
+version: 0.0.1
+publish_to: none
+repository: https://github.com/dudko-dev/agents/tree/main/packages/agent-dart
+license: MIT
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  http: ^1.6.0
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.34.0

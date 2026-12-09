@@ -1,0 +1,400 @@
+// The tool loop (`llm/tool-loop.ts`) in both modes. NATIVE: the model is offered the tools and
+// calls them; each round's calls run, their results go back, up to `maxSteps` rounds (what the
+// AI SDK's `streamText` with `stopWhen: stepCountIs(n)` does - this port runs the loop itself,
+// there is no AI SDK in Dart). PROMPTED: the model replies `{ reply, actions }` JSON that
+// parse.dart salvages; the actions are dispatched through the tools' own `execute`, the model is
+// shown the TOOL RESULTS and may continue. Both modes call the same tool implementations.
+
+import 'dart:async';
+
+import '../abort.dart';
+import '../json.dart';
+import '../loop_types.dart';
+import '../parse.dart';
+import '../prompts.dart';
+import '../tools/schema.dart';
+import '../tools/tool.dart';
+import '../util.dart';
+import 'context_editing.dart';
+import 'model.dart';
+
+class ToolLoopCallbacks {
+  const ToolLoopCallbacks({
+    this.onTextDelta,
+    this.onReasoningDelta,
+    this.onToolCall,
+    this.onToolResult,
+    this.onToolResultsCleared,
+  });
+  final void Function(String delta)? onTextDelta;
+  final void Function(String delta)? onReasoningDelta;
+  final void Function(String name, Object? input)? onToolCall;
+  final void Function(String name, Object? output, bool ok)? onToolResult;
+  final void Function(ClearedInfo info)? onToolResultsCleared;
+}
+
+class ToolLoopOptions {
+  const ToolLoopOptions({
+    required this.mode,
+    this.system,
+    this.cacheSystem = false,
+    this.prompt,
+    this.messages,
+    required this.tools,
+    this.activeTools,
+    this.describeTools,
+    this.maxSteps,
+    this.shouldStop,
+    this.maxOutputTokens,
+    this.temperature,
+    this.reasoning,
+    this.providerOptions,
+    this.abortSignal,
+    this.timeoutMs,
+    this.clearToolResults,
+    this.takeUpdates,
+    this.callbacks = const ToolLoopCallbacks(),
+  });
+
+  /// 'native' | 'prompted'
+  final String mode;
+  final String? system;
+  final bool cacheSystem;
+  final String? prompt;
+  final List<ModelMessage>? messages;
+  final ToolSet tools;
+
+  /// The callable tool names, re-read before every round (null = all).
+  final List<String>? Function()? activeTools;
+
+  /// Prompted mode: catalogue lines for tools that became active during the call.
+  final String Function(List<String> names)? describeTools;
+
+  /// Cap on tool-calling rounds within this call (default 4).
+  final int? maxSteps;
+
+  /// Checked with the usage of the rounds so far at every round boundary: true stops.
+  final bool Function(Usage usageSoFar)? shouldStop;
+  final int? maxOutputTokens;
+  final double? temperature;
+  final String? reasoning;
+  final ProviderOptionsMap? providerOptions;
+  final AbortSignal? abortSignal;
+  final int? timeoutMs;
+  final ToolResultClearing? clearToolResults;
+
+  /// At every round boundary, what the user said in the meantime.
+  final List<String> Function()? takeUpdates;
+  final ToolLoopCallbacks callbacks;
+}
+
+class ToolLoopResult {
+  const ToolLoopResult({
+    required this.text,
+    required this.toolCalls,
+    required this.usage,
+    this.stoppedByBudget = false,
+    this.finishReason,
+  });
+  final String text;
+  final List<ToolCall> toolCalls;
+  final Usage usage;
+  final bool stoppedByBudget;
+
+  /// How the LAST model call ended.
+  final String? finishReason;
+}
+
+Future<ToolLoopResult> runToolLoop(LanguageModel model, ToolLoopOptions opts) =>
+    opts.mode == 'prompted' ? _runPrompted(model, opts) : _runNative(model, opts);
+
+List<String>? _activeOf(ToolLoopOptions o) => o.activeTools?.call();
+
+/// An invalid tool input, as the AI SDK names it (the model sees its message).
+class InvalidToolInputError extends NamedError {
+  InvalidToolInputError(this.toolName, this.problem);
+  final String toolName;
+  final String problem;
+  @override
+  String get name => 'AI_InvalidToolInputError';
+  @override
+  String get message => 'Invalid input for tool $toolName: $problem';
+}
+
+class NoSuchToolError extends NamedError {
+  NoSuchToolError(this.toolName, this.available);
+  final String toolName;
+  final List<String> available;
+  @override
+  String get name => 'AI_NoSuchToolError';
+  @override
+  String get message =>
+      "Model tried to call unavailable tool '$toolName'. Available tools: ${available.join(', ')}.";
+}
+
+Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) async {
+  final toolCalls = <ToolCall>[];
+  final maxSteps = opts.maxSteps ?? 4;
+  final signal = timeoutSignal(opts.abortSignal, opts.timeoutMs);
+  final clear = opts.clearToolResults != null
+      ? createToolResultClearer(opts.clearToolResults!, opts.callbacks.onToolResultsCleared)
+      : null;
+  final messages = <ModelMessage>[...?opts.messages];
+  if (opts.messages == null) messages.add(ModelMessage.user(opts.prompt ?? ''));
+  var usage = Usage.empty;
+  var stoppedByBudget = false;
+  String? finishReason;
+  final text = StringBuffer();
+
+  for (var step = 0; step < maxSteps; step += 1) {
+    // What the user said since the last round goes in as a user turn after the tool results.
+    if (step > 0) {
+      final said = opts.takeUpdates?.call() ?? const [];
+      if (said.isNotEmpty) messages.add(ModelMessage.user(renderUserMessages(said)));
+    }
+    final active = _activeOf(opts);
+    final offered = [
+      for (final e in opts.tools.entries)
+        if (active == null || active.contains(e.key))
+          ToolSpec(name: e.key, description: e.value.description, inputSchema: e.value.inputSchema),
+    ];
+    final sent = clear != null ? clear(messages) : messages;
+    final call = ModelCallOptions(
+      system: opts.system,
+      cacheSystem: opts.cacheSystem,
+      messages: sent,
+      tools: offered.isEmpty ? null : offered,
+      toolChoice: offered.isEmpty ? null : 'auto',
+      maxOutputTokens: opts.maxOutputTokens,
+      temperature: opts.temperature,
+      reasoning: opts.reasoning,
+      providerOptions: opts.providerOptions,
+      abortSignal: signal,
+    );
+    final roundText = StringBuffer();
+    final reasoning = StringBuffer();
+    String? signature;
+    final calls = <ToolCallStreamPart>[];
+    var roundUsage = Usage.empty;
+    await for (final part in model.doStream(call)) {
+      switch (part) {
+        case TextDeltaPart(:final text):
+          if (text.isNotEmpty) {
+            roundText.write(text);
+            opts.callbacks.onTextDelta?.call(text);
+          }
+        case ReasoningDeltaPart(:final text):
+          if (text.isNotEmpty) {
+            reasoning.write(text);
+            opts.callbacks.onReasoningDelta?.call(text);
+          }
+        case ReasoningSignaturePart():
+          signature = part.signature;
+        case ToolCallStreamPart():
+          calls.add(part);
+        case FinishPart():
+          finishReason = part.finishReason;
+          roundUsage = part.usage;
+      }
+    }
+    usage = usage + roundUsage;
+    text.write(roundText);
+    signal?.throwIfAborted();
+
+    // The calls of the round: parsed, checked, announced, executed.
+    final parsedCalls = <({ToolCallStreamPart call, Object? input, Object? error})>[];
+    for (final c in calls) {
+      Object? input = tryJsonDecode(c.inputText.isEmpty ? '{}' : c.inputText);
+      Object? error;
+      final tool = opts.tools[c.toolName];
+      final allowed = active == null || active.contains(c.toolName);
+      if (tool == null || !allowed) {
+        error = NoSuchToolError(c.toolName, [for (final t in offered) t.name]);
+        input ??= c.inputText;
+      } else if (input == null && c.inputText.trim() != 'null') {
+        error = InvalidToolInputError(
+          c.toolName,
+          'the arguments are not JSON: ${clip(c.inputText, 200)}',
+        );
+        input = c.inputText;
+      } else {
+        final problem = validateJsonSchema(tool.inputSchema, input);
+        if (problem != null) {
+          error = InvalidToolInputError(c.toolName, problem);
+        } else {
+          input = stripUnknown(tool.inputSchema, input);
+        }
+      }
+      parsedCalls.add((call: c, input: input, error: error));
+      opts.callbacks.onToolCall?.call(c.toolName, input);
+    }
+    final results = await Future.wait([
+      for (final p in parsedCalls)
+        () async {
+          if (p.error != null) {
+            return (p: p, ok: false, output: p.error);
+          }
+          final tool = opts.tools[p.call.toolName]!;
+          try {
+            final out = await tool.execute!(
+              p.input,
+              ToolCallOptions(
+                toolCallId: p.call.toolCallId,
+                abortSignal: signal,
+                messages: List.unmodifiable(messages),
+              ),
+            );
+            return (p: p, ok: true, output: out);
+          } catch (err) {
+            return (p: p, ok: false, output: err as Object?);
+          }
+        }(),
+    ]);
+    final resultParts = <ToolResultPart>[];
+    for (final r in results) {
+      toolCalls.add(
+        ToolCall(name: r.p.call.toolName, input: r.p.input, output: r.output, ok: r.ok),
+      );
+      opts.callbacks.onToolResult?.call(r.p.call.toolName, r.output, r.ok);
+      final tool = opts.tools[r.p.call.toolName];
+      final ToolResultOutput shown;
+      if (r.ok) {
+        shown = tool?.toModelOutput != null
+            ? await tool!.toModelOutput!(r.output)
+            : defaultModelOutput(r.output);
+      } else {
+        shown = ToolResultOutput('error-text', errorMessage(r.output));
+      }
+      resultParts.add(
+        ToolResultPart(toolCallId: r.p.call.toolCallId, toolName: r.p.call.toolName, output: shown),
+      );
+    }
+    signal?.throwIfAborted();
+    if (calls.isEmpty) break;
+    messages.add(
+      ModelMessage('assistant', [
+        if (reasoning.isNotEmpty || signature != null)
+          ReasoningPart(reasoning.toString(), signature: signature),
+        if (roundText.isNotEmpty) TextPart(roundText.toString()),
+        for (final p in parsedCalls)
+          ToolCallPart(
+            toolCallId: p.call.toolCallId,
+            toolName: p.call.toolName,
+            input: p.input,
+            signature: p.call.signature,
+          ),
+      ]),
+    );
+    messages.add(ModelMessage('tool', resultParts));
+    if (opts.shouldStop?.call(usage) == true) {
+      stoppedByBudget = true;
+      break;
+    }
+  }
+  return ToolLoopResult(
+    text: text.toString().trim(),
+    toolCalls: toolCalls,
+    usage: usage,
+    stoppedByBudget: stoppedByBudget,
+    finishReason: finishReason,
+  );
+}
+
+String _toolResultsPrompt(List<ToolCall> results, String newTools, List<String> said) {
+  final lines = results.map(
+    (r) =>
+        '- ${r.name} ${clip(jsonStringify(r.input), 160)} → ${r.ok ? 'ok' : 'FAILED'}: ${clip(jsonStringify(r.output), 400)}',
+  );
+  return 'TOOL RESULTS:\n${lines.join('\n')}\n'
+      '${newTools.isNotEmpty ? '\nTOOLS NOW AVAILABLE (call them by these exact names):\n$newTools\n' : ''}'
+      '${said.isNotEmpty ? '\n${renderUserMessages(said)}\n' : ''}'
+      '\nContinue THIS step using the results above. Reply with a single JSON object, nothing else:\n'
+      '{ "reply": string, "actions": [ { "tool": string, "args": object } ] }\n'
+      '- If the step is now complete: "actions": [] and a short outcome in "reply".\n'
+      '- Otherwise emit ONLY the remaining or corrective calls — never repeat a successful call.';
+}
+
+Future<ToolLoopResult> _runPrompted(LanguageModel model, ToolLoopOptions opts) async {
+  final maxRounds = (opts.maxSteps ?? 4) < 1 ? 1 : (opts.maxSteps ?? 4);
+  ToolSet callable() {
+    final active = _activeOf(opts);
+    return active == null
+        ? opts.tools
+        : {
+            for (final e in opts.tools.entries)
+              if (active.contains(e.key)) e.key: e.value,
+          };
+  }
+
+  // One watchdog for the WHOLE call.
+  final signal = timeoutSignal(opts.abortSignal, opts.timeoutMs);
+  final messages = <ModelMessage>[...?opts.messages];
+  if (opts.messages == null) messages.add(ModelMessage.user(opts.prompt ?? ''));
+  final toolCalls = <ToolCall>[];
+  final seen = <String>{};
+  var usage = Usage.empty;
+  var text = '';
+  var stoppedByBudget = false;
+  String? finishReason;
+
+  for (var round = 1; round <= maxRounds; round += 1) {
+    if (signal?.aborted == true) break;
+    if (opts.shouldStop?.call(usage) == true) {
+      stoppedByBudget = true;
+      break;
+    }
+    final before = callable().keys.toSet();
+    final result = await model.doGenerate(
+      ModelCallOptions(
+        system: opts.system,
+        cacheSystem: opts.cacheSystem,
+        messages: List.of(messages),
+        maxOutputTokens: opts.maxOutputTokens,
+        temperature: opts.temperature,
+        reasoning: opts.reasoning,
+        providerOptions: opts.providerOptions,
+        abortSignal: signal,
+      ),
+    );
+    usage = usage + result.usage;
+    finishReason = result.finishReason;
+    final parsed = parseExecutorResponse(result.text);
+    text = parsed.reply;
+    if (parsed.reply.contains(blockerToken)) break;
+    if (parsed.actions.isEmpty) break;
+    final batch = jsonStringify([
+      for (final a in parsed.actions) {'tool': a.tool, 'args': a.args},
+    ]);
+    if (!seen.add(batch)) break;
+    final results = <ToolCall>[];
+    for (final action in parsed.actions) {
+      if (signal?.aborted == true) break;
+      opts.callbacks.onToolCall?.call(action.tool, action.args);
+      final rec = await dispatch(action, callable(), abortSignal: signal);
+      toolCalls.add(rec);
+      results.add(rec);
+      opts.callbacks.onToolResult?.call(rec.name, rec.output, rec.ok);
+    }
+    if (round == maxRounds || signal?.aborted == true) break;
+    final added = callable().keys.where((n) => !before.contains(n)).toList();
+    messages.add(ModelMessage.assistant(result.text));
+    messages.add(
+      ModelMessage.user(
+        _toolResultsPrompt(
+          results,
+          added.isNotEmpty && opts.describeTools != null ? opts.describeTools!(added) : '',
+          opts.takeUpdates?.call() ?? const [],
+        ),
+      ),
+    );
+  }
+  // Prompted mode cannot stream: the final reply surfaces ONCE.
+  if (text.isNotEmpty) opts.callbacks.onTextDelta?.call(text);
+  return ToolLoopResult(
+    text: text,
+    toolCalls: toolCalls,
+    usage: usage,
+    stoppedByBudget: stoppedByBudget,
+    finishReason: finishReason,
+  );
+}

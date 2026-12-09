@@ -1,0 +1,37 @@
+/// A plan -> execute -> replan -> synthesize LLM agent in pure Dart: the port of the
+/// `@dudko.dev/agent-web` core (the same config fields, event names and semantics).
+library;
+
+export 'src/abort.dart';
+export 'src/agent/control.dart' show RunControl, createRunControl;
+export 'src/agent/executor.dart' show shouldReplan, splitBlocker, cutStepNote, timedOutStepNote;
+export 'src/agent/internal.dart' show ContextWindowExceededError, contextOverflowOf;
+export 'src/agent/runner.dart';
+export 'src/config.dart';
+export 'src/events.dart';
+export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson;
+export 'src/limits.dart';
+export 'src/llm/context_editing.dart';
+export 'src/llm/generate.dart';
+export 'src/llm/model.dart';
+export 'src/llm/tool_loop.dart';
+export 'src/logger.dart';
+export 'src/loop_types.dart';
+export 'src/memory/compress.dart';
+export 'src/memory/store.dart';
+export 'src/parse.dart';
+export 'src/prompts.dart';
+export 'src/providers/anthropic.dart';
+export 'src/providers/google.dart';
+export 'src/providers/openai_compatible.dart';
+export 'src/providers/registry.dart';
+export 'src/run_errors.dart';
+export 'src/thinking.dart';
+export 'src/tiers.dart';
+export 'src/tools/approval.dart';
+export 'src/tools/ask_user.dart';
+export 'src/tools/mode.dart';
+export 'src/tools/schema.dart';
+export 'src/tools/tool.dart';
+export 'src/tools/wrap.dart' show ToolRunContext, toolRunContextOf, limitModelOutput, CallCounter;
+export 'src/wait_clock.dart';

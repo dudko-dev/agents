@@ -1,0 +1,39 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "agent-dart",
+  "projectType": "library",
+  "sourceRoot": "packages/agent-dart/lib",
+  "tags": ["lang:dart"],
+  "targets": {
+    "dart:get": {
+      "command": "dart pub get",
+      "options": { "cwd": "packages/agent-dart" }
+    },
+    "dart:analyze": {
+      "command": "dart analyze --fatal-infos",
+      "options": { "cwd": "packages/agent-dart" },
+      "dependsOn": ["dart:get"],
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "dart:format-check": {
+      "command": "dart format --output=none --set-exit-if-changed lib bin test",
+      "options": { "cwd": "packages/agent-dart" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "dart:test": {
+      "command": "dart test",
+      "options": { "cwd": "packages/agent-dart" },
+      "dependsOn": ["dart:get"],
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "dart:conformance": {
+      "command": "mkdir -p build && dart compile exe bin/conformance_harness.dart -o build/conformance_harness && node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/conformance/core-runner.ts --harness build/conformance_harness --verbose",
+      "options": { "cwd": "packages/agent-dart" },
+      "dependsOn": ["dart:get"],
+      "cache": false
+    }
+  }
+}

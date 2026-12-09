@@ -1,0 +1,285 @@
+// What the stages share (`agent/internal.ts`): the run's context, the per-stage call settings
+// (system prompt with the host's prefix, thinking, caching, the output cap), the cap notices and
+// the one repeat of a call a default cap cut off while the model reasoned (`withReasoningRoom`).
+// Not public API.
+
+import 'dart:async';
+
+import '../abort.dart';
+import '../config.dart';
+import '../events.dart';
+import '../llm/generate.dart';
+import '../llm/model.dart';
+import '../logger.dart';
+import '../loop_types.dart';
+import '../memory/store.dart';
+import '../prompts.dart';
+import '../thinking.dart';
+import '../tiers.dart';
+import '../tools/tool.dart';
+import '../wait_clock.dart';
+
+/// One executor tier.
+class ExecutorTier {
+  const ExecutorTier({
+    required this.model,
+    required this.mode,
+    required this.id,
+    required this.windowTokens,
+    required this.outputCap,
+  });
+  final LanguageModel model;
+  final String mode;
+  final String id;
+  final int windowTokens;
+  final int outputCap;
+}
+
+class ExecutorTiers {
+  const ExecutorTiers({required this.byTier, required this.configured, required this.escalation});
+  final Map<ModelTier, ExecutorTier> byTier;
+  final Set<ModelTier> configured;
+  final ResolvedEscalation escalation;
+}
+
+class AgentContext {
+  AgentContext({
+    required this.config,
+    required this.raw,
+    required this.plannerModel,
+    required this.executorModel,
+    this.tiers,
+    this.executorWindowTokens,
+    required this.synthesizerModel,
+    required this.plannerMode,
+    required this.executorMode,
+    required this.tools,
+    required this.toolCatalog,
+    required this.prompts,
+    required this.emit,
+    required this.log,
+    this.signal,
+    this.clock,
+    required this.state,
+    this.history = const [],
+    this.strategy = 'all',
+    this.caching = false,
+    this.askUser = false,
+    this.builtinTools = const {},
+    this.toolHint,
+    this.overBudget,
+    this.setCurrentStep,
+    this.userUpdates,
+    this.takeRoundUpdates,
+  });
+
+  ResolvedConfig config;
+  final AgentConfig raw;
+  final LanguageModel plannerModel;
+  LanguageModel executorModel;
+  final ExecutorTiers? tiers;
+  int? executorWindowTokens;
+  final LanguageModel synthesizerModel;
+  final String plannerMode;
+  String executorMode;
+  final ToolSet tools;
+  final String toolCatalog;
+  final Prompts prompts;
+  final void Function(AgentEvent event) emit;
+  final AgentLogger log;
+  final AbortSignal? signal;
+  final WaitClock? clock;
+  final Future<String?> Function() state;
+  final List<StoredMessage> history;
+
+  /// 'all' | 'plan-narrowed'
+  final String strategy;
+  final bool caching;
+  final bool askUser;
+  final Set<String> builtinTools;
+  final String? Function(String name)? toolHint;
+  final bool Function(Usage extra)? overBudget;
+  final void Function(PlanStep? step)? setCurrentStep;
+  final List<String> Function()? userUpdates;
+  final List<String> Function()? takeRoundUpdates;
+
+  List<HistoryMessage> get historyMessages => [
+    for (final m in history) (role: m.role, content: m.content),
+  ];
+
+  /// A copy for one attempt on a tier (`attemptContext`).
+  AgentContext forTier(ExecutorTier t) => AgentContext(
+    config: config.copyWith(budgets: config.budgets.withExecutor(t.outputCap)),
+    raw: raw,
+    plannerModel: plannerModel,
+    executorModel: t.model,
+    tiers: tiers,
+    executorWindowTokens: t.windowTokens,
+    synthesizerModel: synthesizerModel,
+    plannerMode: plannerMode,
+    executorMode: t.mode,
+    tools: tools,
+    toolCatalog: toolCatalog,
+    prompts: prompts,
+    emit: emit,
+    log: log,
+    signal: signal,
+    clock: clock,
+    state: state,
+    history: history,
+    strategy: strategy,
+    caching: caching,
+    askUser: askUser,
+    builtinTools: builtinTools,
+    toolHint: toolHint,
+    overBudget: overBudget,
+    setCurrentStep: setCurrentStep,
+    userUpdates: userUpdates,
+    takeRoundUpdates: takeRoundUpdates,
+  );
+
+  bool get aborted => signal?.aborted == true;
+}
+
+/// The per-stage call settings (`stageCall`).
+class StageCallOptions {
+  const StageCallOptions({
+    required this.system,
+    required this.cacheSystem,
+    this.reasoning,
+    this.providerOptions,
+    this.maxOutputTokens,
+  });
+  final String system;
+  final bool cacheSystem;
+  final String? reasoning;
+  final ProviderOptionsMap? providerOptions;
+  final int? maxOutputTokens;
+
+  GenerateOptions generateOptions({
+    String? prompt,
+    List<ModelMessage>? messages,
+    double? temperature,
+    AbortSignal? signal,
+    int? timeoutMs,
+  }) => GenerateOptions(
+    system: system,
+    cacheSystem: cacheSystem,
+    prompt: prompt,
+    messages: messages,
+    maxOutputTokens: maxOutputTokens,
+    temperature: temperature,
+    reasoning: reasoning,
+    providerOptions: providerOptions,
+    abortSignal: signal,
+    timeoutMs: timeoutMs,
+  );
+}
+
+int _capWindow(AgentContext ctx, ThinkingStage stage) =>
+    (stage == 'executor' ? ctx.executorWindowTokens : null) ??
+    ctx.config.compaction.contextWindowTokens;
+
+StageCallOptions stageCall(AgentContext ctx, ThinkingStage stage, String baseSystem) {
+  final system = withSystem(baseSystem, ctx.raw.systemPrompt);
+  final thinking = resolveThinking(thinkingFor(stage, ctx.raw.thinking, ctx.raw.stageThinking));
+  final cap = stageReasons(ctx.raw, stage)
+      ? (stageOutputCap(ctx.raw, stage, _capWindow(ctx, stage)).tokens ?? 0)
+      : ctx.config.budgets[stage];
+  return StageCallOptions(
+    system: system,
+    cacheSystem: ctx.caching,
+    reasoning: thinking.reasoning,
+    providerOptions: thinking.providerOptions,
+    maxOutputTokens: cap > 0 ? cap : null,
+  );
+}
+
+/// The notice for a call of [stage] its output cap cut off, else null (`capNotice`).
+String? capNotice(AgentContext ctx, ThinkingStage stage, String? finishReason) =>
+    outputCapNotice(ctx.raw, stage, _capWindow(ctx, stage), finishReason);
+
+/// True when a DEFAULT cap cut the call off while the model reasoned (`cutWhileReasoning`).
+bool cutWhileReasoning(AgentContext ctx, ThinkingStage stage, String? finishReason, Usage? usage) =>
+    observeReasoning(ctx.raw, stage, _capWindow(ctx, stage), finishReason, usage?.reasoningTokens);
+
+/// A structured stage whose JSON was cut by the cap: the reason added to the error's message.
+Object withCapHint(AgentContext ctx, ThinkingStage stage, Object err) {
+  if (err is NoObjectGeneratedError) {
+    final notice = capNotice(ctx, stage, err.finishReason);
+    if (notice != null && !err.message.contains(notice)) err.message = '${err.message} - $notice';
+  }
+  return err;
+}
+
+/// One model call of a stage, with room to reason (`withReasoningRoom`).
+Future<T> withReasoningRoom<T>(
+  AgentContext ctx,
+  ThinkingStage stage,
+  Phase phase,
+  Future<T> Function() run,
+  ({String? finishReason, Usage usage}) Function(T result) meta,
+  void Function(Usage usage) onWasted,
+) async {
+  Future<T> again(String why, Usage spent) {
+    onWasted(spent);
+    final message =
+        '$why - the model spent ${spent.reasoningTokens} of them reasoning: repeating the call without the default cap (this stage is not capped for this agent from now on)';
+    ctx.log.warn(message);
+    ctx.emit(RetryEvent(phase, 1, message));
+    return run();
+  }
+
+  T first;
+  try {
+    first = await run();
+  } on NoObjectGeneratedError catch (err) {
+    if (ctx.aborted) rethrow;
+    withCapHint(ctx, stage, err);
+    if (!cutWhileReasoning(ctx, stage, err.finishReason, err.usage)) rethrow;
+    return again(err.message, err.usage);
+  }
+  final m = meta(first);
+  final notice = capNotice(ctx, stage, m.finishReason);
+  if (!cutWhileReasoning(ctx, stage, m.finishReason, m.usage)) return first;
+  return again(notice ?? "[$stage] the model's output was cut off", m.usage);
+}
+
+/// Raised when a prompt does not fit the model's context window.
+class ContextWindowExceededError extends NamedError {
+  ContextWindowExceededError(this.model, [this.promptTokens, this.contextWindowTokens]);
+  final String model;
+  final int? promptTokens;
+  final int? contextWindowTokens;
+  @override
+  String get name => 'ContextWindowExceededError';
+  @override
+  String get message {
+    final sizes = promptTokens != null && contextWindowTokens != null
+        ? ' ($promptTokens tokens; the window is $contextWindowTokens)'
+        : '';
+    return 'The conversation no longer fits the context window of "$model"$sizes. Start a new chat or compact this one, connect fewer tools, or switch to a model with a larger window.';
+  }
+}
+
+final _overflowRe = RegExp(
+  r'prompt tokens exceed context window|context window size|context_length_exceeded|maximum context length|prompt is too long|input token count.*exceeds|exceeds the maximum number of tokens|exceeds the available context size|context length exceeded|too many tokens in (the )?(prompt|input)',
+  caseSensitive: false,
+);
+final _sizesRe = RegExp(
+  r'number of prompt tokens:\s*(\d+);\s*context window size:\s*(\d+)',
+  caseSensitive: false,
+);
+
+/// The clear error to raise when a provider refused a prompt for its length (`contextOverflowOf`).
+ContextWindowExceededError? contextOverflowOf(Object err, LanguageModel model) {
+  if (err is ContextWindowExceededError) return err;
+  final text = '${errorName(err) ?? ''} ${errorMessage(err)}';
+  if (!_overflowRe.hasMatch(text)) return null;
+  final sizes = _sizesRe.firstMatch(text);
+  return ContextWindowExceededError(
+    modelLabel(model),
+    sizes != null ? int.parse(sizes.group(1)!) : null,
+    sizes != null ? int.parse(sizes.group(2)!) : null,
+  );
+}

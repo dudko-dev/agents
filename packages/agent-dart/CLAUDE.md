@@ -1,0 +1,53 @@
+# CLAUDE.md
+
+> `packages/agent-dart` — the Dart package `dudko_agent` (pure Dart, no Flutter): the port of the
+> browser core `@dudko.dev/agent-web`. The root `CLAUDE.md` has the workspace rules; this file is
+> about this package only. Not an npm package: no `package.json`, nothing in `release-plan.mjs`;
+> `publish_to: none` until the owner sets up pub.dev.
+
+## The rule
+
+A 1:1 port of `packages/agent-web/src`: the same config field names, event names and shapes
+(`toJson()` = the TypeScript object, optional fields left out), the same prompts word for word
+(the role phrases "You are the PLANNER / EXECUTOR / REPLANNER / SYNTHESIZER"), the same defaults
+and decisions. A change to the browser core's behaviour that this package has ported is made here
+too, in the same pull request; a difference that cannot be avoided goes in the README ("Where the
+Dart port differs").
+
+## Layout
+
+- `lib/src/` — `events` (sealed `AgentEvent`), `loop_types`, `config` (+ the output caps),
+  `limits`, `parse`, `prompts`, `thinking`, `tiers`, `run_errors`, `wait_clock`, `abort` (the
+  port's AbortController / AbortSignal), `json`, `logger`.
+- `lib/src/llm/` — `model` (THE seam: `LanguageModel`, messages, stream parts), `generate`
+  (text, stream, structured output), `tool_loop` (native + prompted), `context_editing`.
+- `lib/src/providers/` — `openai_compatible`, `anthropic`, `google`, `registry`
+  (`ProviderModelSpec`, `StageOverride`, `CredentialStore`, `registerProvider`), `http_util`
+  (JSON POST with the retry rule, the SSE reader).
+- `lib/src/tools/` — `tool` (`AgentTool`, `defineTool`, catalogue, prompted dispatch), `schema`
+  (the JSON Schema subset checker), `approval`, `wrap`, `ask_user`, `mode`.
+- `lib/src/agent/` — `planner`, `executor`, `replanner`, `synthesizer`, `runner` (`createAgent`,
+  `Agent.run`), `control` (`RunControl`), `internal`, `schemas`.
+- `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
+  deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
+- `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
+- `test/` — `package:test`; `test/helpers/scripted_openai.dart` is the scripted OpenAI-compatible
+  endpoint (the twin of `packages/agent/tests/helpers/openai-server.ts`).
+
+## Commands
+
+```bash
+pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-dart
+pnpm nx run agent-dart:dart:conformance     # agent-protocol's core scenarios, harness `dart`
+```
+
+The targets are named `dart:*` ON PURPOSE: `pnpm check` and the Checks job run `typecheck`,
+`format:check`, `build` and `test` on every project, and those machines have no Dart SDK. CI runs
+these in `ci.yml`'s "Dart core" job (the SDK pinned there). Dart's formatter, page width 100
+(`analysis_options.yaml`); `dart analyze --fatal-infos` clean.
+
+## Security guards
+
+The consent gate (`tools/approval.dart`), the call budget, the output cap and the write guard
+(`tools/wrap.dart`), `ask_user` (`tools/ask_user.dart`), the run-level limits and the wait clock:
+each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

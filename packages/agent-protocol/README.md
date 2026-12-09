@@ -183,7 +183,11 @@ The runner serves the scripted model, starts the HARNESS command once per scenar
 
 Harnesses exist for both cores: `conformance/core/harness-node.ts` (`@dudko.dev/agent`) and
 `conformance/core/harness-web.ts` (`@dudko.dev/agent-web`, run under Node; the conversation goes in
-through its own memory). Both pass every scenario (`tests/core-conformance.test.ts`).
+through its own memory). Both pass every scenario (`tests/core-conformance.test.ts`). The Dart
+port of the browser core has its own, `packages/agent-dart/bin/conformance_harness.dart` (core
+`dart`; `pnpm nx run agent-dart:dart:conformance`, run by CI's "Dart core" job): it passes every
+scenario too, and where the cores differ it does what the browser core does (each `expect.cores.dart`
+is the `web` entry).
 
 | Scenario | What it pins |
 | --- | --- |
@@ -262,6 +266,8 @@ browser; a replanner decision is `{ mode, reason, newPlan? }` for Node and
 `{ decision, reason, plan? }` for the browser; the system prompts' role words differ in case
 ("You are the Planner" / "You are the PLANNER") and the compaction prompts differ entirely. Per
 scenario (`expect.cores` in the files):
+
+The Dart core (`dart`) behaves as the browser core in every row below.
 
 | Scenario | Node core | Browser core |
 | --- | --- | --- |

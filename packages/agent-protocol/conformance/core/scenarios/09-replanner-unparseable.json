@@ -134,6 +134,34 @@
           "replanner",
           "replanner"
         ]
+      },
+      "dart": {
+        "note": "The Dart core (packages/agent-dart) ports the browser core and does what it does here. The browser core retries the replanner call once (a `retry` event, phase `replan`), then falls back to `continue` with an empty reason and no `failed` flag; no `error` event.",
+        "events": [
+          {
+            "type": "retry",
+            "phase": "replan"
+          },
+          {
+            "type": "replan.decision",
+            "mode": "continue",
+            "reason": "",
+            "failed": {
+              "$absent": true
+            }
+          }
+        ],
+        "absent": [
+          {
+            "type": "error"
+          }
+        ],
+        "stages": [
+          "executor",
+          "executor",
+          "replanner",
+          "replanner"
+        ]
       }
     }
   }

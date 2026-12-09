@@ -1,0 +1,989 @@
+// The agent (`agent/runner.ts`): plan -> execute -> replan -> synthesize. `createAgent` resolves
+// the models once; every `run` streams typed events (numbered: `seq` from 1, `attempt` 1) and
+// returns a [RunResult]. The same order of events, the same decisions and the same texts as the
+// browser core; what is not ported yet is listed in the README.
+
+import 'dart:async';
+
+import '../abort.dart';
+import '../config.dart';
+import '../events.dart';
+import '../json.dart';
+import '../limits.dart';
+import '../llm/model.dart';
+import '../logger.dart';
+import '../loop_types.dart';
+import '../memory/compress.dart';
+import '../memory/store.dart';
+import '../prompts.dart';
+import '../providers/registry.dart';
+import '../tiers.dart';
+import '../tools/approval.dart';
+import '../tools/ask_user.dart';
+import '../tools/mode.dart';
+import '../tools/tool.dart';
+import '../tools/wrap.dart';
+import '../util.dart';
+import '../wait_clock.dart';
+import 'control.dart';
+import 'executor.dart';
+import 'internal.dart';
+import 'planner.dart';
+import 'replanner.dart';
+import 'synthesizer.dart';
+
+const _directDescriptionChars = 160;
+
+/// The plan of a run without a planner: one step that is the whole goal (`directPlan`).
+Plan directPlan(String goal) {
+  final line = goal.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return Plan(
+    thought: 'Planning is off: one step carries out the request.',
+    steps: [
+      PlanStep(
+        id: 'direct',
+        description: line.length > _directDescriptionChars
+            ? '${line.substring(0, _directDescriptionChars)}…'
+            : (line.isEmpty ? "Carry out the user's request." : line),
+        expectedOutcome: "The complete answer to the user's request.",
+        requiresTools: true,
+        direct: true,
+      ),
+    ],
+  );
+}
+
+class RunOptions {
+  const RunOptions({this.onEvent, this.signal, this.sessionId, this.control, this.planning});
+  final AgentEventHandler? onEvent;
+  final AbortSignal? signal;
+
+  /// Override the config's sessionId for this run.
+  final String? sessionId;
+
+  /// Steer the run while it goes (`createRunControl()`).
+  final RunControl? control;
+
+  /// This run with or without the planner, whatever `config.planning` says.
+  final bool? planning;
+}
+
+class RunResult {
+  RunResult({
+    required this.runId,
+    required this.goal,
+    this.finalText = '',
+    required this.plan,
+    required this.trace,
+    this.steps = 0,
+    this.applied = 0,
+    this.stopped = false,
+    this.usage = Usage.empty,
+    this.skills = const [],
+    this.budgetExceeded,
+    this.undelivered,
+  });
+  final String runId;
+  final String goal;
+
+  /// The answer (`final` in TypeScript, a reserved word in Dart).
+  String finalText;
+  Plan plan;
+  final List<StepResult> trace;
+  int steps;
+
+  /// Total successful tool calls across the run.
+  int applied;
+  bool stopped;
+  Usage usage;
+  List<String> skills;
+  LimitBreach? budgetExceeded;
+  List<String>? undelivered;
+
+  Map<String, Object?> toJson() => compact({
+    'runId': runId,
+    'goal': goal,
+    'final': finalText,
+    'plan': plan.toJson(),
+    'trace': [for (final r in trace) r.toJson()],
+    'steps': steps,
+    'applied': applied,
+    'stopped': stopped,
+    'usage': usage.toJson(),
+    'skills': skills,
+    'budgetExceeded': budgetExceeded?.toJson(),
+    'undelivered': undelivered,
+  });
+}
+
+/// A tool as listed (`ToolCatalogEntry`).
+class ToolCatalogEntry {
+  const ToolCatalogEntry({required this.name, this.description, required this.readOnly});
+  final String name;
+  final String? description;
+  final bool readOnly;
+}
+
+const _actionNoTools =
+    'No tool ran for this message, and no file was written: do not say that anything was created, saved, written, sent or changed.';
+const _actionNothingDone =
+    'NOTHING WAS DONE IN THIS RUN: no tool call succeeded, and no file was written, saved or changed. Do not say or imply that anything was created, saved, written, sent or changed - say plainly what was not done.';
+const _quietTools = {'find_tools', 'load_skill', 'read_skill_file'};
+
+String? _actionEffectsNote(List<ToolCall> calls) {
+  final done = calls.where(
+    (c) =>
+        c.ok &&
+        !_quietTools.contains(c.name) &&
+        c.name != askUserTool &&
+        !isReplayedToolOutput(c.output),
+  );
+  return done.isEmpty ? _actionNothingDone : null;
+}
+
+const _findingChars = 600;
+const _findingsBudget = 6000;
+final _stockStep = RegExp(r'^(Executed \d+ tool call\(s\)\.|Step produced no output\.)$');
+
+ToolSet _filterTools(ToolSet all, List<String>? available, List<String>? excluded) => {
+  for (final e in all.entries)
+    if ((available == null || available.isEmpty || available.contains(e.key)) &&
+        (excluded == null || !excluded.contains(e.key)))
+      e.key: e.value,
+};
+
+class Agent {
+  Agent._({
+    required this.config,
+    required ResolvedConfig cfg,
+    required this.plannerModel,
+    required this.executorModel,
+    required this.synthesizerModel,
+    required this.tiers,
+    required this.summaryModel,
+    required this.baseTools,
+    required this.approval,
+    required this.askUserSettings,
+    required this.log,
+  }) : _cfg = cfg;
+
+  final AgentConfig config;
+  final ResolvedConfig _cfg;
+  final LanguageModel plannerModel;
+  final LanguageModel executorModel;
+  final LanguageModel synthesizerModel;
+  final ExecutorTiers? tiers;
+  final LanguageModel summaryModel;
+  final ToolSet baseTools;
+  final ApprovalState approval;
+  final ({AskUserSettings settings, AskUserHandler? onQuestion})? askUserSettings;
+  final AgentLogger log;
+  Usage _usage = Usage.empty;
+  final Map<String, Usage> _sessionUsage = {};
+
+  /// Tokens this agent has spent since it was built or [resetUsage] was called.
+  Usage get usage => _usage;
+  Usage sessionUsage([String? sessionId]) =>
+      _sessionUsage[sessionId ?? _cfg.sessionId] ?? Usage.empty;
+  void resetUsage() {
+    _usage = Usage.empty;
+    _sessionUsage.clear();
+  }
+
+  /// Switch the consent policy (the "autopilot" toggle). Applies to the next tool call.
+  void setToolApprovalMode(ToolApprovalMode mode) => approval.mode = mode;
+  ToolApprovalMode get toolApprovalMode => approval.mode;
+
+  /// The window the agent fits its runs into.
+  int get contextWindowTokens => _cfg.compaction.contextWindowTokens;
+
+  /// The effective tool selection ('auto' resolved).
+  String get toolStrategy =>
+      _cfg.toolSelectionStrategy == 'plan-narrowed' ? 'plan-narrowed' : 'all';
+
+  List<ToolCatalogEntry> listTools() => [
+    for (final e in baseTools.entries)
+      ToolCatalogEntry(name: e.key, description: e.value.description, readOnly: e.value.readOnly),
+  ];
+
+  void _charge(String sessionId, Usage u) {
+    _usage = _usage + u;
+    _sessionUsage[sessionId] = (_sessionUsage[sessionId] ?? Usage.empty) + u;
+  }
+
+  /// What every call carries whatever the transcript (`promptOverheadTokens`): the stage
+  /// instructions, the host's system prompt, the tool definitions.
+  int _fixedPromptTokens() {
+    var tools = 0;
+    for (final e in baseTools.entries) {
+      tools += estimateTokens(
+        jsonStringify({
+          'name': e.key,
+          'description': e.value.description ?? '',
+          'parameters': e.value.inputSchema,
+        }),
+      );
+    }
+    // 1500: the base allowance of the TypeScript cores; '\n': the empty skills text.
+    return 1500 + estimateTokens(config.systemPrompt ?? '') + tools + estimateTokens('\n');
+  }
+
+  String _plannerCatalog() =>
+      renderCatalog(baseTools, (n) => baseTools[n] != null ? schemaHintOf(baseTools[n]!) : null);
+
+  /// Run one goal to its answer.
+  Future<RunResult> run(String goal, [RunOptions opts = const RunOptions()]) async {
+    final port = opts.control;
+    try {
+      final result = await _runCore(goal, opts, port);
+      if (port != null) result.undelivered = port.detach();
+      return result;
+    } catch (_) {
+      port?.detach();
+      rethrow;
+    }
+  }
+
+  Future<RunResult> _runCore(String goal, RunOptions opts, RunControl? port) async {
+    final cfg = _cfg;
+    final sessionId = opts.sessionId ?? cfg.sessionId;
+    final runId = randomUuid();
+    var seq = 0;
+    var personAnswers = 0;
+    void emit(AgentEvent event) {
+      if (event is UserQuestionAnsweredEvent &&
+          !event.automatic &&
+          (event.action == 'choice' || event.action == 'other')) {
+        personAnswers += 1;
+      }
+      seq += 1;
+      event.seq = seq;
+      event.attempt = 1;
+      try {
+        opts.onEvent?.call(event);
+      } catch (_) {
+        // A bad handler must not break the run.
+      }
+    }
+
+    final text = goal.trim();
+    var usage = Usage.empty;
+    final result = RunResult(
+      runId: runId,
+      goal: text,
+      plan: const Plan(thought: '', steps: []),
+      trace: [],
+    );
+    if (text.isEmpty) return result;
+
+    Future<String?> state() async => config.describeState?.call();
+    bool isAborted() => opts.signal?.aborted == true;
+    void bumpUsage(Usage u, UsagePhase phase) {
+      usage = usage + u;
+      _charge(sessionId, u);
+      result.usage = usage;
+      emit(UsageEvent(phase, u));
+    }
+
+    Future<void> remember(StoredMessage msg) async {
+      final memory = config.memory;
+      if (memory == null) return;
+      try {
+        await memory.append(sessionId, msg);
+      } catch (_) {
+        // Persistence is best-effort.
+      }
+    }
+
+    final userUpdates = <({String text, bool reconciled})>[];
+    final reconciled = <int>{};
+    PlanStep? currentStep;
+    var escalationCount = 0;
+    StepWrites? stepWrites;
+    final clock = WaitClock();
+    final counter = CallCounter(cfg.maxToolCalls);
+    final askSettings = askUserSettings;
+    final askChannel = askSettings?.onQuestion == null
+        ? null
+        : AskUserChannel(handler: askSettings!.onQuestion!, settings: askSettings.settings);
+    final builtins = <String, AgentTool>{
+      if (askChannel != null)
+        askUserTool: createAskUserTool(askChannel.settings.maxPerRun, (m) => log.warn(m)),
+    };
+    final builtinNames = builtins.keys.toSet();
+    final tools = wrapToolsForRun(
+      {...baseTools, ...builtins},
+      WrapToolsOptions(
+        approval: approval,
+        builtins: builtinNames,
+        emit: emit,
+        step: () => currentStep,
+        signal: opts.signal,
+        addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),
+        usage: () => usage,
+        countCall: counter.count,
+        maxToolOutputChars: cfg.compaction.maxToolOutputChars,
+        runId: runId,
+        stepWrites: () => stepWrites,
+        clock: clock,
+        askUser: askChannel,
+      ),
+    );
+
+    List<String> deliver(String at) {
+      if (port == null) return const [];
+      final taken = port.drain();
+      for (final m in taken) {
+        userUpdates.add((text: m.text, reconciled: false));
+        emit(MessageDeliveredEvent(m.id, m.text, at));
+        log.info('message from the user (delivered at $at):', m.text);
+        unawaited(remember(StoredMessage(role: 'user', content: m.text)));
+      }
+      return [for (final m in taken) m.text];
+    }
+
+    LimitBreach? breach([Usage? extra]) {
+      final b = checkLimits(extra != null ? usage + extra : usage, cfg.limits);
+      if (b != null) return b;
+      if (counter.exhausted) {
+        return LimitBreach(kind: 'tool-calls', tokens: counter.calls, cap: cfg.maxToolCalls);
+      }
+      return null;
+    }
+
+    emit(RunStartEvent(goal: text, runId: runId));
+    port?.attach(emit);
+
+    var history = <StoredMessage>[];
+    final memory = config.memory;
+    if (memory != null) {
+      try {
+        history = await memory.load(sessionId);
+      } catch (_) {
+        // Persistence is best-effort.
+      }
+    }
+    final byTokens = config.compaction != null;
+    // The window holds the fixed prompt (stage instructions, tool definitions) as well as the
+    // transcript and the step log: compaction is judged on all of it.
+    final fixed = _fixedPromptTokens();
+    int minus(int a, int b) => a - b < 1 ? 1 : a - b;
+    final summaryInputTokens = (cfg.compaction.contextWindowTokens * 0.6).floor();
+    if (memory != null && byTokens && cfg.compaction.auto && history.isNotEmpty) {
+      final before = estimateMessagesTokens(history);
+      if (before + fixed > cfg.compaction.thresholdTokens) {
+        final compacted = await compressHistory(
+          history,
+          summaryModel,
+          CompressOptions(
+            thresholdTokens: minus(cfg.compaction.thresholdTokens, fixed),
+            keepRecent: cfg.compaction.keepRecentTurns,
+            summaryMaxTokens: cfg.budgets.compaction,
+            maxInputTokens: summaryInputTokens,
+            timeoutMs: cfg.chatTimeoutMs,
+            abortSignal: opts.signal,
+            onUsage: (u) => bumpUsage(u, 'compact'),
+          ),
+        );
+        if (!identical(compacted, history)) {
+          history = compacted;
+          try {
+            await memory.replace(sessionId, compacted);
+          } catch (_) {}
+          emit(
+            ContextCompactedEvent(
+              scope: 'history',
+              beforeTokens: before,
+              afterTokens: estimateMessagesTokens(compacted),
+            ),
+          );
+        }
+      }
+    }
+
+    final ctx = AgentContext(
+      config: cfg,
+      raw: config,
+      plannerModel: plannerModel,
+      executorModel: executorModel,
+      tiers: tiers,
+      synthesizerModel: synthesizerModel,
+      plannerMode: selectToolMode(plannerModel, cfg.toolMode),
+      executorMode: selectToolMode(executorModel, cfg.toolMode),
+      tools: tools,
+      toolCatalog: _plannerCatalog(),
+      prompts: (config.prompts ?? const Prompts()).over(defaultPrompts),
+      emit: emit,
+      log: log,
+      signal: opts.signal,
+      clock: clock,
+      state: state,
+      history: history,
+      strategy: toolStrategy,
+      caching: config.promptCaching ?? true,
+      askUser: askChannel != null,
+      builtinTools: builtinNames,
+      toolHint: (n) => tools[n] != null ? schemaHintOf(tools[n]!) : null,
+      overBudget: (extra) => breach(extra) != null,
+      setCurrentStep: (s) => currentStep = s,
+      userUpdates: () => [for (final u in userUpdates) u.text],
+      takeRoundUpdates: port != null ? () => deliver('round') : null,
+    );
+    await remember(StoredMessage(role: 'user', content: text));
+    log.info('run: $text');
+
+    Future<RunResult> stop() async {
+      emit(StoppedEvent());
+      result.stopped = true;
+      return result;
+    }
+
+    try {
+      final planning = opts.planning ?? cfg.planning;
+      var planned = planning
+          ? await createPlan(ctx, text)
+          : PlanOutcome(plan: directPlan(text), usage: Usage.empty);
+      if (planning) bumpUsage(planned.usage, 'plan');
+      if (isAborted()) return await stop();
+
+      if (planned.failed != null) {
+        log.warn('planner failed:', planned.failed);
+        emit(ErrorEvent(phase: 'run', error: planned.failed!, code: 'no-plan'));
+        result.finalText = planned.failed!;
+        return result;
+      }
+
+      if (planned.plan.steps.isEmpty &&
+          ctx.plannerMode == 'prompted' &&
+          baseTools.isNotEmpty &&
+          text.split(RegExp(r'\s+')).length > 2) {
+        log.warn(
+          'planner returned no steps for a multi-word goal — retrying with a nudge. thought:',
+          planned.plan.thought,
+        );
+        final retried = await createPlan(
+          ctx,
+          text,
+          'NOTE: If the message above asks to build, add, change, clear, delete, find, check or look up ANYTHING the tools can do, you MUST output 1-6 concrete steps. Output an empty plan ONLY for a pure greeting or small talk.',
+        );
+        bumpUsage(retried.usage, 'plan');
+        if (retried.plan.steps.isNotEmpty) planned = retried;
+      }
+      result.plan = planned.plan;
+      if (isAborted()) return await stop();
+
+      if (planned.plan.steps.isEmpty) {
+        log.info('no plan — answering directly (no tools will run)');
+        deliver('final');
+        SynthesizedAnswer direct;
+        try {
+          direct = await synthesizeAnswer(
+            ctx,
+            text,
+            const [],
+            direct: true,
+            effects: _actionNoTools,
+          );
+        } catch (err) {
+          if (isAborted()) return await stop();
+          rethrow;
+        }
+        bumpUsage(direct.usage, 'synthesize');
+        if (isAborted()) return await stop();
+        if (direct.text.isEmpty) {
+          final message = direct.empty ?? '[synthesizer] the model returned no answer';
+          log.warn(message);
+          emit(ErrorEvent(phase: 'run', error: message, code: 'no-answer'));
+          result.finalText = message;
+          return result;
+        }
+        emit(FinalEvent(direct.text));
+        await remember(StoredMessage(role: 'assistant', content: direct.text));
+        result.finalText = direct.text;
+        return result;
+      }
+      log.info('plan (${planned.plan.steps.length} steps)');
+      emit(PlanCreatedEvent(planned.plan));
+      for (var i = 0; i < planned.plan.steps.length; i += 1) {
+        emit(PlanStepAddedEvent(planned.plan.steps[i], i));
+      }
+
+      var done = <String>[];
+      final findings = <String>[];
+      var remaining = List.of(planned.plan.steps);
+      var iter = 0;
+      var revisions = 0;
+      var revised = false;
+
+      while (remaining.isNotEmpty && iter < cfg.maxIterations) {
+        if (isAborted()) return await stop();
+        final hit = breach();
+        if (hit != null) {
+          result.budgetExceeded = hit;
+          log.warn('${hit.kind} limit reached (${hit.tokens}/${hit.cap}) — writing the answer now');
+          emit(BudgetExceededEvent(hit));
+          break;
+        }
+        iter += 1;
+        final answersBefore = personAnswers;
+        final step = remaining.removeAt(0);
+        final stepNo = result.trace.length + 1;
+        final total = stepNo + remaining.length;
+        final t = tiers;
+        final routed = t != null ? pickTier(step.complexity, t.configured) : null;
+        emit(
+          StepStartEvent(
+            step: step,
+            index: stepNo,
+            total: total,
+            tier: routed?.tier,
+            model: routed != null ? t!.byTier[routed.tier]?.id : null,
+            tierReason: routed?.reason,
+          ),
+        );
+
+        StepResult stepResult;
+        ({ModelTier? tier, String? model, List<StepEscalation>? escalations}) reached = (
+          tier: null,
+          model: null,
+          escalations: null,
+        );
+        List<ToolCall> Function() made = () => const [];
+        try {
+          if (t == null || routed == null) {
+            final out = await executeStep(ctx, text, step, stepNo, total, done);
+            bumpUsage(out.usage, 'execute');
+            stepResult = out.result;
+          } else {
+            var tier = routed.tier;
+            final earlier = <EarlierAttempt>[];
+            final escalations = <StepEscalation>[];
+            bool mayEscalate() =>
+                t.escalation.enabled &&
+                escalations.length < t.escalation.maxPerStep &&
+                escalationCount < t.escalation.maxPerRun &&
+                !isAborted() &&
+                breach() == null;
+            if (t.escalation.enabled && nextStrongerTier(tier, t.configured) != null) {
+              stepWrites = StepWrites();
+            }
+            for (;;) {
+              final calls = <ToolCall>[];
+              reached = (
+                tier: tier,
+                model: t.byTier[tier]?.id,
+                escalations: escalations.isEmpty ? null : List.of(escalations),
+              );
+              made = () => [...earlier.expand((a) => a.toolCalls), ...calls];
+              StepOutcome? out;
+              Object? failure;
+              try {
+                out = await executeStep(
+                  ctx,
+                  text,
+                  step,
+                  stepNo,
+                  total,
+                  done,
+                  StepAttempt(tier: tier, calls: calls, earlier: earlier.isEmpty ? null : earlier),
+                );
+                bumpUsage(out.usage, 'execute');
+              } catch (err) {
+                failure = err;
+              }
+              final next = mayEscalate() ? nextStrongerTier(tier, t.configured) : null;
+              final EscalationReason? reason = next == null
+                  ? null
+                  : failure != null
+                  ? (isEscalatableError(failure) ? EscalationReason.error : null)
+                  : escalationReasonOf(out!.outcome);
+              if (next == null || reason == null) {
+                if (failure != null) throw failure;
+                final last = out!.result;
+                stepResult = last.copyWith(
+                  toolCalls: [...earlier.expand((a) => a.toolCalls), ...last.toolCalls],
+                  tier: reached.tier,
+                  model: reached.model,
+                  escalations: reached.escalations,
+                );
+                break;
+              }
+              if (failure != null) {
+                log.warn(
+                  'the ${tier.name} model failed on step $stepNo, retrying on ${next.name}:',
+                  errorMessage(failure),
+                );
+              }
+              earlier.add(
+                EarlierAttempt(
+                  tier: tier,
+                  reason: reason,
+                  summary: failure != null ? errorMessage(failure) : out!.result.summary,
+                  toolCalls: failure != null ? calls : out!.result.toolCalls,
+                ),
+              );
+              escalations.add(StepEscalation(from: tier, to: next, reason: reason));
+              escalationCount += 1;
+              final w = stepWrites;
+              if (w != null) w.attempt += 1;
+              log.info('step $stepNo escalated ${tier.name} → ${next.name} (${reason.wire})');
+              emit(
+                StepEscalatedEvent(
+                  step: step,
+                  from: tier,
+                  to: next,
+                  model: t.byTier[next]?.id ?? '',
+                  reason: reason,
+                ),
+              );
+              tier = next;
+            }
+          }
+        } catch (err) {
+          if (isAborted()) return await stop();
+          emit(ErrorEvent(phase: 'execute', error: errorMessage(err)));
+          stepResult = StepResult(
+            step: step,
+            summary: isStepTimeout(err)
+                ? '${errorMessage(err)}\n$timedOutStepNote'
+                : errorMessage(err),
+            toolCalls: made(),
+            blocked: true,
+            tier: reached.tier,
+            model: reached.model,
+            escalations: reached.escalations,
+          );
+        } finally {
+          currentStep = null;
+          stepWrites = null;
+        }
+
+        result.trace.add(stepResult);
+        final applied = stepResult.toolCalls
+            .where((c) => c.ok && !isReplayedToolOutput(c.output))
+            .length;
+        final failed = stepResult.toolCalls.length - applied;
+        result.applied += applied;
+        result.steps = stepNo;
+        log.info(
+          'step $stepNo/$total "${step.description}" — ${stepResult.toolCalls.length} tool call(s), $applied ok${failed > 0 ? ', $failed FAILED' : ''}${stepResult.blocked ? ', BLOCKED' : ''}',
+        );
+        emit(StepCompleteEvent(step, stepResult));
+        final counts = stepResult.toolCalls.isNotEmpty
+            ? ' [$applied tool call(s) ok${failed > 0 ? ', $failed failed' : ''}]'
+            : '';
+        done.add(
+          '${step.description} — ${clipForLog(stepResult.summary, _findingChars)}$counts${stepResult.blocked ? ' [blocked]' : ''}',
+        );
+        for (final c in stepResult.toolCalls) {
+          if (!c.ok || builtinNames.contains(c.name)) continue;
+          findings.add('- ${c.name}: ${clipForLog(asJson(c.output), _findingChars)}');
+        }
+        while (findings.join('\n').length > _findingsBudget && findings.length > 1) {
+          findings.removeAt(0);
+        }
+
+        if (cfg.compaction.auto) {
+          final before = estimateTokens(done.join('\n'));
+          final threshold = minus(
+            cfg.compaction.thresholdTokens,
+            fixed + estimateMessagesTokens(history),
+          );
+          if (before > threshold) {
+            final compacted = await compactSteps(
+              done,
+              summaryModel,
+              threshold,
+              CompressOptions(
+                keepRecent: cfg.compaction.keepRecentSteps,
+                summaryMaxTokens: cfg.budgets.compaction,
+                maxInputTokens: summaryInputTokens,
+                timeoutMs: cfg.chatTimeoutMs,
+                abortSignal: opts.signal,
+                onUsage: (u) => bumpUsage(u, 'compact'),
+              ),
+            );
+            if (!identical(compacted, done)) {
+              done = compacted;
+              emit(
+                ContextCompactedEvent(
+                  scope: 'trace',
+                  beforeTokens: before,
+                  afterTokens: estimateTokens(done.join('\n')),
+                ),
+              );
+            }
+          }
+        }
+
+        deliver('step');
+        final fresh = [
+          for (var i = 0; i < userUpdates.length; i += 1)
+            if (!reconciled.contains(i)) i,
+        ].length;
+        final byUser = fresh > 0 && iter < cfg.maxIterations && !isAborted() && breach() == null;
+        final byAnswer =
+            !byUser &&
+            personAnswers > answersBefore &&
+            iter < cfg.maxIterations &&
+            !isAborted() &&
+            breach() == null;
+        final wantReplan =
+            byUser ||
+            byAnswer ||
+            (cfg.replan &&
+                iter < cfg.maxIterations &&
+                revisions < cfg.maxRevisions &&
+                !isAborted() &&
+                breach() == null &&
+                await replanWanted(
+                  cfg.replanAfter,
+                  stepResult,
+                  signal: opts.signal,
+                  timeoutMs: cfg.chatTimeoutMs,
+                  onError: (err) =>
+                      log.warn('replanAfter predicate threw — using the failure rule', err),
+                ));
+        if (wantReplan && !isAborted()) {
+          final decision = await decideReplan(
+            ctx,
+            text,
+            done,
+            [for (final s in remaining) s.description],
+            newUpdates: fresh,
+            answered: byAnswer,
+          );
+          bumpUsage(decision.usage, 'replan');
+          if (decision.failed) {
+            log.warn('replanner failed — continuing with the existing plan:', decision.error);
+            emit(ErrorEvent(phase: 'replan', error: decision.error ?? decision.reason));
+          }
+          emit(
+            ReplanDecisionEvent(
+              mode: decision.decision,
+              reason: decision.reason,
+              byUser: byUser,
+              cause: byUser
+                  ? ReplanCause.userMessage
+                  : byAnswer
+                  ? ReplanCause.userAnswer
+                  : ReplanCause.llmDecision,
+              failed: decision.failed,
+            ),
+          );
+          if (!decision.failed) {
+            for (var i = 0; i < userUpdates.length; i += 1) {
+              reconciled.add(i);
+            }
+          }
+          if (decision.decision == 'finish') break;
+          if (decision.decision == 'revise' && decision.plan.isNotEmpty) {
+            if (!byUser && !byAnswer) revisions += 1;
+            final room = cfg.maxIterations - iter;
+            final take = cfg.maxPlanSteps < room ? cfg.maxPlanSteps : room;
+            final kept = decision.plan.take(take < 0 ? 0 : take).toList();
+            remaining = [
+              for (var i = 0; i < kept.length; i += 1)
+                () {
+                  final tag = tiers != null
+                      ? splitComplexityTagOf(kept[i])
+                      : (description: kept[i], complexity: null);
+                  return PlanStep(
+                    id: 'r$iter-${i + 1}',
+                    description: tag.description,
+                    complexity: StepComplexity.parse(tag.complexity),
+                  );
+                }(),
+            ];
+            revised = true;
+            emit(
+              PlanRevisedEvent(
+                Plan(thought: planned.plan.thought, steps: List.of(remaining)),
+                decision.reason,
+              ),
+            );
+          }
+        }
+      }
+      if (result.budgetExceeded == null && remaining.isNotEmpty) {
+        final hit = breach();
+        if (hit != null) {
+          result.budgetExceeded = hit;
+          emit(BudgetExceededEvent(hit));
+        }
+      }
+      if (isAborted()) return await stop();
+
+      final stepWords = [
+        for (final r in result.trace)
+          if (r.summary.trim().isNotEmpty && !_stockStep.hasMatch(r.summary.trim()))
+            r.summary.trim(),
+      ];
+      var summary = stepWords.isNotEmpty
+          ? stepWords.join('\n\n')
+          : 'Done — the changes have been applied.';
+      final directOnly =
+          result.trace.length == 1 &&
+          !revised &&
+          planned.plan.steps.length == 1 &&
+          planned.plan.steps.first.direct;
+      final ownWordsOnly =
+          cfg.synthesize == false ||
+          (cfg.synthesize == 'auto' && directOnly && stepWords.isNotEmpty);
+      if (!ownWordsOnly) {
+        deliver('final');
+        try {
+          final synth = await synthesizeAnswer(
+            ctx,
+            text,
+            done,
+            findings: findings,
+            effects: _actionEffectsNote([for (final r in result.trace) ...r.toolCalls]),
+          );
+          bumpUsage(synth.usage, 'synthesize');
+          if (synth.text.isNotEmpty) summary = synth.text;
+        } catch (err) {
+          if (isAborted()) return await stop();
+          // Keep the default.
+        }
+      }
+      log.info('done — ${result.applied} tool call(s) applied over ${result.steps} step(s)');
+      emit(FinalEvent(summary));
+      await remember(StoredMessage(role: 'assistant', content: summary));
+      result.finalText = summary;
+
+      if (memory != null && (byTokens ? cfg.compaction.auto : cfg.compressAfterChars > 0)) {
+        try {
+          final transcript = await memory.load(sessionId);
+          final before = estimateMessagesTokens(transcript);
+          final compacted = await compressHistory(
+            transcript,
+            summaryModel,
+            byTokens
+                ? CompressOptions(
+                    thresholdTokens: minus(cfg.compaction.thresholdTokens, fixed),
+                    keepRecent: cfg.compaction.keepRecentTurns,
+                    summaryMaxTokens: cfg.budgets.compaction,
+                    maxInputTokens: summaryInputTokens,
+                    timeoutMs: cfg.chatTimeoutMs,
+                    abortSignal: opts.signal,
+                    onUsage: (u) => bumpUsage(u, 'compact'),
+                  )
+                : CompressOptions(
+                    maxChars: cfg.compressAfterChars,
+                    timeoutMs: cfg.chatTimeoutMs,
+                    abortSignal: opts.signal,
+                    onUsage: (u) => bumpUsage(u, 'compact'),
+                  ),
+          );
+          if (!identical(compacted, transcript)) {
+            await memory.replace(sessionId, compacted);
+            emit(
+              ContextCompactedEvent(
+                scope: 'history',
+                beforeTokens: before,
+                afterTokens: estimateMessagesTokens(compacted),
+              ),
+            );
+          }
+        } catch (_) {
+          // Best-effort.
+        }
+      }
+      return result;
+    } catch (err) {
+      if (isAborted()) return await stop();
+      emit(ErrorEvent(phase: 'run', error: errorMessage(err)));
+      result.finalText = errorMessage(err);
+      return result;
+    }
+  }
+}
+
+/// `splitComplexityTag` with the parse module's shape.
+({String description, String? complexity}) splitComplexityTagOf(String step) {
+  final m = RegExp(
+    r'^\s*\[\s*(low|medium|high)\s*\]\s*[:\-–—]?\s*([\s\S]*\S)\s*$',
+    caseSensitive: false,
+  ).firstMatch(step);
+  if (m == null) return (description: step, complexity: null);
+  return (description: m.group(2)!, complexity: m.group(1)!.toLowerCase());
+}
+
+/// Create a headless plan -> execute -> replan -> synthesize agent (`createAgent`). Models are
+/// resolved once (provider + key from the credential store), so this is async.
+Future<Agent> createAgent(AgentConfig config) async {
+  if (config.model is StageOverride) {
+    throw ArgumentError('model must be a LanguageModel or a ProviderModelSpec');
+  }
+  final cfg = resolveConfig(config);
+  final log = AgentLogger(cfg.logLevel, config.logger);
+  Future<LanguageModel> build(StageInput? override, String stage) => buildModelFromStage(
+    resolveStage(config.model, override, stage),
+    credentials: config.credentials,
+    clientName: cfg.clientName,
+    httpClient: config.httpClient,
+    warn: log.warn,
+  );
+  final executorModel = await build(null, 'model');
+  final plannerModel = config.planner == null
+      ? executorModel
+      : await build(config.planner, 'planner');
+  final synthesizerModel = config.synthesizer == null
+      ? executorModel
+      : await build(config.synthesizer, 'synthesizer');
+
+  ExecutorTiers? tiers;
+  final tierInputs = config.executorTiers;
+  if (tierInputs != null &&
+      (tierInputs[ModelTier.light] != null || tierInputs[ModelTier.strong] != null)) {
+    final byTier = <ModelTier, ExecutorTier>{};
+    for (final tier in modelTiers) {
+      final input = tierInputs[tier];
+      if (input == null && tier != ModelTier.standard) continue;
+      final model = input == null
+          ? executorModel
+          : await build(input, 'executorTiers.${tier.name}');
+      final window = cfg.compaction.contextWindowTokens;
+      byTier[tier] = ExecutorTier(
+        model: model,
+        mode: selectToolMode(model, cfg.toolMode),
+        id: model.modelId,
+        windowTokens: window,
+        outputCap: stageOutputCap(config, 'executor', window).tokens ?? 0,
+      );
+    }
+    tiers = ExecutorTiers(
+      byTier: byTier,
+      configured: byTier.keys.toSet(),
+      escalation: resolveEscalation(config.escalation, true),
+    );
+  }
+  noteStageModels(config, {
+    'planner': [plannerModel],
+    'replanner': [plannerModel],
+    'executor': [executorModel, ...?tiers?.byTier.values.map((t) => t.model)],
+    'synthesizer': [synthesizerModel],
+  });
+  // The caps were resolved before the models were known: read them again.
+  cfg.budgets = resolveBudgets(config, cfg.compaction.contextWindowTokens);
+
+  final strategy = cfg.toolSelectionStrategy;
+  if (!const ['all', 'plan-narrowed', 'auto', 'search'].contains(strategy)) {
+    throw ArgumentError('unknown toolSelectionStrategy "$strategy"');
+  }
+  final ask = resolveAskUser(config.askUser);
+  return Agent._(
+    config: config,
+    cfg: cfg,
+    plannerModel: plannerModel,
+    executorModel: executorModel,
+    synthesizerModel: synthesizerModel,
+    tiers: tiers,
+    summaryModel: config.compaction?.model ?? synthesizerModel,
+    baseTools: _filterTools(config.tools ?? const {}, config.availableTools, config.excludedTools),
+    approval: ApprovalState(config.toolApproval),
+    askUserSettings: ask,
+    log: log,
+  );
+}

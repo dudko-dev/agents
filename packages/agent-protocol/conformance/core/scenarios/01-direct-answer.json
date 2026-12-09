@@ -113,6 +113,30 @@
             "type": "replan.decision"
           }
         ]
+      },
+      "dart": {
+        "note": "The Dart core (packages/agent-dart) ports the browser core and does what it does here. The browser core starts with `run.start`, announces the direct step with `plan.step-added` after `plan.created`, and emits no `replan.decision` for a replanner it did not ask.",
+        "events": [
+          {
+            "type": "run.start",
+            "goal": "What is the capital of France?"
+          },
+          {
+            "type": "plan.created"
+          },
+          {
+            "type": "plan.step-added",
+            "index": 0
+          },
+          {
+            "type": "step.start"
+          }
+        ],
+        "absent": [
+          {
+            "type": "replan.decision"
+          }
+        ]
       }
     }
   }
