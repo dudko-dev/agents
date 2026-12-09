@@ -9,6 +9,7 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
+import 'package:dudko_agent/dudko_agent.dart' show VirtualFileSystem;
 import 'package:material_ui/material_ui.dart';
 
 import '../controller/controller.dart';
@@ -22,7 +23,10 @@ import '../state/types.dart';
 import '../store/chat_binding.dart';
 import '../store/chat_store.dart';
 import '../theme/theme.dart';
+import '../composer/save_attachments.dart';
 import 'composer.dart';
+import 'files.dart';
+import '../files/sandboxed_surface.dart';
 import 'graph.dart';
 import 'mcp.dart';
 import 'mcp_app.dart';
@@ -154,6 +158,10 @@ class AgentChat extends StatefulWidget {
     this.attachmentOptions = const ComposerAttachmentOptions(),
     this.convertFile,
     this.longText,
+    this.files,
+    this.showFiles = true,
+    this.htmlScripts = false,
+    this.sandboxedFrameFactory,
     this.chatId,
     this.onChatChange,
     this.showChatNotHere = true,
@@ -252,6 +260,21 @@ class AgentChat extends StatefulWidget {
   /// The message box's limit: over it a paste is attached whole, never cut.
   final ComposerLongText? longText;
 
+  /// The workspace (the core's `VirtualFileSystem`, on the device: `SembastVfsStore`): a Files
+  /// button in the header (`FilesPanel`), the files an answer wrote and names as chips under it
+  /// (`FileChips`, `NamedFileChips`), a workspace link in an answer opens its preview, and the
+  /// composer's attachments are saved there first (under `/attachments/`, named to the model).
+  final VirtualFileSystem? files;
+
+  /// The Files button and the chips (default true, with [files]).
+  final bool showFiles;
+
+  /// Run an `.html` file's own inline scripts in its sandboxed frame (default off).
+  final bool htmlScripts;
+
+  /// The sandboxed frame's drawing surface (default: the platform's; tests give a fake).
+  final SandboxedFrameSurfaceFactory? sandboxedFrameFactory;
+
   /// The composer's agents chip (the run's subagents, Stop for a running one). Default true.
   final bool showAgents;
 
@@ -302,10 +325,33 @@ class _AgentChatState extends State<AgentChat> {
   // The list was read at least once (the binding decides nothing before).
   bool _listed = false;
   ChatBinding? _binding;
+  WorkspaceFiles? _workspace;
+
+  void _makeWorkspace() {
+    _workspace?.dispose();
+    final vfs = widget.files;
+    _workspace = vfs == null ? null : WorkspaceFiles(vfs);
+  }
+
+  /// A workspace file's preview over the chat (a link of an answer, "Show in Files").
+  void _openFile(BuildContext context, String path) {
+    final w = _workspace;
+    if (w == null) return;
+    unawaited(
+      showFilesPanel(
+        context,
+        w,
+        path: path,
+        htmlScripts: widget.htmlScripts,
+        surfaceFactory: widget.sandboxedFrameFactory,
+      ),
+    );
+  }
 
   @override
   void initState() {
     super.initState();
+    _makeWorkspace();
     widget.controller.addListener(_onChange);
     widget.mcpApps?.addListener(_bound);
     _watchHistory();
@@ -361,6 +407,7 @@ class _AgentChatState extends State<AgentChat> {
       old.mcpApps?.removeListener(_bound);
       widget.mcpApps?.addListener(_bound);
     }
+    if (old.files != widget.files) _makeWorkspace();
     if (old.history != widget.history) {
       _listed = false;
       _watchHistory();
@@ -392,6 +439,7 @@ class _AgentChatState extends State<AgentChat> {
     unawaited(_watch?.cancel());
     _binding?.removeListener(_bound);
     _binding?.dispose();
+    _workspace?.dispose();
     super.dispose();
   }
 
@@ -654,7 +702,17 @@ class _AgentChatState extends State<AgentChat> {
       ready: s.isReady,
       queued: s.queued,
       undelivered: s.undelivered,
-      onSend: (text, attachments) {
+      onSend: (text, attachments) async {
+        // The attachments go into the workspace first (all or nothing), named to the model there.
+        final vfs = widget.files;
+        if (vfs != null && attachments.isNotEmpty && !textOnly) {
+          final saved = await saveAttachments(vfs, attachments);
+          if (saved.failed.isNotEmpty) {
+            return AgentLabels.of(
+              this.context,
+            ).t('attachmentSaveFailed', {'names': saved.failed.join(', ')});
+          }
+        }
         final message = composerMessage(text, attachments, longText: widget.longText);
         unawaited(
           c.run(
@@ -664,6 +722,7 @@ class _AgentChatState extends State<AgentChat> {
             files: message.files.isEmpty ? null : message.files,
           ),
         );
+        return null;
       },
       commands: [
         ...agentCommands(
@@ -738,8 +797,44 @@ class _AgentChatState extends State<AgentChat> {
             toolCallBuilder: widget.toolCallBuilder,
             emptyState: widget.emptyState,
             onOpenLink: widget.onOpenLink,
-            onOpenFile: widget.onOpenFile,
+            onOpenFile:
+                widget.onOpenFile ??
+                (_workspace == null ? null : (path) => _openFile(context, path)),
             onOpenGraph: (id, focus) => _openGraph(context, id, focus),
+            filesBuilder: _workspace == null || !widget.showFiles
+                ? null
+                : (context, m) {
+                    final written = [
+                      for (final f in m.writtenFiles)
+                        if (f['path'] is String) f['path']! as String,
+                    ];
+                    if (m.pending && written.isEmpty) return null;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (written.isNotEmpty)
+                          FileChips(
+                            files: _workspace!,
+                            paths: written,
+                            mediaTypes: {
+                              for (final f in m.writtenFiles)
+                                if (f['path'] is String && f['mediaType'] is String)
+                                  f['path']! as String: f['mediaType']! as String,
+                            },
+                            htmlScripts: widget.htmlScripts,
+                            surfaceFactory: widget.sandboxedFrameFactory,
+                          ),
+                        if (!m.pending)
+                          NamedFileChips(
+                            files: _workspace!,
+                            text: m.content,
+                            exclude: written,
+                            htmlScripts: widget.htmlScripts,
+                            surfaceFactory: widget.sandboxedFrameFactory,
+                          ),
+                      ],
+                    );
+                  },
             toolCardBuilder: widget.toolCardBuilder,
             appBuilder: apps == null
                 ? null
@@ -870,6 +965,23 @@ class _AgentChatState extends State<AgentChat> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: narrow ? 120 : 240),
                 child: UsageBadge(usage: s.totalUsage, compact: true, title: l.t('totalUsage')),
+              ),
+            ),
+          if (_workspace != null && widget.showFiles)
+            ListenableBuilder(
+              listenable: _workspace!,
+              builder: (context, _) => ChatIconButton(
+                key: const ValueKey('files-open'),
+                icon: Icons.folder_outlined,
+                tooltip: '${l.t('showFiles')} (${_workspace!.files.length})',
+                onPressed: () => unawaited(
+                  showFilesPanel(
+                    context,
+                    _workspace!,
+                    htmlScripts: widget.htmlScripts,
+                    surfaceFactory: widget.sandboxedFrameFactory,
+                  ),
+                ),
               ),
             ),
           if (widget.showApprovalMode && !remote)

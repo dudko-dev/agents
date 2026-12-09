@@ -299,6 +299,9 @@ class ChatMessageView extends JsonView {
 
   /// The lessons the agent wrote down while it produced this answer (`learned: a, b`).
   List<String> get learned => [for (final x in list(json, 'learned')) '$x'];
+
+  /// The files the answer's run wrote (`file.written`, minus the ones it deleted later).
+  List<Json> get writtenFiles => objs(json, 'writtenFiles');
   bool get error => b('error');
   bool get stopped => b('stopped');
 

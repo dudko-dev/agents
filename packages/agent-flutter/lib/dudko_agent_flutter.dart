@@ -2,7 +2,15 @@
 /// and an agent on a server, keys at rest, saved chats, and the chat's widgets.
 library;
 
-export 'package:dudko_agent/dudko_agent.dart' show RunFile, CompactResult;
+export 'package:dudko_agent/dudko_agent.dart'
+    show
+        RunFile,
+        CompactResult,
+        VirtualFileSystem,
+        VirtualFile,
+        VirtualFileInfo,
+        VfsStore,
+        MemoryVfsStore;
 export 'src/canvas/geometry.dart';
 export 'src/canvas/labels.dart';
 export 'src/controller/controller.dart';
@@ -30,7 +38,12 @@ export 'src/vault/vault.dart';
 export 'src/theme/theme.dart';
 export 'src/widgets/agent_chat.dart';
 export 'src/widgets/composer.dart';
+export 'src/widgets/files.dart';
 export 'src/widgets/format.dart';
+export 'src/files/html_preview.dart' hide escapeAttribute, cspMetaTag;
+export 'src/files/named_files.dart' hide workspacePathOf;
+export 'src/files/sandboxed_surface.dart';
+export 'src/composer/save_attachments.dart';
 export 'src/widgets/graph.dart';
 export 'src/widgets/graph_canvas.dart';
 export 'src/widgets/svg_path.dart';

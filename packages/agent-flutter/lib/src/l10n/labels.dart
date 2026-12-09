@@ -74,6 +74,9 @@ const Map<String, Object> flutterOnlyLabels = {
   'modelPin': 'Pin {name}',
   'modelUnpin': 'Unpin {name}',
   'modelNoMatch': 'No model matches “{query}”.',
+  // The sandboxed frame where the platform has no web engine (Linux, Windows).
+  'htmlNoFrameHere':
+      'This device cannot draw the page in an isolated frame: it is shown as its source.',
   // The graph canvas's node cards: agent-web-ui's PipelineLabels (English only there too).
   'pipelineEntry': 'entry',
   'pipelineDefaultModel': 'default model',

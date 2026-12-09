@@ -62,6 +62,10 @@ typedef ToolCardBuilder =
 typedef AppBuilder =
     Widget? Function(BuildContext context, Map<String, Object?> app, ChatMessageView message);
 
+/// Draws what an answer hands over under its text (`AgentChat` with `files`: the files it wrote and
+/// the ones it names); null: nothing.
+typedef AnswerFilesBuilder = Widget? Function(BuildContext context, ChatMessageView message);
+
 /// The transcript.
 class MessageList extends StatefulWidget {
   const MessageList({
@@ -77,8 +81,12 @@ class MessageList extends StatefulWidget {
     this.onOpenGraph,
     this.toolCardBuilder,
     this.appBuilder,
+    this.filesBuilder,
   });
   final AgentUiState state;
+
+  /// An answer's files, under its text.
+  final AnswerFilesBuilder? filesBuilder;
 
   /// The host's cards for an answer's tool calls (nothing is drawn without it).
   final ToolCardBuilder? toolCardBuilder;
@@ -175,6 +183,7 @@ class _MessageListState extends State<MessageList> {
                 toolCallBuilder: widget.toolCallBuilder,
                 toolCardBuilder: widget.toolCardBuilder,
                 appBuilder: widget.appBuilder,
+                filesBuilder: widget.filesBuilder,
                 onOpenLink: widget.onOpenLink,
                 onOpenFile: widget.onOpenFile,
                 onOpenGraph: widget.onOpenGraph == null || !widget.options.showGraph
@@ -246,11 +255,13 @@ class _AssistantMessage extends StatefulWidget {
     this.toolCallBuilder,
     this.toolCardBuilder,
     this.appBuilder,
+    this.filesBuilder,
     this.onOpenLink,
     this.onOpenFile,
     this.onOpenGraph,
   });
   final ToolCardBuilder? toolCardBuilder;
+  final AnswerFilesBuilder? filesBuilder;
 
   /// The MCP Apps of an answer, between its activity and its text.
   final AppBuilder? appBuilder;
@@ -444,6 +455,11 @@ class _AssistantMessageState extends State<_AssistantMessage> {
                   child: frame,
                 ),
           body,
+          if (widget.filesBuilder?.call(context, m) case final files?)
+            Padding(
+              padding: EdgeInsets.only(top: t.gap(8)),
+              child: files,
+            ),
           if (o.showLearned && m.learned.isNotEmpty)
             Padding(
               padding: EdgeInsets.only(top: t.gap(6)),
