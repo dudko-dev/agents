@@ -367,6 +367,15 @@ test must fail with its guard taken out. Never weaken one to make a test pass.
   `withoutOwnWords` and the elicitation queue each have tests and a mutation check
   (`tests/questions.test.ts`, `tests/elicitation.test.ts`).
 
+## The Flutter port
+
+`packages/agent-flutter` (Dart) ports this package's reducer, remote controller and Markdown
+parser, and GENERATES its labels, tokens, presets and Markdown test cases from this package's
+`dist` (`node packages/agent-flutter/tool/gen_ui_data.mjs`; its `--check` runs in the Flutter job).
+A change to a catalog, `styles.css`' tokens, `presets.ts` or the parser: run the generator and
+commit its output in the same pull request; a change to the reducer, the remote controller or the
+parser: the same change in the Dart port (its client-trace and Markdown tests fail otherwise).
+
 ## Commands
 
 ```bash

@@ -1,0 +1,593 @@
+// The whole chat (`AgentChat`): a header (title, status, the conversation's tokens, the saved
+// chats, the consent mode), the transcript, what waits for the person (consent cards, the model's
+// question) and the message box - on any `AgentController` (an agent on the device or on a
+// server). Every part can be hidden (`show*`), relabelled (`labels`) or drawn by the host
+// (`*Builder`); the look is the web chat's tokens (`preset`, `theme`, `skin`). On a narrow screen
+// (under [AgentChat.narrowWidth]) the saved chats open over the chat; 320 px wide is the floor it
+// is drawn for.
+
+import 'dart:async';
+import 'dart:ui' show ImageFilter;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../controller/controller.dart';
+import '../controller/remote_controller.dart';
+import '../l10n/labels.dart';
+import '../state/json.dart';
+import '../state/types.dart';
+import '../store/chat_store.dart';
+import '../theme/theme.dart';
+import 'composer.dart';
+import 'messages.dart';
+import 'parts.dart';
+import 'prompts.dart';
+
+/// The saved chats (`ChatHistoryList`): newest first, the one in view marked, New chat, delete.
+class ChatHistoryList extends StatelessWidget {
+  const ChatHistoryList({
+    super.key,
+    required this.chats,
+    required this.activeId,
+    required this.onSelect,
+    required this.onNew,
+    this.onDelete,
+  });
+  final List<ChatRecord> chats;
+  final String? activeId;
+  final ValueChanged<ChatRecord> onSelect;
+  final VoidCallback onNew;
+  final ValueChanged<ChatRecord>? onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.all(t.gap(8)),
+          child: ChatButton(label: l.t('newChat'), icon: Icons.add, onPressed: onNew),
+        ),
+        Expanded(
+          child: chats.isEmpty
+              ? Padding(
+                  padding: EdgeInsets.all(t.gap(12)),
+                  child: Text(l.t('historyEmpty'), style: t.text(color: t.muted)),
+                )
+              : Material(
+                  // The tiles paint their selection on this, over the sidebar's colour.
+                  type: MaterialType.transparency,
+                  child: ListView(
+                    children: [
+                      for (final c in chats)
+                        Semantics(
+                          selected: c.id == activeId,
+                          child: ListTile(
+                            dense: true,
+                            minTileHeight: minTarget,
+                            selected: c.id == activeId,
+                            selectedTileColor: t.accent.withValues(alpha: 0.12),
+                            title: Text(
+                              c.title,
+                              style: t.text(size: t.fontSize * 0.92),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              l.n('messagesCount', c.messages.length),
+                              style: t.text(size: t.fontSize * 0.8, color: t.muted),
+                            ),
+                            onTap: () => onSelect(c),
+                            trailing: onDelete == null
+                                ? null
+                                : ChatIconButton(
+                                    icon: Icons.delete_outline,
+                                    tooltip: l.t('deleteChat'),
+                                    onPressed: () => onDelete!(c),
+                                  ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The chat panel.
+class AgentChat extends StatefulWidget {
+  const AgentChat({
+    super.key,
+    required this.controller,
+    this.title,
+    this.history,
+    this.historySource,
+    this.preset,
+    this.theme,
+    this.skin,
+    this.tokens = const {},
+    this.labels,
+    this.locale,
+    this.showHeader = true,
+    this.showStatus = true,
+    this.showTotalUsage = true,
+    this.showHistory = true,
+    this.showApprovalMode = true,
+    this.showApprovals = true,
+    this.showQuestions = true,
+    this.showComposer = true,
+    this.showContext,
+    this.transcript = const TranscriptOptions(),
+    this.allowRemember,
+    this.narrowWidth = 760,
+    this.headerBuilder,
+    this.messageBuilder,
+    this.toolCallBuilder,
+    this.approvalBuilder,
+    this.questionBuilder,
+    this.composerBuilder,
+    this.emptyState,
+    this.onOpenLink,
+    this.onOpenFile,
+    this.attachments = const [],
+    this.onAttach,
+    this.onRemoveAttachment,
+    this.textOnly = false,
+    this.composerToolbar,
+  });
+
+  final AgentController controller;
+  final String? title;
+
+  /// Saved chats on the device: listed in the sidebar, each run's conversation saved there.
+  final ChatStore? history;
+
+  /// What a saved chat records as where it runs (a gateway's URL; null: this device).
+  final String? historySource;
+
+  /// A preset's id (`graphite`, `paper`, `liquid`, `frost`, `terminal`, `contrast`, `orchid`).
+  final String? preset;
+
+  /// `auto` (the platform's), `light` or `dark` - over a preset's.
+  final String? theme;
+
+  /// `default` or `glass` - over a preset's.
+  final String? skin;
+
+  /// The host's own `--awr-*` tokens, over everything.
+  final Map<String, String> tokens;
+
+  /// The labels; or [locale] (a BCP 47 tag) picks a language; or the app's locale.
+  final AgentLabels? labels;
+  final String? locale;
+
+  final bool showHeader;
+  final bool showStatus;
+  final bool showTotalUsage;
+  final bool showHistory;
+  final bool showApprovalMode;
+  final bool showApprovals;
+  final bool showQuestions;
+  final bool showComposer;
+
+  /// A context meter above the composer against this budget (tokens); null: none.
+  final int? showContext;
+  final TranscriptOptions transcript;
+
+  /// "Always allow" on consent cards (default: not for an agent on a server).
+  final bool? allowRemember;
+  final double narrowWidth;
+
+  final Widget Function(BuildContext context, AgentSnapshot s, Widget fallback)? headerBuilder;
+  final MessageBuilder? messageBuilder;
+  final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
+  final Widget Function(BuildContext context, List<ApprovalView> approvals, Widget fallback)?
+  approvalBuilder;
+  final Widget Function(BuildContext context, List<PendingQuestion> questions, Widget fallback)?
+  questionBuilder;
+  final Widget Function(BuildContext context, AgentSnapshot s, Widget fallback)? composerBuilder;
+  final Widget? emptyState;
+  final void Function(String href)? onOpenLink;
+  final void Function(String path)? onOpenFile;
+  final List<ComposerAttachment> attachments;
+  final VoidCallback? onAttach;
+  final void Function(ComposerAttachment)? onRemoveAttachment;
+  final bool textOnly;
+  final Widget? composerToolbar;
+
+  @override
+  State<AgentChat> createState() => _AgentChatState();
+}
+
+class _AgentChatState extends State<AgentChat> {
+  List<ChatRecord> _chats = const [];
+  StreamSubscription<List<ChatRecord>>? _watch;
+  bool _historyOpen = false;
+  Object? _savedMessages;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onChange);
+    _watchHistory();
+  }
+
+  @override
+  void didUpdateWidget(AgentChat old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_onChange);
+      widget.controller.addListener(_onChange);
+    }
+    if (old.history != widget.history) _watchHistory();
+  }
+
+  void _watchHistory() {
+    unawaited(_watch?.cancel());
+    final store = widget.history;
+    if (store == null) return;
+    _watch = store.watch().listen((chats) {
+      if (mounted) setState(() => _chats = chats);
+    });
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onChange);
+    unawaited(_watch?.cancel());
+    super.dispose();
+  }
+
+  void _onChange() {
+    final s = widget.controller.value;
+    // The conversation is saved as the view has it whenever its transcript changed and nothing
+    // runs (a run that ended - however fast -, a chat read back from a server).
+    final messages = s.json['messages'];
+    if (_loading) {
+      // A saved chat opened: nothing new to save.
+      _savedMessages = messages;
+      return;
+    }
+    if (s.isRunning || s.restoring || identical(messages, _savedMessages)) return;
+    _savedMessages = messages;
+    unawaited(_save(s));
+  }
+
+  Future<void> _save(AgentSnapshot s) async {
+    final store = widget.history;
+    if (store == null || s.sessionId.isEmpty || s.messages.isEmpty) return;
+    await store.save(
+      s.sessionId,
+      [for (final m in s.messages) m.json],
+      totalUsage: s.totalUsage.json,
+      source: widget.historySource,
+    );
+  }
+
+  void _select(ChatRecord c) {
+    _loading = true;
+    try {
+      widget.controller.loadChat(c.id, messages: c.messages, totalUsage: c.totalUsage);
+    } finally {
+      _loading = false;
+    }
+    setState(() => _historyOpen = false);
+  }
+
+  void _newChat() {
+    final c = widget.controller;
+    if (c is RemoteAgentController) {
+      c.reset();
+    } else {
+      c.loadChat(newChatId(), messages: const []);
+    }
+    setState(() => _historyOpen = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AgentChatTheme.resolve(
+      platformBrightness: MediaQuery.maybePlatformBrightnessOf(context) ?? Brightness.light,
+      preset: widget.preset,
+      theme: widget.theme == 'auto' ? null : widget.theme,
+      skin: widget.skin,
+      extra: widget.tokens,
+    );
+    final labels =
+        widget.labels ??
+        AgentLabels.forLocale(
+          widget.locale ?? Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? 'en',
+        );
+    return AgentChatThemeScope(
+      theme: theme,
+      child: AgentLabelsScope(
+        labels: labels,
+        child: ValueListenableBuilder<AgentSnapshot>(
+          valueListenable: widget.controller,
+          builder: (context, s, _) => _panel(context, theme, labels, s),
+        ),
+      ),
+    );
+  }
+
+  Widget _panel(BuildContext context, AgentChatTheme t, AgentLabels l, AgentSnapshot s) {
+    final c = widget.controller;
+    final remote = c is RemoteAgentController;
+    final history = widget.history != null && widget.showHistory;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final narrow = box.maxWidth < widget.narrowWidth;
+        final main = _main(context, t, l, s, remote, history, narrow);
+        final sidebar = history
+            ? Container(
+                width: narrow ? (box.maxWidth * 0.85).clamp(0, 300).toDouble() : 240,
+                decoration: BoxDecoration(
+                  color: t.isGlass ? t.composerBg : t.subtle,
+                  border: Border(right: BorderSide(color: t.border)),
+                ),
+                child: ChatHistoryList(
+                  chats: _chats,
+                  activeId: s.sessionId,
+                  onSelect: _select,
+                  onNew: _newChat,
+                  onDelete: (rec) => unawaited(widget.history!.delete(rec.id)),
+                ),
+              )
+            : null;
+        Widget panel;
+        if (sidebar == null) {
+          panel = main;
+        } else if (!narrow) {
+          panel = Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_historyOpen || !narrow) sidebar,
+              Expanded(child: main),
+            ],
+          );
+        } else {
+          panel = Stack(
+            children: [
+              Positioned.fill(child: main),
+              if (_historyOpen) ...[
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _historyOpen = false),
+                    child: ColoredBox(color: t.scrim),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  child: Material(color: t.bg, child: sidebar),
+                ),
+              ],
+            ],
+          );
+        }
+        final style = t.text();
+        return Material(
+          type: MaterialType.transparency,
+          child: DefaultTextStyle(
+            style: style,
+            child: IconTheme(
+              data: IconThemeData(color: t.icon),
+              child: DecoratedBox(
+                decoration: t.isGlass
+                    ? BoxDecoration(
+                        color: t.bg,
+                        gradient: RadialGradient(
+                          center: Alignment.topLeft,
+                          radius: 1.4,
+                          colors: [t.glassTint1, t.glassTint1.withValues(alpha: 0)],
+                        ),
+                      )
+                    : BoxDecoration(color: t.bg),
+                child: t.isGlass
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: Alignment.bottomRight,
+                            radius: 1.3,
+                            colors: [t.glassTint2, t.glassTint2.withValues(alpha: 0)],
+                          ),
+                        ),
+                        child: panel,
+                      )
+                    : panel,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _main(
+    BuildContext context,
+    AgentChatTheme t,
+    AgentLabels l,
+    AgentSnapshot s,
+    bool remote,
+    bool history,
+    bool narrow,
+  ) {
+    final c = widget.controller;
+    final header = widget.showHeader ? _header(context, t, l, s, remote, history, narrow) : null;
+    final approvals = widget.showApprovals && s.pendingApprovals.isNotEmpty
+        ? (() {
+            final fallback = ToolApprovalPrompt(
+              approvals: s.pendingApprovals,
+              allowRemember: widget.allowRemember ?? !remote,
+              onApprove: (id, {required remember}) => c.approve(id, remember: remember),
+              onDeny: (id, reason) => c.deny(id, reason),
+            );
+            return widget.approvalBuilder?.call(context, s.pendingApprovals, fallback) ?? fallback;
+          })()
+        : null;
+    final questions = widget.showQuestions && s.pendingQuestions.isNotEmpty
+        ? (() {
+            final fallback = QuestionPrompt(
+              questions: s.pendingQuestions,
+              onAnswer: (id, a) => c.answerQuestion(id, a),
+            );
+            return widget.questionBuilder?.call(context, s.pendingQuestions, fallback) ?? fallback;
+          })()
+        : null;
+    final waiting = (approvals != null || questions != null)
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?approvals, ?questions])
+        : null;
+    final composerFallback = AgentComposer(
+      running: s.isRunning,
+      enabled: s.isReady || s.isRunning,
+      queued: s.queued,
+      undelivered: s.undelivered,
+      onSend: (text, attachments) => unawaited(
+        c.run(
+          text,
+          attachments: attachments.isEmpty ? null : [for (final a in attachments) a.toJson()],
+        ),
+      ),
+      onSteer: c.send,
+      onStop: c.stop,
+      onSendUndelivered: c.sendUndelivered,
+      onDiscardUndelivered: c.discardUndelivered,
+      attachments: widget.attachments,
+      onAttach: widget.onAttach,
+      onRemoveAttachment: widget.onRemoveAttachment,
+      textOnly: widget.textOnly || remote,
+      toolbar: widget.composerToolbar,
+    );
+    final composer = widget.showComposer
+        ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)
+        : null;
+    final transcript = s.restoring
+        ? Center(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(l.t('restoring'), style: t.text(color: t.muted)),
+            ),
+          )
+        : MessageList(
+            state: s,
+            options: widget.transcript,
+            messageBuilder: widget.messageBuilder,
+            toolCallBuilder: widget.toolCallBuilder,
+            emptyState: widget.emptyState,
+            onOpenLink: widget.onOpenLink,
+            onOpenFile: widget.onOpenFile,
+          );
+    Widget pane(Widget child) => t.isGlass
+        ? ClipRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: t.glassBlur / 2, sigmaY: t.glassBlur / 2),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: t.composerBg,
+                  border: Border(top: BorderSide(color: t.glassEdge)),
+                ),
+                child: child,
+              ),
+            ),
+          )
+        : child;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (header != null) pane(header),
+        Expanded(child: transcript),
+        if (waiting != null || composer != null || widget.showContext != null)
+          pane(
+            Padding(
+              padding: EdgeInsets.fromLTRB(t.gap(12), t.gap(8), t.gap(12), t.gap(12)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (waiting != null)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+                      ),
+                      child: SingleChildScrollView(child: waiting),
+                    ),
+                  if (widget.showContext != null)
+                    ContextMeter(
+                      usedTokens: s.usage.inputTokens,
+                      budgetTokens: widget.showContext!,
+                    ),
+                  ?composer,
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _header(
+    BuildContext context,
+    AgentChatTheme t,
+    AgentLabels l,
+    AgentSnapshot s,
+    bool remote,
+    bool history,
+    bool narrow,
+  ) {
+    final fallback = Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: EdgeInsets.symmetric(horizontal: t.gap(8)),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.border)),
+      ),
+      child: Row(
+        children: [
+          if (history && narrow)
+            ChatIconButton(
+              icon: Icons.menu,
+              tooltip: l.t('showHistory'),
+              onPressed: () => setState(() => _historyOpen = !_historyOpen),
+            ),
+          SizedBox(width: t.gap(4)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.title != null)
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      widget.title!,
+                      style: t.text(weight: FontWeight.w700),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                if (widget.showStatus) StatusDot(status: s.isRunning ? 'running' : s.status),
+              ],
+            ),
+          ),
+          if (widget.showTotalUsage && !s.totalUsage.isEmpty)
+            Flexible(
+              flex: 0,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: narrow ? 120 : 240),
+                child: UsageBadge(usage: s.totalUsage, compact: true, title: l.t('totalUsage')),
+              ),
+            ),
+          if (widget.showApprovalMode && !remote)
+            ApprovalModeSwitch(mode: s.approvalMode, onChanged: widget.controller.setApprovalMode),
+        ],
+      ),
+    );
+    return widget.headerBuilder?.call(context, s, fallback) ?? fallback;
+  }
+}
+
+/// Saved messages as `Json` (for a host that keeps its own history).
+List<Json> messagesJsonOf(AgentSnapshot s) => [for (final m in s.messages) m.json];
