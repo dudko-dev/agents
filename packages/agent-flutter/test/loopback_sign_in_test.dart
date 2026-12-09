@@ -1,0 +1,190 @@
+// The desktop MCP sign-in (RFC 8252's loopback redirect, `loopback_redirect_io.dart`): the
+// listener's guards - 127.0.0.1 only, GET /callback with the expected state only, one answer, then
+// closed, a timeout - and the whole sign-in against the test authorization server, the "browser" an
+// HTTP client that follows the authorize redirect to the listener. A security boundary: each
+// `guard:` is mutation-checked.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_flutter/src/mcp/loopback_redirect_io.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+import 'helpers/mcp_servers.dart';
+
+Future<int> _get(Uri url, {String method = 'GET'}) async {
+  final client = HttpClient();
+  try {
+    final req = await client.openUrl(method, url);
+    final res = await req.close();
+    await res.drain<void>();
+    return res.statusCode;
+  } finally {
+    client.close(force: true);
+  }
+}
+
+void main() {
+  group('the listener', () {
+    test('guard: bound to 127.0.0.1 only, on a port of its own', () async {
+      final l = await McpLoopbackRedirect.bind();
+      addTearDown(l.close);
+      expect(l.port, greaterThan(0));
+      expect(l.redirectUri.toString(), 'http://127.0.0.1:${l.port}/callback');
+      expect(mcpLoopbackRedirectUrl, 'http://127.0.0.1/callback');
+      for (final other in [
+        InternetAddress.anyIPv4,
+        InternetAddress.anyIPv6,
+        InternetAddress.loopbackIPv6,
+        InternetAddress('192.168.1.5'),
+      ]) {
+        await expectLater(McpLoopbackRedirect.bind(address: other), throwsArgumentError);
+      }
+      // Not reachable on another interface of this machine.
+      final others = [
+        for (final i in await NetworkInterface.list())
+          for (final a in i.addresses)
+            if (!a.isLoopback && a.type == InternetAddressType.IPv4) a,
+      ];
+      for (final a in others) {
+        await expectLater(
+          _get(Uri(scheme: 'http', host: a.address, port: l.port, path: '/callback')),
+          throwsA(isA<SocketException>()),
+        );
+      }
+    });
+
+    test('guard: only GET /callback with the expected state; then one answer and closed', () async {
+      final l = await McpLoopbackRedirect.bind();
+      addTearDown(l.close);
+      final base = l.redirectUri;
+      // Before the request's state is known, nothing is taken.
+      expect(await _get(base.replace(queryParameters: {'code': 'c', 'state': 's'})), 400);
+      l.expect('s-1');
+      var answered = false;
+      unawaited(l.answer.then((_) => answered = true));
+      expect(await _get(base.replace(queryParameters: {'code': 'c', 'state': 'forged'})), 400);
+      expect(await _get(base.replace(queryParameters: {'code': 'c'})), 400);
+      expect(await _get(base.replace(query: 'code=c&state=s-1&state=s-1')), 400);
+      expect(
+        await _get(base.replace(path: '/other', queryParameters: {'code': 'c', 'state': 's-1'})),
+        400,
+      );
+      expect(
+        await _get(base.replace(queryParameters: {'code': 'c', 'state': 's-1'}), method: 'POST'),
+        400,
+      );
+      expect(answered, isFalse);
+      expect(await _get(base.replace(queryParameters: {'code': 'c-9', 'state': 's-1'})), 200);
+      final back = await l.answer;
+      expect(back.queryParameters, {'code': 'c-9', 'state': 's-1'});
+      expect(back.port, l.port);
+      // A second answer finds nothing listening.
+      await expectLater(
+        _get(base.replace(queryParameters: {'code': 'c', 'state': 's-1'})),
+        throwsA(isA<SocketException>()),
+      );
+    });
+
+    test('guard: of two answers that arrive together, only one is taken', () async {
+      final l = await McpLoopbackRedirect.bind();
+      addTearDown(l.close);
+      l.expect('s');
+      final url = l.redirectUri.replace(queryParameters: {'code': 'c', 'state': 's'});
+      final results = await Future.wait([
+        for (var i = 0; i < 4; i++) _get(url).then((s) => '$s', onError: (Object _) => 'refused'),
+      ]);
+      expect(results.where((r) => r == '200'), hasLength(1));
+      expect((await l.answer).queryParameters['code'], 'c');
+    });
+
+    test('guard: a timeout gives the sign-in up and closes the listener', () async {
+      final l = await McpLoopbackRedirect.bind(timeout: const Duration(milliseconds: 100));
+      l.expect('s');
+      await expectLater(l.answer, throwsA(isA<TimeoutException>()));
+      await expectLater(
+        _get(l.redirectUri.replace(queryParameters: {'code': 'c', 'state': 's'})),
+        throwsA(isA<SocketException>()),
+      );
+    });
+
+    test('closed by the flow: the answer fails, nothing listens', () async {
+      final l = await McpLoopbackRedirect.bind();
+      final answer = l.answer;
+      await l.close();
+      await expectLater(answer, throwsStateError);
+      await expectLater(
+        _get(l.redirectUri.replace(queryParameters: {'state': 's'})),
+        throwsA(isA<SocketException>()),
+      );
+    });
+  });
+
+  group('a desktop sign-in against the test authorization server', () {
+    late LocalMcp mcp;
+    setUpAll(() async => mcp = await LocalMcp.start({'requireAuth': true}));
+    tearDownAll(() => mcp.close());
+
+    test('the system browser, the loopback answer, connected; the redirect any port', () async {
+      final vault = MemoryVaultForTests();
+      final opened = <Uri>[];
+      final m = McpServers(
+        vault: vault,
+        redirectUrl: 'dudkoagent://oauth/callback',
+        loopbackSignIn: true,
+        // The person's browser: follows the authorization server's redirect to the listener.
+        systemBrowser: (url) async {
+          opened.add(url);
+          final c = http.Client();
+          try {
+            final req = http.Request('GET', url)..followRedirects = false;
+            final res = await c.send(req);
+            expect(res.statusCode, 302);
+            final back = Uri.parse(res.headers['location']!);
+            unawaited(c.get(back).whenComplete(c.close));
+          } catch (_) {
+            c.close();
+            rethrow;
+          }
+        },
+      );
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'crm', url: mcp.url, auth: McpAuthKind.oauth));
+      expect(m.server('crm')!.status, McpServerStatus.needsAuthorization);
+      await m.signIn('crm');
+      expect(m.server('crm')!.status, McpServerStatus.connected, reason: m.server('crm')!.error);
+      final redirect = Uri.parse(opened.single.queryParameters['redirect_uri']!);
+      expect(redirect.host, '127.0.0.1');
+      expect(redirect.path, '/callback');
+      expect(redirect.port, isNot(80));
+      final state = await mcp.state();
+      // Registered without a port (any port, RFC 8252 section 7.3); the code exchanged once.
+      expect(state['registrations'], 1);
+      expect(vault.raw['${mcpOAuthNamespace(mcp.url)}:tokens'], contains('access-'));
+    });
+
+    test('guard: a forged state at the listener is never exchanged; the timeout ends it', () async {
+      final before = ((await mcp.state())['grants'] as List).length;
+      final m = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: 'dudkoagent://oauth/callback',
+        loopbackSignIn: true,
+        loopbackTimeout: const Duration(milliseconds: 500),
+        systemBrowser: (url) async {
+          final redirect = Uri.parse(url.queryParameters['redirect_uri']!);
+          final status = await _get(
+            redirect.replace(queryParameters: {'code': 'stolen', 'state': 'forged'}),
+          );
+          expect(status, 400);
+        },
+      );
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'x', url: mcp.url, auth: McpAuthKind.oauth));
+      await expectLater(m.signIn('x'), throwsA(isA<TimeoutException>()));
+      expect(((await mcp.state())['grants'] as List).length, before);
+    });
+  });
+}

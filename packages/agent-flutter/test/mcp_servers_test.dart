@@ -241,6 +241,7 @@ void main() {
         final m = McpServers(
           vault: vault,
           redirectUrl: _redirect,
+          loopbackSignIn: false,
           browser: (url, scheme) async {
             opened.add(url);
             expect(scheme, 'dudkoagent');
@@ -270,6 +271,7 @@ void main() {
       final foreign = McpServers(
         vault: MemoryVaultForTests(),
         redirectUrl: _redirect,
+        loopbackSignIn: false,
         browser: (url, _) async =>
             'https://evil.example/cb?code=c&state=${url.queryParameters['state']}',
       );
@@ -279,6 +281,7 @@ void main() {
       final forged = McpServers(
         vault: MemoryVaultForTests(),
         redirectUrl: _redirect,
+        loopbackSignIn: false,
         browser: (url, _) async => '$_redirect?code=c&state=forged',
       );
       addTearDown(forged.dispose);

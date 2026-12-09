@@ -440,6 +440,44 @@ void main() {
 
   group('OAuth (guards: PKCE, state, iss, the token bound to its server, https)', () {
     test(
+      'a loopback redirect: registered without a port, asked for and exchanged with it, the code '
+      'the test authorization server issued',
+      () async {
+        final mcp = await LocalMcp.start({'requireAuth': true});
+        addTearDown(mcp.close);
+        final provider = McpOAuthProvider(
+          serverUrl: mcp.url,
+          redirectUrl: 'http://127.0.0.1/callback',
+        );
+        expect(provider.redirectUri, 'http://127.0.0.1/callback');
+        expect(provider.clientMetadata['redirect_uris'], ['http://127.0.0.1/callback']);
+        provider.redirectPort = 49152;
+        expect(provider.redirectUri, 'http://127.0.0.1:49152/callback');
+        final client = http.Client();
+        addTearDown(client.close);
+        expect(await beginMcpOAuth(provider, client: client), 'REDIRECT');
+        final url = provider.authorizationUrl!;
+        expect(url.queryParameters['redirect_uri'], 'http://127.0.0.1:49152/callback');
+        // The authorization server's answer (no page: it redirects at once).
+        final req = http.Request('GET', url)..followRedirects = false;
+        final res = await client.send(req);
+        expect(res.statusCode, 302);
+        final back = Uri.parse(res.headers['location']!);
+        expect(back.port, 49152);
+        final callback = readOAuthCallback('$back')!;
+        await finishMcpOAuth(provider, callback, client: client);
+        expect((await provider.tokens())?['access_token'], startsWith('access-'));
+        // A port is for an http loopback redirect only.
+        expect(
+          () => McpOAuthProvider(serverUrl: mcp.url, redirectUrl: 'dudkoagent://cb')
+            ..redirectPort = 1
+            ..redirectUri,
+          throwsStateError,
+        );
+      },
+    );
+
+    test(
       'DCR + PKCE: needsAuthorization, the round trip, then the tools; tokens keyed by server',
       () async {
         final mcp = await LocalMcp.start({'requireAuth': true});

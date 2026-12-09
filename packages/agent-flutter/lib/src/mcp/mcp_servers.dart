@@ -1,8 +1,9 @@
 // The person's own MCP servers on the device (the React package's `useMcpServers`, for Flutter):
 // add, remove, reconnect, switch off; a permission per tool (the core's consent rules); headers
 // (a token you already hold) and OAuth tokens kept in the vault; the OAuth round trip through the
-// platform's browser (`flutter_web_auth_2`: a system sheet on mobile, a window on desktop, a popup
-// on the web whose redirect page posts the address back); a server's questions (elicitation)
+// platform's browser (`flutter_web_auth_2`: a system sheet on mobile, a popup on the web whose
+// redirect page posts the address back; on a desktop the SYSTEM browser and a one-answer loopback
+// listener, RFC 8252 - `loopback_redirect_io.dart`); a server's questions (elicitation)
 // queued for the chat's card. The tools of every connected server, merged, are what an agent on
 // the device is given (`applyTo`).
 //
@@ -19,9 +20,11 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../vault/vault.dart';
 import 'elicitation_form.dart';
+import 'loopback_redirect.dart';
 
 /// How a server is reached: no authorization, headers from the vault, OAuth (a person signs in),
 /// or enterprise-managed authorization (ID-JAG through the organization's identity provider: no
@@ -193,6 +196,17 @@ class McpServerView {
 /// the person back to (`flutter_web_auth_2` by default).
 typedef McpAuthBrowser = Future<String> Function(Uri url, String callbackUrlScheme);
 
+/// Opens [url] in the SYSTEM browser and returns (a desktop sign-in: the answer comes back to the
+/// loopback listener, not to this call).
+typedef McpSystemBrowser = Future<void> Function(Uri url);
+
+/// The default system browser: `url_launcher`'s external application.
+Future<void> launchSystemBrowser(Uri url) async {
+  if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
+    throw StateError('the system browser could not be opened');
+  }
+}
+
 /// The default browser: `FlutterWebAuth2.authenticate`.
 Future<String> flutterWebAuthBrowser(Uri url, String callbackUrlScheme) =>
     FlutterWebAuth2.authenticate(url: '$url', callbackUrlScheme: callbackUrlScheme);
@@ -257,7 +271,12 @@ class McpServers extends ChangeNotifier {
     this.connectTimeoutMs,
     this.onLog,
     this.enterpriseProvider,
-  }) : browser = browser ?? flutterWebAuthBrowser,
+    bool? loopbackSignIn,
+    McpSystemBrowser? systemBrowser,
+    this.loopbackTimeout = const Duration(minutes: 5),
+  }) : loopbackSignIn = loopbackSignIn ?? mcpLoopbackSignInPlatform(),
+       systemBrowser = systemBrowser ?? launchSystemBrowser,
+       browser = browser ?? flutterWebAuthBrowser,
        callbackUrlScheme = callbackUrlScheme ?? Uri.parse(redirectUrl).scheme {
     _questions = ElicitationQueue(
       timeoutMs: () => elicitationTimeoutOf(elicitation),
@@ -310,6 +329,17 @@ class McpServers extends ChangeNotifier {
       (_specs[name] == null
           ? null
           : McpServerView(spec: _specs[name]!, status: McpServerStatus.off));
+
+  /// Sign in through the system browser and a loopback listener (RFC 8252) instead of [browser]:
+  /// by default on Linux, Windows and macOS. The redirect registered for such a server is
+  /// [mcpLoopbackRedirectUrl] (any port, section 7.3); each sign-in listens on a port of its own.
+  final bool loopbackSignIn;
+
+  /// Opens the authorization page for a loopback sign-in (default: [launchSystemBrowser]).
+  final McpSystemBrowser systemBrowser;
+
+  /// How long a loopback sign-in waits for its answer.
+  final Duration loopbackTimeout;
 
   /// Bumped on every change: a host rebuilds its agent when it moves.
   int get version => _version;
@@ -369,7 +399,7 @@ class McpServers extends ChangeNotifier {
     spec.name,
     () => McpOAuthProvider(
       serverUrl: spec.url,
-      redirectUrl: redirectUrl,
+      redirectUrl: loopbackSignIn ? mcpLoopbackRedirectUrl : redirectUrl,
       storage: VaultOAuthStorage(vault),
       clientName: clientName,
       clientMetadataUrl: clientMetadataUrl,
@@ -629,8 +659,10 @@ class McpServers extends ChangeNotifier {
     final provider = _providerOf(spec);
     final client = httpClient ?? http.Client();
     try {
-      final begun = await beginMcpOAuth(provider, client: client);
-      if (begun == 'REDIRECT') {
+      final begun = loopbackSignIn
+          ? await _signInLoopback(provider, client)
+          : await beginMcpOAuth(provider, client: client);
+      if (!loopbackSignIn && begun == 'REDIRECT') {
         final url = provider.authorizationUrl;
         if (url == null) throw StateError('no authorization page was given');
         final back = await browser(url, callbackUrlScheme);
@@ -646,6 +678,33 @@ class McpServers extends ChangeNotifier {
       if (httpClient == null) client.close();
     }
     await _connect(spec);
+  }
+
+  /// A desktop sign-in: a listener on 127.0.0.1 and a port of its own, the authorization page in
+  /// the system browser, ONE answer carrying this request's `state`, then the listener is gone.
+  Future<String> _signInLoopback(McpOAuthProvider provider, http.Client client) async {
+    final listener = await McpLoopbackRedirect.bind(timeout: loopbackTimeout);
+    try {
+      provider.redirectPort = listener.port;
+      final begun = await beginMcpOAuth(provider, client: client);
+      if (begun != 'REDIRECT') return begun;
+      final url = provider.authorizationUrl;
+      if (url == null) throw StateError('no authorization page was given');
+      final state = url.queryParameters['state'];
+      if (state == null || state.isEmpty) {
+        throw StateError('the authorization request has no state');
+      }
+      listener.expect(state);
+      await systemBrowser(url);
+      final back = await listener.answer;
+      final callback = readOAuthCallback('$back');
+      if (callback == null) throw StateError('the sign-in came back without a code');
+      await finishMcpOAuth(provider, callback, client: client);
+      return 'AUTHORIZED';
+    } finally {
+      provider.redirectPort = null;
+      await listener.close();
+    }
   }
 
   bool _isOurRedirect(String back) {

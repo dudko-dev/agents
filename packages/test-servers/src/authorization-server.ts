@@ -1,4 +1,4 @@
-import type { JsonWebKey } from 'node:crypto'
+import { createHash, randomBytes, type JsonWebKey } from 'node:crypto'
 import { createServer } from 'node:http'
 import { applyCors, closeServer, json, listen, readBody, type IListenOptions } from './http.ts'
 import {
@@ -17,8 +17,13 @@ import {
  * sockets. Two personalities:
  *
  * - by default, the endpoints the interactive flow needs (metadata, dynamic
- *   client registration, a token endpoint that rotates the access token). There
- *   is no `/authorize` page: a test plays the redirect itself;
+ *   client registration, a token endpoint that rotates the access token) and an
+ *   `/authorize` endpoint with no page: it answers at once with the redirect a
+ *   person's yes would give (a test plays the browser with an HTTP client, or the
+ *   redirect itself). A redirect URI must be one the client registered - for a
+ *   loopback one (`http://127.0.0.1` / `http://[::1]`) on any port (RFC 8252,
+ *   section 7.3) -, and a code it issued is bound to its client, its redirect URI
+ *   and its PKCE challenge, and is good once;
  * - with `enterprise`, only the `jwt-bearer` grant with an ID-JAG from one
  *   identity provider, verified the way the ID-JAG draft asks.
  */
@@ -82,6 +87,14 @@ export interface ILocalAuthorizationServerOptions extends IListenOptions {
   resource?: string
 }
 
+/** One request the `/authorize` endpoint received, and how it was answered. */
+export interface IAuthorizeRequest {
+  /** Its query parameters. */
+  params: Record<string, string>
+  /** The OAuth error it was refused with (an HTTP 400, no redirect), if any. */
+  error?: string
+}
+
 /** One request the token endpoint received. */
 export interface ITokenRequest {
   /** Its form parameters. */
@@ -117,12 +130,47 @@ export interface ILocalAuthorizationServer {
   faults: { refuseGrant?: { error: string; description: string }; echoRequest?: boolean }
   /** Every client ID metadata document URL the authorization server fetched. */
   cimdFetches: string[]
+  /** Every request the `/authorize` endpoint received, in order. */
+  authorizeRequests: IAuthorizeRequest[]
   /**
    * Mutable: what the metadata advertises from now on (starts from the options),
    * for a server that changes its mind between two attempts.
    */
   advertised: { clientIdMetadataDocument: boolean }
   close: () => Promise<void>
+}
+
+/**
+ * Whether `requested` is the registered redirect URI `registered`: equal, or - for a loopback IP
+ * literal over http (`127.0.0.1`, `[::1]`) - equal but for the port (RFC 8252, section 7.3: a
+ * native app listens on whatever port it got). `localhost` is not a loopback literal here (section
+ * 8.3), and nothing else is loosened: scheme, host, path and query must match.
+ */
+export const redirectMatches = (registered: string, requested: string): boolean => {
+  if (registered === requested) return true
+  let a: URL
+  let b: URL
+  try {
+    a = new URL(registered)
+    b = new URL(requested)
+  } catch {
+    return false
+  }
+  const loopback = (u: URL): boolean =>
+    u.protocol === 'http:' && (u.hostname === '127.0.0.1' || u.hostname === '[::1]')
+  return (
+    loopback(a) &&
+    loopback(b) &&
+    a.hostname === b.hostname &&
+    a.pathname === b.pathname &&
+    a.search === b.search &&
+    a.username === '' &&
+    b.username === '' &&
+    a.password === '' &&
+    b.password === '' &&
+    a.hash === '' &&
+    b.hash === ''
+  )
 }
 
 export const startLocalAuthorizationServer = async (
@@ -140,6 +188,14 @@ export const startLocalAuthorizationServer = async (
   }
   let registrations = 0
   let issued = 0
+  // DCR clients' registered redirect URIs, and the codes `/authorize` issued (each good once).
+  const registeredRedirects = new Map<string, string[]>()
+  const codes = new Map<
+    string,
+    { clientId: string; redirectUri: string; challenge: string; used: boolean }
+  >()
+  const authorizeRequests: IAuthorizeRequest[] = []
+  let codeSeq = 0
   const advertised = { clientIdMetadataDocument: opts.clientIdMetadataDocument === true }
 
   const server = createServer((req, res) => {
@@ -182,7 +238,47 @@ export const startLocalAuthorizationServer = async (
       if (url.pathname === '/register') {
         registrations += 1
         const metadata = JSON.parse((await readBody(req)) || '{}') as Record<string, unknown>
+        const redirects = Array.isArray(metadata.redirect_uris)
+          ? metadata.redirect_uris.filter((u): u is string => typeof u === 'string')
+          : []
+        registeredRedirects.set(`dcr-${registrations}`, redirects)
         json(res, 201, { ...metadata, client_id: `dcr-${registrations}`, client_id_issued_at: 1 })
+        return
+      }
+      if (url.pathname === '/authorize' && !opts.enterprise) {
+        const params = Object.fromEntries(url.searchParams)
+        const record: IAuthorizeRequest = { params }
+        authorizeRequests.push(record)
+        const refuse = (error: string): void => {
+          record.error = error
+          json(res, 400, { error })
+        }
+        if (req.method !== 'GET') return refuse('invalid_request')
+        const clientId = params.client_id ?? ''
+        const registered = registeredRedirects.get(clientId)
+        if (!registered) return refuse('invalid_client')
+        const redirectUri = params.redirect_uri ?? ''
+        if (!registered.some((r) => redirectMatches(r, redirectUri))) {
+          return refuse('invalid_redirect_uri')
+        }
+        if (params.response_type !== 'code') return refuse('unsupported_response_type')
+        if (params.code_challenge_method !== 'S256' || !params.code_challenge) {
+          return refuse('invalid_request')
+        }
+        codeSeq += 1
+        const code = `authz-${codeSeq}-${randomBytes(8).toString('hex')}`
+        codes.set(code, {
+          clientId,
+          redirectUri,
+          challenge: params.code_challenge,
+          used: false,
+        })
+        const back = new URL(redirectUri)
+        back.searchParams.set('code', code)
+        if (params.state !== undefined) back.searchParams.set('state', params.state)
+        if (opts.issParameter) back.searchParams.set('iss', asUrl)
+        res.writeHead(302, { location: back.toString() })
+        res.end()
         return
       }
       if (url.pathname === '/token') {
@@ -346,6 +442,27 @@ export const startLocalAuthorizationServer = async (
           json(res, 400, { error: 'invalid_request' })
           return
         }
+        // A code `/authorize` issued: its client, its exact redirect URI, its PKCE challenge,
+        // once. (Codes a test made up itself are taken as before.)
+        const code = params.get('code') ?? ''
+        if (grant === 'authorization_code' && code.startsWith('authz-')) {
+          const issuedCode = codes.get(code)
+          const verifier = params.get('code_verifier') ?? ''
+          const challenge = createHash('sha256').update(verifier).digest('base64url')
+          if (
+            !issuedCode ||
+            issuedCode.used ||
+            issuedCode.clientId !== (params.get('client_id') ?? '') ||
+            issuedCode.redirectUri !== (params.get('redirect_uri') ?? '') ||
+            issuedCode.challenge !== challenge
+          ) {
+            if (issuedCode) issuedCode.used = true
+            record.error = 'invalid_grant'
+            json(res, 400, { error: 'invalid_grant' })
+            return
+          }
+          issuedCode.used = true
+        }
         issued += 1
         const access = `access-${issued}`
         // Rotation: only the newest token works, like a real short-lived one.
@@ -379,6 +496,7 @@ export const startLocalAuthorizationServer = async (
     tokenRequests: () => tokenRequests,
     faults,
     cimdFetches,
+    authorizeRequests,
     advertised,
     close: () => closeServer(server),
   }
