@@ -710,14 +710,13 @@ class OrchestratedRun {
 }
 
 /// A node's visit, run live: an agent node, or a subagent worker's call.
-typedef OrchestratedNodeRunner =
-    Future<NodeAnswer> Function(
-      Map<String, Object?> node,
-      String request,
-      PipelineNodeInput input,
-      void Function(AgentEvent event) emit,
-      AbortSignal signal,
-    );
+typedef OrchestratedNodeRunner = Future<NodeAnswer> Function(
+  Map<String, Object?> node,
+  String request,
+  PipelineNodeInput input,
+  void Function(AgentEvent event) emit,
+  AbortSignal signal,
+);
 
 /// A visit as a step of the run's trace (`<node>#<visit>`).
 StepResult visitAsStep(

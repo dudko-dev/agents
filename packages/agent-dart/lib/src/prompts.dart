@@ -240,8 +240,7 @@ String renderUserMessages(List<String> texts) =>
 
 // --- planner ---------------------------------------------------------------
 
-const _plannerRules =
-    '''- Act autonomously: whenever the TOOLS can do the work or look up the answer, plan the steps — a question that needs data, a lookup or a check is a real goal too.
+const _plannerRules = '''- Act autonomously: whenever the TOOLS can do the work or look up the answer, plan the steps — a question that needs data, a lookup or a check is a real goal too.
 - Never plan a step that asks the user something. If the request is ambiguous, pick the most reasonable interpretation and say which one you chose.
 - Plan realistic steps the available TOOLS can perform, grounded in the current STATE.
 - If a CONVERSATION SO FAR section is present, use it to resolve references to earlier turns.
@@ -282,8 +281,7 @@ const _plannerSearch =
 
 // --- executor --------------------------------------------------------------
 
-const _executorRules =
-    '''- Work autonomously: never ask the user questions or for confirmation. Look things up with the tools, choose sensible defaults, and state any assumption in your reply. Permission to run tools is handled by the system, not by you.
+const _executorRules = '''- Work autonomously: never ask the user questions or for confirmation. Look things up with the tools, choose sensible defaults, and state any assumption in your reply. Permission to run tools is handled by the system, not by you.
 - Build on the current STATE and on the results of earlier steps — do not repeat work that is already done.''';
 
 const _executorNative =
@@ -355,8 +353,7 @@ const _synthesizerSystem =
 - Do not ask follow-up questions unless the goal genuinely cannot be completed without the user.
 - Be concise and friendly. Plain text (light markdown is fine) — no JSON, no code.''';
 
-const _synthesizerDirect =
-    '''You are the SYNTHESIZER of an autonomous tool-using agent. The planner found that this message needs no tool, so no tool was run: write the answer to the user yourself.
+const _synthesizerDirect = '''You are the SYNTHESIZER of an autonomous tool-using agent. The planner found that this message needs no tool, so no tool was run: write the answer to the user yourself.
 - Answer the message under GOAL from the CONVERSATION SO FAR, the STATE, anything attached to this message and general knowledge.
 - Nothing was done in this turn: never say that something was looked up, changed or created now. If the message needs an action or data you do not have, say plainly what is missing.
 - Answer in the language of the user's message. Be concise and friendly. Plain text (light markdown is fine) — no JSON.''';

@@ -202,8 +202,10 @@ typedef McpNotificationHandler = void Function(String method, Map<String, Object
 
 /// A server's request to the client (`elicitation/create`, `ping`): answer its result, or throw
 /// an [McpRpcError] to answer an error.
-typedef McpServerRequestHandler =
-    Future<Map<String, Object?>> Function(String method, Map<String, Object?> params);
+typedef McpServerRequestHandler = Future<Map<String, Object?>> Function(
+  String method,
+  Map<String, Object?> params,
+);
 
 /// The result of the handshake.
 class McpHandshake {

@@ -96,8 +96,10 @@ class ToolApprovalDecision {
   final bool remember;
 }
 
-typedef ToolApprovalHandler =
-    FutureOr<ToolApprovalDecision> Function(ToolApprovalRequest req, ToolApprovalContext ctx);
+typedef ToolApprovalHandler = FutureOr<ToolApprovalDecision> Function(
+  ToolApprovalRequest req,
+  ToolApprovalContext ctx,
+);
 
 class ToolApprovalConfig {
   const ToolApprovalConfig({

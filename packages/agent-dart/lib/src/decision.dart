@@ -204,16 +204,15 @@ Future<DecisionOutcome> askDecisionModel(
   // A `decide` that ignores its signal must not hold the run: the race ends at the deadline, and
   // what the call does afterwards is nobody's business (its late failure is swallowed).
   unawaited(
-    Future.sync(
-      () => model.decide(question, DecisionCallOptions(abortSignal: controller.signal)),
-    ).then(
-      (a) {
-        if (!done.isCompleted) done.complete(a);
-      },
-      onError: (Object e) {
-        if (!done.isCompleted) done.completeError(e);
-      },
-    ),
+    Future.sync(() => model.decide(question, DecisionCallOptions(abortSignal: controller.signal)))
+        .then(
+          (a) {
+            if (!done.isCompleted) done.complete(a);
+          },
+          onError: (Object e) {
+            if (!done.isCompleted) done.completeError(e);
+          },
+        ),
   );
   if (timeoutMs > 0) {
     timer = Timer(Duration(milliseconds: timeoutMs), () {
@@ -314,15 +313,13 @@ const replanDecisionOptions = [
   ),
   DecisionOption(
     id: 'revise',
-    description:
-        'The remaining plan no longer fits (a step failed, was blocked, or showed the plan is wrong): it must be rewritten.',
+    description: 'The remaining plan no longer fits (a step failed, was blocked, or showed the plan is wrong): it must be rewritten.',
   ),
 ];
 
 DecisionQuestion replanDecisionQuestion(String context) => DecisionQuestion(
   id: 'replan',
-  prompt:
-      'An agent is working through a plan and has just finished a step. Given the request, the plan and the results so far, what should happen next?',
+  prompt: 'An agent is working through a plan and has just finished a step. Given the request, the plan and the results so far, what should happen next?',
   options: replanDecisionOptions,
   context: context,
 );

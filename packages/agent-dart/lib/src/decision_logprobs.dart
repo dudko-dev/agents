@@ -16,13 +16,12 @@ import 'decision.dart';
 import 'json.dart';
 
 /// What the request goes through: the cores pass their guarded post, pinned to the server's host.
-typedef DecisionPost =
-    Future<({int status, String body})> Function(
-      Uri url,
-      Map<String, String> headers,
-      String body,
-      AbortSignal? signal,
-    );
+typedef DecisionPost = Future<({int status, String body})> Function(
+  Uri url,
+  Map<String, String> headers,
+  String body,
+  AbortSignal? signal,
+);
 
 /// One letter per option; a question with more options than letters is not asked.
 const logprobsDecisionLetters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';

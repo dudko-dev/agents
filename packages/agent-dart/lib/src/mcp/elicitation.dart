@@ -99,8 +99,10 @@ class McpElicitationResult {
 
 /// `onElicitation`: the host decides, never the model. [signal] aborts when the answer is no
 /// longer wanted (the run stopped, the time ran out).
-typedef McpElicitationHandler =
-    FutureOr<McpElicitationResult> Function(McpElicitationRequest request, AbortSignal signal);
+typedef McpElicitationHandler = FutureOr<McpElicitationResult> Function(
+  McpElicitationRequest request,
+  AbortSignal signal,
+);
 
 /// The `elicitation` settings beside `onElicitation`.
 class McpElicitationOptions {

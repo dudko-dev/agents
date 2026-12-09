@@ -167,19 +167,16 @@ const spawnInputSchema = <String, Object?>{
   'properties': {
     'task': {
       'type': 'string',
-      'description':
-          'The complete, self-contained sub-task. The helper sees nothing of your context except this text: include every fact, id and constraint it needs, and say what to return.',
+      'description': 'The complete, self-contained sub-task. The helper sees nothing of your context except this text: include every fact, id and constraint it needs, and say what to return.',
     },
     'role': {
       'type': 'string',
-      'description':
-          'Optional: who the helper should be for this task and how to work, in a sentence or two (e.g. "a careful code reviewer; report only real bugs").',
+      'description': 'Optional: who the helper should be for this task and how to work, in a sentence or two (e.g. "a careful code reviewer; report only real bugs").',
     },
     'tools': {
       'type': 'array',
       'items': {'type': 'string'},
-      'description':
-          'Optional: the names of YOUR tools the helper may use. Only tools you have can be named. Omit it for the default set; pass [] for a helper that only reasons.',
+      'description': 'Optional: the names of YOUR tools the helper may use. Only tools you have can be named. Omit it for the default set; pass [] for a helper that only reasons.',
     },
   },
   'required': ['task'],

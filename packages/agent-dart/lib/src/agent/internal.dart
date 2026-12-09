@@ -7,6 +7,7 @@ import 'dart:async';
 
 import '../abort.dart';
 import '../config.dart';
+import '../images.dart';
 import '../decision.dart';
 import '../events.dart';
 import '../llm/generate.dart';
@@ -80,6 +81,8 @@ class AgentContext {
     this.skills,
     this.activeSkills,
     this.learning,
+    this.images,
+    this.attachmentsNote,
   });
 
   ResolvedConfig config;
@@ -121,6 +124,13 @@ class AgentContext {
   final void Function(PlanStep? step)? setCurrentStep;
   final List<String> Function()? userUpdates;
   final List<String> Function()? takeRoundUpdates;
+
+  /// Images / PDFs / files the user sent with this run's goal.
+  final List<RunFile>? images;
+
+  /// Set when this message carries no file but an earlier one of the session did: the sentence
+  /// the planner and the direct answer are given (`noAttachmentNote`).
+  final String? attachmentsNote;
 
   /// The rendered instructions of the MCP servers whose tools are mounted
   /// (`renderMcpInstructions`); null when none sent any or `config.mcpInstructions` is false.
@@ -328,4 +338,34 @@ ContextWindowExceededError? contextOverflowOf(Object err, LanguageModel model) {
     sizes != null ? int.parse(sizes.group(1)!) : null,
     sizes != null ? int.parse(sizes.group(2)!) : null,
   );
+}
+
+/// The prompt of a stage call: plain text, or - when the run carries attachments - a user message
+/// with the text and the files, so the model can see them (`promptFor`).
+({String? prompt, List<ModelMessage>? messages}) promptFor(AgentContext ctx, String prompt) {
+  final images = ctx.images;
+  if (images == null || images.isEmpty) return (prompt: prompt, messages: null);
+  return (
+    prompt: null,
+    messages: [
+      ModelMessage('user', [TextPart(prompt), for (final f in images) toFilePart(f)]),
+    ],
+  );
+}
+
+/// When a run carries attachments and a model call failed in a way that reads like a refusal of
+/// them, the clear error to raise instead (else null) (`imageRefusal`).
+AttachmentsNotSupportedError? imageRefusal(AgentContext ctx, Object err, LanguageModel model) {
+  final images = ctx.images;
+  if (images == null ||
+      images.isEmpty ||
+      err is AttachmentsNotSupportedError ||
+      !isAttachmentRefusal(err)) {
+    return null;
+  }
+  final kinds = {for (final f in images) attachmentKind(f)};
+  final kind = kinds.length == 1 ? kinds.first : 'file';
+  final text = '$err';
+  final detail = text.length > 160 ? text.substring(0, 160) : text;
+  return unsupportedAttachment(modelLabel(model), kind, 'the provider said: $detail');
 }

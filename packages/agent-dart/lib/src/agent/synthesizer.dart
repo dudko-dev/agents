@@ -32,6 +32,7 @@ Future<SynthesizedAnswer> synthesizeAnswer(
   final parts = ctx.prompts.synthesizer!(
     SynthesizerPromptContext(
       goal: goal,
+      attachments: ctx.attachmentsNote,
       state: state,
       done: done,
       findings: findings,
@@ -90,7 +91,8 @@ Future<({String text, Usage usage, String? finishReason, String? cut, bool shown
     await for (final part in stream(
       ctx.synthesizerModel,
       call.generateOptions(
-        prompt: parts.prompt,
+        prompt: promptFor(ctx, parts.prompt).prompt,
+        messages: promptFor(ctx, parts.prompt).messages,
         temperature: ctx.config.temperature,
         signal: ctx.signal,
         timeoutMs: ctx.config.chatTimeoutMs,
@@ -121,7 +123,9 @@ Future<({String text, Usage usage, String? finishReason, String? cut, bool shown
       }
     }
   } catch (err) {
-    throw contextOverflowOf(err, ctx.synthesizerModel) ?? err;
+    throw imageRefusal(ctx, err, ctx.synthesizerModel) ??
+        contextOverflowOf(err, ctx.synthesizerModel) ??
+        err;
   }
   return (
     text: text,

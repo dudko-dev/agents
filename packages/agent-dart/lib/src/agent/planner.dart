@@ -66,6 +66,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
     final parts = ctx.prompts.planner!(
       PlannerPromptContext(
         goal: effectiveGoal,
+        attachments: ctx.attachmentsNote,
         state: state,
         toolCatalog: ctx.toolCatalog,
         mode: mode,
@@ -93,7 +94,8 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
             ctx.plannerModel,
             ctx.tiers != null ? tieredPlanSchema : planSchema,
             c.call.generateOptions(
-              prompt: c.prompt,
+              prompt: promptFor(ctx, c.prompt).prompt,
+              messages: promptFor(ctx, c.prompt).messages,
               temperature: ctx.config.temperature,
               signal: ctx.signal,
               timeoutMs: ctx.config.chatTimeoutMs,
@@ -114,6 +116,8 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
       );
     } catch (err) {
       if (ctx.aborted) rethrow;
+      final refused = imageRefusal(ctx, err, ctx.plannerModel);
+      if (refused != null) throw refused;
       final overflow = contextOverflowOf(err, ctx.plannerModel);
       if (overflow != null) throw overflow;
       wasted = wasted + usageOfError(err);
@@ -134,7 +138,8 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
         return generate(
           ctx.plannerModel,
           c.call.generateOptions(
-            prompt: c.prompt,
+            prompt: promptFor(ctx, c.prompt).prompt,
+            messages: promptFor(ctx, c.prompt).messages,
             temperature: ctx.config.temperature,
             signal: ctx.signal,
             timeoutMs: ctx.config.chatTimeoutMs,
@@ -145,7 +150,9 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
       (spent) => wasted = wasted + spent,
     );
   } catch (err) {
-    throw contextOverflowOf(err, ctx.plannerModel) ?? err;
+    throw imageRefusal(ctx, err, ctx.plannerModel) ??
+        contextOverflowOf(err, ctx.plannerModel) ??
+        err;
   }
   final parsed = parsePlannerResponse(result.text);
   final cut = result.finishReason == 'length';

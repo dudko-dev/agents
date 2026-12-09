@@ -20,15 +20,16 @@ import '../loop_types.dart';
 import '../tools/tool.dart';
 import 'engine.dart';
 
-typedef PipelineCheckNode =
-    FutureOr<List<String>?> Function(
-      Map<String, Object?> node,
-      ({int visit, String text, int attempt}) answer,
-      AbortSignal signal,
-    );
+typedef PipelineCheckNode = FutureOr<List<String>?> Function(
+  Map<String, Object?> node,
+  ({int visit, String text, int attempt}) answer,
+  AbortSignal signal,
+);
 
-typedef PipelineBeforeNode =
-    FutureOr<String?> Function(({String nodeId, int visit}) visit, AbortSignal signal);
+typedef PipelineBeforeNode = FutureOr<String?> Function(
+  ({String nodeId, int visit}) visit,
+  AbortSignal signal,
+);
 
 /// The default and the largest `checkRetries`.
 const pipelineCheckRetriesDefault = 1;
