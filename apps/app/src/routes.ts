@@ -4,11 +4,13 @@
 //   /app/                 the chat: the latest one when the page opens, or a new one
 //   /app/chat/<chat id>   that saved chat
 //
-// A chat's id is the React package's `newChatId()`: `chat-<time, base 36>-<random, base 36>` (an
-// older version of it made a shorter random part), NOT a UUID - so a path accepts exactly that
-// shape and nothing else: no other segment, no trailing slash, no percent-escape, no `..`, at most
-// `MAX_CHAT_ID` characters. Anything else is `unknown` (said in words, nothing read). An id is used
-// only after this check, and only as the key of the chats' store - never as HTML.
+// A chat's id is the React package's `newChatId()`: a UUID in lower case (`crypto.randomUUID()`).
+// Chats saved before that keep the id they were made with - `chat-<time, base 36>-<random, base
+// 36>` (an older version made a shorter random part) - and their addresses stay valid: nothing is
+// migrated. So a path accepts exactly those two shapes and nothing else: no other segment, no
+// capital letter, no trailing slash, no percent-escape, no `..`, at most `MAX_CHAT_ID` characters.
+// Anything else is `unknown` (said in words, nothing read). An id is used only after this check,
+// and only as the key of the chats' store - never as HTML.
 //
 // Where the host has no paths (the Chrome extension's side panel: one page, `APP_BASE=./`) the
 // same chat goes in the history entry's STATE instead (`chatAddress(false)`): Back / Forward still
@@ -19,17 +21,22 @@
 /** The app's base path on the site. */
 export const APP_BASE = '/app/'
 
-/** The longest chat id read: `chat-` + 11 + `-` + 12, with room. */
+/** The longest chat id read: a UUID is 36; a legacy id at most `chat-` + 12 + `-` + 12 = 30. */
 export const MAX_CHAT_ID = 40
 
 /** The longest path read at all (characters): anything longer is `unknown` before any parsing. */
 export const MAX_PATH_CHARS = 120
 
-const CHAT_ID = /^chat-[0-9a-z]{1,12}-[0-9a-z]{1,12}$/
+/** A new chat's id: a UUID in lower case, as `crypto.randomUUID()` makes it. */
+const CHAT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+/** A chat saved by an earlier version: `chat-<time, base 36>-<random, base 36>`. */
+const LEGACY_CHAT_ID = /^chat-[0-9a-z]{1,12}-[0-9a-z]{1,12}$/
 
-/** Whether `id` has the shape of a chat's id (`newChatId()`), exactly. */
+/** Whether `id` has the shape of a chat's id (`newChatId()`, or a legacy one), exactly. */
 export const isChatId = (id: unknown): id is string =>
-  typeof id === 'string' && id.length <= MAX_CHAT_ID && CHAT_ID.test(id)
+  typeof id === 'string' &&
+  id.length <= MAX_CHAT_ID &&
+  (CHAT_UUID.test(id) || LEGACY_CHAT_ID.test(id))
 
 export type AppRoute =
   /** The app's own address: no chat named. */

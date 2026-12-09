@@ -156,8 +156,8 @@ test('a link to a workspace file opens it in the page: the picture in the viewer
   await expect(dialog).toHaveCount(0)
 
   // The same page (its address moves only to the chat's own once the chat is saved).
-  expect(page.url().replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, '')).toBe(
-    url.replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, ''),
+  expect(page.url().replace(/chat\/(?:[0-9a-f-]{36}|chat-[0-9a-z]+-[0-9a-z]+)$/, '')).toBe(
+    url.replace(/chat\/(?:[0-9a-f-]{36}|chat-[0-9a-z]+-[0-9a-z]+)$/, ''),
   )
   expect(navigations, 'the page navigated').toEqual([])
   expect(opened, 'a window was opened').toHaveLength(0)

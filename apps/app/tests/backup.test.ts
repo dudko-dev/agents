@@ -188,6 +188,49 @@ describe('the backup file', () => {
     })
   })
 
+  test("chats of both id shapes - a new chat's UUID and the ids saved before it - round trip and merge", async () => {
+    // A new chat's id is a lower-case UUID (`newChatId()`); a chat saved before keeps its
+    // `chat-<time36>-<random36>` (or the first version's shorter one). A backup holds them side
+    // by side and restores each under its own id: nothing renamed, nothing migrated.
+    const UUID = '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098'
+    const LEGACY = 'chat-mgx3k2a1-0a1b2c3d4e5f'
+    const FIRST = 'chat-lz9q0b2-k3f9x'
+    const from = fullWorld()
+    from.chats.set(UUID, chatRecord(UUID, 4_000_000, 'New shape'))
+    from.chats.set(LEGACY, chatRecord(LEGACY, 5_000_000, 'Old shape'))
+    from.chats.set(FIRST, chatRecord(FIRST, 6_000_000, 'First shape'))
+    const { archive, manifest } = await made(from)
+    assert.equal(manifest.contents.chats, 5)
+    const opened = await open(archive)
+    assert.equal(opened.chats?.ok, true)
+    const to = new World()
+    // Already here: the UUID chat, newer than the backup's, and one of its own.
+    const OTHER = 'ffffffff-ffff-4fff-bfff-ffffffffffff'
+    to.chats.set(UUID, chatRecord(UUID, 9_000_000, 'Mine, newer'))
+    to.chats.set(OTHER, chatRecord(OTHER, 1, 'Only here'))
+    const result = await restoreInto(to, opened, { settings: false })
+    assert.deepEqual(result.chats, { ok: true, counts: { added: 4, updated: 0, kept: 1 } })
+    assert.deepEqual(
+      [...to.chats.keys()].sort(),
+      [FIRST, LEGACY, UUID, OTHER, 'chat-a', 'chat-b'].sort(),
+    )
+    assert.equal(to.chats.get(UUID)?.title, 'Mine, newer')
+    assert.equal(to.chats.get(OTHER)?.title, 'Only here')
+    assert.deepEqual(to.chats.get(LEGACY), from.chats.get(LEGACY))
+    assert.deepEqual(to.chats.get(FIRST), from.chats.get(FIRST))
+    // Each restored chat's memory is under its own id, whatever its shape.
+    for (const id of [LEGACY, FIRST])
+      assert.equal(to.memory.get(id)?.[0]?.content, from.chats.get(id)?.title)
+    assert.equal(to.memory.has(UUID), false, 'a chat kept as it was keeps its memory')
+    // And a fresh store takes the backup back exactly, both shapes.
+    const empty = new World()
+    await restoreInto(empty, opened)
+    assert.deepEqual(
+      [...empty.chats.values()].sort((a, b) => (a.id < b.id ? -1 : 1)),
+      [...from.chats.values()].sort((a, b) => (a.id < b.id ? -1 : 1)),
+    )
+  })
+
   test('WITHOUT a passphrase the file holds no key material at all (every byte scanned)', async () => {
     const { archive, manifest } = await made(fullWorld())
     assert.equal(manifest.contents.keys, false)

@@ -1232,8 +1232,9 @@ its own.
   every screen above it is one entry deeper, so the browser's Back is the Back button; Close and
   Esc go back that many entries at once (`useScreen` in `App.tsx`), asking first when a form
   holds typed text (`hasUnsavedInput`). `src/routes.ts` — the chat's ADDRESS: a saved chat is
-  `/app/chat/<id>` (the id is the React package's `newChatId()`, `chat-<time36>-<random36>` - NOT a
-  UUID; `isChatId` takes exactly that shape, `MAX_CHAT_ID`, anything else `unknown`: said in words,
+  `/app/chat/<id>` (the id is the React package's `newChatId()`: a lower-case UUID; chats saved
+  before it keep `chat-<time36>-<random36>`, never migrated, and their addresses stay valid;
+  `isChatId` takes exactly those two shapes, `MAX_CHAT_ID`, anything else `unknown`: said in words,
   `chat.notHere`, nothing read); `chatAddress(host.features.paths)` reads / writes it - by path on
   the web, by the history entry's STATE (`chat`) where the host has no paths (the Chrome
   extension: `paths: false`, its address never changes). `ui/ChatRoute.tsx` opens the chat the
