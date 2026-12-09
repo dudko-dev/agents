@@ -86,12 +86,26 @@ String chatTitle(List<Json> messages, {String fallback = 'New chat'}) {
 
 final _rand = Random.secure();
 
-/// A fresh, sortable, unguessable conversation id (also a valid memory session id).
+/// A fresh conversation id (also a valid memory session id): a UUID (version 4) in lower case,
+/// from the platform's secure random source - `@dudko.dev/agent-web-ui`'s `newChatId()`
+/// (`crypto.randomUUID()`). Ids made by earlier versions (`chat-<time36>-<random36>`, time and
+/// random part in base 36) stay valid as they are: an id is only a key - nothing reads a time out
+/// of it or orders by it (the list orders by the record's own times).
 String newChatId() {
-  final t = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
-  final r = List.generate(10, (_) => _rand.nextInt(36).toRadixString(36)).join();
-  return 'chat-$t-$r';
+  final b = List<int>.generate(16, (_) => _rand.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+      '${h.substring(16, 20)}-${h.substring(20)}';
 }
+
+/// The chats' order (agent-web-ui's `byRecency`): the most recently updated first, then the most
+/// recently created, then the id (only to be the same everywhere) - never by the id alone: ids
+/// are random.
+final _byRecency = Finder(
+  sortOrders: [SortOrder('updatedAt', false), SortOrder('createdAt', false), SortOrder(Field.key)],
+);
 
 /// The saved chats (`ChatHistoryStore`).
 class ChatStore {
@@ -102,7 +116,7 @@ class ChatStore {
 
   /// Every chat, the most recently updated first.
   Future<List<ChatRecord>> list() async {
-    final rows = await _store.find(db, finder: Finder(sortOrders: [SortOrder('updatedAt', false)]));
+    final rows = await _store.find(db, finder: _byRecency);
     return [for (final r in rows) ?ChatRecord.fromJson(r.value)];
   }
 
@@ -145,7 +159,7 @@ class ChatStore {
 
   /// Changes to the list (another view saved or deleted a chat).
   Stream<List<ChatRecord>> watch() => _store
-      .query(finder: Finder(sortOrders: [SortOrder('updatedAt', false)]))
+      .query(finder: _byRecency)
       .onSnapshots(db)
       .map((rows) => [for (final r in rows) ?ChatRecord.fromJson(r.value)]);
 }

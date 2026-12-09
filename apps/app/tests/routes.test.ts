@@ -1,6 +1,7 @@
 // The app's addresses (src/routes.ts): a saved chat at /app/chat/<id>. A path comes from anyone
-// (a link, a bookmark, a hand-typed address): only the exact shape of a chat's id (the React
-// package's `newChatId()`) names a chat - everything else is `unknown`, nothing read. Where the
+// (a link, a bookmark, a hand-typed address): only the exact shape of a chat's id - a lower-case
+// UUID (the React package's `newChatId()`), or the `chat-<time>-<random>` of the chats saved
+// before it - names a chat - everything else is `unknown`, nothing read. Where the
 // host has no paths (the Chrome extension) the chat goes in the history state, never the address.
 // Each guard here was mutation-checked (the PR lists them).
 import { describe, test } from 'node:test'
@@ -17,7 +18,10 @@ import {
   parseAppPath,
 } from '../src/routes.ts'
 
-const ID = 'chat-mgx3k2a1-0a1b2c3d4e5f'
+// A new chat's id: a UUID in lower case (`crypto.randomUUID()`).
+const ID = '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098'
+// The ids of chats saved before (still opened by their addresses): `chat-<time36>-<random36>`.
+const LEGACY = 'chat-mgx3k2a1-0a1b2c3d4e5f'
 // The first version's ids: `Math.random().toString(36).slice(2, 8)` - six characters or fewer.
 const OLD = 'chat-lz9q0b2-k3f9x'
 
@@ -27,18 +31,36 @@ describe('paths', () => {
     assert.deepEqual(parseAppPath('/app'), { kind: 'home' })
     assert.deepEqual(parseAppPath('/app/index.html'), { kind: 'home' })
     assert.deepEqual(parseAppPath(`/app/chat/${ID}`), { kind: 'chat', id: ID })
+    assert.deepEqual(parseAppPath(`/app/chat/${LEGACY}`), { kind: 'chat', id: LEGACY })
     assert.deepEqual(parseAppPath(`/app/chat/${OLD}`), { kind: 'chat', id: OLD })
     assert.equal(chatPath(ID), `/app/chat/${ID}`)
+    assert.equal(chatPath(LEGACY), `/app/chat/${LEGACY}`)
     assert.equal(chatPath(undefined), '/app/')
     assert.deepEqual(parseAppPath(chatPath(ID)), { kind: 'chat', id: ID })
   })
 
-  test("a chat's id as the chats' store makes it is a path (they are not UUIDs)", () => {
+  test("a new chat's id as the chats' store makes it is a path - a lower-case UUID", () => {
     for (let i = 0; i < 200; i++) {
       const id = newChatId()
+      assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
       assert.equal(isChatId(id), true, id)
       assert.deepEqual(parseAppPath(chatPath(id)), { kind: 'chat', id })
+      assert.equal(chatPath(id), `/app/chat/${id}`)
     }
+  })
+
+  test('both shapes are ids, and only these: a UUID (any version digit) and a legacy id', () => {
+    for (const good of [
+      ID,
+      LEGACY,
+      OLD,
+      '00000000-0000-0000-0000-000000000000',
+      'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      '0189f7e2-3c4d-7a1b-9c2d-4e5f6a7b8c9d', // a version 7 UUID
+      `chat-${'z'.repeat(12)}-${'0'.repeat(12)}`,
+      'chat-a-b',
+    ])
+      assert.equal(isChatId(good), true, good)
   })
 
   test('guard: only the exact shape of an id names a chat', () => {
@@ -61,7 +83,28 @@ describe('paths', () => {
       'chat-abc/def',
       '../chat-abc-def',
       'default',
-      '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098',
+      // Not a lower-case UUID: capitals, braces, a URN, no dashes, dashes moved, a part too long
+      // or too short, a letter past f, white space, an encoded dash, two of them.
+      '3F2C1B0A-9E8D-4C7B-A6F5-E4D3C2B1A098',
+      '3f2c1b0a-9e8d-4c7b-a6f5-E4D3C2B1A098',
+      '{3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098}',
+      'urn:uuid:3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098',
+      '3f2c1b0a9e8d4c7ba6f5e4d3c2b1a098',
+      '3f2c1b0a9-e8d-4c7b-a6f5-e4d3c2b1a098',
+      '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a0981',
+      '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a09',
+      '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a09g',
+      'g3f2c1b0-9e8d-4c7b-a6f5-e4d3c2b1a098',
+      ' 3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098',
+      '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098\n',
+      '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098 ',
+      '3f2c1b0a%2D9e8d-4c7b-a6f5-e4d3c2b1a098',
+      '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098-3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098',
+      'chat-3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098',
+      '../3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098',
+      '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098/..',
+      '３f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098',
+      '3f2c1b0a\u20109e8d-4c7b-a6f5-e4d3c2b1a098',
       '<script>alert(1)</script>',
       'chat-abc-<img>',
       undefined,
@@ -70,7 +113,7 @@ describe('paths', () => {
       { id: ID },
     ] as unknown[])
       assert.equal(isChatId(bad), false, String(bad))
-    assert.ok(ID.length <= MAX_CHAT_ID)
+    assert.ok(ID.length <= MAX_CHAT_ID && LEGACY.length <= MAX_CHAT_ID)
   })
 
   test('guard: hostile paths are unknown - traversal, encoded slashes, scripts, extra parts', () => {
@@ -84,6 +127,16 @@ describe('paths', () => {
       `/app/chat/../${ID}`,
       `/app/chat/%2e%2e`,
       `/app/chat/${ID.toUpperCase()}`,
+      `/app/chat/${LEGACY.toUpperCase()}`,
+      `/app/chat/${ID}/`,
+      `/app/chat/${ID}%00`,
+      `/app/chat/%7B${ID}%7D`,
+      `/app/chat/urn:uuid:${ID}`,
+      `/app/chat/${ID.replace(/-/g, '%2D')}`,
+      `/app/chat/${ID.replace(/-/g, '')}`,
+      `/app/chat/${ID};x`,
+      `/app/chat/${ID}?x`,
+      `/app/chat/${LEGACY}/${ID}`,
       '/app/chat/%3Cscript%3E',
       '/app/chat/<script>alert(1)</script>',
       `/app/chats/${ID}`,

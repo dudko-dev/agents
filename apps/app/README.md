@@ -1409,6 +1409,13 @@ A link opens a chat **only in the browser it was made in**: your chats are kept 
 nothing is stored on a server, so the address is a bookmark for you - not a way to share a
 conversation. On another device, or after "Delete everything", it says that the chat is not on this
 device and starts a new one. The address carries the chat's id and nothing else (no text of it).
+
+The id is a random UUID in lower case, so an address looks like
+`https://agent.dudko.dev/app/chat/3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098`. Chats saved by earlier
+versions keep the id they were made with (`chat-` followed by two groups of letters and digits,
+such as `/app/chat/chat-mgx3k2a1-0a1b2c3d4e5f`), and their links go on working - nothing is
+renamed. Any other address under `/app/chat/` (capital letters, extra parts, anything that is not
+one of these two shapes) names no chat: it says so, and nothing is read.
 In the Chrome extension's side panel there is one page and no such addresses; Back and Forward
 still go from chat to chat there.
 

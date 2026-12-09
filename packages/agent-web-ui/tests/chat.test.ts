@@ -10,6 +10,7 @@ import {
   attachmentTransformOf,
   ChatHistoryStore,
   attachmentsText,
+  byRecency,
   chatTitle,
   commandExampleTitle,
   commandNeedsText,
@@ -736,6 +737,99 @@ test('chatTitle uses the first user message; newChatId is unique', () => {
   assert.equal(attachmentsText(files.attachments), 'a.png, b.pdf')
   assert.equal(attachmentsText(voice.attachments, { voiceMessage: 'Voice' }), 'Voice')
   assert.notEqual(newChatId(), newChatId())
+})
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+test('newChatId is a lower-case UUID - from randomUUID, or getRandomValues where there is none', () => {
+  const ids = new Set<string>()
+  for (let i = 0; i < 500; i++) {
+    const id = newChatId()
+    assert.match(id, UUID)
+    ids.add(id)
+  }
+  assert.equal(ids.size, 500)
+  // A page that is not a secure context has getRandomValues but no randomUUID: the same shape,
+  // still from the platform's random source (never Math.random).
+  const real = globalThis.crypto
+  const getRandomValues = real.getRandomValues.bind(real)
+  let drawn = 0
+  const insecure = {
+    getRandomValues: <T extends ArrayBufferView | null>(a: T): T => {
+      drawn += 1
+      return getRandomValues(a as never) as T
+    },
+  }
+  const random = Math.random
+  Object.defineProperty(globalThis, 'crypto', { value: insecure, configurable: true })
+  Math.random = () => {
+    throw new Error('Math.random used')
+  }
+  try {
+    const seen = new Set<string>()
+    for (let i = 0; i < 500; i++) {
+      const id = newChatId()
+      assert.match(id, UUID)
+      seen.add(id)
+    }
+    assert.equal(seen.size, 500)
+    assert.equal(drawn, 500)
+    // Every bit but the version and the variant comes from the source: all zeros and all ones.
+    for (const fill of [0x00, 0xff]) {
+      insecure.getRandomValues = <T extends ArrayBufferView | null>(a: T): T => {
+        ;(a as unknown as Uint8Array).fill(fill)
+        return a
+      }
+      assert.equal(
+        newChatId(),
+        fill ? 'ffffffff-ffff-4fff-bfff-ffffffffffff' : '00000000-0000-4000-8000-000000000000',
+      )
+    }
+  } finally {
+    Object.defineProperty(globalThis, 'crypto', { value: real, configurable: true })
+    Math.random = random
+  }
+  // A platform whose randomUUID answered in capitals still gives a lower-case id.
+  const upper = { randomUUID: () => '3F2C1B0A-9E8D-4C7B-A6F5-E4D3C2B1A098', getRandomValues }
+  Object.defineProperty(globalThis, 'crypto', { value: upper, configurable: true })
+  try {
+    assert.equal(newChatId(), '3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a098')
+  } finally {
+    Object.defineProperty(globalThis, 'crypto', { value: real, configurable: true })
+  }
+})
+
+test("the chats list is ordered by the records' own times, never by their ids", async () => {
+  // Ids of both shapes, in an order where id order and time order disagree.
+  const store = new ChatHistoryStore({ memory: true })
+  const rec = (id: string, createdAt: number, updatedAt: number) => ({
+    id,
+    title: id,
+    createdAt,
+    updatedAt,
+    messages: [msg('m1', 'user', id)],
+  })
+  await store.put(rec('chat-mgx3k2a1-0a1b2c3d4e5f', 1, 50)) // old shape, updated last
+  await store.put(rec('00000000-0000-4000-8000-000000000000', 10, 30)) // same update, older
+  await store.put(rec('ffffffff-ffff-4fff-bfff-ffffffffffff', 30, 30)) // same update, newer
+  await store.put(rec('chat-lz9q0b2-k3f9x', 5, 40))
+  await store.put(rec('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', 20, 20))
+  assert.deepEqual(
+    (await store.list()).map((c) => c.id),
+    [
+      'chat-mgx3k2a1-0a1b2c3d4e5f',
+      'chat-lz9q0b2-k3f9x',
+      'ffffffff-ffff-4fff-bfff-ffffffffffff',
+      '00000000-0000-4000-8000-000000000000',
+      'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+    ],
+  )
+  // Every time equal: the id, only so that every tab shows the same order.
+  const x = { id: 'b', createdAt: 1, updatedAt: 1 }
+  const y = { id: 'a', createdAt: 1, updatedAt: 1 }
+  assert.equal([x, y].sort(byRecency)[0].id, 'a')
+  assert.equal([y, x].sort(byRecency)[0].id, 'a')
+  assert.equal(byRecency(x, x), 0)
 })
 
 // ── reducer: per-message activity, timing, totals, load ─────────────────────

@@ -185,7 +185,7 @@ export class ChatHistoryStore {
       : await req((await this.tx('readonly')).getAll() as IDBRequest<ChatRecord[]>)
     return all
       .map(({ messages, ...rest }) => ({ ...rest, messageCount: messages.length }))
-      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .sort(byRecency)
   }
 
   async get(id: string): Promise<ChatRecord | undefined> {
@@ -257,13 +257,32 @@ export const chatTitle = (messages: ChatMessage[], texts: AttachmentTexts = {}):
   return first.length > 60 ? `${first.slice(0, 59)}…` : first
 }
 
-/** A fresh, sortable conversation id (also a valid memory session id). */
+/**
+ * A fresh conversation id (also a valid memory session id): a UUID in lower case, from the
+ * platform's random source - `crypto.randomUUID()`, or the same version-4 layout from
+ * `crypto.getRandomValues` where the page is not a secure context (no `randomUUID` there). Never
+ * `Math.random`. Ids made by earlier versions (`chat-<time, base 36>-<random, base 36>`) stay
+ * valid as they are: an id is only a key - nothing reads a time out of it or orders by it
+ * (`list` orders by the record's own times).
+ */
+/**
+ * The chats' order: the most recently updated first, then the most recently created, then the id
+ * (only to be the same in every tab). By the record's own times, never by its id: ids are random.
+ */
+export const byRecency = (
+  a: Pick<ChatRecord, 'id' | 'updatedAt' | 'createdAt'>,
+  b: Pick<ChatRecord, 'id' | 'updatedAt' | 'createdAt'>,
+): number =>
+  b.updatedAt - a.updatedAt || b.createdAt - a.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+
 export const newChatId = (): string => {
-  // Unguessable as well as unique: from the platform's random source, never Math.random.
-  const bytes = new Uint8Array(6)
-  globalThis.crypto.getRandomValues(bytes)
-  const tail = [...bytes].map((b) => b.toString(36).padStart(2, '0')).join('')
-  return `chat-${Date.now().toString(36)}-${tail}`
+  const c = globalThis.crypto
+  if (typeof c.randomUUID === 'function') return c.randomUUID().toLowerCase()
+  const b = c.getRandomValues(new Uint8Array(16))
+  b[6] = (b[6] & 0x0f) | 0x40
+  b[8] = (b[8] & 0x3f) | 0x80
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('')
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`
 }
 
 // ── Two tabs, one chat: the merge of a save ─────────────────────────────────

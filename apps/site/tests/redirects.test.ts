@@ -50,6 +50,8 @@ test("deep links answer their page (a rewrite, 200): a chat, a pipeline, its ver
     return r && { to: r.to, status: r.status }
   }
   assert.deepEqual(page(`/app/chat/${CHAT}`), { to: '/app/', status: 200 })
+  // A new chat's id is a UUID; one saved before keeps `chat-<time>-<random>` (above).
+  assert.deepEqual(page(`/app/chat/${UUID}`), { to: '/app/', status: 200 })
   assert.deepEqual(page(`/studio/pipeline/${UUID}`), { to: '/studio/', status: 200 })
   assert.deepEqual(page(`/studio/pipeline/${UUID}/v/3`), { to: '/studio/', status: 200 })
   assert.deepEqual(page(`/studio/import/${UUID}`), { to: '/studio/', status: 200 })

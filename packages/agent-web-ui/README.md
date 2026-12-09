@@ -26,7 +26,9 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
 - **Voice** - recording over `getUserMedia` + `MediaRecorder` (every track stopped when it ends),
   a recording as a speech recognizer, reading aloud with the device's voices or a provider's.
 - **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback) and the merge of two tabs'
-  saves of one chat.
+  saves of one chat. A new chat's id (`newChatId()`) is a UUID in lower case; ids of earlier
+  versions (`chat-<time>-<random>`) stay valid. The list is ordered by each record's own times
+  (`byRecency`: updated, then created), never by its id.
 - **The security cores**, as strings and plain objects: the sandboxed frame for untrusted HTML,
   the MCP Apps frame (its policy, its shell, the extension's JSON-RPC bridge) and the MCP Apps
   sandbox page a server serves on an origin of its own.

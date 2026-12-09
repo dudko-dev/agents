@@ -190,7 +190,7 @@ const close = async (page: Page, name: string) => {
 /** The app is still itself: not navigated, no popup, its secret where it was, nothing ran in it. */
 const hostUntouched = async (page: Page, url: string): Promise<void> => {
   // The same page: its address moves only to the chat's own (`/app/chat/<id>`, once it is saved).
-  const page_ = (u: string) => u.replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, '')
+  const page_ = (u: string) => u.replace(/chat\/(?:[0-9a-f-]{36}|chat-[0-9a-z]+-[0-9a-z]+)$/, '')
   expect(page_(page.url())).toBe(page_(url))
   expect(page.context().pages()).toHaveLength(1)
   await expect(page.getByRole('textbox', { name: 'Message' })).toBeVisible()
@@ -525,9 +525,10 @@ test('guard navigation: a previewed page cannot navigate its own frame, the app 
       await page.waitForTimeout(d.click ? 400 : 1200)
     }
     await expect(doc.locator('#sink')).toHaveCount(0)
-    expect(page.url().replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, ''), d.name).toBe(
-      url.replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, ''),
-    )
+    expect(
+      page.url().replace(/chat\/(?:[0-9a-f-]{36}|chat-[0-9a-z]+-[0-9a-z]+)$/, ''),
+      d.name,
+    ).toBe(url.replace(/chat\/(?:[0-9a-f-]{36}|chat-[0-9a-z]+-[0-9a-z]+)$/, ''))
     await close(page, d.name)
   }
   expect(await settled(page, tried)).toEqual([])

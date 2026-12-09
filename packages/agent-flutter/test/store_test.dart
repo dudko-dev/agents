@@ -34,6 +34,42 @@ void main() {
     expect((await store.list()).map((c) => c.id), ['b']);
   });
 
+  test("newChatId is a lower-case UUID (agent-web-ui's), unique", () {
+    final uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+    final ids = <String>{};
+    for (var i = 0; i < 2000; i++) {
+      final id = newChatId();
+      expect(uuid.hasMatch(id), isTrue, reason: id);
+      ids.add(id);
+    }
+    expect(ids.length, 2000);
+    // Every hex digit but the version's takes more than one value: the bits come from the source.
+    for (var at = 0; at < 36; at++) {
+      if ([8, 13, 14, 18, 23].contains(at)) continue;
+      expect(ids.map((id) => id[at]).toSet().length, greaterThan(1), reason: 'position $at');
+    }
+  });
+
+  test(
+    "the list is ordered by the records' own times, never by their ids (both id shapes)",
+    () async {
+      final store = ChatStore(db);
+      // A chat saved by an earlier version keeps its `chat-<time>-<random>` id beside the UUIDs.
+      const legacy = 'chat-mgx3k2a1-0a1b2c3d4e5f';
+      const older = '00000000-0000-4000-8000-000000000000';
+      const newer = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+      const first = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+      await store.save(legacy, [user('legacy')], now: () => 50);
+      await store.save(older, [user('older')], now: () => 10);
+      await store.save(older, [user('older'), answer('x')], now: () => 30);
+      await store.save(newer, [user('newer')], now: () => 30);
+      await store.save(first, [user('first')], now: () => 20);
+      expect((await store.list()).map((c) => c.id), [legacy, newer, older, first]);
+      expect((await store.watch().first).map((c) => c.id), [legacy, newer, older, first]);
+      expect((await store.get(legacy))!.title, 'legacy');
+    },
+  );
+
   test('a save keeps the creation time, takes the new title and usage', () async {
     final store = ChatStore(db);
     await store.save('a', [user('Old')], now: () => 1);
