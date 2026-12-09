@@ -174,6 +174,25 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   https only (a loopback host aside), for the server and every OAuth endpoint. Nothing navigates:
   `needsAuthorization` and `authorizationUrl` tell the host to open the page, and
   `finishMcpOAuth` takes what came back.
+- **MCP enterprise-managed authorization** (`McpEnterpriseOAuthProvider`, `EnterpriseIdpOptions`,
+  `EnterpriseOAuthError`, `createClientAssertion`, `requestIdJag`, `enterpriseGrantTarget`; the
+  browser core's `mcp/enterprise-oauth.ts`): an MCP server behind the organization's identity
+  provider, with no human step - the host's ID token exchanged at the IdP (RFC 8693) for an ID-JAG
+  addressed to exactly the authorization server and resource discovery found for that server, the
+  ID-JAG traded for an access token (the RFC 7523 `jwt-bearer` grant); the extension declared;
+  the token got before the connect and again on a 401 (no refresh token: the ID-JAG replaces it).
+  The client authenticates on each hop with a secret (Basic or in the body) or a signed assertion
+  (`private_key_jwt`: ES256/384/512, RS256/384/512, PS256/384/512 - `pointycastle`, MIT -; the
+  audience the issuer by default, the token endpoint on request, `typ` `client-authentication+jwt`
+  or `JWT`). Every guard of the browser core: the grant target only from checked discovery (the
+  issuer is the URL the metadata was fetched for, `expectedIssuer`, https or loopback, the
+  published resource covers the server), nothing sent to the authorization server when the IdP's
+  answer is not an ID-JAG, a redirect never followed, the ID token / ID-JAG / assertions / secrets
+  / keys never stored, logged or put in an error (redacted as written, URL- and form-encoded), a
+  refusal a short typed error naming the hop and the detail to `onLog` redacted, the options'
+  rules when the provider is built (a secret or `private_key_jwt` need `expectedIssuer`, a CIMD
+  client id is https with a path and takes no secret, ...). Only the access token is kept, in the
+  host's `McpOAuthStorage` under `mcp-enterprise-oauth:<origin><path><query>`.
 - **MCP elicitation** (`onElicitation`, `elicitation` of `ConnectMcpOptions`): a server's question
   in the middle of a tool call - a form, or with `elicitation.url` a link - answered by the HOST,
   never the model, as the browser core does (`mcp/elicitation.ts` ported): the form reduced to the
@@ -206,7 +225,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 ## Not yet (later stages)
 
-MCP skills, MCP Apps (sandboxed frames) and enterprise-managed authorization (ID-JAG); a graph's `mcpServers`; skills
+MCP skills and MCP Apps (sandboxed frames); a graph's `mcpServers`; skills
 a graph's `skills` and a node of kind `human` (the Orchestrator mode names
 none of them yet); `chooseMode` (the triage
 alone, for a host that runs the stages itself); media tools (images, speech, transcription) and attachments
@@ -256,6 +275,11 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   and gets a new session the old one's calls never hear from): `refreshServer` or a new connect
   brings the server back. The 2025 GET stream is opened
   only when `onToolsChanged` is given (it carries nothing else this client reads).
+- **Enterprise-managed authorization's key** is a private JWK the host hands over: the browser core
+  can also take a non-extractable WebCrypto `CryptoKey` (page script uses it, never reads it); Dart
+  has no such key store, so the key is in the app's memory (keep it in the platform's secure
+  storage). The flow is written out (the browser core leans on the MCP SDK's `auth()` for
+  discovery and the grant): the same requests, the same checks.
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
 
 ## Develop

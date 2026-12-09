@@ -48,7 +48,8 @@ Dart port differs").
   `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
   (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),
   `oauth` (discovery, CIMD / DCR, PKCE, state, iss, refresh, `McpOAuthStorage` keyed by the
-  server), `elicitation` (a port of `mcp/elicitation.ts`: the form, the answer, the caps, the two
+  server; `McpAuthProvider`, what a server's `authProvider` takes), `enterprise_oauth` (a part of
+  `oauth`: a port of `mcp/enterprise-oauth.ts`, ID-JAG) and `jws` (its assertion's signatures), `elicitation` (a port of `mcp/elicitation.ts`: the form, the answer, the caps, the two
   drivers), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
   cores' own test servers (`test/mcp_test.dart`, `test/helpers/mcp_servers.ts` - Node starts
   `packages/test-servers`).
@@ -93,7 +94,10 @@ failed visit - `test/orchestrator_shared_test.dart`, `test/orchestrator_agent_te
 bound, HTTP+SSE's endpoint on the stream's own origin and its 2025-only rule, the request
 deadline, `readOnlyHint` to the gate, the instructions' quoting, caps and
 stages; OAuth's state, PKCE, the token bound to its server, `iss`, https only, `cimd` / `dcr`, the
-refresh before the connect and on a 401 - `test/mcp_test.dart`; elicitation's form, answer, caps,
+refresh before the connect and on a 401 - `test/mcp_test.dart`; enterprise authorization's grant
+target from checked discovery only, nothing to the authorization server after a bad IdP answer, no
+redirect followed, the redaction in errors and logs, nothing but the access token stored, the
+options' rules, the assertion's claims and signatures - `test/mcp_enterprise_test.dart`; elicitation's form, answer, caps,
 time limit, helper refusal, link check, names-only events, no capability without a handler -
 `test/mcp_elicitation_test.dart`) and learning's (the secret scan in the text and in a source's
 query, the name / description / size / count caps, a host's skill never overwritten, forgotten or

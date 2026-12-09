@@ -892,10 +892,12 @@ class _McpServerFormState extends State<McpServerForm> {
             decoration: deco(l.t('mcpAuth')),
             items: [
               for (final k in McpAuthKind.values)
-                DropdownMenuItem(
-                  value: k,
-                  child: Text(l.t('mcpAuth.${k.name}'), style: t.text()),
-                ),
+                // Enterprise sign-in is the app's configuration: offered only when it has one.
+                if (k != McpAuthKind.enterprise || widget.servers.enterpriseProvider != null)
+                  DropdownMenuItem(
+                    value: k,
+                    child: Text(l.t('mcpAuth.${k.name}'), style: t.text()),
+                  ),
             ],
             onChanged: (v) => setState(() => _auth = v ?? McpAuthKind.none),
           ),

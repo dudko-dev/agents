@@ -1,0 +1,40 @@
+{
+  "protocolVersion": "1",
+  "name": "mcp-enterprise",
+  "description": "Planning off, one MCP server behind enterprise-managed authorization (ID-JAG) the runner starts with the test enterprise IdP and an authorization server that takes only the jwt-bearer grant: the core gets a token with no human step (the ID token exchanged at the IdP, the ID-JAG traded for an access token), its tool mounted as <server>__<tool>, the model calls it, the server answers.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 4,
+    "maxStepsPerTask": 4
+  },
+  "mcp": {
+    "servers": {
+      "corp": { "auth": "enterprise", "protocol": "modern" }
+    }
+  },
+  "goal": "Echo d.",
+  "model": {
+    "rules": [
+      {
+        "when": { "stage": "replanner" },
+        "reply": { "json": { "mode": "finish", "decision": "finish", "reason": "done" } }
+      },
+      {
+        "when": { "stage": "executor", "toolResults": 0 },
+        "reply": { "toolCalls": [{ "name": "corp__echo", "args": { "text": "d" } }] }
+      }
+    ],
+    "fallback": { "text": "The server said echo:d." }
+  },
+  "expect": {
+    "events": [
+      { "type": "step.tool-call", "name": "corp__echo", "input": { "text": "d" } },
+      { "type": "step.tool-result", "name": "corp__echo", "ok": true, "output": "echo:d" },
+      { "type": "final", "text": "The server said echo:d." }
+    ],
+    "absent": [{ "type": "tool.approval-requested" }],
+    "result": { "text": "The server said echo:d.", "steps": 1 },
+    "stages": ["executor", "executor"]
+  }
+}

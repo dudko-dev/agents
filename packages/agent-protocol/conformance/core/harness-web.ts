@@ -14,10 +14,14 @@ import {
   type AgentToolSet,
   type BrowserAgentConfig,
 } from '@dudko.dev/agent-web'
-import { connectMcpHttp } from '@dudko.dev/agent-web/mcp'
+import {
+  connectMcpHttp,
+  createEnterpriseOAuthProvider,
+  MemoryOAuthStorage,
+} from '@dudko.dev/agent-web/mcp'
 import { jsonSchema } from 'ai'
 import type { ICoreResult } from '../../src/core-scenario.ts'
-import { harness, mcpServersEnv, modelEnv } from './harness-io.ts'
+import { fetchIdToken, harness, mcpServersEnv, modelEnv } from './harness-io.ts'
 
 const SESSION = 'core-conformance'
 
@@ -55,6 +59,19 @@ await harness({ core: 'web', version: version() }, async (scenario, emit) => {
               url: s.url,
               ...(s.protocol === 'modern' ? { protocol: 'modern' as const } : {}),
               ...(s.transport === 'sse' ? { transport: 'sse' as const } : {}),
+              ...(s.enterprise
+                ? {
+                    authProvider: createEnterpriseOAuthProvider({
+                      serverUrl: s.url,
+                      clientId: s.enterprise.as.clientId,
+                      clientSecret: s.enterprise.as.clientSecret,
+                      expectedIssuer: s.enterprise.as.issuer,
+                      idp: s.enterprise.idp,
+                      getIdToken: () => fetchIdToken(s.enterprise!.idTokenEndpoint),
+                      storage: new MemoryOAuthStorage(),
+                    }),
+                  }
+                : {}),
             },
           ]),
         ),

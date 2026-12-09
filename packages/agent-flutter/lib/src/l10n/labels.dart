@@ -73,6 +73,7 @@ const Map<String, Object> flutterOnlyLabels = {
   'mcpAuth.none': 'None',
   'mcpAuth.headers': 'A header (kept in the vault)',
   'mcpAuth.oauth': 'Sign in (OAuth)',
+  'mcpAuth.enterprise': 'Your organization (enterprise sign-in)',
   'mcpHeaderName': 'Header name',
   'mcpHeaderValue': 'Header value',
   'mcpSave': 'Save',

@@ -20,7 +20,23 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:http/http.dart' as http;
 
 import '../abort.dart';
+import 'jws.dart';
 import 'transport.dart';
+
+part 'enterprise_oauth.dart';
+
+/// What `McpHttpServerConfig.authProvider` takes: the interactive [McpOAuthProvider] (a person
+/// signs in) or the enterprise-managed [McpEnterpriseOAuthProvider] (no human step).
+abstract interface class McpAuthProvider {
+  /// The MCP endpoint this provider authorizes against.
+  String get serverUrl;
+
+  /// The stored tokens (`access_token`, ...), or null.
+  Future<Map<String, Object?>?> tokens();
+
+  /// True when there is no access token, or it expires within the skew window.
+  Future<bool> isAccessTokenExpired();
+}
 
 /// Where an OAuth provider keeps its tokens, registration, PKCE verifier, state and discovery.
 abstract class McpOAuthStorage {
@@ -145,7 +161,7 @@ void checkAuthorizationResponseIssuer(
 }
 
 /// The OAuth client of one MCP server: what it keeps and how the person is sent to sign in.
-class McpOAuthProvider {
+class McpOAuthProvider implements McpAuthProvider {
   McpOAuthProvider({
     required this.serverUrl,
     required String redirectUrl,
@@ -181,6 +197,7 @@ class McpOAuthProvider {
   }
 
   /// The MCP endpoint this provider authorizes against.
+  @override
   final String serverUrl;
   final McpOAuthStorage storage;
   final String _redirectUrl;
@@ -310,6 +327,7 @@ class McpOAuthProvider {
     return client != null && _fits(client) ? client.kind : null;
   }
 
+  @override
   Future<Map<String, Object?>?> tokens() async {
     await _settle();
     final t = (await _readJson('tokens'))?['tokens'];
@@ -365,6 +383,7 @@ class McpOAuthProvider {
   }
 
   /// True when there is no access token, or it expires within the skew window.
+  @override
   Future<bool> isAccessTokenExpired() async {
     await _settle();
     final stored = await _readJson('tokens');

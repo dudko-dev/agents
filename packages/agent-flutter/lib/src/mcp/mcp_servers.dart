@@ -23,8 +23,17 @@ import 'package:http/http.dart' as http;
 import '../vault/vault.dart';
 import 'elicitation_form.dart';
 
-/// How a server is reached: no authorization, headers from the vault, or OAuth.
-enum McpAuthKind { none, headers, oauth }
+/// How a server is reached: no authorization, headers from the vault, OAuth (a person signs in),
+/// or enterprise-managed authorization (ID-JAG through the organization's identity provider: no
+/// human step; offered only when the host gives `McpServers.enterpriseProvider`).
+enum McpAuthKind { none, headers, oauth, enterprise }
+
+/// The enterprise-managed provider of a server (`McpAuthKind.enterprise`): the host's identity
+/// provider settings and its single sign-on (`getIdToken`) - configuration of the app, never typed
+/// by the person. [storage] is the vault, filed under the server's address: only the access
+/// token is kept there.
+typedef McpEnterpriseProviderFactory =
+    McpEnterpriseOAuthProvider Function(McpServerSpec spec, McpOAuthStorage storage);
 
 /// One server as the person set it up. Nothing secret: headers and tokens live in the vault.
 @immutable
@@ -206,6 +215,7 @@ class McpServers extends ChangeNotifier {
     this.elicitation = const McpElicitationOptions(),
     this.connectTimeoutMs,
     this.onLog,
+    this.enterpriseProvider,
   }) : browser = browser ?? flutterWebAuthBrowser,
        callbackUrlScheme = callbackUrlScheme ?? Uri.parse(redirectUrl).scheme {
     _questions = ElicitationQueue(
@@ -233,6 +243,11 @@ class McpServers extends ChangeNotifier {
   final McpElicitationOptions? elicitation;
   final int? connectTimeoutMs;
   final void Function(String level, String message)? onLog;
+
+  /// Enterprise-managed authorization (ID-JAG): builds a server's provider. Without it a server
+  /// set to [McpAuthKind.enterprise] does not connect, and the form does not offer the kind.
+  final McpEnterpriseProviderFactory? enterpriseProvider;
+  final _enterprise = <String, McpEnterpriseOAuthProvider>{};
 
   final _specs = <String, McpServerSpec>{};
   final _views = <String, McpServerView>{};
@@ -366,6 +381,24 @@ class McpServers extends ChangeNotifier {
     final provider = _providers.remove(spec.name) ?? _providerOf(spec);
     _providers.remove(spec.name);
     await provider.reset();
+    // The enterprise token and discovery, filed under the address too.
+    _enterprise.remove(spec.name);
+    await McpEnterpriseOAuthProvider.forget(spec.url, VaultOAuthStorage(vault));
+  }
+
+  McpEnterpriseOAuthProvider? _enterpriseOf(McpServerSpec spec) {
+    final make = enterpriseProvider;
+    if (make == null) return null;
+    final held = _enterprise[spec.name];
+    if (held != null && held.serverUrl == spec.url) return held;
+    final made = make(spec, VaultOAuthStorage(vault));
+    // A provider for another address would be handed this server's grant: refused.
+    if (made.serverUrl != spec.url) {
+      throw ArgumentError(
+        'MCP server "${spec.name}": the enterprise provider was made for ${made.serverUrl}, not ${spec.url}',
+      );
+    }
+    return _enterprise[spec.name] = made;
   }
 
   Future<void> _close(String name) async {
@@ -459,12 +492,20 @@ class McpServers extends ChangeNotifier {
     }
     ConnectedMcp c;
     try {
+      McpAuthProvider? authProvider;
+      if (spec.auth == McpAuthKind.oauth) authProvider = _providerOf(spec);
+      if (spec.auth == McpAuthKind.enterprise) {
+        authProvider = _enterpriseOf(spec);
+        if (authProvider == null) {
+          throw StateError('this app has no enterprise sign-in (an identity provider) set up');
+        }
+      }
       c = await connectMcpHttp(
         {
           spec.name: McpHttpServerConfig(
             url: spec.url,
             headers: headers,
-            authProvider: spec.auth == McpAuthKind.oauth ? _providerOf(spec) : null,
+            authProvider: authProvider,
             protocol: spec.protocol,
             transport: spec.transport,
             connectTimeoutMs: connectTimeoutMs,

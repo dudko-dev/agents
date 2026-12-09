@@ -10,6 +10,7 @@ import {
   MODEL_ID_ENV,
   MODEL_URL_ENV,
   type ICoreExpect,
+  type ICoreMcpServerEnv,
   type ICoreScenario,
 } from './core-scenario.ts'
 import { mismatch } from './matchers.ts'
@@ -56,10 +57,33 @@ const startMcpServer = async (opts: {
   return mod.startLocalMcpServer(opts)
 }
 
+// The IdP, the enterprise authorization server and the MCP server behind it (the test servers'
+// CLI setup: client secrets on both hops).
+interface IEnterpriseInfoLike {
+  idp: { tokenEndpoint: string; issuer: string; clientId: string; clientSecret: string }
+  as: { issuer: string; clientId: string; clientSecret: string }
+  mcp: { url: string }
+}
+const startEnterprise = async (
+  protocol: 'legacy' | 'modern',
+): Promise<{
+  info: IEnterpriseInfoLike & { idp: { idTokenEndpoint: string } }
+  close: () => Promise<void>
+}> => {
+  const mod = (await import(`${TEST_SERVERS}/cli`)) as {
+    parseCliArgs: (argv: string[]) => unknown
+    startFromCli: (args: unknown) => Promise<{
+      info: IEnterpriseInfoLike & { idp: { idTokenEndpoint: string } }
+      close: () => Promise<void>
+    }>
+  }
+  return mod.startFromCli(mod.parseCliArgs(['--idp', '--as', '--mcp', '--protocol', protocol]))
+}
+
 const runHarness = (
   o: ICoreRunOptions,
   scenario: ICoreScenario,
-  mcpServers: Record<string, { url: string; protocol: string; transport?: string }>,
+  mcpServers: Record<string, ICoreMcpServerEnv>,
 ): Promise<{ stdout: string; stderr: string; code: number | null; timedOut: boolean }> =>
   new Promise((resolve, reject) => {
     const child = spawn(o.harness, {
@@ -164,11 +188,31 @@ export const runCoreScenario = async (
   }
   o.model.use(scenario.model)
   // The scenario's MCP servers: started for this run only, closed after it.
-  const started: ILocalMcpServerLike[] = []
-  const mcpServers: Record<string, { url: string; protocol: string; transport?: string }> = {}
+  const started: { close: () => Promise<void> }[] = []
+  const mcpServers: Record<string, ICoreMcpServerEnv> = {}
   let run: Awaited<ReturnType<typeof runHarness>>
   try {
     for (const [name, server] of Object.entries(scenario.mcp?.servers ?? {})) {
+      if (server.auth === 'enterprise') {
+        const ent = await startEnterprise(server.protocol ?? 'legacy')
+        started.push(ent)
+        const { idp, as, mcp } = ent.info
+        mcpServers[name] = {
+          url: mcp.url,
+          protocol: server.protocol ?? 'legacy',
+          enterprise: {
+            idTokenEndpoint: idp.idTokenEndpoint,
+            idp: {
+              tokenEndpoint: idp.tokenEndpoint,
+              issuer: idp.issuer,
+              clientId: idp.clientId,
+              clientSecret: idp.clientSecret,
+            },
+            as: { issuer: as.issuer, clientId: as.clientId, clientSecret: as.clientSecret },
+          },
+        }
+        continue
+      }
       const mcp = await startMcpServer({
         protocol: server.protocol ?? 'legacy',
         ...(server.instructions ? { instructions: server.instructions } : {}),
