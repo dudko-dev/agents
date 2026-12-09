@@ -155,6 +155,8 @@ const Map<String, Object> catalogNl = {
   'cmd.askAll': 'Vóór elke toolaanroep vragen',
   'cmd.readOnly': 'Alleen lezen; wijzigingen weigeren',
   'historyEmpty': 'Nog geen bewaarde chats.',
+  'chatNotHere':
+      'Dit gesprek staat niet op dit apparaat. Gesprekken blijven in de browser waarin ze zijn gemaakt: een link naar een gesprek opent het alleen daar.',
   'deleteChat': 'Chat verwijderen',
   'messagesCount': {'one': '{count} bericht', 'other': '{count} berichten'},
   'approvalLead': 'De assistent wil uitvoeren:',

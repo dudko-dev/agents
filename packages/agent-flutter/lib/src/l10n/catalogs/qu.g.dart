@@ -158,6 +158,8 @@ const Map<String, Object> catalogQu = {
   'cmd.askAll': 'Sapa herramienta waqyaymanta ñawpaqta tapuy',
   'cmd.readOnly': 'Ñawinchayllapaq; tikraykunata mana niy',
   'historyEmpty': 'Manaraq waqaychasqa chatkuna kanchu.',
+  'chatNotHere':
+      'Kay rimanakuyqa manam kay antachapichu kachkan. Rimanakuykunaqa paqarisqan maskanapim waqaychasqa kachkan: huk tinkiqa chaypi chullallam kicharin.',
   'deleteChat': 'Chatta pichay',
   'messagesCount': {'one': '{count} willakuy', 'other': '{count} willakuykuna'},
   'approvalLead': 'Yanapaqqa purichiyta munan',

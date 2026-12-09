@@ -155,6 +155,8 @@ const Map<String, Object> catalogHu = {
   'cmd.askAll': 'Minden eszközhívás előtt rákérdez',
   'cmd.readOnly': 'Csak olvasás; a módosításokat elutasítja',
   'historyEmpty': 'Még nincs mentett csevegés.',
+  'chatNotHere':
+      'Ez a beszélgetés nincs ezen az eszközön. A beszélgetések abban a böngészőben maradnak, ahol létrejöttek: egy beszélgetésre mutató hivatkozás csak ott nyitja meg.',
   'deleteChat': 'Csevegés törlése',
   'messagesCount': {'one': '{count} üzenet', 'other': '{count} üzenet'},
   'approvalLead': 'Az asszisztens futtatni szeretné:',

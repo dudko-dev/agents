@@ -27,6 +27,13 @@ export const AGENT_EVENTS = {
    */
   session: 'dd-agent-session',
   /**
+   * Saved chats (in this browser): the saved chat shown changed - a chat picked, a new chat
+   * (`chatId` undefined: not saved yet), the open chat deleted, a new chat's first save, the latest
+   * opened at the start, the chat shown instead of one `chat` named that is not here. `cause` says
+   * which. Not told for what `chat` itself asked.
+   */
+  chatChange: 'dd-agent-chat-change',
+  /**
    * A tool call of the agent ended: its name, output and whether it is LIVE - a call of a run this
    * element started, as it happens (not one replayed from a gateway's session after a reload, nor
    * one another tab started on it). For a host that acts on what a tool returned.
@@ -39,6 +46,16 @@ export type AgentEventName = (typeof AGENT_EVENTS)[keyof typeof AGENT_EVENTS]
 export interface ReadyDetail {
   /** The core's `Agent` that was built (`detail.agent.run(...)`, `agent.usage`, …). */
   agent: unknown
+}
+
+export interface ChatChangeDetail {
+  /** The saved chat shown, or `undefined` for a new chat not saved yet. */
+  chatId: string | undefined
+  /**
+   * Why: `pick`, `new`, `delete` (the person's own moves - push a history entry for the first two),
+   * `saved`, `latest`, `not-here`, `other` (replace the current entry).
+   */
+  cause: 'pick' | 'new' | 'delete' | 'saved' | 'latest' | 'not-here' | 'other'
 }
 
 export interface SessionDetail {
@@ -130,6 +147,8 @@ export interface AgentElementEventMap {
   'dd-agent-approval-requested': CustomEvent<ApprovalRequestedDetail>
   'dd-agent-event': CustomEvent<EventDetail>
   'dd-agent-tool-result': CustomEvent<ToolResultDetail>
+  'dd-agent-session': CustomEvent<SessionDetail>
+  'dd-agent-chat-change': CustomEvent<ChatChangeDetail>
 }
 
 /** Options every event is made with: it bubbles, crosses shadow roots, and cannot be cancelled. */

@@ -157,6 +157,8 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Vor jedem Werkzeugaufruf fragen',
   'cmd.readOnly': 'Nur lesen; Änderungen ablehnen',
   historyEmpty: 'Noch keine gespeicherten Chats.',
+  chatNotHere:
+    'Dieser Chat ist nicht auf diesem Gerät. Chats bleiben in dem Browser, in dem sie entstanden sind: Ein Link zu einem Chat öffnet ihn nur dort.',
   deleteChat: 'Chat löschen',
   messagesCount: { one: '{count} Nachricht', other: '{count} Nachrichten' },
   approvalLead: 'Der Assistent möchte ausführen:',

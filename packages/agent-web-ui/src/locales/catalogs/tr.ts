@@ -153,6 +153,8 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Her araç çağrısından önce sor',
   'cmd.readOnly': 'Yalnızca oku; değişiklikleri reddet',
   historyEmpty: 'Henüz kayıtlı sohbet yok.',
+  chatNotHere:
+    'Bu sohbet bu cihazda yok. Sohbetler oluşturuldukları tarayıcıda saklanır: bir sohbetin bağlantısı onu yalnızca orada açar.',
   deleteChat: 'Sohbeti sil',
   messagesCount: { one: '{count} mesaj', other: '{count} mesaj' },
   approvalLead: 'Asistan şunu çalıştırmak istiyor:',

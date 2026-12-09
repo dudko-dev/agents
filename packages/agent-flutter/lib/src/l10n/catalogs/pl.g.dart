@@ -165,6 +165,8 @@ const Map<String, Object> catalogPl = {
   'cmd.askAll': 'Pytaj przed każdym wywołaniem narzędzia',
   'cmd.readOnly': 'Tylko odczyt; odrzucaj zmiany',
   'historyEmpty': 'Nie ma jeszcze zapisanych czatów.',
+  'chatNotHere':
+      'Tej rozmowy nie ma na tym urządzeniu. Rozmowy są przechowywane w przeglądarce, w której powstały: link do rozmowy otwiera ją tylko tam.',
   'deleteChat': 'Usuń czat',
   'messagesCount': {
     'one': '{count} wiadomość',

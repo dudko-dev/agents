@@ -72,6 +72,17 @@ export interface ElementChatProps {
   renderToolCard?: (call: ToolCallView, message: ChatMessage) => HostContent
   emit: (name: AgentEventName, detail: unknown) => void
   onController: (controller: UseAgentReturn | undefined) => void
+  /**
+   * Saved chats bound to the page (local mode): the chat it names (`chat`), and where a change of
+   * the chat shown is told (`dd-agent-chat-change`).
+   */
+  chat?: ElementChatBinding
+}
+
+/** The saved chat the page names, and where a change is told. */
+export interface ElementChatBinding {
+  id: string | undefined
+  onChange: NonNullable<AgentChatProps['onChatChange']>
 }
 
 /** What the element gives the chat for an agent on a server. */
@@ -146,6 +157,7 @@ const ElementChatInner = ({
   renderToolCard,
   emit,
   onController,
+  chat,
 }: ElementChatProps) => {
   const agent = useAgentContext()
   const emitRef = useRef(emit)
@@ -278,6 +290,7 @@ const ElementChatInner = ({
       {...(empty !== undefined ? { emptyState: empty } : {})}
       {...(Object.keys(chatSlots).length ? { slots: chatSlots } : {})}
       {...(toolCard ? { renderToolCard: toolCard } : {})}
+      {...(chat ? { chatId: chat.id, onChatChange: chat.onChange } : {})}
     />
   )
 }

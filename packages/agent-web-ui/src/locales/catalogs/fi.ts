@@ -154,6 +154,8 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Kysy ennen jokaista työkalukutsua',
   'cmd.readOnly': 'Vain luku; muutokset hylätään',
   historyEmpty: 'Ei vielä tallennettuja keskusteluja.',
+  chatNotHere:
+    'Tätä keskustelua ei ole tällä laitteella. Keskustelut säilyvät selaimessa, jossa ne aloitettiin: linkki keskusteluun avaa sen vain siellä.',
   deleteChat: 'Poista keskustelu',
   messagesCount: { one: '{count} viesti', other: '{count} viestiä' },
   approvalLead: 'Avustaja haluaa ajaa',

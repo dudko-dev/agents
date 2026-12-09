@@ -112,6 +112,7 @@
  "memoryUndo": "Kutichiy",
  "memoryUndone": "Kutichisqa",
  "historyEmpty": "Manaraq waqaychasqa chatkuna kanchu.",
+ "chatNotHere": "Kay rimanakuyqa manam kay antachapichu kachkan. Rimanakuykunaqa paqarisqan maskanapim waqaychasqa kachkan: huk tinkiqa chaypi chullallam kicharin.",
  "deleteChat": "Chatta pichay",
  "messagesCount([0])": "⟦qu: 0⟧ willakuykuna",
  "messagesCount([1])": "⟦qu: 1⟧ willakuy",

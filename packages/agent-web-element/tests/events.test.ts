@@ -21,6 +21,7 @@ test('names: dd-agent-*, as documented', () => {
     approvalRequested: 'dd-agent-approval-requested',
     event: 'dd-agent-event',
     session: 'dd-agent-session',
+    chatChange: 'dd-agent-chat-change',
     toolResult: 'dd-agent-tool-result',
   })
   assert.deepEqual(EVENT_INIT, { bubbles: true, composed: true, cancelable: false })

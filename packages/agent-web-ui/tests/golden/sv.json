@@ -112,6 +112,7 @@
  "memoryUndo": "Ångra",
  "memoryUndone": "Ångrat",
  "historyEmpty": "Inga sparade chattar ännu.",
+ "chatNotHere": "Den här chatten finns inte på den här enheten. Chattar sparas i webbläsaren där de skapades: en länk till en chatt öppnar den bara där.",
  "deleteChat": "Radera chatten",
  "messagesCount([0])": "⟦sv: 0⟧ meddelanden",
  "messagesCount([1])": "⟦sv: 1⟧ meddelande",

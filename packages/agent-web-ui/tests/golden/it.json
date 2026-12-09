@@ -112,6 +112,7 @@
  "memoryUndo": "Annulla",
  "memoryUndone": "Annullato",
  "historyEmpty": "Ancora nessuna chat salvata.",
+ "chatNotHere": "Questa chat non è su questo dispositivo. Le chat restano nel browser in cui sono state create: un link a una chat la apre solo lì.",
  "deleteChat": "Elimina la chat",
  "messagesCount([0])": "⟦it: 0⟧ messaggi",
  "messagesCount([1])": "⟦it: 1⟧ messaggio",

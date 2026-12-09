@@ -112,6 +112,7 @@
  "memoryUndo": "Zhbëje",
  "memoryUndone": "U zhbë",
  "historyEmpty": "Ende nuk ka biseda të ruajtura.",
+ "chatNotHere": "Kjo bisedë nuk është në këtë pajisje. Bisedat ruhen në shfletuesin ku u krijuan: një lidhje drejt një bisede e hap atë vetëm atje.",
  "deleteChat": "Fshi bisedën",
  "messagesCount([0])": "⟦sq: 0⟧ mesazhe",
  "messagesCount([1])": "⟦sq: 1⟧ mesazh",

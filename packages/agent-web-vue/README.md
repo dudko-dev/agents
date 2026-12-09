@@ -364,6 +364,25 @@ reference](https://agent.dudko.dev/docs/element/#properties).
 Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 [Presets](https://agent.dudko.dev/docs/styling/#presets) (and Design → Presets in the configurator).
 
+### Saved chats in your router's address
+
+`useAgent` is the agent; saved chats (and so which one is open) are `<dd-agent-chat>`'s. To keep
+the open chat in your address, bind the element - opt-in, it never changes the address itself:
+`chat` names the chat to open (one not saved in this browser is said in words, nothing created),
+`dd-agent-chat-change` (`{ chatId, cause }`) tells you which is shown. With Vue Router, the
+fragment (`#chat=<id>`: not sent to your server, not in its logs):
+
+```vue
+<dd-agent-chat
+  :config.prop="config"
+  :chat.prop="chatIdOfFragment(route.hash)"
+  @dd-agent-chat-change="(e) => router[e.detail.cause === 'pick' || e.detail.cause === 'new' ? 'push' : 'replace']({ hash: chatFragment(e.detail.chatId) })"
+/>
+```
+
+(`chatIdOfFragment` / `chatFragment` from `@dudko.dev/agent-web-element`.) What a link opens, and
+what to keep out of an address with `backend`: [Link a conversation to your page's address](https://agent.dudko.dev/docs/element/#link-a-conversation-to-your-pages-address).
+
 ## What this package does not do
 
 - No components and no CSS (use `<dd-agent-chat>` and `<dd-pipeline-editor>`, or the ui package's `styles.css` with your own

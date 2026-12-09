@@ -417,6 +417,27 @@ Its parts, look, words and agent are properties and attributes of the element:
 Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 [Presets](https://agent.dudko.dev/docs/styling/#presets) (and Design → Presets in the configurator).
 
+### Saved chats in your router's address
+
+`injectAgent` is the agent; saved chats (and so which one is open) are `<dd-agent-chat>`'s. To keep
+the open chat in your address, bind the element - opt-in, it never changes the address itself:
+`chat` names the chat to open (one not saved in this browser is said in words, nothing created),
+`dd-agent-chat-change` (`{ chatId, cause }`) tells you which is shown. With the router, the
+fragment (`#chat=<id>`: not sent to your server, not in its logs):
+
+```ts
+template: `<dd-agent-chat [config]="config" [chat]="chatId()" (dd-agent-chat-change)="moved($event)"></dd-agent-chat>`,
+// …
+chatId = toSignal(inject(ActivatedRoute).fragment.pipe(map((f) => chatIdOfFragment(f ?? ''))))
+moved(e: CustomEvent<{ chatId?: string; cause: string }>) {
+  const fragment = chatFragment(e.detail.chatId).slice(1) || undefined
+  this.router.navigate([], { fragment, replaceUrl: !['pick', 'new'].includes(e.detail.cause) })
+}
+```
+
+(`chatIdOfFragment` / `chatFragment` from `@dudko.dev/agent-web-element`.) What a link opens, and
+what to keep out of an address with `backend`: [Link a conversation to your page's address](https://agent.dudko.dev/docs/element/#link-a-conversation-to-your-pages-address).
+
 ## What it does not do
 
 - No components, no markup, no CSS. (`<dd-agent-chat>` and `<dd-pipeline-editor>` have them.) Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins"). Presets too: `<dd-agent-chat preset="paper" />` - a whole look (tokens, theme, skin) in one attribute, with your own `theme`, `skin` and `--awr-*` over it ([Presets](https://agent.dudko.dev/docs/styling/#presets)).

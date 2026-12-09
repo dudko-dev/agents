@@ -112,6 +112,7 @@
  "memoryUndo": "Deshacer",
  "memoryUndone": "Deshecho",
  "historyEmpty": "Aún no hay chats guardados.",
+ "chatNotHere": "Este chat no está en este dispositivo. Los chats se guardan en el navegador donde se crearon: un enlace a un chat solo lo abre allí.",
  "deleteChat": "Eliminar el chat",
  "messagesCount([0])": "⟦es: 0⟧ mensajes",
  "messagesCount([1])": "⟦es: 1⟧ mensaje",

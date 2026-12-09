@@ -161,6 +161,8 @@ const Map<String, Object> catalogHr = {
   'cmd.askAll': 'Pitaj prije svakog poziva alata',
   'cmd.readOnly': 'Samo čitaj; odbij promjene',
   'historyEmpty': 'Još nema spremljenih razgovora.',
+  'chatNotHere':
+      'Ovaj razgovor nije na ovom uređaju. Razgovori se čuvaju u pregledniku u kojem su nastali: poveznica na razgovor otvara ga samo ondje.',
   'deleteChat': 'Izbriši razgovor',
   'messagesCount': {'one': '{count} poruka', 'few': '{count} poruke', 'other': '{count} poruka'},
   'approvalLead': 'Asistent želi pokrenuti',

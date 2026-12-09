@@ -154,6 +154,8 @@ const Map<String, Object> catalogNb = {
   'cmd.askAll': 'Spør før hvert verktøykall',
   'cmd.readOnly': 'Bare lesing; avvis endringer',
   'historyEmpty': 'Ingen lagrede chatter ennå.',
+  'chatNotHere':
+      'Denne samtalen finnes ikke på denne enheten. Samtaler lagres i nettleseren der de ble laget: en lenke til en samtale åpner den bare der.',
   'deleteChat': 'Slett chatten',
   'messagesCount': {'one': '{count} melding', 'other': '{count} meldinger'},
   'approvalLead': 'Assistenten vil kjøre',

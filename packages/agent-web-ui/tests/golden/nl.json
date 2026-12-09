@@ -112,6 +112,7 @@
  "memoryUndo": "Ongedaan maken",
  "memoryUndone": "Ongedaan gemaakt",
  "historyEmpty": "Nog geen bewaarde chats.",
+ "chatNotHere": "Dit gesprek staat niet op dit apparaat. Gesprekken blijven in de browser waarin ze zijn gemaakt: een link naar een gesprek opent het alleen daar.",
  "deleteChat": "Chat verwijderen",
  "messagesCount([0])": "⟦nl: 0⟧ berichten",
  "messagesCount([1])": "⟦nl: 1⟧ bericht",

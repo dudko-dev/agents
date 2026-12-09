@@ -162,6 +162,8 @@ const Map<String, Object> catalogCs = {
   'cmd.askAll': 'Ptát se před každým voláním nástroje',
   'cmd.readOnly': 'Jen číst; změny odmítat',
   'historyEmpty': 'Zatím žádné uložené chaty.',
+  'chatNotHere':
+      'Tento chat na tomto zařízení není. Chaty se ukládají v prohlížeči, ve kterém vznikly: odkaz na chat ho otevře jen tam.',
   'deleteChat': 'Smazat chat',
   'messagesCount': {
     'one': '{count} zpráva',

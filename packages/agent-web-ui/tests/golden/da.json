@@ -112,6 +112,7 @@
  "memoryUndo": "Fortryd",
  "memoryUndone": "Fortrudt",
  "historyEmpty": "Ingen gemte chats endnu.",
+ "chatNotHere": "Denne chat findes ikke på denne enhed. Chats gemmes i den browser, de blev oprettet i: et link til en chat åbner den kun dér.",
  "deleteChat": "Slet chatten",
  "messagesCount([0])": "⟦da: 0⟧ beskeder",
  "messagesCount([1])": "⟦da: 1⟧ besked",

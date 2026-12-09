@@ -15,6 +15,7 @@ import {
   chatPresetIdOf,
   chatPresetLook,
   chatPresetOf,
+  chatIdOf,
   defaultLabels,
   mergeLabels,
   type AgentLabelsOverride,
@@ -38,7 +39,7 @@ import {
 } from '@dudko.dev/agent-web-react/markdown'
 import type { RemoteAgentHeaders } from '@dudko.dev/agent-web-react'
 import { ElementChat, type ElementAgentOptions, type HostContent } from './chat.js'
-import { AGENT_EVENTS, EVENT_INIT } from './events.js'
+import { AGENT_EVENTS, EVENT_INIT, type ChatChangeDetail } from './events.js'
 import {
   chatPropsOf,
   parseBackend,
@@ -60,6 +61,8 @@ export * from './events.js'
 // The saved chats' store, for the `history` property (`new ChatHistoryStore({ dbName })`): from the
 // element, so a page on the browser build gets the very class the chat checks for.
 export { ChatHistoryStore, type ChatHistoryStoreOptions } from '@dudko.dev/agent-web-ui'
+// The chat-id rule and `#chat=<id>` (the `chat` attribute / property; a page's own binding).
+export { chatFragment, chatIdOf, chatIdOfFragment, isChatId } from '@dudko.dev/agent-web-ui'
 export {
   CHAT_OPTION_KEYS,
   COMPOSER_OPTION_KEYS,
@@ -139,6 +142,7 @@ export const OBSERVED_ATTRIBUTES = [
   'session',
   'session-storage',
   'session-persist',
+  'chat',
   'text-only',
   'page-context',
 ] as const
@@ -203,6 +207,9 @@ export class AgentChatElement extends Base {
   // `null` - none (forgotten, or a new chat).
   #session: string | null | undefined
   #sessionPersist: SessionPersist | undefined
+  // The saved chat (local mode): `undefined` - not set (the attribute decides); `null` - none (a
+  // new chat). Kept up to date with the chat shown, so the getter reads it.
+  #chat: string | null | undefined
   // The session the chat was last drawn on (the getter may already read another tab's new one).
   #drawnSession: string | undefined
   // A chat is on screen (since the last connect): a new language then keeps it, and its words
@@ -520,6 +527,28 @@ export class AgentChatElement extends Base {
   }
 
   /**
+   * The saved chat shown (saved chats in this browser, without `backend`): set it - or the `chat`
+   * attribute - to open that chat; a chat not saved here is said in words and nothing is created.
+   * Only a chat id is taken (a lower-case UUID, or `chat-…`); anything else is ignored. Reads the
+   * chat shown (`undefined`: a new chat, not saved yet); `dd-agent-chat-change` tells every change.
+   * The element never changes the page's address: the page binds it, if it wants to.
+   */
+  get chat(): string | undefined {
+    if (this.#chat !== undefined) return this.#chat ?? undefined
+    return chatIdOf(this.getAttribute('chat'))
+  }
+  set chat(value: string | undefined) {
+    if (value === undefined || value === null || value === '') this.#chat = null
+    else {
+      const id = chatIdOf(value)
+      // Not a chat id: ignored, as the attribute's.
+      if (id === undefined) return
+      this.#chat = id
+    }
+    this.#update()
+  }
+
+  /**
    * Where `session-storage` keeps the session's id: `'tab'` (the default: `sessionStorage` - each
    * tab its own conversation) or `'browser'` (`localStorage` - every tab of the site on one
    * conversation: another tab's new session, or its "new chat", is followed here at once, without a
@@ -654,6 +683,12 @@ export class AgentChatElement extends Base {
   attributeChangedCallback(name: string, before: string | null, after: string | null): void {
     if (before === after) return
     if (name === 'lang') this.#loadLang()
+    if (name === 'chat') {
+      // A value that is no chat id is ignored; any other change of the attribute names the chat
+      // again (over the one shown since).
+      if (after !== null && after !== '' && chatIdOf(after) === undefined) return
+      this.#chat = undefined
+    }
     this.#update()
   }
 
@@ -812,6 +847,17 @@ export class AgentChatElement extends Base {
       this.#update()
     }
     view.addEventListener('storage', this.#storageListener)
+  }
+
+  /** The saved chat shown changed: kept (the getter reads it) and told. */
+  #chatChanged(id: string | undefined, cause: ChatChangeDetail['cause']): void {
+    this.#chat = id ?? null
+    // Drawn with it, so the chat names what it shows: a later `chat` set to an earlier value
+    // (Back) is a change again.
+    this.#update()
+    this.dispatchEvent(
+      new CustomEvent(AGENT_EVENTS.chatChange, { ...EVENT_INIT, detail: { chatId: id, cause } }),
+    )
   }
 
   /** The gateway's session changed: kept, stored (`session-storage`) and told. */
@@ -1005,6 +1051,15 @@ export class AgentChatElement extends Base {
               },
             }
           : {}),
+        ...(backend
+          ? {}
+          : {
+              chat: {
+                id: this.chat,
+                onChange: (id: string | undefined, change: { cause: ChatChangeDetail['cause'] }) =>
+                  this.#chatChanged(id, change.cause),
+              },
+            }),
         configVersion: this.#configVersion,
         agentOptions: this.#agentOptions,
         labels,

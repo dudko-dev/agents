@@ -151,6 +151,8 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Spørg før hvert værktøjskald',
   'cmd.readOnly': 'Kun læsning; afvis ændringer',
   historyEmpty: 'Ingen gemte chats endnu.',
+  chatNotHere:
+    'Denne chat findes ikke på denne enhed. Chats gemmes i den browser, de blev oprettet i: et link til en chat åbner den kun dér.',
   deleteChat: 'Slet chatten',
   messagesCount: { one: '{count} besked', other: '{count} beskeder' },
   approvalLead: 'Assistenten vil køre',

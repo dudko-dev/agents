@@ -112,6 +112,7 @@
  "memoryUndo": "Anile",
  "memoryUndone": "Li anile",
  "historyEmpty": "Pa gen chat ki anrejistre ankò.",
+ "chatNotHere": "Konvèsasyon sa a pa sou aparèy sa a. Konvèsasyon yo rete nan navigatè kote yo te kreye yo: yon lyen pou youn louvri l sèlman la.",
  "deleteChat": "Efase chat la",
  "messagesCount([0])": "⟦ht: 0⟧ mesaj",
  "messagesCount([1])": "⟦ht: 1⟧ mesaj",

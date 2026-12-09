@@ -152,6 +152,8 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Fråga före varje verktygsanrop',
   'cmd.readOnly': 'Endast läsning; neka ändringar',
   historyEmpty: 'Inga sparade chattar ännu.',
+  chatNotHere:
+    'Den här chatten finns inte på den här enheten. Chattar sparas i webbläsaren där de skapades: en länk till en chatt öppnar den bara där.',
   deleteChat: 'Radera chatten',
   messagesCount: { one: '{count} meddelande', other: '{count} meddelanden' },
   approvalLead: 'Assistenten vill köra',

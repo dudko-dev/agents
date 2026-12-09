@@ -112,6 +112,7 @@
  "memoryUndo": "Undo",
  "memoryUndone": "Undone",
  "historyEmpty": "No saved chats yet.",
+ "chatNotHere": "This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.",
  "deleteChat": "Delete the chat",
  "messagesCount([0])": "⟦en: 0⟧ messages",
  "messagesCount([1])": "⟦en: 1⟧ message",

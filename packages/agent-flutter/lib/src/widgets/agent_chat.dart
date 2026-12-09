@@ -16,6 +16,7 @@ import '../controller/remote_controller.dart';
 import '../l10n/labels.dart';
 import '../state/json.dart';
 import '../state/types.dart';
+import '../store/chat_binding.dart';
 import '../store/chat_store.dart';
 import '../theme/theme.dart';
 import 'composer.dart';
@@ -138,6 +139,9 @@ class AgentChat extends StatefulWidget {
     this.onRemoveAttachment,
     this.textOnly = false,
     this.composerToolbar,
+    this.chatId,
+    this.onChatChange,
+    this.showChatNotHere = true,
   });
 
   final AgentController controller;
@@ -202,6 +206,20 @@ class AgentChat extends StatefulWidget {
   /// The composer's agents chip (the run's subagents, Stop for a running one). Default true.
   final bool showAgents;
 
+  /// The saved chat to show, named by the APP (its state, a deep link of its own routing): opened
+  /// when it is saved in [history], "not on this device" said in words when it is not - nothing
+  /// created. Only a chat id is taken ([isChatId]); anything else is ignored. Null after an id: a
+  /// new chat. The chat never changes a route by itself.
+  final String? chatId;
+
+  /// Told which saved chat is shown whenever that changes, and why ([ChatChangeCause]: `pick`,
+  /// `new` - null, not saved yet -, `delete`, `saved`, `latest`, `not-here`, `other`). Not called
+  /// back for what [chatId] asked.
+  final void Function(String? chatId, String cause)? onChatChange;
+
+  /// The "This chat is not on this device" notice (`chatNotHere`, dismissible). Default true.
+  final bool showChatNotHere;
+
   @override
   State<AgentChat> createState() => _AgentChatState();
 }
@@ -212,12 +230,54 @@ class _AgentChatState extends State<AgentChat> {
   bool _historyOpen = false;
   Object? _savedMessages;
   bool _loading = false;
+  // The list was read at least once (the binding decides nothing before).
+  bool _listed = false;
+  ChatBinding? _binding;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_onChange);
     _watchHistory();
+    _bind();
+  }
+
+  /// The saved chat bound to the app (`chatId` / `onChatChange`): a port of the web's binding.
+  void _bind() {
+    _binding?.removeListener(_bound);
+    _binding?.dispose();
+    _binding = null;
+    final store = widget.history;
+    if (store == null) return;
+    final binding = ChatBinding(
+      open: (id) async {
+        final rec = await store.get(id);
+        if (rec == null || !mounted) return false;
+        _open(rec);
+        return true;
+      },
+      newChat: _startNew,
+      onChange: (id, cause) => widget.onChatChange?.call(id, cause),
+    );
+    binding.addListener(_bound);
+    _binding = binding;
+    _tellBinding();
+    binding.request(widget.chatId);
+  }
+
+  void _bound() {
+    if (mounted) setState(() {});
+  }
+
+  void _tellBinding() {
+    final chats = _chats;
+    _binding?.update(
+      ChatBindingView(
+        loading: !_listed,
+        currentId: widget.controller.value.sessionId,
+        saved: (id) => chats.any((c) => c.id == id),
+      ),
+    );
   }
 
   @override
@@ -227,7 +287,14 @@ class _AgentChatState extends State<AgentChat> {
       old.controller.removeListener(_onChange);
       widget.controller.addListener(_onChange);
     }
-    if (old.history != widget.history) _watchHistory();
+    if (old.history != widget.history) {
+      _listed = false;
+      _watchHistory();
+      _bind();
+    } else {
+      _binding?.onChange = (id, cause) => widget.onChatChange?.call(id, cause);
+      if (old.chatId != widget.chatId) _binding?.request(widget.chatId);
+    }
   }
 
   void _watchHistory() {
@@ -235,7 +302,12 @@ class _AgentChatState extends State<AgentChat> {
     final store = widget.history;
     if (store == null) return;
     _watch = store.watch().listen((chats) {
-      if (mounted) setState(() => _chats = chats);
+      if (!mounted) return;
+      setState(() {
+        _chats = chats;
+        _listed = true;
+      });
+      _tellBinding();
     });
   }
 
@@ -243,10 +315,13 @@ class _AgentChatState extends State<AgentChat> {
   void dispose() {
     widget.controller.removeListener(_onChange);
     unawaited(_watch?.cancel());
+    _binding?.removeListener(_bound);
+    _binding?.dispose();
     super.dispose();
   }
 
   void _onChange() {
+    _tellBinding();
     final s = widget.controller.value;
     // The conversation is saved as the view has it whenever its transcript changed and nothing
     // runs (a run that ended - however fast -, a chat read back from a server).
@@ -272,24 +347,44 @@ class _AgentChatState extends State<AgentChat> {
     );
   }
 
-  void _select(ChatRecord c) {
+  /// Show a saved chat.
+  void _open(ChatRecord c) {
     _loading = true;
     try {
       widget.controller.loadChat(c.id, messages: c.messages, totalUsage: c.totalUsage);
     } finally {
       _loading = false;
     }
-    setState(() => _historyOpen = false);
   }
 
-  void _newChat() {
+  /// A new, empty conversation.
+  void _startNew() {
     final c = widget.controller;
     if (c is RemoteAgentController) {
       c.reset();
     } else {
       c.loadChat(newChatId(), messages: const []);
     }
+  }
+
+  void _select(ChatRecord c) {
+    if (c.id != widget.controller.value.sessionId) _binding?.intend(ChatChangeCause.pick, c.id);
+    _open(c);
     setState(() => _historyOpen = false);
+  }
+
+  void _newChat() {
+    _binding?.intend(ChatChangeCause.newChat);
+    _startNew();
+    setState(() => _historyOpen = false);
+  }
+
+  Future<void> _delete(ChatRecord rec) async {
+    final open = rec.id == widget.controller.value.sessionId;
+    _binding?.intend(ChatChangeCause.delete, rec.id);
+    await widget.history!.delete(rec.id);
+    // The open chat deleted: a new one in its place (as the web chat does).
+    if (open && mounted) _startNew();
   }
 
   @override
@@ -338,7 +433,7 @@ class _AgentChatState extends State<AgentChat> {
                   activeId: s.sessionId,
                   onSelect: _select,
                   onNew: _newChat,
-                  onDelete: (rec) => unawaited(widget.history!.delete(rec.id)),
+                  onDelete: (rec) => unawaited(_delete(rec)),
                 ),
               )
             : null;
@@ -473,7 +568,30 @@ class _AgentChatState extends State<AgentChat> {
     final composer = widget.showComposer
         ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)
         : null;
-    final transcript = s.restoring
+    final binding = _binding;
+    final notHere = widget.showChatNotHere && binding != null && binding.notHere
+        ? Padding(
+            padding: EdgeInsets.fromLTRB(t.gap(12), t.gap(8), t.gap(12), 0),
+            child: Semantics(
+              liveRegion: true,
+              child: ChatCard(
+                accent: t.warn,
+                padding: EdgeInsets.only(left: t.gap(12)),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(l.t('chatNotHere'), style: t.text())),
+                    ChatIconButton(
+                      icon: Icons.close,
+                      tooltip: l.t('dismiss'),
+                      onPressed: binding.dismiss,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        : null;
+    final transcript = s.restoring || (binding?.opening ?? false)
         ? Center(
             child: Semantics(
               liveRegion: true,
@@ -507,6 +625,7 @@ class _AgentChatState extends State<AgentChat> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (header != null) pane(header),
+        ?notHere,
         Expanded(child: transcript),
         if (waiting != null || composer != null || widget.showContext != null)
           pane(

@@ -112,6 +112,7 @@
  "memoryUndo": "Visszavonás",
  "memoryUndone": "Visszavonva",
  "historyEmpty": "Még nincs mentett csevegés.",
+ "chatNotHere": "Ez a beszélgetés nincs ezen az eszközön. A beszélgetések abban a böngészőben maradnak, ahol létrejöttek: egy beszélgetésre mutató hivatkozás csak ott nyitja meg.",
  "deleteChat": "Csevegés törlése",
  "messagesCount([0])": "⟦hu: 0⟧ üzenet",
  "messagesCount([1])": "⟦hu: 1⟧ üzenet",

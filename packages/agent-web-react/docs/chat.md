@@ -149,6 +149,9 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `activityOpen` | `false` | keep finished answers' activity expanded |
 | `emptyState` | `labels.emptyState` | what the transcript shows before the first message (any node) |
 | `defaultHistoryOpen` | wide panel: yes · narrow: no | whether the saved-chats sidebar starts open |
+| `chatId` | none | the saved chat to show, named by YOUR page (with `history`): opened when it is saved in this browser, "not on this device" said in words when it is not - nothing created; only a chat id is taken (`isChatId`), anything else is ignored; `undefined` after an id is a new chat; given at mount it opens instead of the latest. See [Link a conversation to your page's address](#link-a-conversation-to-your-pages-address) |
+| `onChatChange` | none | `(chatId \| undefined, { cause })`: the saved chat shown changed - `pick`, `new` (`undefined`: not saved yet), `delete`, `saved` (a new chat's first save), `latest`, `not-here`, `other`. Not called back for what `chatId` asked |
+| `showChatNotHere` | `true` | the "This chat is not on this device" notice (`labels.chatNotHere`, dismissible) |
 | `defaultFilesOpen` | `false` | whether the Files panel starts open |
 | `narrowWidth` | `760` | below this width (px) the side panels overlay the chat; a tap on the shaded chat beside an open one, or Esc, closes it |
 
@@ -1662,6 +1665,63 @@ use. See [Several tabs](#several-tabs).
 to draw a row yourself, `formatTime(ms)` for the timestamps and `headerEnd` (a node at the end of
 its header row, after "New chat").
 
+### Link a conversation to your page's address
+
+The chat never changes your page's address by itself. Your page can bind the open chat to it,
+opt-in: `chatId` names the chat to show, `onChatChange` tells you which saved chat is shown and why.
+Use the fragment, `#chat=<id>`: a fragment is not sent to your server, so it is in no server log and
+in no `Referer` sent to other sites. `chatIdOfFragment` reads it (checked: anything that is not a
+chat id names nothing), `chatFragment` writes it:
+
+```tsx
+import { AgentChat, chatFragment, chatIdOfFragment } from '@dudko.dev/agent-web-react'
+
+const [chatId, setChatId] = useState(() => chatIdOfFragment(location.hash))
+useEffect(() => {
+  const back = () => setChatId(chatIdOfFragment(location.hash)) // Back / Forward
+  addEventListener('hashchange', back)
+  return () => removeEventListener('hashchange', back)
+}, [])
+
+<AgentChat
+  controller={agent}
+  history
+  chatId={chatId}
+  onChatChange={(id, { cause }) => {
+    setChatId(id)
+    const url = `${location.pathname}${location.search}${chatFragment(id)}`
+    // A new history entry for the person's own move, the same entry for the rest.
+    if (cause === 'pick' || cause === 'new') history.pushState(null, '', url)
+    else history.replaceState(null, '', url)
+  }}
+/>
+```
+
+A path (`/chat/<id>`, your router's parameter) or a query (`?chat=<id>`) work the same way - pass
+your router's value as `chatId` - but both are sent to your server with every load and land in its
+logs (and a query in `Referer`); keep to the fragment unless your routes need the path.
+
+What a link opens: saved chats are kept in THIS browser (IndexedDB) only. A link opened in another
+browser, on another device or by another person opens nothing: the chat says "This chat is not on
+this device" in words and starts a new chat - no data is read from anywhere else, and the link gives
+nobody access to anything. Only a chat id (`isChatId`: a lower-case UUID, or the `chat-…` of
+earlier versions) is ever looked up. The person's own Back / Forward move between chats when you
+push entries for `pick` / `new` as above.
+
+For [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) the conversation is the
+gateway's session (`sessionId` / `onSessionId`), and isolation is the GATEWAY's: its auth (a
+visitor token in `headers`, a cookie, a bearer, its `admit` hook) decides whose session it is.
+Behind a gateway WITHOUT auth the session id IS the capability to read and continue that
+conversation: never put it in an address then. The Temporal swarm cannot tie a session to its
+visitor (it has no owner check - agent-protocol's
+[known gaps](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol#known-gaps)): whoever
+has the id reaches the session, so keep its session ids out of addresses.
+
+`useChatBinding(chats, { chatId, onChatChange })` is the same for a chat history you draw yourself
+(`useChatHistory()`): it returns `{ notHere, opening, dismiss, intend }` - call
+`intend('pick', id)` / `intend('new')` / `intend('delete', id)` just before the person's move so the
+change is reported with that cause. Without React: `createChatBinding` of `@dudko.dev/agent-web-ui`.
+
 ## Workspace (virtual file system)
 
 `files` takes the core's `VirtualFileSystem` (IndexedDB, browser only — in Node
@@ -2439,7 +2499,8 @@ shadow root as well as in the light DOM (the package's `e2e/` runs its specs of 
 | --- | --- |
 | `useAgent` | the agent, its UI state, `run(goal, { images, files, attachments, label })`, `send` / `stopSubagent` (steer a running agent), `forgetSkill` (the notebook), consent, the model's questions (`pendingQuestions`, `answerQuestion`), `compact`, `sessionId`, `loadChat` |
 | `createAgentController` (`@dudko.dev/agent-web-ui/controller`) | what `useAgent` is made of, without React: a store (`getSnapshot` - frozen, a new object on every change -, `subscribe`, the same methods, `update(config, { options, rebuild })`, `dispose()`); `useAgent` is this controller and `useSyncExternalStore`. For a front end of another framework, or none (the ui package's README, "Controller") |
-| `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`) |
+| `useChatHistory` | saved chats over a `ChatHistoryStore` (follows the other tabs' saves; [several tabs](#several-tabs)); `labels: { voiceMessage }` - the title of a chat begun by attachments only (`chatTitle`, `attachmentsText`); `select(id)` resolves `false` when no chat of that id is saved here |
+| `useChatBinding` / `createChatBinding`, `isChatId`, `chatIdOf`, `chatIdOfFragment`, `chatFragment` | the saved chat bound to your page ([above](#link-a-conversation-to-your-pages-address)): `<AgentChat chatId onChatChange>` is this hook; the chat-id rule and `#chat=<id>` |
 | `mergeChatRecord(view, stored, base)` | what `useChatHistory` saves when another tab saved the chat since this tab read it: the stored record, with this tab's own new messages - those not in `base.known`, by identity - after it, each one before a stored turn that began later (`ChatMessage.startedAt`; a stored message without a time is never passed) (pure; `base: ChatBase` = `{ known: Set<ChatMessage>, updatedAt }`) |
 | `saveChat(store, view, base)` | the save `useChatHistory` does: `mergeChatRecord` inside one readwrite transaction (`ChatHistoryStore.putMerged(id, merge)`) |
 | `unchangedSince(messages, base)` | the transcript is the very messages read or written - nothing to save |
@@ -2518,7 +2579,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   tab's run waits for the session)*, `queuedForOtherTab` (what was sent to another tab's run, until
   that tab answers), `fromAnotherTab`.
 - **Files and saved chats:** `filesEmpty`, `upload`, `download`, `delete`, `preview`, `bytes` *(fn: n)*,
-  `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*.
+  `historyEmpty`, `deleteChat`, `messagesCount` *(fn: n)*, `chatNotHere` (the chat `chatId` names is
+  not saved in this browser).
 - **Subagent tree:** `subagentHelper`, `subagentStatus` *(map by `running` / `done` / `error` /
   `stopped`)*, `subagentTokens` *(fn: tokens)*, `subagentTools` *(fn: names)*, `subagentNoTools`,
   `approvalLeadHelper` *(fn: role?, depth)*.

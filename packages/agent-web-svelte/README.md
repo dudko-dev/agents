@@ -509,6 +509,25 @@ reference](https://agent.dudko.dev/docs/element/#properties).
 Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 [Presets](https://agent.dudko.dev/docs/styling/#presets) (and Design → Presets in the configurator).
 
+### Saved chats in your router's address
+
+`createAgent` is the agent; saved chats (and so which one is open) are `<dd-agent-chat>`'s. To keep
+the open chat in your address, bind the element - opt-in, it never changes the address itself:
+`chat` names the chat to open (one not saved in this browser is said in words, nothing created),
+`dd-agent-chat-change` (`{ chatId, cause }`) tells you which is shown. With SvelteKit, the
+fragment (`#chat=<id>`: not sent to your server, not in its logs):
+
+```svelte
+<dd-agent-chat
+  {config}
+  chat={chatIdOfFragment($page.url.hash)}
+  on:dd-agent-chat-change={(e) => goto(chatFragment(e.detail.chatId) || '#', { replaceState: !['pick', 'new'].includes(e.detail.cause) })}
+/>
+```
+
+(`chatIdOfFragment` / `chatFragment` from `@dudko.dev/agent-web-element`.) What a link opens, and
+what to keep out of an address with `backend`: [Link a conversation to your page's address](https://agent.dudko.dev/docs/element/#link-a-conversation-to-your-pages-address).
+
 ## What it does not do
 
 - **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`; a pipeline editor: `<dd-pipeline-editor>`. Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins"). Presets too: `<dd-agent-chat preset="paper" />` - a whole look (tokens, theme, skin) in one attribute, with your own `theme`, `skin` and `--awr-*` over it ([Presets](https://agent.dudko.dev/docs/styling/#presets)).

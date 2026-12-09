@@ -160,6 +160,8 @@ const Map<String, Object> catalogPt = {
   'cmd.askAll': 'Perguntar antes de cada chamada de ferramenta',
   'cmd.readOnly': 'Só ler; recusar alterações',
   'historyEmpty': 'Ainda não há conversas guardadas.',
+  'chatNotHere':
+      'Esta conversa não está neste dispositivo. As conversas ficam no navegador em que foram criadas: uma ligação para uma conversa só a abre lá.',
   'deleteChat': 'Eliminar a conversa',
   'messagesCount': {
     'one': '{count} mensagem',

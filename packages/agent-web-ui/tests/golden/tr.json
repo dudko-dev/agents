@@ -112,6 +112,7 @@
  "memoryUndo": "Geri al",
  "memoryUndone": "Geri alındı",
  "historyEmpty": "Henüz kayıtlı sohbet yok.",
+ "chatNotHere": "Bu sohbet bu cihazda yok. Sohbetler oluşturuldukları tarayıcıda saklanır: bir sohbetin bağlantısı onu yalnızca orada açar.",
  "deleteChat": "Sohbeti sil",
  "messagesCount([0])": "⟦tr: 0⟧ mesaj",
  "messagesCount([1])": "⟦tr: 1⟧ mesaj",
