@@ -1,3 +1,11 @@
+# 1.7.0 / 2026-12-09
+
+### :tada: Enhancements
+- `AgentComposer`: a command that needs text fills `/name ` when picked, says what to type on an empty Enter (skill commands too), and offers its `examples` as buttons that fill the box (#386)
+- The graph sheet / results: a node's visits in full (input, the critic's notes, steps and tool calls, the answer in Markdown, route and why, tokens, time, the error), a version chip that follows the run, "not run" nodes; the agents chip opens a menu of the run's agents with Stop (#389)
+- `useMcp({ redirectUrl })` / `useMcpServers({ redirectUrl })`: the OAuth redirect address for a page on a deep path (#387)
+- On `@dudko.dev/agent-web-ui` 1.8.0
+
 # 1.6.1 / 2026-12-09
 
 ### :bug: Fixes

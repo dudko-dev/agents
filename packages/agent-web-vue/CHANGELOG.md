@@ -1,3 +1,8 @@
+# 1.4.2 / 2026-12-09
+
+### :tada: Enhancements
+- On `@dudko.dev/agent-web-ui` 1.8.0: slash commands with examples, the orchestrator graph's visits and translated agent words (#386, #389)
+
 # 1.4.1 / 2026-12-09
 
 ### :bug: Fixes
