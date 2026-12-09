@@ -1353,6 +1353,22 @@ Each part is all or nothing: one that cannot be written (the browser's storage i
 undone and said so. Then the app restarts. "Delete everything on this device" offers "Back up
 first".
 
+## Links to a chat
+
+Every saved chat has an address of its own: `https://agent.dudko.dev/app/chat/<id>` - the address
+bar shows it as soon as the chat's first message is saved. Bookmark it, keep it in a note, or open
+it in another tab: that chat opens, wherever you were. Each tab follows its own address, so two
+tabs can be on two chats. **New chat** and picking a chat in the list change the address, and the
+browser's Back and Forward go from chat to chat (and through Settings, as before); a reload stays
+on the chat you were on. The installed app works the same, offline too.
+
+A link opens a chat **only in the browser it was made in**: your chats are kept on this device,
+nothing is stored on a server, so the address is a bookmark for you - not a way to share a
+conversation. On another device, or after "Delete everything", it says that the chat is not on this
+device and starts a new one. The address carries the chat's id and nothing else (no text of it).
+In the Chrome extension's side panel there is one page and no such addresses; Back and Forward
+still go from chat to chat there.
+
 ## Several windows and tabs
 
 The installed app and a browser tab of the site (or two tabs) share everything this browser

@@ -163,7 +163,16 @@ package, six private apps and private examples (with their shared package):
   the Studio: `public/_redirects` answers `/pipeline/` (and `/pipeline`, `/pipeline/*`) with a 301 to
   `/studio/` (Cloudflare's static assets read it; `e2e/serve.mjs` too; `tests/redirects.test.ts`,
   `e2e/redirects.spec.ts`; `assemble.mjs` refuses a build without the rules or with a page at
-  `/pipeline/`). The header and the footer link `/studio/`. The docs pages are **generated** from the packages' READMEs
+  `/pipeline/`). The DEEP LINKS of the app and Studio are 200 REWRITES there, one shape each and
+  never a splat (a `:placeholder` is one segment): `/app/chat/:id` → `/app/`, `/studio/pipeline/:id`,
+  `/studio/pipeline/:id/v/:version` and `/studio/import/:id` → `/studio/` (Cloudflare's static
+  assets apply `_redirects` before any file, so a splat under `/app/` would serve the page for its
+  assets too, and every unknown path there would answer 200 instead of the 404); `_headers` sends
+  them `X-Robots-Tag: noindex` (the page's canonical stays `/app/` / `/studio/`; the CSP of
+  `/app/*` / `/studio/*` applies by path); the pages check the id themselves (`routes.ts` of each)
+  and say in words when it names nothing here. `e2e/serve.mjs` and the app's `e2e/serve-site.mjs`
+  read the same rules (`:name`, `*`, 200 = rewrite); `tests/redirects.test.ts`,
+  `e2e/redirects.spec.ts` and `assemble.mjs` hold them to exactly these. The header and the footer link `/studio/`. The docs pages are **generated** from the packages' READMEs
   and `docs/*.md`, the Deploy section from `examples/README.md` and the swarm examples' READMEs,
   and the Apps section from `apps/app/README.md`, `apps/chrome/README.md`, `apps/vscode/README.md`
   and `apps/studio/README.md`; the Node agent's pages are its README, `docs/capabilities.md` and

@@ -590,6 +590,7 @@ Options:
 | --- | --- |
 | `useMcp({ clientName })` | the MCP client name, and the `client_name` of a dynamic registration |
 | `useMcp({ clientMetadataUrl })` | the URL of a **client ID metadata document** (CIMD) your app hosts, for every OAuth server - see below |
+| `useMcp({ redirectUrl })` | where every OAuth sign-in comes back to (default: this page, without query or hash) - set it on a page whose address changes as the user works (a path per document), so the redirect is always the one address your client registered; a server's own `oauth.redirectUrl` wins |
 | `useMcp({ onLog })` | connector log lines |
 | `useMcp({ apps })` | MCP Apps: declare the extension and read the tools' apps (default false); the hook then returns `apps`, and a tool meant for its app only is not in `tools` |
 | `useMcp({ elicitation })` | let a server ask the user something in the middle of a tool call: `true`, or the core's settings `{ url, timeoutMs, maxPerToolCall, maxPerRun, subagents }`. Off by default - see [MCP elicitation](#mcp-elicitation--a-server-asks-the-user) |
@@ -671,7 +672,7 @@ mcp.servers  // [{ name, url, status, catalog, instructions, error, … }]
 const config = { model, tools: { ...myTools, ...mcp.tools } } // "<name>__<tool>"
 ```
 
-`useMcpServers` takes the options of `useMcp` (`clientName`, `clientMetadataUrl`, `onLog`,
+`useMcpServers` takes the options of `useMcp` (`clientName`, `clientMetadataUrl`, `redirectUrl`, `onLog`,
 `elicitation`) plus `persist`, `storageKey`, `autoConnect` and `connectTimeoutMs`, and returns
 `{ servers, tools, catalog, protocols, connectedCount, pendingElicitations, answerElicitation, … }`.
 A server may be added with its own `protocol` (`add({ name, url, protocol: 'auto' })`),

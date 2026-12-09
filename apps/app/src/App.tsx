@@ -40,6 +40,7 @@ import {
 } from './agent/tuning.ts'
 import { host } from '#app-host'
 import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen, type TuneFocus } from './nav.ts'
+import { keepChat } from './routes.ts'
 import { PROVIDERS } from './providers/registry.ts'
 import {
   isServerProvider,
@@ -169,7 +170,13 @@ const useScreen = () => {
   const open = useCallback(
     (screen: Screen, replace = false) => {
       const next = { screen, depth: at.current.depth + (replace ? 0 : 1) }
-      window.history[replace ? 'replaceState' : 'pushState'](next, '', window.location.pathname)
+      // The chat this screen is opened over stays in its entry (`routes.ts`: with no paths, the
+      // state is where the chat is; with paths, the path stays too).
+      window.history[replace ? 'replaceState' : 'pushState'](
+        keepChat(next, window.history.state),
+        '',
+        window.location.pathname,
+      )
       show(next)
     },
     [show],
@@ -177,7 +184,7 @@ const useScreen = () => {
   /** The entry the page was loaded on (a reload keeps its place in the history) becomes `home`. */
   const start = useCallback(() => {
     const next = { screen: HOME, depth: entryOf(window.history.state)?.depth ?? 0 }
-    window.history.replaceState(next, '', window.location.pathname)
+    window.history.replaceState(keepChat(next, window.history.state), '', window.location.pathname)
     show(next, false)
   }, [show])
   const back = useCallback(() => {

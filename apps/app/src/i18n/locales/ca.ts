@@ -223,6 +223,8 @@ const ca: Catalog = {
   'reason.across': '{reason}, el millor dels teus proveïdors per a aquest paper',
   'chat.emptyTitle': 'En què et puc ajudar?',
   'chat.voiceMessage': 'Missatge de veu',
+  'chat.notHere':
+    "Aquest xat no és en aquest dispositiu. Els xats es desen al navegador on es van crear: un enllaç a un xat només l'obre allà.",
   'chat.emptyLead':
     'Pregunta en qualsevol llengua. Per a respostes exactes, com sumes, dates o endreçar una llista, puc executar un petit programa.',
   'chat.try1': 'Quants dies falten perquè s’acabi l’any?',

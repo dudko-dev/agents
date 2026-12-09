@@ -230,6 +230,18 @@ The Studio opens straight into work - no executor, no account:
   read by the step's agent before its next action (the core's steering); with no step at work
   (none while every next step is held) it is not sent, and the page says so. Both live with the page, like the run.
 - **Delete pipeline** (asked first) removes a pipeline, every version of it and its runs.
+- **Links you can bookmark.** A saved pipeline has an address: `https://agent.dudko.dev/studio/pipeline/<id>/v/<n>`
+  is version `n` of it, and `…/studio/pipeline/<id>` its latest (the address then names that
+  version). The id is the pipeline's own, given when it is first saved and kept for every version
+  after. Saving a version, opening a pipeline from the list or picking a version moves the address,
+  and the browser's Back and Forward go between them; a reload stays on that version (with your
+  unsaved changes to it, if any). Each tab follows its own address: the canvas another tab left
+  never replaces the pipeline a link names. A graph opened from the app (**Open in Studio**) is
+  saved as a new pipeline and gets its own address at once. The address works **on this device
+  only** - pipelines are kept in this browser, not on a server: anywhere else (another browser, a
+  pipeline deleted since) the page says that it has no pipeline at this address, and a version that
+  is not there says so and shows the latest. On your executor there are no such addresses (its
+  pipelines are reached with its token): switching to it shows `/studio/` again.
 
 Nothing leaves the device except the calls to the model provider you picked, the files a live
 Preview posts to the preview frame (another origin of this project's, kept in that browser), and

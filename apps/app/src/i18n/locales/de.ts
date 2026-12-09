@@ -220,6 +220,8 @@ const de: Catalog = {
   'reason.across': '{reason}, das beste Ihrer Anbieter für diese Rolle',
   'chat.emptyTitle': 'Wobei kann ich helfen?',
   'chat.voiceMessage': 'Sprachnachricht',
+  'chat.notHere':
+    'Dieser Chat ist nicht auf diesem Gerät. Chats bleiben in dem Browser, in dem sie entstanden sind: Ein Link zu einem Chat öffnet ihn nur dort.',
   'chat.emptyLead':
     'Fragen Sie in jeder Sprache. Für genaue Antworten – Summen, Daten, eine Liste ordnen – kann ich ein kleines Programm ausführen.',
   'chat.try1': 'Wie viele Tage sind es noch bis zum Jahresende?',

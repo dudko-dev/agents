@@ -113,6 +113,9 @@ export const host: AppHost = {
     brand: false,
     // No Pipeline Studio on the extension's origin.
     studio: false,
+    // One page in the side panel (`app/index.html`): no path per chat - the chat goes in the
+    // history entry's state (the app's `chatAddress(false)`).
+    paths: false,
   },
   // Models on this device (search by meaning, speech to text): the app's worker, transformers.js
   // and onnxruntime-web's WebAssembly bundled into the extension (the worker sets `wasmPaths` to

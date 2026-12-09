@@ -31,6 +31,8 @@ import { getLessonsStore, useLessons } from '../memory/lesson-store.ts'
 import { getKnowledge } from '../knowledge/app.ts'
 import { STORAGE } from '../storage.ts'
 import { ChatScreen } from './ChatScreen.tsx'
+import { host } from '#app-host'
+import { chatAddress, type AppRoute } from '../routes.ts'
 
 /** Saved chats: the app's own database (the demo on this origin keeps its own). */
 const CHATS = new ChatHistoryStore({ dbName: STORAGE.chats })
@@ -196,12 +198,121 @@ export default function ChatRoute(props: {
   // "Voice message" in the UI language (the React package's `chatTitle`).
   const voiceMessage = t('chat.voiceMessage')
   const titleLabels = useMemo(() => ({ voiceMessage }), [voiceMessage])
-  const chats = useChatHistory(agent, {
+  // ── The address: this tab's open chat (`routes.ts`) ─────────────────────────
+  // The path (or, in a host without paths, the history state) names the chat a tab shows: each
+  // tab follows its own address, whatever another tab opened. Read when the chat mounts - a page
+  // load, or back from a screen opened over it - and on Back / Forward.
+  const address = useMemo(() => chatAddress(host.features.paths, import.meta.env.BASE_URL), [])
+  const [startAt] = useState<AppRoute>(() => address.read())
+  const chats0 = useChatHistory(agent, {
     store: CHATS,
-    resumeLatest: true,
+    // Only the app's own address opens the latest chat; one that names a chat opens that one.
+    resumeLatest: startAt.kind === 'home',
     enabled: !isFrozen(),
     labels: titleLabels,
   })
+  // The chat the address named, being opened (the transcript says "restoring" meanwhile).
+  const [opening, setOpening] = useState<string | undefined>(
+    startAt.kind === 'chat' ? startAt.id : undefined,
+  )
+  // An address that names a chat not on this device (or nothing at all): said in words.
+  const [notHere, setNotHere] = useState(startAt.kind === 'unknown')
+  // What the person asked for (a chat picked, a new chat, the open chat deleted): how the
+  // address follows - a new history entry, or in place of this one.
+  const intent = useRef<{ to: string | 'new'; how: 'push' | 'replace' } | undefined>(undefined)
+  const chatsRef = useRef(chats0)
+  chatsRef.current = chats0
+  /** Open a saved chat this address named; false when it is not on this device. */
+  const openNamed = async (id: string): Promise<boolean> => {
+    const c = chatsRef.current
+    if (!c.chats.some((x) => x.id === id)) return false
+    if (c.currentId !== id) await c.select(id)
+    return true
+  }
+  useEffect(() => {
+    if (chats0.loading || opening === undefined) return
+    const id = opening
+    void openNamed(id).then((found) => {
+      setOpening(undefined)
+      if (!found) {
+        setNotHere(true)
+        // The address says what is shown: a new chat.
+        address.write(undefined, 'replace')
+      }
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chats0.loading, opening])
+  // Back / Forward between chats (the screens' entries are App's).
+  useEffect(() => {
+    const onPop = () => {
+      const at = address.read()
+      const c = chatsRef.current
+      if (at.kind === 'chat') {
+        if (at.id === c.currentId) return
+        intent.current = undefined
+        void openNamed(at.id).then((found) => {
+          setNotHere(!found)
+          if (!found)
+            address.write(
+              c.chats.some((x) => x.id === c.currentId) ? c.currentId : undefined,
+              'replace',
+            )
+        })
+        return
+      }
+      if (at.kind === 'home') {
+        // The app's own address is a new chat: shown unless one is shown already.
+        if (c.chats.some((x) => x.id === c.currentId)) {
+          intent.current = { to: 'new', how: 'replace' }
+          c.newChat()
+        }
+        return
+      }
+      setNotHere(true)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address])
+  // The address follows the open chat: a saved chat by its id, a new one (not saved yet) by the
+  // app's own address. A new entry only for what the person did; anything else (the first save
+  // of a new chat, the latest opened at the start, a chat another tab deleted) in place.
+  const savedHere = chats0.chats.some((x) => x.id === chats0.currentId)
+  const shownId = savedHere ? chats0.currentId : undefined
+  useEffect(() => {
+    if (chats0.loading || opening !== undefined) return
+    const now = address.read()
+    const nowId = now.kind === 'chat' ? now.id : undefined
+    const asked = intent.current
+    intent.current = undefined
+    if (now.kind !== 'unknown' && nowId === shownId) return
+    const how = asked && asked.to === (shownId ?? 'new') ? asked.how : 'replace'
+    address.write(shownId, how)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownId, chats0.loading, opening])
+  // What the chat screen gets: the hook's chats, with the person's own moves noted for the
+  // address, and "restoring" while the chat the address named is read.
+  const chats = useMemo(
+    () => ({
+      ...chats0,
+      loading: chats0.loading || opening !== undefined,
+      select: async (id: string) => {
+        intent.current = id === chatsRef.current.currentId ? undefined : { to: id, how: 'push' }
+        setNotHere(false)
+        await chats0.select(id)
+      },
+      newChat: () => {
+        intent.current = { to: 'new', how: 'push' }
+        setNotHere(false)
+        chats0.newChat()
+      },
+      remove: async (id: string) => {
+        if (id === chatsRef.current.currentId) intent.current = { to: 'new', how: 'replace' }
+        await chats0.remove(id)
+      },
+    }),
+    [chats0, opening],
+  )
   // A chat of this tab saved or deleted (the list is read again after each): the index looks.
   useEffect(() => knowledge.changed('chats'), [knowledge, chats.chats])
   // A model the key cannot use: said in the chat, with the way to Models.
@@ -264,13 +375,21 @@ export default function ChatRoute(props: {
     if (chats.loading) return
     const params = new URLSearchParams(window.location.search)
     if (params.get('action') !== 'new-chat') return
-    chats.newChat()
+    chats0.newChat()
     window.history.replaceState(window.history.state, '', window.location.pathname)
-  }, [chats])
+  }, [chats0])
 
   return (
     <div className="app">
       {props.banner}
+      {notHere && (
+        <p className="offline update" role="status" data-testid="chat-not-here">
+          <span>{t('chat.notHere')}</span>
+          <button type="button" className="btn btn--small" onClick={() => setNotHere(false)}>
+            {t('common.dismiss')}
+          </button>
+        </p>
+      )}
       <ChatScreen
         voice={props.voice}
         voicePending={props.voicePending}

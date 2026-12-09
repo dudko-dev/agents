@@ -215,6 +215,8 @@ const hu: Catalog = {
   'reason.across': '{reason}, a szolgáltatói közül a legjobb erre a szerepre',
   'chat.emptyTitle': 'Miben segíthetek?',
   'chat.voiceMessage': 'Hangüzenet',
+  'chat.notHere':
+    'Ez a beszélgetés nincs ezen az eszközön. A beszélgetések abban a böngészőben maradnak, ahol létrejöttek: egy beszélgetésre mutató hivatkozás csak ott nyitja meg.',
   'chat.emptyLead':
     'Kérdezzen bármilyen nyelven. Pontos válaszokhoz — összegek, dátumok, egy lista rendbetétele — egy kis programot is futtathatok.',
   'chat.try1': 'Hány nap van hátra az év végéig?',

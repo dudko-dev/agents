@@ -214,6 +214,8 @@ const sq: Catalog = {
   'reason.across': '{reason}, më i miri nga ofruesit tuaj për këtë rol',
   'chat.emptyTitle': 'Si mund t’ju ndihmoj?',
   'chat.voiceMessage': 'Mesazh zanor',
+  'chat.notHere':
+    'Kjo bisedë nuk është në këtë pajisje. Bisedat ruhen në shfletuesin ku u krijuan: një lidhje drejt një bisede e hap atë vetëm atje.',
   'chat.emptyLead':
     'Pyesni në çdo gjuhë. Për përgjigje të sakta, si shuma, data ose rregullimi i një liste, mund të ekzekutoj një program të vogël.',
   'chat.try1': 'Sa ditë kanë mbetur deri në fund të vitit?',

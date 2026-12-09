@@ -216,6 +216,8 @@ const gn: Catalog = {
   'reason.across': '{reason}, iporãvéva ne me’ẽhára apytépe ko tembiaporãme g̃uarã',
   'chat.emptyTitle': '¿Mba’éicha ikatu roipytyvõ?',
   'chat.voiceMessage': "Ñe'ẽ marandu",
+  'chat.notHere':
+    "Ko ñomongeta ndaipóri ko mba'e'ápe. Ñomongeta oñeñongatu kundahárape oñemoheñói haguépe: peteĩ juajuha ombojuruja chupe upépe añoite.",
   'chat.emptyLead':
     'Eporandu oimeraẽ ñe’ẽme. Mbohovái hekopete hag̃ua, ñembojuaju, ára térã peteĩ lista ñemohenda, ikatu amomba’apo peteĩ programa michĩ.',
   'chat.try1': '¿Mboy ára opyta ary opa peve?',

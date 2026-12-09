@@ -8,3 +8,17 @@
 /pipeline /studio/ 301
 /pipeline/index.html /studio/ 301
 /pipeline/* /studio/ 301
+
+# Deep links of the app and of Pipeline Studio: a saved chat (/app/chat/<id>) and a pipeline of
+# this browser (/studio/pipeline/<id>, its version /studio/pipeline/<id>/v/<n>, and the graph the
+# app hands over at /studio/import/<id>) are pages of the app / of Studio, which read the path
+# themselves (apps/app/src/routes.ts, apps/studio/src/routes.ts) and say in words when it names
+# nothing on this device. Each rule REWRITES (200: the page is served, the address stays) exactly
+# one shape - a placeholder is one path segment, never a slash - so every other path under /app/
+# and /studio/ (and anywhere else) still answers the site's 404. The pages' canonical stays /app/
+# and /studio/, and _headers marks these paths noindex. tests/redirects.test.ts and
+# e2e/redirects.spec.ts check them; scripts/assemble.mjs refuses a build without them.
+/app/chat/:id /app/ 200
+/studio/pipeline/:id /studio/ 200
+/studio/pipeline/:id/v/:version /studio/ 200
+/studio/import/:id /studio/ 200

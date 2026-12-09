@@ -83,3 +83,15 @@
 
 /studio/assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Deep links (public/_redirects rewrites them to the app's / Studio's page, whose CSP above applies
+# by path): a saved chat and a pipeline of ONE browser. The page's canonical stays /app/ or
+# /studio/ (its HTML is the same file), and the addresses themselves stay out of search.
+/app/chat/*
+  X-Robots-Tag: noindex
+
+/studio/pipeline/*
+  X-Robots-Tag: noindex
+
+/studio/import/*
+  X-Robots-Tag: noindex

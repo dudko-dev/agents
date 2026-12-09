@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { ExecutorStudio } from './ExecutorStudio.tsx'
 import { LocalStudio } from './LocalStudio.tsx'
 import { initialMode, readStoredMode, saveMode, type StudioMode } from './mode.ts'
+import { parseStudioPath } from './routes.ts'
 import { readConnection } from './settings.ts'
 import { SITE } from './ui.tsx'
 
@@ -26,10 +27,22 @@ const MODES: { id: StudioMode; label: string; short: string; title: string }[] =
   },
 ]
 
+/**
+ * Whether this page was opened on an address of the in-browser mode: a pipeline of this browser
+ * (`/studio/pipeline/…`) or a graph handed from the app (`/studio/import/…`). Such an address opens
+ * that mode for this visit, whatever mode was chosen before (the choice stays as it was). The
+ * executor's pipelines have no address of their own: they are on a server, reached with a token.
+ */
+const localAddress = (): boolean => {
+  const kind = parseStudioPath(window.location.pathname, import.meta.env.BASE_URL).kind
+  return kind === 'pipeline' || kind === 'import'
+}
+
 export const App = () => {
   // A stored choice is known at once; without one, the vault is asked whether an executor
   // connection was saved before (the person worked on one) - nothing is mounted until then.
   const [mode, setModeState] = useState<StudioMode | undefined>(() => {
+    if (localAddress()) return 'local'
     const stored = readStoredMode()
     return stored === undefined ? undefined : initialMode(stored, false)
   })
@@ -50,6 +63,15 @@ export const App = () => {
   const setMode = (m: StudioMode) => {
     if (busy || m === mode) return
     saveMode(m)
+    // The executor's screens have no address: the bar shows the Studio's own (a pipeline's path
+    // names one of this browser's).
+    if (m === 'executor' && window.location.pathname !== import.meta.env.BASE_URL) {
+      try {
+        window.history.replaceState(window.history.state, '', import.meta.env.BASE_URL)
+      } catch {
+        // the address stays; the executor's screens do not read it
+      }
+    }
     setModeState(m)
   }
   return (
