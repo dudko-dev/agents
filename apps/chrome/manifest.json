@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Agent by dudko.dev",
   "short_name": "Agent",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "An AI agent in the side panel with your own key: it sees your tabs and the pages you allow, and acts on them when you say so.",
   "minimum_chrome_version": "116",
   "permissions": [

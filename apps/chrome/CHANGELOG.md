@@ -2,6 +2,20 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## 1.3.0 / 2026-12-09
+
+- **The graph of agents** (`/orchestrate <task>`): the command waits for its task and offers a
+  multi-step example; a review loop ends in its builder; the planner makes one node per item; click
+  a node to see each visit - what it was asked, its steps and tool calls, its answer, the route and
+  why, tokens, time, the error in full; nodes that never ran are marked; the answer after a failed
+  graph says what failed (#386, #389).
+- **The agents chip** in the composer: the run's agents with Stop, and the graph (#389).
+- **A message typed while the agent works** goes into that turn; the assistant's questions and one
+  card per approval (#381).
+- New chats get a UUID id; the open chat is kept in the panel's history (Back / Forward) (#387, #391).
+- Muted text reads at 4.5:1 in the light theme; agent words translated in every language (#389, #401).
+- On the cores 1.6.0 and agent-web-ui 1.9.1.
+
 ## 1.2.0 / 2026-12-08
 
 - **One choice per capability** (#361, #363, #368, #370): images, speech to text, read aloud, search
