@@ -94,6 +94,79 @@ that origin - never to another provider, another server, or a stage that does no
 saved, never a key. It protects keys at rest; code running inside the app can still ask for them:
 it is for the person's own key on their own device. A key your app owns belongs on a server.
 
+## The chat's widgets
+
+`AgentChat(controller:)` is the whole chat on any controller: a header (title, status, the
+conversation's tokens, the saved chats, the consent mode), the transcript, what waits for the
+person (consent cards, the model's question) and the message box.
+
+```dart
+AgentChat(
+  controller: local,             // or remote
+  title: 'Assistant',
+  history: ChatStore(db),        // the saved chats in a sidebar (over the chat when narrow)
+  preset: 'paper',               // graphite, paper, liquid, frost, terminal, contrast, orchid
+  theme: 'auto',                 // or 'light' / 'dark' - over a preset's
+  locale: 'de',                  // or labels: AgentLabels.forLocale('de').withOverrides({...})
+  onOpenLink: (href) => launch(href),   // only http(s) / mailto ever reach it
+)
+```
+
+The parts, each usable on its own: `MessageList` (each answer with its own activity: a summary
+"2 steps · 3 tool calls", open while it is produced; the plan; the steps with their text and
+thoughts; every tool call with its status, a preview of its arguments, ≈tokens and duration, the
+whole input and output on demand; the consent decisions and helpers under their step; the answer
+as Markdown; tokens by kind and the duration), `StepList` / `ToolCallRow`, `ToolApprovalPrompt`
+(Allow once / Always allow / Deny - no "Always allow" for an explicit `ask` rule, nor for an agent
+on a server), `ApprovalModeSwitch` (Auto / Ask / Ask always / Read only), `QuestionPrompt` (one
+question at a time, "1 of 2", options as buttons or toggles with Send, "Other…" for the person's
+words, Skip, the time left, keys 1-6), `AgentComposer` (Enter sends, Shift+Enter a new line;
+while the agent works it steers; Stop; the queue; "Not delivered" with Send now / Discard;
+attachments kept minimal: the host's own picker through `onAttach`, chips to remove),
+`UsageBadge`, `ContextMeter`, `PlanStepsView`, `StatusDot`, `ChatHistoryList`, `AgentMarkdown`.
+
+**Every part can be hidden or replaced**: `showHeader`, `showStatus`, `showTotalUsage`,
+`showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showContext`
+(a budget: the context meter), `transcript: TranscriptOptions(showActivity, showToolCalls,
+showUsage, showThoughts, showPlan, activityOpen)`; and builders that get the default as
+`fallback`: `headerBuilder`, `messageBuilder`, `toolCallBuilder`, `approvalBuilder`,
+`questionBuilder`, `composerBuilder`, `emptyState`.
+
+**Accessibility**: every target at least 44 × 44, every icon button named (its tooltip), headings,
+toggles and expanded / collapsed states announced, the status a live region; text over its
+surface at 4.5:1 or more (a test runs Flutter's tap-target, label and contrast guidelines at 320 px
+in every preset, light and dark). A phone of 320 px wide is the floor: nothing overflows.
+
+### Labels in 33 languages
+
+Every string comes from `AgentLabels`: agent-web-ui's catalogs (`./locales`), GENERATED into
+`lib/src/l10n/catalogs/` by `tool/gen_ui_data.mjs` - the same keys (`status.ready`, `steps`,
+`approve`, ...), plural forms by each language's rules (held to the browser's `Intl.PluralRules`
+on recorded samples), numbers written as the language writes them. `AgentLabels.forLocale(tag)`
+picks the language as agent-web-ui does (`pt-BR`, `sr-Latn-RS` → `sr-Latn`, `no` → `nb`, else
+English); `withOverrides({...})` changes any key. A few strings the catalogs do not have yet are
+English here (`flutterOnlyLabels`: the empty state, the subagent statuses, the context meter).
+
+### The look
+
+`AgentChatTheme` resolves the web chat's `--awr-*` tokens (agent-web-ui's `styles.css` and its
+seven presets, GENERATED into `tokens.g.dart`) the way the stylesheet cascades them: the light
+defaults, the dark ones, the glass skin's palette and mapping, a preset's tokens, the host's own
+(`tokens:`). One difference: a filled surface under text (the person's bubble, a filled button)
+is moved just enough to reach 4.5:1 when the tokens fall short (the default dark accent under
+white is 4.47:1).
+
+### Markdown
+
+`AgentMarkdown` draws an answer with agent-web-ui's Markdown parser, ported to Dart (`parse.dart`):
+paragraphs, headings, lists, code blocks, quotes, rules, GFM tables, bold / italic / struck / code,
+links and bare URLs; an answer still being written is drawn as it will stay (`markdownSettled`).
+The Dart tree equals the TypeScript parser's on a corpus of 110 documents (hostile links, raw HTML,
+images, every block). Model output is untrusted: raw HTML is text, a link only for http(s) /
+mailto (never decoded), a file only for a workspace path (decoded BEFORE the check), no picture
+ever loaded. A port rather than a package: the same tree and the same guards as every other front
+end of the chat, nothing to trust beyond it.
+
 ## Saved chats
 
 `openAgentDatabase()` opens one [sembast](https://pub.dev/packages/sembast) database - a file in
@@ -105,7 +178,9 @@ including the web, no native library to ship, BSD-2.
 
 ## Not yet
 
-MCP; skills and the agent's lessons; subagents launched by the model (their events are shown when a
+The other chat parts of the React package: files and the workspace panel, generated media, MCP
+Apps and elicitation cards, voice, the image viewer, the model and thinking menus, slash commands,
+page context. And in the core: MCP; skills and the agent's lessons; subagents launched by the model (their events are shown when a
 server's agent has them); models on the device; voice; attachments to a local agent (the core takes
 text); the Orchestrator mode's graph; other tabs / several windows on one conversation.
 

@@ -229,6 +229,10 @@ const fr: Catalog = {
   'chat.try2':
     'Trie cette liste et supprime les doublons : poire, pomme, figue, pomme, kiwi, poire',
   'chat.try3': 'Aide-moi à écrire un refus poli à une invitation',
+  'chat.orchestrate': 'Exécuter une tâche sous forme de graphe d’agents',
+  'chat.orchestrateHint': 'Décrivez la tâche pour le graphe d’agents.',
+  'chat.orchestrateExample':
+    'Compare trois langages de programmation pour le backend :\n1. Rassemble des informations sur les langages les plus populaires\n2. Choisis les 3 premiers et, en parallèle, les critères pour évaluer un langage\n3. Évalue les langages choisis en parallèle\n4. Fais relire les évaluations par des critiques\n5. Rassemble le résultat dans un joli tableau HTML',
   'chat.settings': 'Réglages',
   'chat.provider': 'Fournisseur',
   'chat.auto': 'Auto',

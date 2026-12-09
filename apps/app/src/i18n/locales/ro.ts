@@ -226,6 +226,10 @@ const ro: Catalog = {
   'chat.try1': 'Câte zile au mai rămas până la sfârșitul anului?',
   'chat.try2': 'Sortează lista și elimină dublurile: pară, măr, smochină, măr, kiwi, pară',
   'chat.try3': 'Ajută-mă să scriu un refuz politicos la o invitație',
+  'chat.orchestrate': 'Rulează o sarcină ca graf de agenți',
+  'chat.orchestrateHint': 'Descrieți sarcina pentru graful de agenți.',
+  'chat.orchestrateExample':
+    'Compară trei limbaje de programare pentru backend:\n1. Adună informații despre cele mai populare limbaje\n2. Alege primele 3 și, în paralel, criteriile după care se evaluează un limbaj\n3. Evaluează în paralel limbajele alese\n4. Pune critici să revizuiască evaluările\n5. Adună rezultatul într-un tabel HTML frumos',
   'chat.settings': 'Setări',
   'chat.provider': 'Furnizor',
   'chat.auto': 'Automat',

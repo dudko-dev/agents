@@ -898,6 +898,8 @@
  "decisionReasons.error": "a hívás nem sikerült",
  "decisionReasons.timeout": "lejárt az idő",
  "decisionReasons.needs-model": "a választáshoz a modell kell",
+ "commandNeedsText([\"Ab «1» x\"])": "Írja be a szöveget a /Ab «1» x után, majd nyomja meg az Entert.",
+ "commandUseExample([\"Ab «1» x\"])": "Próbáljon ki egy példát: Ab «1» x",
  "graphVisits([0])": "⟦hu: 0⟧ látogatás",
  "graphVisits([1])": "⟦hu: 1⟧ látogatás",
  "graphVisits([2])": "⟦hu: 2⟧ látogatás",

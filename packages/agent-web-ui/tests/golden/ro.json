@@ -898,6 +898,8 @@
  "decisionReasons.error": "apelul a eșuat",
  "decisionReasons.timeout": "timpul a expirat",
  "decisionReasons.needs-model": "alegerea are nevoie de model",
+ "commandNeedsText([\"Ab «1» x\"])": "Scrieți textul după /Ab «1» x, apoi apăsați Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Încercați un exemplu: Ab «1» x",
  "graphVisits([0])": "⟦ro: 0⟧ vizite",
  "graphVisits([1])": "⟦ro: 1⟧ vizită",
  "graphVisits([2])": "⟦ro: 2⟧ vizite",

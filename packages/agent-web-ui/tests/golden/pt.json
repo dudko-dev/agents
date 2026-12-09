@@ -898,6 +898,8 @@
  "decisionReasons.error": "a chamada falhou",
  "decisionReasons.timeout": "o tempo esgotou-se",
  "decisionReasons.needs-model": "a escolha precisa do modelo",
+ "commandNeedsText([\"Ab «1» x\"])": "Escreva o seu texto depois de /Ab «1» x e prima Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Experimente um exemplo: Ab «1» x",
  "graphVisits([0])": "⟦pt: 0⟧ visita",
  "graphVisits([1])": "⟦pt: 1⟧ visita",
  "graphVisits([2])": "⟦pt: 2⟧ visitas",

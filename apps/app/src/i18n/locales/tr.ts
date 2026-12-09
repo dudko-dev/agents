@@ -220,6 +220,10 @@ const tr: Catalog = {
   'chat.try1': 'Yılın bitmesine kaç gün kaldı?',
   'chat.try2': 'Bu listeyi sırala ve tekrarları çıkar: armut, elma, incir, elma, kivi, armut',
   'chat.try3': 'Bir daveti kibarca geri çevirmek için yazmama yardım et',
+  'chat.orchestrate': 'Bir görevi ajan grafiği olarak çalıştır',
+  'chat.orchestrateHint': 'Ajan grafiği için görevi açıklayın.',
+  'chat.orchestrateExample':
+    'Backend için üç programlama dilini karşılaştır:\n1. En popüler diller hakkında bilgi topla\n2. İlk 3’ü seç ve paralel olarak bir dili değerlendirme ölçütlerini seç\n3. Seçilen dilleri paralel olarak değerlendir\n4. Değerlendirmeleri eleştirmenlere gözden geçirt\n5. Sonucu güzel bir HTML tablosunda topla',
   'chat.settings': 'Ayarlar',
   'chat.provider': 'Sağlayıcı',
   'chat.auto': 'Otomatik',

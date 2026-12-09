@@ -898,6 +898,8 @@
  "decisionReasons.error": "thirrja dështoi",
  "decisionReasons.timeout": "skadoi koha",
  "decisionReasons.needs-model": "zgjedhja ka nevojë për modelin",
+ "commandNeedsText([\"Ab «1» x\"])": "Shkruani tekstin pas /Ab «1» x, pastaj shtypni Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Provoni një shembull: Ab «1» x",
  "graphVisits([0])": "⟦sq: 0⟧ vizita",
  "graphVisits([1])": "⟦sq: 1⟧ vizitë",
  "graphVisits([2])": "⟦sq: 2⟧ vizita",

@@ -16,6 +16,28 @@ export interface SlashCommand {
    * input and rewrites the goal on submit (e.g. /chess-coach <goal>).
    */
   kind?: 'action' | 'prefix'
+  /**
+   * For 'action' commands: whether it needs text after its name. `'optional'` (the default) runs
+   * at once - picked from the "/" menu, or on Enter - with whatever follows the name (often
+   * nothing: /compact). `'required'` (e.g. /orchestrate <task>): picked from the menu it puts
+   * "/name " in the box and focuses it, as a 'prefix' command does; Enter with nothing after the
+   * name keeps the box and says what to type (the `commandNeedsText` label and `argsHint`); Enter
+   * with text runs it and clears the box. 'prefix' commands always need text (or an attachment).
+   */
+  args?: 'optional' | 'required'
+  /**
+   * What to write after the name, in the host's words ("Describe the task for the graph of
+   * agents."): said when the command is picked and when Enter finds nothing after the name.
+   * Without it the notice names the command's `description`.
+   */
+  argsHint?: string
+  /**
+   * Texts the person can take with one click where the command asks for its text (picked from the
+   * menu, or Enter with nothing after the name): each a button in that notice, named by its first
+   * line (`commandUseExample`), that puts "/name " and the text in the box - editable, NOT sent.
+   * For a command whose text is easier shown than said (a task for a graph of agents, say).
+   */
+  examples?: string[]
   /** For 'action' commands: what to do (receives the text after the name). */
   run?: (args: string) => void | Promise<void>
   /** For 'prefix' commands: the goal to send, built from the text after the name. */
@@ -129,6 +151,70 @@ export const waitingSendStep = (input: NotReadyInput): WaitingSendStep => {
   if (input.status === 'error') return 'failed'
   return 'stop'
 }
+
+/** Whether a command takes the text after its name: a 'prefix' command, or `args: 'required'`. */
+export const commandNeedsText = (cmd: Pick<SlashCommand, 'kind' | 'args'>): boolean =>
+  cmd.kind === 'prefix' || cmd.args === 'required'
+
+/**
+ * What picking a command from the "/" menu does: `'prefill'` - "/name " goes into the box, focused,
+ * for the text the command needs; `'run'` - it runs at once (with no text: what is typed while the
+ * menu is open is the name).
+ */
+export const commandPickAction = (cmd: Pick<SlashCommand, 'kind' | 'args'>): 'prefill' | 'run' =>
+  commandNeedsText(cmd) ? 'prefill' : 'run'
+
+/** What Enter on "/name text" does (see {@link commandSubmitIntent}). */
+export type CommandSubmitIntent =
+  /** An 'action' command: run it with the text, clear the box. */
+  | 'run'
+  /** A 'prefix' command: send the goal it builds. */
+  | 'send'
+  /** Nothing after a name that needs text: keep the box and say what to type - never silent. */
+  | 'needs-text'
+  /** No such command: nothing happens, the text stays. */
+  | 'unknown'
+
+/**
+ * Decide what Enter means for a "/command": an action runs (unless it needs text and has none),
+ * a prefix command sends what it builds (it needs text, or an attachment to send).
+ */
+export const commandSubmitIntent = (input: {
+  command: Pick<SlashCommand, 'kind' | 'args'> | undefined
+  /** The text after the name, trimmed. */
+  args: string
+  hasAttachments: boolean
+}): CommandSubmitIntent => {
+  const { command, args } = input
+  if (!command) return 'unknown'
+  if (command.kind === 'prefix') return args || input.hasAttachments ? 'send' : 'needs-text'
+  return command.args === 'required' && !args ? 'needs-text' : 'run'
+}
+
+/** The words of the notice for a command that needs text: the label, then the host's hint. */
+export const commandNeedsTextNotice = (
+  cmd: Pick<SlashCommand, 'name' | 'description' | 'argsHint'>,
+  labels: Pick<AgentLabels, 'commandNeedsText'>,
+): string => {
+  const hint = (cmd.argsHint ?? cmd.description).trim()
+  const said = labels.commandNeedsText(cmd.name)
+  return hint ? `${said} ${hint}` : said
+}
+
+/** The longest title an example's button shows (its first line, cut with an ellipsis). */
+export const COMMAND_EXAMPLE_TITLE_MAX = 80
+
+/** What an example's button is named by: its first line, without a closing colon, cut. */
+export const commandExampleTitle = (example: string): string => {
+  const first = (example.trim().split(/\r?\n/)[0] ?? '').trim().replace(/[:：]\s*$/, '')
+  return first.length > COMMAND_EXAMPLE_TITLE_MAX
+    ? `${first.slice(0, COMMAND_EXAMPLE_TITLE_MAX - 1).trimEnd()}…`
+    : first
+}
+
+/** What the box holds once an example is taken: the command and the example, lines kept. */
+export const commandWithExample = (cmd: Pick<SlashCommand, 'name'>, example: string): string =>
+  `/${cmd.name} ${example.trim()}`
 
 /** Commands matching what was typed after "/" — name prefix first, then substring. */
 export const filterCommands = (commands: SlashCommand[], query: string): SlashCommand[] => {

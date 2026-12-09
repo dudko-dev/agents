@@ -898,6 +898,8 @@
  "decisionReasons.error": "wywołanie nie powiodło się",
  "decisionReasons.timeout": "przekroczono czas",
  "decisionReasons.needs-model": "wybór wymaga modelu",
+ "commandNeedsText([\"Ab «1» x\"])": "Wpisz tekst po /Ab «1» x i naciśnij Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Wypróbuj przykład: Ab «1» x",
  "graphVisits([0])": "⟦pl: 0⟧ wizyt",
  "graphVisits([1])": "⟦pl: 1⟧ wizyta",
  "graphVisits([2])": "⟦pl: 2⟧ wizyty",

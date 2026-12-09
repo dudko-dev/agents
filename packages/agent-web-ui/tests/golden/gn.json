@@ -898,6 +898,8 @@
  "decisionReasons.error": "ñehenói ndoikói",
  "decisionReasons.timeout": "aravo opa",
  "decisionReasons.needs-model": "poravo oikotevẽ modelo",
+ "commandNeedsText([\"Ab «1» x\"])": "Ehai ne moñe’ẽrã /Ab «1» x rire, ha emboguejy Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Eha’ã peteĩ techapyrã: Ab «1» x",
  "graphVisits([0])": "⟦gn: 0⟧ jeho",
  "graphVisits([1])": "⟦gn: 1⟧ jeho",
  "graphVisits([2])": "⟦gn: 2⟧ jeho",

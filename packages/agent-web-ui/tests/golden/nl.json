@@ -898,6 +898,8 @@
  "decisionReasons.error": "de aanroep is mislukt",
  "decisionReasons.timeout": "de tijd is verstreken",
  "decisionReasons.needs-model": "de keuze heeft het model nodig",
+ "commandNeedsText([\"Ab «1» x\"])": "Typ je tekst na /Ab «1» x en druk op Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Probeer een voorbeeld: Ab «1» x",
  "graphVisits([0])": "⟦nl: 0⟧ bezoeken",
  "graphVisits([1])": "⟦nl: 1⟧ bezoek",
  "graphVisits([2])": "⟦nl: 2⟧ bezoeken",

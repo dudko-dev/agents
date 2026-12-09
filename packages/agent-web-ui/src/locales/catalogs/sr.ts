@@ -145,6 +145,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Разговор је сажет да би стао · {before} → {after} токена',
   'group.commands': 'Команде',
   'group.consent': 'Дозволе',
+  commandNeedsText: 'Упишите текст после /{name}, па притисните Enter.',
+  commandUseExample: 'Испробајте пример: {title}',
   'cmd.compact': 'Сажми разговор и ослободи места',
   'cmd.new': 'Очисти овај разговор',
   'cmd.stop': 'Заустави тренутни одговор',

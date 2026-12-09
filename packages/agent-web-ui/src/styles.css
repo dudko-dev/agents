@@ -1692,6 +1692,22 @@
   width: 22px;
   height: 22px;
 }
+/* A notice's own buttons under its words (a command's examples): each on its lines, wrapped. */
+.awr-notice__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 4px;
+}
+.awr-notice__action {
+  flex: none;
+  max-width: 100%;
+  min-height: 24px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 
 /* ── Another tab of the site: its run followed here, or this run waits for it ── */
 .awr-tabnote {

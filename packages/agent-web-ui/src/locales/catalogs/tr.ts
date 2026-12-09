@@ -143,6 +143,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Sohbet sığması için özetlendi · {before} → {after} token',
   'group.commands': 'Komutlar',
   'group.consent': 'İzinler',
+  commandNeedsText: 'Metninizi /{name} komutundan sonra yazın ve Enter’a basın.',
+  commandUseExample: 'Bir örnek deneyin: {title}',
   'cmd.compact': 'Yer açmak için sohbeti özetle',
   'cmd.new': 'Bu sohbeti temizle',
   'cmd.stop': 'Geçerli yanıtı durdur',

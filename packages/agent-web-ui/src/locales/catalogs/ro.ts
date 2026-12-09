@@ -148,6 +148,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Conversația a fost rezumată ca să încapă · {before} → {after} tokenuri',
   'group.commands': 'Comenzi',
   'group.consent': 'Permisiuni',
+  commandNeedsText: 'Scrieți textul după /{name}, apoi apăsați Enter.',
+  commandUseExample: 'Încercați un exemplu: {title}',
   'cmd.compact': 'Rezumați conversația pentru a face loc',
   'cmd.new': 'Goliți această conversație',
   'cmd.stop': 'Opriți răspunsul curent',

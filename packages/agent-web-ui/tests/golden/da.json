@@ -898,6 +898,8 @@
  "decisionReasons.error": "kaldet mislykkedes",
  "decisionReasons.timeout": "tiden løb ud",
  "decisionReasons.needs-model": "valget kræver modellen",
+ "commandNeedsText([\"Ab «1» x\"])": "Skriv din tekst efter /Ab «1» x, og tryk på Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Prøv et eksempel: Ab «1» x",
  "graphVisits([0])": "⟦da: 0⟧ besøg",
  "graphVisits([1])": "⟦da: 1⟧ besøg",
  "graphVisits([2])": "⟦da: 2⟧ besøg",

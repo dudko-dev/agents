@@ -174,6 +174,14 @@ export interface AgentLabels {
    */
   attachmentSaveFailed: (names: string) => string
   commandGroups: { commands: string; consent: string; skills: string }
+  /**
+   * Enter on a command that needs text (`SlashCommand.args: 'required'`, or a 'prefix' command)
+   * with nothing after its name - and a command like that picked from the menu: what to do. The
+   * composer adds the command's `argsHint` (else its description) after it.
+   */
+  commandNeedsText: (name: string) => string
+  /** The button that puts one of a command's `examples` in the box (its first line). */
+  commandUseExample: (title: string) => string
   commandDescriptions: {
     compact: string
     new: string
@@ -908,6 +916,8 @@ export const defaultLabels: AgentLabels = {
   attachmentSaveFailed: (names) =>
     `${names}: could not be saved in the files, so the message was not sent. Free some space or remove it, then send again.`,
   commandGroups: { commands: 'Commands', consent: 'Consent', skills: 'Skills' },
+  commandNeedsText: (name) => `Type your text after /${name}, then press Enter.`,
+  commandUseExample: (title) => `Try an example: ${title}`,
   commandDescriptions: {
     compact: 'Summarise the conversation to free context',
     new: 'Start a new conversation',

@@ -898,6 +898,8 @@
  "decisionReasons.error": "the call failed",
  "decisionReasons.timeout": "timed out",
  "decisionReasons.needs-model": "the choice needs the model",
+ "commandNeedsText([\"Ab «1» x\"])": "Type your text after /Ab «1» x, then press Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Try an example: Ab «1» x",
  "graphVisits([0])": "⟦en: 0⟧ visits",
  "graphVisits([1])": "⟦en: 1⟧ visit",
  "graphVisits([2])": "⟦en: 2⟧ visits",

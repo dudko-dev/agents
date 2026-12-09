@@ -142,6 +142,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Nou rezime konvèsasyon an pou l ka antre · {before} → {after} token',
   'group.commands': 'Kòmand',
   'group.consent': 'Pèmisyon',
+  commandNeedsText: 'Ekri tèks ou apre /{name}, epi peze Enter.',
+  commandUseExample: 'Eseye yon egzanp: {title}',
   'cmd.compact': 'Rezime konvèsasyon an pou libere plas',
   'cmd.new': 'Netwaye konvèsasyon sa a',
   'cmd.stop': 'Kanpe repons k ap fèt la',

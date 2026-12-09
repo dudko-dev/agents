@@ -898,6 +898,8 @@
  "decisionReasons.error": "позив није успео",
  "decisionReasons.timeout": "истекло је време",
  "decisionReasons.needs-model": "избор треба модел",
+ "commandNeedsText([\"Ab «1» x\"])": "Упишите текст после /Ab «1» x, па притисните Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Испробајте пример: Ab «1» x",
  "graphVisits([0])": "⟦sr: 0⟧ посета",
  "graphVisits([1])": "⟦sr: 1⟧ посета",
  "graphVisits([2])": "⟦sr: 2⟧ посете",

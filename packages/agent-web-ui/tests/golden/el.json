@@ -898,6 +898,8 @@
  "decisionReasons.error": "η κλήση απέτυχε",
  "decisionReasons.timeout": "έληξε ο χρόνος",
  "decisionReasons.needs-model": "η επιλογή χρειάζεται το μοντέλο",
+ "commandNeedsText([\"Ab «1» x\"])": "Γράψτε το κείμενό σας μετά το /Ab «1» x και πατήστε Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Δοκιμάστε ένα παράδειγμα: Ab «1» x",
  "graphVisits([0])": "⟦el: 0⟧ επισκέψεις",
  "graphVisits([1])": "⟦el: 1⟧ επίσκεψη",
  "graphVisits([2])": "⟦el: 2⟧ επισκέψεις",

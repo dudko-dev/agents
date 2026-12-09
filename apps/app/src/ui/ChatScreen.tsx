@@ -1246,16 +1246,18 @@ export const ChatScreen = ({
         </Suspense>
       )}
       composer={{
-        // `/orchestrate <task>`: this one run lays the task out as a graph of agents.
+        // `/orchestrate <task>`: this one run lays the task out as a graph of agents. It needs its
+        // task: picked from the "/" menu it waits in the box for it, an empty Enter says what to
+        // type - with an example of a task a graph is for, one click into the box (not sent).
         commands: [
           {
             name: 'orchestrate',
-            description:
-              (labels as { graphOpen?: string } | undefined)?.graphOpen ?? 'Graph of agents',
+            description: t('chat.orchestrate'),
             kind: 'action',
-            run: (args) => {
-              if (args.trim()) void controller.run(args.trim(), { mode: 'orchestrator' })
-            },
+            args: 'required',
+            argsHint: t('chat.orchestrateHint'),
+            examples: [t('chat.orchestrateExample')],
+            run: (args) => void controller.run(args.trim(), { mode: 'orchestrator' }),
           },
         ],
         model: {

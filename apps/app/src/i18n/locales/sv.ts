@@ -222,6 +222,10 @@ const sv: Catalog = {
   'chat.try1': 'Hur många dagar är det kvar till årets slut?',
   'chat.try2': 'Sortera listan och ta bort dubbletterna: päron, äpple, fikon, äpple, kiwi, päron',
   'chat.try3': 'Hjälp mig skriva ett artigt nej till en inbjudan',
+  'chat.orchestrate': 'Kör en uppgift som en graf av agenter',
+  'chat.orchestrateHint': 'Beskriv uppgiften för grafen av agenter.',
+  'chat.orchestrateExample':
+    'Jämför tre programmeringsspråk för backend:\n1. Samla information om de mest populära språken\n2. Välj topp 3 och välj samtidigt kriterierna ett språk ska bedömas efter\n3. Bedöm de valda språken parallellt\n4. Låt kritiker granska bedömningarna\n5. Sammanställ resultatet i en snygg HTML-tabell',
   'chat.settings': 'Inställningar',
   'chat.provider': 'Leverantör',
   'chat.auto': 'Automatiskt',

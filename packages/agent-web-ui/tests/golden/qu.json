@@ -898,6 +898,8 @@
  "decisionReasons.error": "waqyay mana atikurqanchu",
  "decisionReasons.timeout": "pacha tukukurqan",
  "decisionReasons.needs-model": "akllayqa modelota munan",
+ "commandNeedsText([\"Ab «1» x\"])": "Qillqasqaykita /Ab «1» x qhipanpi qillqay, chaymanta Enter ñit’iy.",
+ "commandUseExample([\"Ab «1» x\"])": "Huk ejemplota llamiy: Ab «1» x",
  "graphVisits([0])": "⟦qu: 0⟧ watukuykuna",
  "graphVisits([1])": "⟦qu: 1⟧ watukuy",
  "graphVisits([2])": "⟦qu: 2⟧ watukuykuna",

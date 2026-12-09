@@ -204,6 +204,8 @@ export const ES_LABELS: AgentLabels = {
   attachmentSaveFailed: (names) =>
     `${names}: no se pudo guardar en los archivos, así que el mensaje no se envió. Libera espacio o quítalo y vuelve a enviarlo.`,
   commandGroups: { commands: 'Comandos', consent: 'Consentimiento', skills: 'Habilidades' },
+  commandNeedsText: (name) => `Escribe tu texto después de /${name} y pulsa Intro.`,
+  commandUseExample: (title) => `Prueba un ejemplo: ${title}`,
   commandDescriptions: {
     compact: 'Resumir la conversación para liberar contexto',
     new: 'Iniciar una conversación nueva',
@@ -812,6 +814,9 @@ export const DE_LABELS: AgentLabels = {
   attachmentSaveFailed: (names) =>
     `${names}: konnte nicht in den Dateien gespeichert werden, die Nachricht wurde nicht gesendet. Gib Speicher frei oder entferne die Datei und sende erneut.`,
   commandGroups: { commands: 'Befehle', consent: 'Freigabe', skills: 'Skills' },
+  commandNeedsText: (name) =>
+    `Schreiben Sie Ihren Text hinter /${name} und drücken Sie dann die Eingabetaste.`,
+  commandUseExample: (title) => `Ein Beispiel ausprobieren: ${title}`,
   commandDescriptions: {
     compact: 'Unterhaltung zusammenfassen, um Kontext freizugeben',
     new: 'Neue Unterhaltung beginnen',

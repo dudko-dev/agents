@@ -223,6 +223,10 @@ const fi: Catalog = {
   'chat.try2':
     'Järjestä tämä luettelo ja poista toistot: päärynä, omena, viikuna, omena, kiivi, päärynä',
   'chat.try3': 'Auta minua kirjoittamaan kohtelias kieltäytyminen kutsusta',
+  'chat.orchestrate': 'Suorita tehtävä agenttien graafina',
+  'chat.orchestrateHint': 'Kuvaile tehtävä agenttien graafille.',
+  'chat.orchestrateExample':
+    'Vertaa kolmea ohjelmointikieltä backendiin:\n1. Kerää tietoa suosituimmista kielistä\n2. Valitse kolme parasta ja valitse samalla kriteerit, joilla kieli arvioidaan\n3. Arvioi valitut kielet rinnakkain\n4. Anna kriitikoiden käydä arviot läpi\n5. Kokoa tulos siistiksi HTML-taulukoksi',
   'chat.settings': 'Asetukset',
   'chat.provider': 'Tarjoaja',
   'chat.auto': 'Automaattinen',

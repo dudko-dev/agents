@@ -898,6 +898,8 @@
  "decisionReasons.error": "poziv nije uspio",
  "decisionReasons.timeout": "isteklo je vrijeme",
  "decisionReasons.needs-model": "izbor treba model",
+ "commandNeedsText([\"Ab «1» x\"])": "Upišite tekst iza /Ab «1» x, a zatim pritisnite Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Isprobajte primjer: Ab «1» x",
  "graphVisits([0])": "⟦hr: 0⟧ posjeta",
  "graphVisits([1])": "⟦hr: 1⟧ posjet",
  "graphVisits([2])": "⟦hr: 2⟧ posjeta",

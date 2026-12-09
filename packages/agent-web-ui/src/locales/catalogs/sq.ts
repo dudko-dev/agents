@@ -146,6 +146,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Biseda u përmblodh që të nxërë · {before} → {after} token-a',
   'group.commands': 'Komandat',
   'group.consent': 'Lejet',
+  commandNeedsText: 'Shkruani tekstin pas /{name}, pastaj shtypni Enter.',
+  commandUseExample: 'Provoni një shembull: {title}',
   'cmd.compact': 'Përmblidh bisedën për të liruar vend',
   'cmd.new': 'Pastro këtë bisedë',
   'cmd.stop': 'Ndalo përgjigjen aktuale',

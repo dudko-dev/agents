@@ -898,6 +898,8 @@
  "decisionReasons.error": "извикването не успя",
  "decisionReasons.timeout": "времето изтече",
  "decisionReasons.needs-model": "изборът изисква модела",
+ "commandNeedsText([\"Ab «1» x\"])": "Напишете текста си след /Ab «1» x и натиснете Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Опитайте пример: Ab «1» x",
  "graphVisits([0])": "⟦bg: 0⟧ посещения",
  "graphVisits([1])": "⟦bg: 1⟧ посещение",
  "graphVisits([2])": "⟦bg: 2⟧ посещения",

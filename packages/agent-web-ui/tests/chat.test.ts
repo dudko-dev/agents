@@ -11,6 +11,12 @@ import {
   ChatHistoryStore,
   attachmentsText,
   chatTitle,
+  commandExampleTitle,
+  commandNeedsText,
+  commandNeedsTextNotice,
+  commandWithExample,
+  commandPickAction,
+  commandSubmitIntent,
   createInitialAgentState,
   defaultLabels,
   filterCommands,
@@ -74,6 +80,83 @@ test('filterCommands: name prefix first, then substring of name or description',
     ['compact'],
   )
   assert.equal(filterCommands(cmds, '').length, 3)
+})
+
+test('a command that needs text: picked, it is put in the box; an empty Enter says so, never runs', () => {
+  const plain: SlashCommand = { name: 'compact', description: 'Summarise' }
+  const optional: SlashCommand = { name: 'think', description: 'Think', args: 'optional' }
+  const required: SlashCommand = {
+    name: 'orchestrate',
+    description: 'Graph of agents',
+    kind: 'action',
+    args: 'required',
+    argsHint: 'Describe the task for the graph of agents.',
+  }
+  const prefix: SlashCommand = { name: 'chess-coach', description: 'Chess', kind: 'prefix' }
+  // Which commands take text.
+  assert.equal(commandNeedsText(plain), false)
+  assert.equal(commandNeedsText(optional), false)
+  assert.equal(commandNeedsText(required), true)
+  assert.equal(commandNeedsText(prefix), true)
+  // Picked from the "/" menu: an action that needs text is NOT run with nothing - it goes in the box.
+  assert.equal(commandPickAction(plain), 'run')
+  assert.equal(commandPickAction(optional), 'run')
+  assert.equal(commandPickAction(required), 'prefill')
+  assert.equal(commandPickAction(prefix), 'prefill')
+  // Enter.
+  const enter = (command: SlashCommand | undefined, args: string, hasAttachments = false) =>
+    commandSubmitIntent({ command, args, hasAttachments })
+  assert.equal(enter(plain, ''), 'run')
+  assert.equal(enter(optional, ''), 'run')
+  assert.equal(enter(optional, 'high'), 'run')
+  assert.equal(enter(required, ''), 'needs-text')
+  // An attachment is not the text an action needs: it still says what to type.
+  assert.equal(enter(required, '', true), 'needs-text')
+  assert.equal(enter(required, 'plan a trip'), 'run')
+  assert.equal(enter(prefix, ''), 'needs-text')
+  assert.equal(enter(prefix, '', true), 'send')
+  assert.equal(enter(prefix, 'e4 or d4?'), 'send')
+  assert.equal(enter(undefined, 'x'), 'unknown')
+  // The words: the label, then the host's hint (else the description).
+  assert.equal(
+    commandNeedsTextNotice(required, defaultLabels),
+    'Type your text after /orchestrate, then press Enter. Describe the task for the graph of agents.',
+  )
+  assert.equal(
+    commandNeedsTextNotice(prefix, defaultLabels),
+    'Type your text after /chess-coach, then press Enter. Chess',
+  )
+  assert.equal(
+    commandNeedsTextNotice({ name: 'x', description: '  ' }, defaultLabels),
+    'Type your text after /x, then press Enter.',
+  )
+  // Translated: the label is the language's, the hint is the host's own words.
+  const ru = mergeLabels(defaultLabels, {
+    commandNeedsText: (n: string) => `Напишите текст после /${n}.`,
+  })
+  assert.equal(
+    commandNeedsTextNotice(required, ru),
+    'Напишите текст после /orchestrate. Describe the task for the graph of agents.',
+  )
+})
+
+test("a command's examples: named by the first line, put in the box whole, lines kept", () => {
+  const example = 'Compare three languages:\n1. Collect the top ones\n2. Score them in parallel'
+  assert.equal(commandExampleTitle(example), 'Compare three languages')
+  assert.equal(commandExampleTitle('  One line only.  '), 'One line only.')
+  assert.equal(commandExampleTitle('Сравни три языка：\r\n1. …'), 'Сравни три языка')
+  const long = 'x'.repeat(200)
+  assert.equal(commandExampleTitle(long).length, 80)
+  assert.ok(commandExampleTitle(long).endsWith('…'))
+  assert.equal(
+    commandWithExample({ name: 'orchestrate' }, `\n${example}\n`),
+    `/orchestrate ${example}`,
+  )
+  // What the box then holds is the command with its text: Enter runs it.
+  assert.deepEqual(parseSlash(commandWithExample({ name: 'orchestrate' }, example)), {
+    name: 'orchestrate',
+    args: example,
+  })
 })
 
 test('attachmentKindOf sorts images, PDFs, text and other files', () => {

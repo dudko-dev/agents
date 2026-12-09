@@ -97,6 +97,8 @@ const TEXT_KEYS = [
   'fileDownload',
   'htmlLinkedFiles',
   'htmlFrameName',
+  'commandNeedsText',
+  'commandUseExample',
 ]
 
 export const SAMPLES: Record<string, Args[]> = {

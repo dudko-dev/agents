@@ -898,6 +898,8 @@
  "decisionReasons.error": "volání selhalo",
  "decisionReasons.timeout": "vypršel čas",
  "decisionReasons.needs-model": "volba potřebuje model",
+ "commandNeedsText([\"Ab «1» x\"])": "Napište text za /Ab «1» x a stiskněte Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Vyzkoušet příklad: Ab «1» x",
  "graphVisits([0])": "⟦cs: 0⟧ návštěv",
  "graphVisits([1])": "⟦cs: 1⟧ návštěva",
  "graphVisits([2])": "⟦cs: 2⟧ návštěvy",

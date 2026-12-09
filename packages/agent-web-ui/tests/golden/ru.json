@@ -898,6 +898,8 @@
  "decisionReasons.error": "вызов не удался",
  "decisionReasons.timeout": "время вышло",
  "decisionReasons.needs-model": "для выбора нужна модель",
+ "commandNeedsText([\"Ab «1» x\"])": "Напишите текст после /Ab «1» x и нажмите Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Попробовать пример: Ab «1» x",
  "graphVisits([0])": "⟦ru: 0⟧ визитов",
  "graphVisits([1])": "⟦ru: 1⟧ визит",
  "graphVisits([2])": "⟦ru: 2⟧ визита",

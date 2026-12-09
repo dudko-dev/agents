@@ -898,6 +898,8 @@
  "decisionReasons.error": "kutsu epäonnistui",
  "decisionReasons.timeout": "aikakatkaisu",
  "decisionReasons.needs-model": "valinta tarvitsee mallin",
+ "commandNeedsText([\"Ab «1» x\"])": "Kirjoita tekstisi komennon /Ab «1» x perään ja paina Enteriä.",
+ "commandUseExample([\"Ab «1» x\"])": "Kokeile esimerkkiä: Ab «1» x",
  "graphVisits([0])": "⟦fi: 0⟧ käyntiä",
  "graphVisits([1])": "⟦fi: 1⟧ käynti",
  "graphVisits([2])": "⟦fi: 2⟧ käyntiä",

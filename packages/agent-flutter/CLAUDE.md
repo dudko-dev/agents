@@ -28,13 +28,29 @@ avoided goes in the README.
 - `lib/src/vault/` — `vault.dart` (`SecretVault`, `ProviderCredentialStore`), `vault_io.dart`
   (flutter_secure_storage), `vault_web.dart` (WebCrypto + IndexedDB), picked by a conditional
   export (`vault_platform.dart`).
+- `lib/src/l10n/` — `labels.dart` (`AgentLabels`, `AgentLabelsScope`, `agentLabelLocaleOf`),
+  `plural.dart` (the 33 languages' integer plural rules), `catalogs/*.g.dart` (GENERATED).
+- `lib/src/theme/` — `theme.dart` (`AgentChatTheme`: the token cascade, CSS colour / shadow / font
+  parsing, `readableFill`), `tokens.g.dart` (GENERATED).
+- `lib/src/markdown/parse.dart` — the Markdown parser (a port of agent-web-ui's `./markdown`).
+- `lib/src/widgets/` — `agent_chat.dart` (`AgentChat`, `ChatHistoryList`), `messages.dart`,
+  `steps.dart`, `prompts.dart` (approval, mode switch, question), `composer.dart`, `parts.dart`
+  (usage, context meter, plan, status, `ChatCard`, `ChatButton`), `markdown_view.dart`,
+  `format.dart`.
+- `tool/gen_ui_data.mjs` — writes the GENERATED files from agent-web-ui's `dist` (the catalogs,
+  the tokens and presets, the plural samples, the Markdown cases of `tool/markdown_corpus.json`);
+  `--check` fails when they are stale (`test/labels_test.dart` runs it). Never edit a `.g.dart`.
 - `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`),
   `database_io.dart` / `database_web.dart`.
 - `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame), `reference_test.dart`
   (the gateway scenarios through the remote controller against `reference/serve.ts`, which it
   starts), `local_controller_test.dart` (the Dart core against `helpers/scripted_model.dart`, a port
   of agent-protocol's scripted model), `vault_test.dart`, `web/vault_web_test.dart` (Chrome),
-  `store_test.dart`, `reducer_test.dart`; `helpers/matchers.dart` (agent-protocol's matchers).
+  `store_test.dart`, `reducer_test.dart`, `remote_controller_test.dart`, `labels_test.dart`,
+  `theme_test.dart`, `markdown_test.dart` (the corpus against the TypeScript trees),
+  `widgets_test.dart` (what a person sees and does; 320 px in every preset and scheme with the
+  tap-target, label and contrast guidelines), `golden_test.dart` (Linux only, `goldens/`);
+  `helpers/matchers.dart` (agent-protocol's matchers), `helpers/fake_controller.dart`.
 
 ## Commands
 
@@ -57,10 +73,25 @@ own archive). Dart's formatter, page width 100; `flutter analyze --fatal-infos` 
 - The reference test plays `conformance/scenarios/*.json` through the controller; a step the
   runner does not know fails it - a new scenario step is added to the runner here.
 
+## Widgets
+
+- Every user-visible string through `AgentLabels` (a catalog key, or `flutterOnlyLabels` when the
+  catalogs have none yet - keep that list short); every colour, radius and size from
+  `AgentChatTheme`. Every part has a `show*` flag or a builder with the default as `fallback`.
+- 44 px targets (`minTarget`), a tooltip on every icon button, `Semantics` for headings, toggles,
+  expanded states; `widgets_test.dart` runs the guidelines at 320 px in every preset and scheme -
+  a new part goes into that test's conversation.
+- Material widgets come from `package:material_ui` (Flutter 3.50 deprecates
+  `package:flutter/material.dart`).
+- Goldens: `flutter test --update-goldens test/golden_test.dart` after a deliberate change of the
+  look (Linux, the pinned Flutter).
+
 ## Security guards
 
 The credential binding (`ProviderCredentialStore`: provider type, origin, https / loopback, the
 unscoped store answering nothing, a ref two providers share, the record's shape), the web vault
-(non-extractable key, ciphertext only, a fresh IV), the controller applying `scopedTo`, and
-`withoutOwnWords`: each guard has a test, and a change to one needs a mutation check (break it, see
+(non-extractable key, ciphertext only, a fresh IV), the controller applying `scopedTo`,
+`withoutOwnWords`, the remote controller (the protocol version, the cursor skip), and the Markdown
+parser (links only http(s) / mailto never decoded, workspace paths decoded before the check, a
+link's words hold no link, raw HTML as text): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).
