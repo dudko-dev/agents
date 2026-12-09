@@ -69,6 +69,13 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `estimateTokens`; `RunControl` (messages into a running run, `subagents()`, `stopSubagent(id)`);
   a `ContextStore` with `MemoryStore`; `runErrorOf`; `agent.compact()` (summarise the stored
   conversation now).
+- **Files**: `VirtualFileSystem` (a port of the browser core's workspace: absolute POSIX-like
+  paths, never above the root, a size cap per file, namespaces, data URLs, a change stream; where it
+  keeps the files is a `VfsStore` - in memory by default, the Flutter package's on the device's
+  database) and `createFileTools(vfs)` (`fs_list`, `fs_read` with `startLine` / `endLine`,
+  `fs_write` with `append` - writes to one path one after another -, `fs_delete`; the reads marked
+  read-only; `file.written` / `file.deleted` events). A listing is ordered by the path case folded,
+  then by its code units (the browser's `localeCompare` is ICU's).
 - **Attachments**: `RunOptions(images: [...], files: [...])` (`RunFile`: bytes, base64, a data URL
   or an http(s) URL) reach the planner, the executor and the synthesizer as file parts; a model
   known not to take a kind (`inputs`, `vision`, else `supportsImages` / `supportsPdf`) ends the run

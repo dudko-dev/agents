@@ -166,4 +166,25 @@ void main() {
     expect(await memory.load('s'), hasLength(1));
     expect(await store.get('s'), isNotNull);
   });
+
+  test(
+    'the workspace on the device: files by namespace, a record that is not a file skipped',
+    () async {
+      final a = VirtualFileSystem(store: SembastVfsStore(db), namespace: 'a');
+      final b = VirtualFileSystem(store: SembastVfsStore(db), namespace: 'b');
+      await a.write('/docs/x.md', '# X');
+      await a.writeDataUrl('/p.png', 'data:image/png;base64,iVBORw0KGgo=');
+      await b.write('/y.txt', 'y');
+      expect([for (final f in await a.list()) f.path], ['/docs/x.md', '/p.png']);
+      expect([for (final f in await b.list()) f.path], ['/y.txt']);
+      expect((await a.read('/p.png'))!.encoding, 'base64');
+      // Reopened over the same database, the files are there.
+      final again = VirtualFileSystem(store: SembastVfsStore(db), namespace: 'a');
+      expect((await again.read('/docs/x.md'))!.content, '# X');
+      await stringMapStoreFactory.store('files').record('a:/bad').put(db, {'path': 1});
+      expect([for (final f in await again.list()) f.path], ['/docs/x.md', '/p.png']);
+      expect(await again.delete('/docs/x.md'), isTrue);
+      expect(await again.read('/docs/x.md'), isNull);
+    },
+  );
 }
