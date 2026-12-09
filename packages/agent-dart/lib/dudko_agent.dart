@@ -50,6 +50,7 @@ export 'src/loop_types.dart';
 export 'src/mcp/apps.dart';
 export 'src/mcp/connect.dart';
 export 'src/mcp/elicitation.dart';
+export 'src/mcp/jws.dart' show generateEs256PrivateJwk, jwsSign, publicJwkOf;
 export 'src/mcp/listen.dart';
 export 'src/mcp/oauth.dart';
 export 'src/mcp/shared.dart';

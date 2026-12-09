@@ -359,6 +359,21 @@ connects what is on.
   (the core's provider: the guards of the browser core), the access token in the vault under the
   server's address and deleted with it; a provider made for another address is refused. Without
   `enterpriseProvider` the form does not offer the kind and such a server does not connect.
+  The client's signing key (`private_key_jwt`) is never a JWK the app holds: `openMcpEnterpriseKey(keyId:
+  'corp')` makes an ES256 key the first time (or imports one, `importJwk:`, the first time only)
+  and answers an `McpEnterpriseKey` - an `EnterpriseAssertionSigner` the core's provider takes as
+  `privateKey` (`algorithm: 'ES256'`, `keyId: key.keyId`); register `await key.publicJwk()` with
+  the IdP / the authorization server. Where the key lives:
+
+  | Platform | The private key |
+  | --- | --- |
+  | Web | a WebCrypto ECDSA P-256 `CryptoKey`, made or imported NON-EXTRACTABLE, in IndexedDB (`<namespace>-mcp-keys`) - the vault's design: script, this package included, can only sign with it (`crypto.subtle.sign`), never read it |
+  | Android, iOS, macOS, Windows, Linux | the private JWK in the app's secure vault (flutter_secure_storage: Keystore-backed encryption, the Keychain, DPAPI, libsecret) under `mcp-enterprise-key:<keyId>`, read for each signature and let go with it - never in a field, sembast, a log or an error |
+
+  No maintained permissive package offers hardware-backed, non-exportable P-256 signing (Android
+  Keystore / Secure Enclave) at the reach this package asks of a dependency (checked 2026-12: the
+  closest, MIT-licensed `biometric_signature`, has some 39 000 downloads a month), so mobile keeps
+  the vault. An app that has its own keystore passes any `EnterpriseAssertionSigner` instead.
 - **A server's skills** (`McpServerSpec(skills: true)`, 2026-07-28 only - `protocol` `auto` or
   `modern`; `skillsDynamic` also takes its generated skills): they join the agent's catalog as
   `<server>/<skill>` through `applyTo` (the core's MCP skills: verified, under a third-party

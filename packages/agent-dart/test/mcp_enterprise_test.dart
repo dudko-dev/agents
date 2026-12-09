@@ -579,4 +579,150 @@ void main() {
       );
     });
   });
+
+  group('a signer in place of the JWK (EnterpriseAssertionSigner)', () {
+    late LocalMcp s;
+    setUpAll(
+      () async => s = await LocalMcp.start({
+        'clientAuth': 'private_key_jwt',
+        'protocol': 'modern',
+      }, 'enterprise_servers.ts'),
+    );
+    tearDownAll(() => s.close());
+
+    test('both hops sign through it; the provider never holds the key', () async {
+      final idp = (s.info['idp'] as Map).cast<String, Object?>();
+      final as = (s.info['as'] as Map).cast<String, Object?>();
+      final idpSigner = _JwkSigner((idp['privateJwk'] as Map).cast());
+      final asSigner = _JwkSigner((as['privateJwk'] as Map).cast());
+      final logs = <String>[];
+      final provider = McpEnterpriseOAuthProvider(
+        serverUrl: mcpUrl(s),
+        clientId: as['clientId'] as String,
+        clientAuthMethod: 'private_key_jwt',
+        privateKey: asSigner,
+        keyId: as['keyId'] as String?,
+        algorithm: as['algorithm'] as String?,
+        expectedIssuer: as['issuer'] as String,
+        idp: EnterpriseIdpOptions(
+          tokenEndpoint: idp['tokenEndpoint'] as String,
+          issuer: idp['issuer'] as String,
+          clientId: idp['clientId'] as String,
+          clientAuthMethod: 'private_key_jwt',
+          privateKey: idpSigner,
+          keyId: idp['keyId'] as String?,
+          algorithm: idp['algorithm'] as String?,
+        ),
+        getIdToken: () async => (await s.send({'cmd': 'idToken'}))['idToken'] as String,
+        onLog: (_, m) => logs.add(m),
+      );
+      final c = await connectMcpHttp({
+        'corp': McpHttpServerConfig(url: mcpUrl(s), authProvider: provider, protocol: 'modern'),
+      });
+      addTearDown(c.close);
+      expect(c.results.single.connected, isTrue, reason: c.results.single.error);
+      expect(await callTool(c, 'corp__echo', {'text': 'signed'}), 'echo:signed');
+      expect(idpSigner.calls, 1);
+      expect(asSigner.calls, 1);
+      final state = await s.state();
+      expect(((state['exchanges'] as List).single as Map)['authMethod'], 'assertion');
+    });
+
+    test('a signer that fails: the same short error, nothing of it repeated', () async {
+      final idp = (s.info['idp'] as Map).cast<String, Object?>();
+      final as = (s.info['as'] as Map).cast<String, Object?>();
+      final provider = McpEnterpriseOAuthProvider(
+        serverUrl: mcpUrl(s),
+        clientId: as['clientId'] as String,
+        clientAuthMethod: 'private_key_jwt',
+        privateKey: _JwkSigner((as['privateJwk'] as Map).cast()),
+        algorithm: 'ES256',
+        expectedIssuer: as['issuer'] as String,
+        idp: EnterpriseIdpOptions(
+          tokenEndpoint: idp['tokenEndpoint'] as String,
+          issuer: idp['issuer'] as String,
+          clientId: idp['clientId'] as String,
+          clientAuthMethod: 'private_key_jwt',
+          privateKey: _FailingSigner(),
+          algorithm: 'ES256',
+        ),
+        getIdToken: () async => (await s.send({'cmd': 'idToken'}))['idToken'] as String,
+      );
+      await expectLater(
+        provider.authorize(client: client),
+        throwsA(
+          isA<EnterpriseOAuthError>()
+              .having((e) => e.message, 'message', contains('could not sign the client assertion'))
+              .having((e) => e.message, 'message', isNot(contains('hsm-pin-1234'))),
+        ),
+      );
+    });
+
+    test('generateEs256PrivateJwk: a fresh P-256 key; its signature verifies with publicJwkOf', () {
+      final jwk = generateEs256PrivateJwk();
+      expect(jwk.keys.toSet(), {'kty', 'crv', 'x', 'y', 'd'});
+      expect(generateEs256PrivateJwk()['d'], isNot(jwk['d']));
+      final public = publicJwkOf(jwk);
+      expect(public.containsKey('d'), isFalse);
+      expect(public['x'], jwk['x']);
+      BigInt big(Object? b64) => base64Url
+          .decode(base64Url.normalize(b64! as String))
+          .fold(BigInt.zero, (n, v) => (n << 8) | BigInt.from(v));
+      final curve = ECCurve_secp256r1();
+      final q = curve.curve.createPoint(big(public['x']), big(public['y']));
+      final input = utf8.encode('header.payload');
+      final sig = jwsSign('ES256', jwk, input);
+      final verifier = ECDSASigner(SHA256Digest())
+        ..init(false, PublicKeyParameter<ECPublicKey>(ECPublicKey(q, curve)));
+      expect(
+        verifier.verifySignature(
+          Uint8List.fromList(input),
+          ECSignature(
+            big(base64Url.encode(sig.sublist(0, 32))),
+            big(base64Url.encode(sig.sublist(32))),
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('guard: privateKey is a JWK or a signer, nothing else', () {
+      expect(
+        () => McpEnterpriseOAuthProvider(
+          serverUrl: 'https://mcp.example/mcp',
+          clientId: 'c',
+          clientAuthMethod: 'private_key_jwt',
+          privateKey: 'not a key',
+          algorithm: 'ES256',
+          expectedIssuer: 'https://as.example',
+          idp: const EnterpriseIdpOptions(tokenEndpoint: 'https://idp.example/t', clientId: 'c'),
+          getIdToken: () => 't',
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => '${e.message}',
+            'message',
+            contains('privateKey must be a private JWK or an EnterpriseAssertionSigner'),
+          ),
+        ),
+      );
+    });
+  });
+}
+
+class _JwkSigner implements EnterpriseAssertionSigner {
+  _JwkSigner(this._jwk);
+  final Map<String, Object?> _jwk;
+  int calls = 0;
+  @override
+  Future<List<int>> sign(String algorithm, List<int> input) async {
+    calls += 1;
+    return jwsSign(algorithm, _jwk, input);
+  }
+}
+
+class _FailingSigner implements EnterpriseAssertionSigner {
+  @override
+  Future<List<int>> sign(String algorithm, List<int> input) async =>
+      throw StateError('the keystore refused: hsm-pin-1234');
 }

@@ -27,6 +27,7 @@ export 'src/markdown/parse.dart';
 export 'src/pipeline/edit.dart';
 export 'src/pipeline/graph_layout.dart';
 export 'src/mcp/elicitation_form.dart';
+export 'src/mcp/enterprise_key.dart';
 export 'src/mcp/mcp_app.dart';
 export 'src/mcp/mcp_app_host.dart';
 export 'src/mcp/mcp_app_surface.dart';
