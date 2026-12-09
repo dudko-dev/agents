@@ -4,6 +4,7 @@
 // `createRemoteAgentController`, so a view draws either unchanged. A controller is a
 // `ValueListenable<AgentSnapshot>`: a widget listens, reads `value`, calls the methods.
 
+import 'package:dudko_agent/dudko_agent.dart' show RunFile, CompactResult;
 import 'package:flutter/foundation.dart';
 
 import '../state/json.dart';
@@ -157,7 +158,26 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   bool get disposed => _disposed;
 
   /// Run a goal (a new turn). Resolves with the result, or null when it could not start.
-  Future<ChatRunResult?> run(String goal, {String? label, List<Json>? attachments});
+  /// Run [goal]. [label] is what the transcript shows instead of it, [attachments] the chips of
+  /// the message (name, media type, size), [files] what goes to the MODEL with it (pictures,
+  /// PDFs, files - an agent on a server takes text only and refuses them).
+  Future<ChatRunResult?> run(
+    String goal, {
+    String? label,
+    List<Json>? attachments,
+    List<RunFile>? files,
+  });
+
+  /// Summarise the conversation now (`/compact`): null when there is nothing to compact with (no
+  /// agent, an agent on a server).
+  Future<CompactResult?> compact() async => null;
+
+  /// The agent's skills (name + description; `learned` for its own lessons): the composer offers
+  /// each as a "/name" command.
+  List<Map<String, Object?>> get skills => const [];
+
+  /// What the agent's model takes besides text (null: not known yet / text only).
+  ({bool? images, bool? pdf, bool? files})? get capabilities => null;
 
   /// Say something to the agent while it works. False when nothing runs or the text is empty.
   bool send(String text);

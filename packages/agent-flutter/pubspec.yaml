@@ -26,6 +26,9 @@ dependencies:
   web: ^1.1.2
   material_ui: ^1.13.0
   flutter_web_auth_2: ^6.1.0
+  characters: ^1.4.0
+  image: ^4.5.0
+  file_picker: ^13.6.1
   webview_flutter: ^4.14.1
   url_launcher: ^6.3.2
 
