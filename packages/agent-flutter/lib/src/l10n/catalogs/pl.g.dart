@@ -66,7 +66,8 @@ const Map<String, Object> catalogPl = {
   'elicitFix': 'Pola do poprawy: {count}',
   'elicitExpiresIn': 'Anulowane automatycznie za {time}',
   'elicitExpires': 'Anulowane automatycznie, jeśli pozostanie bez odpowiedzi',
-  'elicitAutomatic': 'Pytanie od serwera MCP „{server}” dostało automatyczną odpowiedź, a wywołanie jego narzędzia się nie zakończyło: {reason}.',
+  'elicitAutomatic':
+      'Pytanie od serwera MCP „{server}” dostało automatyczną odpowiedź, a wywołanie jego narzędzia się nie zakończyło: {reason}.',
   'elicitReason.timeout': 'nikt nie odpowiedział na czas',
   'elicitReason.stopped': 'uruchomienie zostało zatrzymane',
   'elicitReason.caps': 'zadano już zbyt wiele pytań',
@@ -82,7 +83,8 @@ const Map<String, Object> catalogPl = {
   'skillFiles': 'Jej pliki są czytane jako tekst i nigdy nie są uruchamiane: {paths}',
   'skillFilesMore':
       'Jej pliki są czytane jako tekst i nigdy nie są uruchamiane: {paths} i jeszcze {count}',
-  'skillNote': 'Instrukcje napisał serwer „{server}”, nie Ty. Trafią do asystenta tylko za Twoją zgodą, a zapytamy ponownie, jeśli serwer je zmieni. Nie mogą zmienić zasad ani zgód asystenta.',
+  'skillNote':
+      'Instrukcje napisał serwer „{server}”, nie Ty. Trafią do asystenta tylko za Twoją zgodą, a zapytamy ponownie, jeśli serwer je zmieni. Nie mogą zmienić zasad ani zgód asystenta.',
   'skillAlways': 'Zawsze dla tego serwera',
   'skillDeclined': 'osoba odrzuciła umiejętność',
   'appFrom': 'Aplikacja z serwera „{server}”',
@@ -95,7 +97,8 @@ const Map<String, Object> catalogPl = {
   'appReason.config': 'adresu piaskownicy nie można użyć',
   'appReason.origins': 'deklaruje zbyt wiele pochodzeń',
   'appReason.noAnswer': 'strona piaskownicy nie odpowiedziała',
-  'appSandboxBroken': 'Aplikacja przeładowała swoją ramkę, więc została zatrzymana. Przeładuj ją, aby zacząć od nowa.',
+  'appSandboxBroken':
+      'Aplikacja przeładowała swoją ramkę, więc została zatrzymana. Przeładuj ją, aby zacząć od nowa.',
   'appWaiting': 'czeka na Ciebie',
   'appWaitingFocus': 'Przejdź do tego, na co czeka aplikacja',
   'appPromptsLabel': 'Na co czeka aplikacja z serwera „{server}”',
@@ -127,18 +130,22 @@ const Map<String, Object> catalogPl = {
   'approvalFromAppWrite':
       'Prosi aplikacja, nie asystent. To narzędzie zmienia dane na serwerze „{server}”.',
   'appLinkLead': 'Aplikacja „{server}” chce otworzyć link. Otworzyć?',
-  'appLinkNote': 'Otworzy się w nowej karcie, poza tym czatem. Sprawdź nazwę witryny, zanim przejdziesz dalej.',
+  'appLinkNote':
+      'Otworzy się w nowej karcie, poza tym czatem. Sprawdź nazwę witryny, zanim przejdziesz dalej.',
   'appLinkOpen': 'Otwórz',
   'appMessageLead': 'Aplikacja „{server}” chce wstawić wiadomość do Twojego pola wiadomości',
-  'appMessageNote': 'Nic nie zostanie wysłane, dopóki sam tego nie wyślesz, i możesz ją najpierw zmienić. To tekst aplikacji, nie Twój.',
+  'appMessageNote':
+      'Nic nie zostanie wysłane, dopóki sam tego nie wyślesz, i możesz ją najpierw zmienić. To tekst aplikacji, nie Twój.',
   'appMessageAccept': 'Wstaw do pola wiadomości',
   'appMessageDiscard': 'Odrzuć',
   'model': 'Model',
   'toolConsent': 'Zgoda na narzędzia',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nigdy nie pytaj: uruchamia się każde narzędzie, asystenta i aplikacji; reguła ustawiona dla narzędzia nadal obowiązuje',
+  'mode.autopilotHint':
+      'Nigdy nie pytaj: uruchamia się każde narzędzie, asystenta i aplikacji; reguła ustawiona dla narzędzia nadal obowiązuje',
   'mode.askWrites': 'Pytaj',
-  'mode.askWritesHint': 'Narzędzia tylko do odczytu od razu; pytaj przed wszystkim, co uruchamia kod lub zmienia dane',
+  'mode.askWritesHint':
+      'Narzędzia tylko do odczytu od razu; pytaj przed wszystkim, co uruchamia kod lub zmienia dane',
   'mode.askAll': 'Pytaj zawsze',
   'mode.askAllHint': 'Pytaj przed każdym wywołaniem narzędzia',
   'mode.readOnly': 'Tylko odczyt',
@@ -204,7 +211,8 @@ const Map<String, Object> catalogPl = {
   },
   'sendUndelivered': 'Wyślij teraz',
   'discardUndelivered': 'Odrzuć',
-  'remoteRunning': 'Asystent pracuje nad tym czatem w innej karcie: śledź go tutaj, napisz do niego albo go zatrzymaj.',
+  'remoteRunning':
+      'Asystent pracuje nad tym czatem w innej karcie: śledź go tutaj, napisz do niego albo go zatrzymaj.',
   'remoteWaitingConsent': 'Czeka na Twoją odpowiedź w drugiej karcie.',
   'remoteGone':
       'Karta, w której asystent pracował nad tym czatem, została zamknięta, zanim skończył.',
@@ -212,7 +220,8 @@ const Map<String, Object> catalogPl = {
   'sessionBusyRun': 'Czekam, aż skończy się druga odpowiedź w tym czacie…',
   'fromAnotherTab': 'z innej karty',
   'failed': 'błąd',
-  'toolCostTitle': 'Szacunkowa liczba tokenów w argumentach i w wyniku przeczytanym przez model oraz czas wywołania',
+  'toolCostTitle':
+      'Szacunkowa liczba tokenów w argumentach i w wyniku przeczytanym przez model oraz czas wywołania',
   'tier.light': 'lekki',
   'tier.standard': 'standardowy',
   'tier.strong': 'mocny',
@@ -235,7 +244,8 @@ const Map<String, Object> catalogPl = {
   },
   'attemptTag': 'próba {n}',
   'replayed': 'nie uruchomiono ponownie',
-  'replayedTitle': 'To wywołanie powiodło się już we wcześniejszej próbie, więc nie uruchomiono go drugi raz: model dostał wcześniejszy wynik',
+  'replayedTitle':
+      'To wywołanie powiodło się już we wcześniejszej próbie, więc nie uruchomiono go drugi raz: model dostał wcześniejszy wynik',
   'replanFailed': 'Nie udało się zmienić planu, asystent kontynuował według niego',
   'files': 'Pliki',
   'showFiles': 'Pokaż pliki',
@@ -273,7 +283,8 @@ const Map<String, Object> catalogPl = {
         'Wiadomość jest pełna: {count} znak. Dłuższy wklejony tekst zostanie dołączony jako plik.',
     'few':
         'Wiadomość jest pełna: {count} znaki. Dłuższy wklejony tekst zostanie dołączony jako plik.',
-    'many': 'Wiadomość jest pełna: {count} znaków. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    'many':
+        'Wiadomość jest pełna: {count} znaków. Dłuższy wklejony tekst zostanie dołączony jako plik.',
     'other':
         'Wiadomość jest pełna: {count} znaku. Dłuższy wklejony tekst zostanie dołączony jako plik.',
   },
@@ -301,7 +312,8 @@ const Map<String, Object> catalogPl = {
     'many': 'Podyktowany tekst dołączono jako plik: {count} znaków',
     'other': 'Podyktowany tekst dołączono jako plik: {count} znaku',
   },
-  'attachmentSaveFailed': '{names}: nie udało się zapisać na tym urządzeniu, więc wiadomość nie została wysłana. Zwolnij miejsce lub usuń plik i wyślij ponownie.',
+  'attachmentSaveFailed':
+      '{names}: nie udało się zapisać na tym urządzeniu, więc wiadomość nie została wysłana. Zwolnij miejsce lub usuń plik i wyślij ponownie.',
   'filesEmpty': 'Nie ma jeszcze plików. Pojawi się tu to, co załączysz, i to, co zapisze asystent.',
   'upload': 'Dodaj pliki',
   'download': 'Pobierz',
@@ -367,7 +379,8 @@ const Map<String, Object> catalogPl = {
   'micListening': 'Słucham — dotknij, aby zakończyć',
   'listening': 'Słucham… dotknij mikrofonu ponownie, aby zakończyć',
   'transcribing': 'Przepisuję…',
-  'micDenied': 'Mikrofon jest zablokowany dla tej strony. Zezwól na niego w ustawieniach strony w przeglądarce (ikona obok adresu) i spróbuj ponownie.',
+  'micDenied':
+      'Mikrofon jest zablokowany dla tej strony. Zezwól na niego w ustawieniach strony w przeglądarce (ikona obok adresu) i spróbuj ponownie.',
   'micMissing': 'Na tym urządzeniu nie znaleziono mikrofonu.',
   'micBusy': 'Mikrofonu używa inna aplikacja.',
   'micUnsupported': 'Ta przeglądarka nie może nagrywać dźwięku na tej stronie.',
@@ -397,8 +410,10 @@ const Map<String, Object> catalogPl = {
   'dm.licence': 'Jego licencja:',
   'dm.licenceOnCard': 'przeczytaj ją na karcie modelu',
   'dm.nonCommercial': 'Nie do użytku komercyjnego: jego licencja pozwala tylko na badania i ocenę.',
-  'dm.commercialLimited': 'Użytek komercyjny tylko dla organizacji z rocznym przychodem poniżej 10 milionów dolarów (według jego licencji).',
-  'dm.fitHeavy': 'Duży model dla tego urządzenia: na iPhonie lub urządzeniu z małą pamięcią przeglądarka może zamknąć kartę podczas jego działania. Najpierw wypróbuj go na czymś krótkim.',
+  'dm.commercialLimited':
+      'Użytek komercyjny tylko dla organizacji z rocznym przychodem poniżej 10 milionów dolarów (według jego licencji).',
+  'dm.fitHeavy':
+      'Duży model dla tego urządzenia: na iPhonie lub urządzeniu z małą pamięcią przeglądarka może zamknąć kartę podczas jego działania. Najpierw wypróbuj go na czymś krótkim.',
   'dm.fitTooBig': 'Za duży dla pamięci tego urządzenia.',
   'dm.fitUnsupported': 'Ta przeglądarka nie może uruchamiać modeli na urządzeniu.',
   'dm.download': 'Pobierz',
@@ -406,11 +421,13 @@ const Map<String, Object> catalogPl = {
   'dm.stop': 'Zatrzymaj pobieranie',
   'dm.delete': 'Usuń model',
   'dm.progressBytes': 'Pobieranie: {loaded} z {total}',
-  'dm.stopped': 'Zatrzymano. Pliki, które dotarły w całości, zostają: ponowne pobieranie zacznie od tego miejsca.',
+  'dm.stopped':
+      'Zatrzymano. Pliki, które dotarły w całości, zostają: ponowne pobieranie zacznie od tego miejsca.',
   'dm.failed': 'Pobieranie się nie zakończyło. Nic uszkodzonego nie zostaje - spróbuj ponownie.',
   'dm.ready': 'Pobrano: {size} na tym urządzeniu.',
   'dm.kept': 'Ta przeglądarka zachowa model, dopóki go nie usuniesz.',
-  'dm.mayEvict': 'Przeglądarka nie obiecała go zachować: gdy na urządzeniu zabraknie miejsca, może usunąć model - wtedy pobierz go tu ponownie.',
+  'dm.mayEvict':
+      'Przeglądarka nie obiecała go zachować: gdy na urządzeniu zabraknie miejsca, może usunąć model - wtedy pobierz go tu ponownie.',
   'dm.consentTitle': 'Pobrać {model}?',
   'dm.consentLicence': 'Pobierając go, akceptujesz licencję modelu:',
   'dm.consentOk': 'Pobierz {size}',
@@ -419,11 +436,14 @@ const Map<String, Object> catalogPl = {
   'dm.progress': 'Pobieranie: {percent}%',
   'dm.fitUnknown':
       'Ta przeglądarka nie podaje, ile pamięci ma urządzenie: model może się nie zmieścić.',
-  'dm.consentText': 'Zostanie pobrane {size} i zachowane w tej przeglądarce na tym urządzeniu - przy połączeniu z limitem zużywa to dane. Możesz go tu usunąć w każdej chwili.',
+  'dm.consentText':
+      'Zostanie pobrane {size} i zachowane w tej przeglądarce na tym urządzeniu - przy połączeniu z limitem zużywa to dane. Możesz go tu usunąć w każdej chwili.',
   'dm.consentFrom': 'Skąd: {hosts}.',
   'dm.total': 'Na tym urządzeniu: {size}',
-  'dm.overLimit': 'Modele na tym urządzeniu zajmują {total} - więcej niż {limit}. Przeglądarka może je usunąć, gdy zabraknie miejsca; usuń te, których nie używasz.',
-  'dm.overLimitAfter': 'Z tym modelem modele na urządzeniu zajmowałyby {total} - więcej niż {limit}. Sprawdź, czy urządzenie ma miejsce.',
+  'dm.overLimit':
+      'Modele na tym urządzeniu zajmują {total} - więcej niż {limit}. Przeglądarka może je usunąć, gdy zabraknie miejsca; usuń te, których nie używasz.',
+  'dm.overLimitAfter':
+      'Z tym modelem modele na urządzeniu zajmowałyby {total} - więcej niż {limit}. Sprawdź, czy urządzenie ma miejsce.',
   'dm.showFewer': 'Pokaż mniej modeli',
   'dm.selected': 'Wybrany',
   'dm.groupChat': 'Czat',

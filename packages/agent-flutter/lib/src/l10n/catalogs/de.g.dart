@@ -56,7 +56,8 @@ const Map<String, Object> catalogDe = {
   'elicitFix': 'Zu korrigierende Felder: {count}',
   'elicitExpiresIn': 'Wird automatisch abgebrochen in {time}',
   'elicitExpires': 'Wird automatisch abgebrochen, wenn niemand antwortet',
-  'elicitAutomatic': 'Eine Frage des MCP-Servers „{server}“ wurde automatisch beantwortet, und sein Werkzeugaufruf wurde nicht abgeschlossen: {reason}.',
+  'elicitAutomatic':
+      'Eine Frage des MCP-Servers „{server}“ wurde automatisch beantwortet, und sein Werkzeugaufruf wurde nicht abgeschlossen: {reason}.',
   'elicitReason.timeout': 'niemand hat rechtzeitig geantwortet',
   'elicitReason.stopped': 'der Lauf wurde gestoppt',
   'elicitReason.caps': 'es wurden schon zu viele Fragen gestellt',
@@ -73,19 +74,22 @@ const Map<String, Object> catalogDe = {
   'skillFiles': 'Seine Dateien werden als Text gelesen und nie ausgeführt: {paths}',
   'skillFilesMore':
       'Seine Dateien werden als Text gelesen und nie ausgeführt: {paths} und {count} weitere',
-  'skillNote': 'Anweisungen vom Server „{server}“, nicht von Ihnen. Sie erreichen den Assistenten nur, wenn Sie es erlauben, und Sie werden erneut gefragt, wenn der Server sie ändert. Sie können die Regeln und Freigaben des Assistenten nicht ändern.',
+  'skillNote':
+      'Anweisungen vom Server „{server}“, nicht von Ihnen. Sie erreichen den Assistenten nur, wenn Sie es erlauben, und Sie werden erneut gefragt, wenn der Server sie ändert. Sie können die Regeln und Freigaben des Assistenten nicht ändern.',
   'skillAlways': 'Immer für diesen Server',
   'skillDeclined': 'die Person hat den Skill abgelehnt',
   'appFrom': 'App vom Server „{server}“',
   'appSandboxed': 'in einer Sandbox',
   'appSandboxedOrigin': 'in einer Sandbox mit eigenem Ursprung',
-  'appSandboxOrigin': 'Läuft auf einem eigenen Ursprung, {origin}: Ihr Speicher ist ihr eigener, nie der dieser Seite.',
+  'appSandboxOrigin':
+      'Läuft auf einem eigenen Ursprung, {origin}: Ihr Speicher ist ihr eigener, nie der dieser Seite.',
   'appSandboxFallback':
       'Nicht auf einem eigenen Ursprung ({reason}), daher kann sie in dieser App nicht laufen.',
   'appReason.config': 'die Sandbox-Adresse ist nicht verwendbar',
   'appReason.origins': 'sie gibt zu viele Ursprünge an',
   'appReason.noAnswer': 'die Sandbox-Seite hat nicht geantwortet',
-  'appSandboxBroken': 'Die App hat ihren Rahmen neu geladen und wurde deshalb gestoppt. Laden Sie sie neu, um neu zu beginnen.',
+  'appSandboxBroken':
+      'Die App hat ihren Rahmen neu geladen und wurde deshalb gestoppt. Laden Sie sie neu, um neu zu beginnen.',
   'appWaiting': 'wartet auf Sie',
   'appWaitingFocus': 'Zu dem, worauf die App wartet',
   'appPromptsLabel': 'Worauf die App vom Server „{server}“ wartet',
@@ -102,28 +106,35 @@ const Map<String, Object> catalogDe = {
   'appOpenPanel': 'Im Seitenbereich öffnen',
   'appTaller': 'Höher als der Chat - diese App scrollt in ihrem Rahmen.',
   'appHide': 'App ausblenden',
-  'appServedBy': 'Bereitgestellt von {server} als {uri}. Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.',
+  'appServedBy':
+      'Bereitgestellt von {server} als {uri}. Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.',
   'appInPanel': 'im Seitenbereich geöffnet',
   'appBringBack': 'Zurückholen',
   'appClosePanel': 'Seitenbereich schließen',
-  'appPanelNote': 'Inhalt vom Server „{server}“. Er kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.',
+  'appPanelNote':
+      'Inhalt vom Server „{server}“. Er kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.',
   'appFrameName': 'App vom Server {server}',
   'appRan': 'Die App hat {names} ausgeführt',
   'appRefused': 'abgelehnt',
   'approvalLeadApp': 'Die App „{server}“ möchte ausführen:',
-  'approvalFromAppRead': 'Angefragt von der App, nicht vom Assistenten. Dieses Werkzeug liest nur Daten auf dem Server „{server}“.',
-  'approvalFromAppWrite': 'Angefragt von der App, nicht vom Assistenten. Dieses Werkzeug ändert Daten auf dem Server „{server}“.',
+  'approvalFromAppRead':
+      'Angefragt von der App, nicht vom Assistenten. Dieses Werkzeug liest nur Daten auf dem Server „{server}“.',
+  'approvalFromAppWrite':
+      'Angefragt von der App, nicht vom Assistenten. Dieses Werkzeug ändert Daten auf dem Server „{server}“.',
   'appLinkLead': 'Die App „{server}“ möchte einen Link öffnen. Öffnen?',
-  'appLinkNote': 'Öffnet sich in einem neuen Tab, außerhalb dieses Chats. Prüfen Sie den Namen der Website, bevor Sie fortfahren.',
+  'appLinkNote':
+      'Öffnet sich in einem neuen Tab, außerhalb dieses Chats. Prüfen Sie den Namen der Website, bevor Sie fortfahren.',
   'appLinkOpen': 'Öffnen',
   'appMessageLead': 'Die App „{server}“ möchte eine Nachricht in Ihr Eingabefeld setzen',
-  'appMessageNote': 'Nichts wird gesendet, bevor Sie es selbst senden, und Sie können sie vorher ändern. Es ist der Text der App, nicht Ihrer.',
+  'appMessageNote':
+      'Nichts wird gesendet, bevor Sie es selbst senden, und Sie können sie vorher ändern. Es ist der Text der App, nicht Ihrer.',
   'appMessageAccept': 'In das Eingabefeld setzen',
   'appMessageDiscard': 'Verwerfen',
   'model': 'Modell',
   'toolConsent': 'Erlaubnis für Werkzeuge',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nie fragen: Jedes Werkzeug läuft, das des Assistenten wie das einer App; eine Regel für ein Werkzeug gilt weiterhin',
+  'mode.autopilotHint':
+      'Nie fragen: Jedes Werkzeug läuft, das des Assistenten wie das einer App; eine Regel für ein Werkzeug gilt weiterhin',
   'mode.askWrites': 'Fragen',
   'mode.askWritesHint':
       'Nur lesende Werkzeuge sofort; vor allem fragen, was Code ausführt oder Daten ändert',
@@ -186,14 +197,17 @@ const Map<String, Object> catalogDe = {
   },
   'sendUndelivered': 'Jetzt senden',
   'discardUndelivered': 'Verwerfen',
-  'remoteRunning': 'Der Assistent arbeitet in einem anderen Tab an diesem Chat: Verfolgen Sie ihn hier, schreiben Sie ihm oder halten Sie ihn an.',
+  'remoteRunning':
+      'Der Assistent arbeitet in einem anderen Tab an diesem Chat: Verfolgen Sie ihn hier, schreiben Sie ihm oder halten Sie ihn an.',
   'remoteWaitingConsent': 'Er wartet im anderen Tab auf Ihre Antwort.',
-  'remoteGone': 'Der Tab, in dem der Assistent an diesem Chat gearbeitet hat, wurde geschlossen, bevor er fertig war.',
+  'remoteGone':
+      'Der Tab, in dem der Assistent an diesem Chat gearbeitet hat, wurde geschlossen, bevor er fertig war.',
   'sessionBusyTab': 'Wartet, bis der andere Tab diesen Chat beendet hat…',
   'sessionBusyRun': 'Wartet, bis die andere Antwort in diesem Chat fertig ist…',
   'fromAnotherTab': 'aus einem anderen Tab',
   'failed': 'fehlgeschlagen',
-  'toolCostTitle': 'Geschätzte Token der Argumente und des Ergebnisses, das das Modell gelesen hat, sowie die Dauer des Aufrufs',
+  'toolCostTitle':
+      'Geschätzte Token der Argumente und des Ergebnisses, das das Modell gelesen hat, sowie die Dauer des Aufrufs',
   'tier.light': 'leicht',
   'tier.standard': 'Standard',
   'tier.strong': 'stark',
@@ -212,7 +226,8 @@ const Map<String, Object> catalogDe = {
   'escalations': {'one': '{count} Übergabe', 'other': '{count} Übergaben'},
   'attemptTag': 'Versuch {n}',
   'replayed': 'nicht erneut ausgeführt',
-  'replayedTitle': 'Dieser Aufruf war in einem früheren Versuch schon erfolgreich und wurde nicht ein zweites Mal ausgeführt: Das Modell bekam das frühere Ergebnis',
+  'replayedTitle':
+      'Dieser Aufruf war in einem früheren Versuch schon erfolgreich und wurde nicht ein zweites Mal ausgeführt: Das Modell bekam das frühere Ergebnis',
   'replanFailed': 'Der Plan ließ sich nicht überarbeiten, der Assistent hat mit ihm weitergemacht',
   'files': 'Dateien',
   'showFiles': 'Dateien anzeigen',
@@ -240,12 +255,16 @@ const Map<String, Object> catalogDe = {
     'other': 'Eine Nachricht fasst bis zu {count} Zeichen',
   },
   'inputLimitReached': {
-    'one': 'Die Nachricht ist voll: {count} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.',
-    'other': 'Die Nachricht ist voll: {count} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.',
+    'one':
+        'Die Nachricht ist voll: {count} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.',
+    'other':
+        'Die Nachricht ist voll: {count} Zeichen. Ein längerer eingefügter Text wird als Datei angehängt.',
   },
   'longTextRefused': {
-    'one': 'Der Text ist länger, als eine Nachricht fasst ({count} Zeichen) - er wurde nicht eingefügt.',
-    'other': 'Der Text ist länger, als eine Nachricht fasst ({count} Zeichen) - er wurde nicht eingefügt.',
+    'one':
+        'Der Text ist länger, als eine Nachricht fasst ({count} Zeichen) - er wurde nicht eingefügt.',
+    'other':
+        'Der Text ist länger, als eine Nachricht fasst ({count} Zeichen) - er wurde nicht eingefügt.',
   },
   'inputLimitFull': {
     'one': 'Die Nachricht ist voll: {count} Zeichen.',
@@ -259,7 +278,8 @@ const Map<String, Object> catalogDe = {
     'one': 'Diktierter Text als Datei angehängt: {count} Zeichen',
     'other': 'Diktierter Text als Datei angehängt: {count} Zeichen',
   },
-  'attachmentSaveFailed': '{names}: konnte auf diesem Gerät nicht gespeichert werden, daher wurde die Nachricht nicht gesendet. Geben Sie Speicher frei oder entfernen Sie die Datei, und senden Sie erneut.',
+  'attachmentSaveFailed':
+      '{names}: konnte auf diesem Gerät nicht gespeichert werden, daher wurde die Nachricht nicht gesendet. Geben Sie Speicher frei oder entfernen Sie die Datei, und senden Sie erneut.',
   'filesEmpty':
       'Noch keine Dateien. Hier erscheint, was Sie anhängen und was der Assistent schreibt.',
   'upload': 'Dateien hinzufügen',
@@ -274,7 +294,8 @@ const Map<String, Object> catalogDe = {
   'remove': '{name} entfernen',
   'tooLarge': '{name} ist größer als {mb} MB und wurde deshalb nicht hinzugefügt.',
   'tooManyPixels': '{name} hat mehr als {mp} Megapixel und wurde deshalb nicht hinzugefügt.',
-  'noAttachmentsWhileBusy': 'Solange der Assistent arbeitet, können keine Dateien hinzugefügt werden. Senden Sie sie mit der nächsten Nachricht.',
+  'noAttachmentsWhileBusy':
+      'Solange der Assistent arbeitet, können keine Dateien hinzugefügt werden. Senden Sie sie mit der nächsten Nachricht.',
   'sendWhenReady': 'Wird gesendet, sobald der Assistent bereit ist',
   'sendWhenReadyButton': 'Senden, sobald der Assistent bereit ist',
   'cancelSendWhenReady': 'Nicht senden',
@@ -306,7 +327,8 @@ const Map<String, Object> catalogDe = {
   'fileGone': 'nicht mehr in den Dateien',
   'fileNoPreview':
       'Für diese Art von Datei gibt es keine Vorschau. Laden Sie sie herunter, um sie zu öffnen.',
-  'fileCut': 'Es werden nur die ersten {chars} Zeichen angezeigt. Laden Sie die Datei für den Rest herunter.',
+  'fileCut':
+      'Es werden nur die ersten {chars} Zeichen angezeigt. Laden Sie die Datei für den Rest herunter.',
   'fileShowRest': 'Rest anzeigen',
   'fileShowLess': 'Weniger anzeigen',
   'fileRendered': 'Formatiert',
@@ -329,7 +351,8 @@ const Map<String, Object> catalogDe = {
   'micListening': 'Hört zu — zum Beenden tippen',
   'listening': 'Hört zu … zum Beenden noch einmal aufs Mikrofon tippen',
   'transcribing': 'Wird transkribiert …',
-  'micDenied': 'Das Mikrofon ist für diese Website blockiert. Erlauben Sie es in den Website-Einstellungen des Browsers (das Symbol neben der Adresse) und versuchen Sie es erneut.',
+  'micDenied':
+      'Das Mikrofon ist für diese Website blockiert. Erlauben Sie es in den Website-Einstellungen des Browsers (das Symbol neben der Adresse) und versuchen Sie es erneut.',
   'micMissing': 'Auf diesem Gerät wurde kein Mikrofon gefunden.',
   'micBusy': 'Das Mikrofon wird von einer anderen App verwendet.',
   'micUnsupported': 'Dieser Browser kann auf dieser Seite kein Audio aufnehmen.',
@@ -343,7 +366,8 @@ const Map<String, Object> catalogDe = {
       'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
   'audioAttachment': 'Sprachnachricht {name}',
   'transcriptOf': 'Transkript von {name}',
-  'transcriptNote': 'Was in Ihrer Aufnahme gesagt wurde, so wie das Sprache-zu-Text-Modell es gehört hat. Es kann sich verhört haben.',
+  'transcriptNote':
+      'Was in Ihrer Aufnahme gesagt wurde, so wie das Sprache-zu-Text-Modell es gehört hat. Es kann sich verhört haben.',
   'readAloud': 'Anhören',
   'readAloudPause': 'Pause',
   'readAloudResume': 'Fortsetzen',
@@ -360,8 +384,10 @@ const Map<String, Object> catalogDe = {
   'dm.licenceOnCard': 'lesen Sie sie auf der Karte des Modells',
   'dm.nonCommercial':
       'Nicht für kommerzielle Nutzung: Seine Lizenz erlaubt nur Forschung und Evaluierung.',
-  'dm.commercialLimited': 'Kommerzielle Nutzung nur für Organisationen mit weniger als 10 Millionen US-Dollar Jahresumsatz (laut seiner Lizenz).',
-  'dm.fitHeavy': 'Ein großes Modell für dieses Gerät: Auf einem iPhone oder einem Gerät mit wenig Speicher kann der Browser den Tab schließen, während es läuft. Probieren Sie es zuerst mit etwas Kurzem.',
+  'dm.commercialLimited':
+      'Kommerzielle Nutzung nur für Organisationen mit weniger als 10 Millionen US-Dollar Jahresumsatz (laut seiner Lizenz).',
+  'dm.fitHeavy':
+      'Ein großes Modell für dieses Gerät: Auf einem iPhone oder einem Gerät mit wenig Speicher kann der Browser den Tab schließen, während es läuft. Probieren Sie es zuerst mit etwas Kurzem.',
   'dm.fitTooBig': 'Zu groß für den Speicher dieses Geräts.',
   'dm.fitUnsupported': 'Dieser Browser kann keine Modelle auf dem Gerät ausführen.',
   'dm.download': 'Herunterladen',
@@ -371,10 +397,12 @@ const Map<String, Object> catalogDe = {
   'dm.progressBytes': 'Wird geladen: {loaded} von {total}',
   'dm.stopped':
       'Gestoppt. Die vollständig angekommenen Dateien bleiben: Erneutes Laden macht dort weiter.',
-  'dm.failed': 'Der Download wurde nicht fertig. Nichts Beschädigtes wird behalten - versuchen Sie es erneut.',
+  'dm.failed':
+      'Der Download wurde nicht fertig. Nichts Beschädigtes wird behalten - versuchen Sie es erneut.',
   'dm.ready': 'Heruntergeladen: {size} auf diesem Gerät.',
   'dm.kept': 'Dieser Browser behält das Modell, bis Sie es löschen.',
-  'dm.mayEvict': 'Der Browser hat nicht zugesagt, es zu behalten: Wird der Platz auf dem Gerät knapp, kann er das Modell löschen - laden Sie es dann hier erneut.',
+  'dm.mayEvict':
+      'Der Browser hat nicht zugesagt, es zu behalten: Wird der Platz auf dem Gerät knapp, kann er das Modell löschen - laden Sie es dann hier erneut.',
   'dm.consentTitle': '{model} herunterladen?',
   'dm.consentLicence': 'Mit dem Download akzeptieren Sie die Lizenz des Modells:',
   'dm.consentOk': '{size} herunterladen',
@@ -383,11 +411,14 @@ const Map<String, Object> catalogDe = {
   'dm.progress': 'Wird geladen: {percent} %',
   'dm.fitUnknown':
       'Dieser Browser sagt nicht, wie viel Speicher das Gerät hat: Es passt vielleicht nicht.',
-  'dm.consentText': '{size} werden heruntergeladen und in diesem Browser auf diesem Gerät gespeichert - bei einer getakteten Verbindung kostet das Datenvolumen. Sie können es hier jederzeit löschen.',
+  'dm.consentText':
+      '{size} werden heruntergeladen und in diesem Browser auf diesem Gerät gespeichert - bei einer getakteten Verbindung kostet das Datenvolumen. Sie können es hier jederzeit löschen.',
   'dm.consentFrom': 'Von: {hosts}.',
   'dm.total': 'Auf diesem Gerät: {size}',
-  'dm.overLimit': 'Die Modelle auf diesem Gerät belegen {total} - mehr als {limit}. Der Browser kann sie löschen, wenn der Platz knapp wird; löschen Sie die, die Sie nicht nutzen.',
-  'dm.overLimitAfter': 'Mit diesem würden die Modelle auf dem Gerät {total} belegen - mehr als {limit}. Prüfen Sie, ob das Gerät Platz hat.',
+  'dm.overLimit':
+      'Die Modelle auf diesem Gerät belegen {total} - mehr als {limit}. Der Browser kann sie löschen, wenn der Platz knapp wird; löschen Sie die, die Sie nicht nutzen.',
+  'dm.overLimitAfter':
+      'Mit diesem würden die Modelle auf dem Gerät {total} belegen - mehr als {limit}. Prüfen Sie, ob das Gerät Platz hat.',
   'dm.showFewer': 'Weniger Modelle anzeigen',
   'dm.selected': 'Ausgewählt',
   'dm.groupChat': 'Chat',

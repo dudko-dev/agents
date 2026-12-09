@@ -66,7 +66,8 @@ const Map<String, Object> catalogCs = {
   'elicitFix': 'Pole k opravě: {count}',
   'elicitExpiresIn': 'Automaticky se zruší za {time}',
   'elicitExpires': 'Automaticky se zruší, pokud zůstane bez odpovědi',
-  'elicitAutomatic': 'Dotaz od MCP serveru „{server}“ dostal automatickou odpověď a volání jeho nástroje se nedokončilo: {reason}.',
+  'elicitAutomatic':
+      'Dotaz od MCP serveru „{server}“ dostal automatickou odpověď a volání jeho nástroje se nedokončilo: {reason}.',
   'elicitReason.timeout': 'nikdo neodpověděl včas',
   'elicitReason.stopped': 'běh byl zastaven',
   'elicitReason.caps': 'už bylo položeno příliš mnoho dotazů',
@@ -82,7 +83,8 @@ const Map<String, Object> catalogCs = {
   'skillFiles': 'Její soubory se čtou jako text a nikdy se nespouštějí: {paths}',
   'skillFilesMore':
       'Její soubory se čtou jako text a nikdy se nespouštějí: {paths} a dalších {count}',
-  'skillNote': 'Pokyny napsal server „{server}“, ne vy. K asistentovi se dostanou, jen když to povolíte, a zeptáme se znovu, pokud je server změní. Nemohou změnit pravidla ani povolení asistenta.',
+  'skillNote':
+      'Pokyny napsal server „{server}“, ne vy. K asistentovi se dostanou, jen když to povolíte, a zeptáme se znovu, pokud je server změní. Nemohou změnit pravidla ani povolení asistenta.',
   'skillAlways': 'Vždy pro tento server',
   'skillDeclined': 'člověk dovednost odmítl',
   'appFrom': 'Aplikace ze serveru „{server}“',
@@ -94,7 +96,8 @@ const Map<String, Object> catalogCs = {
   'appReason.config': 'adresu sandboxu nelze použít',
   'appReason.origins': 'deklaruje příliš mnoho původů',
   'appReason.noAnswer': 'stránka sandboxu neodpověděla',
-  'appSandboxBroken': 'Aplikace znovu načetla svůj rámec, proto byla zastavena. Načtěte ji znovu, aby začala od začátku.',
+  'appSandboxBroken':
+      'Aplikace znovu načetla svůj rámec, proto byla zastavena. Načtěte ji znovu, aby začala od začátku.',
   'appWaiting': 'čeká na vás',
   'appWaitingFocus': 'Přejít k tomu, na co aplikace čeká',
   'appPromptsLabel': 'Na co čeká aplikace ze serveru „{server}“',
@@ -128,13 +131,15 @@ const Map<String, Object> catalogCs = {
       'Otevře se v nové kartě, mimo tento chat. Než budete pokračovat, zkontrolujte název webu.',
   'appLinkOpen': 'Otevřít',
   'appMessageLead': 'Aplikace „{server}“ chce vložit zprávu do vašeho pole pro zprávu',
-  'appMessageNote': 'Nic se neodešle, dokud to sami neodešlete, a nejdřív ji můžete změnit. Je to text aplikace, ne váš.',
+  'appMessageNote':
+      'Nic se neodešle, dokud to sami neodešlete, a nejdřív ji můžete změnit. Je to text aplikace, ne váš.',
   'appMessageAccept': 'Vložit do pole pro zprávu',
   'appMessageDiscard': 'Zahodit',
   'model': 'Model',
   'toolConsent': 'Svolení k nástrojům',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nikdy se neptát: spustí se každý nástroj, asistenta i aplikace; pravidlo nastavené pro nástroj platí dál',
+  'mode.autopilotHint':
+      'Nikdy se neptát: spustí se každý nástroj, asistenta i aplikace; pravidlo nastavené pro nástroj platí dál',
   'mode.askWrites': 'Ptát se',
   'mode.askWritesHint':
       'Nástroje, které jen čtou, hned; ptát se před vším, co spouští kód nebo mění data',
@@ -234,7 +239,8 @@ const Map<String, Object> catalogCs = {
   },
   'attemptTag': 'pokus {n}',
   'replayed': 'nespuštěno znovu',
-  'replayedTitle': 'Toto volání už v předchozím pokusu uspělo, takže se nespouštělo dvakrát: model dostal dřívější výsledek',
+  'replayedTitle':
+      'Toto volání už v předchozím pokusu uspělo, takže se nespouštělo dvakrát: model dostal dřívější výsledek',
   'replanFailed': 'Plán se nepodařilo upravit, asistent pokračoval podle něj',
   'files': 'Soubory',
   'showFiles': 'Zobrazit soubory',
@@ -297,7 +303,8 @@ const Map<String, Object> catalogCs = {
     'many': 'Nadiktovaný text přiložen jako soubor: {count} znaku',
     'other': 'Nadiktovaný text přiložen jako soubor: {count} znaků',
   },
-  'attachmentSaveFailed': '{names}: nepodařilo se uložit do tohoto zařízení, proto zpráva nebyla odeslána. Uvolněte místo nebo soubor odeberte a odešlete zprávu znovu.',
+  'attachmentSaveFailed':
+      '{names}: nepodařilo se uložit do tohoto zařízení, proto zpráva nebyla odeslána. Uvolněte místo nebo soubor odeberte a odešlete zprávu znovu.',
   'filesEmpty': 'Zatím žádné soubory. Objeví se tu to, co přiložíte, a to, co zapíše asistent.',
   'upload': 'Přidat soubory',
   'download': 'Stáhnout',
@@ -362,7 +369,8 @@ const Map<String, Object> catalogCs = {
   'micListening': 'Poslouchám — klepnutím ukončíte',
   'listening': 'Poslouchám… dokončete dalším klepnutím na mikrofon',
   'transcribing': 'Přepisuji…',
-  'micDenied': 'Mikrofon je pro tento web zablokovaný. Povolte ho v nastavení webu v prohlížeči (ikona vedle adresy) a zkuste to znovu.',
+  'micDenied':
+      'Mikrofon je pro tento web zablokovaný. Povolte ho v nastavení webu v prohlížeči (ikona vedle adresy) a zkuste to znovu.',
   'micMissing': 'V tomto zařízení nebyl nalezen žádný mikrofon.',
   'micBusy': 'Mikrofon používá jiná aplikace.',
   'micUnsupported': 'Tento prohlížeč nemůže na této stránce nahrávat zvuk.',
@@ -392,8 +400,10 @@ const Map<String, Object> catalogCs = {
   'dm.licence': 'Jeho licence:',
   'dm.licenceOnCard': 'přečtěte si ji na kartě modelu',
   'dm.nonCommercial': 'Ne pro komerční použití: jeho licence dovoluje jen výzkum a hodnocení.',
-  'dm.commercialLimited': 'Komerční použití jen pro organizace s ročním obratem pod 10 milionů dolarů (podle jeho licence).',
-  'dm.fitHeavy': 'Velký model pro toto zařízení: na iPhonu nebo zařízení s malou pamětí může prohlížeč kartu během běhu zavřít. Zkuste ho nejdřív na něčem krátkém.',
+  'dm.commercialLimited':
+      'Komerční použití jen pro organizace s ročním obratem pod 10 milionů dolarů (podle jeho licence).',
+  'dm.fitHeavy':
+      'Velký model pro toto zařízení: na iPhonu nebo zařízení s malou pamětí může prohlížeč kartu během běhu zavřít. Zkuste ho nejdřív na něčem krátkém.',
   'dm.fitTooBig': 'Příliš velký pro paměť tohoto zařízení.',
   'dm.fitUnsupported': 'Tento prohlížeč neumí spouštět modely v zařízení.',
   'dm.download': 'Stáhnout',
@@ -405,7 +415,8 @@ const Map<String, Object> catalogCs = {
   'dm.failed': 'Stahování nedoběhlo. Nic poškozeného se neuchovává - zkuste to znovu.',
   'dm.ready': 'Staženo: {size} v tomto zařízení.',
   'dm.kept': 'Tento prohlížeč si model ponechá, dokud ho nesmažete.',
-  'dm.mayEvict': 'Prohlížeč neslíbil, že ho ponechá: když zařízení dojde místo, může model smazat - pak ho tu stáhněte znovu.',
+  'dm.mayEvict':
+      'Prohlížeč neslíbil, že ho ponechá: když zařízení dojde místo, může model smazat - pak ho tu stáhněte znovu.',
   'dm.consentTitle': 'Stáhnout {model}?',
   'dm.consentLicence': 'Stažením přijímáte licenci modelu:',
   'dm.consentOk': 'Stáhnout {size}',
@@ -413,11 +424,14 @@ const Map<String, Object> catalogCs = {
   'dm.showAll': 'Zobrazit všechny modely',
   'dm.progress': 'Stahování: {percent} %',
   'dm.fitUnknown': 'Tento prohlížeč neuvádí, kolik paměti zařízení má: model se nemusí vejít.',
-  'dm.consentText': 'Stáhne se {size} a uloží se v tomto prohlížeči na tomto zařízení - na měřeném připojení to stojí data. Kdykoli ho tu můžete smazat.',
+  'dm.consentText':
+      'Stáhne se {size} a uloží se v tomto prohlížeči na tomto zařízení - na měřeném připojení to stojí data. Kdykoli ho tu můžete smazat.',
   'dm.consentFrom': 'Odkud: {hosts}.',
   'dm.total': 'Na tomto zařízení: {size}',
-  'dm.overLimit': 'Modely na tomto zařízení zabírají {total} - víc než {limit}. Prohlížeč je může smazat, když dojde místo; smažte ty, které nepoužíváte.',
-  'dm.overLimitAfter': 'S tímto modelem by modely na zařízení zabíraly {total} - víc než {limit}. Ověřte, že má zařízení místo.',
+  'dm.overLimit':
+      'Modely na tomto zařízení zabírají {total} - víc než {limit}. Prohlížeč je může smazat, když dojde místo; smažte ty, které nepoužíváte.',
+  'dm.overLimitAfter':
+      'S tímto modelem by modely na zařízení zabíraly {total} - víc než {limit}. Ověřte, že má zařízení místo.',
   'dm.showFewer': 'Zobrazit méně modelů',
   'dm.selected': 'Zvoleno',
   'dm.groupChat': 'Chat',

@@ -56,7 +56,8 @@ const Map<String, Object> catalogSq = {
   'elicitFix': 'Fusha për t’u korrigjuar: {count}',
   'elicitExpiresIn': 'Anulohet automatikisht pas {time}',
   'elicitExpires': 'Anulohet automatikisht nëse nuk përgjigjet askush',
-  'elicitAutomatic': 'Një pyetje e serverit MCP “{server}” mori përgjigje automatike dhe thirrja e mjetit të tij nuk përfundoi: {reason}.',
+  'elicitAutomatic':
+      'Një pyetje e serverit MCP “{server}” mori përgjigje automatike dhe thirrja e mjetit të tij nuk përfundoi: {reason}.',
   'elicitReason.timeout': 'askush nuk u përgjigj në kohë',
   'elicitReason.stopped': 'ekzekutimi u ndal',
   'elicitReason.caps': 'ishin bërë tashmë shumë pyetje',
@@ -72,7 +73,8 @@ const Map<String, Object> catalogSq = {
   'skillFiles': 'Skedarët e saj lexohen si tekst dhe nuk ekzekutohen kurrë: {paths}',
   'skillFilesMore':
       'Skedarët e saj lexohen si tekst dhe nuk ekzekutohen kurrë: {paths} dhe {count} të tjerë',
-  'skillNote': 'Udhëzime të shkruara nga serveri “{server}”, jo nga ju. I arrijnë asistentit vetëm nëse e lejoni, dhe do t’ju pyesim sërish nëse serveri i ndryshon. Nuk mund të ndryshojnë rregullat ose lejet e asistentit.',
+  'skillNote':
+      'Udhëzime të shkruara nga serveri “{server}”, jo nga ju. I arrijnë asistentit vetëm nëse e lejoni, dhe do t’ju pyesim sërish nëse serveri i ndryshon. Nuk mund të ndryshojnë rregullat ose lejet e asistentit.',
   'skillAlways': 'Gjithmonë për këtë server',
   'skillDeclined': 'personi e refuzoi aftësinë',
   'appFrom': 'Aplikacion nga serveri “{server}”',
@@ -108,7 +110,8 @@ const Map<String, Object> catalogSq = {
   'appInPanel': 'i hapur në panel',
   'appBringBack': 'Ktheje',
   'appClosePanel': 'Mbyll panelin',
-  'appPanelNote': 'Përmbajtje nga serveri “{server}”. Nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj.',
+  'appPanelNote':
+      'Përmbajtje nga serveri “{server}”. Nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj.',
   'appFrameName': 'Aplikacion nga serveri {server}',
   'appRan': 'Aplikacioni ekzekutoi {names}',
   'appRefused': 'u refuzua',
@@ -118,19 +121,23 @@ const Map<String, Object> catalogSq = {
   'approvalFromAppWrite':
       'E kërkon aplikacioni, jo asistenti. Ky mjet ndryshon të dhëna në serverin “{server}”.',
   'appLinkLead': 'Aplikacioni “{server}” dëshiron të hapë një lidhje. Ta hapë?',
-  'appLinkNote': 'Hapet në një skedë të re, jashtë kësaj bisede. Kontrolloni emrin e sajtit para se të vazhdoni.',
+  'appLinkNote':
+      'Hapet në një skedë të re, jashtë kësaj bisede. Kontrolloni emrin e sajtit para se të vazhdoni.',
   'appLinkOpen': 'Hap',
   'appMessageLead':
       'Aplikacioni “{server}” dëshiron të vendosë një mesazh në kutinë tuaj të mesazhit',
-  'appMessageNote': 'Asgjë nuk dërgohet derisa ta dërgoni vetë, dhe mund ta ndryshoni më parë. Është teksti i aplikacionit, jo i juaji.',
+  'appMessageNote':
+      'Asgjë nuk dërgohet derisa ta dërgoni vetë, dhe mund ta ndryshoni më parë. Është teksti i aplikacionit, jo i juaji.',
   'appMessageAccept': 'Vendose në kutinë e mesazhit',
   'appMessageDiscard': 'Hidhe',
   'model': 'Modeli',
   'toolConsent': 'Leje për mjetet',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Mos pyet kurrë: ekzekutohet çdo mjet, i asistentit dhe i një aplikacioni; një rregull i vendosur për një mjet vlen ende',
+  'mode.autopilotHint':
+      'Mos pyet kurrë: ekzekutohet çdo mjet, i asistentit dhe i një aplikacioni; një rregull i vendosur për një mjet vlen ende',
   'mode.askWrites': 'Pyet',
-  'mode.askWritesHint': 'Mjetet që vetëm lexojnë menjëherë; pyet përpara gjithçkaje që ekzekuton kod ose ndryshon të dhëna',
+  'mode.askWritesHint':
+      'Mjetet që vetëm lexojnë menjëherë; pyet përpara gjithçkaje që ekzekuton kod ose ndryshon të dhëna',
   'mode.askAll': 'Pyet gjithmonë',
   'mode.askAllHint': 'Pyet përpara çdo thirrjeje mjeti',
   'mode.readOnly': 'Vetëm lexim',
@@ -189,14 +196,16 @@ const Map<String, Object> catalogSq = {
   },
   'sendUndelivered': 'Dërgo tani',
   'discardUndelivered': 'Hidh poshtë',
-  'remoteRunning': 'Asistenti po punon për këtë bisedë në një skedë tjetër: ndiqeni këtu, shkruajini ose ndaleni.',
+  'remoteRunning':
+      'Asistenti po punon për këtë bisedë në një skedë tjetër: ndiqeni këtu, shkruajini ose ndaleni.',
   'remoteWaitingConsent': 'Pret përgjigjen tuaj në skedën tjetër.',
   'remoteGone': 'Skeda ku asistenti po punonte për këtë bisedë u mbyll para se ai të mbaronte.',
   'sessionBusyTab': 'Në pritje që skeda tjetër ta mbarojë këtë bisedë…',
   'sessionBusyRun': 'Në pritje që të mbarojë përgjigjja tjetër në këtë bisedë…',
   'fromAnotherTab': 'nga një skedë tjetër',
   'failed': 'dështoi',
-  'toolCostTitle': 'Token-a të vlerësuar të argumenteve dhe të rezultatit që lexoi modeli, si dhe kohëzgjatja e thirrjes',
+  'toolCostTitle':
+      'Token-a të vlerësuar të argumenteve dhe të rezultatit që lexoi modeli, si dhe kohëzgjatja e thirrjes',
   'tier.light': 'i lehtë',
   'tier.standard': 'standard',
   'tier.strong': 'i fuqishëm',
@@ -215,7 +224,8 @@ const Map<String, Object> catalogSq = {
   'escalations': {'one': '{count} kalim', 'other': '{count} kalime'},
   'attemptTag': 'përpjekja {n}',
   'replayed': 'nuk u ekzekutua sërish',
-  'replayedTitle': 'Kjo thirrje kishte pasur sukses në një përpjekje të mëparshme, prandaj nuk u ekzekutua dy herë: modeli mori rezultatin e mëparshëm',
+  'replayedTitle':
+      'Kjo thirrje kishte pasur sukses në një përpjekje të mëparshme, prandaj nuk u ekzekutua dy herë: modeli mori rezultatin e mëparshëm',
   'replanFailed': 'Plani nuk u rishikua dot, prandaj asistenti vazhdoi me të',
   'files': 'Skedarë',
   'showFiles': 'Shfaq skedarët',
@@ -243,8 +253,10 @@ const Map<String, Object> catalogSq = {
     'other': 'Një mesazh mban deri në {count} karaktere',
   },
   'inputLimitReached': {
-    'one': 'Mesazhi është plot: {count} karakter. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
-    'other': 'Mesazhi është plot: {count} karaktere. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+    'one':
+        'Mesazhi është plot: {count} karakter. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+    'other':
+        'Mesazhi është plot: {count} karaktere. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
   },
   'longTextRefused': {
     'one': 'Teksti është më i gjatë se sa mban një mesazh ({count} karakter) - nuk u fut.',
@@ -262,7 +274,8 @@ const Map<String, Object> catalogSq = {
     'one': 'Teksti i diktuar u bashkëngjit si skedar: {count} karakter',
     'other': 'Teksti i diktuar u bashkëngjit si skedar: {count} karaktere',
   },
-  'attachmentSaveFailed': '{names}: nuk u ruajt dot në këtë pajisje, ndaj mesazhi nuk u dërgua. Lironi hapësirë ose hiqeni skedarin dhe dërgojeni përsëri.',
+  'attachmentSaveFailed':
+      '{names}: nuk u ruajt dot në këtë pajisje, ndaj mesazhi nuk u dërgua. Lironi hapësirë ose hiqeni skedarin dhe dërgojeni përsëri.',
   'filesEmpty':
       'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
   'upload': 'Shto skedarë',
@@ -328,7 +341,8 @@ const Map<String, Object> catalogSq = {
   'micListening': 'Po dëgjoj — prekni për të mbaruar',
   'listening': 'Po dëgjoj… prekni sërish mikrofonin për të mbaruar',
   'transcribing': 'Po transkriptohet…',
-  'micDenied': 'Mikrofoni është bllokuar për këtë sajt. Lejojeni te cilësimet e sajtit në shfletues (ikona pranë adresës) dhe provoni përsëri.',
+  'micDenied':
+      'Mikrofoni është bllokuar për këtë sajt. Lejojeni te cilësimet e sajtit në shfletues (ikona pranë adresës) dhe provoni përsëri.',
   'micMissing': 'Në këtë pajisje nuk u gjet mikrofon.',
   'micBusy': 'Mikrofoni po përdoret nga një aplikacion tjetër.',
   'micUnsupported': 'Ky shfletues nuk mund të regjistrojë audio në këtë faqe.',
@@ -341,7 +355,8 @@ const Map<String, Object> catalogSq = {
   'recordingLimit': 'Regjistrimi arriti kohëzgjatjen më të madhe dhe u ndal; është bashkëngjitur.',
   'audioAttachment': 'Mesazh zanor {name}',
   'transcriptOf': 'Transkripti i {name}',
-  'transcriptNote': 'Çfarë u tha në regjistrimin tuaj, ashtu si e dëgjoi modeli zë në tekst. Mund të ketë gabime.',
+  'transcriptNote':
+      'Çfarë u tha në regjistrimin tuaj, ashtu si e dëgjoi modeli zë në tekst. Mund të ketë gabime.',
   'readAloud': 'Dëgjo',
   'readAloudPause': 'Pauzë',
   'readAloudResume': 'Vazhdo',
@@ -357,8 +372,10 @@ const Map<String, Object> catalogSq = {
   'dm.licence': 'Licenca e tij:',
   'dm.licenceOnCard': 'lexojeni në kartën e modelit',
   'dm.nonCommercial': 'Jo për përdorim tregtar: licenca e tij lejon vetëm kërkim dhe vlerësim.',
-  'dm.commercialLimited': 'Përdorim tregtar vetëm për organizata me të ardhura vjetore nën 10 milionë dollarë (sipas licencës së tij).',
-  'dm.fitHeavy': 'Një model i madh për këtë pajisje: në një iPhone, ose në një pajisje me pak memorie, shfletuesi mund ta mbyllë skedën ndërsa punon. Provojeni fillimisht me diçka të shkurtër.',
+  'dm.commercialLimited':
+      'Përdorim tregtar vetëm për organizata me të ardhura vjetore nën 10 milionë dollarë (sipas licencës së tij).',
+  'dm.fitHeavy':
+      'Një model i madh për këtë pajisje: në një iPhone, ose në një pajisje me pak memorie, shfletuesi mund ta mbyllë skedën ndërsa punon. Provojeni fillimisht me diçka të shkurtër.',
   'dm.fitTooBig': 'Shumë i madh për memorien e kësaj pajisjeje.',
   'dm.fitUnsupported': 'Ky shfletues nuk mund të ekzekutojë modele në pajisje.',
   'dm.download': 'Shkarko',
@@ -370,7 +387,8 @@ const Map<String, Object> catalogSq = {
   'dm.failed': 'Shkarkimi nuk përfundoi. Nuk ruhet asgjë e dëmtuar - provoni përsëri.',
   'dm.ready': 'U shkarkua: {size} në këtë pajisje.',
   'dm.kept': 'Ky shfletues e mban modelin derisa ta fshini.',
-  'dm.mayEvict': 'Shfletuesi nuk premtoi ta mbajë: kur pajisjes i mbaron hapësira, mund ta fshijë modelin - atëherë shkarkojeni sërish këtu.',
+  'dm.mayEvict':
+      'Shfletuesi nuk premtoi ta mbajë: kur pajisjes i mbaron hapësira, mund ta fshijë modelin - atëherë shkarkojeni sërish këtu.',
   'dm.consentTitle': 'Të shkarkohet {model}?',
   'dm.consentLicence': 'Duke e shkarkuar, pranoni licencën e modelit:',
   'dm.consentOk': 'Shkarko {size}',
@@ -379,11 +397,14 @@ const Map<String, Object> catalogSq = {
   'dm.showAll': 'Shfaq të gjitha modelet',
   'dm.progress': 'Po shkarkohet: {percent}%',
   'dm.fitUnknown': 'Ky shfletues nuk thotë sa memorie ka pajisja: modeli mund të mos ketë vend.',
-  'dm.consentText': 'Do të shkarkohen {size} dhe do të ruhen në këtë shfletues, në këtë pajisje - në një lidhje me të dhëna të kufizuara, kushton të dhëna. Mund ta fshini këtu në çdo kohë.',
+  'dm.consentText':
+      'Do të shkarkohen {size} dhe do të ruhen në këtë shfletues, në këtë pajisje - në një lidhje me të dhëna të kufizuara, kushton të dhëna. Mund ta fshini këtu në çdo kohë.',
   'dm.consentFrom': 'Nga: {hosts}.',
   'dm.total': 'Në këtë pajisje: {size}',
-  'dm.overLimit': 'Modelet në këtë pajisje zënë {total} - më shumë se {limit}. Shfletuesi mund t’i fshijë kur mungon hapësira; fshini ato që nuk i përdorni.',
-  'dm.overLimitAfter': 'Me këtë, modelet në pajisje do të zinin {total} - më shumë se {limit}. Kontrolloni që pajisja ka hapësirë.',
+  'dm.overLimit':
+      'Modelet në këtë pajisje zënë {total} - më shumë se {limit}. Shfletuesi mund t’i fshijë kur mungon hapësira; fshini ato që nuk i përdorni.',
+  'dm.overLimitAfter':
+      'Me këtë, modelet në pajisje do të zinin {total} - më shumë se {limit}. Kontrolloni që pajisja ka hapësirë.',
   'dm.showFewer': 'Shfaq më pak modele',
   'dm.selected': 'E zgjedhur',
   'dm.groupChat': 'Bisedë',

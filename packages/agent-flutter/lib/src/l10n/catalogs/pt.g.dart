@@ -60,7 +60,8 @@ const Map<String, Object> catalogPt = {
   'elicitFix': 'Campos a corrigir: {count}',
   'elicitExpiresIn': 'Cancelada automaticamente dentro de {time}',
   'elicitExpires': 'Cancelada automaticamente se ninguém responder',
-  'elicitAutomatic': 'Uma pergunta do servidor MCP «{server}» teve resposta automática e a chamada à sua ferramenta não terminou: {reason}.',
+  'elicitAutomatic':
+      'Uma pergunta do servidor MCP «{server}» teve resposta automática e a chamada à sua ferramenta não terminou: {reason}.',
   'elicitReason.timeout': 'ninguém respondeu a tempo',
   'elicitReason.stopped': 'a execução foi parada',
   'elicitReason.caps': 'já tinham sido feitas demasiadas perguntas',
@@ -76,7 +77,8 @@ const Map<String, Object> catalogPt = {
   'skillFiles': 'Os seus ficheiros são lidos como texto e nunca executados: {paths}',
   'skillFilesMore':
       'Os seus ficheiros são lidos como texto e nunca executados: {paths} e mais {count}',
-  'skillNote': 'Instruções escritas pelo servidor «{server}», não por si. Só chegam ao assistente se o permitir, e voltará a ser perguntado se o servidor as alterar. Não podem mudar as regras nem as permissões do assistente.',
+  'skillNote':
+      'Instruções escritas pelo servidor «{server}», não por si. Só chegam ao assistente se o permitir, e voltará a ser perguntado se o servidor as alterar. Não podem mudar as regras nem as permissões do assistente.',
   'skillAlways': 'Sempre para este servidor',
   'skillDeclined': 'a pessoa recusou a competência',
   'appFrom': 'App do servidor «{server}»',
@@ -107,11 +109,13 @@ const Map<String, Object> catalogPt = {
   'appOpenPanel': 'Abrir no painel',
   'appTaller': 'Mais alta do que o chat: esta app desliza dentro da sua moldura.',
   'appHide': 'Ocultar a app',
-  'appServedBy': 'Servida por {server} como {uri}. Não pode ler este chat, as suas chaves nem os seus ficheiros.',
+  'appServedBy':
+      'Servida por {server} como {uri}. Não pode ler este chat, as suas chaves nem os seus ficheiros.',
   'appInPanel': 'aberta no painel',
   'appBringBack': 'Trazer de volta',
   'appClosePanel': 'Fechar o painel',
-  'appPanelNote': 'Conteúdo do servidor «{server}». Não pode ler este chat, as suas chaves nem os seus ficheiros.',
+  'appPanelNote':
+      'Conteúdo do servidor «{server}». Não pode ler este chat, as suas chaves nem os seus ficheiros.',
   'appFrameName': 'App do servidor {server}',
   'appRan': 'A app executou {names}',
   'appRefused': 'recusado',
@@ -125,15 +129,18 @@ const Map<String, Object> catalogPt = {
       'Abre num novo separador, fora deste chat. Verifique o nome do site antes de continuar.',
   'appLinkOpen': 'Abrir',
   'appMessageLead': 'A app «{server}» quer pôr uma mensagem na sua caixa de mensagem',
-  'appMessageNote': 'Nada é enviado até o enviar você mesmo, e pode alterá-la primeiro. É o texto da app, não o seu.',
+  'appMessageNote':
+      'Nada é enviado até o enviar você mesmo, e pode alterá-la primeiro. É o texto da app, não o seu.',
   'appMessageAccept': 'Pôr na caixa de mensagem',
   'appMessageDiscard': 'Descartar',
   'model': 'Modelo',
   'toolConsent': 'Permissão para ferramentas',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nunca perguntar: qualquer ferramenta é executada, do assistente e de uma app; uma regra definida para uma ferramenta continua a valer',
+  'mode.autopilotHint':
+      'Nunca perguntar: qualquer ferramenta é executada, do assistente e de uma app; uma regra definida para uma ferramenta continua a valer',
   'mode.askWrites': 'Perguntar',
-  'mode.askWritesHint': 'As ferramentas só de leitura de imediato; perguntar antes de tudo o que execute código ou altere dados',
+  'mode.askWritesHint':
+      'As ferramentas só de leitura de imediato; perguntar antes de tudo o que execute código ou altere dados',
   'mode.askAll': 'Perguntar sempre',
   'mode.askAllHint': 'Perguntar antes de cada chamada de ferramenta',
   'mode.readOnly': 'Só leitura',
@@ -197,7 +204,8 @@ const Map<String, Object> catalogPt = {
   },
   'sendUndelivered': 'Enviar agora',
   'discardUndelivered': 'Descartar',
-  'remoteRunning': 'O assistente está a trabalhar nesta conversa noutro separador: acompanhe-o aqui, escreva-lhe ou pare-o.',
+  'remoteRunning':
+      'O assistente está a trabalhar nesta conversa noutro separador: acompanhe-o aqui, escreva-lhe ou pare-o.',
   'remoteWaitingConsent': 'Aguarda a sua resposta no outro separador.',
   'remoteGone':
       'O separador onde o assistente trabalhava nesta conversa fechou-se antes de ele terminar.',
@@ -212,7 +220,8 @@ const Map<String, Object> catalogPt = {
   'tier.strong': 'potente',
   'tierReason.planned': 'O planeador escolheu este modelo para o passo',
   'tierReason.default': 'O planeador não avaliou este passo, por isso corre no modelo equilibrado',
-  'tierReason.fallback': 'O modelo pedido pelo planeador não está definido, por isso o passo é feito pelo mais próximo',
+  'tierReason.fallback':
+      'O modelo pedido pelo planeador não está definido, por isso o passo é feito pelo mais próximo',
   'escalation.blocked': 'comunicou um obstáculo',
   'escalation.emptyResult': 'não deu nenhum resultado',
   'escalation.toolArguments': 'os argumentos das suas chamadas não se conseguiam ler',
@@ -227,7 +236,8 @@ const Map<String, Object> catalogPt = {
   },
   'attemptTag': 'tentativa {n}',
   'replayed': 'não voltou a ser executado',
-  'replayedTitle': 'Esta chamada já tinha resultado numa tentativa anterior, por isso não foi executada duas vezes: o modelo recebeu o resultado anterior',
+  'replayedTitle':
+      'Esta chamada já tinha resultado numa tentativa anterior, por isso não foi executada duas vezes: o modelo recebeu o resultado anterior',
   'replanFailed': 'Não foi possível rever o plano, por isso o assistente continuou com ele',
   'files': 'Ficheiros',
   'showFiles': 'Mostrar ficheiros',
@@ -258,9 +268,12 @@ const Map<String, Object> catalogPt = {
     'other': 'Uma mensagem leva até {count} caracteres',
   },
   'inputLimitReached': {
-    'one': 'A mensagem está cheia: {count} carácter. Um texto colado mais longo é anexado como ficheiro.',
-    'many': 'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como ficheiro.',
-    'other': 'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como ficheiro.',
+    'one':
+        'A mensagem está cheia: {count} carácter. Um texto colado mais longo é anexado como ficheiro.',
+    'many':
+        'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como ficheiro.',
+    'other':
+        'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como ficheiro.',
   },
   'longTextRefused': {
     'one': 'O texto é mais longo do que cabe numa mensagem ({count} carácter) - não foi inserido.',
@@ -284,7 +297,8 @@ const Map<String, Object> catalogPt = {
     'many': 'Texto ditado anexado como ficheiro: {count} caracteres',
     'other': 'Texto ditado anexado como ficheiro: {count} caracteres',
   },
-  'attachmentSaveFailed': '{names}: não foi possível guardar neste dispositivo, por isso a mensagem não foi enviada. Liberte espaço ou remova o ficheiro e envie de novo.',
+  'attachmentSaveFailed':
+      '{names}: não foi possível guardar neste dispositivo, por isso a mensagem não foi enviada. Liberte espaço ou remova o ficheiro e envie de novo.',
   'filesEmpty': 'Ainda não há ficheiros. Aqui aparece o que anexar e o que o assistente escrever.',
   'upload': 'Adicionar ficheiros',
   'download': 'Transferir',
@@ -298,7 +312,8 @@ const Map<String, Object> catalogPt = {
   'remove': 'Remover {name}',
   'tooLarge': '{name} tem mais de {mb} MB, por isso não foi adicionado.',
   'tooManyPixels': '{name} tem mais de {mp} megapíxeis, por isso não foi adicionado.',
-  'noAttachmentsWhileBusy': 'Não é possível adicionar ficheiros enquanto o assistente trabalha. Envie-os com a próxima mensagem.',
+  'noAttachmentsWhileBusy':
+      'Não é possível adicionar ficheiros enquanto o assistente trabalha. Envie-os com a próxima mensagem.',
   'sendWhenReady': 'Será enviada quando o assistente estiver pronto',
   'sendWhenReadyButton': 'Enviar quando o assistente estiver pronto',
   'cancelSendWhenReady': 'Não enviar',
@@ -353,7 +368,8 @@ const Map<String, Object> catalogPt = {
   'micListening': 'A ouvir — toque para terminar',
   'listening': 'A ouvir… toque de novo no microfone para terminar',
   'transcribing': 'A transcrever…',
-  'micDenied': 'O microfone está bloqueado para este site. Permita-o nas definições do site no navegador (o ícone junto ao endereço) e tente de novo.',
+  'micDenied':
+      'O microfone está bloqueado para este site. Permita-o nas definições do site no navegador (o ícone junto ao endereço) e tente de novo.',
   'micMissing': 'Não foi encontrado nenhum microfone neste dispositivo.',
   'micBusy': 'O microfone está a ser usado por outra aplicação.',
   'micUnsupported': 'Este navegador não consegue gravar áudio nesta página.',
@@ -366,7 +382,8 @@ const Map<String, Object> catalogPt = {
   'recordingLimit': 'A gravação atingiu a duração máxima e parou; está anexada.',
   'audioAttachment': 'Mensagem de voz {name}',
   'transcriptOf': 'Transcrição de {name}',
-  'transcriptNote': 'O que foi dito na sua gravação, tal como o modelo de fala para texto ouviu. Pode haver erros.',
+  'transcriptNote':
+      'O que foi dito na sua gravação, tal como o modelo de fala para texto ouviu. Pode haver erros.',
   'readAloud': 'Ouvir',
   'readAloudPause': 'Pausar',
   'readAloudResume': 'Continuar',
@@ -383,8 +400,10 @@ const Map<String, Object> catalogPt = {
   'dm.licenceOnCard': 'leia-a na ficha do modelo',
   'dm.nonCommercial':
       'Não é para uso comercial: a sua licença só permite investigação e avaliação.',
-  'dm.commercialLimited': 'Uso comercial só para organizações com receita anual abaixo de 10 milhões de dólares (segundo a sua licença).',
-  'dm.fitHeavy': 'Um modelo grande para este dispositivo: num iPhone, ou num aparelho com pouca memória, o navegador pode fechar o separador enquanto corre. Experimente primeiro com algo curto.',
+  'dm.commercialLimited':
+      'Uso comercial só para organizações com receita anual abaixo de 10 milhões de dólares (segundo a sua licença).',
+  'dm.fitHeavy':
+      'Um modelo grande para este dispositivo: num iPhone, ou num aparelho com pouca memória, o navegador pode fechar o separador enquanto corre. Experimente primeiro com algo curto.',
   'dm.fitTooBig': 'Demasiado grande para a memória deste dispositivo.',
   'dm.fitUnsupported': 'Este navegador não consegue executar modelos no dispositivo.',
   'dm.download': 'Transferir',
@@ -392,11 +411,13 @@ const Map<String, Object> catalogPt = {
   'dm.stop': 'Parar a transferência',
   'dm.delete': 'Eliminar o modelo',
   'dm.progressBytes': 'A transferir: {loaded} de {total}',
-  'dm.stopped': 'Parado. Os ficheiros que chegaram inteiros ficam guardados: transferir de novo continua daí.',
+  'dm.stopped':
+      'Parado. Os ficheiros que chegaram inteiros ficam guardados: transferir de novo continua daí.',
   'dm.failed': 'A transferência não terminou. Nada danificado fica guardado - tente de novo.',
   'dm.ready': 'Transferido: {size} neste dispositivo.',
   'dm.kept': 'Este navegador guarda o modelo até o eliminar.',
-  'dm.mayEvict': 'O navegador não prometeu guardá-lo: quando faltar espaço no dispositivo, pode eliminar o modelo - nesse caso, transfira-o aqui de novo.',
+  'dm.mayEvict':
+      'O navegador não prometeu guardá-lo: quando faltar espaço no dispositivo, pode eliminar o modelo - nesse caso, transfira-o aqui de novo.',
   'dm.consentTitle': 'Transferir {model}?',
   'dm.consentLicence': 'Ao transferi-lo, aceita a licença do modelo:',
   'dm.consentOk': 'Transferir {size}',
@@ -406,11 +427,14 @@ const Map<String, Object> catalogPt = {
   'dm.progress': 'A transferir: {percent}%',
   'dm.fitUnknown':
       'Este navegador não indica quanta memória o dispositivo tem: o modelo pode não caber.',
-  'dm.consentText': 'Serão transferidos {size} e guardados neste navegador, neste dispositivo - numa ligação com dados limitados, gasta dados. Pode eliminá-lo aqui a qualquer momento.',
+  'dm.consentText':
+      'Serão transferidos {size} e guardados neste navegador, neste dispositivo - numa ligação com dados limitados, gasta dados. Pode eliminá-lo aqui a qualquer momento.',
   'dm.consentFrom': 'De: {hosts}.',
   'dm.total': 'Neste dispositivo: {size}',
-  'dm.overLimit': 'Os modelos neste dispositivo ocupam {total} - mais de {limit}. O navegador pode eliminá-los quando faltar espaço; elimine os que não usa.',
-  'dm.overLimitAfter': 'Com este, os modelos no dispositivo ocupariam {total} - mais de {limit}. Confirme que o dispositivo tem espaço.',
+  'dm.overLimit':
+      'Os modelos neste dispositivo ocupam {total} - mais de {limit}. O navegador pode eliminá-los quando faltar espaço; elimine os que não usa.',
+  'dm.overLimitAfter':
+      'Com este, os modelos no dispositivo ocupariam {total} - mais de {limit}. Confirme que o dispositivo tem espaço.',
   'dm.showFewer': 'Mostrar menos modelos',
   'dm.selected': 'Escolhido',
   'dm.groupChat': 'Conversa',

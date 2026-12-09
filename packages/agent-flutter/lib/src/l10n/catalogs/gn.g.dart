@@ -56,7 +56,8 @@ const Map<String, Object> catalogGn = {
   'elicitFix': 'Kuaarã ñemyatyrõrã: {count}',
   'elicitExpiresIn': 'Oñemboyke ijehegui {time} rire',
   'elicitExpires': 'Oñemboyke ijehegui avave ombohováiramo',
-  'elicitAutomatic': 'Peteĩ porandu MCP servidor “{server}” mba’e oñembohovái ijehegui, ha iherramienta jeheñói ndopái: {reason}.',
+  'elicitAutomatic':
+      'Peteĩ porandu MCP servidor “{server}” mba’e oñembohovái ijehegui, ha iherramienta jeheñói ndopái: {reason}.',
   'elicitReason.timeout': 'avave ndombohováiri ag̃aitépe',
   'elicitReason.stopped': 'ñemba’apo oñemboty',
   'elicitReason.caps': 'ojejapóma hetaiterei porandu',
@@ -72,7 +73,8 @@ const Map<String, Object> catalogGn = {
   'skillFiles': 'Imarandurenda oñemoñe’ẽ moñe’ẽrãicha ha ni araka’eve nomba’apói: {paths}',
   'skillFilesMore':
       'Imarandurenda oñemoñe’ẽ moñe’ẽrãicha ha ni araka’eve nomba’apói: {paths} ha {count} ambue',
-  'skillNote': 'Servidor “{server}” ohai ko’ã tembiapoukapy, ndaha’éi nde. Og̃uahẽ pytyvõhárape nemoneĩramo añoite, ha ojeporandujeýta ndéve servidor omoambuéramo. Ndaikatúi omoambue pytyvõhára rembiapoukapy ni imoneĩ.',
+  'skillNote':
+      'Servidor “{server}” ohai ko’ã tembiapoukapy, ndaha’éi nde. Og̃uahẽ pytyvõhárape nemoneĩramo añoite, ha ojeporandujeýta ndéve servidor omoambuéramo. Ndaikatúi omoambue pytyvõhára rembiapoukapy ni imoneĩ.',
   'skillAlways': 'Tapiaite ko servidor-pe g̃uarã',
   'skillDeclined': 'tapicha nomoneĩri katupyry',
   'appFrom': 'Aplicación servidor “{server}” mba’e',
@@ -113,22 +115,27 @@ const Map<String, Object> catalogGn = {
   'appRan': 'Aplicación omomba’apo {names}',
   'appRefused': 'oñemboyke',
   'approvalLeadApp': 'Aplicación “{server}” omomba’apose',
-  'approvalFromAppRead': 'Aplicación ojerure, ndaha’éi pytyvõhára. Ko herramienta omoñe’ẽnte mba’ekuaarã servidor “{server}”-pe.',
-  'approvalFromAppWrite': 'Aplicación ojerure, ndaha’éi pytyvõhára. Ko herramienta omoambue mba’ekuaarã servidor “{server}”-pe.',
+  'approvalFromAppRead':
+      'Aplicación ojerure, ndaha’éi pytyvõhára. Ko herramienta omoñe’ẽnte mba’ekuaarã servidor “{server}”-pe.',
+  'approvalFromAppWrite':
+      'Aplicación ojerure, ndaha’éi pytyvõhára. Ko herramienta omoambue mba’ekuaarã servidor “{server}”-pe.',
   'appLinkLead': 'Aplicación “{server}” oipe’ase peteĩ juajuha. Eipe’a?',
   'appLinkNote':
       'Ojepe’a tendayke pyahúpe, ko chat okápe. Ehesa’ỹijo tenda réra eho mboyve tenonde.',
   'appLinkOpen': 'Eipe’a',
   'appMessageLead': 'Aplicación “{server}” omoĩse peteĩ ñe’ẽmondo ne ñe’ẽmondorãme',
-  'appMessageNote': 'Mba’eve nog̃uahẽi nde nemondo peve, ha ikatu remoambue raẽ. Aplicación moñe’ẽrã, ndaha’éi nde mba’e.',
+  'appMessageNote':
+      'Mba’eve nog̃uahẽi nde nemondo peve, ha ikatu remoambue raẽ. Aplicación moñe’ẽrã, ndaha’éi nde mba’e.',
   'appMessageAccept': 'Emoĩ ñe’ẽmondorãme',
   'appMessageDiscard': 'Emombo',
   'model': 'Modelo',
   'toolConsent': 'Herramienta permiso',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Ani eporandu: opaite herramienta omba’apo, asistente mba’e ha app mba’e; peteĩ regla herramienta-pe guarã oñemboguatávo jepe',
+  'mode.autopilotHint':
+      'Ani eporandu: opaite herramienta omba’apo, asistente mba’e ha app mba’e; peteĩ regla herramienta-pe guarã oñemboguatávo jepe',
   'mode.askWrites': 'Eporandu',
-  'mode.askWritesHint': 'Herramienta olee añoitéva pya’e; eporandu umi omomba’apóva código térã omoambuéva dato mboyve',
+  'mode.askWritesHint':
+      'Herramienta olee añoitéva pya’e; eporandu umi omomba’apóva código térã omoambuéva dato mboyve',
   'mode.askAll': 'Eporandu tapiaite',
   'mode.askAllHint': 'Eporandu peteĩteĩ herramienta ñehenói mboyve',
   'mode.readOnly': 'Moñe’ẽ añoite',
@@ -192,7 +199,8 @@ const Map<String, Object> catalogGn = {
   'sessionBusyRun': 'Oha’arõ ko chat ambue mbohovái opa peve…',
   'fromAnotherTab': 'ambue tendágui',
   'failed': 'ojavy',
-  'toolCostTitle': 'Mboy token oguereko argumento ha resultado modelo omoñe’ẽva’ekue, ha mboy aravo opyta ñehenói',
+  'toolCostTitle':
+      'Mboy token oguereko argumento ha resultado modelo omoñe’ẽva’ekue, ha mboy aravo opyta ñehenói',
   'tier.light': 'vevúi',
   'tier.standard': 'ojepurúva',
   'tier.strong': 'mbarete',
@@ -210,7 +218,8 @@ const Map<String, Object> catalogGn = {
   'escalations': {'one': '{count} ñeme’ẽ', 'other': '{count} ñeme’ẽ'},
   'attemptTag': 'ñeha’ã {n}',
   'replayed': 'noñemomba’apói jey',
-  'replayedTitle': 'Ko ñehenói osẽ porãma peteĩ ñeha’ã ymave, upévare noñemomba’apói mokõi jey: modelo ohupyty resultado yma',
+  'replayedTitle':
+      'Ko ñehenói osẽ porãma peteĩ ñeha’ã ymave, upévare noñemomba’apói mokõi jey: modelo ohupyty resultado yma',
   'replanFailed': 'Ndaikatúi oñehesa’ỹijo jey plan, upévare pytyvõhára osegi hendive',
   'files': 'Archivokuéra',
   'showFiles': 'Ehechauka archivokuéra',
@@ -259,7 +268,8 @@ const Map<String, Object> catalogGn = {
     'one': 'Moñe’ẽrã oje’éva oñembojoapy archivoramo: {count} tai',
     'other': 'Moñe’ẽrã oje’éva oñembojoapy archivoramo: {count} tai',
   },
-  'attachmentSaveFailed': '{names}: ndaikatúi oñeñongatu ko dispositivo-pe, upévare pe marandu nooñemondói. Emosãso tenda térã enohẽ pe archivo, upéi emondo jey.',
+  'attachmentSaveFailed':
+      '{names}: ndaikatúi oñeñongatu ko dispositivo-pe, upévare pe marandu nooñemondói. Emosãso tenda térã enohẽ pe archivo, upéi emondo jey.',
   'filesEmpty': 'Ndaipóri gueteri archivo. Ko’ápe ojehecháta rembojoapýva ha pytyvõhára ohaíva.',
   'upload': 'Embojoapy archivokuéra',
   'download': 'Emboguejy',
@@ -326,7 +336,8 @@ const Map<String, Object> catalogGn = {
   'micListening': 'Ahendúhína — ejopy ndepaha hag̃ua',
   'listening': 'Ahendúhína… ejopy jey micrófono ndepaha hag̃ua',
   'transcribing': 'Ojehaihína…',
-  'micDenied': 'Micrófono ojejoko ko tenda-pe g̃uarã. Emoneĩ kundaharaha tenda ñemboheko-pe (ta\'anga oĩva kundaharape ykére), upéi eñeha\'ã jey.',
+  'micDenied':
+      'Micrófono ojejoko ko tenda-pe g̃uarã. Emoneĩ kundaharaha tenda ñemboheko-pe (ta\'anga oĩva kundaharape ykére), upéi eñeha\'ã jey.',
   'micMissing': 'Ndojejuhúi micrófono ko dispositivo-pe.',
   'micBusy': 'Ambue aplicación oiporuhína micrófono.',
   'micUnsupported': 'Ko kundaharaha ndaikatúi oñongatu ñe\'ẽ ko kuatiarogue-pe.',
@@ -339,7 +350,8 @@ const Map<String, Object> catalogGn = {
   'recordingLimit': 'Ñe\'ẽ ñongatupy ohupyty ipukukueteve ha opa; oñemoirũma.',
   'audioAttachment': 'Ñe\'ẽ marandu {name}',
   'transcriptOf': '{name} jehai',
-  'transcriptNote': 'Mba\'épa oje\'e ne ñe\'ẽ ñongatupy-pe, ñe\'ẽ jehai modelo ohendu haguéicha. Ikatu oĩ jejavy.',
+  'transcriptNote':
+      'Mba\'épa oje\'e ne ñe\'ẽ ñongatupy-pe, ñe\'ẽ jehai modelo ohendu haguéicha. Ikatu oĩ jejavy.',
   'readAloud': 'Ehendu',
   'readAloudPause': 'Mbopyta',
   'readAloudResume': 'Ehupi jey',
@@ -355,8 +367,10 @@ const Map<String, Object> catalogGn = {
   'dm.licence': 'Ilicencia:',
   'dm.licenceOnCard': 'emoñe’ẽ modelo kuatiápe',
   'dm.nonCommercial': 'Ndaha’éi ñemu rehegua: ilicencia omoneĩ jeheka ha ñehesa’ỹijo añoite.',
-  'dm.commercialLimited': 'Ñemu rehegua umi atyguasu ohupytýva sa’ive 10 millón dólar ary pukukue (ilicencia he’iháicha) añoite.',
-  'dm.fitHeavy': 'Peteĩ modelo tuicháva ko mba’e’okápe guarã: iPhone-pe, térã mba’e’oka imandu’a michĩvape, kundahára ikatu omboty tendayke omba’apo aja. Eha’ã raẽ peteĩ mba’e mbykývape.',
+  'dm.commercialLimited':
+      'Ñemu rehegua umi atyguasu ohupytýva sa’ive 10 millón dólar ary pukukue (ilicencia he’iháicha) añoite.',
+  'dm.fitHeavy':
+      'Peteĩ modelo tuicháva ko mba’e’okápe guarã: iPhone-pe, térã mba’e’oka imandu’a michĩvape, kundahára ikatu omboty tendayke omba’apo aja. Eha’ã raẽ peteĩ mba’e mbykývape.',
   'dm.fitTooBig': 'Tuichaiterei ko mba’e’oka mandu’arendápe ĝuarã.',
   'dm.fitUnsupported': 'Ko kundahára ndaikatúi omomba’apo modelokuéra mba’e’okápe.',
   'dm.download': 'Emboguejy',
@@ -368,7 +382,8 @@ const Map<String, Object> catalogGn = {
   'dm.failed': 'Pe mboguejy ndopái. Ndojeñongatúi mba’eve ivaíva - eha’ã jey.',
   'dm.ready': 'Oñemboguejýma: {size} ko mba’e’okápe.',
   'dm.kept': 'Ko kundahára oñongatu modelo embogue peve.',
-  'dm.mayEvict': 'Kundahára nome’ẽi ñe’ẽ oñongatutaha: mba’e’oka ndoguerekovéirõ tenda, ikatu ombogue modelo - upéicharõ emboguejy jey ko’ápe.',
+  'dm.mayEvict':
+      'Kundahára nome’ẽi ñe’ẽ oñongatutaha: mba’e’oka ndoguerekovéirõ tenda, ikatu ombogue modelo - upéicharõ emboguejy jey ko’ápe.',
   'dm.consentTitle': '¿Emboguejy {model}?',
   'dm.consentLicence': 'Emboguejývo, emoneĩ modelo licencia:',
   'dm.consentOk': 'Emboguejy {size}',
@@ -376,11 +391,14 @@ const Map<String, Object> catalogGn = {
   'dm.showAll': 'Ehechauka opaite modelo',
   'dm.progress': 'Oñemboguejy hína: {percent}%',
   'dm.fitUnknown': 'Ko kundahára ndeíri mbovýpa memoria oguereko pe mba’e’oka: ikatu ndoikemo’ãi.',
-  'dm.consentText': '{size} oñemboguejýta ha oñeñongatúta ko kundahárape, ko mba’e’okápe - conexión ijyvatemínte jave, ojepuru dato. Ikatu embogue ko’ápe araka’eve.',
+  'dm.consentText':
+      '{size} oñemboguejýta ha oñeñongatúta ko kundahárape, ko mba’e’okápe - conexión ijyvatemínte jave, ojepuru dato. Ikatu embogue ko’ápe araka’eve.',
   'dm.consentFrom': 'Moõgui: {hosts}.',
   'dm.total': 'Ko mba’e’okápe: {size}',
-  'dm.overLimit': 'Umi modelo ko mba’e’okápe oipyhy {total} - hetave {limit}-gui. Kundahára ikatu ombogue chupekuéra ndaipóri jave tenda; embogue umi ndereipurúiva.',
-  'dm.overLimitAfter': 'Kóva ndive, umi modelo mba’e’okápe oipyhýta {total} - hetave {limit}-gui. Ehecha oĩpa tenda mba’e’okápe.',
+  'dm.overLimit':
+      'Umi modelo ko mba’e’okápe oipyhy {total} - hetave {limit}-gui. Kundahára ikatu ombogue chupekuéra ndaipóri jave tenda; embogue umi ndereipurúiva.',
+  'dm.overLimitAfter':
+      'Kóva ndive, umi modelo mba’e’okápe oipyhýta {total} - hetave {limit}-gui. Ehecha oĩpa tenda mba’e’okápe.',
   'dm.showFewer': 'Ehechauka sa’ive modelo',
   'dm.selected': 'Poravopyre',
   'dm.groupChat': 'Ñomongeta',

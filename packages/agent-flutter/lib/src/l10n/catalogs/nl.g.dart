@@ -56,7 +56,8 @@ const Map<String, Object> catalogNl = {
   'elicitFix': 'Te verbeteren velden: {count}',
   'elicitExpiresIn': 'Wordt automatisch geannuleerd over {time}',
   'elicitExpires': 'Wordt automatisch geannuleerd als er geen antwoord komt',
-  'elicitAutomatic': 'Een vraag van de MCP-server ‘{server}’ is automatisch beantwoord en de aanroep van zijn tool is niet afgerond: {reason}.',
+  'elicitAutomatic':
+      'Een vraag van de MCP-server ‘{server}’ is automatisch beantwoord en de aanroep van zijn tool is niet afgerond: {reason}.',
   'elicitReason.timeout': 'niemand antwoordde op tijd',
   'elicitReason.stopped': 'de uitvoering is gestopt',
   'elicitReason.caps': 'er waren al te veel vragen gesteld',
@@ -67,23 +68,27 @@ const Map<String, Object> catalogNl = {
   'skillSize': 'SKILL.md {size}',
   'skillSizeFiles': 'SKILL.md {size} · meer bestanden: {count}',
   'skillByUri': 'Niet in de lijst van de server: de assistent vroeg erom via het adres.',
-  'skillNested': 'Hij zit in de vaardigheid ‘{enclosing}’: toestemming voor die gaf geen toestemming voor deze.',
+  'skillNested':
+      'Hij zit in de vaardigheid ‘{enclosing}’: toestemming voor die gaf geen toestemming voor deze.',
   'skillPreview': 'Tonen wat de assistent zou lezen',
   'skillFiles': 'De bestanden worden als tekst gelezen en nooit uitgevoerd: {paths}',
   'skillFilesMore':
       'De bestanden worden als tekst gelezen en nooit uitgevoerd: {paths} en nog {count}',
-  'skillNote': 'Instructies geschreven door de server ‘{server}’, niet door jou. Ze bereiken de assistent alleen als je het toestaat, en je wordt opnieuw gevraagd als de server ze wijzigt. Ze kunnen de regels en toestemmingen van de assistent niet veranderen.',
+  'skillNote':
+      'Instructies geschreven door de server ‘{server}’, niet door jou. Ze bereiken de assistent alleen als je het toestaat, en je wordt opnieuw gevraagd als de server ze wijzigt. Ze kunnen de regels en toestemmingen van de assistent niet veranderen.',
   'skillAlways': 'Altijd voor deze server',
   'skillDeclined': 'de persoon weigerde de vaardigheid',
   'appFrom': 'App van de server ‘{server}’',
   'appSandboxed': 'in een sandbox',
   'appSandboxedOrigin': 'in een sandbox met een eigen oorsprong',
-  'appSandboxOrigin': 'Draait op een eigen oorsprong, {origin}: de opslag is van de app zelf, nooit van deze pagina.',
+  'appSandboxOrigin':
+      'Draait op een eigen oorsprong, {origin}: de opslag is van de app zelf, nooit van deze pagina.',
   'appSandboxFallback': 'Niet op een eigen oorsprong ({reason}), dus de app kan hier niet draaien.',
   'appReason.config': 'het sandboxadres is niet bruikbaar',
   'appReason.origins': 'de app geeft te veel oorsprongen op',
   'appReason.noAnswer': 'de sandboxpagina antwoordde niet',
-  'appSandboxBroken': 'De app laadde haar frame opnieuw en is daarom gestopt. Laad haar opnieuw om opnieuw te beginnen.',
+  'appSandboxBroken':
+      'De app laadde haar frame opnieuw en is daarom gestopt. Laad haar opnieuw om opnieuw te beginnen.',
   'appWaiting': 'wacht op jou',
   'appWaitingFocus': 'Ga naar waar de app op wacht',
   'appPromptsLabel': 'Waar de app van de server ‘{server}’ op wacht',
@@ -110,19 +115,24 @@ const Map<String, Object> catalogNl = {
   'appRan': 'De app voerde {names} uit',
   'appRefused': 'geweigerd',
   'approvalLeadApp': 'De app ‘{server}’ wil uitvoeren:',
-  'approvalFromAppRead': 'Gevraagd door de app, niet door de assistent. Deze tool leest alleen gegevens op de server ‘{server}’.',
-  'approvalFromAppWrite': 'Gevraagd door de app, niet door de assistent. Deze tool wijzigt gegevens op de server ‘{server}’.',
+  'approvalFromAppRead':
+      'Gevraagd door de app, niet door de assistent. Deze tool leest alleen gegevens op de server ‘{server}’.',
+  'approvalFromAppWrite':
+      'Gevraagd door de app, niet door de assistent. Deze tool wijzigt gegevens op de server ‘{server}’.',
   'appLinkLead': 'De app ‘{server}’ wil een link openen. Openen?',
-  'appLinkNote': 'Opent in een nieuw tabblad, buiten deze chat. Controleer de naam van de site voordat je verdergaat.',
+  'appLinkNote':
+      'Opent in een nieuw tabblad, buiten deze chat. Controleer de naam van de site voordat je verdergaat.',
   'appLinkOpen': 'Openen',
   'appMessageLead': 'De app ‘{server}’ wil een bericht in je invoerveld zetten',
-  'appMessageNote': 'Er wordt niets verstuurd tot je het zelf verstuurt, en je kunt het eerst aanpassen. Het is de tekst van de app, niet de jouwe.',
+  'appMessageNote':
+      'Er wordt niets verstuurd tot je het zelf verstuurt, en je kunt het eerst aanpassen. Het is de tekst van de app, niet de jouwe.',
   'appMessageAccept': 'In het invoerveld zetten',
   'appMessageDiscard': 'Weggooien',
   'model': 'Model',
   'toolConsent': 'Toestemming voor tools',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nooit vragen: elke tool draait, van de assistent en van een app; een regel voor een tool blijft gelden',
+  'mode.autopilotHint':
+      'Nooit vragen: elke tool draait, van de assistent en van een app; een regel voor een tool blijft gelden',
   'mode.askWrites': 'Vragen',
   'mode.askWritesHint':
       'Tools die alleen lezen meteen; vragen vóór alles wat code uitvoert of gegevens wijzigt',
@@ -184,7 +194,8 @@ const Map<String, Object> catalogNl = {
   },
   'sendUndelivered': 'Nu versturen',
   'discardUndelivered': 'Weggooien',
-  'remoteRunning': 'De assistent werkt in een ander tabblad aan deze chat: volg hem hier, schrijf hem of stop hem.',
+  'remoteRunning':
+      'De assistent werkt in een ander tabblad aan deze chat: volg hem hier, schrijf hem of stop hem.',
   'remoteWaitingConsent': 'Hij wacht op je antwoord in het andere tabblad.',
   'remoteGone':
       'Het tabblad waarin de assistent aan deze chat werkte, is gesloten voordat hij klaar was.',
@@ -192,7 +203,8 @@ const Map<String, Object> catalogNl = {
   'sessionBusyRun': 'Wachten tot het andere antwoord in deze chat klaar is…',
   'fromAnotherTab': 'vanuit een ander tabblad',
   'failed': 'mislukt',
-  'toolCostTitle': 'Geschatte tokens van de argumenten en van het resultaat dat het model las, en hoe lang de aanroep duurde',
+  'toolCostTitle':
+      'Geschatte tokens van de argumenten en van het resultaat dat het model las, en hoe lang de aanroep duurde',
   'tier.light': 'licht',
   'tier.standard': 'standaard',
   'tier.strong': 'sterk',
@@ -211,7 +223,8 @@ const Map<String, Object> catalogNl = {
   'escalations': {'one': '{count} overdracht', 'other': '{count} overdrachten'},
   'attemptTag': 'poging {n}',
   'replayed': 'niet opnieuw uitgevoerd',
-  'replayedTitle': 'Deze aanroep was in een eerdere poging al gelukt en is niet twee keer uitgevoerd: het model kreeg het eerdere resultaat',
+  'replayedTitle':
+      'Deze aanroep was in een eerdere poging al gelukt en is niet twee keer uitgevoerd: het model kreeg het eerdere resultaat',
   'replanFailed': 'Het plan kon niet worden herzien, dus de assistent ging ermee verder',
   'files': 'Bestanden',
   'showFiles': 'Bestanden tonen',
@@ -239,8 +252,10 @@ const Map<String, Object> catalogNl = {
     'other': 'Een bericht bevat maximaal {count} tekens',
   },
   'inputLimitReached': {
-    'one': 'Het bericht is vol: {count} teken. Een langere geplakte tekst wordt als bestand bijgevoegd.',
-    'other': 'Het bericht is vol: {count} tekens. Een langere geplakte tekst wordt als bestand bijgevoegd.',
+    'one':
+        'Het bericht is vol: {count} teken. Een langere geplakte tekst wordt als bestand bijgevoegd.',
+    'other':
+        'Het bericht is vol: {count} tekens. Een langere geplakte tekst wordt als bestand bijgevoegd.',
   },
   'longTextRefused': {
     'one':
@@ -260,7 +275,8 @@ const Map<String, Object> catalogNl = {
     'one': 'Gedicteerde tekst als bestand bijgevoegd: {count} teken',
     'other': 'Gedicteerde tekst als bestand bijgevoegd: {count} tekens',
   },
-  'attachmentSaveFailed': '{names}: kon niet op dit apparaat worden opgeslagen, dus het bericht is niet verstuurd. Maak ruimte vrij of verwijder het bestand en verstuur opnieuw.',
+  'attachmentSaveFailed':
+      '{names}: kon niet op dit apparaat worden opgeslagen, dus het bericht is niet verstuurd. Maak ruimte vrij of verwijder het bestand en verstuur opnieuw.',
   'filesEmpty':
       'Nog geen bestanden. Wat je bijvoegt en wat de assistent schrijft, verschijnt hier.',
   'upload': 'Bestanden toevoegen',
@@ -275,7 +291,8 @@ const Map<String, Object> catalogNl = {
   'remove': '{name} verwijderen',
   'tooLarge': '{name} is groter dan {mb} MB en is daarom niet toegevoegd.',
   'tooManyPixels': '{name} heeft meer dan {mp} megapixel en is daarom niet toegevoegd.',
-  'noAttachmentsWhileBusy': 'Je kunt geen bestanden toevoegen terwijl de assistent werkt. Stuur ze mee met je volgende bericht.',
+  'noAttachmentsWhileBusy':
+      'Je kunt geen bestanden toevoegen terwijl de assistent werkt. Stuur ze mee met je volgende bericht.',
   'sendWhenReady': 'Wordt verstuurd zodra de assistent klaar is',
   'sendWhenReadyButton': 'Versturen zodra de assistent klaar is',
   'cancelSendWhenReady': 'Niet versturen',
@@ -328,7 +345,8 @@ const Map<String, Object> catalogNl = {
   'micListening': 'Luistert — tik om te stoppen',
   'listening': 'Luistert… tik nog eens op de microfoon om te stoppen',
   'transcribing': 'Bezig met uitschrijven…',
-  'micDenied': 'De microfoon is geblokkeerd voor deze site. Sta hem toe in de site-instellingen van de browser (het pictogram naast het adres) en probeer het opnieuw.',
+  'micDenied':
+      'De microfoon is geblokkeerd voor deze site. Sta hem toe in de site-instellingen van de browser (het pictogram naast het adres) en probeer het opnieuw.',
   'micMissing': 'Op dit apparaat is geen microfoon gevonden.',
   'micBusy': 'De microfoon wordt door een andere app gebruikt.',
   'micUnsupported': 'Deze browser kan op deze pagina geen audio opnemen.',
@@ -341,7 +359,8 @@ const Map<String, Object> catalogNl = {
   'recordingLimit': 'De opname bereikte de maximale lengte en is gestopt; hij is bijgevoegd.',
   'audioAttachment': 'Spraakbericht {name}',
   'transcriptOf': 'Uitgeschreven tekst van {name}',
-  'transcriptNote': 'Wat er in uw opname werd gezegd, zoals het spraak-naar-tekstmodel het hoorde. Er kunnen fouten in zitten.',
+  'transcriptNote':
+      'Wat er in uw opname werd gezegd, zoals het spraak-naar-tekstmodel het hoorde. Er kunnen fouten in zitten.',
   'readAloud': 'Luisteren',
   'readAloudPause': 'Pauzeren',
   'readAloudResume': 'Hervatten',
@@ -358,8 +377,10 @@ const Map<String, Object> catalogNl = {
   'dm.licenceOnCard': 'lees die op de modelkaart',
   'dm.nonCommercial':
       'Niet voor commercieel gebruik: de licentie staat alleen onderzoek en evaluatie toe.',
-  'dm.commercialLimited': 'Commercieel gebruik alleen voor organisaties met minder dan 10 miljoen dollar jaaromzet (volgens de licentie).',
-  'dm.fitHeavy': 'Een groot model voor dit apparaat: op een iPhone, of een apparaat met weinig geheugen, kan de browser het tabblad sluiten terwijl het draait. Probeer het eerst op iets korts.',
+  'dm.commercialLimited':
+      'Commercieel gebruik alleen voor organisaties met minder dan 10 miljoen dollar jaaromzet (volgens de licentie).',
+  'dm.fitHeavy':
+      'Een groot model voor dit apparaat: op een iPhone, of een apparaat met weinig geheugen, kan de browser het tabblad sluiten terwijl het draait. Probeer het eerst op iets korts.',
   'dm.fitTooBig': 'Te groot voor het geheugen van dit apparaat.',
   'dm.fitUnsupported': 'Deze browser kan geen modellen op het apparaat draaien.',
   'dm.download': 'Downloaden',
@@ -367,12 +388,14 @@ const Map<String, Object> catalogNl = {
   'dm.stop': 'Download stoppen',
   'dm.delete': 'Model verwijderen',
   'dm.progressBytes': 'Downloaden: {loaded} van {total}',
-  'dm.stopped': 'Gestopt. De bestanden die heel zijn aangekomen blijven bewaard: opnieuw downloaden gaat daar verder.',
+  'dm.stopped':
+      'Gestopt. De bestanden die heel zijn aangekomen blijven bewaard: opnieuw downloaden gaat daar verder.',
   'dm.failed':
       'Het downloaden is niet afgerond. Er blijft niets beschadigds achter - probeer het opnieuw.',
   'dm.ready': 'Gedownload: {size} op dit apparaat.',
   'dm.kept': 'Deze browser bewaart het model tot je het verwijdert.',
-  'dm.mayEvict': 'De browser heeft niet beloofd het te bewaren: als het apparaat te weinig ruimte heeft, kan hij het model verwijderen - download het dan hier opnieuw.',
+  'dm.mayEvict':
+      'De browser heeft niet beloofd het te bewaren: als het apparaat te weinig ruimte heeft, kan hij het model verwijderen - download het dan hier opnieuw.',
   'dm.consentTitle': '{model} downloaden?',
   'dm.consentLicence': 'Door het te downloaden ga je akkoord met de licentie van het model:',
   'dm.consentOk': '{size} downloaden',
@@ -382,11 +405,14 @@ const Map<String, Object> catalogNl = {
   'dm.progress': 'Downloaden: {percent}%',
   'dm.fitUnknown':
       'Deze browser zegt niet hoeveel geheugen het apparaat heeft: het past misschien niet.',
-  'dm.consentText': '{size} wordt gedownload en bewaard in deze browser op dit apparaat - op een verbinding met een databundel kost dat data. Je kunt het hier altijd verwijderen.',
+  'dm.consentText':
+      '{size} wordt gedownload en bewaard in deze browser op dit apparaat - op een verbinding met een databundel kost dat data. Je kunt het hier altijd verwijderen.',
   'dm.consentFrom': 'Van: {hosts}.',
   'dm.total': 'Op dit apparaat: {size}',
-  'dm.overLimit': 'De modellen op dit apparaat nemen {total} in - meer dan {limit}. De browser kan ze verwijderen als de ruimte opraakt; verwijder de modellen die je niet gebruikt.',
-  'dm.overLimitAfter': 'Met dit model zouden de modellen op het apparaat {total} innemen - meer dan {limit}. Controleer of het apparaat ruimte heeft.',
+  'dm.overLimit':
+      'De modellen op dit apparaat nemen {total} in - meer dan {limit}. De browser kan ze verwijderen als de ruimte opraakt; verwijder de modellen die je niet gebruikt.',
+  'dm.overLimitAfter':
+      'Met dit model zouden de modellen op het apparaat {total} innemen - meer dan {limit}. Controleer of het apparaat ruimte heeft.',
   'dm.showFewer': 'Minder modellen tonen',
   'dm.selected': 'Gekozen',
   'dm.groupChat': 'Chat',

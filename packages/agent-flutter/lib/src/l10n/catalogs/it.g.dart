@@ -60,7 +60,8 @@ const Map<String, Object> catalogIt = {
   'elicitFix': 'Campi da correggere: {count}',
   'elicitExpiresIn': 'Annullata automaticamente tra {time}',
   'elicitExpires': 'Annullata automaticamente se nessuno risponde',
-  'elicitAutomatic': 'Una domanda del server MCP «{server}» ha ricevuto una risposta automatica e la chiamata al suo strumento non è terminata: {reason}.',
+  'elicitAutomatic':
+      'Una domanda del server MCP «{server}» ha ricevuto una risposta automatica e la chiamata al suo strumento non è terminata: {reason}.',
   'elicitReason.timeout': 'nessuno ha risposto in tempo',
   'elicitReason.stopped': 'l’esecuzione è stata interrotta',
   'elicitReason.caps': 'erano già state fatte troppe domande',
@@ -76,7 +77,8 @@ const Map<String, Object> catalogIt = {
   'skillPreview': 'Mostra cosa leggerebbe l’assistente',
   'skillFiles': 'I suoi file sono letti come testo e mai eseguiti: {paths}',
   'skillFilesMore': 'I suoi file sono letti come testo e mai eseguiti: {paths} e altri {count}',
-  'skillNote': 'Istruzioni scritte dal server «{server}», non da te. Arrivano all’assistente solo se lo consenti, e ti verrà chiesto di nuovo se il server le cambia. Non possono cambiare le regole né i permessi dell’assistente.',
+  'skillNote':
+      'Istruzioni scritte dal server «{server}», non da te. Arrivano all’assistente solo se lo consenti, e ti verrà chiesto di nuovo se il server le cambia. Non possono cambiare le regole né i permessi dell’assistente.',
   'skillAlways': 'Sempre per questo server',
   'skillDeclined': 'la persona ha rifiutato la competenza',
   'appFrom': 'App del server «{server}»',
@@ -117,22 +119,27 @@ const Map<String, Object> catalogIt = {
   'appRan': 'L’app ha eseguito {names}',
   'appRefused': 'rifiutato',
   'approvalLeadApp': 'L’app «{server}» vuole eseguire',
-  'approvalFromAppRead': 'Lo chiede l’app, non l’assistente. Questo strumento legge soltanto dati sul server «{server}».',
+  'approvalFromAppRead':
+      'Lo chiede l’app, non l’assistente. Questo strumento legge soltanto dati sul server «{server}».',
   'approvalFromAppWrite':
       'Lo chiede l’app, non l’assistente. Questo strumento modifica dati sul server «{server}».',
   'appLinkLead': 'L’app «{server}» vuole aprire un link. Aprirlo?',
-  'appLinkNote': 'Si apre in una nuova scheda, fuori da questa chat. Controlla il nome del sito prima di continuare.',
+  'appLinkNote':
+      'Si apre in una nuova scheda, fuori da questa chat. Controlla il nome del sito prima di continuare.',
   'appLinkOpen': 'Apri',
   'appMessageLead': 'L’app «{server}» vuole mettere un messaggio nella tua casella',
-  'appMessageNote': 'Non viene inviato nulla finché non lo invii tu, e puoi prima modificarlo. È il testo dell’app, non il tuo.',
+  'appMessageNote':
+      'Non viene inviato nulla finché non lo invii tu, e puoi prima modificarlo. È il testo dell’app, non il tuo.',
   'appMessageAccept': 'Metti nella casella del messaggio',
   'appMessageDiscard': 'Scarta',
   'model': 'Modello',
   'toolConsent': 'Permesso per gli strumenti',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Non chiedere mai: ogni strumento viene eseguito, dell’assistente e di un’app; una regola impostata per uno strumento vale ancora',
+  'mode.autopilotHint':
+      'Non chiedere mai: ogni strumento viene eseguito, dell’assistente e di un’app; una regola impostata per uno strumento vale ancora',
   'mode.askWrites': 'Chiedi',
-  'mode.askWritesHint': 'Gli strumenti di sola lettura subito; chiedi prima di tutto ciò che esegue codice o modifica dati',
+  'mode.askWritesHint':
+      'Gli strumenti di sola lettura subito; chiedi prima di tutto ciò che esegue codice o modifica dati',
   'mode.askAll': 'Chiedi sempre',
   'mode.askAllHint': 'Chiedi prima di ogni chiamata a uno strumento',
   'mode.readOnly': 'Sola lettura',
@@ -196,7 +203,8 @@ const Map<String, Object> catalogIt = {
   },
   'sendUndelivered': 'Invia ora',
   'discardUndelivered': 'Scarta',
-  'remoteRunning': 'L’assistente sta lavorando a questa chat in un’altra scheda: seguilo qui, scrivigli o interrompilo.',
+  'remoteRunning':
+      'L’assistente sta lavorando a questa chat in un’altra scheda: seguilo qui, scrivigli o interrompilo.',
   'remoteWaitingConsent': 'Aspetta la tua risposta nell’altra scheda.',
   'remoteGone':
       'La scheda in cui l’assistente lavorava a questa chat si è chiusa prima che finisse.',
@@ -212,7 +220,8 @@ const Map<String, Object> catalogIt = {
   'tierReason.planned': 'Il pianificatore ha scelto questo modello per il passaggio',
   'tierReason.default':
       'Il pianificatore non ha valutato questo passaggio, quindi gira sul modello bilanciato',
-  'tierReason.fallback': 'Il modello chiesto dal pianificatore non è impostato, quindi il passaggio lo svolge il più vicino',
+  'tierReason.fallback':
+      'Il modello chiesto dal pianificatore non è impostato, quindi il passaggio lo svolge il più vicino',
   'escalation.blocked': 'ha segnalato un ostacolo',
   'escalation.emptyResult': 'non ha prodotto alcun risultato',
   'escalation.toolArguments': 'gli argomenti delle sue chiamate restavano illeggibili',
@@ -227,7 +236,8 @@ const Map<String, Object> catalogIt = {
   },
   'attemptTag': 'tentativo {n}',
   'replayed': 'non rieseguito',
-  'replayedTitle': 'Questa chiamata era già riuscita in un tentativo precedente, quindi non è stata eseguita due volte: il modello ha ricevuto il risultato precedente',
+  'replayedTitle':
+      'Questa chiamata era già riuscita in un tentativo precedente, quindi non è stata eseguita due volte: il modello ha ricevuto il risultato precedente',
   'replanFailed': 'Non è stato possibile rivedere il piano: l’assistente ha proseguito con quello',
   'files': 'File',
   'showFiles': 'Mostra i file',
@@ -258,14 +268,20 @@ const Map<String, Object> catalogIt = {
     'other': 'Un messaggio contiene al massimo {count} caratteri',
   },
   'inputLimitReached': {
-    'one': 'Il messaggio è pieno: {count} carattere. Un testo incollato più lungo viene allegato come file.',
-    'many': 'Il messaggio è pieno: {count} caratteri. Un testo incollato più lungo viene allegato come file.',
-    'other': 'Il messaggio è pieno: {count} caratteri. Un testo incollato più lungo viene allegato come file.',
+    'one':
+        'Il messaggio è pieno: {count} carattere. Un testo incollato più lungo viene allegato come file.',
+    'many':
+        'Il messaggio è pieno: {count} caratteri. Un testo incollato più lungo viene allegato come file.',
+    'other':
+        'Il messaggio è pieno: {count} caratteri. Un testo incollato più lungo viene allegato come file.',
   },
   'longTextRefused': {
-    'one': 'Il testo è più lungo di quanto contenga un messaggio ({count} carattere): non è stato inserito.',
-    'many': 'Il testo è più lungo di quanto contenga un messaggio ({count} caratteri): non è stato inserito.',
-    'other': 'Il testo è più lungo di quanto contenga un messaggio ({count} caratteri): non è stato inserito.',
+    'one':
+        'Il testo è più lungo di quanto contenga un messaggio ({count} carattere): non è stato inserito.',
+    'many':
+        'Il testo è più lungo di quanto contenga un messaggio ({count} caratteri): non è stato inserito.',
+    'other':
+        'Il testo è più lungo di quanto contenga un messaggio ({count} caratteri): non è stato inserito.',
   },
   'inputLimitFull': {
     'one': 'Il messaggio è pieno: {count} carattere.',
@@ -282,7 +298,8 @@ const Map<String, Object> catalogIt = {
     'many': 'Testo dettato allegato come file: {count} caratteri',
     'other': 'Testo dettato allegato come file: {count} caratteri',
   },
-  'attachmentSaveFailed': '{names}: impossibile salvarlo su questo dispositivo, quindi il messaggio non è stato inviato. Liberate spazio o rimuovete il file, poi inviate di nuovo.',
+  'attachmentSaveFailed':
+      '{names}: impossibile salvarlo su questo dispositivo, quindi il messaggio non è stato inviato. Liberate spazio o rimuovete il file, poi inviate di nuovo.',
   'filesEmpty': 'Ancora nessun file. Qui compare ciò che alleghi e ciò che scrive l’assistente.',
   'upload': 'Aggiungi file',
   'download': 'Scarica',
@@ -296,7 +313,8 @@ const Map<String, Object> catalogIt = {
   'remove': 'Rimuovi {name}',
   'tooLarge': '{name} supera {mb} MB, quindi non è stato aggiunto.',
   'tooManyPixels': '{name} supera i {mp} megapixel, quindi non è stato aggiunto.',
-  'noAttachmentsWhileBusy': 'Non si possono aggiungere file mentre l’assistente lavora. Inviali con il prossimo messaggio.',
+  'noAttachmentsWhileBusy':
+      'Non si possono aggiungere file mentre l’assistente lavora. Inviali con il prossimo messaggio.',
   'sendWhenReady': 'Verrà inviato quando l’assistente sarà pronto',
   'sendWhenReadyButton': 'Invia quando l’assistente sarà pronto',
   'cancelSendWhenReady': 'Non inviare',
@@ -350,7 +368,8 @@ const Map<String, Object> catalogIt = {
   'micListening': 'In ascolto — toccate per finire',
   'listening': 'In ascolto… toccate di nuovo il microfono per finire',
   'transcribing': 'Trascrizione…',
-  'micDenied': 'Il microfono è bloccato per questo sito. Consentitelo nelle impostazioni del sito del browser (l’icona accanto all’indirizzo) e riprovate.',
+  'micDenied':
+      'Il microfono è bloccato per questo sito. Consentitelo nelle impostazioni del sito del browser (l’icona accanto all’indirizzo) e riprovate.',
   'micMissing': 'Su questo dispositivo non è stato trovato alcun microfono.',
   'micBusy': 'Il microfono è in uso da un’altra app.',
   'micUnsupported': 'Questo browser non può registrare audio su questa pagina.',
@@ -363,7 +382,8 @@ const Map<String, Object> catalogIt = {
   'recordingLimit': 'La registrazione ha raggiunto la durata massima e si è fermata; è allegata.',
   'audioAttachment': 'Messaggio vocale {name}',
   'transcriptOf': 'Trascrizione di {name}',
-  'transcriptNote': 'Ciò che è stato detto nella vostra registrazione, come l’ha sentito il modello voce-testo. Può contenere errori.',
+  'transcriptNote':
+      'Ciò che è stato detto nella vostra registrazione, come l’ha sentito il modello voce-testo. Può contenere errori.',
   'readAloud': 'Ascolta',
   'readAloudPause': 'Pausa',
   'readAloudResume': 'Riprendi',
@@ -380,8 +400,10 @@ const Map<String, Object> catalogIt = {
   'dm.licenceOnCard': 'leggila nella scheda del modello',
   'dm.nonCommercial':
       'Non per uso commerciale: la sua licenza consente solo ricerca e valutazione.',
-  'dm.commercialLimited': 'Uso commerciale solo per organizzazioni con meno di 10 milioni di dollari di fatturato annuo (secondo la sua licenza).',
-  'dm.fitHeavy': 'Un modello grande per questo dispositivo: su un iPhone, o un dispositivo con poca memoria, il browser può chiudere la scheda mentre funziona. Provalo prima su qualcosa di breve.',
+  'dm.commercialLimited':
+      'Uso commerciale solo per organizzazioni con meno di 10 milioni di dollari di fatturato annuo (secondo la sua licenza).',
+  'dm.fitHeavy':
+      'Un modello grande per questo dispositivo: su un iPhone, o un dispositivo con poca memoria, il browser può chiudere la scheda mentre funziona. Provalo prima su qualcosa di breve.',
   'dm.fitTooBig': 'Troppo grande per la memoria di questo dispositivo.',
   'dm.fitUnsupported': 'Questo browser non può eseguire modelli sul dispositivo.',
   'dm.download': 'Scarica',
@@ -394,7 +416,8 @@ const Map<String, Object> catalogIt = {
   'dm.failed': 'Il download non è terminato. Non resta nulla di danneggiato: riprova.',
   'dm.ready': 'Scaricato: {size} su questo dispositivo.',
   'dm.kept': 'Questo browser conserva il modello finché non lo elimini.',
-  'dm.mayEvict': 'Il browser non ha promesso di conservarlo: se sul dispositivo manca spazio può eliminare il modello; in quel caso scaricalo di nuovo qui.',
+  'dm.mayEvict':
+      'Il browser non ha promesso di conservarlo: se sul dispositivo manca spazio può eliminare il modello; in quel caso scaricalo di nuovo qui.',
   'dm.consentTitle': 'Scaricare {model}?',
   'dm.consentLicence': 'Scaricandolo accetti la licenza del modello:',
   'dm.consentOk': 'Scarica {size}',
@@ -402,11 +425,14 @@ const Map<String, Object> catalogIt = {
   'dm.showAll': 'Mostra tutti i modelli',
   'dm.progress': 'Download: {percent}%',
   'dm.fitUnknown': 'Questo browser non dice quanta memoria ha il dispositivo: potrebbe non starci.',
-  'dm.consentText': 'Verranno scaricati {size} e conservati in questo browser su questo dispositivo - con una connessione a consumo costa dati. Puoi eliminarlo qui in qualsiasi momento.',
+  'dm.consentText':
+      'Verranno scaricati {size} e conservati in questo browser su questo dispositivo - con una connessione a consumo costa dati. Puoi eliminarlo qui in qualsiasi momento.',
   'dm.consentFrom': 'Da: {hosts}.',
   'dm.total': 'Su questo dispositivo: {size}',
-  'dm.overLimit': 'I modelli su questo dispositivo occupano {total} - più di {limit}. Il browser può eliminarli quando manca spazio; elimina quelli che non usi.',
-  'dm.overLimitAfter': 'Con questo, i modelli sul dispositivo occuperebbero {total} - più di {limit}. Controlla che il dispositivo abbia spazio.',
+  'dm.overLimit':
+      'I modelli su questo dispositivo occupano {total} - più di {limit}. Il browser può eliminarli quando manca spazio; elimina quelli che non usi.',
+  'dm.overLimitAfter':
+      'Con questo, i modelli sul dispositivo occuperebbero {total} - più di {limit}. Controlla che il dispositivo abbia spazio.',
   'dm.showFewer': 'Mostra meno modelli',
   'dm.selected': 'Scelto',
   'dm.groupChat': 'Chat',

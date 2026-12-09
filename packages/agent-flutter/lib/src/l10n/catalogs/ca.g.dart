@@ -60,7 +60,8 @@ const Map<String, Object> catalogCa = {
   'elicitFix': 'Camps per corregir: {count}',
   'elicitExpiresIn': 'Es cancel·la automàticament d’aquí a {time}',
   'elicitExpires': 'Es cancel·la automàticament si ningú no respon',
-  'elicitAutomatic': 'Una pregunta del servidor MCP «{server}» s’ha respost automàticament i la crida a la seva eina no ha acabat: {reason}.',
+  'elicitAutomatic':
+      'Una pregunta del servidor MCP «{server}» s’ha respost automàticament i la crida a la seva eina no ha acabat: {reason}.',
   'elicitReason.timeout': 'ningú no ha respost a temps',
   'elicitReason.stopped': 'l’execució s’ha aturat',
   'elicitReason.caps': 'ja s’havien fet massa preguntes',
@@ -76,13 +77,15 @@ const Map<String, Object> catalogCa = {
   'skillFiles': 'Els seus fitxers es llegeixen com a text i no s’executen mai: {paths}',
   'skillFilesMore':
       'Els seus fitxers es llegeixen com a text i no s’executen mai: {paths} i {count} més',
-  'skillNote': 'Instruccions escrites pel servidor «{server}», no per vós. Només arriben a l’assistent si ho permeteu, i se us tornarà a preguntar si el servidor les canvia. No poden canviar les regles ni els permisos de l’assistent.',
+  'skillNote':
+      'Instruccions escrites pel servidor «{server}», no per vós. Només arriben a l’assistent si ho permeteu, i se us tornarà a preguntar si el servidor les canvia. No poden canviar les regles ni els permisos de l’assistent.',
   'skillAlways': 'Sempre per a aquest servidor',
   'skillDeclined': 'la persona ha rebutjat l’habilitat',
   'appFrom': 'App del servidor «{server}»',
   'appSandboxed': 'aïllada',
   'appSandboxedOrigin': 'aïllada en el seu propi origen',
-  'appSandboxOrigin': 'S’executa en el seu propi origen, {origin}: el seu emmagatzematge és seu, mai d’aquesta pàgina.',
+  'appSandboxOrigin':
+      'S’executa en el seu propi origen, {origin}: el seu emmagatzematge és seu, mai d’aquesta pàgina.',
   'appSandboxFallback':
       'No és en un origen propi ({reason}), així que no es pot executar en aquesta app.',
   'appReason.config': 'l’adreça de l’entorn aïllat no es pot fer servir',
@@ -106,11 +109,13 @@ const Map<String, Object> catalogCa = {
   'appOpenPanel': 'Obre al tauler',
   'appTaller': 'Més alta que el xat: aquesta app es desplaça dins del seu marc.',
   'appHide': 'Amaga l’app',
-  'appServedBy': 'La serveix {server} com a {uri}. No pot llegir aquest xat, les vostres claus ni els vostres fitxers.',
+  'appServedBy':
+      'La serveix {server} com a {uri}. No pot llegir aquest xat, les vostres claus ni els vostres fitxers.',
   'appInPanel': 'oberta al tauler',
   'appBringBack': 'Torna-la',
   'appClosePanel': 'Tanca el tauler',
-  'appPanelNote': 'Contingut del servidor «{server}». No pot llegir aquest xat, les vostres claus ni els vostres fitxers.',
+  'appPanelNote':
+      'Contingut del servidor «{server}». No pot llegir aquest xat, les vostres claus ni els vostres fitxers.',
   'appFrameName': 'App del servidor {server}',
   'appRan': 'L’app ha executat {names}',
   'appRefused': 'rebutjat',
@@ -120,18 +125,22 @@ const Map<String, Object> catalogCa = {
   'approvalFromAppWrite':
       'Ho demana l’app, no l’assistent. Aquesta eina canvia dades al servidor «{server}».',
   'appLinkLead': 'L’app «{server}» vol obrir un enllaç. L’obriu?',
-  'appLinkNote': 'S’obre en una pestanya nova, fora d’aquest xat. Comproveu el nom del lloc abans de continuar.',
+  'appLinkNote':
+      'S’obre en una pestanya nova, fora d’aquest xat. Comproveu el nom del lloc abans de continuar.',
   'appLinkOpen': 'Obre',
   'appMessageLead': 'L’app «{server}» vol posar un missatge al vostre quadre de missatge',
-  'appMessageNote': 'No s’envia res fins que no ho envieu vosaltres, i abans el podeu canviar. És el text de l’app, no el vostre.',
+  'appMessageNote':
+      'No s’envia res fins que no ho envieu vosaltres, i abans el podeu canviar. És el text de l’app, no el vostre.',
   'appMessageAccept': 'Posa al quadre de missatge',
   'appMessageDiscard': 'Descarta',
   'model': 'Model',
   'toolConsent': 'Permís per a les eines',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'No preguntar mai: s’executa qualsevol eina, de l’assistent i d’una aplicació; una regla posada a una eina continua valent',
+  'mode.autopilotHint':
+      'No preguntar mai: s’executa qualsevol eina, de l’assistent i d’una aplicació; una regla posada a una eina continua valent',
   'mode.askWrites': 'Pregunta',
-  'mode.askWritesHint': 'Les eines de només lectura, de seguida; pregunta abans de tot el que executi codi o canviï dades',
+  'mode.askWritesHint':
+      'Les eines de només lectura, de seguida; pregunta abans de tot el que executi codi o canviï dades',
   'mode.askAll': 'Pregunta sempre',
   'mode.askAllHint': 'Pregunta abans de cada crida a una eina',
   'mode.readOnly': 'Només lectura',
@@ -195,21 +204,24 @@ const Map<String, Object> catalogCa = {
   },
   'sendUndelivered': 'Envia ara',
   'discardUndelivered': 'Descarta',
-  'remoteRunning': 'L’assistent treballa en aquest xat en una altra pestanya: segueix-lo aquí, escriu-li o atura’l.',
+  'remoteRunning':
+      'L’assistent treballa en aquest xat en una altra pestanya: segueix-lo aquí, escriu-li o atura’l.',
   'remoteWaitingConsent': 'Espera la teva resposta a l’altra pestanya.',
   'remoteGone': 'La pestanya on l’assistent treballava en aquest xat s’ha tancat abans que acabés.',
   'sessionBusyTab': 'S’espera que l’altra pestanya acabi aquest xat…',
   'sessionBusyRun': 'S’espera que acabi l’altra resposta d’aquest xat…',
   'fromAnotherTab': 'des d’una altra pestanya',
   'failed': 'error',
-  'toolCostTitle': 'Tokens estimats dels arguments i del resultat que va llegir el model, i la durada de la crida',
+  'toolCostTitle':
+      'Tokens estimats dels arguments i del resultat que va llegir el model, i la durada de la crida',
   'tier.light': 'lleuger',
   'tier.standard': 'estàndard',
   'tier.strong': 'potent',
   'tierReason.planned': 'El planificador ha triat aquest model per al pas',
   'tierReason.default':
       'El planificador no ha valorat aquest pas, així que s’executa amb el model equilibrat',
-  'tierReason.fallback': 'El model que ha demanat el planificador no està configurat, així que el pas el fa el més proper',
+  'tierReason.fallback':
+      'El model que ha demanat el planificador no està configurat, així que el pas el fa el més proper',
   'escalation.blocked': 'ha informat d’un obstacle',
   'escalation.emptyResult': 'no ha donat cap resultat',
   'escalation.toolArguments': 'els arguments de les seves crides no es podien llegir',
@@ -224,7 +236,8 @@ const Map<String, Object> catalogCa = {
   },
   'attemptTag': 'intent {n}',
   'replayed': 'no s’ha tornat a executar',
-  'replayedTitle': 'Aquesta crida ja havia funcionat en un intent anterior, així que no s’ha executat dues vegades: el model ha rebut el resultat anterior',
+  'replayedTitle':
+      'Aquesta crida ja havia funcionat en un intent anterior, així que no s’ha executat dues vegades: el model ha rebut el resultat anterior',
   'replanFailed': 'No s’ha pogut revisar el pla, així que l’assistent ha continuat amb aquest',
   'files': 'Fitxers',
   'showFiles': 'Mostra els fitxers',
@@ -282,7 +295,8 @@ const Map<String, Object> catalogCa = {
     'many': 'Text dictat adjuntat com a fitxer: {count} caràcters',
     'other': 'Text dictat adjuntat com a fitxer: {count} caràcters',
   },
-  'attachmentSaveFailed': '{names}: no s’ha pogut desar en aquest dispositiu, així que el missatge no s’ha enviat. Allibereu espai o traieu el fitxer i torneu-lo a enviar.',
+  'attachmentSaveFailed':
+      '{names}: no s’ha pogut desar en aquest dispositiu, així que el missatge no s’ha enviat. Allibereu espai o traieu el fitxer i torneu-lo a enviar.',
   'filesEmpty':
       'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
   'upload': 'Afegeix fitxers',
@@ -297,7 +311,8 @@ const Map<String, Object> catalogCa = {
   'remove': 'Treu {name}',
   'tooLarge': '{name} fa més de {mb} MB, així que no s’ha afegit.',
   'tooManyPixels': '{name} té més de {mp} megapíxels, així que no s’ha afegit.',
-  'noAttachmentsWhileBusy': 'No es poden afegir fitxers mentre l’assistent treballa. Envia’ls amb el teu proper missatge.',
+  'noAttachmentsWhileBusy':
+      'No es poden afegir fitxers mentre l’assistent treballa. Envia’ls amb el teu proper missatge.',
   'sendWhenReady': 'S’enviarà quan l’assistent estigui a punt',
   'sendWhenReadyButton': 'Envia quan l’assistent estigui a punt',
   'cancelSendWhenReady': 'No l’enviïs',
@@ -352,7 +367,8 @@ const Map<String, Object> catalogCa = {
   'micListening': 'Escoltant — toqueu per acabar',
   'listening': 'Escoltant… toqueu el micròfon de nou per acabar',
   'transcribing': 'Transcrivint…',
-  'micDenied': 'El micròfon està bloquejat per a aquest lloc. Permeteu-lo a la configuració del lloc del navegador (la icona al costat de l’adreça) i torneu-ho a provar.',
+  'micDenied':
+      'El micròfon està bloquejat per a aquest lloc. Permeteu-lo a la configuració del lloc del navegador (la icona al costat de l’adreça) i torneu-ho a provar.',
   'micMissing': 'No s’ha trobat cap micròfon en aquest dispositiu.',
   'micBusy': 'Una altra aplicació està fent servir el micròfon.',
   'micUnsupported': 'Aquest navegador no pot gravar àudio en aquesta pàgina.',
@@ -365,7 +381,8 @@ const Map<String, Object> catalogCa = {
   'recordingLimit': 'La gravació ha arribat a la durada màxima i s’ha aturat; està adjunta.',
   'audioAttachment': 'Missatge de veu {name}',
   'transcriptOf': 'Transcripció de {name}',
-  'transcriptNote': 'El que es diu a la vostra gravació, tal com ho ha sentit el model de veu a text. Pot haver-hi errors.',
+  'transcriptNote':
+      'El que es diu a la vostra gravació, tal com ho ha sentit el model de veu a text. Pot haver-hi errors.',
   'readAloud': 'Escolta',
   'readAloudPause': 'Pausa',
   'readAloudResume': 'Continua',
@@ -381,8 +398,10 @@ const Map<String, Object> catalogCa = {
   'dm.licence': 'La seva llicència:',
   'dm.licenceOnCard': 'llegiu-la a la fitxa del model',
   'dm.nonCommercial': 'No per a ús comercial: la seva llicència només permet recerca i avaluació.',
-  'dm.commercialLimited': 'Ús comercial només per a organitzacions amb menys de 10 milions de dòlars d’ingressos anuals (segons la seva llicència).',
-  'dm.fitHeavy': 'Un model gran per a aquest dispositiu: en un iPhone, o un dispositiu amb poca memòria, el navegador pot tancar la pestanya mentre funciona. Proveu-lo primer amb alguna cosa curta.',
+  'dm.commercialLimited':
+      'Ús comercial només per a organitzacions amb menys de 10 milions de dòlars d’ingressos anuals (segons la seva llicència).',
+  'dm.fitHeavy':
+      'Un model gran per a aquest dispositiu: en un iPhone, o un dispositiu amb poca memòria, el navegador pot tancar la pestanya mentre funciona. Proveu-lo primer amb alguna cosa curta.',
   'dm.fitTooBig': 'Massa gran per a la memòria d’aquest dispositiu.',
   'dm.fitUnsupported': 'Aquest navegador no pot executar models al dispositiu.',
   'dm.download': 'Baixa',
@@ -390,11 +409,13 @@ const Map<String, Object> catalogCa = {
   'dm.stop': 'Atura la baixada',
   'dm.delete': 'Esborra el model',
   'dm.progressBytes': 'S’està baixant: {loaded} de {total}',
-  'dm.stopped': 'Aturat. Es conserven els fitxers que han arribat sencers: si torneu a baixar, continua des d’allà.',
+  'dm.stopped':
+      'Aturat. Es conserven els fitxers que han arribat sencers: si torneu a baixar, continua des d’allà.',
   'dm.failed': 'La baixada no s’ha acabat. No es conserva res malmès: torneu-ho a provar.',
   'dm.ready': 'Baixat: {size} en aquest dispositiu.',
   'dm.kept': 'Aquest navegador guarda el model fins que l’esborreu.',
-  'dm.mayEvict': 'El navegador no ha promès guardar-lo: si al dispositiu li falta espai, pot esborrar el model; llavors torneu-lo a baixar aquí.',
+  'dm.mayEvict':
+      'El navegador no ha promès guardar-lo: si al dispositiu li falta espai, pot esborrar el model; llavors torneu-lo a baixar aquí.',
   'dm.consentTitle': 'Voleu baixar {model}?',
   'dm.consentLicence': 'En baixar-lo, accepteu la llicència del model:',
   'dm.consentOk': 'Baixa {size}',
@@ -403,11 +424,14 @@ const Map<String, Object> catalogCa = {
   'dm.showAll': 'Mostra tots els models',
   'dm.progress': 'Baixant: {percent}%',
   'dm.fitUnknown': 'Aquest navegador no diu quanta memòria té el dispositiu: potser no hi cap.',
-  'dm.consentText': 'Es baixaran {size} i es desaran en aquest navegador, en aquest dispositiu - amb una connexió de dades limitada, consumeix dades. El podeu suprimir aquí quan vulgueu.',
+  'dm.consentText':
+      'Es baixaran {size} i es desaran en aquest navegador, en aquest dispositiu - amb una connexió de dades limitada, consumeix dades. El podeu suprimir aquí quan vulgueu.',
   'dm.consentFrom': 'Des de: {hosts}.',
   'dm.total': 'En aquest dispositiu: {size}',
-  'dm.overLimit': 'Els models d’aquest dispositiu ocupen {total} - més de {limit}. El navegador els pot suprimir quan falti espai; suprimiu els que no feu servir.',
-  'dm.overLimitAfter': 'Amb aquest, els models del dispositiu ocuparien {total} - més de {limit}. Comproveu que el dispositiu tingui espai.',
+  'dm.overLimit':
+      'Els models d’aquest dispositiu ocupen {total} - més de {limit}. El navegador els pot suprimir quan falti espai; suprimiu els que no feu servir.',
+  'dm.overLimitAfter':
+      'Amb aquest, els models del dispositiu ocuparien {total} - més de {limit}. Comproveu que el dispositiu tingui espai.',
   'dm.showFewer': 'Mostra menys models',
   'dm.selected': 'Triat',
   'dm.groupChat': 'Xat',

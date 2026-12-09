@@ -60,7 +60,8 @@ const Map<String, Object> catalogPtBR = {
   'elicitFix': 'Campos para corrigir: {count}',
   'elicitExpiresIn': 'Cancelada automaticamente em {time}',
   'elicitExpires': 'Cancelada automaticamente se ninguém responder',
-  'elicitAutomatic': 'Uma pergunta do servidor MCP “{server}” foi respondida automaticamente, e a chamada da ferramenta dele não terminou: {reason}.',
+  'elicitAutomatic':
+      'Uma pergunta do servidor MCP “{server}” foi respondida automaticamente, e a chamada da ferramenta dele não terminou: {reason}.',
   'elicitReason.timeout': 'ninguém respondeu a tempo',
   'elicitReason.stopped': 'a execução foi interrompida',
   'elicitReason.caps': 'já tinham sido feitas perguntas demais',
@@ -76,7 +77,8 @@ const Map<String, Object> catalogPtBR = {
   'skillFiles': 'Os arquivos dela são lidos como texto e nunca executados: {paths}',
   'skillFilesMore':
       'Os arquivos dela são lidos como texto e nunca executados: {paths} e mais {count}',
-  'skillNote': 'Instruções escritas pelo servidor “{server}”, não por você. Só chegam ao assistente se você permitir, e você será perguntado de novo se o servidor as mudar. Elas não podem mudar as regras nem as permissões do assistente.',
+  'skillNote':
+      'Instruções escritas pelo servidor “{server}”, não por você. Só chegam ao assistente se você permitir, e você será perguntado de novo se o servidor as mudar. Elas não podem mudar as regras nem as permissões do assistente.',
   'skillAlways': 'Sempre para este servidor',
   'skillDeclined': 'a pessoa recusou a habilidade',
   'appFrom': 'App do servidor “{server}”',
@@ -127,13 +129,15 @@ const Map<String, Object> catalogPtBR = {
       'Abre em uma nova aba, fora deste chat. Confira o nome do site antes de continuar.',
   'appLinkOpen': 'Abrir',
   'appMessageLead': 'O app “{server}” quer colocar uma mensagem na sua caixa de mensagem',
-  'appMessageNote': 'Nada é enviado até você mesmo enviar, e você pode mudá-la antes. É o texto do app, não o seu.',
+  'appMessageNote':
+      'Nada é enviado até você mesmo enviar, e você pode mudá-la antes. É o texto do app, não o seu.',
   'appMessageAccept': 'Colocar na caixa de mensagem',
   'appMessageDiscard': 'Descartar',
   'model': 'Modelo',
   'toolConsent': 'Permissão para ferramentas',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nunca perguntar: qualquer ferramenta roda, do assistente e de um app; uma regra definida para uma ferramenta continua valendo',
+  'mode.autopilotHint':
+      'Nunca perguntar: qualquer ferramenta roda, do assistente e de um app; uma regra definida para uma ferramenta continua valendo',
   'mode.askWrites': 'Perguntar',
   'mode.askWritesHint':
       'Ferramentas só de leitura na hora; perguntar antes de tudo que rode código ou altere dados',
@@ -200,7 +204,8 @@ const Map<String, Object> catalogPtBR = {
   },
   'sendUndelivered': 'Enviar agora',
   'discardUndelivered': 'Descartar',
-  'remoteRunning': 'O assistente está trabalhando neste chat em outra aba: acompanhe aqui, escreva para ele ou pare-o.',
+  'remoteRunning':
+      'O assistente está trabalhando neste chat em outra aba: acompanhe aqui, escreva para ele ou pare-o.',
   'remoteWaitingConsent': 'Ele aguarda a sua resposta na outra aba.',
   'remoteGone':
       'A aba em que o assistente trabalhava neste chat foi fechada antes de ele terminar.',
@@ -231,7 +236,8 @@ const Map<String, Object> catalogPtBR = {
   },
   'attemptTag': 'tentativa {n}',
   'replayed': 'não foi rodado de novo',
-  'replayedTitle': 'Esta chamada já tinha dado certo em uma tentativa anterior, então não rodou duas vezes: o modelo recebeu o resultado anterior',
+  'replayedTitle':
+      'Esta chamada já tinha dado certo em uma tentativa anterior, então não rodou duas vezes: o modelo recebeu o resultado anterior',
   'replanFailed': 'Não foi possível revisar o plano, então o assistente seguiu com ele',
   'files': 'Arquivos',
   'showFiles': 'Mostrar arquivos',
@@ -262,9 +268,12 @@ const Map<String, Object> catalogPtBR = {
     'other': 'Uma mensagem comporta até {count} caracteres',
   },
   'inputLimitReached': {
-    'one': 'A mensagem está cheia: {count} caractere. Um texto colado mais longo é anexado como arquivo.',
-    'many': 'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como arquivo.',
-    'other': 'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como arquivo.',
+    'one':
+        'A mensagem está cheia: {count} caractere. Um texto colado mais longo é anexado como arquivo.',
+    'many':
+        'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como arquivo.',
+    'other':
+        'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como arquivo.',
   },
   'longTextRefused': {
     'one':
@@ -289,7 +298,8 @@ const Map<String, Object> catalogPtBR = {
     'many': 'Texto ditado anexado como arquivo: {count} caracteres',
     'other': 'Texto ditado anexado como arquivo: {count} caracteres',
   },
-  'attachmentSaveFailed': '{names}: não foi possível salvar neste dispositivo, então a mensagem não foi enviada. Libere espaço ou remova o arquivo e envie de novo.',
+  'attachmentSaveFailed':
+      '{names}: não foi possível salvar neste dispositivo, então a mensagem não foi enviada. Libere espaço ou remova o arquivo e envie de novo.',
   'filesEmpty':
       'Ainda não há arquivos. Aqui aparece o que você anexa e o que o assistente escreve.',
   'upload': 'Adicionar arquivos',
@@ -304,7 +314,8 @@ const Map<String, Object> catalogPtBR = {
   'remove': 'Remover {name}',
   'tooLarge': '{name} tem mais de {mb} MB, por isso não foi adicionado.',
   'tooManyPixels': '{name} tem mais de {mp} megapixels, por isso não foi adicionado.',
-  'noAttachmentsWhileBusy': 'Não dá para adicionar arquivos enquanto o assistente trabalha. Envie com a sua próxima mensagem.',
+  'noAttachmentsWhileBusy':
+      'Não dá para adicionar arquivos enquanto o assistente trabalha. Envie com a sua próxima mensagem.',
   'sendWhenReady': 'Será enviada quando o assistente estiver pronto',
   'sendWhenReadyButton': 'Enviar quando o assistente estiver pronto',
   'cancelSendWhenReady': 'Não enviar',
@@ -357,7 +368,8 @@ const Map<String, Object> catalogPtBR = {
   'micListening': 'Ouvindo — toque para terminar',
   'listening': 'Ouvindo… toque no microfone de novo para terminar',
   'transcribing': 'Transcrevendo…',
-  'micDenied': 'O microfone está bloqueado para este site. Permita-o nas configurações do site no navegador (o ícone ao lado do endereço) e tente de novo.',
+  'micDenied':
+      'O microfone está bloqueado para este site. Permita-o nas configurações do site no navegador (o ícone ao lado do endereço) e tente de novo.',
   'micMissing': 'Nenhum microfone foi encontrado neste dispositivo.',
   'micBusy': 'O microfone está em uso por outro app.',
   'micUnsupported': 'Este navegador não consegue gravar áudio nesta página.',
@@ -387,8 +399,10 @@ const Map<String, Object> catalogPtBR = {
   'dm.licence': 'Licença dele:',
   'dm.licenceOnCard': 'leia-a no cartão do modelo',
   'dm.nonCommercial': 'Não é para uso comercial: a licença dele permite só pesquisa e avaliação.',
-  'dm.commercialLimited': 'Uso comercial só para organizações com receita anual abaixo de 10 milhões de dólares (segundo a licença dele).',
-  'dm.fitHeavy': 'Um modelo grande para este dispositivo: em um iPhone, ou um aparelho com pouca memória, o navegador pode fechar a aba enquanto ele roda. Teste primeiro com algo curto.',
+  'dm.commercialLimited':
+      'Uso comercial só para organizações com receita anual abaixo de 10 milhões de dólares (segundo a licença dele).',
+  'dm.fitHeavy':
+      'Um modelo grande para este dispositivo: em um iPhone, ou um aparelho com pouca memória, o navegador pode fechar a aba enquanto ele roda. Teste primeiro com algo curto.',
   'dm.fitTooBig': 'Grande demais para a memória deste dispositivo.',
   'dm.fitUnsupported': 'Este navegador não consegue executar modelos no dispositivo.',
   'dm.download': 'Baixar',
@@ -401,7 +415,8 @@ const Map<String, Object> catalogPtBR = {
   'dm.failed': 'O download não terminou. Nada danificado fica guardado - tente de novo.',
   'dm.ready': 'Baixado: {size} neste dispositivo.',
   'dm.kept': 'Este navegador guarda o modelo até você excluí-lo.',
-  'dm.mayEvict': 'O navegador não prometeu guardá-lo: quando faltar espaço no dispositivo, ele pode excluir o modelo - então baixe-o aqui de novo.',
+  'dm.mayEvict':
+      'O navegador não prometeu guardá-lo: quando faltar espaço no dispositivo, ele pode excluir o modelo - então baixe-o aqui de novo.',
   'dm.consentTitle': 'Baixar {model}?',
   'dm.consentLicence': 'Ao baixá-lo, você aceita a licença do modelo:',
   'dm.consentOk': 'Baixar {size}',
@@ -410,11 +425,14 @@ const Map<String, Object> catalogPtBR = {
   'dm.progress': 'Baixando: {percent}%',
   'dm.fitUnknown':
       'Este navegador não informa quanta memória o dispositivo tem: o modelo pode não caber.',
-  'dm.consentText': 'Serão baixados {size} e guardados neste navegador, neste dispositivo - numa conexão com dados limitados, isso gasta dados. Você pode excluí-lo aqui a qualquer momento.',
+  'dm.consentText':
+      'Serão baixados {size} e guardados neste navegador, neste dispositivo - numa conexão com dados limitados, isso gasta dados. Você pode excluí-lo aqui a qualquer momento.',
   'dm.consentFrom': 'De: {hosts}.',
   'dm.total': 'Neste dispositivo: {size}',
-  'dm.overLimit': 'Os modelos neste dispositivo ocupam {total} - mais de {limit}. O navegador pode excluí-los quando faltar espaço; exclua os que você não usa.',
-  'dm.overLimitAfter': 'Com este, os modelos no dispositivo ocupariam {total} - mais de {limit}. Confira se o dispositivo tem espaço.',
+  'dm.overLimit':
+      'Os modelos neste dispositivo ocupam {total} - mais de {limit}. O navegador pode excluí-los quando faltar espaço; exclua os que você não usa.',
+  'dm.overLimitAfter':
+      'Com este, os modelos no dispositivo ocupariam {total} - mais de {limit}. Confira se o dispositivo tem espaço.',
   'dm.showFewer': 'Mostrar menos modelos',
   'dm.selected': 'Escolhido',
   'dm.groupChat': 'Chat',

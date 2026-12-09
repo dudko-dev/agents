@@ -66,7 +66,8 @@ const Map<String, Object> catalogSk = {
   'elicitFix': 'Polia na opravu: {count}',
   'elicitExpiresIn': 'Automaticky sa zruší o {time}',
   'elicitExpires': 'Automaticky sa zruší, ak zostane bez odpovede',
-  'elicitAutomatic': 'Otázka od MCP servera „{server}“ dostala automatickú odpoveď a volanie jeho nástroja sa nedokončilo: {reason}.',
+  'elicitAutomatic':
+      'Otázka od MCP servera „{server}“ dostala automatickú odpoveď a volanie jeho nástroja sa nedokončilo: {reason}.',
   'elicitReason.timeout': 'nikto neodpovedal včas',
   'elicitReason.stopped': 'beh bol zastavený',
   'elicitReason.caps': 'už bolo položených priveľa otázok',
@@ -82,7 +83,8 @@ const Map<String, Object> catalogSk = {
   'skillFiles': 'Jej súbory sa čítajú ako text a nikdy sa nespúšťajú: {paths}',
   'skillFilesMore':
       'Jej súbory sa čítajú ako text a nikdy sa nespúšťajú: {paths} a ďalších {count}',
-  'skillNote': 'Pokyny napísal server „{server}“, nie vy. K asistentovi sa dostanú, len ak to povolíte, a opýtame sa znova, ak ich server zmení. Nemôžu zmeniť pravidlá ani povolenia asistenta.',
+  'skillNote':
+      'Pokyny napísal server „{server}“, nie vy. K asistentovi sa dostanú, len ak to povolíte, a opýtame sa znova, ak ich server zmení. Nemôžu zmeniť pravidlá ani povolenia asistenta.',
   'skillAlways': 'Vždy pre tento server',
   'skillDeclined': 'človek zručnosť odmietol',
   'appFrom': 'Aplikácia zo servera „{server}“',
@@ -95,7 +97,8 @@ const Map<String, Object> catalogSk = {
   'appReason.config': 'adresu sandboxu nemožno použiť',
   'appReason.origins': 'deklaruje priveľa pôvodov',
   'appReason.noAnswer': 'stránka sandboxu neodpovedala',
-  'appSandboxBroken': 'Aplikácia znova načítala svoj rámec, preto bola zastavená. Načítajte ju znova, aby začala odznova.',
+  'appSandboxBroken':
+      'Aplikácia znova načítala svoj rámec, preto bola zastavená. Načítajte ju znova, aby začala odznova.',
   'appWaiting': 'čaká na vás',
   'appWaitingFocus': 'Prejsť k tomu, na čo aplikácia čaká',
   'appPromptsLabel': 'Na čo čaká aplikácia zo servera „{server}“',
@@ -129,13 +132,15 @@ const Map<String, Object> catalogSk = {
       'Otvorí sa na novej karte, mimo tohto chatu. Pred pokračovaním skontrolujte názov stránky.',
   'appLinkOpen': 'Otvoriť',
   'appMessageLead': 'Aplikácia „{server}“ chce vložiť správu do vášho poľa na správu',
-  'appMessageNote': 'Nič sa neodošle, kým to sami neodošlete, a najprv ju môžete zmeniť. Je to text aplikácie, nie váš.',
+  'appMessageNote':
+      'Nič sa neodošle, kým to sami neodošlete, a najprv ju môžete zmeniť. Je to text aplikácie, nie váš.',
   'appMessageAccept': 'Vložiť do poľa na správu',
   'appMessageDiscard': 'Zahodiť',
   'model': 'Model',
   'toolConsent': 'Súhlas s nástrojmi',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nikdy sa nepýtať: spustí sa každý nástroj, asistenta aj aplikácie; pravidlo nastavené pre nástroj platí ďalej',
+  'mode.autopilotHint':
+      'Nikdy sa nepýtať: spustí sa každý nástroj, asistenta aj aplikácie; pravidlo nastavené pre nástroj platí ďalej',
   'mode.askWrites': 'Pýtať sa',
   'mode.askWritesHint':
       'Nástroje, ktoré len čítajú, hneď; pýtať sa pred všetkým, čo spúšťa kód alebo mení údaje',
@@ -237,7 +242,8 @@ const Map<String, Object> catalogSk = {
   },
   'attemptTag': 'pokus {n}',
   'replayed': 'nespustené znova',
-  'replayedTitle': 'Toto volanie už v predchádzajúcom pokuse uspelo, takže sa nespúšťalo dvakrát: model dostal skorší výsledok',
+  'replayedTitle':
+      'Toto volanie už v predchádzajúcom pokuse uspelo, takže sa nespúšťalo dvakrát: model dostal skorší výsledok',
   'replanFailed': 'Plán sa nepodarilo upraviť, asistent pokračoval podľa neho',
   'files': 'Súbory',
   'showFiles': 'Zobraziť súbory',
@@ -300,7 +306,8 @@ const Map<String, Object> catalogSk = {
     'many': 'Nadiktovaný text priložený ako súbor: {count} znaku',
     'other': 'Nadiktovaný text priložený ako súbor: {count} znakov',
   },
-  'attachmentSaveFailed': '{names}: nepodarilo sa uložiť do tohto zariadenia, preto správa nebola odoslaná. Uvoľnite miesto alebo súbor odstráňte a odošlite znova.',
+  'attachmentSaveFailed':
+      '{names}: nepodarilo sa uložiť do tohto zariadenia, preto správa nebola odoslaná. Uvoľnite miesto alebo súbor odstráňte a odošlite znova.',
   'filesEmpty': 'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
   'upload': 'Pridať súbory',
   'download': 'Stiahnuť',
@@ -365,7 +372,8 @@ const Map<String, Object> catalogSk = {
   'micListening': 'Počúvam — ťuknutím ukončíte',
   'listening': 'Počúvam… dokončite ďalším ťuknutím na mikrofón',
   'transcribing': 'Prepisujem…',
-  'micDenied': 'Mikrofón je pre túto stránku zablokovaný. Povoľte ho v nastaveniach stránky v prehliadači (ikona vedľa adresy) a skúste to znova.',
+  'micDenied':
+      'Mikrofón je pre túto stránku zablokovaný. Povoľte ho v nastaveniach stránky v prehliadači (ikona vedľa adresy) a skúste to znova.',
   'micMissing': 'V tomto zariadení sa nenašiel žiadny mikrofón.',
   'micBusy': 'Mikrofón používa iná aplikácia.',
   'micUnsupported': 'Tento prehliadač nemôže na tejto stránke nahrávať zvuk.',
@@ -395,8 +403,10 @@ const Map<String, Object> catalogSk = {
   'dm.licence': 'Jeho licencia:',
   'dm.licenceOnCard': 'prečítajte si ju na karte modelu',
   'dm.nonCommercial': 'Nie na komerčné použitie: jeho licencia dovoľuje len výskum a hodnotenie.',
-  'dm.commercialLimited': 'Komerčné použitie len pre organizácie s ročným obratom pod 10 miliónov dolárov (podľa jeho licencie).',
-  'dm.fitHeavy': 'Veľký model pre toto zariadenie: na iPhone alebo zariadení s malou pamäťou môže prehliadač kartu počas behu zavrieť. Skúste ho najprv na niečom krátkom.',
+  'dm.commercialLimited':
+      'Komerčné použitie len pre organizácie s ročným obratom pod 10 miliónov dolárov (podľa jeho licencie).',
+  'dm.fitHeavy':
+      'Veľký model pre toto zariadenie: na iPhone alebo zariadení s malou pamäťou môže prehliadač kartu počas behu zavrieť. Skúste ho najprv na niečom krátkom.',
   'dm.fitTooBig': 'Príliš veľký pre pamäť tohto zariadenia.',
   'dm.fitUnsupported': 'Tento prehliadač nedokáže spúšťať modely v zariadení.',
   'dm.download': 'Stiahnuť',
@@ -408,7 +418,8 @@ const Map<String, Object> catalogSk = {
   'dm.failed': 'Sťahovanie sa nedokončilo. Nič poškodené sa neuchováva - skúste to znova.',
   'dm.ready': 'Stiahnuté: {size} v tomto zariadení.',
   'dm.kept': 'Tento prehliadač si model ponechá, kým ho neodstránite.',
-  'dm.mayEvict': 'Prehliadač nesľúbil, že si ho ponechá: keď zariadeniu dôjde miesto, môže model odstrániť - potom si ho tu stiahnite znova.',
+  'dm.mayEvict':
+      'Prehliadač nesľúbil, že si ho ponechá: keď zariadeniu dôjde miesto, môže model odstrániť - potom si ho tu stiahnite znova.',
   'dm.consentTitle': 'Stiahnuť {model}?',
   'dm.consentLicence': 'Stiahnutím prijímate licenciu modelu:',
   'dm.consentOk': 'Stiahnuť {size}',
@@ -417,11 +428,14 @@ const Map<String, Object> catalogSk = {
   'dm.progress': 'Sťahovanie: {percent} %',
   'dm.fitUnknown':
       'Tento prehliadač neuvádza, koľko pamäte má zariadenie: model sa nemusí zmestiť.',
-  'dm.consentText': 'Stiahne sa {size} a uloží sa v tomto prehliadači na tomto zariadení - na meranom pripojení to stojí dáta. Kedykoľvek ho tu môžete odstrániť.',
+  'dm.consentText':
+      'Stiahne sa {size} a uloží sa v tomto prehliadači na tomto zariadení - na meranom pripojení to stojí dáta. Kedykoľvek ho tu môžete odstrániť.',
   'dm.consentFrom': 'Odkiaľ: {hosts}.',
   'dm.total': 'Na tomto zariadení: {size}',
-  'dm.overLimit': 'Modely na tomto zariadení zaberajú {total} - viac ako {limit}. Prehliadač ich môže odstrániť, keď dôjde miesto; odstráňte tie, ktoré nepoužívate.',
-  'dm.overLimitAfter': 'S týmto modelom by modely na zariadení zaberali {total} - viac ako {limit}. Overte, či má zariadenie miesto.',
+  'dm.overLimit':
+      'Modely na tomto zariadení zaberajú {total} - viac ako {limit}. Prehliadač ich môže odstrániť, keď dôjde miesto; odstráňte tie, ktoré nepoužívate.',
+  'dm.overLimitAfter':
+      'S týmto modelom by modely na zariadení zaberali {total} - viac ako {limit}. Overte, či má zariadenie miesto.',
   'dm.showFewer': 'Zobraziť menej modelov',
   'dm.selected': 'Zvolené',
   'dm.groupChat': 'Chat',

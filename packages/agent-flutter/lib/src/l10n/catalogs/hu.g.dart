@@ -56,7 +56,8 @@ const Map<String, Object> catalogHu = {
   'elicitFix': 'Javítandó mezők: {count}',
   'elicitExpiresIn': 'Automatikusan megszakad ennyi idő múlva: {time}',
   'elicitExpires': 'Automatikusan megszakad, ha senki nem válaszol',
-  'elicitAutomatic': 'A(z) „{server}” MCP-kiszolgáló kérdésére automatikus válasz ment, és az eszközhívása nem fejeződött be: {reason}.',
+  'elicitAutomatic':
+      'A(z) „{server}” MCP-kiszolgáló kérdésére automatikus válasz ment, és az eszközhívása nem fejeződött be: {reason}.',
   'elicitReason.timeout': 'senki nem válaszolt időben',
   'elicitReason.stopped': 'a futás leállt',
   'elicitReason.caps': 'már túl sok kérdés hangzott el',
@@ -72,7 +73,8 @@ const Map<String, Object> catalogHu = {
   'skillPreview': 'Mutassa, mit olvasna az asszisztens',
   'skillFiles': 'A fájljait szövegként olvassa, és soha nem futtatja: {paths}',
   'skillFilesMore': 'A fájljait szövegként olvassa, és soha nem futtatja: {paths} és még {count}',
-  'skillNote': 'Utasítások a(z) „{server}” kiszolgálótól, nem Öntől. Csak akkor jutnak el az asszisztenshez, ha engedélyezi, és újra megkérdezzük, ha a kiszolgáló megváltoztatja őket. Nem változtathatják meg az asszisztens szabályait és engedélyeit.',
+  'skillNote':
+      'Utasítások a(z) „{server}” kiszolgálótól, nem Öntől. Csak akkor jutnak el az asszisztenshez, ha engedélyezi, és újra megkérdezzük, ha a kiszolgáló megváltoztatja őket. Nem változtathatják meg az asszisztens szabályait és engedélyeit.',
   'skillAlways': 'Mindig ennél a kiszolgálónál',
   'skillDeclined': 'a felhasználó elutasította a készséget',
   'appFrom': 'Alkalmazás a(z) „{server}” kiszolgálótól',
@@ -102,31 +104,38 @@ const Map<String, Object> catalogHu = {
   'appOpenPanel': 'Megnyitás a panelen',
   'appTaller': 'Magasabb a csevegésnél - ez az alkalmazás a keretén belül görget.',
   'appHide': 'Alkalmazás elrejtése',
-  'appServedBy': 'Szolgáltatja: {server}, ezen a címen: {uri}. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',
+  'appServedBy':
+      'Szolgáltatja: {server}, ezen a címen: {uri}. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',
   'appInPanel': 'megnyitva a panelen',
   'appBringBack': 'Visszahozás',
   'appClosePanel': 'Panel bezárása',
-  'appPanelNote': 'Tartalom a(z) „{server}” kiszolgálótól. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',
+  'appPanelNote':
+      'Tartalom a(z) „{server}” kiszolgálótól. Nem olvashatja ezt a csevegést, a kulcsait és a fájljait.',
   'appFrameName': 'Alkalmazás a(z) {server} kiszolgálótól',
   'appRan': 'Az alkalmazás futtatta: {names}',
   'appRefused': 'elutasítva',
   'approvalLeadApp': 'A(z) „{server}” alkalmazás futtatni szeretné:',
-  'approvalFromAppRead': 'Az alkalmazás kéri, nem az asszisztens. Ez az eszköz csak olvas adatokat a(z) „{server}” kiszolgálón.',
-  'approvalFromAppWrite': 'Az alkalmazás kéri, nem az asszisztens. Ez az eszköz módosít adatokat a(z) „{server}” kiszolgálón.',
+  'approvalFromAppRead':
+      'Az alkalmazás kéri, nem az asszisztens. Ez az eszköz csak olvas adatokat a(z) „{server}” kiszolgálón.',
+  'approvalFromAppWrite':
+      'Az alkalmazás kéri, nem az asszisztens. Ez az eszköz módosít adatokat a(z) „{server}” kiszolgálón.',
   'appLinkLead': 'A(z) „{server}” alkalmazás meg akar nyitni egy hivatkozást. Megnyitja?',
   'appLinkNote':
       'Új lapon nyílik meg, ezen a csevegésen kívül. Folytatás előtt ellenőrizze a webhely nevét.',
   'appLinkOpen': 'Megnyitás',
   'appMessageLead': 'A(z) „{server}” alkalmazás üzenetet tenne az üzenetmezőbe',
-  'appMessageNote': 'Semmi sem megy el, amíg Ön el nem küldi, és előbb módosíthatja. Ez az alkalmazás szövege, nem az Öné.',
+  'appMessageNote':
+      'Semmi sem megy el, amíg Ön el nem küldi, és előbb módosíthatja. Ez az alkalmazás szövege, nem az Öné.',
   'appMessageAccept': 'Üzenetmezőbe tesz',
   'appMessageDiscard': 'Elvetés',
   'model': 'Modell',
   'toolConsent': 'Engedély az eszközökhöz',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Soha nem kérdez: minden eszköz fut, az asszisztensé és egy alkalmazásé is; egy eszközre beállított szabály továbbra is érvényes',
+  'mode.autopilotHint':
+      'Soha nem kérdez: minden eszköz fut, az asszisztensé és egy alkalmazásé is; egy eszközre beállított szabály továbbra is érvényes',
   'mode.askWrites': 'Kérdez',
-  'mode.askWritesHint': 'A csak olvasó eszközök azonnal futnak; rákérdez mindenre, ami kódot futtat vagy adatot módosít',
+  'mode.askWritesHint':
+      'A csak olvasó eszközök azonnal futnak; rákérdez mindenre, ami kódot futtat vagy adatot módosít',
   'mode.askAll': 'Mindig kérdez',
   'mode.askAllHint': 'Minden eszközhívás előtt rákérdez',
   'mode.readOnly': 'Csak olvasás',
@@ -185,7 +194,8 @@ const Map<String, Object> catalogHu = {
   },
   'sendUndelivered': 'Küldés most',
   'discardUndelivered': 'Elvetés',
-  'remoteRunning': 'Az asszisztens egy másik lapon dolgozik ezen a csevegésen: kövesse itt, írjon neki, vagy állítsa le.',
+  'remoteRunning':
+      'Az asszisztens egy másik lapon dolgozik ezen a csevegésen: kövesse itt, írjon neki, vagy állítsa le.',
   'remoteWaitingConsent': 'A másik lapon várja a válaszát.',
   'remoteGone':
       'Bezárult a lap, ahol az asszisztens ezen a csevegésen dolgozott, mielőtt végzett volna.',
@@ -193,7 +203,8 @@ const Map<String, Object> catalogHu = {
   'sessionBusyRun': 'Várakozás, amíg a csevegés másik válasza elkészül…',
   'fromAnotherTab': 'egy másik lapról',
   'failed': 'sikertelen',
-  'toolCostTitle': 'Az argumentumok és a modell által olvasott eredmény becsült tokenjei, valamint a hívás időtartama',
+  'toolCostTitle':
+      'Az argumentumok és a modell által olvasott eredmény becsült tokenjei, valamint a hívás időtartama',
   'tier.light': 'könnyű',
   'tier.standard': 'normál',
   'tier.strong': 'erős',
@@ -212,7 +223,8 @@ const Map<String, Object> catalogHu = {
   'escalations': {'one': '{count} átadás', 'other': '{count} átadás'},
   'attemptTag': '{n}. próbálkozás',
   'replayed': 'nem futott újra',
-  'replayedTitle': 'Ez a hívás egy korábbi próbálkozásban már sikerült, ezért nem futott kétszer: a modell a korábbi eredményt kapta meg',
+  'replayedTitle':
+      'Ez a hívás egy korábbi próbálkozásban már sikerült, ezért nem futott kétszer: a modell a korábbi eredményt kapta meg',
   'replanFailed': 'A tervet nem sikerült felülvizsgálni, ezért az asszisztens aszerint folytatta',
   'files': 'Fájlok',
   'showFiles': 'Fájlok megjelenítése',
@@ -261,7 +273,8 @@ const Map<String, Object> catalogHu = {
     'one': 'A diktált szöveg fájlként csatolva: {count} karakter',
     'other': 'A diktált szöveg fájlként csatolva: {count} karakter',
   },
-  'attachmentSaveFailed': '{names}: nem sikerült menteni ezen az eszközön, ezért az üzenet nem lett elküldve. Szabadítson fel helyet, vagy távolítsa el a fájlt, majd küldje el újra.',
+  'attachmentSaveFailed':
+      '{names}: nem sikerült menteni ezen az eszközön, ezért az üzenet nem lett elküldve. Szabadítson fel helyet, vagy távolítsa el a fájlt, majd küldje el újra.',
   'filesEmpty': 'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
   'upload': 'Fájlok hozzáadása',
   'download': 'Letöltés',
@@ -275,7 +288,8 @@ const Map<String, Object> catalogHu = {
   'remove': '{name} eltávolítása',
   'tooLarge': 'A(z) {name} nagyobb, mint {mb} MB, ezért nem lett hozzáadva.',
   'tooManyPixels': 'A(z) {name} több mint {mp} megapixeles, ezért nem lett hozzáadva.',
-  'noAttachmentsWhileBusy': 'Nem lehet fájlokat hozzáadni, amíg az asszisztens dolgozik. Küldje el őket a következő üzenettel.',
+  'noAttachmentsWhileBusy':
+      'Nem lehet fájlokat hozzáadni, amíg az asszisztens dolgozik. Küldje el őket a következő üzenettel.',
   'sendWhenReady': 'Elküldjük, amint az asszisztens készen áll',
   'sendWhenReadyButton': 'Küldés, amint az asszisztens készen áll',
   'cancelSendWhenReady': 'Ne küldje el',
@@ -327,7 +341,8 @@ const Map<String, Object> catalogHu = {
   'micListening': 'Figyelek — koppintson a befejezéshez',
   'listening': 'Figyelek… a befejezéshez koppintson újra a mikrofonra',
   'transcribing': 'Átírás…',
-  'micDenied': 'A mikrofon le van tiltva ezen a webhelyen. Engedélyezze a böngésző webhelybeállításaiban (a cím melletti ikon), majd próbálja újra.',
+  'micDenied':
+      'A mikrofon le van tiltva ezen a webhelyen. Engedélyezze a böngésző webhelybeállításaiban (a cím melletti ikon), majd próbálja újra.',
   'micMissing': 'Ezen az eszközön nem található mikrofon.',
   'micBusy': 'A mikrofont egy másik alkalmazás használja.',
   'micUnsupported': 'Ez a böngésző ezen az oldalon nem tud hangot rögzíteni.',
@@ -358,8 +373,10 @@ const Map<String, Object> catalogHu = {
   'dm.licenceOnCard': 'olvassa el a modell adatlapján',
   'dm.nonCommercial':
       'Kereskedelmi célra nem használható: a licence csak kutatást és értékelést enged.',
-  'dm.commercialLimited': 'Kereskedelmi célra csak 10 millió dollár éves árbevétel alatti szervezetek használhatják (a licence szerint).',
-  'dm.fitHeavy': 'Nagy modell ehhez az eszközhöz: iPhone-on vagy kevés memóriájú eszközön a böngésző futás közben bezárhatja a lapot. Először valami röviddel próbálja ki.',
+  'dm.commercialLimited':
+      'Kereskedelmi célra csak 10 millió dollár éves árbevétel alatti szervezetek használhatják (a licence szerint).',
+  'dm.fitHeavy':
+      'Nagy modell ehhez az eszközhöz: iPhone-on vagy kevés memóriájú eszközön a böngésző futás közben bezárhatja a lapot. Először valami röviddel próbálja ki.',
   'dm.fitTooBig': 'Túl nagy ennek az eszköznek a memóriájához.',
   'dm.fitUnsupported': 'Ez a böngésző nem tud modelleket futtatni az eszközön.',
   'dm.download': 'Letöltés',
@@ -372,7 +389,8 @@ const Map<String, Object> catalogHu = {
   'dm.failed': 'A letöltés nem fejeződött be. Semmi sérült nem marad meg - próbálja újra.',
   'dm.ready': 'Letöltve: {size} ezen az eszközön.',
   'dm.kept': 'Ez a böngésző megtartja a modellt, amíg nem törli.',
-  'dm.mayEvict': 'A böngésző nem ígérte meg, hogy megtartja: ha az eszközön elfogy a hely, törölheti a modellt - akkor töltse le itt újra.',
+  'dm.mayEvict':
+      'A böngésző nem ígérte meg, hogy megtartja: ha az eszközön elfogy a hely, törölheti a modellt - akkor töltse le itt újra.',
   'dm.consentTitle': 'Letölti: {model}?',
   'dm.consentLicence': 'A letöltéssel elfogadja a modell licencét:',
   'dm.consentOk': '{size} letöltése',
@@ -382,11 +400,14 @@ const Map<String, Object> catalogHu = {
   'dm.progress': 'Letöltés: {percent}%',
   'dm.fitUnknown':
       'Ez a böngésző nem árulja el, mennyi memóriája van az eszköznek: lehet, hogy nem fér el.',
-  'dm.consentText': '{size} töltődik le, és ebben a böngészőben marad ezen az eszközön - forgalomkorlátos kapcsolaton ez adatforgalomba kerül. Itt bármikor törölheti.',
+  'dm.consentText':
+      '{size} töltődik le, és ebben a böngészőben marad ezen az eszközön - forgalomkorlátos kapcsolaton ez adatforgalomba kerül. Itt bármikor törölheti.',
   'dm.consentFrom': 'Innen: {hosts}.',
   'dm.total': 'Ezen az eszközön: {size}',
-  'dm.overLimit': 'Az eszközön lévő modellek {total} helyet foglalnak - többet, mint {limit}. A böngésző törölheti őket, ha fogy a hely; törölje azokat, amelyeket nem használ.',
-  'dm.overLimitAfter': 'Ezzel együtt az eszköz modelljei {total} helyet foglalnának - többet, mint {limit}. Ellenőrizze, van-e hely az eszközön.',
+  'dm.overLimit':
+      'Az eszközön lévő modellek {total} helyet foglalnak - többet, mint {limit}. A böngésző törölheti őket, ha fogy a hely; törölje azokat, amelyeket nem használ.',
+  'dm.overLimitAfter':
+      'Ezzel együtt az eszköz modelljei {total} helyet foglalnának - többet, mint {limit}. Ellenőrizze, van-e hely az eszközön.',
   'dm.showFewer': 'Kevesebb modell',
   'dm.selected': 'Kiválasztva',
   'dm.groupChat': 'Csevegés',

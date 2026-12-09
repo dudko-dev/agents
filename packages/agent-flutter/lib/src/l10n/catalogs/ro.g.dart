@@ -60,7 +60,8 @@ const Map<String, Object> catalogRo = {
   'elicitFix': 'Câmpuri de corectat: {count}',
   'elicitExpiresIn': 'Se anulează automat în {time}',
   'elicitExpires': 'Se anulează automat dacă nu răspunde nimeni',
-  'elicitAutomatic': 'O întrebare a serverului MCP „{server}” a primit un răspuns automat, iar apelul instrumentului său nu s-a încheiat: {reason}.',
+  'elicitAutomatic':
+      'O întrebare a serverului MCP „{server}” a primit un răspuns automat, iar apelul instrumentului său nu s-a încheiat: {reason}.',
   'elicitReason.timeout': 'nimeni nu a răspuns la timp',
   'elicitReason.stopped': 'rularea a fost oprită',
   'elicitReason.caps': 'fuseseră deja puse prea multe întrebări',
@@ -77,7 +78,8 @@ const Map<String, Object> catalogRo = {
   'skillFiles': 'Fișierele ei sunt citite ca text și nu sunt rulate niciodată: {paths}',
   'skillFilesMore':
       'Fișierele ei sunt citite ca text și nu sunt rulate niciodată: {paths} și încă {count}',
-  'skillNote': 'Instrucțiuni scrise de serverul „{server}”, nu de dvs. Ajung la asistent doar dacă permiteți, iar veți fi întrebat din nou dacă serverul le schimbă. Nu pot schimba regulile sau permisiunile asistentului.',
+  'skillNote':
+      'Instrucțiuni scrise de serverul „{server}”, nu de dvs. Ajung la asistent doar dacă permiteți, iar veți fi întrebat din nou dacă serverul le schimbă. Nu pot schimba regulile sau permisiunile asistentului.',
   'skillAlways': 'Mereu pentru acest server',
   'skillDeclined': 'persoana a refuzat abilitatea',
   'appFrom': 'Aplicație de la serverul „{server}”',
@@ -90,7 +92,8 @@ const Map<String, Object> catalogRo = {
   'appReason.config': 'adresa mediului izolat nu poate fi folosită',
   'appReason.origins': 'declară prea multe origini',
   'appReason.noAnswer': 'pagina mediului izolat nu a răspuns',
-  'appSandboxBroken': 'Aplicația și-a reîncărcat cadrul, așa că a fost oprită. Reîncărcați-o ca să înceapă din nou.',
+  'appSandboxBroken':
+      'Aplicația și-a reîncărcat cadrul, așa că a fost oprită. Reîncărcați-o ca să înceapă din nou.',
   'appWaiting': 'vă așteaptă',
   'appWaitingFocus': 'Mergi la ce așteaptă aplicația',
   'appPromptsLabel': 'Ce așteaptă aplicația de la serverul „{server}”',
@@ -117,22 +120,27 @@ const Map<String, Object> catalogRo = {
   'appRan': 'Aplicația a rulat {names}',
   'appRefused': 'refuzat',
   'approvalLeadApp': 'Aplicația „{server}” vrea să ruleze',
-  'approvalFromAppRead': 'Cerut de aplicație, nu de asistent. Acest instrument doar citește date pe serverul „{server}”.',
+  'approvalFromAppRead':
+      'Cerut de aplicație, nu de asistent. Acest instrument doar citește date pe serverul „{server}”.',
   'approvalFromAppWrite':
       'Cerut de aplicație, nu de asistent. Acest instrument modifică date pe serverul „{server}”.',
   'appLinkLead': 'Aplicația „{server}” vrea să deschidă un link. Îl deschideți?',
-  'appLinkNote': 'Se deschide într-o filă nouă, în afara acestui chat. Verificați numele site-ului înainte să continuați.',
+  'appLinkNote':
+      'Se deschide într-o filă nouă, în afara acestui chat. Verificați numele site-ului înainte să continuați.',
   'appLinkOpen': 'Deschide',
   'appMessageLead': 'Aplicația „{server}” vrea să pună un mesaj în caseta dvs. de mesaj',
-  'appMessageNote': 'Nu se trimite nimic până nu trimiteți dvs., și îl puteți modifica întâi. Este textul aplicației, nu al dvs.',
+  'appMessageNote':
+      'Nu se trimite nimic până nu trimiteți dvs., și îl puteți modifica întâi. Este textul aplicației, nu al dvs.',
   'appMessageAccept': 'Pune în caseta de mesaj',
   'appMessageDiscard': 'Renunță',
   'model': 'Model',
   'toolConsent': 'Permisiune pentru instrumente',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nu întreba niciodată: rulează orice instrument, al asistentului și al unei aplicații; o regulă setată pentru un instrument se aplică în continuare',
+  'mode.autopilotHint':
+      'Nu întreba niciodată: rulează orice instrument, al asistentului și al unei aplicații; o regulă setată pentru un instrument se aplică în continuare',
   'mode.askWrites': 'Întreabă',
-  'mode.askWritesHint': 'Instrumentele care doar citesc rulează direct; întreabă înainte de tot ce rulează cod sau schimbă date',
+  'mode.askWritesHint':
+      'Instrumentele care doar citesc rulează direct; întreabă înainte de tot ce rulează cod sau schimbă date',
   'mode.askAll': 'Întreabă mereu',
   'mode.askAllHint': 'Întreabă înainte de fiecare apel de instrument',
   'mode.readOnly': 'Doar citire',
@@ -192,7 +200,8 @@ const Map<String, Object> catalogRo = {
   },
   'sendUndelivered': 'Trimiteți acum',
   'discardUndelivered': 'Renunțați',
-  'remoteRunning': 'Asistentul lucrează la această conversație în altă filă: urmăriți-l aici, scrieți-i sau opriți-l.',
+  'remoteRunning':
+      'Asistentul lucrează la această conversație în altă filă: urmăriți-l aici, scrieți-i sau opriți-l.',
   'remoteWaitingConsent': 'Așteaptă răspunsul dumneavoastră în cealaltă filă.',
   'remoteGone':
       'Fila în care asistentul lucra la această conversație s-a închis înainte ca el să termine.',
@@ -224,7 +233,8 @@ const Map<String, Object> catalogRo = {
   },
   'attemptTag': 'încercarea {n}',
   'replayed': 'nu a rulat din nou',
-  'replayedTitle': 'Acest apel reușise deja într-o încercare anterioară, așa că nu a rulat de două ori: modelul a primit rezultatul anterior',
+  'replayedTitle':
+      'Acest apel reușise deja într-o încercare anterioară, așa că nu a rulat de două ori: modelul a primit rezultatul anterior',
   'replanFailed': 'Planul nu a putut fi revizuit, așa că asistentul a continuat cu el',
   'files': 'Fișiere',
   'showFiles': 'Afișați fișierele',
@@ -265,7 +275,8 @@ const Map<String, Object> catalogRo = {
         'Textul este mai lung decât încape într-un mesaj ({count} caracter) - nu a fost inserat.',
     'few':
         'Textul este mai lung decât încape într-un mesaj ({count} caractere) - nu a fost inserat.',
-    'other': 'Textul este mai lung decât încape într-un mesaj ({count} de caractere) - nu a fost inserat.',
+    'other':
+        'Textul este mai lung decât încape într-un mesaj ({count} de caractere) - nu a fost inserat.',
   },
   'inputLimitFull': {
     'one': 'Mesajul este plin: {count} caracter.',
@@ -282,7 +293,8 @@ const Map<String, Object> catalogRo = {
     'few': 'Textul dictat a fost atașat ca fișier: {count} caractere',
     'other': 'Textul dictat a fost atașat ca fișier: {count} de caractere',
   },
-  'attachmentSaveFailed': '{names}: nu a putut fi salvat pe acest dispozitiv, așa că mesajul nu a fost trimis. Eliberați spațiu sau eliminați fișierul, apoi trimiteți din nou.',
+  'attachmentSaveFailed':
+      '{names}: nu a putut fi salvat pe acest dispozitiv, așa că mesajul nu a fost trimis. Eliberați spațiu sau eliminați fișierul, apoi trimiteți din nou.',
   'filesEmpty':
       'Încă nu există fișiere. Aici apar cele pe care le atașați și cele scrise de asistent.',
   'upload': 'Adăugați fișiere',
@@ -349,7 +361,8 @@ const Map<String, Object> catalogRo = {
   'micListening': 'Ascult — atingeți ca să terminați',
   'listening': 'Ascult… atingeți din nou microfonul ca să terminați',
   'transcribing': 'Se transcrie…',
-  'micDenied': 'Microfonul este blocat pentru acest site. Permiteți-l în setările site-ului din browser (pictograma de lângă adresă), apoi încercați din nou.',
+  'micDenied':
+      'Microfonul este blocat pentru acest site. Permiteți-l în setările site-ului din browser (pictograma de lângă adresă), apoi încercați din nou.',
   'micMissing': 'Nu s-a găsit niciun microfon pe acest dispozitiv.',
   'micBusy': 'Microfonul este folosit de altă aplicație.',
   'micUnsupported': 'Acest browser nu poate înregistra audio pe această pagină.',
@@ -362,7 +375,8 @@ const Map<String, Object> catalogRo = {
   'recordingLimit': 'Înregistrarea a atins durata maximă și s-a oprit; este atașată.',
   'audioAttachment': 'Mesaj vocal {name}',
   'transcriptOf': 'Transcrierea {name}',
-  'transcriptNote': 'Ce s-a spus în înregistrarea dvs., așa cum a auzit modelul de vorbire în text. Pot exista greșeli.',
+  'transcriptNote':
+      'Ce s-a spus în înregistrarea dvs., așa cum a auzit modelul de vorbire în text. Pot exista greșeli.',
   'readAloud': 'Ascultă',
   'readAloudPause': 'Pauză',
   'readAloudResume': 'Reia',
@@ -378,8 +392,10 @@ const Map<String, Object> catalogRo = {
   'dm.licence': 'Licența lui:',
   'dm.licenceOnCard': 'citește-o pe fișa modelului',
   'dm.nonCommercial': 'Nu pentru uz comercial: licența lui permite doar cercetare și evaluare.',
-  'dm.commercialLimited': 'Uz comercial doar pentru organizații cu venituri anuale sub 10 milioane de dolari (conform licenței lui).',
-  'dm.fitHeavy': 'Un model mare pentru acest dispozitiv: pe un iPhone sau pe un dispozitiv cu puțină memorie, browserul poate închide fila în timp ce rulează. Încercați-l mai întâi pe ceva scurt.',
+  'dm.commercialLimited':
+      'Uz comercial doar pentru organizații cu venituri anuale sub 10 milioane de dolari (conform licenței lui).',
+  'dm.fitHeavy':
+      'Un model mare pentru acest dispozitiv: pe un iPhone sau pe un dispozitiv cu puțină memorie, browserul poate închide fila în timp ce rulează. Încercați-l mai întâi pe ceva scurt.',
   'dm.fitTooBig': 'Prea mare pentru memoria acestui dispozitiv.',
   'dm.fitUnsupported': 'Acest browser nu poate rula modele pe dispozitiv.',
   'dm.download': 'Descarcă',
@@ -391,7 +407,8 @@ const Map<String, Object> catalogRo = {
   'dm.failed': 'Descărcarea nu s-a terminat. Nu se păstrează nimic deteriorat - încercați din nou.',
   'dm.ready': 'Descărcat: {size} pe acest dispozitiv.',
   'dm.kept': 'Acest browser păstrează modelul până îl ștergi.',
-  'dm.mayEvict': 'Browserul nu a promis că îl păstrează: când dispozitivul rămâne fără spațiu, poate șterge modelul - atunci descarcă-l din nou aici.',
+  'dm.mayEvict':
+      'Browserul nu a promis că îl păstrează: când dispozitivul rămâne fără spațiu, poate șterge modelul - atunci descarcă-l din nou aici.',
   'dm.consentTitle': 'Descarci {model}?',
   'dm.consentLicence': 'Descărcându-l, accepți licența modelului:',
   'dm.consentOk': 'Descarcă {size}',
@@ -399,11 +416,14 @@ const Map<String, Object> catalogRo = {
   'dm.showAll': 'Arată toate modelele',
   'dm.progress': 'Se descarcă: {percent}%',
   'dm.fitUnknown': 'Acest browser nu spune câtă memorie are dispozitivul: s-ar putea să nu încapă.',
-  'dm.consentText': 'Se vor descărca {size} și se vor păstra în acest browser, pe acest dispozitiv - pe o conexiune cu date limitate, consumă date. Îl poți șterge aici oricând.',
+  'dm.consentText':
+      'Se vor descărca {size} și se vor păstra în acest browser, pe acest dispozitiv - pe o conexiune cu date limitate, consumă date. Îl poți șterge aici oricând.',
   'dm.consentFrom': 'De la: {hosts}.',
   'dm.total': 'Pe acest dispozitiv: {size}',
-  'dm.overLimit': 'Modelele de pe acest dispozitiv ocupă {total} - mai mult de {limit}. Browserul le poate șterge când se termină spațiul; șterge-le pe cele pe care nu le folosești.',
-  'dm.overLimitAfter': 'Cu acesta, modelele de pe dispozitiv ar ocupa {total} - mai mult de {limit}. Verifică dacă dispozitivul are spațiu.',
+  'dm.overLimit':
+      'Modelele de pe acest dispozitiv ocupă {total} - mai mult de {limit}. Browserul le poate șterge când se termină spațiul; șterge-le pe cele pe care nu le folosești.',
+  'dm.overLimitAfter':
+      'Cu acesta, modelele de pe dispozitiv ar ocupa {total} - mai mult de {limit}. Verifică dacă dispozitivul are spațiu.',
   'dm.showFewer': 'Arată mai puține modele',
   'dm.selected': 'Ales',
   'dm.groupChat': 'Chat',

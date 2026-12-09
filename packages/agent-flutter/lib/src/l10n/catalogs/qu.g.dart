@@ -56,7 +56,8 @@ const Map<String, Object> catalogQu = {
   'elicitFix': 'Allichanapaq camponakuna: {count}',
   'elicitExpiresIn': '{time} pachapi kikillanmanta chinkachisqa kanqa',
   'elicitExpires': 'Mana pipas kutichiptin kikillanmanta chinkachisqa kanqa',
-  'elicitAutomatic': 'MCP servidor “{server}” tapukuyninqa kikillanmanta kutichisqa karqan, herramientanpa waqyakuyninpas manam tukukurqanchu: {reason}.',
+  'elicitAutomatic':
+      'MCP servidor “{server}” tapukuyninqa kikillanmanta kutichisqa karqan, herramientanpa waqyakuyninpas manam tukukurqanchu: {reason}.',
   'elicitReason.timeout': 'manam pipas tiempopi kutichirqanchu',
   'elicitReason.stopped': 'purichiyqa sayachisqa karqan',
   'elicitReason.caps': 'ña ancha askha tapukuykuna karqan',
@@ -72,8 +73,10 @@ const Map<String, Object> catalogQu = {
   'skillPreview': 'Yanapaq ima ñawinchananta rikuchiy',
   'skillFiles':
       'Willañiqinkunaqa qillqa hinallam ñawinchakun, manataqmi hayk’aqpas purichikunchu: {paths}',
-  'skillFilesMore': 'Willañiqinkunaqa qillqa hinallam ñawinchakun, manataqmi hayk’aqpas purichikunchu: {paths}, {count} aswantaq',
-  'skillNote': 'Kay kamachikuykunataqa servidor “{server}” qillqarqan, manam qamchu. Yanapaqman chayan saqiptiyki chayllam, servidor tikraptinqa yapamanta tapusqayki. Manam yanapaqpa kamachiyninkunata nitaq saqiyninkunata tikrayta atinkuchu.',
+  'skillFilesMore':
+      'Willañiqinkunaqa qillqa hinallam ñawinchakun, manataqmi hayk’aqpas purichikunchu: {paths}, {count} aswantaq',
+  'skillNote':
+      'Kay kamachikuykunataqa servidor “{server}” qillqarqan, manam qamchu. Yanapaqman chayan saqiptiyki chayllam, servidor tikraptinqa yapamanta tapusqayki. Manam yanapaqpa kamachiyninkunata nitaq saqiyninkunata tikrayta atinkuchu.',
   'skillAlways': 'Kay servidorpaq sapa kuti',
   'skillDeclined': 'runaqa yachayta mana nirqan',
   'appFrom': '“{server}” servidorpa aplicacionnin',
@@ -86,7 +89,8 @@ const Map<String, Object> catalogQu = {
   'appReason.config': 'sapaqchasqa direccionta mana llamk’achiyta atikunchu',
   'appReason.origins': 'ancha askha qallariykunata willan',
   'appReason.noAnswer': 'sapaqchasqa p’anqaqa manam kutichirqanchu',
-  'appSandboxBroken': 'Aplicacionqa marcunta yapamanta cargarqan, chaymi sayachisqa. Yapamanta cargay qallarinanpaq.',
+  'appSandboxBroken':
+      'Aplicacionqa marcunta yapamanta cargarqan, chaymi sayachisqa. Yapamanta cargay qallarinanpaq.',
   'appWaiting': 'suyasunki',
   'appWaitingFocus': 'Aplicación suyasqanman riy',
   'appPromptsLabel': '“{server}” servidorpa aplicacionnin ima suyasqan',
@@ -103,30 +107,38 @@ const Map<String, Object> catalogQu = {
   'appOpenPanel': 'Panelpi kichay',
   'appTaller': 'Chatmanta aswan hatun - kay aplicacionqa marcun ukhupi kuyun.',
   'appHide': 'Aplicacionta pakay',
-  'appServedBy': '{server} {uri} hina qun. Manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu.',
+  'appServedBy':
+      '{server} {uri} hina qun. Manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu.',
   'appInPanel': 'panelpi kichasqa',
   'appBringBack': 'Kutichimuy',
   'appClosePanel': 'Panelta wichq’ay',
-  'appPanelNote': '“{server}” servidormanta. Manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu.',
+  'appPanelNote':
+      '“{server}” servidormanta. Manam kay chatta, llaveykikunata nitaq willañiqiykikunata ñawinchayta atinchu.',
   'appFrameName': '{server} servidorpa aplicacionnin',
   'appRan': 'Aplicacionqa {names} purichirqan',
   'appRefused': 'mana nisqa',
   'approvalLeadApp': '“{server}” aplicacionmi purichiyta munan',
-  'approvalFromAppRead': 'Aplicacionmi mañakun, manam yanapaqchu. Kay herramientaqa “{server}” servidorpi willakuykunata ñawinchallan.',
-  'approvalFromAppWrite': 'Aplicacionmi mañakun, manam yanapaqchu. Kay herramientaqa “{server}” servidorpi willakuykunata tikran.',
+  'approvalFromAppRead':
+      'Aplicacionmi mañakun, manam yanapaqchu. Kay herramientaqa “{server}” servidorpi willakuykunata ñawinchallan.',
+  'approvalFromAppWrite':
+      'Aplicacionmi mañakun, manam yanapaqchu. Kay herramientaqa “{server}” servidorpi willakuykunata tikran.',
   'appLinkLead': '“{server}” aplicacionmi huk t’inkita kichayta munan. Kichanqachu?',
-  'appLinkNote': 'Musuq pestañapi kichakun, kay chatmanta hawapi. Manaraq puririchkaspa sitiopa sutinta qhaway.',
+  'appLinkNote':
+      'Musuq pestañapi kichakun, kay chatmanta hawapi. Manaraq puririchkaspa sitiopa sutinta qhaway.',
   'appLinkOpen': 'Kichay',
   'appMessageLead': '“{server}” aplicacionmi willakuyniyki cajaman huk willakuyta churayta munan',
-  'appMessageNote': 'Manam imapas kachakunchu qam kikiyki kachanaykikama, ñawpaqtataq tikrayta atinki. Aplicacionpa qillqanmi, manam qampachu.',
+  'appMessageNote':
+      'Manam imapas kachakunchu qam kikiyki kachanaykikama, ñawpaqtataq tikrayta atinki. Aplicacionpa qillqanmi, manam qampachu.',
   'appMessageAccept': 'Willakuy cajaman churay',
   'appMessageDiscard': 'Wikch’uy',
   'model': 'Modelo',
   'toolConsent': 'Herramientakunapaq permiso',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Ama hayk’appas tapuy: llapan herramientakuna purin, asistentepa hinallataq huk apppa; huk herramientapaq churasqa kamachiyqa kallanpuni',
+  'mode.autopilotHint':
+      'Ama hayk’appas tapuy: llapan herramientakuna purin, asistentepa hinallataq huk apppa; huk herramientapaq churasqa kamachiyqa kallanpuni',
   'mode.askWrites': 'Tapuy',
-  'mode.askWritesHint': 'Ñawinchaq herramientakuna chaylla; tapuy codigota purichiqkunamanta utaq willakuykunata tikraqkunamanta ñawpaqta',
+  'mode.askWritesHint':
+      'Ñawinchaq herramientakuna chaylla; tapuy codigota purichiqkunamanta utaq willakuykunata tikraqkunamanta ñawpaqta',
   'mode.askAll': 'Sapa kuti tapuy',
   'mode.askAllHint': 'Sapa herramienta waqyaymanta ñawpaqta tapuy',
   'mode.readOnly': 'Ñawinchayllapaq',
@@ -193,7 +205,8 @@ const Map<String, Object> catalogQu = {
   'sessionBusyRun': 'Kay chatpa huk kutichiynin tukunankama suyachkan…',
   'fromAnotherTab': 'huk pestañamanta',
   'failed': 'pantasqa',
-  'toolCostTitle': 'Argumentokunaq, modelo ñawinchasqan resultadopa tokenninkuna yaqa yupasqa, waqyay hayk’a unarqan chaypas',
+  'toolCostTitle':
+      'Argumentokunaq, modelo ñawinchasqan resultadopa tokenninkuna yaqa yupasqa, waqyay hayk’a unarqan chaypas',
   'tier.light': 'llamp’u',
   'tier.standard': 'sapa p’unchaw',
   'tier.strong': 'kallpasapa',
@@ -212,7 +225,8 @@ const Map<String, Object> catalogQu = {
   'escalations': {'one': '{count} quy', 'other': '{count} quykuna'},
   'attemptTag': '{n} kaq kallpachakuy',
   'replayed': 'mana wakmanta purichisqachu',
-  'replayedTitle': 'Kay waqyayqa ñawpaq kallpachakuypi allinñam karqan, chayrayku mana iskay kutita purichikurqanchu: modeloqa ñawpaq resultadota chaskirqan',
+  'replayedTitle':
+      'Kay waqyayqa ñawpaq kallpachakuypi allinñam karqan, chayrayku mana iskay kutita purichikurqanchu: modeloqa ñawpaq resultadota chaskirqan',
   'replanFailed': 'Planta mana qhawariyta atikurqanchu, chayrayku yanapaqqa chaywan qatirqan',
   'files': 'Archivokuna',
   'showFiles': 'Archivokunata rikuchiy',
@@ -242,8 +256,10 @@ const Map<String, Object> catalogQu = {
     'other': 'Huk willakuypiqa {count} sananpallam kanman',
   },
   'inputLimitReached': {
-    'one': 'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
-    'other': 'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
+    'one':
+        'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
+    'other':
+        'Willakuyqa hunt’asqañam: {count} sananpa. Aswan suni k’askachisqa qillqaqa archivo hina tinkisqa.',
   },
   'longTextRefused': {
     'one':
@@ -263,7 +279,8 @@ const Map<String, Object> catalogQu = {
     'one': 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
     'other': 'Rimasqa qillqaqa archivo hina tinkisqa: {count} sananpa',
   },
-  'attachmentSaveFailed': '{names}: mana kay dispositivopi waqaychakuyta atikurqanchu, chayrayku willakuyqa mana apachisqachu. Tiyayta kacharichiy utaq archivota hurquy, chaymanta yapamanta apachiy.',
+  'attachmentSaveFailed':
+      '{names}: mana kay dispositivopi waqaychakuyta atikurqanchu, chayrayku willakuyqa mana apachisqachu. Tiyayta kacharichiy utaq archivota hurquy, chaymanta yapamanta apachiy.',
   'filesEmpty':
       'Manaraqmi archivokuna kanchu. Tinkisqayki, yanapaqpa qillqasqanpas kaypi rikhurinqa.',
   'upload': 'Archivokunata yapay',
@@ -278,7 +295,8 @@ const Map<String, Object> catalogQu = {
   'remove': '{name} nisqata qichuy',
   'tooLarge': '{name} nisqaqa {mb} MB-manta aswan hatunmi, chayrayku mana yapasqachu.',
   'tooManyPixels': '{name} nisqaqa {mp} megapíxel-manta aswan achkam, chayrayku mana yapasqachu.',
-  'noAttachmentsWhileBusy': 'Yanapaq llamk’achkaptinqa manam archivokunata yapayta atikunchu. Qatiq willakuynikiwan kachay.',
+  'noAttachmentsWhileBusy':
+      'Yanapaq llamk’achkaptinqa manam archivokunata yapayta atikunchu. Qatiq willakuynikiwan kachay.',
   'sendWhenReady': 'Yanapaq listo kaptin kachakunqa',
   'sendWhenReadyButton': 'Yanapaq listo kaptin kachay',
   'cancelSendWhenReady': 'Ama kachaychu',
@@ -289,7 +307,8 @@ const Map<String, Object> catalogQu = {
   'notSentDisabled': 'Manam kachakurqanchu: kachayqa wañuchisqam. Willakuyniyki kaqllam kachkan.',
   'mediaImage': 'Yanapaqpa ruwasqan rikch’ay: {path}',
   'mediaReferences': 'Qhawarina: {names}',
-  'mediaReferencesUnused': 'Manam utilizasqachu: kay rikch’ay modeloqa manam qhawarina rikch’aykunata chaskinchu: {names}',
+  'mediaReferencesUnused':
+      'Manam utilizasqachu: kay rikch’ay modeloqa manam qhawarina rikch’aykunata chaskinchu: {names}',
   'imageOpen': 'Rikchata kichay: {name}',
   'imagePrevious': 'Ñawpaq rikcha',
   'imageNext': 'Qatiq rikcha',
@@ -330,7 +349,8 @@ const Map<String, Object> catalogQu = {
   'micListening': 'Uyarichkani — tukunaykipaq ñit’iy',
   'listening': 'Uyarichkani… tukunaykipaq micrófonota yapamanta ñit’iy',
   'transcribing': 'Qillqaman tikrachkan…',
-  'micDenied': 'Micrófonoqa kay webpaq hark’asqam. Navegadorpa web configuracionninpi saqiy (direcciónpa ladonpi ícono), chaymanta yapamanta ruray.',
+  'micDenied':
+      'Micrófonoqa kay webpaq hark’asqam. Navegadorpa web configuracionninpi saqiy (direcciónpa ladonpi ícono), chaymanta yapamanta ruray.',
   'micMissing': 'Kay dispositivopi mana micrófono tarikunchu.',
   'micBusy': 'Micrófonotaqa huk aplicación llamk’achichkan.',
   'micUnsupported': 'Kay navegadorqa kay p’anqapi mana uyarinata huñuyta atinchu.',
@@ -360,8 +380,10 @@ const Map<String, Object> catalogQu = {
   'dm.licence': 'Licencian:',
   'dm.licenceOnCard': 'modeloq kartanpi ñawinchay',
   'dm.nonCommercial': 'Mana qhatuypaqchu: licencianqa maskaypaq, qhawarinapaqlla.',
-  'dm.commercialLimited': 'Qhatuypaqqa 10 hunu dólarmanta pisi watapi tarpuyniyuq tantanakuykunallapaq (licencianman hina).',
-  'dm.fitHeavy': 'Kay antawapaq hatun modelo: iPhone-pi, utaq pisi yuyayniyuq antawapi, maskanaqa llamk’ashaqtin wichq’anmanmi. Ñawpaqta huk pisi kaqwan pruebay.',
+  'dm.commercialLimited':
+      'Qhatuypaqqa 10 hunu dólarmanta pisi watapi tarpuyniyuq tantanakuykunallapaq (licencianman hina).',
+  'dm.fitHeavy':
+      'Kay antawapaq hatun modelo: iPhone-pi, utaq pisi yuyayniyuq antawapi, maskanaqa llamk’ashaqtin wichq’anmanmi. Ñawpaqta huk pisi kaqwan pruebay.',
   'dm.fitTooBig': 'Kay aparatoq yuyayninpaq ancha hatunmi.',
   'dm.fitUnsupported': 'Kay maskanaqa manam atinchu modelokunata antawapi llamk’achiyta.',
   'dm.download': 'Uraykachiy',
@@ -369,12 +391,14 @@ const Map<String, Object> catalogQu = {
   'dm.stop': 'Uraykachiyta sayachiy',
   'dm.delete': 'Modelota qulluy',
   'dm.progressBytes': 'Uraykachichkan: {loaded} {total}manta',
-  'dm.stopped': 'Sayachisqa. Hunt’asqa chayamuq willañiqikunaqa waqaychasqam: wakmanta uraykachiyqa chaymanta purin.',
+  'dm.stopped':
+      'Sayachisqa. Hunt’asqa chayamuq willañiqikunaqa waqaychasqam: wakmanta uraykachiyqa chaymanta purin.',
   'dm.failed':
       'Uraykachiyqa manam tukurqanchu. Manam ima p’akisqapas waqaychakunchu - wakmanta ruray.',
   'dm.ready': 'Uraykachisqañam: {size} kay antawapi.',
   'dm.kept': 'Kay navegadorqa modelota waqaychan qullunaykikama.',
-  'dm.mayEvict': 'Navegadorqa manam waqaychanantachu prometirqan: aparatopi mana kitiy kaptinqa modelota qulluyta atin - chaypacha kaypi kaqmanta uraykachiy.',
+  'dm.mayEvict':
+      'Navegadorqa manam waqaychanantachu prometirqan: aparatopi mana kitiy kaptinqa modelota qulluyta atin - chaypacha kaypi kaqmanta uraykachiy.',
   'dm.consentTitle': '¿{model} uraykachiytachu munanki?',
   'dm.consentLicence': 'Uraykachispaqa modeloq licencianta chaskinki:',
   'dm.consentOk': '{size} uraykachiy',
@@ -382,12 +406,16 @@ const Map<String, Object> catalogQu = {
       '¿{model} kay aparatomanta qulluytachu munanki? Wakmanta uraykachiyqa llapantam kutichimun.',
   'dm.showAll': 'Llapan modelokunata qawachiy',
   'dm.progress': 'Uraykachichkan: {percent}%',
-  'dm.fitUnknown': 'Kay wamp’uyqa manam willanchu hayk’a yuyayniyuq kay aparatoqa kasqanta: manachá yaykunqachu.',
-  'dm.consentText': '{size} uraykachisqa kanqa, kay wamp’uypi kay aparatopi waqaychasqa - pisi datoyuq conexionpiqa datota mikhun. Kaypi maypipas qulluchiyta atinki.',
+  'dm.fitUnknown':
+      'Kay wamp’uyqa manam willanchu hayk’a yuyayniyuq kay aparatoqa kasqanta: manachá yaykunqachu.',
+  'dm.consentText':
+      '{size} uraykachisqa kanqa, kay wamp’uypi kay aparatopi waqaychasqa - pisi datoyuq conexionpiqa datota mikhun. Kaypi maypipas qulluchiyta atinki.',
   'dm.consentFrom': 'Maymanta: {hosts}.',
   'dm.total': 'Kay aparatopi: {size}',
-  'dm.overLimit': 'Kay aparatopi modelokunaqa {total} hap’inku - {limit}-manta aswan. Wamp’uyqa qulluchinmanmi mana tiyana kaqtin; mana llamk’achisqaykikunata qulluchiy.',
-  'dm.overLimitAfter': 'Kaywan, aparatopi modelokunaqa {total} hap’inkuman - {limit}-manta aswan. Qhaway aparatopi tiyana kasqanta.',
+  'dm.overLimit':
+      'Kay aparatopi modelokunaqa {total} hap’inku - {limit}-manta aswan. Wamp’uyqa qulluchinmanmi mana tiyana kaqtin; mana llamk’achisqaykikunata qulluchiy.',
+  'dm.overLimitAfter':
+      'Kaywan, aparatopi modelokunaqa {total} hap’inkuman - {limit}-manta aswan. Qhaway aparatopi tiyana kasqanta.',
   'dm.showFewer': 'Aswan pisi modelokunata rikuchiy',
   'dm.selected': 'Akllasqa',
   'dm.groupChat': 'Rimanakuy',

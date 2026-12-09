@@ -56,7 +56,8 @@ const Map<String, Object> catalogHt = {
   'elicitFix': 'Chan pou korije: {count}',
   'elicitExpiresIn': 'Y ap anile l otomatikman nan {time}',
   'elicitExpires': 'Y ap anile l otomatikman si pèsonn pa reponn',
-  'elicitAutomatic': 'Yon kesyon sèvè MCP “{server}” te jwenn yon repons otomatik, e apèl zouti li a pa t fini: {reason}.',
+  'elicitAutomatic':
+      'Yon kesyon sèvè MCP “{server}” te jwenn yon repons otomatik, e apèl zouti li a pa t fini: {reason}.',
   'elicitReason.timeout': 'pèsonn pa t reponn a tan',
   'elicitReason.stopped': 'yo te kanpe egzekisyon an',
   'elicitReason.caps': 'yo te deja poze twòp kesyon',
@@ -71,7 +72,8 @@ const Map<String, Object> catalogHt = {
   'skillPreview': 'Montre sa asistan an t ap li',
   'skillFiles': 'Yo li fichye l yo tankou tèks, e yo pa janm lanse yo: {paths}',
   'skillFilesMore': 'Yo li fichye l yo tankou tèks, e yo pa janm lanse yo: {paths} ak {count} lòt',
-  'skillNote': 'Se sèvè “{server}” ki ekri enstriksyon sa yo, pa ou. Yo rive kote asistan an sèlman si ou pèmèt sa, e y ap mande w ankò si sèvè a chanje yo. Yo pa ka chanje règ ni otorizasyon asistan an.',
+  'skillNote':
+      'Se sèvè “{server}” ki ekri enstriksyon sa yo, pa ou. Yo rive kote asistan an sèlman si ou pèmèt sa, e y ap mande w ankò si sèvè a chanje yo. Yo pa ka chanje règ ni otorizasyon asistan an.',
   'skillAlways': 'Toujou pou sèvè sa a',
   'skillDeclined': 'moun nan te refize konpetans lan',
   'appFrom': 'Aplikasyon sèvè “{server}”',
@@ -118,13 +120,15 @@ const Map<String, Object> catalogHt = {
       'Li louvri nan yon nouvo onglè, deyò chat sa a. Verifye non sit la anvan ou kontinye.',
   'appLinkOpen': 'Louvri',
   'appMessageLead': 'Aplikasyon “{server}” vle mete yon mesaj nan bwat mesaj ou',
-  'appMessageNote': 'Anyen pa voye jiskaske ou voye l ou menm, e ou ka chanje l anvan. Se tèks aplikasyon an, pa pa w.',
+  'appMessageNote':
+      'Anyen pa voye jiskaske ou voye l ou menm, e ou ka chanje l anvan. Se tèks aplikasyon an, pa pa w.',
   'appMessageAccept': 'Mete l nan bwat mesaj la',
   'appMessageDiscard': 'Jete',
   'model': 'Modèl',
   'toolConsent': 'Pèmisyon pou zouti yo',
   'mode.autopilot': 'Oto',
-  'mode.autopilotHint': 'Pa janm mande: tout zouti lanse, pa asistan an ak pa yon aplikasyon; yon règ ou mete pou yon zouti toujou aplike',
+  'mode.autopilotHint':
+      'Pa janm mande: tout zouti lanse, pa asistan an ak pa yon aplikasyon; yon règ ou mete pou yon zouti toujou aplike',
   'mode.askWrites': 'Mande',
   'mode.askWritesHint':
       'Zouti ki li sèlman ale touswit; mande anvan tout sa ki lanse kòd oswa ki chanje done',
@@ -210,7 +214,8 @@ const Map<String, Object> catalogHt = {
   'escalations': {'one': '{count} transfè', 'other': '{count} transfè'},
   'attemptTag': 'tantativ {n}',
   'replayed': 'pa t lanse ankò',
-  'replayedTitle': 'Apèl sa a te deja reyisi nan yon tantativ anvan, kidonk yo pa t lanse l de fwa: modèl la te resevwa ansyen rezilta a',
+  'replayedTitle':
+      'Apèl sa a te deja reyisi nan yon tantativ anvan, kidonk yo pa t lanse l de fwa: modèl la te resevwa ansyen rezilta a',
   'replanFailed': 'Nou pa t ka revize plan an, kidonk asistan an kontinye avè l',
   'files': 'Fichye',
   'showFiles': 'Montre fichye yo',
@@ -257,7 +262,8 @@ const Map<String, Object> catalogHt = {
     'one': 'Tèks ou dikte a atache kòm fichye: {count} karaktè',
     'other': 'Tèks ou dikte a atache kòm fichye: {count} karaktè',
   },
-  'attachmentSaveFailed': '{names}: pa t kapab anrejistre sou aparèy sa a, kidonk mesaj la pa t voye. Libere espas oswa retire fichye a, epi voye ankò.',
+  'attachmentSaveFailed':
+      '{names}: pa t kapab anrejistre sou aparèy sa a, kidonk mesaj la pa t voye. Libere espas oswa retire fichye a, epi voye ankò.',
   'filesEmpty': 'Poko gen fichye. Sa ou atache ak sa asistan an ekri ap parèt isit la.',
   'upload': 'Ajoute fichye',
   'download': 'Telechaje',
@@ -322,7 +328,8 @@ const Map<String, Object> catalogHt = {
   'micListening': 'M ap koute — tape pou fini',
   'listening': 'M ap koute… tape mikwofòn nan ankò pou fini',
   'transcribing': 'Ap transkri…',
-  'micDenied': 'Mikwofòn nan bloke pou sit sa a. Pèmèt li nan paramèt sit navigatè a (ikòn ki bò adrès la), epi eseye ankò.',
+  'micDenied':
+      'Mikwofòn nan bloke pou sit sa a. Pèmèt li nan paramèt sit navigatè a (ikòn ki bò adrès la), epi eseye ankò.',
   'micMissing': 'Pa gen okenn mikwofòn sou aparèy sa a.',
   'micBusy': 'Yon lòt aplikasyon ap sèvi ak mikwofòn nan.',
   'micUnsupported': 'Navigatè sa a pa ka anrejistre son sou paj sa a.',
@@ -352,8 +359,10 @@ const Map<String, Object> catalogHt = {
   'dm.licence': 'Lisans li:',
   'dm.licenceOnCard': 'li l sou fich modèl la',
   'dm.nonCommercial': 'Pa pou itilizasyon komèsyal: lisans li pèmèt sèlman rechèch ak evalyasyon.',
-  'dm.commercialLimited': 'Itilizasyon komèsyal sèlman pou òganizasyon ki fè mwens pase 10 milyon dola chak ane (dapre lisans li).',
-  'dm.fitHeavy': 'Yon gwo modèl pou aparèy sa a: sou yon iPhone, oswa yon aparèy ki gen ti memwa, navigatè a ka fèmen onglè a pandan l ap mache. Eseye l sou yon bagay kout anvan.',
+  'dm.commercialLimited':
+      'Itilizasyon komèsyal sèlman pou òganizasyon ki fè mwens pase 10 milyon dola chak ane (dapre lisans li).',
+  'dm.fitHeavy':
+      'Yon gwo modèl pou aparèy sa a: sou yon iPhone, oswa yon aparèy ki gen ti memwa, navigatè a ka fèmen onglè a pandan l ap mache. Eseye l sou yon bagay kout anvan.',
   'dm.fitTooBig': 'Twò gwo pou memwa aparèy sa a.',
   'dm.fitUnsupported': 'Navigatè sa a pa ka fè modèl yo mache sou aparèy la.',
   'dm.download': 'Telechaje',
@@ -365,7 +374,8 @@ const Map<String, Object> catalogHt = {
   'dm.failed': 'Telechajman an pa fini. Yo pa kenbe anyen ki kase - eseye ankò.',
   'dm.ready': 'Telechaje: {size} sou aparèy sa a.',
   'dm.kept': 'Navigatè sa a kenbe modèl la jiskaske ou efase l.',
-  'dm.mayEvict': 'Navigatè a pa pwomèt pou l kenbe l: lè aparèy la manke espas, li ka efase modèl la - lè sa a, telechaje l ankò la a.',
+  'dm.mayEvict':
+      'Navigatè a pa pwomèt pou l kenbe l: lè aparèy la manke espas, li ka efase modèl la - lè sa a, telechaje l ankò la a.',
   'dm.consentTitle': 'Telechaje {model}?',
   'dm.consentLicence': 'Lè ou telechaje l, ou aksepte lisans modèl la:',
   'dm.consentOk': 'Telechaje {size}',
@@ -373,11 +383,14 @@ const Map<String, Object> catalogHt = {
   'dm.showAll': 'Montre tout modèl yo',
   'dm.progress': 'N ap telechaje: {percent}%',
   'dm.fitUnknown': 'Navigatè sa a pa di konbyen memwa aparèy la genyen: modèl la ka pa antre.',
-  'dm.consentText': 'Y ap telechaje {size} epi kenbe l nan navigatè sa a sou aparèy sa a - sou yon koneksyon ki limite, sa koute done. Ou ka efase l isit la nenpòt ki lè.',
+  'dm.consentText':
+      'Y ap telechaje {size} epi kenbe l nan navigatè sa a sou aparèy sa a - sou yon koneksyon ki limite, sa koute done. Ou ka efase l isit la nenpòt ki lè.',
   'dm.consentFrom': 'Soti nan: {hosts}.',
   'dm.total': 'Sou aparèy sa a: {size}',
-  'dm.overLimit': 'Modèl yo sou aparèy sa a pran {total} - plis pase {limit}. Navigatè a ka efase yo lè espas manke; efase sa ou pa itilize yo.',
-  'dm.overLimitAfter': 'Avèk sa a, modèl yo sou aparèy la ta pran {total} - plis pase {limit}. Verifye aparèy la gen espas.',
+  'dm.overLimit':
+      'Modèl yo sou aparèy sa a pran {total} - plis pase {limit}. Navigatè a ka efase yo lè espas manke; efase sa ou pa itilize yo.',
+  'dm.overLimitAfter':
+      'Avèk sa a, modèl yo sou aparèy la ta pran {total} - plis pase {limit}. Verifye aparèy la gen espas.',
   'dm.showFewer': 'Montre mwens modèl',
   'dm.selected': 'Chwazi',
   'dm.groupChat': 'Chat',

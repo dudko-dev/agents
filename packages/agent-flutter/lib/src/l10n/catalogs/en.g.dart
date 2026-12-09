@@ -56,7 +56,8 @@ const Map<String, Object> catalogEn = {
   'elicitFix': 'Fields to correct: {count}',
   'elicitExpiresIn': 'Cancelled automatically in {time}',
   'elicitExpires': 'Cancelled automatically if it is left unanswered',
-  'elicitAutomatic': 'A question from the MCP server “{server}” was answered automatically, and its tool call did not finish: {reason}.',
+  'elicitAutomatic':
+      'A question from the MCP server “{server}” was answered automatically, and its tool call did not finish: {reason}.',
   'elicitReason.timeout': 'nobody answered in time',
   'elicitReason.stopped': 'the run was stopped',
   'elicitReason.caps': 'too many questions had already been asked',
@@ -72,7 +73,8 @@ const Map<String, Object> catalogEn = {
   'skillPreview': 'Show what the assistant would read',
   'skillFiles': 'Its files, read as text and never run: {paths}',
   'skillFilesMore': 'Its files, read as text and never run: {paths} and {count} more',
-  'skillNote': 'Instructions written by the server “{server}”, not by you. They reach the assistant only if you allow it, and you are asked again if the server changes them. They cannot change the assistant’s rules or approvals.',
+  'skillNote':
+      'Instructions written by the server “{server}”, not by you. They reach the assistant only if you allow it, and you are asked again if the server changes them. They cannot change the assistant’s rules or approvals.',
   'skillAlways': 'Always for this server',
   'skillDeclined': 'the person declined the skill',
   'appFrom': 'App from the server “{server}”',
@@ -118,13 +120,15 @@ const Map<String, Object> catalogEn = {
   'appLinkNote': 'Opens in a new tab, outside this chat. Check the site name before you continue.',
   'appLinkOpen': 'Open',
   'appMessageLead': 'The app “{server}” wants to put a message in your message box',
-  'appMessageNote': 'Nothing is sent until you send it yourself, and you can change it first. It is the app’s text, not yours.',
+  'appMessageNote':
+      'Nothing is sent until you send it yourself, and you can change it first. It is the app’s text, not yours.',
   'appMessageAccept': 'Put in the message box',
   'appMessageDiscard': 'Discard',
   'model': 'Model',
   'toolConsent': 'Permission to run tools',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Never ask: every tool runs, the assistant’s and an app’s; a rule set for a tool still applies',
+  'mode.autopilotHint':
+      'Never ask: every tool runs, the assistant’s and an app’s; a rule set for a tool still applies',
   'mode.askWrites': 'Ask',
   'mode.askWritesHint':
       'Run tools that only read; ask before anything that runs code or changes data',
@@ -186,14 +190,16 @@ const Map<String, Object> catalogEn = {
   },
   'sendUndelivered': 'Send now',
   'discardUndelivered': 'Discard',
-  'remoteRunning': 'The assistant is working on this chat in another tab: follow it here, write to it or stop it.',
+  'remoteRunning':
+      'The assistant is working on this chat in another tab: follow it here, write to it or stop it.',
   'remoteWaitingConsent': 'It waits for your answer in the other tab.',
   'remoteGone': 'The tab where the assistant was working on this chat closed before it finished.',
   'sessionBusyTab': 'Waiting for the other tab to finish this chat…',
   'sessionBusyRun': 'Waiting for the other answer in this chat to finish…',
   'fromAnotherTab': 'from another tab',
   'failed': 'failed',
-  'toolCostTitle': 'Estimated tokens of the arguments and of the result the model read, and how long the call took',
+  'toolCostTitle':
+      'Estimated tokens of the arguments and of the result the model read, and how long the call took',
   'tier.light': 'light',
   'tier.standard': 'standard',
   'tier.strong': 'strong',
@@ -210,7 +216,8 @@ const Map<String, Object> catalogEn = {
   'escalations': {'one': '{count} hand-over', 'other': '{count} hand-overs'},
   'attemptTag': 'attempt {n}',
   'replayed': 'not run again',
-  'replayedTitle': 'This call had already succeeded in an earlier attempt, so it was not run twice: the model got the earlier result',
+  'replayedTitle':
+      'This call had already succeeded in an earlier attempt, so it was not run twice: the model got the earlier result',
   'replanFailed': 'Could not revise the plan, so the assistant went on with it',
   'files': 'Files',
   'showFiles': 'Show files',
@@ -257,7 +264,8 @@ const Map<String, Object> catalogEn = {
     'one': 'Dictated text attached as a file: {count} character',
     'other': 'Dictated text attached as a file: {count} characters',
   },
-  'attachmentSaveFailed': '{names}: could not be saved on this device, so the message was not sent. Free some space or remove it, then send again.',
+  'attachmentSaveFailed':
+      '{names}: could not be saved on this device, so the message was not sent. Free some space or remove it, then send again.',
   'filesEmpty': 'No files yet. What you attach and what the assistant writes appears here.',
   'upload': 'Add files',
   'download': 'Download',
@@ -322,7 +330,8 @@ const Map<String, Object> catalogEn = {
   'micListening': 'Listening — tap to finish',
   'listening': 'Listening… tap the microphone again to finish',
   'transcribing': 'Transcribing…',
-  'micDenied': 'The microphone is blocked for this site. Allow it in the browser\'s site settings (the icon beside the address), then try again.',
+  'micDenied':
+      'The microphone is blocked for this site. Allow it in the browser\'s site settings (the icon beside the address), then try again.',
   'micMissing': 'No microphone was found on this device.',
   'micBusy': 'The microphone is in use by another app.',
   'micUnsupported': 'This browser cannot record audio on this page.',
@@ -354,7 +363,8 @@ const Map<String, Object> catalogEn = {
   'dm.nonCommercial': 'Not for commercial use: its licence allows research and evaluation only.',
   'dm.commercialLimited':
       'Commercial use only for organisations under \$10 million in annual revenue (its licence).',
-  'dm.fitHeavy': 'A big model for this device: on an iPhone, or a device with little memory, the browser may close the tab while it runs. Try it on something short first.',
+  'dm.fitHeavy':
+      'A big model for this device: on an iPhone, or a device with little memory, the browser may close the tab while it runs. Try it on something short first.',
   'dm.fitTooBig': 'Too large for this device’s memory.',
   'dm.fitUnsupported': 'This browser cannot run models on the device.',
   'dm.download': 'Download',
@@ -367,7 +377,8 @@ const Map<String, Object> catalogEn = {
   'dm.failed': 'The download did not finish. Nothing broken is kept - try again.',
   'dm.ready': 'Downloaded: {size} on this device.',
   'dm.kept': 'This browser keeps the model until you delete it.',
-  'dm.mayEvict': 'This browser did not promise to keep it: when the device runs short of space it may delete the model - then download it here again.',
+  'dm.mayEvict':
+      'This browser did not promise to keep it: when the device runs short of space it may delete the model - then download it here again.',
   'dm.consentTitle': 'Download {model}?',
   'dm.consentLicence': 'By downloading it you accept the model’s licence:',
   'dm.consentOk': 'Download {size}',
@@ -375,11 +386,14 @@ const Map<String, Object> catalogEn = {
   'dm.showAll': 'Show all models',
   'dm.progress': 'Downloading: {percent}%',
   'dm.fitUnknown': 'This browser does not say how much memory the device has: it may not fit.',
-  'dm.consentText': '{size} will be downloaded and kept in this browser on this device - on a metered connection it costs data. You can delete it here at any time.',
+  'dm.consentText':
+      '{size} will be downloaded and kept in this browser on this device - on a metered connection it costs data. You can delete it here at any time.',
   'dm.consentFrom': 'From: {hosts}.',
   'dm.total': 'On this device: {size}',
-  'dm.overLimit': 'The models on this device take {total} - more than {limit}. The browser may delete them when space runs short; delete the ones you do not use.',
-  'dm.overLimitAfter': 'With this one, the models on this device would take {total} - more than {limit}. Check that the device has room.',
+  'dm.overLimit':
+      'The models on this device take {total} - more than {limit}. The browser may delete them when space runs short; delete the ones you do not use.',
+  'dm.overLimitAfter':
+      'With this one, the models on this device would take {total} - more than {limit}. Check that the device has room.',
   'dm.showFewer': 'Show fewer models',
   'dm.selected': 'Chosen',
   'dm.groupChat': 'Chat',

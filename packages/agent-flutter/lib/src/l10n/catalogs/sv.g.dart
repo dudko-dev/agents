@@ -56,7 +56,8 @@ const Map<String, Object> catalogSv = {
   'elicitFix': 'Fält att rätta: {count}',
   'elicitExpiresIn': 'Avbryts automatiskt om {time}',
   'elicitExpires': 'Avbryts automatiskt om ingen svarar',
-  'elicitAutomatic': 'En fråga från MCP-servern ”{server}” besvarades automatiskt och anropet av dess verktyg slutfördes inte: {reason}.',
+  'elicitAutomatic':
+      'En fråga från MCP-servern ”{server}” besvarades automatiskt och anropet av dess verktyg slutfördes inte: {reason}.',
   'elicitReason.timeout': 'ingen svarade i tid',
   'elicitReason.stopped': 'körningen stoppades',
   'elicitReason.caps': 'för många frågor hade redan ställts',
@@ -71,7 +72,8 @@ const Map<String, Object> catalogSv = {
   'skillPreview': 'Visa vad assistenten skulle läsa',
   'skillFiles': 'Dess filer läses som text och körs aldrig: {paths}',
   'skillFilesMore': 'Dess filer läses som text och körs aldrig: {paths} och {count} till',
-  'skillNote': 'Instruktioner skrivna av servern ”{server}”, inte av dig. De når assistenten bara om du tillåter det, och du får frågan igen om servern ändrar dem. De kan inte ändra assistentens regler eller godkännanden.',
+  'skillNote':
+      'Instruktioner skrivna av servern ”{server}”, inte av dig. De når assistenten bara om du tillåter det, och du får frågan igen om servern ändrar dem. De kan inte ändra assistentens regler eller godkännanden.',
   'skillAlways': 'Alltid för den här servern',
   'skillDeclined': 'personen avböjde färdigheten',
   'appFrom': 'App från servern ”{server}”',
@@ -101,29 +103,35 @@ const Map<String, Object> catalogSv = {
   'appOpenPanel': 'Öppna i panelen',
   'appTaller': 'Högre än chatten - den här appen rullar inuti sin ram.',
   'appHide': 'Dölj appen',
-  'appServedBy': 'Levereras av {server} som {uri}. Den kan inte läsa den här chatten, dina nycklar eller dina filer.',
+  'appServedBy':
+      'Levereras av {server} som {uri}. Den kan inte läsa den här chatten, dina nycklar eller dina filer.',
   'appInPanel': 'öppen i panelen',
   'appBringBack': 'Hämta tillbaka',
   'appClosePanel': 'Stäng panelen',
-  'appPanelNote': 'Innehåll från servern ”{server}”. Det kan inte läsa den här chatten, dina nycklar eller dina filer.',
+  'appPanelNote':
+      'Innehåll från servern ”{server}”. Det kan inte läsa den här chatten, dina nycklar eller dina filer.',
   'appFrameName': 'App från servern {server}',
   'appRan': 'Appen körde {names}',
   'appRefused': 'avböjt',
   'approvalLeadApp': 'Appen ”{server}” vill köra',
-  'approvalFromAppRead': 'Begärt av appen, inte av assistenten. Det här verktyget läser bara data på servern ”{server}”.',
+  'approvalFromAppRead':
+      'Begärt av appen, inte av assistenten. Det här verktyget läser bara data på servern ”{server}”.',
   'approvalFromAppWrite':
       'Begärt av appen, inte av assistenten. Det här verktyget ändrar data på servern ”{server}”.',
   'appLinkLead': 'Appen ”{server}” vill öppna en länk. Öppna den?',
-  'appLinkNote': 'Öppnas i en ny flik, utanför den här chatten. Kontrollera webbplatsens namn innan du fortsätter.',
+  'appLinkNote':
+      'Öppnas i en ny flik, utanför den här chatten. Kontrollera webbplatsens namn innan du fortsätter.',
   'appLinkOpen': 'Öppna',
   'appMessageLead': 'Appen ”{server}” vill lägga ett meddelande i din meddelanderuta',
-  'appMessageNote': 'Inget skickas förrän du själv skickar det, och du kan ändra det först. Det är appens text, inte din.',
+  'appMessageNote':
+      'Inget skickas förrän du själv skickar det, och du kan ändra det först. Det är appens text, inte din.',
   'appMessageAccept': 'Lägg i meddelanderutan',
   'appMessageDiscard': 'Kasta',
   'model': 'Modell',
   'toolConsent': 'Tillstånd för verktyg',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Fråga aldrig: alla verktyg körs, assistentens och en apps; en regel satt för ett verktyg gäller fortfarande',
+  'mode.autopilotHint':
+      'Fråga aldrig: alla verktyg körs, assistentens och en apps; en regel satt för ett verktyg gäller fortfarande',
   'mode.askWrites': 'Fråga',
   'mode.askWritesHint':
       'Verktyg som bara läser direkt; fråga före allt som kör kod eller ändrar data',
@@ -185,14 +193,16 @@ const Map<String, Object> catalogSv = {
   },
   'sendUndelivered': 'Skicka nu',
   'discardUndelivered': 'Släng',
-  'remoteRunning': 'Assistenten arbetar med den här chatten i en annan flik: följ den här, skriv till den eller stoppa den.',
+  'remoteRunning':
+      'Assistenten arbetar med den här chatten i en annan flik: följ den här, skriv till den eller stoppa den.',
   'remoteWaitingConsent': 'Den väntar på ditt svar i den andra fliken.',
   'remoteGone': 'Fliken där assistenten arbetade med den här chatten stängdes innan den var klar.',
   'sessionBusyTab': 'Väntar på att den andra fliken ska bli klar med den här chatten…',
   'sessionBusyRun': 'Väntar på att det andra svaret i den här chatten ska bli klart…',
   'fromAnotherTab': 'från en annan flik',
   'failed': 'misslyckades',
-  'toolCostTitle': 'Uppskattade tokens i argumenten och i resultatet som modellen läste, och hur länge anropet tog',
+  'toolCostTitle':
+      'Uppskattade tokens i argumenten och i resultatet som modellen läste, och hur länge anropet tog',
   'tier.light': 'lätt',
   'tier.standard': 'standard',
   'tier.strong': 'stark',
@@ -210,7 +220,8 @@ const Map<String, Object> catalogSv = {
   'escalations': {'one': '{count} överlämning', 'other': '{count} överlämningar'},
   'attemptTag': 'försök {n}',
   'replayed': 'kördes inte igen',
-  'replayedTitle': 'Anropet hade redan lyckats i ett tidigare försök och kördes inte två gånger: modellen fick det tidigare resultatet',
+  'replayedTitle':
+      'Anropet hade redan lyckats i ett tidigare försök och kördes inte två gånger: modellen fick det tidigare resultatet',
   'replanFailed': 'Planen kunde inte revideras, så assistenten fortsatte med den',
   'files': 'Filer',
   'showFiles': 'Visa filer',
@@ -257,7 +268,8 @@ const Map<String, Object> catalogSv = {
     'one': 'Dikterad text bifogad som fil: {count} tecken',
     'other': 'Dikterad text bifogad som fil: {count} tecken',
   },
-  'attachmentSaveFailed': '{names}: kunde inte sparas på den här enheten, så meddelandet skickades inte. Frigör utrymme eller ta bort filen och skicka igen.',
+  'attachmentSaveFailed':
+      '{names}: kunde inte sparas på den här enheten, så meddelandet skickades inte. Frigör utrymme eller ta bort filen och skicka igen.',
   'filesEmpty': 'Inga filer än. Det du bifogar och det assistenten skriver visas här.',
   'upload': 'Lägg till filer',
   'download': 'Ladda ner',
@@ -271,7 +283,8 @@ const Map<String, Object> catalogSv = {
   'remove': 'Ta bort {name}',
   'tooLarge': '{name} är större än {mb} MB, så den lades inte till.',
   'tooManyPixels': '{name} har mer än {mp} megapixel, så den lades inte till.',
-  'noAttachmentsWhileBusy': 'Det går inte att lägga till filer medan assistenten arbetar. Skicka dem med ditt nästa meddelande.',
+  'noAttachmentsWhileBusy':
+      'Det går inte att lägga till filer medan assistenten arbetar. Skicka dem med ditt nästa meddelande.',
   'sendWhenReady': 'Skickas när assistenten är redo',
   'sendWhenReadyButton': 'Skicka när assistenten är redo',
   'cancelSendWhenReady': 'Skicka inte',
@@ -324,7 +337,8 @@ const Map<String, Object> catalogSv = {
   'micListening': 'Lyssnar — tryck för att avsluta',
   'listening': 'Lyssnar … tryck på mikrofonen igen för att avsluta',
   'transcribing': 'Transkriberar …',
-  'micDenied': 'Mikrofonen är blockerad för den här webbplatsen. Tillåt den i webbläsarens webbplatsinställningar (ikonen bredvid adressen) och försök igen.',
+  'micDenied':
+      'Mikrofonen är blockerad för den här webbplatsen. Tillåt den i webbläsarens webbplatsinställningar (ikonen bredvid adressen) och försök igen.',
   'micMissing': 'Ingen mikrofon hittades på enheten.',
   'micBusy': 'Mikrofonen används av en annan app.',
   'micUnsupported': 'Webbläsaren kan inte spela in ljud på den här sidan.',
@@ -337,7 +351,8 @@ const Map<String, Object> catalogSv = {
   'recordingLimit': 'Inspelningen nådde sin maxlängd och stoppades; den är bifogad.',
   'audioAttachment': 'Röstmeddelande {name}',
   'transcriptOf': 'Transkription av {name}',
-  'transcriptNote': 'Det som sades i din inspelning, så som tal-till-text-modellen hörde det. Det kan finnas fel.',
+  'transcriptNote':
+      'Det som sades i din inspelning, så som tal-till-text-modellen hörde det. Det kan finnas fel.',
   'readAloud': 'Lyssna',
   'readAloudPause': 'Pausa',
   'readAloudResume': 'Fortsätt',
@@ -354,8 +369,10 @@ const Map<String, Object> catalogSv = {
   'dm.licenceOnCard': 'läs den på modellens kort',
   'dm.nonCommercial':
       'Inte för kommersiell användning: licensen tillåter bara forskning och utvärdering.',
-  'dm.commercialLimited': 'Kommersiell användning bara för organisationer med under 10 miljoner dollar i årsomsättning (enligt licensen).',
-  'dm.fitHeavy': 'En stor modell för den här enheten: på en iPhone, eller en enhet med lite minne, kan webbläsaren stänga fliken medan den körs. Prova den först på något kort.',
+  'dm.commercialLimited':
+      'Kommersiell användning bara för organisationer med under 10 miljoner dollar i årsomsättning (enligt licensen).',
+  'dm.fitHeavy':
+      'En stor modell för den här enheten: på en iPhone, eller en enhet med lite minne, kan webbläsaren stänga fliken medan den körs. Prova den först på något kort.',
   'dm.fitTooBig': 'För stor för enhetens minne.',
   'dm.fitUnsupported': 'Den här webbläsaren kan inte köra modeller på enheten.',
   'dm.download': 'Ladda ner',
@@ -367,19 +384,24 @@ const Map<String, Object> catalogSv = {
   'dm.failed': 'Hämtningen blev inte klar. Inget trasigt sparas - försök igen.',
   'dm.ready': 'Hämtad: {size} på den här enheten.',
   'dm.kept': 'Den här webbläsaren behåller modellen tills du tar bort den.',
-  'dm.mayEvict': 'Webbläsaren lovade inte att behålla den: när enheten får ont om utrymme kan den ta bort modellen - ladda då ner den här igen.',
+  'dm.mayEvict':
+      'Webbläsaren lovade inte att behålla den: när enheten får ont om utrymme kan den ta bort modellen - ladda då ner den här igen.',
   'dm.consentTitle': 'Ladda ner {model}?',
   'dm.consentLicence': 'Genom att ladda ner den godkänner du modellens licens:',
   'dm.consentOk': 'Ladda ner {size}',
   'dm.deleteAsk': 'Ta bort {model} från enheten? Att ladda ner den igen hämtar allt på nytt.',
   'dm.showAll': 'Visa alla modeller',
   'dm.progress': 'Laddar ner: {percent} %',
-  'dm.fitUnknown': 'Den här webbläsaren säger inte hur mycket minne enheten har: modellen kanske inte får plats.',
-  'dm.consentText': '{size} laddas ner och sparas i den här webbläsaren på den här enheten - på en anslutning med datagräns kostar det data. Du kan radera den här när som helst.',
+  'dm.fitUnknown':
+      'Den här webbläsaren säger inte hur mycket minne enheten har: modellen kanske inte får plats.',
+  'dm.consentText':
+      '{size} laddas ner och sparas i den här webbläsaren på den här enheten - på en anslutning med datagräns kostar det data. Du kan radera den här när som helst.',
   'dm.consentFrom': 'Från: {hosts}.',
   'dm.total': 'På den här enheten: {size}',
-  'dm.overLimit': 'Modellerna på den här enheten tar {total} - mer än {limit}. Webbläsaren kan radera dem när utrymmet tar slut; radera dem du inte använder.',
-  'dm.overLimitAfter': 'Med den här skulle modellerna på enheten ta {total} - mer än {limit}. Kontrollera att enheten har plats.',
+  'dm.overLimit':
+      'Modellerna på den här enheten tar {total} - mer än {limit}. Webbläsaren kan radera dem när utrymmet tar slut; radera dem du inte använder.',
+  'dm.overLimitAfter':
+      'Med den här skulle modellerna på enheten ta {total} - mer än {limit}. Kontrollera att enheten har plats.',
   'dm.showFewer': 'Visa färre modeller',
   'dm.selected': 'Vald',
   'dm.groupChat': 'Chatt',

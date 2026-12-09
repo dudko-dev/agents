@@ -56,7 +56,8 @@ const Map<String, Object> catalogDa = {
   'elicitFix': 'Felter der skal rettes: {count}',
   'elicitExpiresIn': 'Annulleres automatisk om {time}',
   'elicitExpires': 'Annulleres automatisk, hvis ingen svarer',
-  'elicitAutomatic': 'Et spørgsmål fra MCP-serveren “{server}” blev besvaret automatisk, og kaldet af dens værktøj blev ikke fuldført: {reason}.',
+  'elicitAutomatic':
+      'Et spørgsmål fra MCP-serveren “{server}” blev besvaret automatisk, og kaldet af dens værktøj blev ikke fuldført: {reason}.',
   'elicitReason.timeout': 'ingen svarede i tide',
   'elicitReason.stopped': 'kørslen blev stoppet',
   'elicitReason.caps': 'der var allerede stillet for mange spørgsmål',
@@ -71,7 +72,8 @@ const Map<String, Object> catalogDa = {
   'skillPreview': 'Vis, hvad assistenten ville læse',
   'skillFiles': 'Dens filer læses som tekst og køres aldrig: {paths}',
   'skillFilesMore': 'Dens filer læses som tekst og køres aldrig: {paths} og {count} mere',
-  'skillNote': 'Instruktioner skrevet af serveren “{server}”, ikke af dig. De når kun assistenten, hvis du tillader det, og du bliver spurgt igen, hvis serveren ændrer dem. De kan ikke ændre assistentens regler eller godkendelser.',
+  'skillNote':
+      'Instruktioner skrevet af serveren “{server}”, ikke af dig. De når kun assistenten, hvis du tillader det, og du bliver spurgt igen, hvis serveren ændrer dem. De kan ikke ændre assistentens regler eller godkendelser.',
   'skillAlways': 'Altid for denne server',
   'skillDeclined': 'personen afviste færdigheden',
   'appFrom': 'App fra serveren “{server}”',
@@ -105,7 +107,8 @@ const Map<String, Object> catalogDa = {
   'appInPanel': 'åben i panelet',
   'appBringBack': 'Hent tilbage',
   'appClosePanel': 'Luk panelet',
-  'appPanelNote': 'Indhold fra serveren “{server}”. Det kan ikke læse denne chat, dine nøgler eller dine filer.',
+  'appPanelNote':
+      'Indhold fra serveren “{server}”. Det kan ikke læse denne chat, dine nøgler eller dine filer.',
   'appFrameName': 'App fra serveren {server}',
   'appRan': 'Appen kørte {names}',
   'appRefused': 'afvist',
@@ -118,13 +121,15 @@ const Map<String, Object> catalogDa = {
   'appLinkNote': 'Åbner i en ny fane, uden for denne chat. Tjek sidens navn, før du fortsætter.',
   'appLinkOpen': 'Åbn',
   'appMessageLead': 'Appen “{server}” vil sætte en besked i dit beskedfelt',
-  'appMessageNote': 'Intet sendes, før du selv sender det, og du kan ændre det først. Det er appens tekst, ikke din.',
+  'appMessageNote':
+      'Intet sendes, før du selv sender det, og du kan ændre det først. Det er appens tekst, ikke din.',
   'appMessageAccept': 'Sæt i beskedfeltet',
   'appMessageDiscard': 'Kassér',
   'model': 'Model',
   'toolConsent': 'Tilladelse til værktøjer',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Spørg aldrig: alle værktøjer kører, assistentens og en apps; en regel sat for et værktøj gælder stadig',
+  'mode.autopilotHint':
+      'Spørg aldrig: alle værktøjer kører, assistentens og en apps; en regel sat for et værktøj gælder stadig',
   'mode.askWrites': 'Spørg',
   'mode.askWritesHint':
       'Værktøjer, der kun læser, med det samme; spørg før alt, der kører kode eller ændrer data',
@@ -186,7 +191,8 @@ const Map<String, Object> catalogDa = {
   },
   'sendUndelivered': 'Send nu',
   'discardUndelivered': 'Kassér',
-  'remoteRunning': 'Assistenten arbejder på denne chat i en anden fane: følg den her, skriv til den, eller stop den.',
+  'remoteRunning':
+      'Assistenten arbejder på denne chat i en anden fane: følg den her, skriv til den, eller stop den.',
   'remoteWaitingConsent': 'Den venter på dit svar i den anden fane.',
   'remoteGone': 'Fanen, hvor assistenten arbejdede på denne chat, blev lukket, før den var færdig.',
   'sessionBusyTab': 'Venter på, at den anden fane bliver færdig med denne chat…',
@@ -213,7 +219,8 @@ const Map<String, Object> catalogDa = {
   'escalations': {'one': '{count} overdragelse', 'other': '{count} overdragelser'},
   'attemptTag': 'forsøg {n}',
   'replayed': 'ikke kørt igen',
-  'replayedTitle': 'Dette kald var allerede lykkedes i et tidligere forsøg, så det blev ikke kørt to gange: modellen fik det tidligere resultat',
+  'replayedTitle':
+      'Dette kald var allerede lykkedes i et tidligere forsøg, så det blev ikke kørt to gange: modellen fik det tidligere resultat',
   'replanFailed': 'Planen kunne ikke revideres, så assistenten fortsatte med den',
   'files': 'Filer',
   'showFiles': 'Vis filer',
@@ -257,7 +264,8 @@ const Map<String, Object> catalogDa = {
     'one': 'Dikteret tekst vedhæftet som fil: {count} tegn',
     'other': 'Dikteret tekst vedhæftet som fil: {count} tegn',
   },
-  'attachmentSaveFailed': '{names}: kunne ikke gemmes på denne enhed, så beskeden blev ikke sendt. Frigør plads eller fjern filen, og send igen.',
+  'attachmentSaveFailed':
+      '{names}: kunne ikke gemmes på denne enhed, så beskeden blev ikke sendt. Frigør plads eller fjern filen, og send igen.',
   'filesEmpty': 'Ingen filer endnu. Det, du vedhæfter, og det, assistenten skriver, vises her.',
   'upload': 'Tilføj filer',
   'download': 'Download',
@@ -322,7 +330,8 @@ const Map<String, Object> catalogDa = {
   'micListening': 'Lytter — tryk for at afslutte',
   'listening': 'Lytter … tryk på mikrofonen igen for at afslutte',
   'transcribing': 'Transskriberer …',
-  'micDenied': 'Mikrofonen er blokeret for dette websted. Tillad den i browserens webstedsindstillinger (ikonet ved adressen), og prøv igen.',
+  'micDenied':
+      'Mikrofonen er blokeret for dette websted. Tillad den i browserens webstedsindstillinger (ikonet ved adressen), og prøv igen.',
   'micMissing': 'Der blev ikke fundet nogen mikrofon på enheden.',
   'micBusy': 'Mikrofonen bruges af en anden app.',
   'micUnsupported': 'Browseren kan ikke optage lyd på denne side.',
@@ -335,7 +344,8 @@ const Map<String, Object> catalogDa = {
   'recordingLimit': 'Optagelsen nåede sin maksimale længde og blev stoppet; den er vedhæftet.',
   'audioAttachment': 'Talebesked {name}',
   'transcriptOf': 'Udskrift af {name}',
-  'transcriptNote': 'Det, der blev sagt i din optagelse, som tale-til-tekst-modellen hørte det. Der kan være fejl.',
+  'transcriptNote':
+      'Det, der blev sagt i din optagelse, som tale-til-tekst-modellen hørte det. Der kan være fejl.',
   'readAloud': 'Lyt',
   'readAloudPause': 'Pause',
   'readAloudResume': 'Fortsæt',
@@ -351,8 +361,10 @@ const Map<String, Object> catalogDa = {
   'dm.licence': 'Dens licens:',
   'dm.licenceOnCard': 'læs den på modellens kort',
   'dm.nonCommercial': 'Ikke til kommerciel brug: dens licens tillader kun forskning og evaluering.',
-  'dm.commercialLimited': 'Kommerciel brug kun for organisationer med under 10 millioner dollars i årlig omsætning (ifølge licensen).',
-  'dm.fitHeavy': 'En stor model til denne enhed: på en iPhone eller en enhed med lidt hukommelse kan browseren lukke fanen, mens den kører. Prøv den først på noget kort.',
+  'dm.commercialLimited':
+      'Kommerciel brug kun for organisationer med under 10 millioner dollars i årlig omsætning (ifølge licensen).',
+  'dm.fitHeavy':
+      'En stor model til denne enhed: på en iPhone eller en enhed med lidt hukommelse kan browseren lukke fanen, mens den kører. Prøv den først på noget kort.',
   'dm.fitTooBig': 'For stor til denne enheds hukommelse.',
   'dm.fitUnsupported': 'Denne browser kan ikke køre modeller på enheden.',
   'dm.download': 'Hent',
@@ -364,7 +376,8 @@ const Map<String, Object> catalogDa = {
   'dm.failed': 'Hentningen blev ikke færdig. Intet ødelagt er gemt - prøv igen.',
   'dm.ready': 'Hentet: {size} på denne enhed.',
   'dm.kept': 'Denne browser beholder modellen, til du sletter den.',
-  'dm.mayEvict': 'Browseren lovede ikke at beholde den: når enheden mangler plads, kan den slette modellen - hent den så her igen.',
+  'dm.mayEvict':
+      'Browseren lovede ikke at beholde den: når enheden mangler plads, kan den slette modellen - hent den så her igen.',
   'dm.consentTitle': 'Hent {model}?',
   'dm.consentLicence': 'Ved at hente den accepterer du modellens licens:',
   'dm.consentOk': 'Hent {size}',
@@ -373,11 +386,14 @@ const Map<String, Object> catalogDa = {
   'dm.progress': 'Henter: {percent} %',
   'dm.fitUnknown':
       'Denne browser oplyser ikke, hvor meget hukommelse enheden har: modellen passer måske ikke.',
-  'dm.consentText': '{size} bliver hentet og gemt i denne browser på denne enhed - på en forbindelse med datagrænse koster det data. Du kan slette den her når som helst.',
+  'dm.consentText':
+      '{size} bliver hentet og gemt i denne browser på denne enhed - på en forbindelse med datagrænse koster det data. Du kan slette den her når som helst.',
   'dm.consentFrom': 'Fra: {hosts}.',
   'dm.total': 'På denne enhed: {size}',
-  'dm.overLimit': 'Modellerne på denne enhed fylder {total} - mere end {limit}. Browseren kan slette dem, når pladsen slipper op; slet dem, du ikke bruger.',
-  'dm.overLimitAfter': 'Med denne ville modellerne på enheden fylde {total} - mere end {limit}. Tjek, at enheden har plads.',
+  'dm.overLimit':
+      'Modellerne på denne enhed fylder {total} - mere end {limit}. Browseren kan slette dem, når pladsen slipper op; slet dem, du ikke bruger.',
+  'dm.overLimitAfter':
+      'Med denne ville modellerne på enheden fylde {total} - mere end {limit}. Tjek, at enheden har plads.',
   'dm.showFewer': 'Vis færre modeller',
   'dm.selected': 'Valgt',
   'dm.groupChat': 'Chat',

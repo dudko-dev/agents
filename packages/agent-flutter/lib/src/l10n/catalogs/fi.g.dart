@@ -56,7 +56,8 @@ const Map<String, Object> catalogFi = {
   'elicitFix': 'Korjattavia kenttiä: {count}',
   'elicitExpiresIn': 'Peruuntuu automaattisesti ajassa {time}',
   'elicitExpires': 'Peruuntuu automaattisesti, jos kukaan ei vastaa',
-  'elicitAutomatic': 'MCP-palvelimen ”{server}” kysymykseen vastattiin automaattisesti, eikä sen työkalukutsu valmistunut: {reason}.',
+  'elicitAutomatic':
+      'MCP-palvelimen ”{server}” kysymykseen vastattiin automaattisesti, eikä sen työkalukutsu valmistunut: {reason}.',
   'elicitReason.timeout': 'kukaan ei vastannut ajoissa',
   'elicitReason.stopped': 'ajo pysäytettiin',
   'elicitReason.caps': 'kysymyksiä oli jo esitetty liikaa',
@@ -72,19 +73,22 @@ const Map<String, Object> catalogFi = {
   'skillFiles': 'Sen tiedostot luetaan tekstinä eikä niitä koskaan ajeta: {paths}',
   'skillFilesMore':
       'Sen tiedostot luetaan tekstinä eikä niitä koskaan ajeta: {paths} ja {count} muuta',
-  'skillNote': 'Ohjeet on kirjoittanut palvelin ”{server}”, et sinä. Ne päätyvät avustajalle vain, jos sallit sen, ja sinulta kysytään uudelleen, jos palvelin muuttaa niitä. Ne eivät voi muuttaa avustajan sääntöjä tai lupia.',
+  'skillNote':
+      'Ohjeet on kirjoittanut palvelin ”{server}”, et sinä. Ne päätyvät avustajalle vain, jos sallit sen, ja sinulta kysytään uudelleen, jos palvelin muuttaa niitä. Ne eivät voi muuttaa avustajan sääntöjä tai lupia.',
   'skillAlways': 'Aina tälle palvelimelle',
   'skillDeclined': 'henkilö hylkäsi taidon',
   'appFrom': 'Sovellus palvelimelta ”{server}”',
   'appSandboxed': 'hiekkalaatikossa',
   'appSandboxedOrigin': 'hiekkalaatikossa omalla alkuperällään',
-  'appSandboxOrigin': 'Toimii omalla alkuperällään, {origin}: sen tallennustila on sen oma, ei koskaan tämän sivun.',
+  'appSandboxOrigin':
+      'Toimii omalla alkuperällään, {origin}: sen tallennustila on sen oma, ei koskaan tämän sivun.',
   'appSandboxFallback':
       'Ei omalla alkuperällään ({reason}), joten se ei voi toimia tässä sovelluksessa.',
   'appReason.config': 'hiekkalaatikon osoitetta ei voi käyttää',
   'appReason.origins': 'se ilmoittaa liian monta alkuperää',
   'appReason.noAnswer': 'hiekkalaatikon sivu ei vastannut',
-  'appSandboxBroken': 'Sovellus latasi kehyksensä uudelleen, joten se pysäytettiin. Lataa se uudelleen aloittaaksesi alusta.',
+  'appSandboxBroken':
+      'Sovellus latasi kehyksensä uudelleen, joten se pysäytettiin. Lataa se uudelleen aloittaaksesi alusta.',
   'appWaiting': 'odottaa sinua',
   'appWaitingFocus': 'Siirry siihen, mitä sovellus odottaa',
   'appPromptsLabel': 'Mitä palvelimen ”{server}” sovellus odottaa',
@@ -100,11 +104,13 @@ const Map<String, Object> catalogFi = {
   'appOpenPanel': 'Avaa paneelissa',
   'appTaller': 'Keskustelua korkeampi - tätä sovellusta vieritetään sen kehyksen sisällä.',
   'appHide': 'Piilota sovellus',
-  'appServedBy': 'Tarjoaa {server} nimellä {uri}. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',
+  'appServedBy':
+      'Tarjoaa {server} nimellä {uri}. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',
   'appInPanel': 'avattu paneelissa',
   'appBringBack': 'Tuo takaisin',
   'appClosePanel': 'Sulje paneeli',
-  'appPanelNote': 'Sisältöä palvelimelta ”{server}”. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',
+  'appPanelNote':
+      'Sisältöä palvelimelta ”{server}”. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',
   'appFrameName': 'Sovellus palvelimelta {server}',
   'appRan': 'Sovellus ajoi {names}',
   'appRefused': 'hylätty',
@@ -114,16 +120,19 @@ const Map<String, Object> catalogFi = {
   'approvalFromAppWrite':
       'Pyytäjä on sovellus, ei avustaja. Tämä työkalu muuttaa tietoja palvelimella ”{server}”.',
   'appLinkLead': 'Sovellus ”{server}” haluaa avata linkin. Avataanko?',
-  'appLinkNote': 'Avautuu uudessa välilehdessä, tämän keskustelun ulkopuolella. Tarkista sivuston nimi ennen kuin jatkat.',
+  'appLinkNote':
+      'Avautuu uudessa välilehdessä, tämän keskustelun ulkopuolella. Tarkista sivuston nimi ennen kuin jatkat.',
   'appLinkOpen': 'Avaa',
   'appMessageLead': 'Sovellus ”{server}” haluaa laittaa viestin viestikenttääsi',
-  'appMessageNote': 'Mitään ei lähetetä ennen kuin lähetät itse, ja voit muuttaa sitä ensin. Se on sovelluksen teksti, ei sinun.',
+  'appMessageNote':
+      'Mitään ei lähetetä ennen kuin lähetät itse, ja voit muuttaa sitä ensin. Se on sovelluksen teksti, ei sinun.',
   'appMessageAccept': 'Laita viestikenttään',
   'appMessageDiscard': 'Hylkää',
   'model': 'Malli',
   'toolConsent': 'Työkalujen lupa',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Älä koskaan kysy: kaikki työkalut ajetaan, avustajan ja sovelluksen; työkalulle asetettu sääntö on yhä voimassa',
+  'mode.autopilotHint':
+      'Älä koskaan kysy: kaikki työkalut ajetaan, avustajan ja sovelluksen; työkalulle asetettu sääntö on yhä voimassa',
   'mode.askWrites': 'Kysy',
   'mode.askWritesHint':
       'Vain lukevat työkalut heti; kysy ennen kaikkea, mikä ajaa koodia tai muuttaa tietoja',
@@ -185,9 +194,11 @@ const Map<String, Object> catalogFi = {
   },
   'sendUndelivered': 'Lähetä nyt',
   'discardUndelivered': 'Hylkää',
-  'remoteRunning': 'Avustaja työskentelee tämän keskustelun parissa toisessa välilehdessä: seuraa sitä täällä, kirjoita sille tai pysäytä se.',
+  'remoteRunning':
+      'Avustaja työskentelee tämän keskustelun parissa toisessa välilehdessä: seuraa sitä täällä, kirjoita sille tai pysäytä se.',
   'remoteWaitingConsent': 'Se odottaa vastaustasi toisessa välilehdessä.',
-  'remoteGone': 'Välilehti, jossa avustaja työskenteli tämän keskustelun parissa, suljettiin ennen kuin se valmistui.',
+  'remoteGone':
+      'Välilehti, jossa avustaja työskenteli tämän keskustelun parissa, suljettiin ennen kuin se valmistui.',
   'sessionBusyTab': 'Odotetaan, että toinen välilehti saa tämän keskustelun valmiiksi…',
   'sessionBusyRun': 'Odotetaan, että tämän keskustelun toinen vastaus valmistuu…',
   'fromAnotherTab': 'toisesta välilehdestä',
@@ -211,7 +222,8 @@ const Map<String, Object> catalogFi = {
   'escalations': {'one': '{count} siirto', 'other': '{count} siirtoa'},
   'attemptTag': 'yritys {n}',
   'replayed': 'ei ajettu uudelleen',
-  'replayedTitle': 'Tämä kutsu oli jo onnistunut aiemmassa yrityksessä, joten sitä ei ajettu kahdesti: malli sai aiemman tuloksen',
+  'replayedTitle':
+      'Tämä kutsu oli jo onnistunut aiemmassa yrityksessä, joten sitä ei ajettu kahdesti: malli sai aiemman tuloksen',
   'replanFailed': 'Suunnitelmaa ei voitu tarkistaa, joten avustaja jatkoi sen mukaan',
   'files': 'Tiedostot',
   'showFiles': 'Näytä tiedostot',
@@ -258,7 +270,8 @@ const Map<String, Object> catalogFi = {
     'one': 'Saneltu teksti lisättiin tiedostona: {count} merkki',
     'other': 'Saneltu teksti lisättiin tiedostona: {count} merkkiä',
   },
-  'attachmentSaveFailed': '{names}: tallentaminen tälle laitteelle epäonnistui, joten viestiä ei lähetetty. Vapauta tilaa tai poista tiedosto ja lähetä uudelleen.',
+  'attachmentSaveFailed':
+      '{names}: tallentaminen tälle laitteelle epäonnistui, joten viestiä ei lähetetty. Vapauta tilaa tai poista tiedosto ja lähetä uudelleen.',
   'filesEmpty': 'Ei vielä tiedostoja. Tässä näkyy se, mitä liität ja mitä avustaja kirjoittaa.',
   'upload': 'Lisää tiedostoja',
   'download': 'Lataa',
@@ -323,7 +336,8 @@ const Map<String, Object> catalogFi = {
   'micListening': 'Kuunnellaan — lopeta napauttamalla',
   'listening': 'Kuunnellaan… lopeta napauttamalla mikrofonia uudelleen',
   'transcribing': 'Litteroidaan…',
-  'micDenied': 'Mikrofoni on estetty tällä sivustolla. Salli se selaimen sivustoasetuksista (osoitteen vieressä oleva kuvake) ja yritä uudelleen.',
+  'micDenied':
+      'Mikrofoni on estetty tällä sivustolla. Salli se selaimen sivustoasetuksista (osoitteen vieressä oleva kuvake) ja yritä uudelleen.',
   'micMissing': 'Laitteesta ei löytynyt mikrofonia.',
   'micBusy': 'Mikrofoni on toisen sovelluksen käytössä.',
   'micUnsupported': 'Tämä selain ei voi äänittää tällä sivulla.',
@@ -336,7 +350,8 @@ const Map<String, Object> catalogFi = {
   'recordingLimit': 'Äänitys saavutti enimmäispituutensa ja pysähtyi; se on liitetty.',
   'audioAttachment': 'Ääniviesti {name}',
   'transcriptOf': 'Litterointi: {name}',
-  'transcriptNote': 'Mitä äänityksessäsi sanottiin, kuten puhe tekstiksi -malli sen kuuli. Siinä voi olla virheitä.',
+  'transcriptNote':
+      'Mitä äänityksessäsi sanottiin, kuten puhe tekstiksi -malli sen kuuli. Siinä voi olla virheitä.',
   'readAloud': 'Kuuntele',
   'readAloudPause': 'Tauko',
   'readAloudResume': 'Jatka',
@@ -353,8 +368,10 @@ const Map<String, Object> catalogFi = {
   'dm.licenceOnCard': 'lue se mallin kortista',
   'dm.nonCommercial':
       'Ei kaupalliseen käyttöön: sen lisenssi sallii vain tutkimuksen ja arvioinnin.',
-  'dm.commercialLimited': 'Kaupallinen käyttö vain organisaatioille, joiden vuotuinen liikevaihto on alle 10 miljoonaa dollaria (lisenssin mukaan).',
-  'dm.fitHeavy': 'Suuri malli tälle laitteelle: iPhonessa tai vähämuistisessa laitteessa selain voi sulkea välilehden mallin ollessa käynnissä. Kokeile ensin jollain lyhyellä.',
+  'dm.commercialLimited':
+      'Kaupallinen käyttö vain organisaatioille, joiden vuotuinen liikevaihto on alle 10 miljoonaa dollaria (lisenssin mukaan).',
+  'dm.fitHeavy':
+      'Suuri malli tälle laitteelle: iPhonessa tai vähämuistisessa laitteessa selain voi sulkea välilehden mallin ollessa käynnissä. Kokeile ensin jollain lyhyellä.',
   'dm.fitTooBig': 'Liian suuri tämän laitteen muistille.',
   'dm.fitUnsupported': 'Tämä selain ei pysty ajamaan malleja laitteella.',
   'dm.download': 'Lataa',
@@ -366,7 +383,8 @@ const Map<String, Object> catalogFi = {
   'dm.failed': 'Lataus ei valmistunut. Mitään rikkinäistä ei säilytetä - yritä uudelleen.',
   'dm.ready': 'Ladattu: {size} tällä laitteella.',
   'dm.kept': 'Tämä selain säilyttää mallin, kunnes poistat sen.',
-  'dm.mayEvict': 'Selain ei luvannut säilyttää sitä: kun laitteen tila käy vähiin, se voi poistaa mallin - lataa se silloin täältä uudelleen.',
+  'dm.mayEvict':
+      'Selain ei luvannut säilyttää sitä: kun laitteen tila käy vähiin, se voi poistaa mallin - lataa se silloin täältä uudelleen.',
   'dm.consentTitle': 'Ladataanko {model}?',
   'dm.consentLicence': 'Lataamalla hyväksyt mallin lisenssin:',
   'dm.consentOk': 'Lataa {size}',
@@ -374,11 +392,14 @@ const Map<String, Object> catalogFi = {
   'dm.showAll': 'Näytä kaikki mallit',
   'dm.progress': 'Ladataan: {percent} %',
   'dm.fitUnknown': 'Tämä selain ei kerro, paljonko laitteessa on muistia: malli ei ehkä mahdu.',
-  'dm.consentText': '{size} ladataan ja säilytetään tässä selaimessa tällä laitteella - käytön mukaan laskutetulla yhteydellä se kuluttaa dataa. Voit poistaa sen täältä milloin tahansa.',
+  'dm.consentText':
+      '{size} ladataan ja säilytetään tässä selaimessa tällä laitteella - käytön mukaan laskutetulla yhteydellä se kuluttaa dataa. Voit poistaa sen täältä milloin tahansa.',
   'dm.consentFrom': 'Mistä: {hosts}.',
   'dm.total': 'Tällä laitteella: {size}',
-  'dm.overLimit': 'Tämän laitteen mallit vievät {total} - enemmän kuin {limit}. Selain voi poistaa ne, kun tila loppuu; poista ne, joita et käytä.',
-  'dm.overLimitAfter': 'Tämän kanssa laitteen mallit veisivät {total} - enemmän kuin {limit}. Tarkista, että laitteessa on tilaa.',
+  'dm.overLimit':
+      'Tämän laitteen mallit vievät {total} - enemmän kuin {limit}. Selain voi poistaa ne, kun tila loppuu; poista ne, joita et käytä.',
+  'dm.overLimitAfter':
+      'Tämän kanssa laitteen mallit veisivät {total} - enemmän kuin {limit}. Tarkista, että laitteessa on tilaa.',
   'dm.showFewer': 'Näytä vähemmän malleja',
   'dm.selected': 'Valittu',
   'dm.groupChat': 'Keskustelu',

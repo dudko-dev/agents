@@ -142,7 +142,8 @@ const Map<String, String> glassMappingTokens = {
   '--awr-glass-surface-strong': 'var(--awr-glass-fill-strong)',
   '--awr-glass-filter': 'blur(var(--awr-glass-blur)) saturate(var(--awr-glass-saturate))',
   '--awr-glass-ring': 'var(--awr-glass-edge)',
-  '--awr-glass-backdrop': 'radial-gradient(120% 90% at 0% 0%, var(--awr-glass-tint-1), transparent 60%), radial-gradient(110% 80% at 100% 100%, var(--awr-glass-tint-2), transparent 58%), var(--awr-glass-canvas)',
+  '--awr-glass-backdrop':
+      'radial-gradient(120% 90% at 0% 0%, var(--awr-glass-tint-1), transparent 60%), radial-gradient(110% 80% at 100% 100%, var(--awr-glass-tint-2), transparent 58%), var(--awr-glass-canvas)',
 };
 
 /// The presets (`CHAT_PRESETS`), in their order.

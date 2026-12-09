@@ -56,7 +56,8 @@ const Map<String, Object> catalogTr = {
   'elicitFix': 'Düzeltilecek alanlar: {count}',
   'elicitExpiresIn': '{time} sonra otomatik olarak iptal edilir',
   'elicitExpires': 'Yanıtlanmazsa otomatik olarak iptal edilir',
-  'elicitAutomatic': '“{server}” MCP sunucusunun bir sorusu otomatik olarak yanıtlandı ve aracının çağrısı tamamlanmadı: {reason}.',
+  'elicitAutomatic':
+      '“{server}” MCP sunucusunun bir sorusu otomatik olarak yanıtlandı ve aracının çağrısı tamamlanmadı: {reason}.',
   'elicitReason.timeout': 'kimse zamanında yanıt vermedi',
   'elicitReason.stopped': 'çalıştırma durduruldu',
   'elicitReason.caps': 'zaten çok fazla soru sorulmuştu',
@@ -72,7 +73,8 @@ const Map<String, Object> catalogTr = {
   'skillFiles': 'Dosyaları metin olarak okunur ve asla çalıştırılmaz: {paths}',
   'skillFilesMore':
       'Dosyaları metin olarak okunur ve asla çalıştırılmaz: {paths} ve {count} tane daha',
-  'skillNote': 'Talimatları siz değil, “{server}” sunucusu yazdı. Yalnızca izin verirseniz asistana ulaşırlar ve sunucu onları değiştirirse size yeniden sorulur. Asistanın kurallarını veya onaylarını değiştiremezler.',
+  'skillNote':
+      'Talimatları siz değil, “{server}” sunucusu yazdı. Yalnızca izin verirseniz asistana ulaşırlar ve sunucu onları değiştirirse size yeniden sorulur. Asistanın kurallarını veya onaylarını değiştiremezler.',
   'skillAlways': 'Bu sunucu için her zaman',
   'skillDeclined': 'kişi beceriyi reddetti',
   'appFrom': '“{server}” sunucusundan uygulama',
@@ -84,7 +86,8 @@ const Map<String, Object> catalogTr = {
   'appReason.config': 'yalıtım ortamının adresi kullanılamıyor',
   'appReason.origins': 'çok fazla köken bildiriyor',
   'appReason.noAnswer': 'yalıtım ortamı sayfası yanıt vermedi',
-  'appSandboxBroken': 'Uygulama çerçevesini yeniden yükledi, bu yüzden durduruldu. Baştan başlaması için yeniden yükleyin.',
+  'appSandboxBroken':
+      'Uygulama çerçevesini yeniden yükledi, bu yüzden durduruldu. Baştan başlaması için yeniden yükleyin.',
   'appWaiting': 'sizi bekliyor',
   'appWaitingFocus': 'Uygulamanın beklediği şeye git',
   'appPromptsLabel': '“{server}” sunucusundaki uygulamanın bekledikleri',
@@ -100,7 +103,8 @@ const Map<String, Object> catalogTr = {
   'appOpenPanel': 'Panelde aç',
   'appTaller': 'Sohbetten uzun - bu uygulama kendi çerçevesinin içinde kayar.',
   'appHide': 'Uygulamayı gizle',
-  'appServedBy': '{server} tarafından {uri} olarak sunuluyor. Bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz.',
+  'appServedBy':
+      '{server} tarafından {uri} olarak sunuluyor. Bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz.',
   'appInPanel': 'panelde açık',
   'appBringBack': 'Geri getir',
   'appClosePanel': 'Paneli kapat',
@@ -110,20 +114,24 @@ const Map<String, Object> catalogTr = {
   'appRan': 'Uygulama şunu çalıştırdı: {names}',
   'appRefused': 'reddedildi',
   'approvalLeadApp': '“{server}” uygulaması şunu çalıştırmak istiyor:',
-  'approvalFromAppRead': 'Bunu asistan değil, uygulama istiyor. Bu araç “{server}” sunucusundaki verileri yalnızca okur.',
+  'approvalFromAppRead':
+      'Bunu asistan değil, uygulama istiyor. Bu araç “{server}” sunucusundaki verileri yalnızca okur.',
   'approvalFromAppWrite':
       'Bunu asistan değil, uygulama istiyor. Bu araç “{server}” sunucusundaki verileri değiştirir.',
   'appLinkLead': '“{server}” uygulaması bir bağlantı açmak istiyor. Açılsın mı?',
-  'appLinkNote': 'Bu sohbetin dışında, yeni bir sekmede açılır. Devam etmeden önce sitenin adını kontrol edin.',
+  'appLinkNote':
+      'Bu sohbetin dışında, yeni bir sekmede açılır. Devam etmeden önce sitenin adını kontrol edin.',
   'appLinkOpen': 'Aç',
   'appMessageLead': '“{server}” uygulaması mesaj kutunuza bir mesaj koymak istiyor',
-  'appMessageNote': 'Siz göndermeden hiçbir şey gönderilmez ve önce değiştirebilirsiniz. Bu sizin değil, uygulamanın metnidir.',
+  'appMessageNote':
+      'Siz göndermeden hiçbir şey gönderilmez ve önce değiştirebilirsiniz. Bu sizin değil, uygulamanın metnidir.',
   'appMessageAccept': 'Mesaj kutusuna koy',
   'appMessageDiscard': 'At',
   'model': 'Model',
   'toolConsent': 'Araç izni',
   'mode.autopilot': 'Otomatik',
-  'mode.autopilotHint': 'Asla sorma: asistanın da bir uygulamanın da her aracı çalışır; bir araç için konan kural yine geçerlidir',
+  'mode.autopilotHint':
+      'Asla sorma: asistanın da bir uygulamanın da her aracı çalışır; bir araç için konan kural yine geçerlidir',
   'mode.askWrites': 'Sor',
   'mode.askWritesHint':
       'Yalnızca okuyan araçlar hemen; kod çalıştıran ya da veri değiştiren her şeyden önce sor',
@@ -182,7 +190,8 @@ const Map<String, Object> catalogTr = {
   'undelivered': {'one': 'İletilmedi ({count} mesaj)', 'other': 'İletilmedi ({count} mesaj)'},
   'sendUndelivered': 'Şimdi gönder',
   'discardUndelivered': 'Vazgeç',
-  'remoteRunning': 'Asistan bu sohbet üzerinde başka bir sekmede çalışıyor: buradan izleyin, ona yazın ya da durdurun.',
+  'remoteRunning':
+      'Asistan bu sohbet üzerinde başka bir sekmede çalışıyor: buradan izleyin, ona yazın ya da durdurun.',
   'remoteWaitingConsent': 'Diğer sekmede yanıtınızı bekliyor.',
   'remoteGone': 'Asistanın bu sohbet üzerinde çalıştığı sekme, iş bitmeden kapandı.',
   'sessionBusyTab': 'Diğer sekmenin bu sohbeti bitirmesi bekleniyor…',
@@ -209,7 +218,8 @@ const Map<String, Object> catalogTr = {
   'escalations': {'one': '{count} devir', 'other': '{count} devir'},
   'attemptTag': '{n}. deneme',
   'replayed': 'yeniden çalıştırılmadı',
-  'replayedTitle': 'Bu çağrı önceki bir denemede zaten başarılı olmuştu, bu yüzden iki kez çalıştırılmadı: model önceki sonucu aldı',
+  'replayedTitle':
+      'Bu çağrı önceki bir denemede zaten başarılı olmuştu, bu yüzden iki kez çalıştırılmadı: model önceki sonucu aldı',
   'replanFailed': 'Plan gözden geçirilemedi, bu yüzden asistan onunla devam etti',
   'files': 'Dosyalar',
   'showFiles': 'Dosyaları göster',
@@ -256,7 +266,8 @@ const Map<String, Object> catalogTr = {
     'one': 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
     'other': 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
   },
-  'attachmentSaveFailed': '{names}: bu cihaza kaydedilemedi, bu yüzden mesaj gönderilmedi. Yer açın ya da dosyayı kaldırın, sonra yeniden gönderin.',
+  'attachmentSaveFailed':
+      '{names}: bu cihaza kaydedilemedi, bu yüzden mesaj gönderilmedi. Yer açın ya da dosyayı kaldırın, sonra yeniden gönderin.',
   'filesEmpty': 'Henüz dosya yok. Eklediğiniz ve asistanın yazdığı dosyalar burada görünür.',
   'upload': 'Dosya ekle',
   'download': 'İndir',
@@ -321,7 +332,8 @@ const Map<String, Object> catalogTr = {
   'micListening': 'Dinleniyor — bitirmek için dokunun',
   'listening': 'Dinleniyor… bitirmek için mikrofona yeniden dokunun',
   'transcribing': 'Metne çevriliyor…',
-  'micDenied': 'Mikrofon bu site için engellendi. Tarayıcının site ayarlarından (adresin yanındaki simge) izin verin, sonra yeniden deneyin.',
+  'micDenied':
+      'Mikrofon bu site için engellendi. Tarayıcının site ayarlarından (adresin yanındaki simge) izin verin, sonra yeniden deneyin.',
   'micMissing': 'Bu cihazda mikrofon bulunamadı.',
   'micBusy': 'Mikrofon başka bir uygulama tarafından kullanılıyor.',
   'micUnsupported': 'Bu tarayıcı bu sayfada ses kaydedemiyor.',
@@ -352,8 +364,10 @@ const Map<String, Object> catalogTr = {
   'dm.licenceOnCard': 'modelin kartında okuyun',
   'dm.nonCommercial':
       'Ticari kullanım için değil: lisansı yalnızca araştırma ve değerlendirmeye izin verir.',
-  'dm.commercialLimited': 'Ticari kullanım yalnızca yıllık geliri 10 milyon doların altındaki kuruluşlar için (lisansına göre).',
-  'dm.fitHeavy': 'Bu cihaz için büyük bir model: iPhone’da ya da belleği az bir cihazda tarayıcı, model çalışırken sekmeyi kapatabilir. Önce kısa bir şeyle deneyin.',
+  'dm.commercialLimited':
+      'Ticari kullanım yalnızca yıllık geliri 10 milyon doların altındaki kuruluşlar için (lisansına göre).',
+  'dm.fitHeavy':
+      'Bu cihaz için büyük bir model: iPhone’da ya da belleği az bir cihazda tarayıcı, model çalışırken sekmeyi kapatabilir. Önce kısa bir şeyle deneyin.',
   'dm.fitTooBig': 'Bu cihazın belleği için fazla büyük.',
   'dm.fitUnsupported': 'Bu tarayıcı modelleri cihazda çalıştıramaz.',
   'dm.download': 'İndir',
@@ -365,7 +379,8 @@ const Map<String, Object> catalogTr = {
   'dm.failed': 'İndirme tamamlanmadı. Bozuk hiçbir şey saklanmadı - yeniden deneyin.',
   'dm.ready': 'İndirildi: bu cihazda {size}.',
   'dm.kept': 'Bu tarayıcı modeli siz silene kadar saklar.',
-  'dm.mayEvict': 'Tarayıcı onu saklayacağına söz vermedi: cihazda yer azalınca modeli silebilir - o zaman buradan yeniden indirin.',
+  'dm.mayEvict':
+      'Tarayıcı onu saklayacağına söz vermedi: cihazda yer azalınca modeli silebilir - o zaman buradan yeniden indirin.',
   'dm.consentTitle': '{model} indirilsin mi?',
   'dm.consentLicence': 'İndirerek modelin lisansını kabul edersiniz:',
   'dm.consentOk': '{size} indir',
@@ -373,11 +388,14 @@ const Map<String, Object> catalogTr = {
   'dm.showAll': 'Tüm modelleri göster',
   'dm.progress': 'İndiriliyor: %{percent}',
   'dm.fitUnknown': 'Bu tarayıcı cihazın ne kadar belleği olduğunu söylemiyor: model sığmayabilir.',
-  'dm.consentText': '{size} indirilecek ve bu cihazda, bu tarayıcıda saklanacak - kotalı bir bağlantıda veri harcar. Burada istediğiniz zaman silebilirsiniz.',
+  'dm.consentText':
+      '{size} indirilecek ve bu cihazda, bu tarayıcıda saklanacak - kotalı bir bağlantıda veri harcar. Burada istediğiniz zaman silebilirsiniz.',
   'dm.consentFrom': 'Kaynak: {hosts}.',
   'dm.total': 'Bu cihazda: {size}',
-  'dm.overLimit': 'Bu cihazdaki modeller {total} yer kaplıyor - {limit} sınırından fazla. Yer azaldığında tarayıcı bunları silebilir; kullanmadıklarınızı silin.',
-  'dm.overLimitAfter': 'Bununla cihazdaki modeller {total} yer kaplayacak - {limit} sınırından fazla. Cihazda yer olduğundan emin olun.',
+  'dm.overLimit':
+      'Bu cihazdaki modeller {total} yer kaplıyor - {limit} sınırından fazla. Yer azaldığında tarayıcı bunları silebilir; kullanmadıklarınızı silin.',
+  'dm.overLimitAfter':
+      'Bununla cihazdaki modeller {total} yer kaplayacak - {limit} sınırından fazla. Cihazda yer olduğundan emin olun.',
   'dm.showFewer': 'Daha az model göster',
   'dm.selected': 'Seçildi',
   'dm.groupChat': 'Sohbet',

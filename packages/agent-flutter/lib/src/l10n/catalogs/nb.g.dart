@@ -56,7 +56,8 @@ const Map<String, Object> catalogNb = {
   'elicitFix': 'Felt som må rettes: {count}',
   'elicitExpiresIn': 'Avbrytes automatisk om {time}',
   'elicitExpires': 'Avbrytes automatisk hvis ingen svarer',
-  'elicitAutomatic': 'Et spørsmål fra MCP-serveren «{server}» ble besvart automatisk, og kallet på verktøyet ble ikke fullført: {reason}.',
+  'elicitAutomatic':
+      'Et spørsmål fra MCP-serveren «{server}» ble besvart automatisk, og kallet på verktøyet ble ikke fullført: {reason}.',
   'elicitReason.timeout': 'ingen svarte i tide',
   'elicitReason.stopped': 'kjøringen ble stoppet',
   'elicitReason.caps': 'det var allerede stilt for mange spørsmål',
@@ -71,7 +72,8 @@ const Map<String, Object> catalogNb = {
   'skillPreview': 'Vis hva assistenten ville lest',
   'skillFiles': 'Filene leses som tekst og kjøres aldri: {paths}',
   'skillFilesMore': 'Filene leses som tekst og kjøres aldri: {paths} og {count} til',
-  'skillNote': 'Instruksjoner skrevet av serveren «{server}», ikke av deg. De når assistenten bare hvis du tillater det, og du blir spurt igjen hvis serveren endrer dem. De kan ikke endre assistentens regler eller godkjenninger.',
+  'skillNote':
+      'Instruksjoner skrevet av serveren «{server}», ikke av deg. De når assistenten bare hvis du tillater det, og du blir spurt igjen hvis serveren endrer dem. De kan ikke endre assistentens regler eller godkjenninger.',
   'skillAlways': 'Alltid for denne serveren',
   'skillDeclined': 'personen avslo ferdigheten',
   'appFrom': 'App fra serveren «{server}»',
@@ -84,7 +86,8 @@ const Map<String, Object> catalogNb = {
   'appReason.config': 'sandkassens adresse kan ikke brukes',
   'appReason.origins': 'den oppgir for mange opprinnelser',
   'appReason.noAnswer': 'sandkassens side svarte ikke',
-  'appSandboxBroken': 'Appen lastet inn rammen sin på nytt og ble derfor stoppet. Last den inn på nytt for å begynne igjen.',
+  'appSandboxBroken':
+      'Appen lastet inn rammen sin på nytt og ble derfor stoppet. Last den inn på nytt for å begynne igjen.',
   'appWaiting': 'venter på deg',
   'appWaitingFocus': 'Gå til det appen venter på',
   'appPromptsLabel': 'Det appen fra serveren «{server}» venter på',
@@ -105,12 +108,14 @@ const Map<String, Object> catalogNb = {
   'appInPanel': 'åpen i panelet',
   'appBringBack': 'Hent tilbake',
   'appClosePanel': 'Lukk panelet',
-  'appPanelNote': 'Innhold fra serveren «{server}». Det kan ikke lese denne chatten, nøklene eller filene dine.',
+  'appPanelNote':
+      'Innhold fra serveren «{server}». Det kan ikke lese denne chatten, nøklene eller filene dine.',
   'appFrameName': 'App fra serveren {server}',
   'appRan': 'Appen kjørte {names}',
   'appRefused': 'avslått',
   'approvalLeadApp': 'Appen «{server}» vil kjøre',
-  'approvalFromAppRead': 'Bedt om av appen, ikke av assistenten. Dette verktøyet leser bare data på serveren «{server}».',
+  'approvalFromAppRead':
+      'Bedt om av appen, ikke av assistenten. Dette verktøyet leser bare data på serveren «{server}».',
   'approvalFromAppWrite':
       'Bedt om av appen, ikke av assistenten. Dette verktøyet endrer data på serveren «{server}».',
   'appLinkLead': 'Appen «{server}» vil åpne en lenke. Åpne den?',
@@ -118,13 +123,15 @@ const Map<String, Object> catalogNb = {
       'Åpnes i en ny fane, utenfor denne chatten. Sjekk navnet på nettstedet før du fortsetter.',
   'appLinkOpen': 'Åpne',
   'appMessageLead': 'Appen «{server}» vil legge en melding i meldingsfeltet ditt',
-  'appMessageNote': 'Ingenting sendes før du selv sender det, og du kan endre den først. Det er appens tekst, ikke din.',
+  'appMessageNote':
+      'Ingenting sendes før du selv sender det, og du kan endre den først. Det er appens tekst, ikke din.',
   'appMessageAccept': 'Legg i meldingsfeltet',
   'appMessageDiscard': 'Forkast',
   'model': 'Modell',
   'toolConsent': 'Tillatelse til verktøy',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Spør aldri: alle verktøy kjører, assistentens og en apps; en regel satt for et verktøy gjelder fortsatt',
+  'mode.autopilotHint':
+      'Spør aldri: alle verktøy kjører, assistentens og en apps; en regel satt for et verktøy gjelder fortsatt',
   'mode.askWrites': 'Spør',
   'mode.askWritesHint':
       'Verktøy som bare leser, med en gang; spør før alt som kjører kode eller endrer data',
@@ -186,7 +193,8 @@ const Map<String, Object> catalogNb = {
   },
   'sendUndelivered': 'Send nå',
   'discardUndelivered': 'Forkast',
-  'remoteRunning': 'Assistenten jobber med denne chatten i en annen fane: følg den her, skriv til den eller stopp den.',
+  'remoteRunning':
+      'Assistenten jobber med denne chatten i en annen fane: følg den her, skriv til den eller stopp den.',
   'remoteWaitingConsent': 'Den venter på svaret ditt i den andre fanen.',
   'remoteGone': 'Fanen der assistenten jobbet med denne chatten, ble lukket før den var ferdig.',
   'sessionBusyTab': 'Venter på at den andre fanen skal bli ferdig med denne chatten…',
@@ -213,7 +221,8 @@ const Map<String, Object> catalogNb = {
   'escalations': {'one': '{count} overlevering', 'other': '{count} overleveringer'},
   'attemptTag': 'forsøk {n}',
   'replayed': 'ikke kjørt på nytt',
-  'replayedTitle': 'Dette kallet hadde allerede lyktes i et tidligere forsøk, så det ble ikke kjørt to ganger: modellen fikk det tidligere resultatet',
+  'replayedTitle':
+      'Dette kallet hadde allerede lyktes i et tidligere forsøk, så det ble ikke kjørt to ganger: modellen fikk det tidligere resultatet',
   'replanFailed': 'Planen kunne ikke revideres, så assistenten fortsatte med den',
   'files': 'Filer',
   'showFiles': 'Vis filer',
@@ -254,7 +263,8 @@ const Map<String, Object> catalogNb = {
     'one': 'Diktert tekst lagt ved som fil: {count} tegn',
     'other': 'Diktert tekst lagt ved som fil: {count} tegn',
   },
-  'attachmentSaveFailed': '{names}: kunne ikke lagres på denne enheten, så meldingen ble ikke sendt. Frigjør plass eller fjern filen, og send på nytt.',
+  'attachmentSaveFailed':
+      '{names}: kunne ikke lagres på denne enheten, så meldingen ble ikke sendt. Frigjør plass eller fjern filen, og send på nytt.',
   'filesEmpty': 'Ingen filer ennå. Det du legger ved og det assistenten skriver, vises her.',
   'upload': 'Legg til filer',
   'download': 'Last ned',
@@ -319,7 +329,8 @@ const Map<String, Object> catalogNb = {
   'micListening': 'Lytter — trykk for å avslutte',
   'listening': 'Lytter … trykk på mikrofonen igjen for å avslutte',
   'transcribing': 'Transkriberer …',
-  'micDenied': 'Mikrofonen er blokkert for dette nettstedet. Tillat den i nettleserens nettstedsinnstillinger (ikonet ved adressen), og prøv igjen.',
+  'micDenied':
+      'Mikrofonen er blokkert for dette nettstedet. Tillat den i nettleserens nettstedsinnstillinger (ikonet ved adressen), og prøv igjen.',
   'micMissing': 'Fant ingen mikrofon på denne enheten.',
   'micBusy': 'Mikrofonen brukes av en annen app.',
   'micUnsupported': 'Denne nettleseren kan ikke ta opp lyd på denne siden.',
@@ -332,7 +343,8 @@ const Map<String, Object> catalogNb = {
   'recordingLimit': 'Opptaket nådde maksimal lengde og ble stoppet; det er lagt ved.',
   'audioAttachment': 'Talemelding {name}',
   'transcriptOf': 'Transkripsjon av {name}',
-  'transcriptNote': 'Det som ble sagt i opptaket ditt, slik tale-til-tekst-modellen hørte det. Det kan være feil.',
+  'transcriptNote':
+      'Det som ble sagt i opptaket ditt, slik tale-til-tekst-modellen hørte det. Det kan være feil.',
   'readAloud': 'Lytt',
   'readAloudPause': 'Pause',
   'readAloudResume': 'Fortsett',
@@ -348,8 +360,10 @@ const Map<String, Object> catalogNb = {
   'dm.licence': 'Lisensen:',
   'dm.licenceOnCard': 'les den på modellens kort',
   'dm.nonCommercial': 'Ikke for kommersiell bruk: lisensen tillater bare forskning og evaluering.',
-  'dm.commercialLimited': 'Kommersiell bruk bare for organisasjoner med under 10 millioner dollar i årlig omsetning (ifølge lisensen).',
-  'dm.fitHeavy': 'En stor modell for denne enheten: på en iPhone, eller en enhet med lite minne, kan nettleseren lukke fanen mens den kjører. Prøv den først på noe kort.',
+  'dm.commercialLimited':
+      'Kommersiell bruk bare for organisasjoner med under 10 millioner dollar i årlig omsetning (ifølge lisensen).',
+  'dm.fitHeavy':
+      'En stor modell for denne enheten: på en iPhone, eller en enhet med lite minne, kan nettleseren lukke fanen mens den kjører. Prøv den først på noe kort.',
   'dm.fitTooBig': 'For stor for minnet på denne enheten.',
   'dm.fitUnsupported': 'Denne nettleseren kan ikke kjøre modeller på enheten.',
   'dm.download': 'Last ned',
@@ -361,7 +375,8 @@ const Map<String, Object> catalogNb = {
   'dm.failed': 'Nedlastingen ble ikke ferdig. Ingenting ødelagt beholdes - prøv igjen.',
   'dm.ready': 'Lastet ned: {size} på denne enheten.',
   'dm.kept': 'Denne nettleseren beholder modellen til du sletter den.',
-  'dm.mayEvict': 'Nettleseren lovet ikke å beholde den: når enheten får lite plass, kan den slette modellen - last den da ned her igjen.',
+  'dm.mayEvict':
+      'Nettleseren lovet ikke å beholde den: når enheten får lite plass, kan den slette modellen - last den da ned her igjen.',
   'dm.consentTitle': 'Laste ned {model}?',
   'dm.consentLicence': 'Ved å laste den ned godtar du modellens lisens:',
   'dm.consentOk': 'Last ned {size}',
@@ -370,11 +385,14 @@ const Map<String, Object> catalogNb = {
   'dm.progress': 'Laster ned: {percent} %',
   'dm.fitUnknown':
       'Denne nettleseren sier ikke hvor mye minne enheten har: modellen får kanskje ikke plass.',
-  'dm.consentText': '{size} lastes ned og lagres i denne nettleseren på denne enheten - på en forbindelse med datagrense koster det data. Du kan slette den her når som helst.',
+  'dm.consentText':
+      '{size} lastes ned og lagres i denne nettleseren på denne enheten - på en forbindelse med datagrense koster det data. Du kan slette den her når som helst.',
   'dm.consentFrom': 'Fra: {hosts}.',
   'dm.total': 'På denne enheten: {size}',
-  'dm.overLimit': 'Modellene på denne enheten tar {total} - mer enn {limit}. Nettleseren kan slette dem når plassen blir knapp; slett dem du ikke bruker.',
-  'dm.overLimitAfter': 'Med denne ville modellene på enheten ta {total} - mer enn {limit}. Sjekk at enheten har plass.',
+  'dm.overLimit':
+      'Modellene på denne enheten tar {total} - mer enn {limit}. Nettleseren kan slette dem når plassen blir knapp; slett dem du ikke bruker.',
+  'dm.overLimitAfter':
+      'Med denne ville modellene på enheten ta {total} - mer enn {limit}. Sjekk at enheten har plass.',
   'dm.showFewer': 'Vis færre modeller',
   'dm.selected': 'Valgt',
   'dm.groupChat': 'Chat',

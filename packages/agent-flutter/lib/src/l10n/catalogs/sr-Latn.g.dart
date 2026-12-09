@@ -60,7 +60,8 @@ const Map<String, Object> catalogSrLatn = {
   'elicitFix': 'Polja za ispravku: {count}',
   'elicitExpiresIn': 'Automatski se otkazuje za {time}',
   'elicitExpires': 'Automatski se otkazuje ako ostane bez odgovora',
-  'elicitAutomatic': 'Pitanje MCP servera „{server}“ dobilo je automatski odgovor i poziv njegovog alata se nije završio: {reason}.',
+  'elicitAutomatic':
+      'Pitanje MCP servera „{server}“ dobilo je automatski odgovor i poziv njegovog alata se nije završio: {reason}.',
   'elicitReason.timeout': 'niko nije odgovorio na vreme',
   'elicitReason.stopped': 'pokretanje je zaustavljeno',
   'elicitReason.caps': 'već je postavljeno previše pitanja',
@@ -76,7 +77,8 @@ const Map<String, Object> catalogSrLatn = {
   'skillFiles': 'Njene datoteke se čitaju kao tekst i nikad se ne pokreću: {paths}',
   'skillFilesMore':
       'Njene datoteke se čitaju kao tekst i nikad se ne pokreću: {paths} i još {count}',
-  'skillNote': 'Uputstva je napisao server „{server}“, a ne vi. Asistentu stižu samo ako dozvolite, i bićete ponovo pitani ako ih server promeni. Ne mogu da promene pravila ni dozvole asistenta.',
+  'skillNote':
+      'Uputstva je napisao server „{server}“, a ne vi. Asistentu stižu samo ako dozvolite, i bićete ponovo pitani ako ih server promeni. Ne mogu da promene pravila ni dozvole asistenta.',
   'skillAlways': 'Uvek za ovaj server',
   'skillDeclined': 'osoba je odbila veštinu',
   'appFrom': 'Aplikacija servera „{server}“',
@@ -88,7 +90,8 @@ const Map<String, Object> catalogSrLatn = {
   'appReason.config': 'adresa izolovanog okruženja ne može da se koristi',
   'appReason.origins': 'objavljuje previše porekla',
   'appReason.noAnswer': 'stranica izolovanog okruženja nije odgovorila',
-  'appSandboxBroken': 'Aplikacija je ponovo učitala svoj okvir, pa je zaustavljena. Učitajte je ponovo da počne iznova.',
+  'appSandboxBroken':
+      'Aplikacija je ponovo učitala svoj okvir, pa je zaustavljena. Učitajte je ponovo da počne iznova.',
   'appWaiting': 'čeka vas',
   'appWaitingFocus': 'Idi na ono što aplikacija čeka',
   'appPromptsLabel': 'Šta čeka aplikacija servera „{server}“',
@@ -124,13 +127,15 @@ const Map<String, Object> catalogSrLatn = {
       'Otvara se u novoj kartici, van ovog ćaskanja. Proverite ime sajta pre nego što nastavite.',
   'appLinkOpen': 'Otvori',
   'appMessageLead': 'Aplikacija „{server}“ želi da stavi poruku u vaše polje za poruku',
-  'appMessageNote': 'Ništa se ne šalje dok sami ne pošaljete, a prvo možete da je izmenite. To je tekst aplikacije, ne vaš.',
+  'appMessageNote':
+      'Ništa se ne šalje dok sami ne pošaljete, a prvo možete da je izmenite. To je tekst aplikacije, ne vaš.',
   'appMessageAccept': 'Stavi u polje za poruku',
   'appMessageDiscard': 'Odbaci',
   'model': 'Model',
   'toolConsent': 'Dozvola za alatke',
   'mode.autopilot': 'Auto',
-  'mode.autopilotHint': 'Nikad ne pitaj: pokreće se svaka alatka, asistentova i aplikacijina; pravilo postavljeno za alatku i dalje važi',
+  'mode.autopilotHint':
+      'Nikad ne pitaj: pokreće se svaka alatka, asistentova i aplikacijina; pravilo postavljeno za alatku i dalje važi',
   'mode.askWrites': 'Pitaj',
   'mode.askWritesHint':
       'Alatke koje samo čitaju odmah; pitaj pre svega što pokreće kôd ili menja podatke',
@@ -193,7 +198,8 @@ const Map<String, Object> catalogSrLatn = {
   },
   'sendUndelivered': 'Pošalji sada',
   'discardUndelivered': 'Odbaci',
-  'remoteRunning': 'Asistent radi na ovom razgovoru u drugoj kartici: pratite ga ovde, pišite mu ili ga zaustavite.',
+  'remoteRunning':
+      'Asistent radi na ovom razgovoru u drugoj kartici: pratite ga ovde, pišite mu ili ga zaustavite.',
   'remoteWaitingConsent': 'Čeka vaš odgovor u drugoj kartici.',
   'remoteGone':
       'Kartica u kojoj je asistent radio na ovom razgovoru zatvorila se pre nego što je završio.',
@@ -219,7 +225,8 @@ const Map<String, Object> catalogSrLatn = {
   'escalations': {'one': '{count} predaja', 'few': '{count} predaje', 'other': '{count} predaja'},
   'attemptTag': 'pokušaj {n}',
   'replayed': 'nije ponovo pokrenuto',
-  'replayedTitle': 'Ovaj poziv je već uspeo u prethodnom pokušaju, pa nije pokrenut dvaput: model je dobio raniji rezultat',
+  'replayedTitle':
+      'Ovaj poziv je već uspeo u prethodnom pokušaju, pa nije pokrenut dvaput: model je dobio raniji rezultat',
   'replanFailed': 'Plan nije mogao da se revidira, pa je asistent nastavio po njemu',
   'files': 'Datoteke',
   'showFiles': 'Prikaži datoteke',
@@ -274,7 +281,8 @@ const Map<String, Object> catalogSrLatn = {
     'few': 'Izdiktirani tekst priložen je kao datoteka: {count} znaka',
     'other': 'Izdiktirani tekst priložen je kao datoteka: {count} znakova',
   },
-  'attachmentSaveFailed': '{names}: nije moglo da se sačuva na ovom uređaju, pa poruka nije poslata. Oslobodite prostor ili uklonite datoteku pa pošaljite ponovo.',
+  'attachmentSaveFailed':
+      '{names}: nije moglo da se sačuva na ovom uređaju, pa poruka nije poslata. Oslobodite prostor ili uklonite datoteku pa pošaljite ponovo.',
   'filesEmpty':
       'Još nema datoteka. Ovde će se pojaviti ono što priložite i ono što zapiše asistent.',
   'upload': 'Dodaj datoteke',
@@ -340,7 +348,8 @@ const Map<String, Object> catalogSrLatn = {
   'micListening': 'Slušam — dodirnite za kraj',
   'listening': 'Slušam… ponovo dodirnite mikrofon za kraj',
   'transcribing': 'Prepisujem…',
-  'micDenied': 'Mikrofon je blokiran za ovaj sajt. Dozvolite ga u podešavanjima sajta u pregledaču (ikona pored adrese) pa pokušajte ponovo.',
+  'micDenied':
+      'Mikrofon je blokiran za ovaj sajt. Dozvolite ga u podešavanjima sajta u pregledaču (ikona pored adrese) pa pokušajte ponovo.',
   'micMissing': 'Na ovom uređaju nije pronađen mikrofon.',
   'micBusy': 'Mikrofon koristi druga aplikacija.',
   'micUnsupported': 'Ovaj pregledač ne može da snima zvuk na ovoj stranici.',
@@ -371,8 +380,10 @@ const Map<String, Object> catalogSrLatn = {
   'dm.licenceOnCard': 'pročitajte je na kartici modela',
   'dm.nonCommercial':
       'Nije za komercijalnu upotrebu: njegova licenca dozvoljava samo istraživanje i procenu.',
-  'dm.commercialLimited': 'Komercijalna upotreba samo za organizacije sa godišnjim prihodom ispod 10 miliona dolara (prema njegovoj licenci).',
-  'dm.fitHeavy': 'Velik model za ovaj uređaj: na iPhone-u ili uređaju sa malo memorije pregledač može da zatvori karticu dok radi. Prvo ga isprobajte na nečemu kratkom.',
+  'dm.commercialLimited':
+      'Komercijalna upotreba samo za organizacije sa godišnjim prihodom ispod 10 miliona dolara (prema njegovoj licenci).',
+  'dm.fitHeavy':
+      'Velik model za ovaj uređaj: na iPhone-u ili uređaju sa malo memorije pregledač može da zatvori karticu dok radi. Prvo ga isprobajte na nečemu kratkom.',
   'dm.fitTooBig': 'Prevelik za memoriju ovog uređaja.',
   'dm.fitUnsupported': 'Ovaj pregledač ne može da pokreće modele na uređaju.',
   'dm.download': 'Preuzmi',
@@ -385,7 +396,8 @@ const Map<String, Object> catalogSrLatn = {
   'dm.failed': 'Preuzimanje nije završeno. Ništa oštećeno nije sačuvano - pokušajte ponovo.',
   'dm.ready': 'Preuzeto: {size} na ovom uređaju.',
   'dm.kept': 'Ovaj pregledač čuva model dok ga ne obrišete.',
-  'dm.mayEvict': 'Pregledač nije obećao da će ga čuvati: kada uređaju ponestane mesta, može da obriše model - tada ga ovde ponovo preuzmite.',
+  'dm.mayEvict':
+      'Pregledač nije obećao da će ga čuvati: kada uređaju ponestane mesta, može da obriše model - tada ga ovde ponovo preuzmite.',
   'dm.consentTitle': 'Preuzeti {model}?',
   'dm.consentLicence': 'Preuzimanjem prihvatate licencu modela:',
   'dm.consentOk': 'Preuzmi {size}',
@@ -393,11 +405,14 @@ const Map<String, Object> catalogSrLatn = {
   'dm.showAll': 'Prikaži sve modele',
   'dm.progress': 'Preuzimanje: {percent} %',
   'dm.fitUnknown': 'Ovaj pregledač ne kaže koliko memorije uređaj ima: model možda neće stati.',
-  'dm.consentText': 'Preuzeće se {size} i sačuvati u ovom pregledaču na ovom uređaju - na ograničenoj vezi to troši podatke. Ovde ga možete obrisati bilo kada.',
+  'dm.consentText':
+      'Preuzeće se {size} i sačuvati u ovom pregledaču na ovom uređaju - na ograničenoj vezi to troši podatke. Ovde ga možete obrisati bilo kada.',
   'dm.consentFrom': 'Odakle: {hosts}.',
   'dm.total': 'Na ovom uređaju: {size}',
-  'dm.overLimit': 'Modeli na ovom uređaju zauzimaju {total} - više od {limit}. Pregledač može da ih obriše kada ponestane prostora; obrišite one koje ne koristite.',
-  'dm.overLimitAfter': 'Sa ovim bi modeli na uređaju zauzimali {total} - više od {limit}. Proverite da li uređaj ima mesta.',
+  'dm.overLimit':
+      'Modeli na ovom uređaju zauzimaju {total} - više od {limit}. Pregledač može da ih obriše kada ponestane prostora; obrišite one koje ne koristite.',
+  'dm.overLimitAfter':
+      'Sa ovim bi modeli na uređaju zauzimali {total} - više od {limit}. Proverite da li uređaj ima mesta.',
   'dm.showFewer': 'Prikaži manje modela',
   'dm.selected': 'Izabrano',
   'dm.groupChat': 'Ćaskanje',
