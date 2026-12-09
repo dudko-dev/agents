@@ -126,7 +126,16 @@ commands, the model and thinking chips, attachments and the long-text rule - bel
 chip - the run's agents at work, a menu of them with Stop for a running one), `SubagentTree` /
 `SubagentRow` (the run's subagents and the helpers the model started, nested by who started whom,
 each with its status, model, tokens, tool calls and time, its tools, what it is doing or its
-answer; `controller.stopSubagent(id)` stops one and the run goes on), `AgentsChip`, `UsageBadge`, `ContextMeter`, `PlanStepsView`, `StatusDot`, `ChatHistoryList`, `AgentMarkdown`.
+answer; `controller.stopSubagent(id)` stops one and the run goes on), `AgentsChip`, `UsageBadge`, `ContextMeter` (the web's: input / output / thinking / cached tokens
+with the cache's hit rate, a bar against `showContext`'s budget, the limit that stopped a run, the
+last compaction, Compact - `controller.compact()`), `PlanStepsView`, `StatusDot`, `ChatHistoryList`
+(a heading and New chat, each chat's title, time - the hour today, else the date - and messages,
+the one in view marked and not opened again, delete named by the chat; off while a run goes;
+`chatBuilder`, `formatTime`, `headerEnd`), `ImageViewer` (`showImageViewer`: a picture over the
+chat - the workspace's pictures open in it from their chips and previews -, the others of its
+answer one button, arrow key or swipe away, "2 of 5", zoom by a pinch, a double tap or Full size
+and pan, Download through the platform's save dialog and Share through its share sheet -
+`share_plus`; Escape, the close button or the backdrop close it), `AgentMarkdown`.
 
 **The graph of agents** (a run in the Orchestrator mode - `AgentConfig(mode: 'orchestrator')` on
 the device, or a server's): the answer's activity says its visits and agents ("5 visits · 3
@@ -477,8 +486,7 @@ card asks for it.
 
 ## Not yet
 
-The other chat parts of the React package: generated media, voice, the image viewer, page
-context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
+The other chat parts of the React package: generated media, voice, page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
 embedded web engine: its source); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
 And in the core: a graph's skills; models on the device; voice; speech in an attachment (the core's transcription); other tabs / several windows on one conversation.

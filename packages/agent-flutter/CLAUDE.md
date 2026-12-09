@@ -76,7 +76,9 @@ avoided goes in the README.
   `test/generated/files_cases.json`, `test/files_logic_test.dart` runs the port on it, the
   generator's `--check`, and a test for each guard (mutation-checked). Widgets: `widgets/files.dart`
   (`WorkspaceFiles`, `FilesPanel`, `FileChips`, `NamedFileChips`, `FilePreview`, `SourceView`,
-  `SandboxedFrame`); `composer/save_attachments.dart`; `SembastVfsStore` in `store/chat_store.dart`.
+  `SandboxedFrame`), `widgets/image_viewer.dart` (`ImageViewer`, `showImageViewer`;
+  `test/viewer_test.dart` with the context meter and the saved chats' list);
+  `composer/save_attachments.dart`; `SembastVfsStore` in `store/chat_store.dart`.
   `test/files_test.dart` (the chat with a workspace, a fake surface, 320 / 390 px).
 - `lib/src/store/chat_binding.dart` — `ChatBinding`, `isChatId`, `ChatChangeCause`: a port of
   agent-web-ui's `chat-binding.ts` (`AgentChat`'s `chatId` / `onChatChange`); a change to one is
