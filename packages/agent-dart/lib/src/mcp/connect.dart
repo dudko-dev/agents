@@ -16,6 +16,8 @@ import '../json.dart' show asJson;
 import '../tools/schema.dart';
 import '../tools/tool.dart';
 import '../tools/wrap.dart' show ToolRunContext;
+import '../events.dart' show JsonAgentEvent;
+import 'elicitation.dart';
 import 'listen.dart';
 import 'oauth.dart';
 import 'shared.dart';
@@ -181,9 +183,8 @@ class ConnectMcpOptions {
     this.onToolsChanged,
     this.connectTimeoutMs,
     this.httpClient,
-    this.capabilities,
-    this.onServerRequest,
-    this.toolCall,
+    this.onElicitation,
+    this.elicitation,
   });
   final String? clientName;
   final String? clientVersion;
@@ -198,25 +199,18 @@ class ConnectMcpOptions {
   final int? connectTimeoutMs;
   final http.Client? httpClient;
 
-  /// The client capabilities to declare (elicitation adds its own).
-  final Map<String, Object?> Function(String server)? capabilities;
+  /// MCP elicitation: a server may ask the user for input in the middle of a tool call (a form,
+  /// or - with `elicitation.url` - a link), and this callback answers. The HOST decides, never
+  /// the model: the question is not shown to the model, the answer goes only to the server that
+  /// asked. Without it the capability is not declared and a server cannot ask. Inside a run the
+  /// events `mcp.elicitation-requested` / `mcp.elicitation-answered` are emitted (the answered one
+  /// never carries a value). On the 2025 revisions a server's calls run one at a time.
+  final McpElicitationHandler? onElicitation;
 
-  /// A server's request to the client (`elicitation/create` on the 2025 revisions).
-  final McpServerRequestHandler Function(String server)? onServerRequest;
-
-  /// How a mounted tool's `tools/call` is made, when not plainly (elicitation's session).
-  final McpToolCaller Function(String server)? toolCall;
+  /// Its settings: `timeoutMs` (300 000), `maxPerToolCall` (5), `maxPerRun` (20), `url`,
+  /// `subagents`.
+  final McpElicitationOptions? elicitation;
 }
-
-/// Make one `tools/call` (`requestToolCall`): [send] sends it (with extra params for a retry).
-typedef McpToolCaller =
-    Future<Map<String, Object?>> Function({
-      required McpTransport transport,
-      required String key,
-      required String toolName,
-      required Map<String, Object?> args,
-      required ToolCallOptions? options,
-    });
 
 /// Hard stop for a server whose pagination never ends.
 const maxToolListPages = 100;
@@ -312,6 +306,19 @@ Future<ConnectedMcp> connectMcpHttp(
   final protocols = <McpServerProtocol>[];
   final listeners = <String, McpListenSupervisor>{};
   final mountedKeys = <String, List<String>>{};
+  // Read first: a setting that is not a usable number is a configuration error.
+  final elicitationOptions = resolveMcpElicitationOptions(opts.elicitation);
+  final handler = opts.onElicitation;
+  final sessions = <String, McpElicitationSession>{};
+  McpElicitationSession? sessionOf(String name) => handler == null
+      ? null
+      : sessions.putIfAbsent(
+          name,
+          () => McpElicitationSession(
+            name,
+            McpElicitationDeps(handler: handler, options: elicitationOptions, log: log),
+          ),
+        );
   final unmountedKeys = <String, Set<String>>{};
 
   Future<_ServerConnect> open(String name, McpHttpServerConfig cfg) async {
@@ -372,13 +379,21 @@ Future<ConnectedMcp> connectMcpHttp(
           'name': opts.clientName ?? 'agent-dart',
           'version': opts.clientVersion ?? '0.0.0',
         },
-        capabilities: opts.capabilities?.call(name) ?? const {},
+        // Elicitation is declared only with a handler: without one a server cannot ask.
+        capabilities: {if (sessionOf(name) != null) 'elicitation': sessionOf(name)!.capability},
         requestTimeoutMs: cfg.requestTimeoutMs ?? mcpDefaultRequestTimeoutMs,
         log: (level, message) => log(level, '[mcp] $name: $message'),
       );
       transport = t;
       if (timedOut) unawaited(t.close());
-      t.onRequest = opts.onServerRequest?.call(name);
+      final session = sessionOf(name);
+      // 2025 revisions: the server's question is a request of its own.
+      if (session != null) {
+        t.onRequest = (method, params) async {
+          if (method != 'elicitation/create') throw McpRpcError(-32601, 'Method not found');
+          return session.onRequest(params);
+        };
+      }
       var probeBlocked = false;
       final hs = await t.connect(mode, onProbeBlocked: () => probeBlocked = true);
       if (mode != 'legacy') {
@@ -460,22 +475,50 @@ Future<ConnectedMcp> connectMcpHttp(
     Map<String, Object?> args,
     ToolCallOptions? options,
   ) async {
-    final caller = opts.toolCall?.call(server);
+    final run = options?.agentRun is ToolRunContext ? options!.agentRun as ToolRunContext : null;
+    final signal = options?.abortSignal ?? run?.signal;
+    final session = sessionOf(server);
     try {
-      if (caller != null) {
-        return await caller(
-          transport: transport,
-          key: key,
-          toolName: toolName,
-          args: args,
-          options: options,
+      if (session != null) {
+        // The server may ask the user something during this call; the session answers it and
+        // keeps the caps (see elicitation.dart).
+        final counter = run?.elicitations;
+        final step = run?.step;
+        final emit = run?.emit;
+        return await session.call(
+          transport.era,
+          McpElicitationCallInfo(
+            tool: key,
+            toolName: toolName,
+            signal: signal,
+            emit: emit == null
+                ? null
+                : (event) => emit(
+                    JsonAgentEvent(
+                      event['type'] == 'mcp.elicitation-requested' && step != null
+                          ? {...event, 'step': step.toJson()}
+                          : event,
+                    ),
+                  ),
+            runId: run?.runId,
+            subagent: run?.subagent,
+            run: counter == null ? null : (get: () => counter.count, add: () => counter.count++),
+            pause: run?.clock?.pause,
+          ),
+          (leg) => transport.request(
+            'tools/call',
+            {'name': toolName, 'arguments': args, ...?leg.retry},
+            signal: leg.signal,
+            // The session keeps the call's own pausable clock (2025): the request waits for it.
+            timeoutMs: leg.ownTimeout ? mcpElicitationTimeoutMaxMs : null,
+            allowInputRequired: transport.era == 'modern',
+          ),
         );
       }
-      final run = options?.agentRun is ToolRunContext ? options!.agentRun as ToolRunContext : null;
       return await transport.request('tools/call', {
         'name': toolName,
         'arguments': args,
-      }, signal: options?.abortSignal ?? run?.signal);
+      }, signal: signal);
     } on McpInputRequiredError {
       throw StateError(mcpInputRequiredMessage(toolName));
     }

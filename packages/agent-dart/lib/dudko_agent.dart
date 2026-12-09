@@ -43,6 +43,7 @@ export 'src/llm/tool_loop.dart';
 export 'src/logger.dart';
 export 'src/loop_types.dart';
 export 'src/mcp/connect.dart';
+export 'src/mcp/elicitation.dart';
 export 'src/mcp/listen.dart';
 export 'src/mcp/oauth.dart';
 export 'src/mcp/shared.dart';
