@@ -14,6 +14,20 @@ import '../state/reducer.dart';
 import 'controller.dart';
 import 'queues.dart';
 
+/// The notebook as the state keeps it (`lessonsOf`): a lesson's name, description, revision,
+/// size and sources - never its instructions.
+List<Json> lessonsOf(List<Skill> skills) => [
+  for (final s in skills)
+    if (s.learned)
+      {
+        'name': s.name,
+        'description': s.description,
+        'revision': s.origin?.revision ?? 1,
+        'chars': s.content.length,
+        'sources': [...?s.origin?.sources, ...?s.origin?.fetched],
+      },
+];
+
 ToolApprovalMode _modeOfWire(String wire) => ToolApprovalMode.values.firstWhere(
   (m) => m.wire == wire,
   orElse: () => ToolApprovalMode.autopilot,
@@ -149,6 +163,8 @@ class LocalAgentController extends AgentController {
         if (mine != _build0 || disposed) return;
         next.setToolApprovalMode(_mode);
         _agent = next;
+        // The notebook belongs to the agent just built: what its store brought back (or nothing).
+        apply(NotebookAction(lessonsOf(next.listLearnedSkills())));
         _setBuildStatus('ready');
       },
       onError: (Object err) {
@@ -261,6 +277,24 @@ class LocalAgentController extends AgentController {
         apply(const UndeliveredAction([]));
       }
     }
+  }
+
+  @override
+  Future<bool> forgetSkill(String name) async {
+    final current = _agent;
+    if (disposed || current == null) return false;
+    return current.forgetSkill(
+      name,
+      (event) => apply(EventAction(event.toJson(), maxEvents: maxEvents, at: _now())),
+    );
+  }
+
+  /// Read the notebook's store again (another window wrote to it).
+  Future<void> reloadLearnedSkills() async {
+    final current = _agent;
+    if (disposed || current == null) return;
+    final lessons = await current.reloadLearnedSkills();
+    if (!disposed && identical(current, _agent)) apply(NotebookAction(lessonsOf(lessons)));
   }
 
   @override

@@ -16,6 +16,8 @@ import '../llm/model.dart';
 import '../logger.dart';
 import '../loop_types.dart';
 import '../mcp/shared.dart' show renderMcpInstructions, collectMcpInstructions;
+import '../skills.dart';
+import '../learning.dart';
 import '../memory/compress.dart';
 import '../memory/store.dart';
 import '../pipeline/engine.dart';
@@ -211,7 +213,34 @@ class Agent implements HelperAgent {
     required this.orchestratorSettings,
     required this.orchestratorDeps,
     required this.mcpInstructions,
-  }) : _cfg = cfg;
+    required List<Skill> skills,
+    required this.learning,
+  }) : _cfg = cfg,
+       _skills = skills;
+
+  /// The skills: the host's and the agent's lessons, LIVE (a lesson written mid-run joins).
+  final List<Skill> _skills;
+
+  /// The notebook (`config.learning`), when on.
+  final Learning? learning;
+
+  /// Skills (name + description) - the host's, and the agent's own lessons, marked `learned`.
+  List<Map<String, Object?>> get skills => [
+    for (final s in _skills)
+      {'name': s.name, 'description': s.description, if (s.learned) 'learned': true},
+  ];
+
+  /// The agent's own lessons (`config.learning`), with where each came from. Empty without it.
+  List<Skill> listLearnedSkills() => learning?.learned() ?? const [];
+
+  /// Forget one of the agent's lessons (never a host's skill). [onEvent] receives
+  /// `skill.forgotten`.
+  Future<bool> forgetSkill(String name, [void Function(AgentEvent event)? onEvent]) async =>
+      learning == null ? false : learning!.forget(name, onEvent);
+
+  /// Read the lessons' store again (another window wrote to it); a host's skill is never touched.
+  Future<List<Skill>> reloadLearnedSkills() async =>
+      learning == null ? const [] : learning!.reload();
 
   /// What the connected MCP servers said about using their tools (`renderMcpInstructions` of the
   /// mounted tools, once): '' when none sent any or `config.mcpInstructions` is false.
@@ -289,15 +318,15 @@ class Agent implements HelperAgent {
 
   /// What every call carries whatever the transcript (`promptOverheadTokens`): the stage
   /// instructions, the host's system prompt, the tool definitions.
-  int _fixedPromptTokens() {
+  int _fixedPromptTokens([List<Skill> active = const []]) {
     // Under tool search only a few definitions are sent at a time (SEARCH_TOOLS_ALLOWANCE).
     final tools = strategy == 'search' && toolDefTokens > 3000 ? 3000 : toolDefTokens;
-    // 1500: the base allowance of the TypeScript cores; '\n': the empty skills text.
+    // 1500: the base allowance of the TypeScript cores; the skills' index and active ones.
     return 1500 +
         estimateTokens(mcpInstructions) +
         estimateTokens(config.systemPrompt ?? '') +
         tools +
-        estimateTokens('\n');
+        estimateTokens('${renderSkillIndex(_skills)}\n${renderActiveSkills(active)}');
   }
 
   String _plannerCatalog() => strategy == 'search'
@@ -387,6 +416,20 @@ class Agent implements HelperAgent {
       usage: usage,
     );
     if (text.isEmpty) return result;
+    // The skills active in this run (read live: a lesson written mid-run may be picked).
+    bool hasSkill(String name) => _skills.any((s) => s.name == name);
+    final activeSkillNames = <String>{...?resumed?.skills.where(hasSkill)};
+    result.skills = [...activeSkillNames];
+    List<Skill> activeSkills() => [
+      for (final s in _skills)
+        if (activeSkillNames.contains(s.name)) s,
+    ];
+    void activateSkill(String name, String by) {
+      if (activeSkillNames.contains(name) || !hasSkill(name)) return;
+      activeSkillNames.add(name);
+      result.skills = [...activeSkillNames];
+      emit(JsonAgentEvent({'type': 'skill.activated', 'name': name, 'by': by}));
+    }
 
     Future<String?> state() async => config.describeState?.call();
     bool isAborted() => opts.signal?.aborted == true;
@@ -461,6 +504,8 @@ class Agent implements HelperAgent {
     // Tool search: what `find_tools` found in this run, most recent last.
     final discovered = <String>[...?resumed?.discovered];
     final builtins = <String, AgentTool>{
+      if (_skills.isNotEmpty || learning != null)
+        ...createSkillTools(_skills, (s) => activateSkill(s.name, 'tool')),
       if (askChannel != null)
         askUserTool: createAskUserTool(askChannel.settings.maxPerRun, (m) => log.warn(m)),
       if (strategy == 'search')
@@ -541,7 +586,7 @@ class Agent implements HelperAgent {
     final byTokens = config.compaction != null;
     // The window holds the fixed prompt (stage instructions, tool definitions) as well as the
     // transcript and the step log: compaction is judged on all of it.
-    final fixed = _fixedPromptTokens();
+    final fixed = _fixedPromptTokens(activeSkills());
     int minus(int a, int b) => a - b < 1 ? 1 : a - b;
     final summaryInputTokens = (cfg.compaction.contextWindowTokens * 0.6).floor();
     if (memory != null && byTokens && cfg.compaction.auto && history.isNotEmpty) {
@@ -607,6 +652,16 @@ class Agent implements HelperAgent {
       userUpdates: () => [for (final u in userUpdates) u.text],
       takeRoundUpdates: port != null ? () => deliver('round') : null,
       mcpInstructions: mcpInstructions.isNotEmpty ? mcpInstructions : null,
+      skills: _skills,
+      activeSkills: activeSkills,
+      learning: learning == null
+          ? null
+          : (
+              nudge: config.learning is LearningConfig
+                  ? (config.learning as LearningConfig).nudge
+                  : true,
+              tools: learning!.tools.keys.toList(),
+            ),
     );
     if (resumed == null) await remember(StoredMessage(role: 'user', content: text));
     log.info('run: $text');
@@ -770,6 +825,9 @@ class Agent implements HelperAgent {
       for (var i = 0; i < announced.steps.length; i += 1) {
         emit(PlanStepAddedEvent(announced.steps[i], i));
       }
+      for (final name in planned.skills) {
+        activateSkill(name, 'plan');
+      }
 
       var done = <String>[...?resumed?.done];
       final findings = <String>[...?resumed?.findings];
@@ -794,6 +852,7 @@ class Agent implements HelperAgent {
         goal: text,
         sessionId: sessionId,
         plan: planned.plan,
+        skills: [...activeSkillNames],
         // Copies: a store that keeps the object must not watch the loop change it.
         remaining: [?inFlight, ...remaining],
         trace: List.of(result.trace),
@@ -1531,6 +1590,28 @@ Future<Agent> createAgent(AgentConfig config) async {
   final approval = seed?.approval ?? ApprovalState(config.toolApproval);
   late final ToolSet baseTools;
   late final bool spawnBuiltIn;
+  // The skills: the host's (checked, no two of one name), then the notebook's lessons, which join
+  // this list in place (every prompt sees a new one at once).
+  final skills = <Skill>[for (final s in config.skills ?? const <Skill>[]) defineSkill(s)];
+  final seenSkills = <String>{};
+  for (final s in skills) {
+    if (!seenSkills.add(s.name)) throw ArgumentError('duplicate skill name "${s.name}"');
+  }
+  final learningConfig = config.learning;
+  if (learningConfig != null &&
+      learningConfig != false &&
+      learningConfig != true &&
+      learningConfig is! LearningConfig) {
+    throw ArgumentError('learning must be true or a LearningConfig');
+  }
+  final learning = learningConfig == null || learningConfig == false
+      ? null
+      : await createLearning(
+          learningConfig is LearningConfig ? learningConfig : const LearningConfig(),
+          skills,
+          (m) => log.warn(m),
+        );
+  if (skills.isNotEmpty || learning != null) builtinNames.addAll(skillToolNames);
   final hostTools = <String, AgentTool>{
     // What `subagents.dynamic` switches on. A helper has it only below the depth limit.
     if (dynamicSubagents != null && (seed == null || seed.maySpawn))
@@ -1556,8 +1637,11 @@ Future<Agent> createAgent(AgentConfig config) async {
           // what it lacks.
           mayNest: () => spawnBuiltIn,
           createAgent: createAgent,
+          skills: () => skills,
         ),
       ),
+    // The notebook's tools are tools like any other: gated, counted.
+    ...?learning?.tools,
     ...?config.tools,
   };
   baseTools = _filterTools(hostTools, config.availableTools, config.excludedTools);
@@ -1607,6 +1691,8 @@ Future<Agent> createAgent(AgentConfig config) async {
     strategy: strategy,
     catalog: catalog,
     toolDefTokens: toolDefTokens,
+    skills: skills,
+    learning: learning,
     orchestratorSettings: orchestratorSettings,
     // The Orchestrator mode's nodes run as helpers built from this agent's own pieces.
     // Read from the mounted tools (each MCP tool carries its server), once: a host that

@@ -52,6 +52,10 @@ Dart port differs").
   drivers), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
   cores' own test servers (`test/mcp_test.dart`, `test/helpers/mcp_servers.ts` - Node starts
   `packages/test-servers`).
+- `lib/src/skills.dart` (`Skill`, `defineSkill`, SKILL.md, the index and the active instructions,
+  `load_skill` / `read_skill_file`) and `lib/src/learning.dart` (the notebook: `save_skill` /
+  `forget_skill`, the guards, `SkillStore`) - ports of `skills.ts` (its non-MCP part) and
+  `learning.ts`; the runner wires the skills into the stages. `test/skills_test.dart`.
 - `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
   deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
 - `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
@@ -90,5 +94,8 @@ bound, the request deadline, `readOnlyHint` to the gate, the instructions' quoti
 stages; OAuth's state, PKCE, the token bound to its server, `iss`, https only, `cimd` / `dcr`, the
 refresh before the connect and on a 401 - `test/mcp_test.dart`; elicitation's form, answer, caps,
 time limit, helper refusal, link check, names-only events, no capability without a handler -
-`test/mcp_elicitation_test.dart`):
+`test/mcp_elicitation_test.dart`) and learning's (the secret scan in the text and in a source's
+query, the name / description / size / count caps, a host's skill never overwritten, forgotten or
+shadowed, a URL without its query, the preamble, the gate, the event without the instructions, a
+helper without the notebook - `test/skills_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

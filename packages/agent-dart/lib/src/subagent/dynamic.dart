@@ -10,6 +10,7 @@
 
 import 'dart:async';
 
+import '../skills.dart';
 import '../abort.dart';
 import '../agent/control.dart';
 import '../config.dart';
@@ -173,6 +174,7 @@ class DynamicSubagentDeps {
     required this.approval,
     required this.mayNest,
     required this.createAgent,
+    this.skills,
   });
   final ResolvedDynamicSubagents settings;
 
@@ -195,6 +197,9 @@ class DynamicSubagentDeps {
   /// Whether a helper of this agent may start helpers of its own, the depth aside.
   final bool Function() mayNest;
   final Future<HelperAgent> Function(AgentConfig config) createAgent;
+
+  /// The caller's skills, its lessons included (read live): a helper is given them as they are.
+  final List<Skill> Function()? skills;
 }
 
 /// The names of the notebook's tools (learning): never given to a helper.
@@ -304,9 +309,17 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
           maxIterations: budget.maxIterations,
           limits: _mergeLimits(deps.config.limits, budget.limits),
           maxToolCalls: budget.maxToolCalls,
+          skills: deps.skills?.call(),
           // A helper starts from the task alone: no memory, no session; it asks the person
-          // only through its caller's channel (the seed).
-          clear: const {'memory', 'sessionId', 'persistence', 'askUser', 'availableTools'},
+          // only through its caller's channel (the seed); the notebook is the caller's.
+          clear: const {
+            'memory',
+            'sessionId',
+            'persistence',
+            'askUser',
+            'availableTools',
+            'learning',
+          },
         );
         seedHelperConfig(
           config,

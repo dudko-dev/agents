@@ -33,6 +33,7 @@ export 'src/widgets/svg_path.dart';
 export 'src/widgets/markdown_view.dart';
 export 'src/widgets/mcp.dart';
 export 'src/widgets/messages.dart';
+export 'src/widgets/notebook.dart';
 export 'src/widgets/parts.dart';
 export 'src/widgets/prompts.dart';
 export 'src/widgets/steps.dart';

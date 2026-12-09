@@ -9,6 +9,7 @@ import '../llm/generate.dart';
 import '../loop_types.dart';
 import '../parse.dart';
 import '../prompts.dart';
+import '../skills.dart';
 import '../util.dart';
 import 'internal.dart';
 import 'schemas.dart';
@@ -58,6 +59,9 @@ Future<ReplanOutcome> decideReplan(
         newUpdates: updates != null && updates.isNotEmpty ? newUpdates : 0,
         answered: answered,
         tiers: ctx.tiers != null,
+        activeSkills: ctx.activeSkills?.call().isNotEmpty == true
+            ? renderActiveSkills(ctx.activeSkills!())
+            : null,
       ),
     );
     return (call: stageCall(ctx, 'replanner', parts.system), prompt: parts.prompt);
@@ -161,6 +165,9 @@ Future<ReplanOutcome?> decideReplanWithDecisionModel(
       done: done,
       remaining: remaining,
       mode: 'native',
+      activeSkills: ctx.activeSkills?.call().isNotEmpty == true
+          ? renderActiveSkills(ctx.activeSkills!())
+          : null,
     ),
   );
   var outcome = await askDecisionModel(

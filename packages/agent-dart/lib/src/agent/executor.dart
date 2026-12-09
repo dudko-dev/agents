@@ -11,6 +11,7 @@ import '../llm/context_editing.dart';
 import '../llm/tool_loop.dart';
 import '../loop_types.dart';
 import '../prompts.dart';
+import '../skills.dart';
 import '../subagent/dynamic_shared.dart';
 import '../tiers.dart';
 import '../tools/ask_user.dart';
@@ -30,15 +31,22 @@ List<String>? _activeToolNames(AgentContext ctx, PlanStep step) {
   final builtins = ctx.builtinTools.where(ctx.tools.containsKey).toList();
   final suggested = step.suggestedTools ?? const <String>[];
   final known = suggested.where(ctx.tools.containsKey).toList();
+  // The notebook's tools are not the plan's to hand out: a narrowed step still gets them.
+  final notebook = (ctx.learning?.tools ?? const <String>[]).where(ctx.tools.containsKey);
   if (strategy == 'search') {
     final found = ctx.discovered?.call() ?? const <String>[];
     final discovered = found.length > 16 ? found.sublist(found.length - 16) : found;
-    return {...builtins, ...known, ...discovered}.toList();
+    return {...builtins, ...notebook, ...known, ...discovered}.toList();
   }
   if (strategy != 'plan-narrowed') return null;
   if (step.direct) return ctx.tools.keys.toList();
   if (known.isEmpty && suggested.isNotEmpty) return ctx.tools.keys.toList();
-  return {...known, ...builtins}.toList();
+  return {...known, ...builtins, ...notebook}.toList();
+}
+
+String? _active(AgentContext ctx) {
+  final active = ctx.activeSkills?.call() ?? const <Skill>[];
+  return active.isEmpty ? null : renderActiveSkills(active);
 }
 
 const cutStepNote =
@@ -114,6 +122,10 @@ Future<StepOutcome> executeStep(
       searchMode: searchMode && ctx.tools.containsKey(findToolsName),
       subagents: ctx.subagents ? spawnExecutorNote : null,
       askUser: ctx.askUser ? askUserExecutorNote : null,
+      skills: ctx.skills != null && ctx.skills!.isNotEmpty ? renderSkillIndex(ctx.skills!) : null,
+      activeSkills: _active(ctx),
+      // No web_fetch in this core: the nudge's `fetch` is false.
+      learning: ctx.learning?.nudge == true ? (fetch: false) : null,
     ),
   );
   final prompt = attempt.earlier != null && attempt.earlier!.isNotEmpty

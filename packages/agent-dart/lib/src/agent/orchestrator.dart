@@ -564,6 +564,8 @@ Future<NodeAnswer> runAgentNode(
       'subagents',
       'mode',
       'orchestrator',
+      // The notebook is the run's: a node does not write lessons of its own.
+      'learning',
     },
   );
   final id = randomUuid();

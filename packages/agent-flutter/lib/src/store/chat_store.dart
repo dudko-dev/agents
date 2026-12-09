@@ -205,6 +205,55 @@ class SembastContextStore implements ContextStore {
   Future<void> clear(String sessionId) => _store.record(sessionId).delete(db);
 }
 
+/// The agent's notebook on the device (`LearningConfig.store`): a store `skills`, one record per
+/// lesson (its name, description, instructions and origin). The core's guards run before a lesson
+/// reaches it (no credential, the caps); a record that is not a skill is skipped when read.
+class SembastSkillStore implements SkillStore {
+  SembastSkillStore(this.db, {String storeName = 'skills'})
+    : _store = stringMapStoreFactory.store(storeName);
+  final Database db;
+  final StoreRef<String, Map<String, Object?>> _store;
+
+  @override
+  Future<List<Skill>> list() async {
+    final out = <Skill>[];
+    for (final r in await _store.find(db)) {
+      final v = r.value;
+      try {
+        out.add(
+          defineSkill(
+            Skill(
+              name: '${v['name']}',
+              description: '${v['description']}',
+              content: '${v['content'] ?? ''}',
+              origin: SkillOrigin.fromJson(v['origin']),
+            ),
+          ),
+        );
+      } catch (_) {
+        // A record that is not a skill is not ours to judge.
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> save(Skill skill) async {
+    if (!skillNameRe.hasMatch(skill.name)) {
+      throw ArgumentError('invalid skill name "${skill.name}"');
+    }
+    await _store.record(skill.name).put(db, {
+      'name': skill.name,
+      'description': skill.description,
+      'content': skill.content,
+      if (skill.origin != null) 'origin': skill.origin!.toJson(),
+    });
+  }
+
+  @override
+  Future<bool> remove(String name) async => await _store.record(name).delete(db) != null;
+}
+
 /// The core's run checkpoints on the device (`persistence`): a store `runs`, one record per run id
 /// (its latest `RunSnapshot` as JSON). [persistence] is what `AgentConfig.persistence` takes;
 /// [interrupted] lists the runs a resume can continue (stopped, failed, or cut off while

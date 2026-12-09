@@ -181,12 +181,31 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   sent back as received. Without a handler nothing is declared. Events
   `mcp.elicitation-requested` / `mcp.elicitation-answered` carry field names, never a value.
 
+- **Skills** (`skills`, `Skill`, `defineSkill`, `parseSkillMarkdown`, `loadSkillFromUrl`): packaged
+  instructions in the agentskills.io shape (a name, a description, the instructions, bundled
+  files). The planner sees the SKILLS index and picks the ones that apply (an unknown name dropped);
+  the executor loads one with `load_skill` and reads a bundled file or lists a directory with
+  `read_skill_file` (both built-in, read-only); the active skills' instructions go to the executor,
+  the replanner and the synthesizer under ACTIVE SKILL INSTRUCTIONS (24 000 characters at most).
+  Events `skill.activated` (`by: 'plan' | 'tool'`); a checkpoint keeps the run's active skills.
+- **The agent's notebook** (`learning: true` or `LearningConfig(store, maxSkills, maxSkillChars,
+  nudge)`): when it gets past a problem the model writes the lesson down with `save_skill` and drops
+  an outdated one with `forget_skill` - tools like any other, through the consent gate - and the
+  lesson is a skill from then on, read under the preamble that it is the agent's own note,
+  subordinate to the user (`learnedPreamble`). The guards of the TypeScript `learning.ts`: nothing
+  that looks like a credential is kept (the same patterns, a source's query included), the name /
+  description / size / count capped, a host's skill never overwritten or forgotten and never
+  shadowed by a stored lesson, where a lesson came from recorded (the run, its sources without their
+  query), a helper never given the notebook. `Agent.skills`, `listLearnedSkills`, `forgetSkill`,
+  `reloadLearnedSkills`; events `skill.learned` (never the instructions) and `skill.forgotten`;
+  `SkillStore` (`MemorySkillStore` here; the Flutter package keeps lessons on the device).
+
 ## Not yet (later stages)
 
 MCP skills, MCP Apps (sandboxed frames), the deprecated
 HTTP+SSE transport and enterprise-managed authorization (ID-JAG); a graph's `mcpServers`; skills
-and the agent's own lessons (learning; a graph's `skills`, a
-node of kind `human` - the Orchestrator mode names none of them yet); `chooseMode` (the triage
+a graph's `skills` and a node of kind `human` (the Orchestrator mode names
+none of them yet); `chooseMode` (the triage
 alone, for a host that runs the stages itself); media tools (images, speech, transcription) and attachments
 (the providers already send pictures); web fetch / web search; the sandbox (`run_js`); page
 context; the action record; on-device models (the WebLLM equivalents); the vault - keys go

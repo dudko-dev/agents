@@ -17,6 +17,7 @@ import 'agent/persistence.dart';
 import 'prompts.dart';
 import 'subagent/dynamic_shared.dart';
 import 'providers/registry.dart';
+import 'skills.dart';
 import 'thinking.dart';
 import 'tools/approval.dart';
 import 'tools/ask_user.dart';
@@ -94,6 +95,8 @@ class AgentConfig {
     this.mode,
     this.orchestrator,
     this.mcpInstructions,
+    this.skills,
+    this.learning,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -224,6 +227,13 @@ class AgentConfig {
   /// preamble that says they are third-party text (default true; `false` leaves them out).
   final bool? mcpInstructions;
 
+  /// Packaged instructions the planner may pick and the executor loads (`load_skill`,
+  /// `read_skill_file`): the host's own.
+  final List<Skill>? skills;
+
+  /// The agent's notebook: `true` (in memory, the defaults) or a [LearningConfig]. Off by default.
+  final Object? learning;
+
   /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
   /// (a helper's config leaves out the caller's memory, session, ...).
   AgentConfig copyWith({
@@ -275,6 +285,8 @@ class AgentConfig {
     String? mode,
     OrchestratorConfig? orchestrator,
     bool? mcpInstructions,
+    List<Skill>? skills,
+    Object? learning,
     Set<String> clear = const {},
   }) => AgentConfig(
     model: model ?? this.model,
@@ -337,6 +349,8 @@ class AgentConfig {
     mcpInstructions: clear.contains('mcpInstructions')
         ? null
         : (mcpInstructions ?? this.mcpInstructions),
+    skills: clear.contains('skills') ? null : (skills ?? this.skills),
+    learning: clear.contains('learning') ? null : (learning ?? this.learning),
   );
 }
 
