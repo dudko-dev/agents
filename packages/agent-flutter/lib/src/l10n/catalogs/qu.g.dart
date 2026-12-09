@@ -148,6 +148,8 @@ const Map<String, Object> catalogQu = {
   'compacted': 'Rimanakuyqa pisiyachisqa yaykunanpaq · {before} → {after} token',
   'group.commands': 'Kamachikuna',
   'group.consent': 'Permisokuna',
+  'commandNeedsText': 'Qillqasqaykita /{name} qhipanpi qillqay, chaymanta Enter ñit’iy.',
+  'commandUseExample': 'Huk ejemplota llamiy: {title}',
   'cmd.compact': 'Rimanakuyta pisiyachiy, kitita kacharinapaq',
   'cmd.new': 'Kay rimanakuyta pichay',
   'cmd.stop': 'Kunan kutichiyta sayachiy',

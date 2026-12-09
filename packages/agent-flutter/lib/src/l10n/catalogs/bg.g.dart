@@ -149,6 +149,8 @@ const Map<String, Object> catalogBg = {
   'compacted': 'Разговорът е обобщен, за да се побере · {before} → {after} токена',
   'group.commands': 'Команди',
   'group.consent': 'Разрешения',
+  'commandNeedsText': 'Напишете текста си след /{name} и натиснете Enter.',
+  'commandUseExample': 'Опитайте пример: {title}',
   'cmd.compact': 'Обобщи разговора, за да освободиш място',
   'cmd.new': 'Изчисти този разговор',
   'cmd.stop': 'Спри текущия отговор',

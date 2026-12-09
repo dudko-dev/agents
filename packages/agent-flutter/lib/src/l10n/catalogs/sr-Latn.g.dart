@@ -148,6 +148,8 @@ const Map<String, Object> catalogSrLatn = {
   'compacted': 'Razgovor je sažet da bi stao · {before} → {after} tokena',
   'group.commands': 'Komande',
   'group.consent': 'Dozvole',
+  'commandNeedsText': 'Upišite tekst posle /{name}, pa pritisnite Enter.',
+  'commandUseExample': 'Isprobajte primer: {title}',
   'cmd.compact': 'Sažmi razgovor i oslobodi mesta',
   'cmd.new': 'Očisti ovaj razgovor',
   'cmd.stop': 'Zaustavi trenutni odgovor',

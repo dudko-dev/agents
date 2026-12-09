@@ -148,6 +148,8 @@ const Map<String, Object> catalogEs = {
   'compacted': 'La conversación se ha resumido para que quepa · {before} → {after} tokens',
   'group.commands': 'Comandos',
   'group.consent': 'Permisos',
+  'commandNeedsText': 'Escribe tu texto después de /{name} y pulsa Intro.',
+  'commandUseExample': 'Prueba un ejemplo: {title}',
   'cmd.compact': 'Resumir la conversación para liberar espacio',
   'cmd.new': 'Vaciar esta conversación',
   'cmd.stop': 'Detener la respuesta actual',

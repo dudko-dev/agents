@@ -142,6 +142,8 @@ const Map<String, Object> catalogDa = {
   'compacted': 'Samtalen er opsummeret, så den kan være der · {before} → {after} tokens',
   'group.commands': 'Kommandoer',
   'group.consent': 'Tilladelser',
+  'commandNeedsText': 'Skriv din tekst efter /{name}, og tryk på Enter.',
+  'commandUseExample': 'Prøv et eksempel: {title}',
   'cmd.compact': 'Opsummér samtalen for at frigøre plads',
   'cmd.new': 'Ryd denne samtale',
   'cmd.stop': 'Stop det aktuelle svar',

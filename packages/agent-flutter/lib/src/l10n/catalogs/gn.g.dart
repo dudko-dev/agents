@@ -145,6 +145,8 @@ const Map<String, Object> catalogGn = {
   'compacted': 'Ñomongeta oñembohyrumi oike hag̃ua · {before} → {after} token',
   'group.commands': 'Tembiapoukapy',
   'group.consent': 'Permiso',
+  'commandNeedsText': 'Ehai ne moñe’ẽrã /{name} rire, ha emboguejy Enter.',
+  'commandUseExample': 'Eha’ã peteĩ techapyrã: {title}',
   'cmd.compact': 'Embohyrumi ñomongeta ojehupyty hag̃ua tenda',
   'cmd.new': 'Emopotĩ ko ñomongeta',
   'cmd.stop': 'Ejoko mbohovái ko’ag̃agua',

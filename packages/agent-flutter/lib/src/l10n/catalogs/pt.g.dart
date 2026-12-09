@@ -150,6 +150,8 @@ const Map<String, Object> catalogPt = {
   'compacted': 'A conversa foi resumida para caber · {before} → {after} tokens',
   'group.commands': 'Comandos',
   'group.consent': 'Permissões',
+  'commandNeedsText': 'Escreva o seu texto depois de /{name} e prima Enter.',
+  'commandUseExample': 'Experimente um exemplo: {title}',
   'cmd.compact': 'Resumir a conversa para libertar espaço',
   'cmd.new': 'Limpar esta conversa',
   'cmd.stop': 'Parar a resposta atual',

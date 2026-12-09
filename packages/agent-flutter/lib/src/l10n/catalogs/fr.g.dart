@@ -152,6 +152,8 @@ const Map<String, Object> catalogFr = {
   'compacted': 'La discussion a été résumée pour tenir · {before} → {after} jetons',
   'group.commands': 'Commandes',
   'group.consent': 'Autorisations',
+  'commandNeedsText': 'Écrivez votre texte après /{name}, puis appuyez sur Entrée.',
+  'commandUseExample': 'Essayer un exemple : {title}',
   'cmd.compact': 'Résumer la discussion pour libérer de la place',
   'cmd.new': 'Vider cette discussion',
   'cmd.stop': 'Arrêter la réponse en cours',

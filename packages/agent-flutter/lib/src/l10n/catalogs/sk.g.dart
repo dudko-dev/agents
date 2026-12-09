@@ -153,6 +153,8 @@ const Map<String, Object> catalogSk = {
   'compacted': 'Konverzácia bola zhrnutá, aby sa zmestila · {before} → {after} tokenov',
   'group.commands': 'Príkazy',
   'group.consent': 'Oprávnenia',
+  'commandNeedsText': 'Napíšte text za /{name} a stlačte Enter.',
+  'commandUseExample': 'Vyskúšať príklad: {title}',
   'cmd.compact': 'Zhrnúť konverzáciu a uvoľniť miesto',
   'cmd.new': 'Vymazať túto konverzáciu',
   'cmd.stop': 'Zastaviť aktuálnu odpoveď',

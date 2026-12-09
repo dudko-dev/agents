@@ -145,6 +145,8 @@ const Map<String, Object> catalogHu = {
   'compacted': 'A beszélgetés összefoglalva, hogy elférjen · {before} → {after} token',
   'group.commands': 'Parancsok',
   'group.consent': 'Engedélyek',
+  'commandNeedsText': 'Írja be a szöveget a /{name} után, majd nyomja meg az Entert.',
+  'commandUseExample': 'Próbáljon ki egy példát: {title}',
   'cmd.compact': 'A beszélgetés összefoglalása helyet szabadít fel',
   'cmd.new': 'A beszélgetés törlése',
   'cmd.stop': 'Az aktuális válasz leállítása',

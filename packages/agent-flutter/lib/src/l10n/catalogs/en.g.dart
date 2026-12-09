@@ -141,6 +141,8 @@ const Map<String, Object> catalogEn = {
   'compacted': 'The conversation was summarised to fit · {before} → {after} tokens',
   'group.commands': 'Commands',
   'group.consent': 'Permissions',
+  'commandNeedsText': 'Type your text after /{name}, then press Enter.',
+  'commandUseExample': 'Try an example: {title}',
   'cmd.compact': 'Summarise the conversation to free space',
   'cmd.new': 'Clear this conversation',
   'cmd.stop': 'Stop the current answer',
