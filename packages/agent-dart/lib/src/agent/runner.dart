@@ -17,6 +17,9 @@ import '../memory/compress.dart';
 import '../memory/store.dart';
 import '../prompts.dart';
 import '../providers/registry.dart';
+import '../subagent/dynamic.dart';
+import '../subagent/dynamic_shared.dart';
+import '../subagent/tool.dart';
 import '../tiers.dart';
 import '../tools/approval.dart';
 import '../tools/ask_user.dart';
@@ -152,7 +155,7 @@ ToolSet _filterTools(ToolSet all, List<String>? available, List<String>? exclude
       e.key: e.value,
 };
 
-class Agent {
+class Agent implements HelperAgent {
   Agent._({
     required this.config,
     required ResolvedConfig cfg,
@@ -165,7 +168,25 @@ class Agent {
     required this.approval,
     required this.askUserSettings,
     required this.log,
+    required this.seed,
+    required this.dynamicSubagents,
+    required this.askUserRoute,
+    required this.spawnBuiltIn,
+    required this.builtinNames,
   }) : _cfg = cfg;
+
+  /// Set when this agent IS a helper the model started: what it takes over from its caller.
+  final SpawnSeed? seed;
+  final ResolvedDynamicSubagents? dynamicSubagents;
+
+  /// Set when this agent is a subagent the host defined: its caller's way to the person.
+  final AskUserChannel? askUserRoute;
+
+  /// Whether `spawn_subagent` is this agent's own built-in tool (the prompts name it).
+  final bool spawnBuiltIn;
+
+  /// The built-in meta-tools' names (`ask_user`).
+  final Set<String> builtinNames;
 
   final AgentConfig config;
   final ResolvedConfig _cfg;
@@ -230,6 +251,16 @@ class Agent {
 
   String _plannerCatalog() =>
       renderCatalog(baseTools, (n) => baseTools[n] != null ? schemaHintOf(baseTools[n]!) : null);
+
+  @override
+  Future<({String finalText, bool stopped})> runHelper(
+    String goal, {
+    AbortSignal? signal,
+    void Function(AgentEvent event)? onEvent,
+  }) async {
+    final r = await run(goal, RunOptions(signal: signal, onEvent: onEvent));
+    return (finalText: r.finalText, stopped: r.stopped);
+  }
 
   /// Run one goal to its answer.
   Future<RunResult> run(String goal, [RunOptions opts = const RunOptions()]) async {
@@ -302,15 +333,39 @@ class Agent {
     StepWrites? stepWrites;
     final clock = WaitClock();
     final counter = CallCounter(cfg.maxToolCalls);
+    final seed = this.seed;
+    // A helper's call also counts on the run that started it, all the way up: it cannot make a
+    // call its parent has no budget left for.
+    final void Function() countCall = seed != null
+        ? () {
+            if (counter.exhausted) counter.count();
+            seed.countParent();
+            counter.count();
+          }
+        : counter.count;
+    final spawnRun = dynamicSubagents != null || seed != null
+        ? createSpawnRun(
+            dynamicSubagents,
+            seed,
+            usage: () => usage,
+            toolCalls: () => counter.calls,
+            countCall: countCall,
+            stepWrites: () => stepWrites,
+          )
+        : null;
+    // The run's way to the person: a helper's is its caller's (one count for the whole tree), a
+    // subagent's the calling run's (`routeAskUser`, marked), the host's run makes its own.
     final askSettings = askUserSettings;
-    final askChannel = askSettings?.onQuestion == null
+    final AskUserChannel? askChannel = !builtinNames.contains(askUserTool)
         ? null
-        : AskUserChannel(handler: askSettings!.onQuestion!, settings: askSettings.settings);
+        : seed != null
+        ? seed.askUser
+        : (askUserRoute ??
+              AskUserChannel(handler: askSettings!.onQuestion!, settings: askSettings.settings));
     final builtins = <String, AgentTool>{
       if (askChannel != null)
         askUserTool: createAskUserTool(askChannel.settings.maxPerRun, (m) => log.warn(m)),
     };
-    final builtinNames = builtins.keys.toSet();
     final tools = wrapToolsForRun(
       {...baseTools, ...builtins},
       WrapToolsOptions(
@@ -321,12 +376,17 @@ class Agent {
         signal: opts.signal,
         addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),
         usage: () => usage,
-        countCall: counter.count,
+        countCall: countCall,
         maxToolOutputChars: cfg.compaction.maxToolOutputChars,
         runId: runId,
         stepWrites: () => stepWrites,
         clock: clock,
         askUser: askChannel,
+        control: port ?? seed?.control,
+        spawn: spawnRun,
+        subagent: seed?.subagent,
+        // One count of the questions asked of the user per run the HOST started.
+        elicitations: seed?.elicitations ?? AskedCount(0),
       ),
     );
 
@@ -422,6 +482,7 @@ class Agent {
       strategy: toolStrategy,
       caching: config.promptCaching ?? true,
       askUser: askChannel != null,
+      subagents: spawnBuiltIn,
       builtinTools: builtinNames,
       toolHint: (n) => tools[n] != null ? schemaHintOf(tools[n]!) : null,
       overBudget: (extra) => breach(extra) != null,
@@ -973,6 +1034,62 @@ Future<Agent> createAgent(AgentConfig config) async {
     throw ArgumentError('unknown toolSelectionStrategy "$strategy"');
   }
   final ask = resolveAskUser(config.askUser);
+  // What `subagents.dynamic` switches on (spawn_subagent), and - when this agent IS a helper the
+  // model started - what it takes over from the run that started it.
+  final dynamicSubagents = resolveDynamicSubagents(config.subagents);
+  final seed = spawnSeedOf(config);
+  final askUserRoute = askUserRouteOf(config);
+  // ask_user only when somebody can answer: the host's handler, the run that called this
+  // subagent, or (a helper the model started) its caller.
+  final askUserOn = seed != null
+      ? seed.askUser != null
+      : ask != null && (askUserRoute != null || ask.onQuestion != null);
+  final builtinNames = <String>{if (askUserOn) askUserTool};
+  // A helper the model started shares the caller's consent state itself: one gate for the tree.
+  final approval = seed?.approval ?? ApprovalState(config.toolApproval);
+  late final ToolSet baseTools;
+  late final bool spawnBuiltIn;
+  final hostTools = <String, AgentTool>{
+    // What `subagents.dynamic` switches on. A helper has it only below the depth limit.
+    if (dynamicSubagents != null && (seed == null || seed.maySpawn))
+      spawnSubagentTool: createDynamicSubagentTool(
+        DynamicSubagentDeps(
+          settings: dynamicSubagents,
+          config: config,
+          limits: cfg.limits,
+          maxToolCalls: cfg.maxToolCalls,
+          maxIterations: cfg.maxIterations,
+          tools: () => baseTools,
+          implicit: () => [...builtinNames],
+          models: HelperModels(
+            executor: executorModel,
+            planner: plannerModel,
+            synthesizer: synthesizerModel,
+            tiers: tiers == null
+                ? null
+                : {for (final e in tiers.byTier.entries) e.key: e.value.model},
+          ),
+          approval: () => approval,
+          // Only if this agent's own spawn_subagent is the built-in one: a helper cannot have
+          // what it lacks.
+          mayNest: () => spawnBuiltIn,
+          createAgent: createAgent,
+        ),
+      ),
+    ...?config.tools,
+  };
+  baseTools = _filterTools(hostTools, config.availableTools, config.excludedTools);
+  spawnBuiltIn =
+      dynamicSubagents != null &&
+      config.tools?[spawnSubagentTool] == null &&
+      baseTools[spawnSubagentTool] != null;
+  for (final name in builtinNames) {
+    if (baseTools.containsKey(name)) {
+      throw ArgumentError(
+        'tool name "$name" is reserved by the agent\'s built-in tools; rename your tool',
+      );
+    }
+  }
   return Agent._(
     config: config,
     cfg: cfg,
@@ -981,9 +1098,14 @@ Future<Agent> createAgent(AgentConfig config) async {
     synthesizerModel: synthesizerModel,
     tiers: tiers,
     summaryModel: config.compaction?.model ?? synthesizerModel,
-    baseTools: _filterTools(config.tools ?? const {}, config.availableTools, config.excludedTools),
-    approval: ApprovalState(config.toolApproval),
+    baseTools: baseTools,
+    approval: approval,
     askUserSettings: ask,
     log: log,
+    seed: seed,
+    dynamicSubagents: dynamicSubagents,
+    askUserRoute: askUserRoute,
+    spawnBuiltIn: spawnBuiltIn,
+    builtinNames: builtinNames,
   );
 }

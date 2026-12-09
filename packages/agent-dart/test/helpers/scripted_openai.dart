@@ -190,10 +190,10 @@ Future<LocalOpenAI> startLocalOpenAI(Script script) async {
           }),
         );
       } else if (parsed['stream'] == true) {
-        res.headers.set('content-type', 'text/event-stream');
+        res.headers.set('content-type', 'text/event-stream; charset=utf-8');
         res.write(_streamBody(reply));
       } else {
-        res.headers.set('content-type', 'application/json');
+        res.headers.set('content-type', 'application/json; charset=utf-8');
         res.write(_jsonBody(reply));
       }
       await res.close();

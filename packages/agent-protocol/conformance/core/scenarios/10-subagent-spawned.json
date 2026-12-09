@@ -1,0 +1,150 @@
+{
+  "protocolVersion": "1",
+  "name": "subagent-spawned",
+  "description": "Dynamic subagents on (subagents.dynamic): the model starts a helper with spawn_subagent. The helper runs its own loop on the task alone - its events nested in subagent.event, its start saying it is a dynamic helper one level down with the caller's read-only tools, its tokens charged to the parent (usage, phase 'subagent') - and its answer comes back as the tool's result.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6,
+    "subagents": {
+      "dynamic": true
+    }
+  },
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Look something up. Read-only.",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "result": "42"
+      }
+    }
+  ],
+  "goal": "Find the number.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "executor",
+          "userIncludes": "SUBTASK"
+        },
+        "reply": {
+          "text": "The helper found 42."
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 0,
+          "offersTool": "spawn_subagent"
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "spawn_subagent",
+              "args": {
+                "task": "SUBTASK: find the number."
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "text": "The number is 42."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "step.tool-call",
+        "name": "spawn_subagent",
+        "input": {
+          "task": "SUBTASK: find the number."
+        }
+      },
+      {
+        "type": "subagent.start",
+        "name": "spawn_subagent",
+        "task": "SUBTASK: find the number.",
+        "dynamic": true,
+        "depth": 1,
+        "parentId": {
+          "$type": "string"
+        },
+        "tools": [
+          "lookup"
+        ],
+        "id": {
+          "$type": "string"
+        }
+      },
+      {
+        "type": "subagent.event",
+        "name": "spawn_subagent",
+        "event": {
+          "type": "step.start"
+        }
+      },
+      {
+        "type": "usage",
+        "phase": "subagent"
+      },
+      {
+        "type": "subagent.event",
+        "name": "spawn_subagent",
+        "event": {
+          "type": "final",
+          "text": "The helper found 42."
+        }
+      },
+      {
+        "type": "subagent.complete",
+        "name": "spawn_subagent",
+        "text": "The helper found 42.",
+        "usage": {
+          "totalTokens": {
+            "$gte": 1
+          }
+        }
+      },
+      {
+        "type": "step.tool-result",
+        "name": "spawn_subagent",
+        "ok": true,
+        "output": "The helper found 42."
+      },
+      {
+        "type": "final",
+        "text": "The number is 42."
+      }
+    ],
+    "absent": [
+      {
+        "type": "subagent.error"
+      }
+    ],
+    "result": {
+      "text": "The number is 42.",
+      "steps": 1
+    },
+    "stages": [
+      "executor",
+      "executor",
+      "executor"
+    ]
+  }
+}

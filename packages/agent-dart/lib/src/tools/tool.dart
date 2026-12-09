@@ -53,6 +53,7 @@ class AgentTool {
     this.toModelOutput,
     this.approvalSummary,
     this.codeExecution = false,
+    this.rawInput = false,
   }) : inputSchema = inputSchema ?? const {'type': 'object', 'properties': {}};
 
   final String? description;
@@ -70,6 +71,11 @@ class AgentTool {
   /// The tool runs code (`markCodeExecution`).
   bool codeExecution;
 
+  /// The input reaches `execute` as the model wrote it, unchecked against [inputSchema] - what
+  /// the AI SDK does with a `jsonSchema()` schema that has no validator. The tool checks it
+  /// itself (`spawn_subagent` REFUSES an unknown key rather than dropping it).
+  final bool rawInput;
+
   AgentTool copyWith({
     ToolExecute? execute,
     FutureOr<ToolResultOutput> Function(Object? output)? toModelOutput,
@@ -82,6 +88,7 @@ class AgentTool {
     toModelOutput: toModelOutput ?? this.toModelOutput,
     approvalSummary: approvalSummary,
     codeExecution: codeExecution,
+    rawInput: rawInput,
   );
 }
 
@@ -187,7 +194,7 @@ Future<ToolCall> dispatch(
     );
   }
   Object? input = action.args;
-  final problem = validateJsonSchema(t.inputSchema, input);
+  final problem = t.rawInput ? null : validateJsonSchema(t.inputSchema, input);
   if (problem != null) {
     return ToolCall(
       name: action.tool,
@@ -196,7 +203,7 @@ Future<ToolCall> dispatch(
       ok: false,
     );
   }
-  input = stripUnknown(t.inputSchema, input);
+  if (!t.rawInput) input = stripUnknown(t.inputSchema, input);
   final execute = t.execute;
   if (execute == null) {
     return ToolCall(

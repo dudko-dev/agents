@@ -75,6 +75,9 @@ Future<Map<String, Object?>> _run(
   final limits = asObject(agent['limits']);
   final perCall = asObject(limits?['perCall']);
   final askUser = asObject(scenario['askUser']);
+  final subagents = asObject(agent['subagents']);
+  final dynamicSubagents = subagents?['dynamic'];
+  final dynamicConfig = asObject(dynamicSubagents);
   final config = AgentConfig(
     model: ProviderModelSpec(providerType: 'openai-compatible', baseURL: baseURL, model: modelId),
     // The model is a plain OpenAI-compatible endpoint: native tool calls, as the TypeScript cores'.
@@ -116,6 +119,21 @@ Future<Map<String, Object?>> _run(
                     executor: _int(perCall['executor']),
                     replanner: _int(perCall['replanner']),
                     synthesizer: _int(perCall['synthesizer']),
+                  ),
+          ),
+    subagents: subagents == null
+        ? null
+        : SubagentsConfig(
+            dynamic: dynamicConfig == null
+                ? dynamicSubagents
+                : DynamicSubagentsConfig(
+                    maxDepth: _int(dynamicConfig['maxDepth']),
+                    maxChildren: _int(dynamicConfig['maxChildren']),
+                    maxConcurrent: _int(dynamicConfig['maxConcurrent']),
+                    budgetShare: (dynamicConfig['budgetShare'] as num?)?.toDouble(),
+                    minTokens: _int(dynamicConfig['minTokens']),
+                    timeoutMs: _int(dynamicConfig['timeoutMs']),
+                    defaultTools: dynamicConfig['defaultTools'] as String?,
                   ),
           ),
     tools: tools,

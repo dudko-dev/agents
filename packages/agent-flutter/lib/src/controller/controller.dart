@@ -165,6 +165,11 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   /// Stop the run.
   void stop();
 
+  /// Stop ONE running subagent of the run (`RunControl.stopSubagent`): its delegation fails with
+  /// a message the model can route around, and the run goes on. False when no subagent with
+  /// that id is running here (an agent on a server: always false - the protocol has no route).
+  bool stopSubagent(String id) => false;
+
   /// Let a pending tool call run (`remember`: never ask for this tool again, where the source
   /// allows it).
   void approve(String id, {bool remember = false});

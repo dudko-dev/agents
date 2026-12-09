@@ -1,0 +1,338 @@
+// A subagent the HOST defines (`subagent/tool.ts`, `createSubagentTool`): the parent delegates
+// `{ task }` (and optionally a `profile`), the child runs its own plan -> execute -> synthesize
+// loop in this isolate, and its final answer comes back as the tool result. Several delegations
+// in one model step run in parallel (bounded by `maxConcurrent`).
+//
+// The parent sees `subagent.start` / `subagent.event` / `subagent.complete` / `subagent.error`
+// events, and the child's tokens are charged to the parent run (a `usage` event with phase
+// 'subagent'), so the parent's limits apply. The browser core can also run a child in a Web
+// Worker (`worker`); the Dart port runs every child in-process (README, "Where the Dart port
+// differs").
+
+import 'dart:async';
+
+import '../abort.dart';
+import '../agent/control.dart';
+import '../agent/runner.dart' as runner;
+import '../config.dart';
+import '../events.dart';
+import '../json.dart';
+import '../loop_types.dart';
+import '../tools/ask_user.dart';
+import '../tools/tool.dart';
+import '../tools/wrap.dart';
+import '../util.dart';
+import '../wait_clock.dart';
+import 'dynamic.dart';
+import 'dynamic_shared.dart';
+
+/// A named way to run the same subagent (`SubagentProfile`). Its config is laid OVER the base
+/// `config` by [SubagentProfile.apply]; the PARENT model picks one per call with the optional
+/// `profile` argument.
+class SubagentProfile {
+  const SubagentProfile({required this.description, this.apply});
+
+  /// When to pick this profile - shown to the parent model, which chooses by it.
+  final String description;
+
+  /// The fields this profile changes, laid over the base config (a cheaper model, thinking,
+  /// other limits, another system prompt, a narrower tool set).
+  final AgentConfig Function(AgentConfig base)? apply;
+}
+
+class SubagentToolOptions {
+  const SubagentToolOptions({
+    required this.name,
+    required this.description,
+    required this.config,
+    this.tools,
+    this.maxConcurrent,
+    this.timeoutMs,
+    this.outputMaxChars,
+    this.readOnly = false,
+    this.profiles,
+  });
+
+  /// Label for events and logs (the tool's KEY in your ToolSet is up to you).
+  final String name;
+
+  /// What the subagent is for - the parent model reads this to decide when to delegate.
+  final String description;
+
+  /// The child agent's config (models, tools, ...).
+  final AgentConfig config;
+
+  /// Host tools the subagent may call: merged into the child's tools, each call passing the
+  /// PARENT's consent gate.
+  final ToolSet? tools;
+
+  /// Parallel delegations allowed at once (default 4); extra calls queue.
+  final int? maxConcurrent;
+
+  /// Give up on one delegated task after this many ms (default: none). Time a person takes to
+  /// answer a question of the child, of one of its host tools or of the calling run does not
+  /// count.
+  final int? timeoutMs;
+
+  /// Cap on the text handed back to the parent model (default 8000 chars).
+  final int? outputMaxChars;
+
+  /// Mark the tool read-only for the parent's consent gate (default false).
+  final bool readOnly;
+
+  /// Named variants the parent model chooses between per call: the tool gains an optional
+  /// `profile` argument. Without profiles the tool is exactly what it was.
+  final Map<String, SubagentProfile>? profiles;
+}
+
+// A subagent's config -> the channel of the run that called it (`routeAskUser`). Out of band,
+// like a helper's seed: a host cannot write a channel into a config.
+final _routes = Expando<AskUserChannel>('askUserRoute');
+
+/// Make [config]'s agent ask through [channel] (its questions marked with [subagent]).
+void routeAskUser(AgentConfig config, AskUserChannel channel, ({String id, int depth}) subagent) {
+  _routes[config] = AskUserChannel.routed(channel, subagent);
+}
+
+/// The channel a subagent's config was routed to, if any.
+AskUserChannel? askUserRouteOf(AgentConfig config) => _routes[config];
+
+/// A tiny FIFO semaphore: at most [size] holders, abort-aware waiting.
+Future<void Function()> Function(AbortSignal? signal) _semaphore(int size) {
+  var active = 0;
+  final queue = <void Function()>[];
+  return (signal) async {
+    if (active >= size) {
+      final c = Completer<void>();
+      void go() => c.complete();
+      final remove = signal?.addListener(() {
+        if (queue.remove(go) && !c.isCompleted) {
+          c.completeError(AbortError('The subagent was aborted'));
+        }
+      });
+      queue.add(go);
+      try {
+        await c.future;
+      } finally {
+        remove?.call();
+      }
+    }
+    active += 1;
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      active -= 1;
+      if (queue.isNotEmpty) queue.removeAt(0)();
+    };
+  };
+}
+
+int _seq = 0;
+
+/// Expose a subagent as a tool (`createSubagentTool`).
+AgentTool createSubagentTool(
+  SubagentToolOptions opts, {
+  // The agent factory (default: `createAgent`).
+  Future<HelperAgent> Function(AgentConfig config)? createAgent,
+}) {
+  final create = createAgent ?? runner.createAgent;
+  final profiles = opts.profiles ?? const {};
+  final profileNames = profiles.keys.toList();
+  for (final e in profiles.entries) {
+    if (e.key.trim().isEmpty) {
+      throw ArgumentError('subagent "${opts.name}": a profile needs a non-empty name');
+    }
+    if (e.value.description.trim().isEmpty) {
+      throw ArgumentError(
+        'subagent "${opts.name}": profile "${e.key}" needs a description — the parent model chooses by it',
+      );
+    }
+  }
+  // An empty value counts as "not given": models do send `profile: ""`.
+  SubagentProfile? pickProfile(Object? name) {
+    if (name == null || name == '') return null;
+    final p = name is String ? profiles[name] : null;
+    if (p == null) {
+      throw ArgumentError(
+        'subagent "${opts.name}": unknown profile "$name" — choose one of: ${profileNames.join(', ')}',
+      );
+    }
+    return p;
+  }
+
+  final acquire = _semaphore((opts.maxConcurrent ?? 4) < 1 ? 1 : opts.maxConcurrent ?? 4);
+  final outputMax = opts.outputMaxChars ?? 8000;
+
+  // Host tools pass the PARENT's gate (which stops the parent's clock while a person decides);
+  // the child's step is waiting for this call too, so its clock follows meanwhile.
+  ToolSet gatedHostTools(ToolRunContext? run) {
+    final host = opts.tools ?? const {};
+    if (run == null) return host;
+    return {
+      for (final e in host.entries)
+        e.key: e.value.execute == null
+            ? e.value
+            : e.value.copyWith(
+                execute: (input, o) async {
+                  final child = toolRunContextOf(o)?.clock;
+                  final leader = run.clock;
+                  final unfollow = child != null && leader != null
+                      ? followClock(child, leader)
+                      : null;
+                  try {
+                    await run.approve(e.key, input, e.value.readOnly);
+                  } finally {
+                    unfollow?.call();
+                  }
+                  return e.value.execute!(input, o);
+                },
+              ),
+    };
+  }
+
+  // The profiles are described in the tool's DESCRIPTION, not only on the schema property: a
+  // prompted-mode model reads the catalogue and a one-line shape hint.
+  final description = profileNames.isNotEmpty
+      ? '${opts.description}\n\nOptional `profile` (omit it for the default):\n${profileNames.map((n) => '- $n: ${profiles[n]!.description}').join('\n')}'
+      : opts.description;
+  return AgentTool(
+    // As the browser core's `jsonSchema()` input: the tool reads it itself.
+    rawInput: true,
+    description: description,
+    readOnly: opts.readOnly,
+    promptHint: profileNames.isNotEmpty
+        ? '{ task: string, profile?: ${profileNames.map(jsonStringify).join(' | ')} }'
+        : '{ task: string }',
+    inputSchema: {
+      'type': 'object',
+      'properties': {
+        'task': {
+          'type': 'string',
+          'description':
+              'A complete, self-contained task: the subagent sees nothing of your context except this text.',
+        },
+        if (profileNames.isNotEmpty)
+          'profile': {
+            'type': 'string',
+            'enum': profileNames,
+            'description': "One of this tool's profiles, described above. Omit it for the default.",
+          },
+      },
+      'required': ['task'],
+      'additionalProperties': false,
+    },
+    execute: (raw, options) async {
+      final args = raw is Map ? raw : const {};
+      final task = '${args['task'] ?? ''}';
+      final profileName = args['profile'];
+      // Before taking a slot or announcing a start: an unknown name is a tool error the model
+      // can correct, not a delegation that began and died.
+      final profile = pickProfile(profileName);
+      final runCtx = toolRunContextOf(options);
+      final parentSignal = options.abortSignal ?? runCtx?.signal;
+      _seq += 1;
+      final id = '${opts.name}-$_seq';
+      final release = await acquire(parentSignal);
+      void emit(AgentEvent e) => runCtx?.emit(e);
+      final controller = AbortController();
+      final removeParent = parentSignal?.addListener(controller.abort);
+      var timedOut = false;
+      var stoppedByUser = false;
+      final clock = runCtx?.clock ?? WaitClock();
+      final waits = followHumanWaits(clock);
+      final timeoutMs = opts.timeoutMs;
+      final timer = timeoutMs != null && timeoutMs > 0
+          ? clock.timer(timeoutMs, () {
+              timedOut = true;
+              controller.abort();
+            })
+          : null;
+      emit(
+        SubagentStartEvent(
+          id: id,
+          name: opts.name,
+          task: task,
+          profile: profile != null ? '$profileName' : null,
+          parentId: runCtx?.runId,
+          depth: 1,
+        ),
+      );
+      final unregister = runCtx?.control?.registerSubagent(
+        SubagentInfo(
+          id: id,
+          name: opts.name,
+          task: task,
+          profile: profile != null ? '$profileName' : null,
+          startedAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+        () {
+          stoppedByUser = true;
+          controller.abort();
+        },
+      );
+      try {
+        final base = profile?.apply?.call(opts.config) ?? opts.config;
+        // One child per task: its host tools are gated by THIS parent run.
+        final childConfig = base.copyWith(tools: {...?base.tools, ...gatedHostTools(runCtx)});
+        // A child the host lets ask (`askUser` in its config) asks through THIS run.
+        final channel = runCtx?.askUser;
+        if (channel != null && base.askUser != null && base.askUser != false) {
+          routeAskUser(childConfig, channel, (
+            id: id,
+            depth: (runCtx?.subagent?.depth ?? channel.subagent?.depth ?? 0) + 1,
+          ));
+        }
+        var spent = Usage.empty;
+        String? runError;
+        ({String finalText, bool stopped}) result;
+        try {
+          if (controller.signal.aborted) throw AbortError('The subagent was aborted');
+          final agent = await create(childConfig);
+          result = await agent.runHelper(
+            task,
+            signal: controller.signal,
+            onEvent: (e) {
+              if (e is ErrorEvent && e.phase == 'run') runError = e.error;
+              if (e is UsageEvent) spent = spent + e.usage;
+              waits.see(e.toJson());
+              emit(SubagentEventEvent(id: id, name: opts.name, event: adoptSubagentEvent(e, id)));
+            },
+          );
+          if (result.stopped) throw AbortError('The subagent was aborted');
+          if (runError != null) throw StateError(runError!);
+        } catch (err) {
+          // The user's stop wins over a deadline that fired at the same moment.
+          if (stoppedByUser) {
+            throw StateError(
+              'subagent "${opts.name}" was stopped by the user before it finished — carry on without its result, or take another approach',
+            );
+          }
+          if (timedOut) {
+            throw StateError('subagent "${opts.name}" timed out after ${opts.timeoutMs} ms');
+          }
+          rethrow;
+        }
+        runCtx?.addUsage(spent);
+        emit(SubagentCompleteEvent(id: id, name: opts.name, text: result.finalText, usage: spent));
+        return clip(result.finalText, outputMax);
+      } catch (err) {
+        emit(
+          SubagentErrorEvent(
+            id: id,
+            name: opts.name,
+            error: errorMessage(err),
+            stopped: stoppedByUser,
+          ),
+        );
+        rethrow;
+      } finally {
+        unregister?.call();
+        timer?.cancel();
+        waits.end();
+        removeParent?.call();
+        release();
+      }
+    },
+  );
+}

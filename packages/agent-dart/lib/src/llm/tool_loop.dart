@@ -217,7 +217,7 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
           'the arguments are not JSON: ${clip(c.inputText, 200)}',
         );
         input = c.inputText;
-      } else {
+      } else if (!tool.rawInput) {
         final problem = validateJsonSchema(tool.inputSchema, input);
         if (problem != null) {
           error = InvalidToolInputError(c.toolName, problem);

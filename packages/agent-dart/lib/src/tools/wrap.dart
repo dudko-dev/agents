@@ -6,11 +6,13 @@
 import 'dart:async';
 
 import '../abort.dart';
+import '../agent/control.dart';
 import '../events.dart';
 import '../json.dart';
 import '../limits.dart';
 import '../llm/model.dart';
 import '../loop_types.dart';
+import '../subagent/dynamic.dart';
 import '../tiers.dart';
 import '../wait_clock.dart';
 import 'approval.dart';
@@ -29,6 +31,10 @@ class ToolRunContext {
     this.runId,
     this.clock,
     this.askUser,
+    this.control,
+    this.spawn,
+    this.subagent,
+    this.elicitations,
   });
   final void Function(AgentEvent event) emit;
 
@@ -53,6 +59,19 @@ class ToolRunContext {
 
   /// Internal - the run's way to the person (`config.askUser`).
   final AskUserChannel? askUser;
+
+  /// The run's control, when the host passed one: subagents register there, to be listed and
+  /// stopped (`control.stopSubagent`).
+  final RunControl? control;
+
+  /// Internal - what the built-in `spawn_subagent` tool reads of the run (`subagents.dynamic`).
+  final SpawnRun? spawn;
+
+  /// Set on the run of a helper the model started: the call is the helper's.
+  final ({String id, int depth})? subagent;
+
+  /// The run's count of questions asked of the user (one number for the tree).
+  final AskedCount? elicitations;
 }
 
 /// The run context the agent passes to a tool's execute (null outside a run).
@@ -105,6 +124,10 @@ class WrapToolsOptions {
     this.stepWrites,
     this.clock,
     this.askUser,
+    this.control,
+    this.spawn,
+    this.subagent,
+    this.elicitations,
   });
   final ApprovalState approval;
 
@@ -125,6 +148,16 @@ class WrapToolsOptions {
   final StepWrites? Function()? stepWrites;
   final WaitClock? clock;
   final AskUserChannel? askUser;
+
+  /// The run's control: subagents register here so they can be listed and stopped.
+  final RunControl? control;
+
+  /// The run's place among the helpers the model starts.
+  final SpawnRun? spawn;
+
+  /// Set on a helper's own run: every consent request it makes carries it.
+  final ({String id, int depth})? subagent;
+  final AskedCount? elicitations;
 }
 
 /// Wrap every tool for one run: the consent gate, the tool-call budget, the model-facing output
@@ -143,6 +176,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     input: input,
     readOnly: readOnly,
     step: o.step(),
+    subagent: o.subagent,
     toolCallId: toolCallId,
     summarize: summarize,
     events: ApprovalEvents(
@@ -210,6 +244,10 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   runId: o.runId,
                   clock: o.clock,
                   askUser: o.askUser,
+                  control: o.control,
+                  spawn: o.spawn,
+                  subagent: o.subagent,
+                  elicitations: o.elicitations,
                 );
                 return execute(input, options.withRun(agentRun));
               }

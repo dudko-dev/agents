@@ -35,7 +35,8 @@ avoided goes in the README.
 - `lib/src/markdown/parse.dart` — the Markdown parser (a port of agent-web-ui's `./markdown`).
 - `lib/src/widgets/` — `agent_chat.dart` (`AgentChat`, `ChatHistoryList`), `messages.dart`,
   `steps.dart`, `prompts.dart` (approval, mode switch, question), `composer.dart`, `parts.dart`
-  (usage, context meter, plan, status, `ChatCard`, `ChatButton`), `markdown_view.dart`,
+  (usage, context meter, plan, status, `ChatCard`, `ChatButton`), `subagents.dart`
+  (`SubagentTree`, `SubagentRow`, the composer's `AgentsChip`), `markdown_view.dart`,
   `format.dart`.
 - `tool/gen_ui_data.mjs` — writes the GENERATED files from agent-web-ui's `dist` (the catalogs,
   the tokens and presets, the plural samples, the Markdown cases of `tool/markdown_corpus.json`);

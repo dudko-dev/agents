@@ -2,8 +2,11 @@
 // in front of the model at the next boundary (the next tool-calling round inside a step, or the
 // end of the step, where it also forces the replanner to look at the plan); a message that came
 // too late comes back in `RunResult.undelivered`. A message never cuts a tool call short.
+// `control.stopSubagent(id)` stops ONE running subagent: its delegation fails with a message the
+// parent model can route around, and the run carries on.
 
 import '../events.dart';
+import '../json.dart';
 
 class QueuedMessage {
   const QueuedMessage(this.id, this.text);
@@ -11,11 +14,60 @@ class QueuedMessage {
   final String text;
 }
 
+/// One running subagent, as the host sees it (`SubagentInfo`).
+class SubagentInfo {
+  const SubagentInfo({
+    required this.id,
+    required this.name,
+    required this.task,
+    this.profile,
+    required this.startedAt,
+    this.parentId,
+    this.depth,
+    this.dynamic = false,
+    this.role,
+  });
+  final String id;
+
+  /// The subagent tool's `name`.
+  final String name;
+  final String task;
+
+  /// The profile the parent chose for this call, when it chose one.
+  final String? profile;
+
+  /// Milliseconds since the epoch.
+  final int startedAt;
+
+  /// The subagent that started it; absent when the run itself did.
+  final String? parentId;
+
+  /// 1 for the run's own subagents, 2 for theirs, ... (set for helpers the model started).
+  final int? depth;
+
+  /// Set for a helper the model started with spawn_subagent.
+  final bool dynamic;
+  final String? role;
+
+  Map<String, Object?> toJson() => compact({
+    'id': id,
+    'name': name,
+    'task': task,
+    'profile': profile,
+    'startedAt': startedAt,
+    'parentId': parentId,
+    'depth': depth,
+    'dynamic': dynamic ? true : null,
+    'role': role,
+  });
+}
+
 class RunControl {
   int _seq = 0;
   List<QueuedMessage> _queue = [];
   void Function(AgentEvent event)? _emit;
   bool _ended = false;
+  final Map<String, ({SubagentInfo info, void Function() stop})> _children = {};
 
   /// Queue a message for the run. false when there is nothing to deliver it to (an empty text,
   /// or the run is over).
@@ -32,11 +84,27 @@ class RunControl {
   /// Messages sent and not yet delivered.
   List<String> pending() => [for (final m in _queue) m.text];
 
+  /// The subagents running under this run right now (a snapshot; `subagent.*` events are the
+  /// stream), oldest first.
+  List<SubagentInfo> subagents() =>
+      [for (final c in _children.values) c.info]..sort((a, b) => a.startedAt - b.startedAt);
+
+  /// Stop ONE running subagent. false when no subagent with that id is running.
+  bool stopSubagent(String id) {
+    final child = _children[id];
+    if (child == null) return false;
+    child.stop();
+    return true;
+  }
+
   // ── the runner's side (`RunControlPort`) ──
 
   /// The run starts reading: from now on `send` announces itself.
   void attach(void Function(AgentEvent event) emit) {
-    if (_ended) _queue = [];
+    if (_ended) {
+      _queue = [];
+      _children.clear();
+    }
     _emit = emit;
     _ended = false;
     for (final m in _queue) {
@@ -48,6 +116,7 @@ class RunControl {
   List<String> detach() {
     _emit = null;
     _ended = true;
+    _children.clear();
     return pending();
   }
 
@@ -56,6 +125,12 @@ class RunControl {
     final out = _queue;
     _queue = [];
     return out;
+  }
+
+  /// A subagent started under this run; returns what unregisters it.
+  void Function() registerSubagent(SubagentInfo info, void Function() stop) {
+    _children[info.id] = (info: info, stop: stop);
+    return () => _children.remove(info.id);
   }
 }
 

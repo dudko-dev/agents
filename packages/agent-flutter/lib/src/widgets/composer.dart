@@ -11,6 +11,7 @@ import '../state/json.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'parts.dart';
+import 'subagents.dart';
 
 /// A pending attachment as the composer shows it (`ChatAttachment`).
 class ComposerAttachment {
@@ -39,6 +40,9 @@ class AgentComposer extends StatefulWidget {
     this.onRemoveAttachment,
     this.toolbar,
     this.showQueued = true,
+    this.showAgents = true,
+    this.subagents = const [],
+    this.onStopSubagent,
     this.textOnly = false,
     this.placeholder,
   });
@@ -65,6 +69,12 @@ class AgentComposer extends StatefulWidget {
   /// Chips of the host's own (the model, the consent mode) beside the buttons.
   final Widget? toolbar;
   final bool showQueued;
+
+  /// The agents chip (default true): the run's agents at work, a menu of them with a Stop for a
+  /// running one (`showAgents`).
+  final bool showAgents;
+  final List<SubagentView> subagents;
+  final void Function(String id)? onStopSubagent;
   final bool textOnly;
   final String? placeholder;
 
@@ -212,6 +222,14 @@ class _AgentComposerState extends State<AgentComposer> {
                       icon: Icons.add,
                       tooltip: l.t('attach'),
                       onPressed: widget.enabled ? widget.onAttach : null,
+                    ),
+                  if (widget.showAgents)
+                    AgentsChip(
+                      subagents: widget.subagents,
+                      onStop: widget.onStopSubagent,
+                      // On a narrow bar (a phone) an idle chip is its icon alone, shown once the
+                      // run has agents.
+                      compact: MediaQuery.sizeOf(context).width < 480,
                     ),
                   Expanded(
                     child: SingleChildScrollView(

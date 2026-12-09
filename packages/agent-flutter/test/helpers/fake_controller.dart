@@ -77,6 +77,11 @@ class FakeController extends AgentController {
       calls.add('load:$sessionId');
   @override
   void sendUndelivered() => calls.add('sendUndelivered');
+  @override
+  bool stopSubagent(String id) {
+    calls.add('stopSubagent:$id');
+    return true;
+  }
 }
 
 const _step = {'id': 's1', 'description': 'Look up the order', 'expectedOutcome': 'Its state'};
@@ -180,3 +185,59 @@ Json question({bool multiple = false, bool allowOther = true}) => {
   'allowOther': allowOther,
   'expiresAt': DateTime.now().millisecondsSinceEpoch + 299000,
 };
+
+/// A run at work with two agents: a host-defined subagent that finished, and a helper the
+/// model started (with a helper of its own) still running.
+List<Json> withAgents() => [
+  {'type': 'run.start', 'goal': 'Research two things.', 'runId': 'run-1'},
+  {
+    'type': 'plan.created',
+    'plan': {
+      'thought': 'One step.',
+      'steps': [_step],
+    },
+  },
+  {'type': 'step.start', 'step': _step, 'index': 1, 'total': 1},
+  {
+    'type': 'subagent.start',
+    'id': 'researcher-1',
+    'name': 'researcher',
+    'task': 'Find the price of the order',
+    'profile': 'deep',
+    'parentId': 'run-1',
+    'depth': 1,
+  },
+  {
+    'type': 'subagent.complete',
+    'id': 'researcher-1',
+    'name': 'researcher',
+    'text': 'It costs 12 euros.',
+    'usage': {'inputTokens': 10, 'outputTokens': 5, 'totalTokens': 15},
+  },
+  {
+    'type': 'subagent.start',
+    'id': 'h1',
+    'name': 'spawn_subagent',
+    'task': 'Check the warehouse for order 42',
+    'parentId': 'run-1',
+    'depth': 1,
+    'dynamic': true,
+    'role': 'a careful clerk',
+    'tools': ['lookup_order'],
+  },
+  {
+    'type': 'subagent.event',
+    'id': 'h1',
+    'name': 'spawn_subagent',
+    'event': {
+      'type': 'subagent.start',
+      'id': 'h2',
+      'name': 'spawn_subagent',
+      'task': 'Count the boxes',
+      'parentId': 'h1',
+      'depth': 2,
+      'dynamic': true,
+      'tools': <Object?>[],
+    },
+  },
+];

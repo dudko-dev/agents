@@ -352,10 +352,23 @@ const askUserExecutorNote =
 /// Internal - one run's way to the person.
 class AskUserChannel {
   AskUserChannel({required this.handler, required this.settings, int asked = 0})
-    : asked = AskedCount(asked);
+    : asked = AskedCount(asked),
+      subagent = null;
+
+  /// [channel] for a subagent the host defined: the same handler, settings and count, every
+  /// question marked with [subagent] (`routeAskUser`).
+  AskUserChannel.routed(AskUserChannel channel, this.subagent)
+    : handler = channel.handler,
+      settings = channel.settings,
+      asked = channel.asked;
   final AskUserHandler handler;
   final AskUserSettings settings;
+
+  /// The questions asked so far in the run the host started.
   final AskedCount asked;
+
+  /// Set for a subagent the host defined: every question it asks says so.
+  final ({String id, int depth})? subagent;
 }
 
 class AskedCount {
@@ -370,6 +383,7 @@ Future<String> askTheUser({
   required Object? raw,
   PlanStep? step,
   String? runId,
+  ({String id, int depth})? subagent,
   AbortSignal? signal,
   void Function(AgentEvent event)? emit,
   void Function() Function()? pause,
@@ -386,7 +400,7 @@ Future<String> askTheUser({
   if (signal?.aborted == true) throw signal!.reason ?? AbortError();
   channel.asked.count += 1;
   final id = randomUuid();
-  final request = AskUserRequest(id: id, q: q, step: step, runId: runId);
+  final request = AskUserRequest(id: id, q: q, step: step, runId: runId, subagent: subagent);
   emit?.call(
     UserQuestionAskedEvent(
       id: id,
@@ -395,6 +409,7 @@ Future<String> askTheUser({
       multiple: q.multiple,
       allowOther: q.allowOther,
       step: step,
+      subagent: subagent,
     ),
   );
   final controller = AbortController();
@@ -499,6 +514,9 @@ AgentTool createAskUserTool(int maxPerRun, void Function(String message) log) =>
       raw: input,
       step: run.step,
       runId: run.runId,
+      // The closest asker: a helper the model started (the run's own mark), else the subagent
+      // the channel was routed for.
+      subagent: run.subagent ?? channel.subagent,
       signal: options.abortSignal ?? run.signal,
       emit: run.emit,
       pause: run.clock?.pause,

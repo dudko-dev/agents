@@ -253,6 +253,47 @@ void main() {
     c.dispose();
   });
 
+  test('a helper the model starts is shown as a subagent; stopSubagent stops only it', () async {
+    model.use({
+      'rules': [
+        {
+          'when': {'stage': 'executor', 'userIncludes': 'SUBTASK'},
+          'reply': {'text': 'never seen', 'hold': true},
+        },
+        {
+          'when': {'stage': 'executor', 'toolResults': 0, 'offersTool': 'spawn_subagent'},
+          'reply': {
+            'toolCalls': [
+              {
+                'name': 'spawn_subagent',
+                'args': {'task': 'SUBTASK: count the boxes', 'role': 'a clerk'},
+              },
+            ],
+          },
+        },
+      ],
+      'fallback': {'text': 'Went on without it.'},
+    });
+    final c = await ready(config().copyWith(subagents: const SubagentsConfig(dynamic: true)));
+    expect(c.stopSubagent('nobody'), isFalse);
+    final run = c.run('Count them.');
+    await _until(() => c.value.subagents.isNotEmpty, 'the helper');
+    final helper = c.value.subagents.single;
+    expect(helper.dynamic, isTrue);
+    expect(helper.role, 'a clerk');
+    expect(helper.task, 'SUBTASK: count the boxes');
+    expect(helper.status, 'running');
+    expect(c.stopSubagent(helper.id), isTrue);
+    final result = await run;
+    model.release();
+    expect(result?.stopped, isFalse);
+    expect(c.value.messages.last.content, 'Went on without it.');
+    final stopped = c.value.messages.last.subagents.single;
+    expect(stopped.status, 'stopped');
+    expect(c.stopSubagent(helper.id), isFalse);
+    c.dispose();
+  });
+
   test('stop: the run ends stopped, the queue answered', () async {
     model.use({
       'rules': <Object?>[],

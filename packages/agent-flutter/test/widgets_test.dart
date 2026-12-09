@@ -191,6 +191,64 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('the agents chip: the run\'s agents as a tree, Stop for a running one', (
+    tester,
+  ) async {
+    final c = FakeController(status: 'running')..events(withAgents());
+    final handle = tester.ensureSemantics();
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(1024, 800));
+    // Two at work: the helper and its own helper.
+    expect(find.text(' 2 agents'), findsOneWidget);
+    await tester.tap(find.byTooltip('Agents of this run'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('researcher'), findsOneWidget);
+    expect(find.text('deep'), findsOneWidget);
+    expect(find.text('It costs 12 euros.'), findsOneWidget);
+    expect(find.text('a careful clerk'), findsOneWidget);
+    expect(find.text('tools: lookup_order'), findsOneWidget);
+    expect(find.text('no tools'), findsOneWidget);
+    // A finished one has no Stop; each running one has.
+    expect(find.byTooltip('Stop this subagent'), findsNWidgets(2));
+    await tester.tap(find.byTooltip('Stop this subagent').last);
+    expect(c.calls.last, 'stopSubagent:h2');
+    handle.dispose();
+    c.dispose();
+  });
+
+  testWidgets('the agents chip: an empty run says so; on a phone it waits for agents', (
+    tester,
+  ) async {
+    final c = FakeController();
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(1024, 800));
+    await tester.tap(find.byTooltip('Agents of this run'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('No agents in this run yet'), findsOneWidget);
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(320, 640));
+    expect(find.byTooltip('Agents of this run'), findsNothing);
+    await pumpChat(
+      tester,
+      AgentChat(controller: c, showAgents: false),
+      size: const Size(1024, 800),
+    );
+    expect(find.byTooltip('Agents of this run'), findsNothing);
+    c.dispose();
+  });
+
+  testWidgets('320 px with agents at work: no overflow, a11y', (tester) async {
+    final c = FakeController(status: 'running')..events(withAgents());
+    final handle = tester.ensureSemantics();
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(320, 640));
+    await tester.tap(find.byTooltip('Agents of this run'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Count the boxes'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(textContrastGuideline));
+    handle.dispose();
+    c.dispose();
+  });
+
   for (final preset in [null, ...chatPresetIds]) {
     for (final brightness in Brightness.values) {
       testWidgets('320 px, ${preset ?? 'default'}, ${brightness.name}: no overflow, a11y', (

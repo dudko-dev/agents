@@ -3,7 +3,7 @@
 library;
 
 export 'src/abort.dart';
-export 'src/agent/control.dart' show RunControl, createRunControl;
+export 'src/agent/control.dart' show RunControl, createRunControl, SubagentInfo;
 export 'src/agent/executor.dart' show shouldReplan, splitBlocker, cutStepNote, timedOutStepNote;
 export 'src/agent/internal.dart' show ContextWindowExceededError, contextOverflowOf;
 export 'src/agent/runner.dart';
@@ -26,6 +26,30 @@ export 'src/providers/google.dart';
 export 'src/providers/openai_compatible.dart';
 export 'src/providers/registry.dart';
 export 'src/run_errors.dart';
+export 'src/subagent/dynamic.dart' show HelperAgent, saveSkillTool, forgetSkillTool;
+export 'src/subagent/dynamic_shared.dart'
+    show
+        SubagentsConfig,
+        DynamicSubagentsConfig,
+        ResolvedDynamicSubagents,
+        resolveDynamicSubagents,
+        SubagentSpawnError,
+        spawnSubagentTool,
+        subagentDefaults,
+        subagentMaxDepthLimit,
+        cleanSpawnInput,
+        narrowSubagentTools,
+        shareSubagentBudget,
+        assertSpawnAllowed,
+        adoptSubagentEvent,
+        renderSubagentTask,
+        SpawnInput,
+        SpawnToolEntry,
+        SpawnParentBudget,
+        SpawnReservation,
+        SpawnBudget,
+        createSpawnGate;
+export 'src/subagent/tool.dart' show createSubagentTool, SubagentToolOptions, SubagentProfile;
 export 'src/thinking.dart';
 export 'src/tiers.dart';
 export 'src/tools/approval.dart';

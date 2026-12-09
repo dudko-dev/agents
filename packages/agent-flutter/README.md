@@ -122,11 +122,14 @@ on a server), `ApprovalModeSwitch` (Auto / Ask / Ask always / Read only), `Quest
 question at a time, "1 of 2", options as buttons or toggles with Send, "Other…" for the person's
 words, Skip, the time left, keys 1-6), `AgentComposer` (Enter sends, Shift+Enter a new line;
 while the agent works it steers; Stop; the queue; "Not delivered" with Send now / Discard;
-attachments kept minimal: the host's own picker through `onAttach`, chips to remove),
-`UsageBadge`, `ContextMeter`, `PlanStepsView`, `StatusDot`, `ChatHistoryList`, `AgentMarkdown`.
+attachments kept minimal: the host's own picker through `onAttach`, chips to remove; the agents
+chip - the run's agents at work, a menu of them with Stop for a running one), `SubagentTree` /
+`SubagentRow` (the run's subagents and the helpers the model started, nested by who started whom,
+each with its status, model, tokens, tool calls and time, its tools, what it is doing or its
+answer; `controller.stopSubagent(id)` stops one and the run goes on), `AgentsChip`, `UsageBadge`, `ContextMeter`, `PlanStepsView`, `StatusDot`, `ChatHistoryList`, `AgentMarkdown`.
 
 **Every part can be hidden or replaced**: `showHeader`, `showStatus`, `showTotalUsage`,
-`showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showContext`
+`showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showAgents`, `showContext`
 (a budget: the context meter), `transcript: TranscriptOptions(showActivity, showToolCalls,
 showUsage, showThoughts, showPlan, activityOpen)`; and builders that get the default as
 `fallback`: `headerBuilder`, `messageBuilder`, `toolCallBuilder`, `approvalBuilder`,
@@ -145,7 +148,8 @@ Every string comes from `AgentLabels`: agent-web-ui's catalogs (`./locales`), GE
 on recorded samples), numbers written as the language writes them. `AgentLabels.forLocale(tag)`
 picks the language as agent-web-ui does (`pt-BR`, `sr-Latn-RS` → `sr-Latn`, `no` → `nb`, else
 English); `withOverrides({...})` changes any key. A few strings the catalogs do not have yet are
-English here (`flutterOnlyLabels`: the empty state, the subagent statuses, the context meter).
+English here (`flutterOnlyLabels`: the empty state, the subagent statuses and their row's words,
+the context meter) - as in agent-web-ui, whose catalogs do not have them either.
 
 ### The look
 
@@ -180,8 +184,8 @@ including the web, no native library to ship, BSD-2.
 
 The other chat parts of the React package: files and the workspace panel, generated media, MCP
 Apps and elicitation cards, voice, the image viewer, the model and thinking menus, slash commands,
-page context. And in the core: MCP; skills and the agent's lessons; subagents launched by the model (their events are shown when a
-server's agent has them); models on the device; voice; attachments to a local agent (the core takes
+page context; the graph of agents of an Orchestrator run (the agents chip's "Graph of agents").
+And in the core: MCP; skills and the agent's lessons; models on the device; voice; attachments to a local agent (the core takes
 text); the Orchestrator mode's graph; other tabs / several windows on one conversation.
 
 ## Develop
