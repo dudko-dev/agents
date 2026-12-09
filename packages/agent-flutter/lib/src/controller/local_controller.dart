@@ -116,24 +116,13 @@ class LocalAgentController extends AgentController {
         );
       }
     }
-    return AgentConfig(
-      model: c.model,
-      planner: c.planner,
-      synthesizer: c.synthesizer,
-      executorTiers: c.executorTiers,
-      escalation: c.escalation,
+    return c.copyWith(
       // Keys bound to their provider: each stage gets only the key saved for its provider and
       // endpoint (see `ProviderCredentialStore`).
       credentials: switch (c.credentials) {
         final ProviderCredentialStore store => store.scopedTo(c),
         final other => other,
       },
-      clientName: c.clientName,
-      tools: c.tools,
-      availableTools: c.availableTools,
-      excludedTools: c.excludedTools,
-      toolMode: c.toolMode,
-      toolSelectionStrategy: c.toolSelectionStrategy,
       toolApproval: routeApprovals
           ? ToolApprovalConfig(
               mode: _mode,
@@ -143,32 +132,6 @@ class LocalAgentController extends AgentController {
             )
           : c.toolApproval,
       askUser: askUser,
-      systemPrompt: c.systemPrompt,
-      prompts: c.prompts,
-      describeState: c.describeState,
-      memory: c.memory,
-      sessionId: c.sessionId,
-      maxIterations: c.maxIterations,
-      maxStepsPerTask: c.maxStepsPerTask,
-      maxRevisions: c.maxRevisions,
-      maxToolCalls: c.maxToolCalls,
-      maxPlanSteps: c.maxPlanSteps,
-      chatTimeoutMs: c.chatTimeoutMs,
-      budgets: c.budgets,
-      limits: c.limits,
-      temperature: c.temperature,
-      thinking: c.thinking,
-      stageThinking: c.stageThinking,
-      promptCaching: c.promptCaching,
-      compaction: c.compaction,
-      planning: c.planning,
-      replan: c.replan,
-      replanAfter: c.replanAfter,
-      synthesize: c.synthesize,
-      compressAfterChars: c.compressAfterChars,
-      logLevel: c.logLevel,
-      logger: c.logger,
-      httpClient: c.httpClient,
     );
   }
 
@@ -281,6 +244,9 @@ class LocalAgentController extends AgentController {
 
   @override
   bool send(String text) => _control?.send(text) ?? false;
+
+  @override
+  bool stopSubagent(String id) => _control?.stopSubagent(id) ?? false;
 
   @override
   void stop() {

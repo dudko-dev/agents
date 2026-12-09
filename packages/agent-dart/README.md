@@ -66,13 +66,23 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `planning: false`, `synthesize: 'auto'`, `replanAfter`; per-call output caps as shares of the
   window, run-level token limits, `chatTimeoutMs` paused while a person is asked, thinking per
   stage, context editing inside a step, history and step-log compaction with the same
-  `estimateTokens`; `RunControl` (messages into a running run); a `ContextStore` with
-  `MemoryStore`; `runErrorOf`.
+  `estimateTokens`; `RunControl` (messages into a running run, `subagents()`, `stopSubagent(id)`);
+  a `ContextStore` with `MemoryStore`; `runErrorOf`.
+- **Subagents**: `createSubagentTool` (a subagent the host defines: `{ task }` and optional named
+  `profiles`, its host tools behind the PARENT's consent gate, `maxConcurrent`, `timeoutMs` that
+  does not count a person's wait, `outputMaxChars`) and `subagents: SubagentsConfig(dynamic: ...)`
+  - the model starts helpers itself with `spawn_subagent` (a task, an optional role, a subset of
+  its own tools by name; nothing it writes can name a model, a limit or an approval mode - any
+  other key is refused), each helper on the caller's models and the SAME consent state, a share
+  of what is left of the caller's budgets, its calls counted on every run above it, `maxDepth`,
+  `maxChildren`, `maxConcurrent`, `timeoutMs`. Events: `subagent.start` (with `parentId`, `depth`,
+  `dynamic`, `role`, `tools`), `subagent.event` (the child's events nested, at any depth),
+  `subagent.complete`, `subagent.error` (`stopped` when the host stopped it); the child's tokens
+  charged to the parent (`usage`, phase `subagent`).
 
 ## Not yet (later stages)
 
-MCP; skills and the agent's own lessons (learning); subagents (`spawn_subagent`, host subagents);
-the decision model; the pipelines engine and the Orchestrator mode; persistence and resume
+MCP; skills and the agent's own lessons (learning); the decision model; the pipelines engine and the Orchestrator mode; persistence and resume
 (`persistence`, `resumeFromRunId`); media tools (images, speech, transcription) and attachments
 (the providers already send pictures); web fetch / web search; the sandbox (`run_js`); tool search
 (`find_tools` - `toolSelectionStrategy: 'auto'` is `'all'` here); `planning: 'auto'` (triage);
@@ -90,6 +100,11 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
 - **Anthropic structured output** is a forced `json` tool. A thinking **level** without a budget
   is sent as a budget of the port's own table (`anthropicLevelBudgets`).
 - **Errors in events** are their messages (the TypeScript core's errors serialise the same way).
+- **Subagents run in this isolate**: the browser core can also run a subagent in a Web Worker
+  (`worker`, `workerConfig`); here every child is in-process. A profile is a function over the
+  base config (`SubagentProfile.apply`) rather than a partial config object. The subagent tools'
+  input reaches them unchecked (`AgentTool.rawInput`, as the AI SDK's `jsonSchema()` without a
+  validator), so `spawn_subagent` REFUSES an unknown key instead of the schema check dropping it.
 - **Cancellation** is the package's own `AbortController` / `AbortSignal` (Dart has none).
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
 

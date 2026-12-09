@@ -157,6 +157,28 @@ class SubagentView extends JsonView {
   String? get stepId => s('stepId');
   UsageView get usage => UsageView(obj(json, 'usage') ?? const {});
   String? get error => s('error');
+
+  /// The profile the parent chose for this call.
+  String? get profile => s('profile');
+
+  /// A helper the model started (`spawn_subagent`).
+  bool get dynamic => b('dynamic');
+
+  /// The tools a helper was given (null when the event did not say).
+  List<String>? get tools {
+    final t = json['tools'];
+    return t is List ? [for (final x in t) '$x'] : null;
+  }
+
+  /// The model and tier its last step ran on.
+  String? get model => s('model');
+  String? get tier => s('tier');
+  int get toolCalls => i('toolCalls');
+  int? get startedAt => iOrNull('startedAt');
+  int? get durationMs => iOrNull('durationMs');
+
+  /// The subagents this one started, when built by `subagentTree`.
+  List<SubagentView> get children => [for (final x in objs(json, 'children')) SubagentView(x)];
 }
 
 /// A message sent while the run goes, not yet shown to the model.

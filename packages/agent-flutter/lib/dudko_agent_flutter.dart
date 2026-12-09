@@ -24,3 +24,4 @@ export 'src/widgets/messages.dart';
 export 'src/widgets/parts.dart';
 export 'src/widgets/prompts.dart';
 export 'src/widgets/steps.dart';
+export 'src/widgets/subagents.dart';

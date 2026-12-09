@@ -28,6 +28,9 @@ Dart port differs").
   (the JSON Schema subset checker), `approval`, `wrap`, `ask_user`, `mode`.
 - `lib/src/agent/` — `planner`, `executor`, `replanner`, `synthesizer`, `runner` (`createAgent`,
   `Agent.run`), `control` (`RunControl`), `internal`, `schemas`.
+- `lib/src/subagent/` — `dynamic_shared` (the rules of `spawn_subagent`: input, narrowing, depth,
+  budgets, the gate, the event tree - a privilege boundary), `dynamic` (the tool, the helper's
+  seed: one consent state and one count for the tree), `tool` (`createSubagentTool`, in-process).
 - `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
   deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
 - `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
@@ -49,5 +52,7 @@ these in `ci.yml`'s "Dart core" job (the SDK pinned there). Dart's formatter, pa
 ## Security guards
 
 The consent gate (`tools/approval.dart`), the call budget, the output cap and the write guard
-(`tools/wrap.dart`), `ask_user` (`tools/ask_user.dart`), the run-level limits and the wait clock:
+(`tools/wrap.dart`), `ask_user` (`tools/ask_user.dart`), the run-level limits, the wait clock and
+the subagents' rules (`subagent/`: refused keys, narrowing, depth, the shares of budgets, a
+helper's calls counted up the tree, the shared consent state - `test/subagent_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

@@ -119,6 +119,7 @@ class AgentChat extends StatefulWidget {
     this.showApprovals = true,
     this.showQuestions = true,
     this.showComposer = true,
+    this.showAgents = true,
     this.showContext,
     this.transcript = const TranscriptOptions(),
     this.allowRemember,
@@ -197,6 +198,9 @@ class AgentChat extends StatefulWidget {
   final void Function(ComposerAttachment)? onRemoveAttachment;
   final bool textOnly;
   final Widget? composerToolbar;
+
+  /// The composer's agents chip (the run's subagents, Stop for a running one). Default true.
+  final bool showAgents;
 
   @override
   State<AgentChat> createState() => _AgentChatState();
@@ -462,6 +466,9 @@ class _AgentChatState extends State<AgentChat> {
       onRemoveAttachment: widget.onRemoveAttachment,
       textOnly: widget.textOnly || remote,
       toolbar: widget.composerToolbar,
+      showAgents: widget.showAgents,
+      subagents: s.subagents,
+      onStopSubagent: (id) => c.stopSubagent(id),
     );
     final composer = widget.showComposer
         ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)
