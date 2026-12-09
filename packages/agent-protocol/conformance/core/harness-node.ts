@@ -79,6 +79,7 @@ await harness({ core: 'node', version: version() }, async (scenario, emit) => {
           url: s.url,
           ...(s.protocol === 'modern' ? { protocol: 'modern' } : {}),
           ...(s.transport === 'sse' ? { transport: 'sse' } : {}),
+          ...(s.skills ? { skills: true } : {}),
           ...(s.enterprise ? { authProvider: enterpriseProvider(s.url, s.enterprise) } : {}),
         },
       ]),

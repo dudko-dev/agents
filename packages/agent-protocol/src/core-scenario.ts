@@ -42,6 +42,9 @@ export interface ICoreMcpServer {
   // server, and the harness connects through its core's enterprise provider (`enterprise` in
   // MCP_SERVERS_ENV: the client's credentials at both, and where a fresh ID token is fetched).
   auth?: 'enterprise'
+  // true: the server also serves skills (the Skills extension, 2026-07-28 only: give `protocol:
+  // 'modern'`), and the harness connects with `skills: true` (`skills` in MCP_SERVERS_ENV).
+  skills?: boolean
 }
 
 // One server as MCP_SERVERS_ENV hands it to a harness.
@@ -49,6 +52,8 @@ export interface ICoreMcpServerEnv {
   url: string
   protocol: string
   transport?: string
+  // Load the server's skills (`skills: true` on the connection).
+  skills?: boolean
   enterprise?: {
     // GET it for `{ "id_token": "..." }`: the single sign-on a harness cannot perform.
     idTokenEndpoint: string

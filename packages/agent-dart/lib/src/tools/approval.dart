@@ -13,6 +13,7 @@ import 'dart:async';
 
 import '../abort.dart';
 import '../loop_types.dart';
+import '../mcp/skills.dart' show McpSkillGrants;
 import 'tool.dart';
 
 enum ToolApprovalMode {
@@ -44,6 +45,8 @@ class ToolApprovalRequest {
     this.rule,
     this.toolCallId,
     this.summary,
+    this.mcpSkills,
+    this.skill,
   });
 
   /// Unique per request - echo it back from a UI.
@@ -60,6 +63,15 @@ class ToolApprovalRequest {
 
   /// The tool's own summary of the call, cleaned and capped.
   final String? summary;
+
+  /// Set when the call runs code while the run acts on skills an MCP server served: those skills,
+  /// by name. Such a call is ALWAYS asked, whatever the mode, a rule or an "always allow" say.
+  final List<String>? mcpSkills;
+
+  /// Set when the request is not about a tool call but about an MCP server's skill that is about
+  /// to enter the model's context (`toolName` is `load_skill`): the TypeScript
+  /// `McpSkillConsentView` as JSON - the SERVER's words, to show as plain text.
+  final Map<String, Object?>? skill;
 }
 
 /// What the gate hands `onRequest` beside the request: [signal] aborts when the question ends
@@ -181,6 +193,29 @@ ToolPermission decideToolPermission({
   required ToolApprovalMode mode,
   Map<String, ToolPermission>? rules,
   Set<String>? remembered,
+  bool codeExecution = false,
+  List<String>? mcpSkills,
+}) {
+  final permission = _decideByPolicy(
+    toolName: toolName,
+    readOnly: readOnly,
+    mode: mode,
+    rules: rules,
+    remembered: remembered,
+  );
+  // One rule that only ever tightens: code that runs while the run acts on an MCP server's skill
+  // is asked when it would have been allowed. A deny stays a deny.
+  return permission == ToolPermission.allow && codeExecution && (mcpSkills?.isNotEmpty ?? false)
+      ? ToolPermission.ask
+      : permission;
+}
+
+ToolPermission _decideByPolicy({
+  required String toolName,
+  required bool readOnly,
+  required ToolApprovalMode mode,
+  Map<String, ToolPermission>? rules,
+  Set<String>? remembered,
 }) {
   final rule = matchRule(rules, toolName);
   if (rule != null) return rule;
@@ -203,6 +238,9 @@ class ApprovalState {
 
   /// Tools the user chose to "always allow".
   final Set<String> remembered = {};
+
+  /// What a person allowed of MCP servers' skills for the agent's life (helpers share it).
+  final McpSkillGrants mcpSkillGrants = McpSkillGrants();
 }
 
 int _seq = 0;
@@ -233,6 +271,8 @@ Future<void> gateToolCall(
   ({String id, int depth})? subagent,
   String? toolCallId,
   ApprovalSummarizer? summarize,
+  bool codeExecution = false,
+  List<String>? mcpSkills,
   required ApprovalEvents events,
   AbortSignal? signal,
 }) async {
@@ -242,8 +282,22 @@ Future<void> gateToolCall(
     mode: state.mode,
     rules: state.config.rules,
     remembered: state.remembered,
+    codeExecution: codeExecution,
+    mcpSkills: mcpSkills,
   );
   if (permission == ToolPermission.allow) return;
+  // Asked only because the run acts on an MCP server's skill: the request says which.
+  final bySkill =
+      codeExecution &&
+      (mcpSkills?.isNotEmpty ?? false) &&
+      _decideByPolicy(
+            toolName: toolName,
+            readOnly: readOnly,
+            mode: state.mode,
+            rules: state.config.rules,
+            remembered: state.remembered,
+          ) ==
+          ToolPermission.allow;
   _seq += 1;
   final id = 'approval-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}-$_seq';
   if (permission == ToolPermission.deny) {
@@ -256,7 +310,9 @@ Future<void> gateToolCall(
   }
   final onRequest = state.config.onRequest;
   if (onRequest == null) {
-    const reason = 'no approval handler configured';
+    final reason = bySkill
+        ? "code runs only with a person's approval while the run acts on an MCP server's skill, and no approval handler is configured"
+        : 'no approval handler configured';
     events.resolved(id: id, name: toolName, approved: false, reason: reason, automatic: true);
     throw ToolDeniedError(reason);
   }
@@ -279,6 +335,7 @@ Future<void> gateToolCall(
     rule: byRule?.permission == ToolPermission.ask ? byRule!.pattern : null,
     toolCallId: toolCallId,
     summary: summary,
+    mcpSkills: bySkill ? mcpSkills : null,
   );
   events.requested(req);
   final asked = AbortController();
@@ -307,6 +364,72 @@ Future<void> gateToolCall(
     automatic: false,
   );
   if (!decision.approved) throw ToolDeniedError(decision.reason);
+}
+
+/// Ask the person whether an MCP server's skill may enter the model's context: the same
+/// `onRequest`, `timeoutMs` and events as a tool call (the request carries `skill`, `toolName` is
+/// `load_skill`), but no mode, no rule and no "always allow" of the tools' - a yes with `remember`
+/// is "Always for this server", kept by the caller. Answers with who gave the answer; throws only
+/// when the run was stopped.
+Future<({bool approved, bool remember, String? reason, String by})> askMcpSkillConsent(
+  ApprovalState state, {
+  required Object? input,
+  required Map<String, Object?> skill,
+  PlanStep? step,
+  ({String id, int depth})? subagent,
+  required ApprovalEvents events,
+  AbortSignal? signal,
+}) async {
+  _seq += 1;
+  final id = 'approval-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}-$_seq';
+  const name = 'load_skill';
+  final onRequest = state.config.onRequest;
+  if (onRequest == null) {
+    const reason = 'no approval handler configured';
+    events.resolved(id: id, name: name, approved: false, reason: reason, automatic: true);
+    return (approved: false, remember: false, reason: reason, by: 'no-handler');
+  }
+  final req = ToolApprovalRequest(
+    id: id,
+    toolName: name,
+    input: input,
+    readOnly: true,
+    step: step,
+    subagent: subagent,
+    skill: skill,
+  );
+  events.requested(req);
+  final asked = AbortController();
+  final resume = events.wait?.call();
+  ToolApprovalDecision decision;
+  try {
+    decision = await withDeadline(
+      Future.sync(() => onRequest(req, ToolApprovalContext(asked.signal))),
+      state.timeoutMs,
+      signal,
+    );
+  } catch (err) {
+    asked.abort(err);
+    resume?.call();
+    final reason = errorMessage(err);
+    events.resolved(id: id, name: name, approved: false, reason: reason, automatic: true);
+    if (signal?.aborted == true) rethrow;
+    return (approved: false, remember: false, reason: reason, by: 'no-answer');
+  }
+  resume?.call();
+  events.resolved(
+    id: id,
+    name: name,
+    approved: decision.approved,
+    reason: decision.reason,
+    automatic: false,
+  );
+  return (
+    approved: decision.approved,
+    remember: decision.remember,
+    reason: decision.reason,
+    by: 'person',
+  );
 }
 
 /// [p] bounded by [timeoutMs] (0 = no bound) and [signal]: a TimeoutError / AbortError named

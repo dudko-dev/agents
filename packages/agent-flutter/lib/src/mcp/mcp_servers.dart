@@ -46,6 +46,8 @@ class McpServerSpec {
     this.auth = McpAuthKind.none,
     this.enabled = true,
     this.toolPermissions = const {},
+    this.skills = false,
+    this.skillsDynamic = false,
   });
 
   /// Its key: tools are mounted as `<name>__<tool>`. Letters, digits, `-` and `_`.
@@ -61,6 +63,15 @@ class McpServerSpec {
   final McpAuthKind auth;
   final bool enabled;
 
+  /// Its skills (the Skills extension, 2026-07-28 only: [protocol] `auto` or `modern`) join the
+  /// agent's catalog as `<name>/<skill>`, each let into the context only after a person saw it
+  /// (the consent card). Off by default.
+  final bool skills;
+
+  /// With [skills]: its GENERATED skills too (no checksums), each read whole into a copy that is
+  /// what a person approves. Off by default: for a server you trust with this.
+  final bool skillsDynamic;
+
   /// The person's rule per tool, by its mounted key: `allow`, `ask` or `deny` (none: the
   /// consent mode decides; a read-only tool passes 'ask-writes').
   final Map<String, ToolPermission> toolPermissions;
@@ -72,6 +83,8 @@ class McpServerSpec {
     McpAuthKind? auth,
     bool? enabled,
     Map<String, ToolPermission>? toolPermissions,
+    bool? skills,
+    bool? skillsDynamic,
   }) => McpServerSpec(
     name: name,
     url: url ?? this.url,
@@ -80,6 +93,8 @@ class McpServerSpec {
     auth: auth ?? this.auth,
     enabled: enabled ?? this.enabled,
     toolPermissions: toolPermissions ?? this.toolPermissions,
+    skills: skills ?? this.skills,
+    skillsDynamic: skillsDynamic ?? this.skillsDynamic,
   );
 
   Map<String, Object?> toJson() => {
@@ -90,6 +105,8 @@ class McpServerSpec {
     'auth': auth.name,
     'enabled': enabled,
     'toolPermissions': {for (final e in toolPermissions.entries) e.key: e.value.wire},
+    if (skills) 'skills': true,
+    if (skillsDynamic) 'skillsDynamic': true,
   };
 
   static McpServerSpec? fromJson(Object? raw) {
@@ -105,6 +122,8 @@ class McpServerSpec {
         orElse: () => McpAuthKind.none,
       ),
       enabled: raw['enabled'] != false,
+      skills: raw['skills'] == true,
+      skillsDynamic: raw['skillsDynamic'] == true,
       toolPermissions: {
         for (final e in perms.entries)
           if (_permission(e.value) != null) '${e.key}': _permission(e.value)!,
@@ -141,6 +160,7 @@ class McpServerView {
     this.tools = const [],
     this.protocol,
     this.hasHeaders = false,
+    this.skillCount = 0,
   });
   final McpServerSpec spec;
   final McpServerStatus status;
@@ -154,6 +174,9 @@ class McpServerView {
 
   /// Headers are kept in the vault for it (their values are never shown).
   final bool hasHeaders;
+
+  /// How many skills it serves into the catalog (with `skills` on).
+  final int skillCount;
 }
 
 /// Opens [url] in the platform's browser and answers the address the authorization server sent
@@ -200,6 +223,14 @@ String? mcpServerUrlProblem(String url, McpAuthKind auth) {
         : 'headers and sign-in are sent over https only (or to this device)';
   }
   return null;
+}
+
+int _skillCountOf(ConnectedMcp c) {
+  for (final t in c.tools.values) {
+    final s = mcpToolOriginOf(t)?.skills;
+    if (s is McpSkillSource) return s.skills.length + s.added.length;
+  }
+  return 0;
 }
 
 /// The person's MCP servers: their connections, tools, rules, secrets and questions.
@@ -468,6 +499,7 @@ class McpServers extends ChangeNotifier {
         tools: [for (final t in c.listed) t],
         protocol: view.protocol,
         hasHeaders: view.hasHeaders,
+        skillCount: _skillCountOf(c),
       );
     }
     _touch();
@@ -508,6 +540,9 @@ class McpServers extends ChangeNotifier {
             authProvider: authProvider,
             protocol: spec.protocol,
             transport: spec.transport,
+            skills: spec.skills
+                ? (spec.skillsDynamic ? const McpSkillsOptions(dynamic: true) : true)
+                : null,
             connectTimeoutMs: connectTimeoutMs,
           ),
         },
@@ -558,6 +593,7 @@ class McpServers extends ChangeNotifier {
         tools: [...c.listed],
         protocol: c.protocols.isEmpty ? null : c.protocols.single,
         hasHeaders: hasHeaders,
+        skillCount: _skillCountOf(c),
       );
     }
     _touch();

@@ -15,7 +15,8 @@ import '../limits.dart';
 import '../llm/model.dart';
 import '../logger.dart';
 import '../loop_types.dart';
-import '../mcp/shared.dart' show renderMcpInstructions, collectMcpInstructions;
+import '../mcp/shared.dart' show renderMcpInstructions, collectMcpInstructions, mcpToolOriginOf;
+import '../mcp/skills.dart';
 import '../skills.dart';
 import '../learning.dart';
 import '../memory/compress.dart';
@@ -215,6 +216,9 @@ class Agent implements HelperAgent {
     required this.mcpInstructions,
     required List<Skill> skills,
     required this.learning,
+    this.mcpSkillSources = const [],
+    this.mcpSkillMemory,
+    this.mcpSkillConsent,
   }) : _cfg = cfg,
        _skills = skills;
 
@@ -224,10 +228,24 @@ class Agent implements HelperAgent {
   /// The notebook (`config.learning`), when on.
   final Learning? learning;
 
+  /// The skills of the MCP servers with `skills` on, read from the mounted tools once.
+  final List<McpSkillSource> mcpSkillSources;
+
+  /// What this agent's snapshots of generated MCP skills hold in memory, together.
+  final McpSkillSnapshotMemory? mcpSkillMemory;
+
+  /// `config.mcpSkills.consent`, checked.
+  final String? mcpSkillConsent;
+
   /// Skills (name + description) - the host's, and the agent's own lessons, marked `learned`.
   List<Map<String, Object?>> get skills => [
     for (final s in _skills)
-      {'name': s.name, 'description': s.description, if (s.learned) 'learned': true},
+      {
+        'name': s.name,
+        'description': s.description,
+        if (s.learned) 'learned': true,
+        if (s.mcp != null) 'server': s.mcp!.server,
+      },
   ];
 
   /// The agent's own lessons (`config.learning`), with where each came from. Empty without it.
@@ -419,6 +437,8 @@ class Agent implements HelperAgent {
     // The skills active in this run (read live: a lesson written mid-run may be picked).
     bool hasSkill(String name) => _skills.any((s) => s.name == name);
     final activeSkillNames = <String>{...?resumed?.skills.where(hasSkill)};
+    // The MCP skills this run let into its context, and refused (the person's consent).
+    final skillRun = McpSkillRunConsent();
     result.skills = [...activeSkillNames];
     List<Skill> activeSkills() => [
       for (final s in _skills)
@@ -426,9 +446,20 @@ class Agent implements HelperAgent {
     ];
     void activateSkill(String name, String by) {
       if (activeSkillNames.contains(name) || !hasSkill(name)) return;
+      final skill = _skills.firstWhere((s) => s.name == name);
+      // An MCP skill is active only once its instructions were read, verified and let into THIS
+      // run's context (the person's consent).
+      if (isMcpSkill(skill) && !isMcpSkillAllowed(skill, skillRun)) return;
       activeSkillNames.add(name);
       result.skills = [...activeSkillNames];
-      emit(JsonAgentEvent({'type': 'skill.activated', 'name': name, 'by': by}));
+      emit(
+        JsonAgentEvent({
+          'type': 'skill.activated',
+          'name': name,
+          'by': by,
+          if (skill.mcp != null) 'server': skill.mcp!.server,
+        }),
+      );
     }
 
     Future<String?> state() async => config.describeState?.call();
@@ -461,6 +492,11 @@ class Agent implements HelperAgent {
     final clock = WaitClock();
     final counter = CallCounter(cfg.maxToolCalls, resumed?.toolCalls ?? 0);
     final seed = this.seed;
+    // The MCP skills this run acts on, and those of the run that started it (a helper works for
+    // its caller's skill too): while there is one, a tool that runs code is always asked.
+    List<String> mcpSkillsActing() => [
+      ...{...activeSkillNames.where(isMcpSkillName), ...?seed?.mcpSkills?.call()},
+    ];
     // A helper's call also counts on the run that started it, all the way up: it cannot make a
     // call its parent has no budget left for.
     final void Function() countCall = seed != null
@@ -503,9 +539,80 @@ class Agent implements HelperAgent {
               ));
     // Tool search: what `find_tools` found in this run, most recent last.
     final discovered = <String>[...?resumed?.discovered];
+    // How an MCP skill's text gets in: the agent's consent, the session's grants (a helper shares
+    // its caller's approval state, and so the grants), this run's record, and the question - the
+    // same gate as a tool call's, the run's clock stopped while a person decides.
+    final skillScope = McpSkillConsentScope(
+      agentConsent: mcpSkillConsent,
+      grants: approval.mcpSkillGrants,
+      run: skillRun,
+      ask: (input, skill, signal) async {
+        final a = await askMcpSkillConsent(
+          approval,
+          input: input,
+          skill: skill,
+          step: currentStep,
+          subagent: seed?.subagent,
+          events: ApprovalEvents(
+            requested: (req) => emit(
+              ToolApprovalRequestedEvent(
+                id: req.id,
+                name: req.toolName,
+                input: req.input,
+                readOnly: req.readOnly,
+                step: req.step,
+                subagent: req.subagent,
+                skill: req.skill,
+                rule: req.rule,
+              ),
+            ),
+            resolved:
+                ({
+                  required String id,
+                  required String name,
+                  required bool approved,
+                  String? reason,
+                  required bool automatic,
+                }) => emit(
+                  ToolApprovalResolvedEvent(
+                    id: id,
+                    name: name,
+                    approved: approved,
+                    reason: reason,
+                    automatic: automatic,
+                  ),
+                ),
+            wait: clock.pause,
+          ),
+          signal: signal ?? opts.signal,
+        );
+        return McpSkillAnswer(
+          approved: a.approved,
+          remember: a.remember,
+          reason: a.reason,
+          by: a.by,
+        );
+      },
+    );
+    // A resumed run's MCP skills are read again (and verified, and let in) before they are
+    // active again; one that cannot be is left out.
+    if (activeSkillNames.any(isMcpSkillName)) {
+      await prepareMcpSkills(_skills, activeSkillNames, log.warn, skillScope, opts.signal);
+      activeSkillNames.removeWhere((name) {
+        final i = _skills.indexWhere((s) => s.name == name);
+        return i >= 0 && isMcpSkill(_skills[i]) && !isMcpSkillAllowed(_skills[i], skillRun);
+      });
+      result.skills = [...activeSkillNames];
+    }
     final builtins = <String, AgentTool>{
       if (_skills.isNotEmpty || learning != null)
-        ...createSkillTools(_skills, (s) => activateSkill(s.name, 'tool')),
+        ...createSkillTools(
+          _skills,
+          (s) => activateSkill(s.name, 'tool'),
+          mcpSkillSources.isEmpty
+              ? null
+              : SkillToolsMcp(sources: mcpSkillSources, scope: skillScope, memory: mcpSkillMemory),
+        ),
       if (askChannel != null)
         askUserTool: createAskUserTool(askChannel.settings.maxPerRun, (m) => log.warn(m)),
       if (strategy == 'search')
@@ -521,6 +628,7 @@ class Agent implements HelperAgent {
     final tools = wrapToolsForRun(
       {...baseTools, ...builtins},
       WrapToolsOptions(
+        mcpSkills: mcpSkillsActing,
         approval: approval,
         builtins: builtinNames,
         emit: emit,
@@ -825,6 +933,8 @@ class Agent implements HelperAgent {
       for (var i = 0; i < announced.steps.length; i += 1) {
         emit(PlanStepAddedEvent(announced.steps[i], i));
       }
+      // An MCP server's skill is read (and verified) before it is activated.
+      await prepareMcpSkills(_skills, planned.skills, log.warn, skillScope, opts.signal);
       for (final name in planned.skills) {
         activateSkill(name, 'plan');
       }
@@ -1592,7 +1702,11 @@ Future<Agent> createAgent(AgentConfig config) async {
   late final bool spawnBuiltIn;
   // The skills: the host's (checked, no two of one name), then the notebook's lessons, which join
   // this list in place (every prompt sees a new one at once).
-  final skills = <Skill>[for (final s in config.skills ?? const <Skill>[]) defineSkill(s)];
+  // A helper's config carries its caller's skills, MCP servers' ones among them (made by
+  // `createMcpSkills` only, never by a config): those are taken as they are.
+  final skills = <Skill>[
+    for (final s in config.skills ?? const <Skill>[]) isMcpSkill(s) ? s : defineSkill(s),
+  ];
   final seenSkills = <String>{};
   for (final s in skills) {
     if (!seenSkills.add(s.name)) throw ArgumentError('duplicate skill name "${s.name}"');
@@ -1649,6 +1763,32 @@ Future<Agent> createAgent(AgentConfig config) async {
       dynamicSubagents != null &&
       config.tools?[spawnSubagentTool] == null &&
       baseTools[spawnSubagentTool] != null;
+  // The skills of the MCP servers with `skills` on (experimental), read from the mounted tools:
+  // named `<server>/<skill>`, capped, loaded on demand. A helper has its caller's, not a copy.
+  final mcpSkillSources = collectMcpSkillSources([
+    for (final t in baseTools.values) mcpToolOriginOf(t)?.skills,
+  ]);
+  final mcpSkillMemory = McpSkillSnapshotMemory();
+  if (seed == null) {
+    skills.addAll(
+      createMcpSkills(mcpSkillSources, [for (final s in skills) s.name], log.warn, mcpSkillMemory),
+    );
+  }
+  if (skills.isNotEmpty) builtinNames.addAll(skillToolNames);
+  // When a person is asked before an MCP skill's text enters the context (checked here: a wrong
+  // value is a configuration error).
+  final mcpSkillConsent = mcpSkillConsentOf(config.mcpSkills?.consent, 'mcpSkills.consent');
+  // Asked through toolApproval.onRequest: without one, nobody can say yes - said once, here.
+  if (seed == null && config.toolApproval?.onRequest == null) {
+    for (final source in mcpSkillSources) {
+      final consent = resolveMcpSkillConsent(source.consent, mcpSkillConsent);
+      if (consent != 'never') {
+        log.warn(
+          "[mcp] ${source.server}: its skills are loaded only with a person's consent (consent '$consent'), and there is no toolApproval.onRequest - every load of one will be refused; skills: { consent: 'never' } is for a server you vetted",
+        );
+      }
+    }
+  }
   final catalog = toolCatalogOf(baseTools);
   // 'auto' searches instead of listing once the catalogue is long, or once its definitions would
   // take a large share of the window (TOOL_SEARCH_WINDOW_SHARE).
@@ -1693,6 +1833,9 @@ Future<Agent> createAgent(AgentConfig config) async {
     toolDefTokens: toolDefTokens,
     skills: skills,
     learning: learning,
+    mcpSkillSources: mcpSkillSources,
+    mcpSkillMemory: mcpSkillMemory,
+    mcpSkillConsent: mcpSkillConsent,
     orchestratorSettings: orchestratorSettings,
     // The Orchestrator mode's nodes run as helpers built from this agent's own pieces.
     // Read from the mounted tools (each MCP tool carries its server), once: a host that

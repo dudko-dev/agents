@@ -59,6 +59,7 @@ await harness({ core: 'web', version: version() }, async (scenario, emit) => {
               url: s.url,
               ...(s.protocol === 'modern' ? { protocol: 'modern' as const } : {}),
               ...(s.transport === 'sse' ? { transport: 'sse' as const } : {}),
+              ...(s.skills ? { skills: true } : {}),
               ...(s.enterprise
                 ? {
                     authProvider: createEnterpriseOAuthProvider({

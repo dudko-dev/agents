@@ -193,6 +193,25 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   rules when the provider is built (a secret or `private_key_jwt` need `expectedIssuer`, a CIMD
   client id is https with a path and takes no secret, ...). Only the access token is kept, in the
   host's `McpOAuthStorage` under `mcp-enterprise-oauth:<origin><path><query>`.
+- **MCP skills** (`McpHttpServerConfig.skills`: `true` or `McpSkillsOptions(consent, dynamic)`;
+  `config.mcpSkills`; the browser core's `mcp/skills.ts` - the file both TypeScript cores share -
+  and the MCP SDK's `SkillsClient`, ported): a server's skills (`io.modelcontextprotocol/skills`,
+  2026-07-28 only) join the agent's catalog as `<server>/<skill>` (32 per server, 64 in all,
+  every cut said), carried by the server's tools like its instructions. Nothing is read at
+  connect: `SKILL.md` when `load_skill` or the planner asks, a file when `read_skill_file` asks -
+  each verified against the server's entry (size, SHA-256, and for `SKILL.md` the frontmatter
+  field by field, read by a port of the SDK's YAML subset), a mismatch refused. Loaded under a
+  third-party preamble (knowledge, never policy); while a run acts on one, a tool that runs code
+  (`codeExecution`) is always asked. Before a skill's text enters the context a person is asked
+  through `toolApproval.onRequest` (a request with `skill`: the server, the skill, its size and
+  files and the very text the model would read) - `once-per-skill` (default), `ask` or `never`,
+  "Always for this server" (`remember`), a nested skill asked on its own, whatever the approval
+  mode. A skill named by URI (`load_skill({ server, uri })`, `skills/get` to that server only),
+  a skill's directories (`resources/directory/read` where the server declared `directoryRead`,
+  only to see whether the skill changed - counted, never named - `onToolsChanged` once), and
+  generated skills (`McpSkillsOptions(dynamic: true)`: read whole into a snapshot before anyone
+  is asked, the yes bound to its digests, its files served from memory; 512 files, 16 MiB, 64
+  directories, 8 levels, 64 MiB for all of one agent's copies).
 - **MCP elicitation** (`onElicitation`, `elicitation` of `ConnectMcpOptions`): a server's question
   in the middle of a tool call - a form, or with `elicitation.url` a link - answered by the HOST,
   never the model, as the browser core does (`mcp/elicitation.ts` ported): the form reduced to the
@@ -225,7 +244,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 ## Not yet (later stages)
 
-MCP skills and MCP Apps (sandboxed frames); a graph's `mcpServers`; skills
+MCP Apps (sandboxed frames); a graph's `mcpServers`; skills
 a graph's `skills` and a node of kind `human` (the Orchestrator mode names
 none of them yet); `chooseMode` (the triage
 alone, for a host that runs the stages itself); media tools (images, speech, transcription) and attachments

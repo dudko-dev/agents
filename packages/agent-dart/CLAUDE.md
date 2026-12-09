@@ -47,6 +47,10 @@ Dart port differs").
 - `lib/src/mcp/` — MCP over Streamable HTTP (the browser core's `mcp/`): `shared` (a port of
   `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
   (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),
+  `skills` (a port of `mcp/skills.ts`: the entry rules, names, caps, files, by URI, consent,
+  directories, snapshots, `McpSkillCatalog`), `skills_client` (the MCP SDK's `SkillsClient`: list,
+  get, the verified read, directory reads, the frontmatter reader); the core's `skills.dart` holds
+  the MCP skills' place in the catalog (`createMcpSkills`, `acquireMcpSkill` - the consent),
   `oauth` (discovery, CIMD / DCR, PKCE, state, iss, refresh, `McpOAuthStorage` keyed by the
   server; `McpAuthProvider`, what a server's `authProvider` takes), `enterprise_oauth` (a part of
   `oauth`: a port of `mcp/enterprise-oauth.ts`, ID-JAG) and `jws` (its assertion's signatures), `elicitation` (a port of `mcp/elicitation.ts`: the form, the answer, the caps, the two
@@ -94,7 +98,12 @@ failed visit - `test/orchestrator_shared_test.dart`, `test/orchestrator_agent_te
 bound, HTTP+SSE's endpoint on the stream's own origin and its 2025-only rule, the request
 deadline, `readOnlyHint` to the gate, the instructions' quoting, caps and
 stages; OAuth's state, PKCE, the token bound to its server, `iss`, https only, `cimd` / `dcr`, the
-refresh before the connect and on a 401 - `test/mcp_test.dart`; enterprise authorization's grant
+refresh before the connect and on a 401 - `test/mcp_test.dart`; MCP skills' entry rules, names,
+caps, file paths, URI and server checks, the consent decision and its key bound to the digests,
+the verified read (size, digest, frontmatter), a person asked before any text enters the context
+(one question per skill and run, nested ones on their own), a refused skill never active, the
+directory drift counted and never named, the snapshot's bounds and its copy served from memory,
+code always asked while an MCP skill acts - `test/mcp_skills_test.dart`; enterprise authorization's grant
 target from checked discovery only, nothing to the authorization server after a bad IdP answer, no
 redirect followed, the redaction in errors and logs, nothing but the access token stored, the
 options' rules, the assertion's claims and signatures - `test/mcp_enterprise_test.dart`; elicitation's form, answer, caps,

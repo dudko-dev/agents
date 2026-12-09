@@ -285,6 +285,14 @@ connects what is on.
   (the core's provider: the guards of the browser core), the access token in the vault under the
   server's address and deleted with it; a provider made for another address is refused. Without
   `enterpriseProvider` the form does not offer the kind and such a server does not connect.
+- **A server's skills** (`McpServerSpec(skills: true)`, 2026-07-28 only - `protocol` `auto` or
+  `modern`; `skillsDynamic` also takes its generated skills): they join the agent's catalog as
+  `<server>/<skill>` through `applyTo` (the core's MCP skills: verified, under a third-party
+  preamble), and each enters the model's context only after the person saw it -
+  `ToolApprovalPrompt` draws such a request as `SkillConsentCard` (the server, the skill, its
+  description, size and files, the very text the model would read behind "Show what the
+  assistant would read", Allow once / Always for this server / Deny). The servers screen offers
+  the switch only where 2026-07-28 may be spoken and counts a server's skills.
 - `McpServersPanel` is the screen: each server's state and protocol, its tools (the server's words
   as text, read-only / may change things) with a rule each, Sign in / Sign out, Connect again,
   Remove, and the form that adds one (a header's value straight to the vault).
@@ -334,13 +342,13 @@ no general `resources/*` or `prompts/*` API (only what skills and apps read), so
 | Caps (5 per call, 20 per run), the time limit, the step's clock stopped while it waits, helpers refused, names-only events | yes | yes | `mcp_elicitation_test.dart` |
 | A question nobody answered said; the queue cancelled on a stop and on dispose | n/a | yes | `mcp_widgets_test.dart`, `mcp_servers_test.dart` |
 | **MCP skills** (`io.modelcontextprotocol/skills`) | | | |
-| `skills: true` per server (2026-07-28 only), `<server>/<skill>` in the catalog, caps (32 / 64, 16 000 / 32 000 characters) | no | no | - |
-| `SKILL.md` and files read on demand, verified (size, SHA-256, frontmatter), third-party preamble, code tools always asked while one acts | no | no | - |
-| `resources/directory/read` (a skill's directories, drift noted, `onToolsChanged` once) | no | no | - |
-| Load by URI (`skills/get`), nested skills | no | no | - |
-| Consent: `once-per-skill` / `ask` / `never`, "Always for this server" | no | no | - |
-| The consent card with the skill's text as preview | n/a | no | - |
-| Generated (`dynamic`) skills: read whole into a snapshot before anyone is asked, the yes bound to its digests | no | no | - |
+| `skills: true` per server (2026-07-28 only), `<server>/<skill>` in the catalog, caps (32 / 64, 16 000 / 32 000 characters) | yes | yes (the add form's "Its skills", a server's count) | `agent-dart/test/mcp_skills_test.dart`, `mcp_servers_test.dart` "a server's skills…" |
+| `SKILL.md` and files read on demand, verified (size, SHA-256, frontmatter - the SDK's YAML subset), third-party preamble, code tools always asked while one acts | yes | yes | `mcp_skills_test.dart` "verified…", "the run…", core scenario `mcp-skill-read` |
+| `resources/directory/read` (a skill's directories, drift noted, `onToolsChanged` once) | yes | yes | `mcp_skills_test.dart` "a directory that changed…" |
+| Load by URI (`skills/get`), nested skills | yes | yes | `mcp_skills_test.dart` "by URI…", "a nested skill…" |
+| Consent: `once-per-skill` / `ask` / `never`, "Always for this server" | yes (`config.mcpSkills`, `McpSkillsOptions(consent)`) | yes | `mcp_skills_test.dart` "consent…", "a no keeps…" |
+| The consent card with the skill's text as preview | n/a | yes (`SkillConsentCard` in `ToolApprovalPrompt`, `showSkillPreview`) | `mcp_skills_widgets_test.dart` |
+| Generated (`dynamic`) skills: read whole into a snapshot before anyone is asked, the yes bound to its digests | yes (`McpSkillsOptions(dynamic: true)`) | yes ("Also its generated skills") | `mcp_skills_test.dart` "generated skills…" |
 | **MCP Apps** (`io.modelcontextprotocol/ui`) | | | |
 | The extension declared, `_meta.ui` read, `visibility` (an app-only tool not mounted), the `mcp.app` event | no | no | - |
 | `readUiResource` (only a `ui://` its server declares, MIME / size checked, cached), the CSP from declared origins | no | no | - |
@@ -374,11 +382,11 @@ card asks for it.
 ## Not yet
 
 The other chat parts of the React package: files and the workspace panel, generated media, MCP
-Apps (sandboxed frames), MCP skills and their consent card, voice, the image viewer, the model and thinking menus, slash commands
+Apps (sandboxed frames), voice, the image viewer, the model and thinking menus, slash commands
 (with them the composer's `/orchestrate`, which runs one message as a graph of agents), page
 context; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
-And in the core: MCP Apps and MCP skills; a graph's skills; models on the device; voice; attachments to a local agent (the core takes
+And in the core: MCP Apps; a graph's skills; models on the device; voice; attachments to a local agent (the core takes
 text); other tabs / several windows on one conversation.
 
 ## Develop

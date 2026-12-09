@@ -107,6 +107,40 @@ void main() {
     expect(wrong.server('corp')!.error, contains('was made for'));
   });
 
+  test(
+    'a server\'s skills: on when the person switched them on, into the agent\'s catalog',
+    () async {
+      final mcp = await LocalMcp.start({'protocol': 'modern', 'skills': true});
+      addTearDown(mcp.close);
+      final vault = MemoryVaultForTests();
+      final m = McpServers(vault: vault, redirectUrl: _redirect);
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'docs', url: mcp.url, protocol: 'modern'));
+      expect(m.server('docs')!.skillCount, 0);
+      await m.add(McpServerSpec(name: 'docs', url: mcp.url, protocol: 'modern', skills: true));
+      expect(m.server('docs')!.status, McpServerStatus.connected, reason: m.server('docs')!.error);
+      expect(m.server('docs')!.skillCount, greaterThan(0));
+      expect(jsonDecode(vault.raw['mcp-servers']!), [containsPair('skills', true)]);
+      final agent = await createAgent(
+        m.applyTo(
+          AgentConfig(
+            model: ProviderModelSpec(
+              providerType: 'openai-compatible',
+              baseURL: 'http://127.0.0.1:9/v1',
+              model: 'x',
+              apiKey: 'not-a-real-key',
+            ),
+            logLevel: 'silent',
+          ),
+        ),
+      );
+      expect(
+        agent.skills.firstWhere((s) => s['name'] == 'docs/git-workflow'),
+        containsPair('server', 'docs'),
+      );
+    },
+  );
+
   group('headers (guard: kept in the vault, bound to the address)', () {
     late LocalMcp mcp;
     setUpAll(() async => mcp = await LocalMcp.start({'requireAuth': true}));

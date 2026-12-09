@@ -111,6 +111,38 @@ class ApprovalView extends JsonView {
 
   /// A helper the model started asks: its name / role.
   Json? get subagent => obj(json, 'subagent');
+
+  /// Set on a request about an MCP server's skill about to enter the agent's context, not a tool
+  /// call (the core's `McpSkillConsentView`): the SERVER's words, shown as plain text. A decided
+  /// request keeps who and what, not the text (`body`).
+  SkillConsentView? get skill {
+    final v = obj(json, 'skill');
+    return v == null ? null : SkillConsentView(v);
+  }
+}
+
+/// What a person is shown before a server's skill enters the agent's context.
+class SkillConsentView extends JsonView {
+  const SkillConsentView(super.json);
+  String get server => s('server') ?? '';
+  String get name => s('name') ?? '';
+  String get skill => s('skill') ?? '';
+  String get uri => s('uri') ?? '';
+  String get description => s('description') ?? '';
+  int get size => (json['size'] as num?)?.toInt() ?? 0;
+  int get totalSize => (json['totalSize'] as num?)?.toInt() ?? 0;
+  List<String> get files => [for (final x in list(json, 'files')) '$x'];
+  int get fileCount => (json['fileCount'] as num?)?.toInt() ?? 0;
+
+  /// The very text the model would read (absent once decided).
+  String? get body => s('body');
+  bool get byUri => b('byUri');
+  String? get nestedIn => s('nestedIn');
+  bool get dynamic => b('dynamic');
+  bool get noFileListing => b('noFileListing');
+
+  /// `ask` | `once-per-skill`.
+  String get consent => s('consent') ?? 'once-per-skill';
 }
 
 /// An option of a question (`AskUserOption`).

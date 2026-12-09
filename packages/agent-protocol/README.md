@@ -227,7 +227,8 @@ The runner serves the scripted model, starts the HARNESS command once per scenar
   HTTP+SSE transport, `url` being its stream; with `enterprise` - `{ idTokenEndpoint, idp, as }`,
   the client's credentials at the test enterprise IdP and authorization server and where a fresh
   ID token is fetched - through its core's enterprise-managed provider) and adds their tools, named
-  `<server>__<tool>`;
+  `<server>__<tool>`; with `skills: true`, the server also serves skills (2026-07-28) and the
+  harness connects with its core's `skills: true`;
 - out, one JSON object per line on stdout: `{"harness": {"core": "<name>", "version": "<x>"}}`
   first, then `{"event": <AgentEvent>}` for every event in order, then
   `{"result": {"text", "steps", "stopped", "usage": {"inputTokens", "outputTokens", "totalTokens"}, "raw"?}}`
@@ -262,6 +263,7 @@ is the `web` entry).
 | `mcp-tool-call` | `mcp`: two MCP servers the runner starts (`packages/test-servers`), one on the 2025 revisions and one on 2026-07-28; their tools mounted as `<server>__<tool>`, one of each called, the servers' answers the tools' results |
 | `mcp-legacy-sse` | `mcp`: one MCP server on the deprecated HTTP+SSE transport (2024-11-05: the stream names where to POST, the answers come back on it); its tool mounted and called |
 | `mcp-enterprise` | `mcp`: one MCP server (2026-07-28) behind enterprise-managed authorization the runner starts with the test enterprise IdP: the core's enterprise provider gets a token with no human step (ID token -> ID-JAG at the IdP -> access token at the authorization server); its tool mounted and called |
+| `mcp-skill-read` | `mcp`: a server that serves skills, connected with `skills: true`: the model loads one (`load_skill`), the core verifies its SKILL.md and asks the person with the skill's own text (`tool.approval-requested` with `skill`), on a yes the text reaches the model under the third-party preamble (`skill.activated` with its `server`), and a file of it is read as text |
 | `learned-lesson` | `learning: true`: the model writes a lesson down with `save_skill`; the core keeps it as a skill of its own and says so (`skill.learned`: its normalized name, the description, a source without its query - never the instructions) |
 
 The model's JSON replies are SUPERSETS of what both cores take (a plan's step with `id`,

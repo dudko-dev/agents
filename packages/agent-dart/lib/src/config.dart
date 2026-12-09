@@ -45,6 +45,14 @@ class PhaseBudgets {
 /// Leveled log sink: 'silent' | 'error' | 'warn' | 'info' | 'debug'.
 typedef AgentLoggerSink = void Function(String level, String message);
 
+/// `config.mcpSkills`: the agent's consent for MCP servers' skills.
+class McpSkillsAgentOptions {
+  const McpSkillsAgentOptions({this.consent});
+
+  /// `ask` | `once-per-skill` | `never`.
+  final String? consent;
+}
+
 class AgentConfig {
   AgentConfig({
     required this.model,
@@ -95,6 +103,7 @@ class AgentConfig {
     this.mode,
     this.orchestrator,
     this.mcpInstructions,
+    this.mcpSkills,
     this.skills,
     this.learning,
   });
@@ -227,6 +236,11 @@ class AgentConfig {
   /// preamble that says they are third-party text (default true; `false` leaves them out).
   final bool? mcpInstructions;
 
+  /// When a person is asked before an MCP server's skill enters the model's context, for the
+  /// servers whose own `skills: McpSkillsOptions(consent: ...)` does not say: `once-per-skill`
+  /// (default), `ask` or `never`. Asked through `toolApproval.onRequest`, whatever the mode.
+  final McpSkillsAgentOptions? mcpSkills;
+
   /// Packaged instructions the planner may pick and the executor loads (`load_skill`,
   /// `read_skill_file`): the host's own.
   final List<Skill>? skills;
@@ -285,6 +299,7 @@ class AgentConfig {
     String? mode,
     OrchestratorConfig? orchestrator,
     bool? mcpInstructions,
+    McpSkillsAgentOptions? mcpSkills,
     List<Skill>? skills,
     Object? learning,
     Set<String> clear = const {},
@@ -349,6 +364,7 @@ class AgentConfig {
     mcpInstructions: clear.contains('mcpInstructions')
         ? null
         : (mcpInstructions ?? this.mcpInstructions),
+    mcpSkills: clear.contains('mcpSkills') ? null : (mcpSkills ?? this.mcpSkills),
     skills: clear.contains('skills') ? null : (skills ?? this.skills),
     learning: clear.contains('learning') ? null : (learning ?? this.learning),
   );

@@ -47,6 +47,7 @@ class SpawnSeed {
     this.control,
     this.elicitations,
     this.askUser,
+    this.mcpSkills,
   });
 
   /// The caller's approval state itself: one gate for the whole tree.
@@ -73,6 +74,10 @@ class SpawnSeed {
   /// The caller's way to the person: the helper's `ask_user` asks through it. Without it the
   /// helper has no `ask_user`, whatever its config says.
   final AskUserChannel? askUser;
+
+  /// The MCP servers' skills the caller acts on: the helper works for them too, so a tool of its
+  /// that runs code is always asked while there is one.
+  final List<String> Function()? mcpSkills;
 }
 
 final _seeds = Expando<SpawnSeed>('spawnSeed');
@@ -335,6 +340,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
             control: runCtx.control,
             elicitations: runCtx.elicitations,
             askUser: runCtx.askUser,
+            mcpSkills: runCtx.mcpSkills,
           ),
         );
 
