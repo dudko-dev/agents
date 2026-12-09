@@ -279,6 +279,40 @@ void main() {
       expect(server.requests, isEmpty);
     });
 
+    test('a helper the model starts writes no checkpoint of its own', () async {
+      final store = Store();
+      server = await startLocalOpenAI((req) {
+        if (stageOf(req) != 'executor') return const ScriptedReply(text: 'final');
+        if (userOf(req).contains('SUBTASK')) return const ScriptedReply(text: 'helped');
+        if (toolResults(req).isEmpty) {
+          return const ScriptedReply(
+            toolCalls: [
+              (name: 'spawn_subagent', args: {'task': 'SUBTASK'}),
+            ],
+          );
+        }
+        return const ScriptedReply(text: 'done');
+      });
+      final agent = await createAgent(
+        AgentConfig(
+          model: ProviderModelSpec(
+            providerType: 'openai-compatible',
+            baseURL: server.baseURL,
+            model: 'scripted',
+            apiKey: 'not-a-real-key',
+          ),
+          planning: false,
+          synthesize: false,
+          persistence: store.persistence,
+          subagents: const SubagentsConfig(dynamic: true),
+          logLevel: 'silent',
+        ),
+      );
+      final r = await agent.run('Delegate', const RunOptions(runId: 'parent-1'));
+      expect(r.finalText, 'done');
+      expect(store.rows.keys, ['parent-1']);
+    });
+
     test('a store that throws on a checkpoint does not end the run', () async {
       server = await startLocalOpenAI((req) {
         if (stageOf(req) == 'planner') {
