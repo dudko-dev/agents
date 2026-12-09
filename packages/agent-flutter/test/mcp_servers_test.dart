@@ -16,6 +16,36 @@ import 'helpers/mcp_servers.dart';
 const _redirect = 'dudkoagent://oauth/callback';
 
 void main() {
+  test('HTTP+SSE: a server on the deprecated transport connects, the choice is kept', () async {
+    final mcp = await LocalMcp.start({'sse': true});
+    addTearDown(mcp.close);
+    final vault = MemoryVaultForTests();
+    final m = McpServers(vault: vault, redirectUrl: _redirect);
+    addTearDown(m.dispose);
+    await m.add(McpServerSpec(name: 'old', url: mcp.info['sseUrl'] as String, transport: 'sse'));
+    expect(m.server('old')!.status, McpServerStatus.connected, reason: m.server('old')!.error);
+    expect(m.server('old')!.protocol!.era, 'legacy');
+    expect(m.tools.keys, contains('old__echo'));
+    expect(jsonDecode(vault.raw['mcp-servers']!), [containsPair('transport', 'sse')]);
+    // Read back from the list as it was saved.
+    final again = McpServers(vault: vault, redirectUrl: _redirect);
+    addTearDown(again.dispose);
+    await again.load();
+    expect(again.server('old')!.spec.transport, 'sse');
+    expect(again.server('old')!.status, McpServerStatus.connected);
+    // HTTP+SSE with 2026-07-28 is a configuration error, said and nothing connected.
+    await m.add(
+      McpServerSpec(
+        name: 'bad',
+        url: mcp.info['sseUrl'] as String,
+        transport: 'sse',
+        protocol: 'auto',
+      ),
+    );
+    expect(m.server('bad')!.status, McpServerStatus.error);
+    expect(m.server('bad')!.error, contains('the 2025 revisions only'));
+  });
+
   group('headers (guard: kept in the vault, bound to the address)', () {
     late LocalMcp mcp;
     setUpAll(() async => mcp = await LocalMcp.start({'requireAuth': true}));

@@ -33,6 +33,7 @@ class McpHttpServerConfig {
     this.connectTimeoutMs,
     this.requestTimeoutMs,
     this.protocol,
+    this.transport,
   });
 
   final String url;
@@ -55,6 +56,12 @@ class McpHttpServerConfig {
 
   /// `legacy` (default), `auto` or `modern` (see `shared.dart`).
   final String? protocol;
+
+  /// `streamable-http` (default) or `sse`, the deprecated HTTP+SSE transport of 2024-11-05 (a GET
+  /// stream that names where to POST) for a server that has not moved on. The same headers,
+  /// `getHeaders` and `authProvider`; the 2025 revisions only, so [protocol] must be absent or
+  /// `legacy`.
+  final String? transport;
 }
 
 /// A mounted tool, for a catalogue.
@@ -328,6 +335,7 @@ Future<ConnectedMcp> connectMcpHttp(
     final timeoutMs = cfg.connectTimeoutMs ?? opts.connectTimeoutMs ?? 30000;
     Future<_ServerConnect> attempt() async {
       final mode = mcpProtocolMode(cfg.protocol, name);
+      final httpTransport = mcpHttpTransportOf(cfg.transport, mode, name);
       if (cfg.headers != null && cfg.getHeaders != null) {
         throw ArgumentError('MCP server "$name": specify either headers or getHeaders, not both');
       }
@@ -383,6 +391,7 @@ Future<ConnectedMcp> connectMcpHttp(
         capabilities: {if (sessionOf(name) != null) 'elicitation': sessionOf(name)!.capability},
         requestTimeoutMs: cfg.requestTimeoutMs ?? mcpDefaultRequestTimeoutMs,
         log: (level, message) => log(level, '[mcp] $name: $message'),
+        sse: httpTransport == 'sse',
       );
       transport = t;
       if (timedOut) unawaited(t.close());

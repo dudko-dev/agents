@@ -41,12 +41,14 @@ export interface ICoreRunOptions {
 // specifier the compiler does not follow: that package's source is checked by its own tsconfig.
 interface ILocalMcpServerLike {
   url: string
+  sseUrl?: string
   close: () => Promise<void>
 }
 const TEST_SERVERS: string = '@dudko.dev/test-servers'
 const startMcpServer = async (opts: {
   protocol: 'legacy' | 'modern'
   instructions?: string
+  sse?: boolean
 }): Promise<ILocalMcpServerLike> => {
   const mod = (await import(TEST_SERVERS)) as {
     startLocalMcpServer: (o: typeof opts) => Promise<ILocalMcpServerLike>
@@ -57,7 +59,7 @@ const startMcpServer = async (opts: {
 const runHarness = (
   o: ICoreRunOptions,
   scenario: ICoreScenario,
-  mcpServers: Record<string, { url: string; protocol: string }>,
+  mcpServers: Record<string, { url: string; protocol: string; transport?: string }>,
 ): Promise<{ stdout: string; stderr: string; code: number | null; timedOut: boolean }> =>
   new Promise((resolve, reject) => {
     const child = spawn(o.harness, {
@@ -163,16 +165,21 @@ export const runCoreScenario = async (
   o.model.use(scenario.model)
   // The scenario's MCP servers: started for this run only, closed after it.
   const started: ILocalMcpServerLike[] = []
-  const mcpServers: Record<string, { url: string; protocol: string }> = {}
+  const mcpServers: Record<string, { url: string; protocol: string; transport?: string }> = {}
   let run: Awaited<ReturnType<typeof runHarness>>
   try {
     for (const [name, server] of Object.entries(scenario.mcp?.servers ?? {})) {
       const mcp = await startMcpServer({
         protocol: server.protocol ?? 'legacy',
         ...(server.instructions ? { instructions: server.instructions } : {}),
+        ...(server.transport === 'sse' ? { sse: true } : {}),
       })
       started.push(mcp)
-      mcpServers[name] = { url: mcp.url, protocol: server.protocol ?? 'legacy' }
+      if (server.transport === 'sse' && !mcp.sseUrl) throw new Error('no HTTP+SSE endpoint')
+      mcpServers[name] =
+        server.transport === 'sse'
+          ? { url: mcp.sseUrl!, protocol: 'legacy', transport: 'sse' }
+          : { url: mcp.url, protocol: server.protocol ?? 'legacy' }
     }
     run = await runHarness(o, scenario, mcpServers)
   } finally {

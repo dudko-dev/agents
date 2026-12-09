@@ -28,6 +28,7 @@ const state = () => ({
 process.stdout.write(
   `${JSON.stringify({
     url: mcp.url,
+    sseUrl: mcp.sseUrl,
     origin: mcp.origin,
     issuer: mcp.issuer,
     tokenEndpoint: mcp.tokenEndpoint,

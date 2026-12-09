@@ -78,7 +78,12 @@ export type ProbeFault = 'unauthorized' | 'server_error' | 'garbage' | 'cors'
 
 /** How `subscriptions/listen` is answered instead (see `ILocalMcpServer.listenFaults`). */
 export type ListenFault =
-  'not_found' | 'not_allowed' | 'unauthorized' | 'forbidden' | 'unavailable' | 'silent'
+  | 'not_found'
+  | 'not_allowed'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'unavailable'
+  | 'silent'
 
 export interface ILocalMcpServerOptions extends IListenOptions {
   /** The protocol revisions to speak. Default `'legacy'`. */
@@ -1234,6 +1239,12 @@ export const startLocalMcpServer = async (
   const notifyToolsChanged = (): void => {
     modern?.notify.toolsChanged()
     for (const transport of legacyStreams) {
+      void transport
+        .send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
+        .catch(() => undefined)
+    }
+    // The HTTP+SSE sessions: the notice goes down the session's one stream.
+    for (const transport of sseSessions.values()) {
       void transport
         .send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
         .catch(() => undefined)

@@ -250,7 +250,8 @@ by default); this one is the Flutter package's own.
 
 `McpServers` is the person's own MCP servers for an agent on the device (the React package's
 `useMcpServers`): `add` (a name, an https address - http only on this device's own loopback -,
-the protocol `legacy` / `auto` / `modern`, and no authorization, a header, or OAuth), `remove`,
+the protocol `legacy` / `auto` / `modern` - or the deprecated HTTP+SSE transport
+(`transport: 'sse'`, the 2025 revisions only) -, and no authorization, a header, or OAuth), `remove`,
 `setEnabled`, `reconnect`, `refresh` after a server announced new tools (`changed`), a rule per
 tool (`setToolPermission`: always allow, always ask, never - the core's consent rules), and
 `applyTo(config)`, which gives an `AgentConfig` the connected servers' tools (`<server>__<tool>`)
@@ -300,7 +301,7 @@ no general `resources/*` or `prompts/*` API (only what skills and apps read), so
 | Streamable HTTP, the 2025 revisions (`initialize`, `Mcp-Session-Id`, the GET stream of notices) | yes | yes | `agent-dart/test/mcp_test.dart` (a legacy server) |
 | Streamable HTTP, 2026-07-28 (`server/discover`, `Mcp-Method` / `Mcp-Name`, `subscriptions/listen` reopened with backoff) | yes | yes | `mcp_test.dart` (a modern server), core scenario `16-mcp-tool-call` |
 | `protocol: legacy / auto / modern` (decided once; `auto` falls back, `modern` refuses a 2025 server) | yes | yes (the add form) | `mcp_test.dart` "auto speaks 2025…", `mcp_servers_test.dart` |
-| HTTP+SSE, the deprecated 2024-11-05 transport (`transport: 'sse'`, the 2025 revisions only) | no | no | - |
+| HTTP+SSE, the deprecated 2024-11-05 transport (`transport: 'sse'`, the 2025 revisions only; the endpoint on the stream's own origin) | yes | yes (the add form's Transport) | `mcp_test.dart` "HTTP+SSE…", `mcp_servers_test.dart` "HTTP+SSE…", core scenario `mcp-legacy-sse` |
 | Per-server connect deadline, one failing server never holds the others | yes | yes | `mcp_test.dart` "one failing server…" |
 | Message size and request deadline bounds (16 MiB, 60 s) | yes (the port's own; the SDK has none) | yes | `mcp_test.dart` "bounds" |
 | CORS diagnosis (`diagnoseMcpCors`) | n/a off the web | no (the web build reports the browser's failure as is) | - |
@@ -370,7 +371,7 @@ Apps (sandboxed frames), MCP skills and their consent card, voice, the image vie
 (with them the composer's `/orchestrate`, which runs one message as a graph of agents), page
 context; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
-And in the core: MCP Apps and MCP skills, the HTTP+SSE transport; a graph's skills; models on the device; voice; attachments to a local agent (the core takes
+And in the core: MCP Apps and MCP skills; a graph's skills; models on the device; voice; attachments to a local agent (the core takes
 text); other tabs / several windows on one conversation.
 
 ## Develop

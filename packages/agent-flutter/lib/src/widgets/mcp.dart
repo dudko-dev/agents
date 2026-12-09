@@ -600,6 +600,7 @@ class _ServerCard extends StatelessWidget {
                       [
                         l.t('mcpStatus.${view.status.name}'),
                         if (view.protocol != null) view.protocol!.version,
+                        if (view.spec.transport == 'sse') l.t('mcpTransport.sse'),
                         if (view.status == McpServerStatus.connected)
                           l.n('mcpTools', view.tools.length),
                       ].join(' · '),
@@ -786,6 +787,7 @@ class _McpServerFormState extends State<McpServerForm> {
   final _header = TextEditingController(text: 'Authorization');
   final _value = TextEditingController();
   String _protocol = 'legacy';
+  String _transport = 'streamable-http';
   McpAuthKind _auth = McpAuthKind.none;
   String? _error;
 
@@ -803,7 +805,13 @@ class _McpServerFormState extends State<McpServerForm> {
     final url = _url.text.trim();
     try {
       await widget.servers.add(
-        McpServerSpec(name: name, url: url, protocol: _protocol, auth: _auth),
+        McpServerSpec(
+          name: name,
+          url: url,
+          protocol: _transport == 'sse' ? 'legacy' : _protocol,
+          transport: _transport,
+          auth: _auth,
+        ),
         headers: _auth == McpAuthKind.headers && _value.text.isNotEmpty
             ? {_header.text.trim(): _value.text}
             : null,
@@ -848,18 +856,35 @@ class _McpServerFormState extends State<McpServerForm> {
           ),
           gap,
           DropdownButtonFormField<String>(
-            initialValue: _protocol,
+            key: const ValueKey('mcp-transport'),
+            initialValue: _transport,
             isExpanded: true,
-            decoration: deco(l.t('mcpProtocol')),
+            decoration: deco(l.t('mcpTransport')),
             items: [
-              for (final p in mcpProtocolModes)
+              for (final p in mcpHttpTransports)
                 DropdownMenuItem(
                   value: p,
-                  child: Text(p, style: t.text()),
+                  child: Text(l.t('mcpTransport.$p'), style: t.text()),
                 ),
             ],
-            onChanged: (v) => setState(() => _protocol = v ?? 'legacy'),
+            onChanged: (v) => setState(() => _transport = v ?? 'streamable-http'),
           ),
+          gap,
+          // HTTP+SSE has no 2026-07-28 form: the protocol is the 2025 revisions there.
+          if (_transport != 'sse')
+            DropdownButtonFormField<String>(
+              initialValue: _protocol,
+              isExpanded: true,
+              decoration: deco(l.t('mcpProtocol')),
+              items: [
+                for (final p in mcpProtocolModes)
+                  DropdownMenuItem(
+                    value: p,
+                    child: Text(p, style: t.text()),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _protocol = v ?? 'legacy'),
+            ),
           gap,
           DropdownButtonFormField<McpAuthKind>(
             initialValue: _auth,

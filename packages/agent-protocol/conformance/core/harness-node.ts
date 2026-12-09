@@ -44,7 +44,11 @@ await harness({ core: 'node', version: version() }, async (scenario, emit) => {
     mcpServers: Object.fromEntries(
       Object.entries(mcpServersEnv()).map(([name, s]) => [
         name,
-        { url: s.url, ...(s.protocol === 'modern' ? { protocol: 'modern' } : {}) },
+        {
+          url: s.url,
+          ...(s.protocol === 'modern' ? { protocol: 'modern' } : {}),
+          ...(s.transport === 'sse' ? { transport: 'sse' } : {}),
+        },
       ]),
     ),
     logLevel: 'none',

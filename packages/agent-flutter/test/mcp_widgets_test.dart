@@ -259,5 +259,13 @@ void main() {
     await tester.pump();
     expect(find.textContaining('not an http(s) address'), findsOneWidget);
     expect(servers.servers, isEmpty);
+    // HTTP+SSE speaks the 2025 revisions only: the protocol choice goes away with it.
+    expect(find.text('Protocol'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('mcp-transport')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('HTTP+SSE (2024-11-05, deprecated)').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Protocol'), findsNothing);
+    await guidelines(tester);
   });
 }

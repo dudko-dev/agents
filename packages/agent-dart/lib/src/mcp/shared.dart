@@ -250,6 +250,28 @@ String mcpProtocolMode(Object? protocol, String server) {
   );
 }
 
+/// The HTTP transports a server can be reached over (`McpHttpServerConfig.transport`).
+const mcpHttpTransports = ['streamable-http', 'sse'];
+
+/// The transport of an HTTP server's config: `streamable-http` when absent. `sse` is the
+/// deprecated HTTP+SSE transport (2024-11-05): a `GET` stream that names where to POST. It has no
+/// 2026-07-28 form, so with it `protocol` must be absent or `legacy`. Anything else is a
+/// configuration error, said before anything is started.
+String mcpHttpTransportOf(Object? transport, String protocol, String server) {
+  if (transport == null || transport == 'streamable-http') return 'streamable-http';
+  if (transport != 'sse') {
+    throw ArgumentError(
+      'MCP server "$server": transport must be \'streamable-http\' or \'sse\' (got ${transport is String ? jsonEncode(transport) : transport})',
+    );
+  }
+  if (protocol != 'legacy') {
+    throw ArgumentError(
+      'MCP server "$server": the \'sse\' transport speaks the 2025 revisions only - leave protocol out or set it to \'legacy\'',
+    );
+  }
+  return 'sse';
+}
+
 /// Added to the error of a `protocol: 'modern'` connect that the server did not accept.
 const mcpModernRefusedHint =
     "protocol: 'modern' accepts only a server that offers $mcpModernProtocolVersion; "

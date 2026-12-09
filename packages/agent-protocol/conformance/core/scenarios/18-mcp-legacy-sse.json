@@ -1,0 +1,40 @@
+{
+  "protocolVersion": "1",
+  "name": "mcp-legacy-sse",
+  "description": "Planning off, one MCP server the runner starts on the deprecated HTTP+SSE transport (2024-11-05: a GET stream that names where to POST, the 2025 revisions only): its tools mounted as <server>__<tool>, the model calls one, the answer comes back over the stream to the model, which then answers.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 4,
+    "maxStepsPerTask": 4
+  },
+  "mcp": {
+    "servers": {
+      "old": { "transport": "sse" }
+    }
+  },
+  "goal": "Echo c.",
+  "model": {
+    "rules": [
+      {
+        "when": { "stage": "replanner" },
+        "reply": { "json": { "mode": "finish", "decision": "finish", "reason": "done" } }
+      },
+      {
+        "when": { "stage": "executor", "toolResults": 0 },
+        "reply": { "toolCalls": [{ "name": "old__echo", "args": { "text": "c" } }] }
+      }
+    ],
+    "fallback": { "text": "The server said echo:c." }
+  },
+  "expect": {
+    "events": [
+      { "type": "step.tool-call", "name": "old__echo", "input": { "text": "c" } },
+      { "type": "step.tool-result", "name": "old__echo", "ok": true, "output": "echo:c" },
+      { "type": "final", "text": "The server said echo:c." }
+    ],
+    "absent": [{ "type": "tool.approval-requested" }],
+    "result": { "text": "The server said echo:c.", "steps": 1 },
+    "stages": ["executor", "executor"]
+  }
+}

@@ -20,9 +20,16 @@ export const modelEnv = (): { baseURL: string; model: string } => {
 }
 
 // The scenario's MCP servers the runner started: name -> URL and revision ('legacy' | 'modern').
-export const mcpServersEnv = (): Record<string, { url: string; protocol: string }> => {
+export const mcpServersEnv = (): Record<string, IMcpServerEnv> => {
   const raw = process.env[MCP_SERVERS_ENV]
-  return raw ? (JSON.parse(raw) as Record<string, { url: string; protocol: string }>) : {}
+  return raw ? (JSON.parse(raw) as Record<string, IMcpServerEnv>) : {}
+}
+
+// One server: its URL (the stream's, with `transport: 'sse'`), its revision and transport.
+export interface IMcpServerEnv {
+  url: string
+  protocol: string
+  transport?: string
 }
 
 const replacer = (_key: string, value: unknown): unknown =>
