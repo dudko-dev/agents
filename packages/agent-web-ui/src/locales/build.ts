@@ -177,6 +177,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     memoryUndo: t('memoryUndo'),
     memoryUndone: t('memoryUndone'),
     historyEmpty: t('historyEmpty'),
+    chatNotHere: t('chatNotHere'),
     deleteChat: t('deleteChat'),
     messagesCount: (count) => t('messagesCount', { count }),
     approvalLead: t('approvalLead'),

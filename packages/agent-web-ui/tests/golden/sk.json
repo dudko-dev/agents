@@ -112,6 +112,7 @@
  "memoryUndo": "Späť",
  "memoryUndone": "Vrátené späť",
  "historyEmpty": "Zatiaľ žiadne uložené chaty.",
+ "chatNotHere": "Tento chat na tomto zariadení nie je. Chaty sa ukladajú v prehliadači, v ktorom vznikli: odkaz na chat ho otvorí len tam.",
  "deleteChat": "Odstrániť chat",
  "messagesCount([0])": "⟦sk: 0⟧ správ",
  "messagesCount([1])": "⟦sk: 1⟧ správa",

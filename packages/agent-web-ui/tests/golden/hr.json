@@ -112,6 +112,7 @@
  "memoryUndo": "Poništi",
  "memoryUndone": "Poništeno",
  "historyEmpty": "Još nema spremljenih razgovora.",
+ "chatNotHere": "Ovaj razgovor nije na ovom uređaju. Razgovori se čuvaju u pregledniku u kojem su nastali: poveznica na razgovor otvara ga samo ondje.",
  "deleteChat": "Izbriši razgovor",
  "messagesCount([0])": "⟦hr: 0⟧ poruka",
  "messagesCount([1])": "⟦hr: 1⟧ poruka",

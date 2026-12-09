@@ -112,6 +112,7 @@
  "memoryUndo": "Kumoa",
  "memoryUndone": "Kumottu",
  "historyEmpty": "Ei vielä tallennettuja keskusteluja.",
+ "chatNotHere": "Tätä keskustelua ei ole tällä laitteella. Keskustelut säilyvät selaimessa, jossa ne aloitettiin: linkki keskusteluun avaa sen vain siellä.",
  "deleteChat": "Poista keskustelu",
  "messagesCount([0])": "⟦fi: 0⟧ viestiä",
  "messagesCount([1])": "⟦fi: 1⟧ viesti",

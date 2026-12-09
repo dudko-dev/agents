@@ -41,8 +41,11 @@ export interface UseChatHistoryReturn {
   /** The open conversation (the agent's memory session). */
   currentId: string
   loading: boolean
-  /** Open a saved conversation. */
-  select: (id: string) => Promise<void>
+  /**
+   * Open a saved conversation. Resolves `true` when it was opened, `false` when no chat of that id
+   * is saved here (nothing is opened or created). A history of your own may resolve nothing.
+   */
+  select: (id: string) => Promise<boolean | void>
   /** Start an empty conversation. */
   newChat: () => void
   /** Delete a conversation (and start a new one if it was open). */
@@ -208,6 +211,7 @@ export const useChatHistory = (
       serially(async () => {
         const record = await store.get(id).catch(() => undefined)
         if (record) show(record)
+        return Boolean(record)
       }),
     [store, serially, show],
   )

@@ -112,6 +112,7 @@
  "memoryUndo": "Cofnij",
  "memoryUndone": "Cofnięto",
  "historyEmpty": "Nie ma jeszcze zapisanych czatów.",
+ "chatNotHere": "Tej rozmowy nie ma na tym urządzeniu. Rozmowy są przechowywane w przeglądarce, w której powstały: link do rozmowy otwiera ją tylko tam.",
  "deleteChat": "Usuń czat",
  "messagesCount([0])": "⟦pl: 0⟧ wiadomości",
  "messagesCount([1])": "⟦pl: 1⟧ wiadomość",

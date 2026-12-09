@@ -112,6 +112,7 @@
  "memoryUndo": "Zpět",
  "memoryUndone": "Vráceno zpět",
  "historyEmpty": "Zatím žádné uložené chaty.",
+ "chatNotHere": "Tento chat na tomto zařízení není. Chaty se ukládají v prohlížeči, ve kterém vznikly: odkaz na chat ho otevře jen tam.",
  "deleteChat": "Smazat chat",
  "messagesCount([0])": "⟦cs: 0⟧ zpráv",
  "messagesCount([1])": "⟦cs: 1⟧ zpráva",

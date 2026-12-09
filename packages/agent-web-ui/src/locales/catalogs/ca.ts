@@ -159,6 +159,8 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Pregunta abans de cada crida a una eina',
   'cmd.readOnly': 'Només lectura; rebutja els canvis',
   historyEmpty: 'Encara no hi ha cap xat desat.',
+  chatNotHere:
+    "Aquest xat no és en aquest dispositiu. Els xats es desen al navegador on es van crear: un enllaç a un xat només l'obre allà.",
   deleteChat: 'Suprimeix el xat',
   messagesCount: {
     one: '{count} missatge',

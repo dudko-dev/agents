@@ -203,6 +203,14 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   up), `chatTitle`, and the merge of two tabs' saves (`mergeChatRecord`, `saveChat` - one
   readwrite transaction, `putMerged` -, `unchangedSince`, `ownUnsaved`): this tab's new messages by
   identity, each placed by when its turn began (`ChatMessage.startedAt`), only inserts.
+- `src/chat-binding.ts` — `createChatBinding` (the saved chat shown bound to a host: `request` /
+  `update` / `intend` / `onChange`, `notHere` and `opening` as a snapshot), `isChatId` (the chat-id
+  rule: a lower-case UUID or `chat-<time>-<random>`, `MAX_CHAT_ID`), `chatIdOf`,
+  `chatIdOfFragment` / `chatFragment` (`#chat=<id>`). The React package's `useChatBinding`
+  (`<AgentChat chatId onChatChange>`), the element's `chat` / `dd-agent-chat-change` and Flutter's
+  `ChatBinding` (a port) wire it. A guard: an id is read from a store only after `isChatId`;
+  `tests/chat-binding.test.ts` (hostile ids, an absent id, the causes, stale reads) with a mutation
+  check each.
 - `src/util.ts` — `errMessage`, `followOtherTabs` / `listenToOtherTabs` (coalesced change notices
   from other tabs; the core's module or a LOADER of it - called only for a database to follow, the
   follow starts once it resolves, a stop before that starts none: `tests/tabs.test.ts`),

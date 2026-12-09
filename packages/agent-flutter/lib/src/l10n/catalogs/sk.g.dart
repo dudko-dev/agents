@@ -163,6 +163,8 @@ const Map<String, Object> catalogSk = {
   'cmd.askAll': 'Pýtať sa pred každým volaním nástroja',
   'cmd.readOnly': 'Len čítať; zmeny odmietať',
   'historyEmpty': 'Zatiaľ žiadne uložené chaty.',
+  'chatNotHere':
+      'Tento chat na tomto zariadení nie je. Chaty sa ukladajú v prehliadači, v ktorom vznikli: odkaz na chat ho otvorí len tam.',
   'deleteChat': 'Odstrániť chat',
   'messagesCount': {
     'one': '{count} správa',

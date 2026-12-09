@@ -112,6 +112,7 @@
  "memoryUndo": "Anular",
  "memoryUndone": "Anulado",
  "historyEmpty": "Ainda não há conversas guardadas.",
+ "chatNotHere": "Esta conversa não está neste dispositivo. As conversas ficam no navegador em que foram criadas: uma ligação para uma conversa só a abre lá.",
  "deleteChat": "Eliminar a conversa",
  "messagesCount([0])": "⟦pt: 0⟧ mensagem",
  "messagesCount([1])": "⟦pt: 1⟧ mensagem",

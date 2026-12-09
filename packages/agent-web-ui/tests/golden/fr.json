@@ -112,6 +112,7 @@
  "memoryUndo": "Annuler",
  "memoryUndone": "Annulé",
  "historyEmpty": "Aucune discussion enregistrée pour l’instant.",
+ "chatNotHere": "Cette conversation n'est pas sur cet appareil. Les conversations restent dans le navigateur où elles ont été créées : un lien vers l'une d'elles ne l'ouvre que là.",
  "deleteChat": "Supprimer la discussion",
  "messagesCount([0])": "⟦fr: 0⟧ message",
  "messagesCount([1])": "⟦fr: 1⟧ message",

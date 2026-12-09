@@ -151,6 +151,8 @@ const Map<String, Object> catalogHt = {
   'cmd.askAll': 'Mande anvan chak apèl zouti',
   'cmd.readOnly': 'Li sèlman; refize chanjman',
   'historyEmpty': 'Pa gen chat ki anrejistre ankò.',
+  'chatNotHere':
+      'Konvèsasyon sa a pa sou aparèy sa a. Konvèsasyon yo rete nan navigatè kote yo te kreye yo: yon lyen pou youn louvri l sèlman la.',
   'deleteChat': 'Efase chat la',
   'messagesCount': {'one': '{count} mesaj', 'other': '{count} mesaj'},
   'approvalLead': 'Asistan an vle lanse',

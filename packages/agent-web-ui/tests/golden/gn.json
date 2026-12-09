@@ -112,6 +112,7 @@
  "memoryUndo": "Mbojevy",
  "memoryUndone": "Oñembojevýma",
  "historyEmpty": "Ndaipóri gueteri chat oñeñongatúva.",
+ "chatNotHere": "Ko ñomongeta ndaipóri ko mba'e'ápe. Ñomongeta oñeñongatu kundahárape oñemoheñói haguépe: peteĩ juajuha ombojuruja chupe upépe añoite.",
  "deleteChat": "Embogue chat",
  "messagesCount([0])": "⟦gn: 0⟧ marandu",
  "messagesCount([1])": "⟦gn: 1⟧ marandu",

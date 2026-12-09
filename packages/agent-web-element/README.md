@@ -193,6 +193,7 @@ Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 | `backendFetch` | The `fetch` the chat reaches the gateway with (default the page's own): a function with `fetch`'s signature that carries each request another way - a VS Code webview's `postMessage` to its extension host (`apps/vscode` in the monorepo does), a worker, a test double. It gets the full URL under `backend` and answers a `Response` (the events as a streamed `text/event-stream` body). A property only |
 | `backendCredentials` | `fetch`'s `credentials` for the gateway: `'include'` (a cookie sent cross-site - an anonymous visitor cookie), `'same-origin'` (default), `'omit'` (also the attribute `backend-credentials`) |
 | `session` | The gateway session: set it to continue one (its transcript is replayed); read it for the current one (the first message starts a session; `dd-agent-session` tells every change) |
+| `chat` | Saved chats (in this browser, without `backend`): set it to open that saved chat - one not saved here is said in words ("This chat is not on this device") and nothing is created; read it for the chat shown (`undefined`: a new chat, not saved yet; `dd-agent-chat-change` tells every change). Only a chat id is taken (a lower-case UUID, or the `chat-…` of earlier versions); anything else is ignored. Also the attribute. See [Link a conversation to your page's address](#link-a-conversation-to-your-pages-address) |
 | `sessionPersist` | Where `session-storage` keeps the session's id: `'tab'` (default: `sessionStorage`, each tab its own conversation) or `'browser'` (`localStorage`: every tab of the site on one conversation, followed across tabs without a reload - see [One conversation in every tab](#one-conversation-in-every-tab-session-persistbrowser)). Also the attribute `session-persist` |
 | `textOnly` | A text-only chat: no "+", no paste or drop of files and images, no dictation, no voice message. Default: `true` with `backend`, else `false` (also the attribute `text-only`) |
 | `pageContext` | What the person is looking at, read when a message is sent and passed with it - every collector OFF unless switched on: `{ collect: { path: true, title: true, selection: true, focus: { includeValues: true }, geolocation: { precision: 2 } }, extra: () => ({ … }), include, exclude, maxChars }` (the React package's [docs/chat.md](../agent-web-react/docs/chat.md#page-context-what-the-person-is-looking-at) lists the collectors). The focus and the selection are read OUTSIDE the chat; a password / hidden / card / one-time-code field's value never. With `backend` it goes to the server as the message's `context` (the gateway keeps only its `contextKeys`). Wins over the attribute `page-context`. `options.showPageContext: false` hides the "Sharing: …" chip |
@@ -239,6 +240,7 @@ For plain HTML, strings only. A property of the same meaning wins over its attri
 | `session` | A gateway session to continue (`[A-Za-z0-9_-]{1,64}`) |
 | `session-storage` | A key: the session's id is kept under it (in `sessionStorage`, or `localStorage` with `session-persist="browser"`), so a reload continues the conversation (its transcript replayed) |
 | `session-persist` | `tab` (default) \| `browser`: where `session-storage` keeps the id - this tab only, or every tab of the site (one conversation, followed across tabs) |
+| `chat` | A saved chat to open (a lower-case UUID or `chat-…`; anything else is ignored) - see the property |
 | `text-only` | `text-only` (or `on`) / `text-only="off"`: a text-only chat, or not (default: on with `backend`) |
 | `page-context` | The collectors to switch on, by name, separated by spaces: `page-context="path title selection"` (`url`, `path`, `title`, `language`, `referrer`, `focus`, `selection`, `geolocation`, `viewport`, `scroll`, `headings`, `time`, `colorScheme`, `device`; an unknown name is left out with a warning). A field's value is never switched on from the markup - that is the property's `focus: { includeValues: true }` |
 | `light-dom` | Draw this element's chat in the page's DOM instead of a shadow root (read once, when the element is first put on the page) - see "Shadow DOM, or the light DOM" |
@@ -295,6 +297,50 @@ ancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENT
 | `dd-agent-event` | `{ event }` - every event of the core, as it comes |
 | `dd-agent-tool-result` | `{ tool, callId, ok, output, live }` - a tool call of the agent ended (its name, its result - or the error when `ok` is false). `live`: a call of a run started from THIS element, as it happens; with `backend`, false for the calls of the session's replay (a reload, `session` set) and of a turn another tab or client started - so a page acts on what its visitor's own message caused once, not again on every reload. `callId`: with `backend` the event's cursor on the gateway's stream, else a number the element counts; act on one id once. A helper's calls are not told |
 | `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`; with `session-persist="browser"` also when another tab started or dropped one and this element followed) |
+| `dd-agent-chat-change` | `{ chatId, cause }` - saved chats (no `backend`): the saved chat shown changed. `cause`: `pick` (a chat picked in the list), `new` (New chat; `chatId` `undefined` - not saved yet), `delete` (the open chat deleted), `saved` (a new chat's first save), `latest` (the latest opened at the start), `not-here` (what is shown instead of a `chat` not saved here), `other`. Not told for what `chat` itself asked |
+
+## Link a conversation to your page's address
+
+The element never changes your page's address. Your page can keep the open chat in it, opt-in:
+set `chat` from the address, and write the address on `dd-agent-chat-change`. Use the fragment,
+`#chat=<id>` - a fragment is not sent to your server, so it is in no server log and in no
+`Referer` sent to other sites. `chatIdOfFragment` reads it (checked: anything that is not a chat id
+names nothing) and `chatFragment` writes it:
+
+```html
+<dd-agent-chat id="chat"></dd-agent-chat>
+<script type="module">
+  import { chatIdOfFragment, chatFragment } from '@dudko.dev/agent-web-element'
+  const el = document.getElementById('chat')
+  el.chat = chatIdOfFragment(location.hash)
+  el.addEventListener('dd-agent-chat-change', ({ detail: { chatId, cause } }) => {
+    const url = location.pathname + location.search + chatFragment(chatId)
+    // A new history entry for the person's own move, the same entry for the rest.
+    if (cause === 'pick' || cause === 'new') history.pushState(null, '', url)
+    else history.replaceState(null, '', url)
+  })
+  addEventListener('popstate', () => (el.chat = chatIdOfFragment(location.hash))) // Back / Forward
+</script>
+```
+
+Set the `chat` PROPERTY from the address (the attribute works for the first value; an attribute
+set again to the value it has is no change). A path (`/chat/<id>`) or a query (`?chat=<id>`) work
+the same way, but both are sent to your server with every load and land in its logs (a query in
+`Referer` too): keep to the fragment unless your routes need the path.
+
+What a link opens: saved chats are kept in THIS browser (IndexedDB) only. Opened in another
+browser, on another device or by another person, a link opens nothing - the chat says "This chat
+is not on this device" and starts a new chat; nothing is read from anywhere else, and the link gives
+nobody access to anything.
+
+With `backend` the conversation is the gateway's session (`session`, `dd-agent-session`), and
+isolation is the GATEWAY's: its auth (a visitor token in `backendHeaders`, a cookie with
+`backend-credentials="include"`, a bearer, its `admit` hook) decides whose session it is. Behind a
+gateway WITHOUT auth the session id IS the capability to read and continue that conversation:
+never put it in an address then. The Temporal swarm cannot tie a session to its visitor (it has no
+owner check - agent-protocol's
+[known gaps](https://github.com/dudko-dev/agents/tree/main/packages/agent-protocol#known-gaps)):
+whoever has the id reaches the session, so keep its session ids out of addresses.
 
 ## An agent on a server: `backend`
 
@@ -467,7 +513,7 @@ accepts), for a page or a wrapper that wants the same rules:
 | Export | What |
 | --- | --- |
 | `AgentChatElement`, `defineAgentChat(tag, { shadow? })`, `AGENT_CHAT_TAG`, `SLOT_NAMES`, `OBSERVED_ATTRIBUTES`, `LIGHT_DOM_ATTRIBUTE` | The element, its definition under a name, its tag, slots and attributes |
-| `AGENT_EVENTS`, `elementEventsOf`, `AgentElementEventMap` and the details (`ReadyDetail`, `SessionDetail`, `MessageDetail`, `RunStartDetail`, `RunEndDetail`, `ErrorDetail`, `ApprovalRequestedDetail`, `EventDetail`) | The [events](#events) |
+| `AGENT_EVENTS`, `elementEventsOf`, `AgentElementEventMap` and the details (`ReadyDetail`, `SessionDetail`, `ChatChangeDetail`, `MessageDetail`, `RunStartDetail`, `RunEndDetail`, `ErrorDetail`, `ApprovalRequestedDetail`, `EventDetail`) | The [events](#events) |
 | `parseTheme`, `parseLang`, `parseSwitch`, `parseText`, `parseCredentials` | An attribute's text to a value (`undefined` for anything not one of the known shapes) |
 | `parseBackend(value, base?)` | `backend`: an `http(s)` URL (relative ones against `base`), never one with credentials in it |
 | `parseSessionId(value)` | `session`: `[A-Za-z0-9_-]{1,64}` |
@@ -476,6 +522,7 @@ accepts), for a page or a wrapper that wants the same rules:
 | `CHAT_OPTION_KEYS`, `COMPOSER_OPTION_KEYS`, `pickOptions`, `chatPropsOf` | Which keys `options` / `composer` take, and the chat's props from the element's inputs (with `backend`: text only, no saved chats, no consent chip, no context meter, no "Always allow" unless turned on) |
 | `CHAT_CSS`, `elementCss`, `shadowChatCss`, `shadowCss`, `ICON_SHAPES`, `RESET_TAGS`, `splitSelectors`, `topLevelRules` | The stylesheets of both modes and what they are built from |
 | `ChatHistoryStore` | The ui package's saved chats, the very class the chat checks for |
+| `isChatId`, `chatIdOf`, `chatIdOfFragment`, `chatFragment` | The chat-id rule `chat` takes, and `#chat=<id>` read and written ([above](#link-a-conversation-to-your-pages-address)) |
 | Types: `ElementInputs`, `ElementTheme`, `ElementAgentOptions`, `ElementRemote`, `HostContent`, `RenderToolCard`, `DefineAgentChatOptions` | |
 
 ## Models on this device: `<dd-device-models>`

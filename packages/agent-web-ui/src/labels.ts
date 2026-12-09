@@ -205,6 +205,11 @@ export interface AgentLabels {
 
   // ── chat history ───────────────────────────────────────────────────────────
   historyEmpty: string
+  /**
+   * The chat the host asked for (`chatId`, the element's `chat`) is not saved on this device:
+   * nothing is opened or created.
+   */
+  chatNotHere: string
   deleteChat: string
   messagesCount: (n: number) => string
 
@@ -944,6 +949,8 @@ export const defaultLabels: AgentLabels = {
   bytes: kb,
 
   historyEmpty: 'No saved chats yet.',
+  chatNotHere:
+    'This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.',
   deleteChat: 'Delete chat',
   messagesCount: (n) => plural(n, 'message', 'messages'),
 

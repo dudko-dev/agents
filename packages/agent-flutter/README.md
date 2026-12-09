@@ -180,6 +180,38 @@ id, title, createdAt, updatedAt, messages, totalUsage, source) for the history l
 reopened chat continues). Why sembast: pure Dart, the same API and data on every platform
 including the web, no native library to ship, BSD-2.
 
+### A chat in your app's routes
+
+`AgentChat` never changes a route by itself. Your app can bind the open chat to its own routing
+(a deep link, a route parameter), opt-in: `chatId` names the saved chat to show, `onChatChange`
+tells you which saved chat is shown and why:
+
+```dart
+AgentChat(
+  controller: controller,
+  history: ChatStore(db),
+  chatId: state.pathParameters['chat'],          // go_router, or your own routing
+  onChatChange: (id, cause) {
+    final to = id == null ? '/chat' : '/chat/$id';
+    // A new entry for the person's own move, the same one for the rest.
+    cause == ChatChangeCause.pick || cause == ChatChangeCause.newChat
+        ? context.push(to)
+        : context.replace(to);
+  },
+)
+```
+
+Only a chat id is taken (`isChatId`: a lower-case UUID, or the `chat-…` of earlier versions);
+anything else is ignored, never looked up. Saved chats are on THIS device only: a link opened on
+another device or by another person opens nothing - the chat says "This chat is not on this
+device" in words (`chatNotHere`, `showChatNotHere`) and starts a new chat; nothing is created or
+read from anywhere else. Deep links themselves (an app link, a custom scheme, a web address) are
+your app's routing: on the web, a fragment (`#chat=<id>`) is not sent to your server. With an
+agent on a server (`RemoteAgentController`) the conversation is the gateway's session, and
+isolation is the gateway's auth: behind a gateway without auth a session id is the capability to
+read the conversation - never put it in a link then (the Temporal swarm has no owner check; see
+agent-protocol's known gaps). `ChatBinding` is the same logic without the widget.
+
 ### Resuming a run on the device
 
 `SembastRunStore(db)` keeps the core's run checkpoints in the same database (a store `runs`):

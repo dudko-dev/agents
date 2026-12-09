@@ -152,6 +152,8 @@ export const catalog = {
   'cmd.askAll': 'Ask before every tool call',
   'cmd.readOnly': 'Only read; refuse changes',
   historyEmpty: 'No saved chats yet.',
+  chatNotHere:
+    'This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.',
   deleteChat: 'Delete the chat',
   messagesCount: { one: '{count} message', other: '{count} messages' },
   approvalLead: 'The assistant wants to run',

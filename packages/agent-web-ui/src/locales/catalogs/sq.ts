@@ -156,6 +156,8 @@ export const catalog: AgentLabelCatalog = {
   'cmd.askAll': 'Pyet përpara çdo thirrjeje mjeti',
   'cmd.readOnly': 'Vetëm lexim; refuzo ndryshimet',
   historyEmpty: 'Ende nuk ka biseda të ruajtura.',
+  chatNotHere:
+    'Kjo bisedë nuk është në këtë pajisje. Bisedat ruhen në shfletuesin ku u krijuan: një lidhje drejt një bisede e hap atë vetëm atje.',
   deleteChat: 'Fshi bisedën',
   messagesCount: { one: '{count} mesazh', other: '{count} mesazhe' },
   approvalLead: 'Asistenti dëshiron të ekzekutojë',

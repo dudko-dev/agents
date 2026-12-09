@@ -159,6 +159,8 @@ const Map<String, Object> catalogIt = {
   'cmd.askAll': 'Chiedi prima di ogni chiamata a uno strumento',
   'cmd.readOnly': 'Solo lettura; rifiuta le modifiche',
   'historyEmpty': 'Ancora nessuna chat salvata.',
+  'chatNotHere':
+      'Questa chat non è su questo dispositivo. Le chat restano nel browser in cui sono state create: un link a una chat la apre solo lì.',
   'deleteChat': 'Elimina la chat',
   'messagesCount': {
     'one': '{count} messaggio',

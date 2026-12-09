@@ -155,6 +155,8 @@ const Map<String, Object> catalogGn = {
   'cmd.askAll': 'Eporandu peteĩteĩ herramienta ñehenói mboyve',
   'cmd.readOnly': 'Moñe’ẽ añoite; ojejoko ñemoambue',
   'historyEmpty': 'Ndaipóri gueteri chat oñeñongatúva.',
+  'chatNotHere':
+      'Ko ñomongeta ndaipóri ko mba\'e\'ápe. Ñomongeta oñeñongatu kundahárape oñemoheñói haguépe: peteĩ juajuha ombojuruja chupe upépe añoite.',
   'deleteChat': 'Embogue chat',
   'messagesCount': {'one': '{count} marandu', 'other': '{count} marandu'},
   'approvalLead': 'Pytyvõhára omomba’apose',

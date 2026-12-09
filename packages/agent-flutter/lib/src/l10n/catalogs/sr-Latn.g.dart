@@ -158,6 +158,8 @@ const Map<String, Object> catalogSrLatn = {
   'cmd.askAll': 'Pitaj pre svakog poziva alatke',
   'cmd.readOnly': 'Samo čitaj; odbij izmene',
   'historyEmpty': 'Još nema sačuvanih razgovora.',
+  'chatNotHere':
+      'Ovog razgovora nema na ovom uređaju. Razgovori se čuvaju u pregledaču u kom su nastali: veza ka razgovoru otvara ga samo tamo.',
   'deleteChat': 'Izbriši razgovor',
   'messagesCount': {'one': '{count} poruka', 'few': '{count} poruke', 'other': '{count} poruka'},
   'approvalLead': 'Asistent želi da pokrene',

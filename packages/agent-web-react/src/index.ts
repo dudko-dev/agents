@@ -24,6 +24,8 @@ export type {
   UseChatHistoryOptions,
   UseChatHistoryReturn,
 } from './hooks/use-chat-history.js'
+export { useChatBinding } from './hooks/use-chat-binding.js'
+export type { UseChatBindingOptions, UseChatBindingReturn } from './hooks/use-chat-binding.js'
 export { useVirtualFiles } from './hooks/use-virtual-files.js'
 export type { UseVirtualFilesReturn } from './hooks/use-virtual-files.js'
 export { useSpeechToText } from './hooks/use-speech-to-text.js'
@@ -106,8 +108,22 @@ export type {
 
 // ── Chat history, labels (i18n), composer helpers, images ────────────────────
 export { ChatHistoryStore, attachmentsText, chatTitle, newChatId } from '@dudko.dev/agent-web-ui'
+// A saved chat bound to the host (`<AgentChat chatId onChatChange>`): the id rule, the fragment.
+export {
+  chatFragment,
+  chatIdOf,
+  chatIdOfFragment,
+  createChatBinding,
+  isChatId,
+} from '@dudko.dev/agent-web-ui'
 export type {
   AttachmentTexts,
+  ChatBinding,
+  ChatBindingOptions,
+  ChatBindingSnapshot,
+  ChatBindingView,
+  ChatChange,
+  ChatChangeCause,
   ChatRecord,
   ChatSummary,
   ChatHistoryStoreOptions,

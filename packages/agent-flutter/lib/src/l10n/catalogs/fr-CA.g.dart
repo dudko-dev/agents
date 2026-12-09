@@ -162,6 +162,8 @@ const Map<String, Object> catalogFrCA = {
   'cmd.askAll': 'Demander avant chaque appel d’outil',
   'cmd.readOnly': 'Lecture seule; refuser les modifications',
   'historyEmpty': 'Aucune discussion enregistrée pour l’instant.',
+  'chatNotHere':
+      'Cette conversation n\'est pas sur cet appareil. Les conversations restent dans le navigateur où elles ont été créées : un lien vers l\'une d\'elles ne l\'ouvre que là.',
   'deleteChat': 'Supprimer la discussion',
   'messagesCount': {
     'one': '{count} message',

@@ -28,7 +28,15 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
 - **Saved chats** - `ChatHistoryStore` (IndexedDB, memory fallback) and the merge of two tabs'
   saves of one chat. A new chat's id (`newChatId()`) is a UUID in lower case; ids of earlier
   versions (`chat-<time>-<random>`) stay valid. The list is ordered by each record's own times
-  (`byRecency`: updated, then created), never by its id.
+  (`byRecency`: updated, then created), never by its id. `createChatBinding` binds the chat shown
+  to a HOST (its state, its address - opt-in; the chat never changes an address itself): `request`
+  the chat the host names (opened when saved here, `notHere` said in words when not - nothing
+  created; anything that is not a chat id ignored), `update` with every state of the history,
+  `onChange(chatId, { cause })` when the saved chat shown changes (`pick` / `new` / `delete` - the
+  person's moves, told before with `intend` - `saved`, `latest`, `not-here`, `other`). `isChatId`
+  is the id rule (a lower-case UUID, or `chat-…`); `chatIdOfFragment` / `chatFragment` read and
+  write `#chat=<id>`. The React package's `<AgentChat chatId onChatChange>` and the element's
+  `chat` / `dd-agent-chat-change` are this.
 - **The security cores**, as strings and plain objects: the sandboxed frame for untrusted HTML,
   the MCP Apps frame (its policy, its shell, the extension's JSON-RPC bridge) and the MCP Apps
   sandbox page a server serves on an origin of its own.

@@ -160,6 +160,8 @@ const Map<String, Object> catalogRo = {
   'cmd.askAll': 'Întreabă înainte de fiecare apel de instrument',
   'cmd.readOnly': 'Doar citire; schimbările sunt refuzate',
   'historyEmpty': 'Nicio conversație salvată încă.',
+  'chatNotHere':
+      'Această conversație nu este pe acest dispozitiv. Conversațiile rămân în browserul în care au fost create: un link către o conversație o deschide doar acolo.',
   'deleteChat': 'Ștergeți conversația',
   'messagesCount': {'one': '{count} mesaj', 'few': '{count} mesaje', 'other': '{count} de mesaje'},
   'approvalLead': 'Asistentul vrea să ruleze',

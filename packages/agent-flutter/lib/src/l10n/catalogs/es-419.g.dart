@@ -158,6 +158,8 @@ const Map<String, Object> catalogEs419 = {
   'cmd.askAll': 'Preguntar antes de cada llamada a una herramienta',
   'cmd.readOnly': 'Solo leer; rechazar cambios',
   'historyEmpty': 'Aún no hay chats guardados.',
+  'chatNotHere':
+      'Este chat no está en este dispositivo. Los chats se guardan en el navegador donde se crearon: un enlace a un chat solo lo abre allí.',
   'deleteChat': 'Eliminar el chat',
   'messagesCount': {
     'one': '{count} mensaje',

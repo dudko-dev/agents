@@ -6,6 +6,7 @@ import type { VirtualFileSystem } from '@dudko.dev/agent-web'
 import {
   activeElementOf,
   ChatHistoryStore,
+  type ChatChange,
   chatPresetIdOf,
   chatPresetLook,
   chatPresetOf,
@@ -21,6 +22,7 @@ import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useFollowScroll } from '../hooks/use-follow-scroll.js'
 import { useChatHistory, type UseChatHistoryReturn } from '../hooks/use-chat-history.js'
+import { useChatBinding } from '../hooks/use-chat-binding.js'
 import {
   useMcpAppHost,
   type AppRequestView,
@@ -36,7 +38,7 @@ import { ChatHistoryList, type ChatHistoryListProps } from './ChatHistoryList.js
 import { ContextMeter } from './ContextMeter.js'
 import { ElicitationPrompt, type ElicitationPromptProps } from './ElicitationPrompt.js'
 import { FilesPanel, type FilesPanelProps } from './FilesPanel.js'
-import { AlertIcon, FileIcon, HistoryIcon } from './icons.js'
+import { AlertIcon, FileIcon, HistoryIcon, XIcon } from './icons.js'
 import { ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { MessageList, type MessageListProps } from './MessageList.js'
 import { ModelLoadBar } from './ModelLoadBar.js'
@@ -212,6 +214,24 @@ export interface AgentChatProps {
    * under `narrowWidth` — it starts closed and opens over the chat).
    */
   defaultHistoryOpen?: boolean
+  /**
+   * The saved chat to show, named by the HOST (its own state, its address): set it to open that
+   * chat - when it is not saved on this device the chat says so in words (`labels.chatNotHere`)
+   * and nothing is opened or created. Only a chat id is taken (`isChatId`: a lower-case UUID, or
+   * the `chat-…` of earlier versions); anything else is ignored. `undefined` after an id: a new
+   * chat. Given at mount, that chat opens instead of the latest. Needs `history`; the chat never
+   * changes the page's address by itself.
+   */
+  chatId?: string
+  /**
+   * Told which saved chat is shown whenever that changes: a chat picked in the list (`pick`), New
+   * chat (`new`, `undefined`: not saved yet), the open chat deleted (`delete`), a new chat's first
+   * save (`saved`), the latest opened at the start (`latest`), the chat shown instead of one not
+   * on this device (`not-here`), anything else (`other`). Not called back for what `chatId` asked.
+   */
+  onChatChange?: (chatId: string | undefined, change: ChatChange) => void
+  /** "This chat is not on this device" when `chatId` names a chat not saved here (default true). */
+  showChatNotHere?: boolean
   /**
    * The workspace: attachments are saved here, and a Files panel shows it
    * (add `createFileTools(files)` to the agent's tools so it can use it too).
@@ -536,6 +556,9 @@ const AgentChatInner = ({
   renderQuestion,
   history,
   defaultHistoryOpen,
+  chatId,
+  onChatChange,
+  showChatNotHere = true,
   files,
   defaultFilesOpen = false,
   narrowWidth = 760,
@@ -609,13 +632,19 @@ const AgentChatInner = ({
   const [ownStore] = useState(() =>
     history instanceof ChatHistoryStore ? history : new ChatHistoryStore(),
   )
+  // A chat named by the host at mount opens instead of the latest one.
+  const [named] = useState(() => chatId !== undefined)
   const own = useChatHistory(agent, {
     store: ownStore,
     enabled: Boolean(history) && !external,
+    resumeLatest: !named,
     // A chat begun by a voice message is titled in the chat's language.
     labels: { voiceMessage: L.voiceMessage },
   })
   const chats = history ? (external ?? own) : undefined
+
+  // The saved chat bound to the host (`chatId` / `onChatChange`): the ui package's binding.
+  const bound = useChatBinding(chats, { chatId, onChatChange })
 
   // Narrow panel → the side panels overlay the chat (and start closed).
   const rootRef = useRef<HTMLDivElement>(null)
@@ -753,7 +782,7 @@ const AgentChatInner = ({
   // until it is read (`loading`, `restoring`), the transcript is neither empty nor shown - the
   // empty state would flash before the conversation.
   const restoring =
-    (Boolean(chats?.loading) || agent.restoring === true) &&
+    (Boolean(chats?.loading) || bound.opening || agent.restoring === true) &&
     agent.messages.length === 0 &&
     !agent.isRunning
   // Once a restore was shown, what replaces it fades in (`is-restored`: kept from then on).
@@ -1071,12 +1100,19 @@ const AgentChatInner = ({
               ...chats,
               // Picking a chat on a narrow panel closes the overlay.
               select: async (id) => {
-                await chats.select(id)
+                if (id !== chats.currentId) bound.intend('pick', id)
+                const opened = await chats.select(id)
                 if (narrow) setHistoryOpen(false)
+                return opened
               },
               newChat: () => {
+                bound.intend('new')
                 chats.newChat()
                 if (narrow) setHistoryOpen(false)
+              },
+              remove: (id) => {
+                bound.intend('delete', id)
+                return chats.remove(id)
               },
             }}
             disabled={agent.isRunning}
@@ -1100,6 +1136,20 @@ const AgentChatInner = ({
           aria-busy={restoring || undefined}
         >
           {slots.beforeMessages}
+          {showChatNotHere && bound.notHere && (
+            <div className="awr-notice awr-notice--warn awr-chat__nothere" role="status">
+              <span>{L.chatNotHere}</span>
+              <button
+                type="button"
+                className="awr-iconbtn"
+                aria-label={L.dismiss}
+                title={L.dismiss}
+                onClick={bound.dismiss}
+              >
+                <XIcon size={14} />
+              </button>
+            </div>
+          )}
           {restoring ? (
             // The saved chat is being read: no empty state in between (it flashed before the
             // transcript), a quiet placeholder until the messages are in the state.

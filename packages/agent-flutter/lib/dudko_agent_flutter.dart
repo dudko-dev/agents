@@ -13,6 +13,7 @@ export 'src/state/reducer.dart';
 export 'src/state/types.dart';
 export 'src/markdown/parse.dart';
 export 'src/l10n/labels.dart';
+export 'src/store/chat_binding.dart';
 export 'src/store/chat_store.dart';
 export 'src/vault/vault.dart';
 export 'src/theme/theme.dart';

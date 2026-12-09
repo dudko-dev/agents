@@ -112,6 +112,7 @@
  "memoryUndo": "Rückgängig",
  "memoryUndone": "Rückgängig gemacht",
  "historyEmpty": "Noch keine gespeicherten Chats.",
+ "chatNotHere": "Dieser Chat ist nicht auf diesem Gerät. Chats bleiben in dem Browser, in dem sie entstanden sind: Ein Link zu einem Chat öffnet ihn nur dort.",
  "deleteChat": "Chat löschen",
  "messagesCount([0])": "⟦de: 0⟧ Nachrichten",
  "messagesCount([1])": "⟦de: 1⟧ Nachricht",

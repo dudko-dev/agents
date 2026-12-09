@@ -112,6 +112,7 @@
  "memoryUndo": "Angre",
  "memoryUndone": "Angret",
  "historyEmpty": "Ingen lagrede chatter ennå.",
+ "chatNotHere": "Denne samtalen finnes ikke på denne enheten. Samtaler lagres i nettleseren der de ble laget: en lenke til en samtale åpner den bare der.",
  "deleteChat": "Slett chatten",
  "messagesCount([0])": "⟦nb: 0⟧ meldinger",
  "messagesCount([1])": "⟦nb: 1⟧ melding",

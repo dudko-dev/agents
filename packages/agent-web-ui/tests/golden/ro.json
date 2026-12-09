@@ -112,6 +112,7 @@
  "memoryUndo": "Anulează",
  "memoryUndone": "Anulat",
  "historyEmpty": "Nicio conversație salvată încă.",
+ "chatNotHere": "Această conversație nu este pe acest dispozitiv. Conversațiile rămân în browserul în care au fost create: un link către o conversație o deschide doar acolo.",
  "deleteChat": "Ștergeți conversația",
  "messagesCount([0])": "⟦ro: 0⟧ mesaje",
  "messagesCount([1])": "⟦ro: 1⟧ mesaj",
