@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 / 2026-12-09
+
+- The bundled cores 1.6.0: in the orchestrator mode a review loop ends in its builder, one node per
+  item, and an answer after a failed graph says what failed (#389).
+- The chat (agent-web-ui 1.9.1): commands that need their text say so and offer examples, the
+  agents chip lists the run's agents, muted text at 4.5:1 in the light theme (#386, #389, #401).
+
 ## 1.1.1 / 2026-12-09
 
 - A message typed while the agent works goes into that turn, not the next one; the local gateway says its protocol version (#381)
