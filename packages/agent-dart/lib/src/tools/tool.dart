@@ -54,6 +54,7 @@ class AgentTool {
     this.approvalSummary,
     this.codeExecution = false,
     this.rawInput = false,
+    this.origin,
   }) : inputSchema = inputSchema ?? const {'type': 'object', 'properties': {}};
 
   final String? description;
@@ -76,6 +77,10 @@ class AgentTool {
   /// itself (`spawn_subagent` REFUSES an unknown key rather than dropping it).
   final bool rawInput;
 
+  /// Where the tool came from, when a connector says (`McpToolOrigin`: the MCP server it was
+  /// mounted from - the TypeScript core's symbol mark). A copy keeps it.
+  Object? origin;
+
   AgentTool copyWith({
     ToolExecute? execute,
     FutureOr<ToolResultOutput> Function(Object? output)? toModelOutput,
@@ -89,6 +94,7 @@ class AgentTool {
     approvalSummary: approvalSummary,
     codeExecution: codeExecution,
     rawInput: rawInput,
+    origin: origin,
   );
 }
 

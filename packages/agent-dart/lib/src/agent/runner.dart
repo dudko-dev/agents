@@ -15,6 +15,7 @@ import '../limits.dart';
 import '../llm/model.dart';
 import '../logger.dart';
 import '../loop_types.dart';
+import '../mcp/shared.dart' show renderMcpInstructions, collectMcpInstructions;
 import '../memory/compress.dart';
 import '../memory/store.dart';
 import '../pipeline/engine.dart';
@@ -209,7 +210,12 @@ class Agent implements HelperAgent {
     required this.toolDefTokens,
     required this.orchestratorSettings,
     required this.orchestratorDeps,
+    required this.mcpInstructions,
   }) : _cfg = cfg;
+
+  /// What the connected MCP servers said about using their tools (`renderMcpInstructions` of the
+  /// mounted tools, once): '' when none sent any or `config.mcpInstructions` is false.
+  final String mcpInstructions;
 
   /// `config.orchestrator`, resolved.
   final ResolvedOrchestrator orchestratorSettings;
@@ -287,7 +293,11 @@ class Agent implements HelperAgent {
     // Under tool search only a few definitions are sent at a time (SEARCH_TOOLS_ALLOWANCE).
     final tools = strategy == 'search' && toolDefTokens > 3000 ? 3000 : toolDefTokens;
     // 1500: the base allowance of the TypeScript cores; '\n': the empty skills text.
-    return 1500 + estimateTokens(config.systemPrompt ?? '') + tools + estimateTokens('\n');
+    return 1500 +
+        estimateTokens(mcpInstructions) +
+        estimateTokens(config.systemPrompt ?? '') +
+        tools +
+        estimateTokens('\n');
   }
 
   String _plannerCatalog() => strategy == 'search'
@@ -596,6 +606,7 @@ class Agent implements HelperAgent {
       setCurrentStep: (s) => currentStep = s,
       userUpdates: () => [for (final u in userUpdates) u.text],
       takeRoundUpdates: port != null ? () => deliver('round') : null,
+      mcpInstructions: mcpInstructions.isNotEmpty ? mcpInstructions : null,
     );
     if (resumed == null) await remember(StoredMessage(role: 'user', content: text));
     log.info('run: $text');
@@ -1598,6 +1609,11 @@ Future<Agent> createAgent(AgentConfig config) async {
     toolDefTokens: toolDefTokens,
     orchestratorSettings: orchestratorSettings,
     // The Orchestrator mode's nodes run as helpers built from this agent's own pieces.
+    // Read from the mounted tools (each MCP tool carries its server), once: a host that
+    // reconnects mid-run cannot change a prompt under a run.
+    mcpInstructions: config.mcpInstructions == false
+        ? ''
+        : renderMcpInstructions(collectMcpInstructions(baseTools)),
     orchestratorDeps: OrchestratorNodeDeps(
       config: config,
       limits: cfg.limits,

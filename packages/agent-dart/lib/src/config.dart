@@ -93,6 +93,7 @@ class AgentConfig {
     this.persistence,
     this.mode,
     this.orchestrator,
+    this.mcpInstructions,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -219,6 +220,10 @@ class AgentConfig {
   /// The Orchestrator mode's caps and switches (`mode: 'orchestrator' | 'auto'`).
   final OrchestratorConfig? orchestrator;
 
+  /// Show the connected MCP servers' `instructions` to the planner and the executor, under a
+  /// preamble that says they are third-party text (default true; `false` leaves them out).
+  final bool? mcpInstructions;
+
   /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
   /// (a helper's config leaves out the caller's memory, session, ...).
   AgentConfig copyWith({
@@ -269,6 +274,7 @@ class AgentConfig {
     RunPersistence? persistence,
     String? mode,
     OrchestratorConfig? orchestrator,
+    bool? mcpInstructions,
     Set<String> clear = const {},
   }) => AgentConfig(
     model: model ?? this.model,
@@ -328,6 +334,9 @@ class AgentConfig {
     persistence: clear.contains('persistence') ? null : (persistence ?? this.persistence),
     mode: clear.contains('mode') ? null : (mode ?? this.mode),
     orchestrator: clear.contains('orchestrator') ? null : (orchestrator ?? this.orchestrator),
+    mcpInstructions: clear.contains('mcpInstructions')
+        ? null
+        : (mcpInstructions ?? this.mcpInstructions),
   );
 }
 

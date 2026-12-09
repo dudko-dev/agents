@@ -61,6 +61,25 @@ Future<Map<String, Object?>> _run(
       },
     );
   }
+  // The scenario's MCP servers the runner started (AGENT_CONFORMANCE_MCP_SERVERS), through the
+  // core's own connector; their tools mounted as `<server>__<tool>`.
+  final rawServers = Platform.environment['AGENT_CONFORMANCE_MCP_SERVERS'];
+  final servers = rawServers == null || rawServers.isEmpty
+      ? const <String, Object?>{}
+      : asObject(jsonDecode(rawServers))!;
+  final mcp = servers.isEmpty
+      ? null
+      : await connectMcpHttp({
+          for (final e in servers.entries)
+            e.key: McpHttpServerConfig(
+              url: asObject(e.value)!['url'] as String,
+              protocol: asObject(e.value)!['protocol'] == 'modern' ? 'modern' : null,
+            ),
+        });
+  for (final r in mcp?.results ?? const <McpServerResult>[]) {
+    if (!r.connected) throw StateError('MCP server ${r.name}: ${r.error}');
+  }
+  tools.addAll(mcp?.tools ?? const {});
   final memory = MemoryStore();
   for (final raw in (scenario['history'] as List?) ?? const []) {
     final m = asObject(raw)!;
@@ -173,10 +192,15 @@ Future<Map<String, Object?>> _run(
         : AskUserConfig(onQuestion: (req, ctx) => _answer(askUser['answer'])),
   );
   final a = await createAgent(config);
-  final result = await a.run(
-    scenario['goal'] as String,
-    RunOptions(onEvent: (e) => emit(e.toJson()), sessionId: _session),
-  );
+  final RunResult result;
+  try {
+    result = await a.run(
+      scenario['goal'] as String,
+      RunOptions(onEvent: (e) => emit(e.toJson()), sessionId: _session),
+    );
+  } finally {
+    await mcp?.close();
+  }
   return {
     'text': result.finalText,
     'steps': result.trace.length,

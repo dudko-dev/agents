@@ -14,9 +14,10 @@ import {
   type AgentToolSet,
   type BrowserAgentConfig,
 } from '@dudko.dev/agent-web'
+import { connectMcpHttp } from '@dudko.dev/agent-web/mcp'
 import { jsonSchema } from 'ai'
 import type { ICoreResult } from '../../src/core-scenario.ts'
-import { harness, modelEnv } from './harness-io.ts'
+import { harness, mcpServersEnv, modelEnv } from './harness-io.ts'
 
 const SESSION = 'core-conformance'
 
@@ -43,6 +44,22 @@ await harness({ core: 'web', version: version() }, async (scenario, emit) => {
       ...(t.readOnly ? { readOnly: true } : {}),
     })
   }
+  // The scenario's MCP servers, through the core's own connector (`./mcp`).
+  const servers = mcpServersEnv()
+  const mcp = Object.keys(servers).length
+    ? await connectMcpHttp(
+        Object.fromEntries(
+          Object.entries(servers).map(([name, s]) => [
+            name,
+            { url: s.url, ...(s.protocol === 'modern' ? { protocol: 'modern' as const } : {}) },
+          ]),
+        ),
+      )
+    : undefined
+  for (const r of mcp?.results ?? []) {
+    if (!r.connected) throw new Error(`MCP server ${r.name}: ${r.error}`)
+  }
+  Object.assign(tools, mcp?.tools ?? {})
   const memory = new MemoryStore()
   for (const turn of scenario.history ?? []) await memory.append(SESSION, turn)
   const answers = scenario.approval?.answers ?? {}
@@ -71,7 +88,9 @@ await harness({ core: 'web', version: version() }, async (scenario, emit) => {
       : {}),
   } as unknown as BrowserAgentConfig
   const agent = await createAgent(config)
-  const result = await agent.run(scenario.goal, { onEvent: emit, sessionId: SESSION })
+  const result = await agent
+    .run(scenario.goal, { onEvent: emit, sessionId: SESSION })
+    .finally(() => mcp?.close())
   const out: ICoreResult = {
     text: result.final,
     steps: result.trace.length,
