@@ -220,6 +220,10 @@ const nl: Catalog = {
   'chat.try1': 'Hoeveel dagen is het nog tot het einde van het jaar?',
   'chat.try2': 'Sorteer deze lijst en haal de dubbele weg: peer, appel, vijg, appel, kiwi, peer',
   'chat.try3': 'Help me een beleefde afwijzing van een uitnodiging te schrijven',
+  'chat.orchestrate': 'Een taak uitvoeren als een graaf van agenten',
+  'chat.orchestrateHint': 'Beschrijf de taak voor de graaf van agenten.',
+  'chat.orchestrateExample':
+    'Vergelijk drie programmeertalen voor de backend:\n1. Verzamel informatie over de populairste talen\n2. Kies de top 3 en kies tegelijk de criteria om een taal op te beoordelen\n3. Beoordeel de gekozen talen parallel\n4. Laat critici de beoordelingen nakijken\n5. Zet het resultaat in een mooie HTML-tabel',
   'chat.settings': 'Instellingen',
   'chat.provider': 'Aanbieder',
   'chat.auto': 'Automatisch',

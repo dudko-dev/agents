@@ -226,6 +226,10 @@ const de: Catalog = {
   'chat.try2':
     'Sortiere diese Liste und entferne Doppelte: Birne, Apfel, Feige, Apfel, Kiwi, Birne',
   'chat.try3': 'Hilf mir, eine Einladung höflich abzusagen',
+  'chat.orchestrate': 'Eine Aufgabe als Graph von Agenten ausführen',
+  'chat.orchestrateHint': 'Beschreiben Sie die Aufgabe für den Graphen von Agenten.',
+  'chat.orchestrateExample':
+    'Vergleiche drei Programmiersprachen für das Backend:\n1. Sammle Informationen über die beliebtesten Sprachen\n2. Wähle die Top 3 und lege parallel die Kriterien fest, nach denen eine Sprache bewertet wird\n3. Bewerte die gewählten Sprachen parallel\n4. Lass Kritiker die Bewertungen prüfen\n5. Fasse das Ergebnis in einer schönen HTML-Tabelle zusammen',
   'chat.settings': 'Einstellungen',
   'chat.provider': 'Anbieter',
   'chat.auto': 'Auto',

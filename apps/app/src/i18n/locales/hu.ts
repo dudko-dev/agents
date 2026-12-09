@@ -221,6 +221,10 @@ const hu: Catalog = {
   'chat.try2':
     'Rendezd ezt a listát, és szedd ki az ismétlődéseket: körte, alma, füge, alma, kivi, körte',
   'chat.try3': 'Segíts udvariasan visszautasítani egy meghívást',
+  'chat.orchestrate': 'Feladat futtatása ügynökgráfként',
+  'chat.orchestrateHint': 'Írja le a feladatot az ügynökgráf számára.',
+  'chat.orchestrateExample':
+    'Hasonlíts össze három programozási nyelvet backendhez:\n1. Gyűjts információt a legnépszerűbb nyelvekről\n2. Válaszd ki az első 3-at, és párhuzamosan válaszd ki a nyelv értékelésének szempontjait\n3. Értékeld párhuzamosan a kiválasztott nyelveket\n4. Nézesd át kritikusokkal az értékeléseket\n5. Állítsd össze az eredményt egy szép HTML-táblázatba',
   'chat.settings': 'Beállítások',
   'chat.provider': 'Szolgáltató',
   'chat.auto': 'Automatikus',

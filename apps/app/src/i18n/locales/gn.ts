@@ -221,6 +221,10 @@ const gn: Catalog = {
   'chat.try1': '¿Mboy ára opyta ary opa peve?',
   'chat.try2': 'Emohenda ko lista ha enohẽ ojejapojeýva: pera, manzana, higo, manzana, kiwi, pera',
   'chat.try3': 'Chepytyvõ ahai hag̃ua peteĩ “nahániri” porã peteĩ invitación-pe',
+  'chat.orchestrate': 'Ejapo peteĩ tembiapo agente graf-pe',
+  'chat.orchestrateHint': 'Emombe’u tembiapo agente graf-pe guarã.',
+  'chat.orchestrateExample':
+    'Embojoja mbohapy ñe’ẽ programación backend-pe guarã:\n1. Embyaty marandu ñe’ẽ ojeporuvéva rehegua\n2. Eiporavo 3 iporavéva, ha avei eiporavo mba’éicha ojehecháta peteĩ ñe’ẽ\n3. Ehecha oñondive ñe’ẽ reiporavóva\n4. Ehejámi crítico-kuéra ohecha jey umi jehecha\n5. Embyaty tembiaporesa peteĩ tabla HTML porãme',
   'chat.settings': 'Ñemboheko',
   'chat.provider': 'Me’ẽhára',
   'chat.auto': 'Ijeheguiete',

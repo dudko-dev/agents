@@ -146,6 +146,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'A conversa foi resumida para caber · {before} → {after} tokens',
   'group.commands': 'Comandos',
   'group.consent': 'Permissões',
+  commandNeedsText: 'Digite seu texto depois de /{name} e pressione Enter.',
+  commandUseExample: 'Experimente um exemplo: {title}',
   'cmd.compact': 'Resumir a conversa para liberar espaço',
   'cmd.new': 'Limpar esta conversa',
   'cmd.stop': 'Parar a resposta atual',

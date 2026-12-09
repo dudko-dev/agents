@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "μια βεβαιότητα που δεν είναι πιθανότητα",
  "decisionReasons.error": "η κλήση απέτυχε",
  "decisionReasons.timeout": "έληξε ο χρόνος",
- "decisionReasons.needs-model": "η επιλογή χρειάζεται το μοντέλο"
+ "decisionReasons.needs-model": "η επιλογή χρειάζεται το μοντέλο",
+ "commandNeedsText([\"Ab «1» x\"])": "Γράψτε το κείμενό σας μετά το /Ab «1» x και πατήστε Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Δοκιμάστε ένα παράδειγμα: Ab «1» x"
 }

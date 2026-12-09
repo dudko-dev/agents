@@ -7,6 +7,11 @@ import {
   attachmentOverLimit,
   attachmentRefusal,
   attachmentTransformOf,
+  commandExampleTitle,
+  commandNeedsTextNotice,
+  commandWithExample,
+  commandPickAction,
+  commandSubmitIntent,
   messageOverLimit,
   filterCommands,
   formatClock,
@@ -667,6 +672,11 @@ export const AgentComposer = ({
   // said of a send that could not go (never silent).
   const [waiting, setWaiting] = useState<number | undefined>()
   const [notSent, setNotSent] = useState<{ n: number; text: string } | undefined>()
+  // What a command that needs text wants typed after its name (picked from the menu, or Enter
+  // with nothing after it): said in words, never a box cleared in silence.
+  const [needsText, setNeedsText] = useState<
+    { n: number; text: string; command: SlashCommand } | undefined
+  >()
   const noteSeqRef = useRef(0)
   const notSentText = (reason: ReturnType<typeof notReadyReason>) =>
     reason === 'failed'
@@ -821,12 +831,22 @@ export const AgentComposer = ({
 
   const pick = (cmd: SlashCommand) => {
     setMenu(undefined)
-    if (cmd.kind === 'prefix') {
+    if (commandPickAction(cmd) === 'prefill') {
+      // A command that needs text (a skill's prefix, an action with `args: 'required'`): its name
+      // in the box, the caret after it - and what to write there said when the host gave a hint,
+      // or when the whole name was already typed (Enter on "/name": a send with nothing to send).
+      const typedWhole = parseSlash(text)?.name === cmd.name
       setText(`/${cmd.name} `)
+      setNeedsText(
+        cmd.argsHint !== undefined || typedWhole
+          ? { n: ++noteSeqRef.current, text: commandNeedsTextNotice(cmd, L), command: cmd }
+          : undefined,
+      )
       inputRef.current?.focus()
       return
     }
     const args = parseSlash(text)?.args ?? ''
+    setNeedsText(undefined)
     setText('')
     void cmd.run?.(args)
   }
@@ -1380,17 +1400,33 @@ export const AgentComposer = ({
     const parsed = parseSlash(raw)
     if (parsed) {
       const cmd = allCommands.find((c) => c.name === parsed.name)
-      if (cmd?.kind !== 'prefix') {
-        if (cmd) {
-          setText('')
-          void cmd.run?.(parsed.args)
-        }
+      const does = commandSubmitIntent({
+        command: cmd,
+        args: parsed.args,
+        hasAttachments: pending.length > 0,
+      })
+      if (!cmd || does === 'unknown') return
+      if (does === 'needs-text') {
+        // The box keeps "/name", the caret after it, and the words say what to type there.
+        if (!/\s$/.test(text)) put(`/${cmd.name} `)
+        setNeedsText({
+          n: ++noteSeqRef.current,
+          text: commandNeedsTextNotice(cmd, L),
+          command: cmd,
+        })
+        inputRef.current?.focus()
         return
       }
-      if (!parsed.args && pending.length === 0) return
+      setNeedsText(undefined)
+      if (does === 'run') {
+        setText('')
+        void cmd.run?.(parsed.args)
+        return
+      }
       void send(cmd.transform ? cmd.transform(parsed.args) : parsed.args, raw)
       return
     }
+    setNeedsText(undefined)
     if (!raw && pending.length === 0) return
     void send(raw, raw)
   }
@@ -1568,6 +1604,28 @@ export const AgentComposer = ({
         ...(notSent
           ? [{ id: `notsent:${notSent.n}`, tone: 'warn' as const, text: notSent.text }]
           : []),
+        ...(needsText
+          ? [
+              {
+                id: `needs:${needsText.n}`,
+                tone: 'info' as const,
+                text: needsText.text,
+                // A command's examples: each one click into the box - editable, not sent.
+                actions: (needsText.command.examples ?? [])
+                  .filter((x) => x.trim())
+                  .map((example, i) => ({
+                    key: `example:${i}`,
+                    label: L.commandUseExample(commandExampleTitle(example)),
+                    title: example.trim(),
+                    onClick: () => {
+                      put(commandWithExample(needsText.command, example))
+                      setNeedsText(undefined)
+                      inputRef.current?.focus()
+                    },
+                  })),
+              },
+            ]
+          : []),
       ].filter((n) => !dismissed.has(n.id))
     : []
 
@@ -1642,7 +1700,24 @@ export const AgentComposer = ({
         <div className="awr-notices">
           {notices.map((n) => (
             <div key={n.id} className={`awr-notice awr-notice--${n.tone}`} role="status">
-              <span>{n.text}</span>
+              <span>
+                {n.text}
+                {'actions' in n && n.actions && n.actions.length > 0 && (
+                  <span className="awr-notice__actions">
+                    {n.actions.map((a) => (
+                      <button
+                        key={a.key}
+                        type="button"
+                        className="awr-linkbtn awr-notice__action"
+                        title={a.title}
+                        onClick={a.onClick}
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                  </span>
+                )}
+              </span>
               <button
                 type="button"
                 className="awr-iconbtn"
@@ -1652,6 +1727,7 @@ export const AgentComposer = ({
                   // Dismissing the remembered send cancels it; the text stays in the box.
                   if (n.id.startsWith('wait:')) setWaiting(undefined)
                   if (n.id.startsWith('notsent:')) setNotSent(undefined)
+                  if (n.id.startsWith('needs:')) setNeedsText(undefined)
                   if (n.id.startsWith('attach:')) setAttachError(undefined)
                   if (n.id.startsWith('rec:')) recorder.clear()
                   if (n.id.startsWith('voice:')) setVoiceNote(undefined)

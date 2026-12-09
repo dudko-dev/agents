@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "yon konfyans ki pa yon pwobabilite",
  "decisionReasons.error": "apèl la pa mache",
  "decisionReasons.timeout": "tan an fini",
- "decisionReasons.needs-model": "chwa a bezwen modèl la"
+ "decisionReasons.needs-model": "chwa a bezwen modèl la",
+ "commandNeedsText([\"Ab «1» x\"])": "Ekri tèks ou apre /Ab «1» x, epi peze Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Eseye yon egzanp: Ab «1» x"
 }

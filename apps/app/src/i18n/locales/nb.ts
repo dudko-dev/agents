@@ -221,6 +221,10 @@ const nb: Catalog = {
   'chat.try1': 'Hvor mange dager er det igjen av året?',
   'chat.try2': 'Sorter listen og fjern duplikatene: pære, eple, fiken, eple, kiwi, pære',
   'chat.try3': 'Hjelp meg å skrive et høflig nei til en invitasjon',
+  'chat.orchestrate': 'Kjør en oppgave som en graf av agenter',
+  'chat.orchestrateHint': 'Beskriv oppgaven for grafen av agenter.',
+  'chat.orchestrateExample':
+    'Sammenlign tre programmeringsspråk for backend:\n1. Samle informasjon om de mest populære språkene\n2. Velg topp 3, og velg samtidig kriteriene et språk skal vurderes etter\n3. Vurder de valgte språkene parallelt\n4. La kritikere gå gjennom vurderingene\n5. Sett sammen resultatet i en fin HTML-tabell',
   'chat.settings': 'Innstillinger',
   'chat.provider': 'Leverandør',
   'chat.auto': 'Automatisk',

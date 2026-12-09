@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "a confidence that is not a probability",
  "decisionReasons.error": "the call failed",
  "decisionReasons.timeout": "timed out",
- "decisionReasons.needs-model": "the choice needs the model"
+ "decisionReasons.needs-model": "the choice needs the model",
+ "commandNeedsText([\"Ab «1» x\"])": "Type your text after /Ab «1» x, then press Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Try an example: Ab «1» x"
 }

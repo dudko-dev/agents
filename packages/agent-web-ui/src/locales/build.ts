@@ -159,6 +159,8 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
         }),
     },
     commandGroups: { commands: t('group.commands'), consent: t('group.consent') },
+    commandNeedsText: (name) => t('commandNeedsText', { name }),
+    commandUseExample: (title) => t('commandUseExample', { title }),
     commandDescriptions: {
       compact: t('cmd.compact'),
       new: t('cmd.new'),

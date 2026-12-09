@@ -32,6 +32,7 @@ const SHADOW_SPECS = [
   'named-files.spec.ts',
   'overlay.spec.ts',
   'long-text.spec.ts',
+  'commands.spec.ts',
   'questions.spec.ts',
   'elicitation.spec.ts',
   'helpers.spec.ts',
