@@ -83,8 +83,12 @@ package, six private apps and private examples (with their shared package):
   gateway scenarios played through the controller against the reference backend), keys at rest
   (the platform's secure storage; on the web the core's vault design - a non-extractable WebCrypto
   key in IndexedDB) bound to their provider and endpoint, saved chats and the core's memory on the
-  device (sembast). A change to the ui package's reducer or remote controller it ports is made there
-  too. Its nx targets are `flutter:*` (never `test` / `format:check`); CI runs them in `ci.yml`'s
+  device (sembast), and the chat's widgets (`AgentChat` and its parts) with the ui package's labels
+  in 33 languages, its tokens and seven presets and its Markdown cases GENERATED from the ui
+  package's `dist` by `tool/gen_ui_data.mjs` (its `--check` is a test: a change to the ui package's
+  locales, `styles.css` tokens, presets or Markdown parser makes the Flutter job red until the
+  files are generated again). A change to the ui package's reducer, remote controller or Markdown
+  parser it ports is made there too. Its nx targets are `flutter:*` (never `test` / `format:check`); CI runs them in `ci.yml`'s
   "Flutter" job. Its own `CLAUDE.md` has the rules.
 - `apps/demo` — the Vite demo of the React package (private, never published), at `/demo/`. The
   pipeline editor page it had (`/pipeline/`) is Pipeline Studio now; `/pipeline/` redirects there.
