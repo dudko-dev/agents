@@ -221,6 +221,10 @@ const da: Catalog = {
   'chat.try1': 'Hvor mange dage er der tilbage af året?',
   'chat.try2': 'Sortér listen, og fjern dubletterne: pære, æble, figen, æble, kiwi, pære',
   'chat.try3': 'Hjælp mig med at skrive et høfligt afslag på en invitation',
+  'chat.orchestrate': 'Kør en opgave som en graf af agenter',
+  'chat.orchestrateHint': 'Beskriv opgaven for grafen af agenter.',
+  'chat.orchestrateExample':
+    'Sammenlign tre programmeringssprog til backend:\n1. Indsaml information om de mest populære sprog\n2. Vælg top 3, og vælg samtidig kriterierne et sprog skal bedømmes på\n3. Bedøm de valgte sprog parallelt\n4. Lad kritikere gennemgå bedømmelserne\n5. Saml resultatet i en flot HTML-tabel',
   'chat.settings': 'Indstillinger',
   'chat.provider': 'Udbyder',
   'chat.auto': 'Automatisk',

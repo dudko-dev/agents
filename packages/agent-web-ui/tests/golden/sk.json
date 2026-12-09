@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "istota, ktorá nie je pravdepodobnosťou",
  "decisionReasons.error": "volanie zlyhalo",
  "decisionReasons.timeout": "vypršal čas",
- "decisionReasons.needs-model": "voľba potrebuje model"
+ "decisionReasons.needs-model": "voľba potrebuje model",
+ "commandNeedsText([\"Ab «1» x\"])": "Napíšte text za /Ab «1» x a stlačte Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Vyskúšať príklad: Ab «1» x"
 }

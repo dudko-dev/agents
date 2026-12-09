@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "впевненість, яка не є ймовірністю",
  "decisionReasons.error": "виклик не вдався",
  "decisionReasons.timeout": "час вийшов",
- "decisionReasons.needs-model": "для вибору потрібна модель"
+ "decisionReasons.needs-model": "для вибору потрібна модель",
+ "commandNeedsText([\"Ab «1» x\"])": "Напишіть текст після /Ab «1» x і натисніть Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Спробувати приклад: Ab «1» x"
 }

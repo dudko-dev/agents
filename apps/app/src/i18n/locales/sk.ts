@@ -228,6 +228,10 @@ const sk: Catalog = {
   'chat.try1': 'Koľko dní zostáva do konca roka?',
   'chat.try2': 'Zoraď tento zoznam a odstráň duplicity: hruška, jablko, figa, jablko, kivi, hruška',
   'chat.try3': 'Pomôž mi napísať zdvorilé odmietnutie pozvania',
+  'chat.orchestrate': 'Spustiť úlohu ako graf agentov',
+  'chat.orchestrateHint': 'Opíšte úlohu pre graf agentov.',
+  'chat.orchestrateExample':
+    'Porovnaj tri programovacie jazyky pre backend:\n1. Zhromaždi informácie o najpopulárnejších jazykoch\n2. Vyber prvé 3 a paralelne vyber kritériá na hodnotenie jazyka\n3. Paralelne ohodnoť vybrané jazyky\n4. Nechaj hodnotenia posúdiť kritikov\n5. Zostav výsledok do peknej HTML tabuľky',
   'chat.settings': 'Nastavenia',
   'chat.provider': 'Poskytovateľ',
   'chat.auto': 'Automaticky',

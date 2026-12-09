@@ -228,6 +228,10 @@ const pt: Catalog = {
   'chat.try1': 'Quantos dias faltam para o fim do ano?',
   'chat.try2': 'Ordena esta lista e tira os repetidos: pera, maçã, figo, maçã, kiwi, pera',
   'chat.try3': 'Ajuda-me a escrever uma recusa simpática a um convite',
+  'chat.orchestrate': 'Executar uma tarefa como um grafo de agentes',
+  'chat.orchestrateHint': 'Descreva a tarefa para o grafo de agentes.',
+  'chat.orchestrateExample':
+    'Compara três linguagens de programação para o backend:\n1. Reúne informação sobre as linguagens mais populares\n2. Escolhe as 3 primeiras e, em paralelo, os critérios para avaliar uma linguagem\n3. Avalia em paralelo as linguagens escolhidas\n4. Põe críticos a rever as avaliações\n5. Junta o resultado numa tabela HTML bonita',
   'chat.settings': 'Definições',
   'chat.provider': 'Fornecedor',
   'chat.auto': 'Automático',

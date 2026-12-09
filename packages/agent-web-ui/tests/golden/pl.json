@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "pewność, która nie jest prawdopodobieństwem",
  "decisionReasons.error": "wywołanie nie powiodło się",
  "decisionReasons.timeout": "przekroczono czas",
- "decisionReasons.needs-model": "wybór wymaga modelu"
+ "decisionReasons.needs-model": "wybór wymaga modelu",
+ "commandNeedsText([\"Ab «1» x\"])": "Wpisz tekst po /Ab «1» x i naciśnij Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Wypróbuj przykład: Ab «1» x"
 }

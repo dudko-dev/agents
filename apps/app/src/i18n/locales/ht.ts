@@ -220,6 +220,10 @@ const ht: Catalog = {
   'chat.try1': 'Konbyen jou ki rete anvan ane a fini?',
   'chat.try2': 'Ranje lis sa a epi retire sa ki repete yo: pwa, pòm, fig, pòm, kiwi, pwa',
   'chat.try3': 'Ede m ekri yon refi janti pou yon envitasyon',
+  'chat.orchestrate': 'Fè yon travay kòm yon graf ajan',
+  'chat.orchestrateHint': 'Dekri travay la pou graf ajan yo.',
+  'chat.orchestrateExample':
+    'Konpare twa langaj pwogramasyon pou backend:\n1. Ranmase enfòmasyon sou langaj ki pi popilè yo\n2. Chwazi 3 premye yo, epi an menm tan chwazi kritè pou evalye yon langaj\n3. Evalye langaj ou chwazi yo an paralèl\n4. Fè kritik revize evalyasyon yo\n5. Mete rezilta a nan yon bèl tablo HTML',
   'chat.settings': 'Paramèt',
   'chat.provider': 'Founisè',
   'chat.auto': 'Otomatik',

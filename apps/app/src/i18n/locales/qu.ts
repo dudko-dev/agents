@@ -227,6 +227,10 @@ const qu: Catalog = {
   'chat.try2':
     'Kay listata allichay, kutipakuqkunatataq qichuy: pera, manzana, higo, manzana, kiwi, pera',
   'chat.try3': 'Huk invitacionta sumaqllata mana nispa qillqayta yanapaway',
+  'chat.orchestrate': 'Huk llamk’ayta agentekunap grafonwan ruway',
+  'chat.orchestrateHint': 'Agentekunap grafonpaq llamk’ayta willay.',
+  'chat.orchestrateExample':
+    'Kimsa programación simikunata backendpaq tupachiy:\n1. Aswan riqsisqa simikunamanta willakuykunata huñuy\n2. Kimsa aswan allinkunata akllay, kuskataq huk simita chaninchanapaq kamachikunata akllay\n3. Akllasqa simikunata kuska chaninchay\n4. Chaninchaykunata críticokunawan qhawachiy\n5. Lluqsisqanta sumaq HTML tablapi huñuy',
   'chat.settings': 'Kamachinakuna',
   'chat.provider': 'Quq',
   'chat.auto': 'Kikillanmanta',

@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "o încredere care nu este o probabilitate",
  "decisionReasons.error": "apelul a eșuat",
  "decisionReasons.timeout": "timpul a expirat",
- "decisionReasons.needs-model": "alegerea are nevoie de model"
+ "decisionReasons.needs-model": "alegerea are nevoie de model",
+ "commandNeedsText([\"Ab «1» x\"])": "Scrieți textul după /Ab «1» x, apoi apăsați Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Încercați un exemplu: Ab «1» x"
 }

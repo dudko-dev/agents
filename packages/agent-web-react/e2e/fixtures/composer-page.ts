@@ -34,6 +34,13 @@ export interface ComposerPageOptions {
   /** The mic, with a recognizer of the page's own (`finals`). */
   speech?: boolean
   draft?: { id: string; text: string }
+  /**
+   * Commands of the page's own: `/orchestrate` (an action that needs its text, with a hint and an
+   * example),
+   * `/brief` (one that needs it, no hint) and `/ping` (an action that runs at once). What each
+   * was run with is `commandRuns`.
+   */
+  commands?: boolean
 }
 
 export interface ComposerRun {
@@ -46,6 +53,8 @@ export interface ComposerPageApi {
   show: (options: ComposerPageOptions) => Promise<void>
   /** What `run` was given, in order. */
   runs: () => ComposerRun[]
+  /** The page's own commands run (`commands`), in order: `name text`. */
+  commandRuns: () => string[]
   /** The workspace's paths. */
   paths: () => Promise<string[]>
   read: (path: string) => Promise<string | undefined>
@@ -71,6 +80,7 @@ addStyles(styles)
 let root: Root | undefined
 let vfs: VirtualFileSystem | undefined
 let runs: ComposerRun[] = []
+let commandRuns: string[] = []
 let recognizer: SpeechRecognizerLike | undefined
 
 const controller = (): UseAgentReturn =>
@@ -138,6 +148,7 @@ const api: ComposerPageApi = {
   show: async (options) => {
     root?.unmount()
     runs = []
+    commandRuns = []
     recognizer = undefined
     vfs = undefined
     if (options.files) {
@@ -171,10 +182,39 @@ const api: ComposerPageApi = {
         : {}),
       speech: options.speech ? { createRecognizer } : false,
       ...(options.draft ? { draft: options.draft } : {}),
+      ...(options.commands
+        ? {
+            builtinCommands: false,
+            commands: [
+              {
+                name: 'orchestrate',
+                description: 'Run the task as a graph of agents',
+                args: 'required' as const,
+                argsHint: 'Describe the task for the graph of agents.',
+                examples: [
+                  'Compare three phones:\n1. Find their specs\n2. Score each in parallel\n3. Make a table',
+                ],
+                run: (text: string) => void commandRuns.push(`orchestrate ${text}`),
+              },
+              {
+                name: 'brief',
+                description: 'Write a brief',
+                args: 'required' as const,
+                run: (text: string) => void commandRuns.push(`brief ${text}`),
+              },
+              {
+                name: 'ping',
+                description: 'Ping at once',
+                run: (text: string) => void commandRuns.push(`ping ${text}`),
+              },
+            ],
+          }
+        : {}),
     }
     root.render(createElement(AgentComposer, props))
   },
   runs: () => runs,
+  commandRuns: () => commandRuns,
   paths: async () => ((await vfs?.list('/')) ?? []).map((f) => f.path),
   read: async (path) => (await vfs?.read(path))?.content,
   finals: (texts) => {

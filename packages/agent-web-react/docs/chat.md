@@ -171,7 +171,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | --- | --- |
 | `model` | `{ label, shortLabel?, options?, value?, onSelect? }` — chip and switcher. `shortLabel` is what the chip says when `label` would be cut (a phone: "Auto" for "Google AI · Auto"), measured, never while the full one fits; the full `label` stays the tooltip. An option is `{ id, label, group?, section? }`: `group` is a note at the end of its row; consecutive options with the same `section` go under one heading (a `role="group"` named by it), in the order given - see [below](#the-model-menu-sections-and-keys) |
 | `thinking` | `{ value, options?, onChange }` — shown next to the model; default levels `off` (the provider's default), `none` (thinking off), `low`, `medium`, `high` |
-| `commands` / `builtinCommands` / `skillCommands` | slash commands |
+| `commands` / `builtinCommands` / `skillCommands` | slash commands - your own are `SlashCommand`s ([below](#your-own-commands)) |
 | `showCommands` | the "/" button that opens them (default `true`). Left out by itself when there are no commands at all (`builtinCommands` and `skillCommands` off - or an agent without skills - and no `commands`): a button that opens an empty list is never drawn. Typing "/" still lists the commands while there are any |
 | `attachments` | `false`, or `{ accept, maxBytes, imageMaxDimension, imageMaxPixels, maxSourceBytes, imageMaxSourcePixels, maxImages, maxTotalBytes }`. `maxBytes` (default 20 MB) is the size of what is SENT: an image the composer downscales is judged after downscaling, a file `convertFile` turns into text by the text; the original of either by `maxSourceBytes` (default 50 MB, never below `maxBytes`), and an image's by `imageMaxSourcePixels` (default 200 000 000, read from the file's header before anything is decoded). ONE message holds at most `maxImages` pictures (default 20) and `maxTotalBytes` (default 20 MB) of attachments together, counted as they go - see [below](#attachments-images-pdfs-files-urls) |
 | `convertFile` / `convert` | file → text (e.g. PDF → Markdown), `'when-needed'` or `'always'`; the `ConvertedFile` may carry a `note` for the chip and `images` (`{ name, blob }[]`, e.g. a scan's pages) that go as pictures - [below](#attachments-images-pdfs-files-urls) |
@@ -187,6 +187,48 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `compactWidth` | below this width (px) the toolbar chips show icons and numbers only (default 460) |
 | `renderAttachment` | render a pending attachment chip yourself |
 | `labels`, `placeholder`, `disabled`, `className` | |
+
+### Your own commands
+
+`commands` adds your own "/" commands after the built-ins and the skills. A `SlashCommand` is
+`{ name, description, group?, kind?, args?, argsHint?, examples?, run?, transform? }`:
+
+- `kind: 'action'` (the default) calls `run(text)` with what follows the name. With `args:
+  'optional'` (the default) it runs at once - picked from the "/" menu, or on Enter - like
+  `/compact`.
+- `args: 'required'` is an action that needs its text (`/orchestrate <task>`): picked from the
+  menu, it puts `/name ` in the box with the caret after it, as a skill does, and says what to
+  write when it has an `argsHint`; Enter with nothing after the name keeps the box and says so in
+  words (`commandNeedsText` and your `argsHint`, else its `description`) - never a box emptied in
+  silence; Enter with text runs it and clears the box.
+- `kind: 'prefix'` stays in the box and turns what is typed into the goal (`transform(text)`), as
+  the skills do (`/skill-name <goal>`); Enter with nothing after the name (and no attachment) is
+  answered the same way.
+- `examples` (texts) are offered in that notice, a button each (`commandUseExample`, named by the
+  example's first line): one click puts `/name ` and the example in the box, its lines kept -
+  editable, NOT sent; Enter sends it as typed. For a command whose text is easier shown than said.
+
+```tsx
+<AgentChat
+  controller={agent}
+  composer={{
+    commands: [
+      {
+        name: 'orchestrate',
+        description: 'Run the task as a graph of agents',
+        args: 'required',
+        argsHint: 'Describe the task for the graph of agents.',
+        examples: ['Compare three phones:\n1. Find their specs\n2. Score each in parallel\n3. A table'],
+        run: (task) => void agent.run(task, { mode: 'orchestrator' }),
+      },
+    ],
+  }}
+/>
+```
+
+The decisions are the ui package's pure helpers (`commandPickAction`, `commandSubmitIntent`,
+`commandNeedsText`, `commandNeedsTextNotice`, `commandExampleTitle`, `commandWithExample`), for a
+composer of your own. The examples' buttons are `.awr-notice__action` in `.awr-notice__actions`.
 
 ### The model menu: sections and keys
 
@@ -2136,7 +2178,10 @@ planner's graph, then each applied edit with its `reason`, `trigger` and `diff` 
 ones refused or waiting for the person -, and `run`, the graph's run as `pipelineStateReducer`
 folds it: the nodes' status and visits, the edges that fired). A node's agent speaks as a helper
 (`subagent.*` with `nodeId`): the transcript shows the nodes as helpers, as ever. `useAgent`'s
-`run(goal, { mode: 'orchestrator' })` runs one turn in the mode.
+`run(goal, { mode: 'orchestrator' })` runs one turn in the mode - a command such as
+`/orchestrate <task>` (an action with `args: 'required'`, [your own commands](#your-own-commands))
+lets the person ask for it from the message box. A graph costs more model calls than a plan: the
+orchestrator's, one or more per node and visit, and the answer's.
 
 The sheet is the pipeline entry's `GraphSheet` - not in the chat's entry (a chat carries no
 canvas) - handed to `<AgentChat renderGraph>`:
@@ -2427,7 +2472,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `inputCount` *(fn: count, max)*, `inputLimit` *(fn: max)*, `inputLimitReached` *(fn: max)*,
   `inputLimitFull` *(fn: max)*, `pastedAsFile` *(fn: chars)*, `dictatedAsFile` *(fn: chars)*,
   `longTextRefused` *(fn: max)* ([long pastes](#a-limit-on-the-message-box-long-pastes-as-files)),
-  `attachmentSaveFailed` *(fn: names)* ([workspace](#workspace-virtual-file-system)), `commandGroups` *(map)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
+  `attachmentSaveFailed` *(fn: names)* ([workspace](#workspace-virtual-file-system)), `commandGroups` *(map)*, `commandNeedsText` *(fn: name - a command that needs text, [your own commands](#your-own-commands))*, `commandUseExample` *(fn: title - a command's example)*, `commandDescriptions` *(map)*, `thinkingLevels` *(map)*.
 - **Voice** ([below](#voice-dictation-voice-messages-read-aloud)): `transcribing`, `micDenied`,
   `micMissing`, `micBusy`, `micUnsupported`, `dictationFailed`, `recordVoiceMessage` (the button),
   `voiceMessage` (a recording in words: the title of a chat it starts until its transcript is

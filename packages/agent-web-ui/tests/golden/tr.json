@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "olasılık olmayan bir güven değeri",
  "decisionReasons.error": "çağrı başarısız oldu",
  "decisionReasons.timeout": "süre doldu",
- "decisionReasons.needs-model": "seçim modele ihtiyaç duyuyor"
+ "decisionReasons.needs-model": "seçim modele ihtiyaç duyuyor",
+ "commandNeedsText([\"Ab «1» x\"])": "Metninizi /Ab «1» x komutundan sonra yazın ve Enter’a basın.",
+ "commandUseExample([\"Ab «1» x\"])": "Bir örnek deneyin: Ab «1» x"
 }

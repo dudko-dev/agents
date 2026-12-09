@@ -227,6 +227,10 @@ const cs: Catalog = {
   'chat.try1': 'Kolik dní zbývá do konce roku?',
   'chat.try2': 'Seřaď tento seznam a odstraň duplicity: hruška, jablko, fík, jablko, kiwi, hruška',
   'chat.try3': 'Pomoz mi napsat zdvořilé odmítnutí pozvání',
+  'chat.orchestrate': 'Spustit úlohu jako graf agentů',
+  'chat.orchestrateHint': 'Popište úlohu pro graf agentů.',
+  'chat.orchestrateExample':
+    'Porovnej tři programovací jazyky pro backend:\n1. Shromáždi informace o nejpopulárnějších jazycích\n2. Vyber první 3 a paralelně vyber kritéria pro hodnocení jazyka\n3. Paralelně ohodnoť vybrané jazyky\n4. Nech hodnocení posoudit kritiky\n5. Sestav výsledek do pěkné HTML tabulky',
   'chat.settings': 'Nastavení',
   'chat.provider': 'Poskytovatel',
   'chat.auto': 'Automaticky',

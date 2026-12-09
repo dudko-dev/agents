@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "eine Sicherheit, die keine Wahrscheinlichkeit ist",
  "decisionReasons.error": "der Aufruf ist fehlgeschlagen",
  "decisionReasons.timeout": "Zeit überschritten",
- "decisionReasons.needs-model": "die Wahl braucht das Modell"
+ "decisionReasons.needs-model": "die Wahl braucht das Modell",
+ "commandNeedsText([\"Ab «1» x\"])": "Schreiben Sie Ihren Text hinter /Ab «1» x und drücken Sie dann die Eingabetaste.",
+ "commandUseExample([\"Ab «1» x\"])": "Ein Beispiel ausprobieren: Ab «1» x"
 }

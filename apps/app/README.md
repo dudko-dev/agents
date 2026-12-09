@@ -1177,6 +1177,49 @@ offered: `run_js` (the core's sandbox is the assistant's own), pictures (a helpe
 as text - the core's subagent tool has no way to pass an image - so there is no "vision"
 helper), and questions to you.
 
+## Orchestrator mode
+
+For work that has PARTS - research first, then pieces that can be done side by side, a critic who
+sends work back, a last step that puts it all together - one answer can run as a **graph of
+agents** instead of a plan of steps. Type `/orchestrate` and the task after it:
+
+```
+/orchestrate Compare three programming languages for the backend:
+1. Collect information on the top languages by popularity
+2. Pick the top 3, and in parallel choose the criteria to judge a language by
+3. Score the chosen languages in parallel
+4. Run critics over the scores
+5. Assemble the result into a nice HTML table
+```
+
+- **Picking it.** `/orchestrate` is in the "/" menu. Picked there (or typed with nothing after it
+  and Enter), it waits in the message box for the task and says what to write - with an example
+  a click away: the click puts it in the box, where you can change it; nothing is sent until you
+  press Enter. The mode is for that one answer: the next message is a usual one.
+- **What happens.** The model of your Smart role lays the task out as a graph: nodes (each an
+  agent with one job, the tools it needs and nothing more), the connections that hand one node's
+  answer to the next, parallel branches, review loops. Then the graph runs: nodes that do not
+  wait for each other run at the same time, and the reply is written from what the nodes
+  answered. Each node's agent shows in the answer's activity like a helper,
+  and its tool calls go through your consent mode as the assistant's own do. A task that needs
+  no graph is answered as usual.
+- **The graph.** The answer gets a "Graph of agents · v1" button. It opens the graph: every node
+  with its state (waiting, running, done, failed, skipped) and how many times it ran, the
+  connections that fired, and beside it the nodes, connections, limits, the visits so far and the
+  planner's note. While the graph runs it can be changed between waves (a node failed, a reviewer
+  sent work back, or you wrote to the assistant): each change is a new version on the timeline
+  under the graph, with what was added, changed or removed - and a change that would let the run
+  do more than it could (a node that writes, reads the web, runs again) is asked first, as a tool
+  would be.
+- **Open in Studio.** The graph sheet's "Open in Studio" opens the version you are looking at in
+  [Pipeline Studio](https://agent.dudko.dev/studio/) in a new tab - as a pipeline you can edit,
+  save and run again there. "Download JSON" saves it as a file.
+- **What it costs.** More model calls than a plan: one to lay out the graph, at least one per node
+  (each node is an agent of its own, on your role models and keys) - more for a node that uses
+  tools or runs again in a review loop -, and one to write the answer from what the nodes found. Bounded: at most 16 nodes, each run at most 3 times, 48 node runs in all; every node
+  gets a share of what is left of the answer's budget, and its tokens count in the answer's usage.
+  For one question or one piece of work, a usual message is cheaper and as good.
+
 ## A provider that was removed (what happens to its data)
 
 Cloudflare was offered until 2026-11-28. An install that connected it still holds its data, and

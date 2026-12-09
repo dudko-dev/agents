@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "уверенность, которая не является вероятностью",
  "decisionReasons.error": "вызов не удался",
  "decisionReasons.timeout": "время вышло",
- "decisionReasons.needs-model": "для выбора нужна модель"
+ "decisionReasons.needs-model": "для выбора нужна модель",
+ "commandNeedsText([\"Ab «1» x\"])": "Напишите текст после /Ab «1» x и нажмите Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Попробовать пример: Ab «1» x"
 }

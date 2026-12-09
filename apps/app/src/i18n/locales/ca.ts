@@ -230,6 +230,10 @@ const ca: Catalog = {
   'chat.try1': 'Quants dies falten perquè s’acabi l’any?',
   'chat.try2': 'Ordena aquesta llista i treu-ne els repetits: pera, poma, figa, poma, kiwi, pera',
   'chat.try3': 'Ajuda’m a escriure una resposta amable per declinar una invitació',
+  'chat.orchestrate': 'Executa una tasca com un graf d’agents',
+  'chat.orchestrateHint': 'Descriu la tasca per al graf d’agents.',
+  'chat.orchestrateExample':
+    'Compara tres llenguatges de programació per al backend:\n1. Recull informació sobre els llenguatges més populars\n2. Tria els 3 primers i, en paral·lel, tria els criteris per avaluar un llenguatge\n3. Avalua en paral·lel els llenguatges triats\n4. Fes que uns crítics revisin les avaluacions\n5. Munta el resultat en una taula HTML ben feta',
   'chat.settings': 'Configuració',
   'chat.provider': 'Proveïdor',
   'chat.auto': 'Automàtic',

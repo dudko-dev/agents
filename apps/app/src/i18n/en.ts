@@ -239,6 +239,10 @@ export const en = {
   'chat.try1': 'How many days are left until the end of the year?',
   'chat.try2': 'Sort this list and remove the duplicates: pear, apple, fig, apple, kiwi, pear',
   'chat.try3': 'Help me write a polite reply that declines an invitation',
+  'chat.orchestrate': 'Run a task as a graph of agents',
+  'chat.orchestrateHint': 'Describe the task for the graph of agents.',
+  'chat.orchestrateExample':
+    'Compare three programming languages for the backend:\n1. Collect information on the top languages by popularity\n2. Pick the top 3, and in parallel choose the criteria to judge a language by\n3. Score the chosen languages in parallel\n4. Run critics over the scores\n5. Assemble the result into a nice HTML table',
   'chat.settings': 'Settings',
   'chat.provider': 'Provider',
   'chat.auto': 'Auto',

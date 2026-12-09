@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "një besueshmëri që nuk është probabilitet",
  "decisionReasons.error": "thirrja dështoi",
  "decisionReasons.timeout": "skadoi koha",
- "decisionReasons.needs-model": "zgjedhja ka nevojë për modelin"
+ "decisionReasons.needs-model": "zgjedhja ka nevojë për modelin",
+ "commandNeedsText([\"Ab «1» x\"])": "Shkruani tekstin pas /Ab «1» x, pastaj shtypni Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Provoni një shembull: Ab «1» x"
 }

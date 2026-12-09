@@ -150,6 +150,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Konverzace byla shrnuta, aby se vešla · {before} → {after} tokenů',
   'group.commands': 'Příkazy',
   'group.consent': 'Oprávnění',
+  commandNeedsText: 'Napište text za /{name} a stiskněte Enter.',
+  commandUseExample: 'Vyzkoušet příklad: {title}',
   'cmd.compact': 'Shrnout konverzaci a uvolnit místo',
   'cmd.new': 'Vymazat tuto konverzaci',
   'cmd.stop': 'Zastavit aktuální odpověď',
