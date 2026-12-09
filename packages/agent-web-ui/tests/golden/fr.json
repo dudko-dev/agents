@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "une confiance qui n’est pas une probabilité",
  "decisionReasons.error": "l’appel a échoué",
  "decisionReasons.timeout": "délai dépassé",
- "decisionReasons.needs-model": "le choix demande le modèle"
+ "decisionReasons.needs-model": "le choix demande le modèle",
+ "commandNeedsText([\"Ab «1» x\"])": "Écrivez votre texte après /Ab «1» x, puis appuyez sur Entrée.",
+ "commandUseExample([\"Ab «1» x\"])": "Essayer un exemple : Ab «1» x"
 }

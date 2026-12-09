@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "una confiança que no és una probabilitat",
  "decisionReasons.error": "la crida ha fallat",
  "decisionReasons.timeout": "s’ha esgotat el temps",
- "decisionReasons.needs-model": "l’elecció necessita el model"
+ "decisionReasons.needs-model": "l’elecció necessita el model",
+ "commandNeedsText([\"Ab «1» x\"])": "Escriu el teu text després de /Ab «1» x i prem Retorn.",
+ "commandUseExample([\"Ab «1» x\"])": "Prova un exemple: Ab «1» x"
 }

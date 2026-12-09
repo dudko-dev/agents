@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "en sikkerhet som ikke er en sannsynlighet",
  "decisionReasons.error": "kallet mislyktes",
  "decisionReasons.timeout": "tiden gikk ut",
- "decisionReasons.needs-model": "valget trenger modellen"
+ "decisionReasons.needs-model": "valget trenger modellen",
+ "commandNeedsText([\"Ab «1» x\"])": "Skriv teksten din etter /Ab «1» x, og trykk på Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Prøv et eksempel: Ab «1» x"
 }

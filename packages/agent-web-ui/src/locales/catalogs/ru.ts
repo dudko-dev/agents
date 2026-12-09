@@ -148,6 +148,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Разговор сокращён, чтобы поместиться · {before} → {after} токенов',
   'group.commands': 'Команды',
   'group.consent': 'Разрешения',
+  commandNeedsText: 'Напишите текст после /{name} и нажмите Enter.',
+  commandUseExample: 'Попробовать пример: {title}',
   'cmd.compact': 'Сжать разговор, чтобы освободить место',
   'cmd.new': 'Очистить этот разговор',
   'cmd.stop': 'Остановить текущий ответ',

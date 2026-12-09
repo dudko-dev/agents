@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "mana yaqa-kayniyuq atiy",
  "decisionReasons.error": "waqyay mana atikurqanchu",
  "decisionReasons.timeout": "pacha tukukurqan",
- "decisionReasons.needs-model": "akllayqa modelota munan"
+ "decisionReasons.needs-model": "akllayqa modelota munan",
+ "commandNeedsText([\"Ab «1» x\"])": "Qillqasqaykita /Ab «1» x qhipanpi qillqay, chaymanta Enter ñit’iy.",
+ "commandUseExample([\"Ab «1» x\"])": "Huk ejemplota llamiy: Ab «1» x"
 }

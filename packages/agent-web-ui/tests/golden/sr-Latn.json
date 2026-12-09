@@ -897,5 +897,7 @@
  "decisionReasons.invalid-confidence": "sigurnost koja nije verovatnoća",
  "decisionReasons.error": "poziv nije uspeo",
  "decisionReasons.timeout": "isteklo je vreme",
- "decisionReasons.needs-model": "izbor treba model"
+ "decisionReasons.needs-model": "izbor treba model",
+ "commandNeedsText([\"Ab «1» x\"])": "Upišite tekst posle /Ab «1» x, pa pritisnite Enter.",
+ "commandUseExample([\"Ab «1» x\"])": "Isprobajte primer: Ab «1» x"
 }

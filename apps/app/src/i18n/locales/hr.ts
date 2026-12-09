@@ -223,6 +223,10 @@ const hr: Catalog = {
   'chat.try2':
     'Poredaj ovaj popis i ukloni ponavljanja: kruška, jabuka, smokva, jabuka, kivi, kruška',
   'chat.try3': 'Pomozi mi napisati pristojno odbijanje poziva',
+  'chat.orchestrate': 'Pokreni zadatak kao graf agenata',
+  'chat.orchestrateHint': 'Opišite zadatak za graf agenata.',
+  'chat.orchestrateExample':
+    'Usporedi tri programska jezika za backend:\n1. Prikupi podatke o najpopularnijim jezicima\n2. Odaberi prva 3 i paralelno odaberi kriterije za ocjenu jezika\n3. Paralelno ocijeni odabrane jezike\n4. Neka kritičari pregledaju ocjene\n5. Složi rezultat u lijepu HTML tablicu',
   'chat.settings': 'Postavke',
   'chat.provider': 'Pružatelj',
   'chat.auto': 'Automatski',

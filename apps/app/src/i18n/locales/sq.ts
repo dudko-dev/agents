@@ -219,6 +219,10 @@ const sq: Catalog = {
   'chat.try1': 'Sa ditë kanë mbetur deri në fund të vitit?',
   'chat.try2': 'Rendite këtë listë dhe hiq përsëritjet: dardhë, mollë, fik, mollë, kivi, dardhë',
   'chat.try3': 'Më ndihmo të shkruaj një refuzim të sjellshëm për një ftesë',
+  'chat.orchestrate': 'Ekzekuto një detyrë si graf agjentësh',
+  'chat.orchestrateHint': 'Përshkruani detyrën për grafin e agjentëve.',
+  'chat.orchestrateExample':
+    'Krahaso tri gjuhë programimi për backend:\n1. Mblidh informacion për gjuhët më të njohura\n2. Zgjidh 3 të parat dhe, paralelisht, kriteret për të vlerësuar një gjuhë\n3. Vlerëso paralelisht gjuhët e zgjedhura\n4. Vër kritikë të shqyrtojnë vlerësimet\n5. Përmblidh rezultatin në një tabelë të bukur HTML',
   'chat.settings': 'Cilësimet',
   'chat.provider': 'Ofruesi',
   'chat.auto': 'Automatik',

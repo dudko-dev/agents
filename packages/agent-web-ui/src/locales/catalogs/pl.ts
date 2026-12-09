@@ -153,6 +153,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Rozmowa została streszczona, aby się zmieścić · {before} → {after} tokenów',
   'group.commands': 'Polecenia',
   'group.consent': 'Uprawnienia',
+  commandNeedsText: 'Wpisz tekst po /{name} i naciśnij Enter.',
+  commandUseExample: 'Wypróbuj przykład: {title}',
   'cmd.compact': 'Streść rozmowę, aby zwolnić miejsce',
   'cmd.new': 'Wyczyść tę rozmowę',
   'cmd.stop': 'Zatrzymaj bieżącą odpowiedź',

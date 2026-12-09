@@ -144,6 +144,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'Keskustelu tiivistettiin mahtumaan · {before} → {after} tokenia',
   'group.commands': 'Komennot',
   'group.consent': 'Luvat',
+  commandNeedsText: 'Kirjoita tekstisi komennon /{name} perään ja paina Enteriä.',
+  commandUseExample: 'Kokeile esimerkkiä: {title}',
   'cmd.compact': 'Tiivistä keskustelu tilan vapauttamiseksi',
   'cmd.new': 'Tyhjennä tämä keskustelu',
   'cmd.stop': 'Pysäytä nykyinen vastaus',

@@ -148,6 +148,8 @@ export const catalog: AgentLabelCatalog = {
   compacted: 'La conversazione è stata riassunta per starci · {before} → {after} token',
   'group.commands': 'Comandi',
   'group.consent': 'Permessi',
+  commandNeedsText: 'Scrivi il testo dopo /{name}, poi premi Invio.',
+  commandUseExample: 'Prova un esempio: {title}',
   'cmd.compact': 'Riassumi la conversazione per liberare spazio',
   'cmd.new': 'Svuota questa conversazione',
   'cmd.stop': 'Interrompi la risposta in corso',
