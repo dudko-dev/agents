@@ -1,4 +1,7 @@
-# 1.8.1 / 2026-12-09
+# 1.9.0 / 2026-12-09
+
+### :tada: Enhancements
+- A saved chat bound to the host page: `createChatBinding`, `isChatId`, `chatIdOf`, `chatIdOfFragment`, `chatFragment`; label `chatNotHere` in all 33 languages (#398)
 
 ### :bug: Fixes
 - Saved chats: a new chat's id is a lower-case UUID (`crypto.randomUUID()`, or a v4 UUID from `getRandomValues` outside a secure context) - existing ids are kept as they are; the list is ordered by `updatedAt`, then `createdAt`, then id (`byRecency`), no longer by the time inside an id (#391)
