@@ -60,6 +60,8 @@ import {
   graphEditWidens,
   graphSecretKind,
   graphToPipeline,
+  judgeNodeVisit,
+  lastPassRoute,
   pipelineNodeKind,
   renderGraphDiff,
   renderGraphEditPrompt,
@@ -561,18 +563,18 @@ export const runAgentNode = async (
       throw e
     }
     if (runError) throw new Error(runError)
-    // A node whose last step said it could not be done failed (the editor is asked).
-    const last = result.trace.at(-1)
-    if (last?.blocked) {
-      throw new Error(`the node could not do its job: ${clip(last.summary, 500)}`)
-    }
-    emit({ type: 'subagent.complete', id, name: node.id, text: result.final, usage: { ...spent } })
+    // A node whose last step said it could not be done - and wrote nothing of substance - failed
+    // (the editor is asked); one the output cap cut off, or that said so after an answer of
+    // substance, hands its answer on with a note (`judgeNodeVisit`).
+    const judged = judgeNodeVisit(result.trace.at(-1), result.final)
+    if ('error' in judged) throw new Error(judged.error)
+    emit({ type: 'subagent.complete', id, name: node.id, text: judged.text, usage: { ...spent } })
     const answer: NodeAnswer = {
-      text: result.final,
+      text: judged.text,
       toolCalls: result.trace.flatMap((s) => s.toolCalls),
     }
     if (node.routes?.length) {
-      const picked = await pickPipelineRoute(node, result.final, {
+      const picked = await pickPipelineRoute(node, judged.text, {
         agent: agent as never,
         config,
         signal,
@@ -700,10 +702,14 @@ export const runOrchestratedGraph = async (o: OrchestratedOptions): Promise<Orch
         nctx.emit,
         nctx.signal,
       )
+      // A reviewer's last pass takes its way on: a review loop ends in the work it guards.
+      const held = lastPassRoute(node, answer.route, input, nctx.pipeline.edges)
+      const route = held?.route ?? answer.route
+      const reason = held?.reason ?? answer.reason
       const output: PipelineNodeOutput = {
         text: answer.text,
-        ...(answer.route ? { route: answer.route } : {}),
-        ...(answer.reason ? { reason: answer.reason } : {}),
+        ...(route ? { route } : {}),
+        ...(route && reason ? { reason } : {}),
       }
       const untrusted = [
         ...new Set(

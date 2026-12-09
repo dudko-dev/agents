@@ -99,7 +99,10 @@ test('the picture the assistant made opens over the chat, is downloaded as a fil
     dialog.getByRole('link', { name: /^Download image-/ }).click(),
   ])
   expect(download.suggestedFilename()).toMatch(/^image-[\w-]+\.png$/)
-  expect(page.url()).toBe(url)
+  // The same page (its address moves only to the chat's own once the chat is saved).
+  expect(page.url().replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, '')).toBe(
+    url.replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, ''),
+  )
 
   // Full size and back.
   const zoom = dialog.getByRole('button', { name: 'Full size' })

@@ -11,15 +11,24 @@ import {
   type PipelineFormatIssue,
 } from '@dudko.dev/agent-web-ui/pipeline-format'
 import type { PipelineUiState } from '@dudko.dev/agent-web-ui/pipeline'
+import { isPipelineId } from './routes.ts'
 
 export const LOCAL_DB = 'agent-studio-local'
 // 2: the workspace's files after each node visit (snapshots, their contents by hash in blobs).
-const DB_VERSION = 2
+// 3: every pipeline has an `id` of its own (a UUID, its address `/studio/pipeline/<id>`): given to
+// the pipelines an older Studio saved when the database is opened (`migratePipelineIds`), and to
+// a new pipeline at its first save; looked up by the `id` index.
+export const DB_VERSION = 3
 /** Runs kept per pipeline; the oldest go first. */
 export const RUNS_KEPT = 50
 
 export interface LocalPipeline {
   name: string
+  /**
+   * The pipeline's own id: a UUID given at its first save (or by the migration to version 3),
+   * kept for every version after. Its address is `/studio/pipeline/<id>/v/<n>` (`routes.ts`).
+   */
+  id: string
   title?: string
   description?: string
   latestVersion: number
@@ -119,6 +128,13 @@ export const contentHash = async (content: string, encoding: string): Promise<st
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+/** What a save wrote: the pipeline (its name and id) and the version's number. */
+export interface SavedVersion {
+  name: string
+  version: number
+  id: string
+}
+
 export class LocalStoreError extends Error {
   readonly issues: PipelineFormatIssue[]
   constructor(message: string, issues: PipelineFormatIssue[] = []) {
@@ -146,18 +162,46 @@ export interface LocalStoreOptions {
   indexedDB?: IDBFactory
   dbName?: string
   now?: () => number
+  /** A new pipeline's id (default: `crypto.randomUUID()`). */
+  newId?: () => string
 }
+
+/**
+ * Version 3's migration, inside the upgrade's own transaction: every pipeline without an `id` gets
+ * one, a pipeline that has one keeps it (so running it twice changes nothing), and the `id` index
+ * is made once. Answers how many pipelines it gave an id.
+ */
+export const migratePipelineIds = (tx: IDBTransaction, newId: () => string): Promise<number> =>
+  new Promise((resolve, reject) => {
+    const store = tx.objectStore('pipelines')
+    if (!store.indexNames.contains('id')) store.createIndex('id', 'id', { unique: true })
+    let given = 0
+    const cursor = store.openCursor()
+    cursor.onerror = () => reject(cursor.error)
+    cursor.onsuccess = () => {
+      const at = cursor.result
+      if (!at) return resolve(given)
+      const record = at.value as Partial<LocalPipeline>
+      if (typeof record.id !== 'string' || record.id === '') {
+        at.update({ ...record, id: newId() })
+        given++
+      }
+      at.continue()
+    }
+  })
 
 export class LocalStudioStore {
   private readonly factory: IDBFactory | undefined
   private readonly dbName: string
   private readonly now: () => number
+  private readonly newId: () => string
   private db: Promise<IDBDatabase> | undefined
 
   constructor(o: LocalStoreOptions = {}) {
     this.factory = o.indexedDB ?? (globalThis as { indexedDB?: IDBFactory }).indexedDB
     this.dbName = o.dbName ?? LOCAL_DB
     this.now = o.now ?? Date.now
+    this.newId = o.newId ?? (() => globalThis.crypto.randomUUID())
   }
 
   private open(): Promise<IDBDatabase> {
@@ -182,8 +226,18 @@ export class LocalStudioStore {
           }
           if (!db.objectStoreNames.contains('blobs'))
             db.createObjectStore('blobs', { keyPath: 'hash' })
+          // The upgrade's transaction: a failure aborts it, and the database stays as it was.
+          if (r.transaction) void migratePipelineIds(r.transaction, this.newId).catch(() => {})
         }
-        r.onsuccess = () => resolve(r.result)
+        r.onsuccess = () => {
+          // A newer Studio in another tab upgrades the database: this tab lets go of it (its
+          // next use opens it again, upgraded) rather than holding the other one up.
+          r.result.onversionchange = () => {
+            r.result.close()
+            this.db = undefined
+          }
+          resolve(r.result)
+        }
         r.onerror = () => reject(r.error)
       })
       this.db.catch(() => (this.db = undefined))
@@ -209,6 +263,17 @@ export class LocalStudioStore {
     const db = await this.open()
     return done(
       db.transaction('pipelines').objectStore('pipelines').get(name) as IDBRequest<
+        LocalPipeline | undefined
+      >,
+    )
+  }
+
+  /** The pipeline whose id is `id` (a UUID - anything else finds nothing, nothing read). */
+  async pipelineById(id: string): Promise<LocalPipeline | undefined> {
+    if (!isPipelineId(id)) return undefined
+    const db = await this.open()
+    return done(
+      db.transaction('pipelines').objectStore('pipelines').index('id').get(id) as IDBRequest<
         LocalPipeline | undefined
       >,
     )
@@ -246,15 +311,39 @@ export class LocalStudioStore {
    * Save a document as the next version of its pipeline (v1 for a new name). Refused - nothing
    * written - when the format's validator refuses it (a secret value among them).
    */
-  async save(input: PipelineDocument): Promise<{ name: string; version: number }> {
+  async save(input: PipelineDocument): Promise<SavedVersion> {
+    return this.write(input, false)
+  }
+
+  /**
+   * Save a document as a NEW pipeline - never a version of one already here: its name, or the
+   * first free one after it (`name-2`, `name-3`, …), in the same transaction. A graph handed from
+   * the app is saved so (two handoffs of `graph-v1` are two pipelines).
+   */
+  async saveAsNew(input: PipelineDocument): Promise<SavedVersion> {
+    return this.write(input, true)
+  }
+
+  private async write(input: PipelineDocument, asNew: boolean): Promise<SavedVersion> {
     const checked = validatePipelineDocument(input)
     if (!checked.ok) throw new LocalStoreError('The definition is not valid.', checked.errors)
-    const document = checked.document
+    let document = checked.document
     const db = await this.open()
     const tx = db.transaction(['pipelines', 'versions'], 'readwrite')
     const pipelines = tx.objectStore('pipelines')
     const at = this.now()
+    if (asNew) {
+      const taken = new Set((await done(pipelines.getAllKeys())) as string[])
+      let name = document.name
+      for (let i = 2; taken.has(name); i++) name = `${document.name}-${i}`
+      if (name !== document.name) {
+        const renamed = validatePipelineDocument({ ...document, name })
+        if (!renamed.ok) throw new LocalStoreError('The definition is not valid.', renamed.errors)
+        document = renamed.document
+      }
+    }
     const before = await done(pipelines.get(document.name) as IDBRequest<LocalPipeline | undefined>)
+    const id = before?.id || this.newId()
     const version = (before?.latestVersion ?? 0) + 1
     tx.objectStore('versions').put({
       name: document.name,
@@ -264,6 +353,7 @@ export class LocalStudioStore {
     } satisfies LocalVersion)
     pipelines.put({
       name: document.name,
+      id,
       ...(document.title ? { title: document.title } : {}),
       ...(document.description ? { description: document.description } : {}),
       latestVersion: version,
@@ -271,7 +361,7 @@ export class LocalStudioStore {
       updatedAt: at,
     } satisfies LocalPipeline)
     await committed(tx)
-    return { name: document.name, version }
+    return { name: document.name, version, id }
   }
 
   /** A pipeline, every version of it and its runs. */

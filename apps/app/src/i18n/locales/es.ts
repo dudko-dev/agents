@@ -223,6 +223,8 @@ const es: Catalog = {
   'reason.across': '{reason}, el mejor de tus proveedores para este papel',
   'chat.emptyTitle': '¿En qué te ayudo?',
   'chat.voiceMessage': 'Mensaje de voz',
+  'chat.notHere':
+    'Este chat no está en este dispositivo. Los chats se guardan en el navegador donde se crearon: un enlace a un chat solo lo abre allí.',
   'chat.emptyLead':
     'Pregunta en cualquier idioma. Para respuestas exactas, como sumas, fechas u ordenar una lista, puedo ejecutar un pequeño programa.',
   'chat.try1': '¿Cuántos días faltan para que acabe el año?',

@@ -223,6 +223,8 @@ const fr: Catalog = {
   'reason.across': '{reason}, le meilleur de vos fournisseurs pour ce rôle',
   'chat.emptyTitle': 'Comment puis-je vous aider ?',
   'chat.voiceMessage': 'Message vocal',
+  'chat.notHere':
+    "Cette conversation n'est pas sur cet appareil. Les conversations restent dans le navigateur où elles ont été créées : un lien vers l'une d'elles ne l'ouvre que là.",
   'chat.emptyLead':
     'Posez vos questions dans n’importe quelle langue. Pour des réponses exactes — sommes, dates, mise en ordre d’une liste — je peux exécuter un petit programme.',
   'chat.try1': 'Combien de jours reste-t-il avant la fin de l’année ?',

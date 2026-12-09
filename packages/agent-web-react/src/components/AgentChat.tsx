@@ -385,6 +385,10 @@ export interface GraphSheetRenderProps {
   onClose: () => void
   /** The answer whose graph it is (absent: the run under way). */
   message?: ChatMessage
+  /** A node (and a visit) to open at once - a visit picked in the answer's activity. */
+  focus?: { nodeId: string; visit?: number }
+  /** A node's text as the chat draws an answer (`renderContent`, e.g. Markdown); absent: plain. */
+  renderContent?: (text: string) => ReactNode
 }
 
 declare const process: { env: { NODE_ENV?: string } }
@@ -576,7 +580,12 @@ const AgentChatInner = ({
   const ctx = useOptionalAgentContext()
   const agent = controller ?? ctx
   // The graph sheet: an answer's graph (its message id), or the run under way's ('live').
-  const [graphOf, setGraphOf] = useState<string | undefined>(undefined)
+  const [graphOf, setGraphTarget] = useState<string | undefined>(undefined)
+  const [graphFocus, setGraphFocus] = useState<{ nodeId: string; visit?: number } | undefined>()
+  const setGraphOf = (id: string | undefined, focus?: { nodeId: string; visit?: number }) => {
+    setGraphTarget(id)
+    setGraphFocus(focus)
+  }
   if (!agent) {
     throw new Error(
       '<AgentChat> needs a `controller` prop from useAgent(), or an enclosing <AgentProvider>.',
@@ -1102,7 +1111,12 @@ const AgentChatInner = ({
           ) : (
             <Messages
               messages={agent.messages}
-              {...(graphButtons ? { onOpenGraph: (id: string) => setGraphOf(id) } : {})}
+              {...(graphButtons
+                ? {
+                    onOpenGraph: (id: string, focus?: { nodeId: string; visit?: number }) =>
+                      setGraphOf(id, focus),
+                  }
+                : {})}
               empty={emptyState ?? L.emptyState}
               showActivity={showActivity}
               showToolCalls={showToolCalls}
@@ -1270,6 +1284,18 @@ const AgentChatInner = ({
             graph: graphShown.graph,
             onClose: () => setGraphOf(undefined),
             ...(graphShown.message ? { message: graphShown.message } : {}),
+            ...(graphFocus ? { focus: graphFocus } : {}),
+            ...(renderContent
+              ? {
+                  renderContent: (text: string) =>
+                    renderContent({
+                      id: `${graphShown.message?.id ?? 'live'}:graph`,
+                      role: 'assistant',
+                      content: text,
+                      pending: false,
+                    }),
+                }
+              : {}),
           })
         : null}
 

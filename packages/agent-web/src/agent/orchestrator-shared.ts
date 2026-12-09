@@ -808,9 +808,7 @@ export const renderNodeRole = (node: {
   return [
     `You are the node "${node.id}" of a graph of agents${node.name ? `: ${node.name}` : ''}.`,
     node.instructions ?? '',
-    kind === 'review'
-      ? 'You REVIEW the work you are given: say plainly whether it is done well, and if not, exactly what to change. Do not redo it yourself.'
-      : '',
+    kind === 'review' ? REVIEW_ROLE : '',
     node.skills?.length
       ? `Load these skills before you start (load_skill): ${node.skills.join(', ')}.`
       : '',
@@ -818,6 +816,157 @@ export const renderNodeRole = (node: {
   ]
     .filter(Boolean)
     .join('\n\n')
+}
+
+/**
+ * What a review node is told. A review loop ends in the work it guards, never at the visit cap: on
+ * the reviewer's LAST visit, or when the route that sends the work back is CLOSED (the engine says
+ * both in the node's input), it sends nothing back - it approves and hands the work on with what is
+ * still open (the rule Pipeline Studio's reviewers follow, `LAST_VISIT`). The runner holds a
+ * reviewer to it too (`lastPassRoute`).
+ */
+export const REVIEW_ROLE =
+  'You REVIEW the work you are given: say plainly whether it is done well, and if not, exactly what to change. Do not redo it yourself. ' +
+  'When you approve, your answer is what the next step gets: hand the approved work on in full (everything the next step needs), then your notes. ' +
+  'If your input says this is your LAST visit, or lists the route that would send the work back as closed, this is the last round: do not send it back - approve, hand the work on, and list every finding still open, with its severity, under "Open (not fixed in this run)" for the next step and the person.'
+
+/**
+ * A review node's route on its last pass. A route that leads back into a loop (to a node from
+ * which this reviewer is reached again) cannot be taken on the reviewer's last visit, nor when the
+ * engine says the way back is closed (where it leads has used all its visits): taken, it ends the
+ * run at the cap with the work after the loop never done. Then - and when the reviewer picked no
+ * route at all - the run takes the reviewer's way ON (`approve` when it has one), its words (its
+ * findings) handed on. Undefined: the route stands. Only for nodes of kind 'review'.
+ */
+export const lastPassRoute = (
+  node: { id: string; routes?: { label: string }[]; settings?: Record<string, unknown> },
+  route: string | undefined,
+  input: { visit: number; maxVisits?: number; closedRoutes?: readonly { label: string }[] },
+  edges: readonly { from: string; to: string; when?: { kind: string; label?: string } }[],
+): { route: string; reason: string } | undefined => {
+  if (pipelineNodeKind(node) !== 'review' || !node.routes?.length) return undefined
+  const out = new Map<string, string[]>()
+  for (const e of edges) out.set(e.from, [...(out.get(e.from) ?? []), e.to])
+  const reaches = (from: string, to: string): boolean => {
+    const seen = new Set([from])
+    const queue = [from]
+    while (queue.length) {
+      const id = queue.shift() as string
+      if (id === to) return true
+      for (const next of out.get(id) ?? []) {
+        if (!seen.has(next)) {
+          seen.add(next)
+          queue.push(next)
+        }
+      }
+    }
+    return false
+  }
+  const targetsOf = (label: string): string[] =>
+    edges
+      .filter((e) => e.from === node.id && e.when?.kind === 'route' && e.when.label === label)
+      .map((e) => e.to)
+  const labels = node.routes.map((r) => r.label)
+  const back = new Set(
+    labels.filter((label) => targetsOf(label).some((to) => reaches(to, node.id))),
+  )
+  const closed = new Set((input.closedRoutes ?? []).map((r) => r.label))
+  const forward = labels.filter(
+    (label) => !back.has(label) && !closed.has(label) && targetsOf(label).length > 0,
+  )
+  if (!forward.length) return undefined
+  const last = input.maxVisits !== undefined && input.visit >= input.maxVisits
+  const backClosed = [...back].some((label) => closed.has(label))
+  if (route !== undefined && forward.includes(route)) return undefined
+  if (!last && !backClosed && !(route !== undefined && closed.has(route))) return undefined
+  const on = forward.includes('approve') ? 'approve' : (forward[0] as string)
+  const why = last
+    ? `this was the reviewer's last visit (${input.visit} of ${input.maxVisits})`
+    : 'the way back is closed: where it leads has used all its visits'
+  return {
+    route: on,
+    reason:
+      route === undefined
+        ? `no route was picked and ${why}: the work goes on with the open findings`
+        : `"${route}" cannot be taken - ${why}: the work goes on with the open findings`,
+  }
+}
+
+/** The mark of a step the output cap cut off (the executors' `CUT_STEP_NOTE` starts with it). */
+const CUT_MARK = "[cut off: this step's output reached the output limit"
+
+/** A blocked answer this long is more than the one sentence a step says it cannot go on in. */
+export const PARTIAL_ANSWER_MIN_CHARS = 400
+
+/** Under an answer a node gave though it said it could not do all of its job. */
+export const NODE_PARTIAL_NOTE =
+  '[This step said it could not do all of its job: what it wrote above may be incomplete - work with it, and say what is missing rather than fill it in.]'
+
+/** Under an answer the output limit cut off. */
+export const NODE_CUT_NOTE =
+  "[This step's answer was cut off at the output limit: it may end mid-way - work with what is there, and say what is missing.]"
+
+/**
+ * What one visit of an agent node comes to, from its run's last step and its answer. A visit FAILS
+ * only when it has nothing to hand on: its last step said it could not be done ([BLOCKER]) in the
+ * one sentence a step is asked for. A step the output cap cut off, or one that said [BLOCKER]
+ * after an answer of substance (three lines or more, or `PARTIAL_ANSWER_MIN_CHARS`), is a PARTIAL
+ * answer, handed on with a note saying so: a long table the cap cut off is still the table the
+ * next node needs, and failing it ended the whole graph.
+ */
+export const judgeNodeVisit = (
+  last: { blocked?: boolean; summary: string } | undefined,
+  answer: string,
+): { text: string; partial?: 'cut' | 'blocked' } | { error: string } => {
+  if (!last?.blocked) return { text: answer }
+  const said = answer.trim()
+  const cut = last.summary.includes(CUT_MARK) || said.includes(CUT_MARK)
+  const body = (said.split(CUT_MARK)[0] ?? '').trim()
+  const substantive =
+    body.length >= PARTIAL_ANSWER_MIN_CHARS ||
+    body.split('\n').filter((line) => line.trim()).length >= 3
+  if (body && (cut || substantive)) {
+    if (cut) {
+      return {
+        text: said.includes(CUT_MARK) ? said : `${said}\n\n${NODE_CUT_NOTE}`,
+        partial: 'cut',
+      }
+    }
+    return { text: `${said}\n\n${NODE_PARTIAL_NOTE}`, partial: 'blocked' }
+  }
+  return { error: `the node could not do its job: ${clipNodeOutput(last.summary.trim() || said)}` }
+}
+
+/**
+ * What the synthesizer is told when the graph did not finish: which node failed, at which visit
+ * and why, and which nodes never ran - so the answer says plainly what failed and what was not
+ * made, and never passes partial results off as the finished work.
+ */
+export const renderGraphFailure = (
+  definition: { nodes: readonly { id: string; name?: string }[] },
+  visited: readonly { nodeId: string }[],
+  error: { message: string; nodeId?: string; visit?: number; cause?: unknown },
+): string => {
+  const nameOf = (id: string): string => {
+    const n = definition.nodes.find((x) => x.id === id)
+    return n?.name ? `"${n.name}" (${id})` : `"${id}"`
+  }
+  const reason =
+    error.cause instanceof Error && error.cause.message ? error.cause.message : error.message
+  const ran = new Set(visited.map((v) => v.nodeId))
+  const notRun = definition.nodes.filter((n) => !ran.has(n.id) && n.id !== error.nodeId)
+  return [
+    'THE GRAPH DID NOT FINISH.',
+    error.nodeId
+      ? `Node ${nameOf(error.nodeId)}${error.visit ? ` failed on its visit ${error.visit}` : ' failed'}: ${clipNodeOutput(reason)}`
+      : `It failed: ${clipNodeOutput(reason)}`,
+    notRun.length
+      ? `Never run, so nothing they make was made: ${notRun.map((n) => nameOf(n.id)).join(', ')}.`
+      : '',
+    'Say this plainly in the answer: which step failed and why, and what was not made. Give what was done as what it is - partial results - never as the finished work.',
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 /** A node's output as the next nodes and the synthesizer read it. */
@@ -842,7 +991,8 @@ export const orchestratorSystemPrompt = (
 - A node is one agent with one job: "id" (a short slug), "role" (one line), "instructions" (what it must do and hand on), and optionally a "worker", "tools", "mcpServers" and "skills" from the catalogue below. A node gets ONLY the tools it names (none named: the read-only ones), so name what it needs.
 - An edge passes a node's answer to the next node. "when": "always" (default), "route" (the source picks one of its "routes" after it answers; "label" names it), "otherwise" (no other edge of the source fired), "contains" ("text" appears in the answer).
 - Nodes run in parallel when nothing orders them. A node with several incoming edges waits for all of them ("join": "all") or starts on the first ("any").
-- A review loop: a node of kind "review" with routes "approve" / "revise", a "route" edge "revise" back to the worker and a "route" edge "approve" onward. A loop must have a way out, and each node runs at most ${settings.maxNodeVisits} times.
+- The same work over several items in parallel (the request names how many: "the top 3 languages", "each of the 4 regions"): ONE NODE PER ITEM - the same instructions, each with its own item by its place ("the 1st of the 3 languages the previous step chose", "the 2nd", ...) - all fed by the node that names the items and all joined by the next node. Never one node that does the items one after another: it is not parallel, and its one answer grows past what a step can write. When the number is not known before the work, one node does them all.
+- A review loop: a node of kind "review" with routes "approve" / "revise", a "route" edge "revise" back to the worker(s) and a "route" edge "approve" onward to the node that builds the result. A loop must have a way out, and each node runs at most ${settings.maxNodeVisits} times: a reviewer's last visit approves with what is still open, so the work after the loop always runs.
 - The node(s) with no edges out give the answer.
 - At most ${settings.maxNodes} nodes. Use as FEW as the work needs: one node is a fine graph for one piece of work. A greeting or small talk: return an empty "nodes" list.
 - Name only workers, tools, MCP servers and skills from the catalogue. Never put a key, a password or a token in a graph.

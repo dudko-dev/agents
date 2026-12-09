@@ -1210,7 +1210,21 @@ agents** instead of a plan of steps. Type `/orchestrate` and the task after it:
   sent work back, or you wrote to the assistant): each change is a new version on the timeline
   under the graph, with what was added, changed or removed - and a change that would let the run
   do more than it could (a node that writes, reads the web, runs again) is asked first, as a tool
-  would be.
+  would be. The chip of the newest version says how the run went (running, done, failed,
+  stopped), and a node the run never reached says "Not run".
+- **What each agent did.** Tap a node to see its visits: its task, what each visit was handed (a
+  reviewer's notes when it sent the work back), its steps and tool calls, its answer, the route it
+  took and why, its tokens and time - and, when it failed, the error in full. The answer's
+  activity counts the visits and the agents, and lists every visit: a tap opens the graph at it.
+  The agents chip in the message box opens the run's agents (helpers and the graph's nodes), with
+  Stop for one still running, and the graph.
+- **How a review loop ends.** A reviewer that keeps sending the work back does not end the run at
+  its limit: on its last round it approves with what is still open, and the step after it (the
+  table, the report) is made. A node whose answer was cut off, or that said it could not do all of
+  it after writing its answer, hands that answer on with a note; when a node does fail, the reply
+  says which one, why, and what was not made.
+- **Parallel work.** "Score the three languages in parallel" becomes three nodes, one per
+  language, that run at the same time.
 - **Open in Studio.** The graph sheet's "Open in Studio" opens the version you are looking at in
   [Pipeline Studio](https://agent.dudko.dev/studio/) in a new tab - as a pipeline you can edit,
   save and run again there. "Download JSON" saves it as a file.
@@ -1395,6 +1409,22 @@ A part that fails a check is left out whole and said so; the rest can still be r
 Each part is all or nothing: one that cannot be written (the browser's storage is full) is
 undone and said so. Then the app restarts. "Delete everything on this device" offers "Back up
 first".
+
+## Links to a chat
+
+Every saved chat has an address of its own: `https://agent.dudko.dev/app/chat/<id>` - the address
+bar shows it as soon as the chat's first message is saved. Bookmark it, keep it in a note, or open
+it in another tab: that chat opens, wherever you were. Each tab follows its own address, so two
+tabs can be on two chats. **New chat** and picking a chat in the list change the address, and the
+browser's Back and Forward go from chat to chat (and through Settings, as before); a reload stays
+on the chat you were on. The installed app works the same, offline too.
+
+A link opens a chat **only in the browser it was made in**: your chats are kept on this device,
+nothing is stored on a server, so the address is a bookmark for you - not a way to share a
+conversation. On another device, or after "Delete everything", it says that the chat is not on this
+device and starts a new one. The address carries the chat's id and nothing else (no text of it).
+In the Chrome extension's side panel there is one page and no such addresses; Back and Forward
+still go from chat to chat there.
 
 ## Several windows and tabs
 

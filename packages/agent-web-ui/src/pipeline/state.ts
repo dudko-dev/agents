@@ -73,6 +73,15 @@ export interface PipelineToolCallView {
   ok?: boolean
 }
 
+/** One step of a visit's agent: what it was, what it said, whether it said it could not go on. */
+export interface PipelineVisitStepView {
+  description: string
+  /** Its summary once it finished, cut at {@link PIPELINE_VIEW_LIMITS}.toolText characters. */
+  summary?: string
+  /** It said it could not do its work (or the output limit cut it off). */
+  blocked?: boolean
+}
+
 /** A file a visit wrote or deleted in the workspace (`file.written` / `file.deleted`, generate_image). */
 export interface PipelineFileChangeView {
   path: string
@@ -99,6 +108,11 @@ export interface PipelineVisitView {
   usage?: IUsage
   /** Its agent's tool calls, in order (at most {@link PIPELINE_VIEW_LIMITS}.toolCalls). */
   tools?: PipelineToolCallView[]
+  /**
+   * Its agent's steps, in order (at most {@link PIPELINE_VIEW_LIMITS}.steps): what each was, and
+   * what it said when it finished (cut at `toolText`). A node of one direct step has one.
+   */
+  steps?: PipelineVisitStepView[]
   /** The files it wrote or deleted, each path once (its last change). */
   files?: PipelineFileChangeView[]
   /** When it started and ended, as the host's clock said (the `at` of the actions). */
@@ -114,6 +128,8 @@ export const PIPELINE_VIEW_LIMITS = {
   toolCalls: 200,
   /** Files kept per visit. */
   files: 500,
+  /** Steps kept per visit. */
+  steps: 50,
 } as const
 
 export interface PipelineUiState {
@@ -327,6 +343,34 @@ const recordInVisit = (state: PipelineUiState, event: AgentEvent): PipelineUiSta
       if (event.ok && event.name === 'generate_image' && typeof made === 'string') {
         next = { ...withFile(made, 'written'), ...(next?.tools ? { tools: next.tools } : {}) }
       }
+      break
+    }
+    case 'step.start': {
+      const steps = v.steps ?? []
+      if (steps.length >= PIPELINE_VIEW_LIMITS.steps) return state
+      next = { ...v, steps: [...steps, { description: event.step.description }] }
+      break
+    }
+    case 'step.complete': {
+      const steps = [...(v.steps ?? [])]
+      // The step that finished: the last one of its description still without a summary.
+      let at = -1
+      for (let i = steps.length - 1; i >= 0; i -= 1) {
+        const s = steps[i] as PipelineVisitStepView
+        if (s.summary === undefined && s.description === event.step.description) {
+          at = i
+          break
+        }
+      }
+      if (at < 0) return state
+      const summary = event.result.summary ?? ''
+      const max = PIPELINE_VIEW_LIMITS.toolText
+      steps[at] = {
+        ...(steps[at] as PipelineVisitStepView),
+        summary: summary.length > max ? `${summary.slice(0, max)}…` : summary,
+        ...(event.result.blocked ? { blocked: true } : {}),
+      }
+      next = { ...v, steps }
       break
     }
     case 'file.written':

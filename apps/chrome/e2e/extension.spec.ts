@@ -23,6 +23,7 @@ import {
   TEST_KEY,
   toolResponse,
 } from './panel.ts'
+import { plan } from '../../app/e2e/providers.ts'
 
 /**
  * The unpacked extension in Chromium: the side panel - the app (`apps/app`) built with the
@@ -314,4 +315,40 @@ test('a follow-up keeps the conversation and its tools: the second turn is plann
   expect(seen).toContain('Listed.')
   expect(seen).toContain('tabs_close')
   expect(seen).toContain('devtools_console')
+})
+
+test('no paths in the panel: chats are kept in the history state - the address never changes, Back still goes from chat to chat', async () => {
+  await scripted(ext, (c) => {
+    if (c.stage === 'planner') return plan('Answer')
+    if (c.stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+    return { text: /alpha/i.test(c.user) ? 'About alpha.' : 'About bravo.' }
+  })
+  const panel = await openPanel(ext)
+  const address = panel.url()
+  expect(new URL(address).pathname).toBe('/app/index.html')
+  const chatOfState = () =>
+    panel.evaluate(() => (history.state as { chat?: string } | null)?.chat ?? null)
+  await send(panel, 'Tell me about alpha')
+  await expect(lastAnswer(panel)).toHaveText('About alpha.')
+  await expect.poll(chatOfState).toMatch(/^chat-[0-9a-z]+-[0-9a-z]+$/)
+  const alpha = await chatOfState()
+  // A narrow panel keeps New chat in the chats' panel.
+  const newChat = panel.getByRole('button', { name: 'New chat' }).locator('visible=true')
+  if ((await newChat.count()) === 0) await panel.getByRole('button', { name: 'Show chats' }).click()
+  await newChat.first().click()
+  await send(panel, 'Tell me about bravo')
+  await expect(lastAnswer(panel)).toHaveText('About bravo.')
+  await expect.poll(chatOfState).not.toBe(alpha)
+  // The page's address is the panel's, whatever chat is open.
+  expect(panel.url()).toBe(address)
+  // Back: the chat before (the state names it), the address the same.
+  await panel.goBack()
+  await expect(lastAnswer(panel)).toHaveText('About alpha.')
+  await expect.poll(chatOfState).toBe(alpha)
+  expect(panel.url()).toBe(address)
+  // A reload keeps it (the history entry is kept).
+  await panel.reload()
+  await expect(lastAnswer(panel)).toHaveText('About alpha.')
+  expect(panel.url()).toBe(address)
 })

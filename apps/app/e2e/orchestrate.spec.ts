@@ -180,13 +180,19 @@ test('/orchestrate: picked, it asks for the task; an example a click away; a tas
   await expect(sheet.locator('.awr-graph__summary')).toContainText(GRAPH.thought)
   await shot(page, 'orch-graph-1280')
 
-  // "Open in Studio": the version handed to Studio through the origin's storage, Studio opened.
+  // "Open in Studio": the version handed to Studio through the origin's storage under an id of
+  // its own, Studio opened at /studio/import/<that id> (the preview of the app has no Studio: the
+  // slot is read back here).
   const studio = page.waitForEvent('popup')
   await sheet.getByRole('button', { name: 'Open in Studio' }).click()
   const tab = await studio
-  expect(new URL(tab.url()).pathname).toBe('/studio/')
+  const id = /^\/studio\/import\/([0-9a-f-]{36})$/.exec(new URL(tab.url()).pathname)?.[1]
+  expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
   await tab.close()
-  const handed = await page.evaluate(() => localStorage.getItem('dudko-agent:studio-handoff'))
+  const handed = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    `dudko-agent:studio-handoff:${id}`,
+  )
   expect(handed).toContain('score-rust')
   await page.keyboard.press('Escape')
   await expect(sheet).toHaveCount(0)

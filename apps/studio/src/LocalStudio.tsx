@@ -49,6 +49,7 @@ import {
   PIPELINE_NAME_PATTERN,
   pipelineDocumentsEqual,
   takeStudioHandoff,
+  takeStudioHandoffById,
   validatePipelineDocument,
   type PipelineDocument,
   type PipelineFormatIssue,
@@ -89,6 +90,7 @@ import { createDeviceModel } from './device-model.ts'
 import { FilesPanel, McpPanel, SkillsPanel } from './capabilities.tsx'
 import { effectiveSkills, readSkills, saveSkills, type StoredSkill } from './skills-store.ts'
 import { studioClientMetadataUrl } from './oauth-client.ts'
+import { parseStudioPath, studioPath, type StudioRoute } from './routes.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
 import { SitePreview } from './SitePreview.tsx'
 import { createDeployTools, deployFolder, type Deployment } from './deploy.ts'
@@ -141,6 +143,40 @@ const writeDraft = (d: Draft | undefined): void => {
     // private mode
   }
 }
+
+// ── The address: a pipeline's version has a path of its own (routes.ts) ──────
+
+/** Vite's base: `/studio/` on the site. */
+const BASE = import.meta.env.BASE_URL
+
+/** How a change of what is shown reaches the address bar. */
+type Nav = 'push' | 'replace' | 'none'
+
+/** The address of what is shown: where Back / Forward is turned back to when it may not leave. */
+let shownPath = ''
+
+/** Put `path` in the address bar (the history entry's state kept) - unless it is there already. */
+const navigate = (path: string, how: Nav): void => {
+  if (how === 'none') return
+  shownPath = path
+  if (window.location.pathname === path) return
+  try {
+    window.history[how === 'push' ? 'pushState' : 'replaceState'](window.history.state, '', path)
+  } catch {
+    // a browser that refuses: the canvas is right, the address only stays as it was
+  }
+}
+
+/** What an address that names nothing here says (the canvas is left as it is). */
+export const ROUTE_WORDS = {
+  notFound:
+    'No pipeline at this address in this browser. Pipelines are kept on the device they were saved on: a link opens one only where it was made.',
+  noVersion: (name: string, asked: number, latest: number) =>
+    `${name} has no version ${asked} in this browser: showing v${latest}, its latest.`,
+  handoffGone:
+    'Nothing to open from the app at this address: the graph was opened already, or it waited more than 10 minutes. Open it in Studio again from the app.',
+  busy: 'A run is going on: the address stays on its pipeline until it ends.',
+} as const
 
 const NO_MODEL = 'No model yet: pick a provider in the Model panel and save your key.'
 
@@ -944,7 +980,14 @@ export const LocalStudio = ({
   // once rather than after the list is read (on a phone it is above the column - an "Opening…"
   // first moved the whole column down when it came: a layout shift of 0.7).
   const [draftAtStart] = useState(() => readDraft() !== undefined)
+  // What the page opened on is shown (the address read, the draft put back or not): until then a
+  // page with something to put back says "Opening…" - the welcome never flashes before it.
+  const [settled, setSettled] = useState(false)
   const [selected, setSelected] = useState<string>()
+  // The address this page was opened on (read once: later the address follows the canvas).
+  const [startRoute] = useState<StudioRoute>(() => parseStudioPath(window.location.pathname, BASE))
+  // What an address that named nothing here says, above whatever is shown.
+  const [routeNote, setRouteNote] = useState<string>()
   const [versions, setVersions] = useState<LocalVersionSummary[]>([])
   const [loaded, setLoaded] = useState<{ doc: PipelineDocument; version?: number }>()
   const [definition, setDefinition] = useState<PipelineDefinition>()
@@ -1078,52 +1121,53 @@ export const LocalStudio = ({
     setSelection(null)
   }
 
+  /**
+   * Open a version of a saved pipeline (its latest without one) and put its address in the bar
+   * (`nav`: a new history entry when the person opened it, the same entry when the page did).
+   * Answers the version shown, or undefined when the pipeline is not here.
+   */
   const open = useCallback(
-    async (pipeline: string, version?: number) => {
+    async (pipeline: string, version?: number, nav: Nav = 'push') => {
       setError(undefined)
       setNotice(undefined)
       try {
         const p = await store.pipeline(pipeline)
-        if (!p) return
+        if (!p) return undefined
         const v = await store.version(pipeline, version ?? p.latestVersion)
-        if (!v) return
+        if (!v) return undefined
         setSelected(pipeline)
         setVersions(await store.versions(pipeline))
         loadDoc(v.document, v.version)
         setRuns(await store.runs(pipeline))
         setOpenRun(undefined)
+        setRouteNote(undefined)
+        navigate(studioPath({ kind: 'pipeline', id: p.id, version: v.version }, BASE), nav)
+        return v.version
       } catch (err) {
         setError(errorText(err))
+        return undefined
       }
     },
     [store],
   )
 
-  // Whether the canvas was already put back (or must not be): the draft below is restored once.
-  const restored = useRef(false)
-  // "Open in Studio" from the app (agent.dudko.dev/app/, the same origin): a graph of agents
-  // handed through the origin's shared storage - taken once, validated, saved here as a pipeline
-  // of its own and opened. It wins over the draft: the draft is shared by every Studio tab of the
-  // origin and holds what ANOTHER tab had open - put back after the handed graph, it replaced it.
-  useEffect(() => {
-    let handed: PipelineDocument | undefined
+  /**
+   * "Open in Studio" from the app (agent.dudko.dev/app/, the same origin): a graph of agents
+   * handed through the origin's shared storage - taken once, validated, saved here as a NEW
+   * pipeline (a free name, an id of its own) and opened; the address is then that pipeline's.
+   */
+  const openHanded = async (handed: PipelineDocument): Promise<boolean> => {
     try {
-      handed = takeStudioHandoff(window.localStorage, Date.now())
-    } catch {
-      handed = undefined
+      const r = await store.saveAsNew(handed)
+      await refreshPipelines()
+      await open(r.name, r.version, 'replace')
+      setNotice(`Opened ${r.name} v${r.version} from the app.`)
+      return true
+    } catch (err) {
+      setError(errorText(err))
+      return false
     }
-    if (!handed) return
-    restored.current = true
-    void store
-      .save(handed)
-      .then(async (r) => {
-        await refreshPipelines()
-        await open(r.name, r.version)
-        setNotice(`Opened ${r.name} v${r.version} from the app.`)
-      })
-      .catch((err: unknown) => setError(errorText(err)))
-    // Once, on the page's first drawing: the slot is empty after it.
-  }, [store])
+  }
 
   const freeName = (base: string) => {
     const taken = new Set(pipelines.map((p) => p.name))
@@ -1132,6 +1176,10 @@ export const LocalStudio = ({
   }
 
   const start = (doc: PipelineDocument, request = '') => {
+    // A new canvas is not a saved pipeline: the Studio's own address (Back returns to the one
+    // that was open).
+    navigate(BASE, 'push')
+    setRouteNote(undefined)
     setPreviewPath(undefined)
     setBrowse(undefined)
     setStarted((n) => n + 1)
@@ -1181,6 +1229,13 @@ export const LocalStudio = ({
     setIssues([])
     try {
       const r = await store.save(docNow)
+      // A new pipeline's first version takes the place of the unsaved canvas's address; a new
+      // version of one is a new entry (Back shows the version before it).
+      navigate(
+        studioPath({ kind: 'pipeline', id: r.id, version: r.version }, BASE),
+        selected ? 'push' : 'replace',
+      )
+      setRouteNote(undefined)
       setNotice(`Saved ${r.name} v${r.version} in this browser.`)
       setLoaded({ doc: docNow, version: r.version })
       setSelected(r.name)
@@ -1201,18 +1256,79 @@ export const LocalStudio = ({
   // ── The canvas survives a reload ───────────────────────────────────────────
   // What is on the canvas, saved or not, is kept in localStorage (a draft: not a version) and put
   // back when the page opens - on top of the version it was opened from, if any.
+  //
+  // The ADDRESS decides first (routes.ts): the draft is shared by every Studio tab of the origin
+  // and holds what the tab written last had open - it never replaces the pipeline an address
+  // names. It is put back only on the Studio's own address (or one that names nothing here), and
+  // over a named version only when it was made on that very version (its unsaved edits).
+  const restored = useRef(false)
   useEffect(() => {
     if (!listed || restored.current) return
     restored.current = true
     const draft = readDraft()
-    if (!draft) return
-    void (async () => {
-      if (draft.selected && draft.version !== undefined) await open(draft.selected, draft.version)
+    const putDraft = async () => {
+      navigate(BASE, 'replace')
+      if (!draft) return
+      if (draft.selected && draft.version !== undefined)
+        await open(draft.selected, draft.version, 'replace')
       else setLoaded(undefined)
       setDefinition(draft.definition)
       setName(draft.name)
       if (draft.input !== undefined) setInput(draft.input)
-    })()
+    }
+    const route = startRoute
+    const resolve = async () => {
+      if (route.kind === 'import') {
+        // Exactly the record this address names: no other slot is read.
+        let handed: PipelineDocument | undefined
+        try {
+          handed = takeStudioHandoffById(window.localStorage, route.id, Date.now())
+        } catch {
+          handed = undefined
+        }
+        if (handed && (await openHanded(handed))) return
+        await putDraft()
+        setRouteNote(ROUTE_WORDS.handoffGone)
+        return
+      }
+      if (route.kind === 'pipeline') {
+        const p = await store.pipelineById(route.id).catch(() => undefined)
+        if (!p) {
+          await putDraft()
+          setRouteNote(ROUTE_WORDS.notFound)
+          return
+        }
+        const asked = route.version
+        const known = asked === undefined || Boolean(await store.version(p.name, asked))
+        const shown = await open(p.name, known ? asked : undefined, 'replace')
+        if (shown === undefined) return
+        if (!known && asked !== undefined) setRouteNote(ROUTE_WORDS.noVersion(p.name, asked, shown))
+        // This tab's unsaved edits of this very version (a reload) come back over it.
+        if (draft && draft.selected === p.name && draft.version === shown) {
+          setDefinition(draft.definition)
+          setName(draft.name)
+          if (draft.input !== undefined) setInput(draft.input)
+        }
+        return
+      }
+      if (route.kind === 'unknown') {
+        await putDraft()
+        setRouteNote(ROUTE_WORDS.notFound)
+        return
+      }
+      // The Studio's own address. A graph handed by an app of the first version (its one slot,
+      // still read): it wins over the draft.
+      let handed: PipelineDocument | undefined
+      try {
+        handed = takeStudioHandoff(window.localStorage, Date.now())
+      } catch {
+        handed = undefined
+      }
+      if (handed && (await openHanded(handed))) return
+      await putDraft()
+    }
+    void resolve().finally(() => setSettled(true))
+    // Once, when the list is read: the handoff slots are empty after it.
   }, [listed, open])
   const draftNow = useRef<Draft | undefined>(undefined)
   draftNow.current = definition
@@ -1237,6 +1353,65 @@ export const LocalStudio = ({
     return () => window.removeEventListener('pagehide', flush)
   }, [])
 
+  // Back / Forward: the address names what to show - a version of a pipeline, or the Studio's
+  // own page (the welcome). Not while a run goes on (the address goes back to its pipeline), and
+  // not over unsaved changes without a yes.
+  const here = useRef({ running: false, dirty: false })
+  useEffect(() => {
+    const onPop = () => {
+      const route = parseStudioPath(window.location.pathname, BASE)
+      const stay = () => {
+        if (shownPath) navigate(shownPath, 'push')
+      }
+      if (here.current.running) {
+        stay()
+        setRouteNote(ROUTE_WORDS.busy)
+        return
+      }
+      if (
+        here.current.dirty &&
+        !window.confirm('Leave the changes on the canvas? They are not saved as a version.')
+      ) {
+        stay()
+        return
+      }
+      shownPath = window.location.pathname
+      void (async () => {
+        if (route.kind === 'pipeline') {
+          const p = await store.pipelineById(route.id).catch(() => undefined)
+          if (!p) return setRouteNote(ROUTE_WORDS.notFound)
+          const asked = route.version
+          const known = asked === undefined || Boolean(await store.version(p.name, asked))
+          // The entry keeps its address when it names a version that is here; else the version
+          // shown takes its place.
+          const shown = await open(
+            p.name,
+            known ? asked : undefined,
+            known && asked !== undefined ? 'none' : 'replace',
+          )
+          if (shown !== undefined && !known && asked !== undefined)
+            setRouteNote(ROUTE_WORDS.noVersion(p.name, asked, shown))
+          return
+        }
+        if (route.kind === 'home') {
+          setSelected(undefined)
+          setVersions([])
+          setRuns([])
+          setOpenRun(undefined)
+          setLoaded(undefined)
+          setDefinition(undefined)
+          setIssues([])
+          setNotice(undefined)
+          setRouteNote(undefined)
+          return
+        }
+        setRouteNote(ROUTE_WORDS.notFound)
+      })()
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [store, open])
+
   const removePipeline = async () => {
     if (!selected || pipeline.isRunning) return
     if (
@@ -1245,6 +1420,7 @@ export const LocalStudio = ({
       return
     try {
       await store.remove(selected)
+      navigate(BASE, 'replace')
       setSelected(undefined)
       setVersions([])
       setRuns([])
@@ -1391,6 +1567,9 @@ export const LocalStudio = ({
   const mcp = useMcpServers({
     clientName: 'agent-studio',
     storageKey: 'agent-studio:mcp-servers',
+    // Every sign-in comes back to the Studio's own address, whatever pipeline's path this page is
+    // on: the one address the site's client document lists (and a registration names).
+    redirectUrl: `${window.location.origin}${BASE}`,
     ...(studioClientMetadataUrl() ? { clientMetadataUrl: studioClientMetadataUrl() } : {}),
   })
   const connectedKey = mcp.servers
@@ -1881,6 +2060,7 @@ export const LocalStudio = ({
   }
 
   const running = pipeline.isRunning
+  here.current = { running, dirty }
   const liveId = running ? liveRun.current?.run.runId : undefined
   const entryOfLastRun = entryPagesOf(filesOfRunNow(pipeline, produced))[0]
 
@@ -1941,7 +2121,7 @@ export const LocalStudio = ({
     )
   } else if (!definition) {
     work =
-      listed || !draftAtStart ? (
+      settled || (!draftAtStart && startRoute.kind === 'home') ? (
         <Welcome
           onNew={newPipeline}
           onExample={fromExample}
@@ -2324,6 +2504,18 @@ export const LocalStudio = ({
         </aside>
       </div>
       <section className="st-main" data-provider={info.id}>
+        {routeNote ? (
+          <p className="st-notice st-notice--route" role="status" data-testid="route-note">
+            <span>{routeNote}</span>
+            <button
+              type="button"
+              className="st-btn st-btn--small st-btn--ghost"
+              onClick={() => setRouteNote(undefined)}
+            >
+              Dismiss
+            </button>
+          </p>
+        ) : null}
         {work}
       </section>
     </div>

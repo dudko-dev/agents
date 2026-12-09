@@ -298,7 +298,7 @@ its own.
   app into its side panel with `apps/chrome/src/app-host/index.ts` (and `APP_BASE=./`). Such a
   build has no PWA (no `appShell`: no `sw.js`, no web app manifest - `hostPage` drops its link
   and the dead worker builds). `AppHost` (`types.ts`): `features` (`pwa`, `deviceChat`,
-  `deviceModels`, `docTools`, `mcpOAuth`, `brand`), `workers` (pdf, scan, vectorize,
+  `deviceModels`, `docTools`, `mcpOAuth`, `brand`, `studio`, `paths`), `workers` (pdf, scan, vectorize,
   onDeviceModels), `deviceChat` ("Chat on this device": `load` - its modules, one lazy chunk,
   `device-chat/index.ts` -, `Setup` - its screen -, `worker`), `oauth` (a host's own sign-in flow
   for MCP: `redirectUrl`, `launch` - the extension's `chrome.identity`; what comes back is taken
@@ -1231,7 +1231,21 @@ its own.
   (`Screen`, `entryOf`: a state read back from the browser is checked): `home` is the chat (or the start screen with no provider),
   every screen above it is one entry deeper, so the browser's Back is the Back button; Close and
   Esc go back that many entries at once (`useScreen` in `App.tsx`), asking first when a form
-  holds typed text (`hasUnsavedInput`). `ui/ScreenHead.tsx` is the sticky header of those screens
+  holds typed text (`hasUnsavedInput`). `src/routes.ts` — the chat's ADDRESS: a saved chat is
+  `/app/chat/<id>` (the id is the React package's `newChatId()`, `chat-<time36>-<random36>` - NOT a
+  UUID; `isChatId` takes exactly that shape, `MAX_CHAT_ID`, anything else `unknown`: said in words,
+  `chat.notHere`, nothing read); `chatAddress(host.features.paths)` reads / writes it - by path on
+  the web, by the history entry's STATE (`chat`) where the host has no paths (the Chrome
+  extension: `paths: false`, its address never changes). `ui/ChatRoute.tsx` opens the chat the
+  address names at mount (`resumeLatest` only on `/app/`; the transcript "restoring" until it is
+  read), follows Back / Forward (`popstate`), and moves the address with the open chat - a new
+  entry only for the person's own move (a chat picked, New chat), in place otherwise (a new
+  chat's first save, the latest opened, a chat deleted). Each tab follows its OWN address (two
+  tabs, two chats). `useScreen` keeps the chat in a screen's entry (`keepChat`): Settings over a
+  chat, then Back, is that chat. The site rewrites `/app/chat/:id` to the page and the service
+  worker answers a navigation offline with the shell whatever the path. `tests/routes.test.ts`
+  (hostile paths, the state-only mode), `e2e/addresses.spec.ts` (by URL, switch, reload, two tabs,
+  offline), the extension's "no paths in the panel" e2e. `ui/ScreenHead.tsx` is the sticky header of those screens
   (Back, title, Close - Close only when a provider is connected); `e2e/settings-close.spec.ts`; the chat itself is `ui/ChatRoute.tsx`, a lazy chunk (core, `ai`, zod, the React
   package's chat) loaded after onboarding and precached.
 - `src/host/` — the host seam (see Principles): `types.ts` (`AppHost`), `web.ts` (the web app's

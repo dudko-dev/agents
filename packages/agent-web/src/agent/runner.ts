@@ -152,6 +152,7 @@ import {
 } from './orchestrator.js'
 import {
   graphAsPlan,
+  renderGraphFailure,
   resolveAgentMode,
   resolveOrchestrator,
   type AgentMode,
@@ -1995,6 +1996,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         if (graphRun.error) {
           log.warn('orchestrator: the graph failed -', graphRun.error.message)
           emit({ type: 'error', phase: 'execute', error: graphRun.error.message })
+          // The answer says plainly which node failed, why, and what was never made.
+          done.push(renderGraphFailure(graph.definition, graph.visits, graphRun.error))
         }
       }
       while (remaining.length > 0 && iter < cfg.maxIterations) {

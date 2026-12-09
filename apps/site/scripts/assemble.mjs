@@ -88,6 +88,22 @@ for (const from of ['/pipeline/', '/pipeline']) {
     throw new Error(`_redirects must send ${from} to /studio/ (301)`)
   }
 }
+// The deep links of the app and of Studio (apps/app/src/routes.ts, apps/studio/src/routes.ts):
+// without these rewrites a saved chat's or a pipeline's address would answer the 404 page - and a
+// splat under /app/ or /studio/ would answer every unknown path there with a 200.
+const DEEP_LINKS = [
+  '/app/chat/:id /app/ 200',
+  '/studio/pipeline/:id /studio/ 200',
+  '/studio/pipeline/:id/v/:version /studio/ 200',
+  '/studio/import/:id /studio/ 200',
+]
+for (const rule of DEEP_LINKS) {
+  if (!redirectRules.includes(rule)) throw new Error(`_redirects must have \`${rule}\``)
+}
+const rewrites = redirectRules.filter((line) => / 200$/.test(line))
+if (rewrites.length !== DEEP_LINKS.length || rewrites.some((line) => line.includes('*'))) {
+  throw new Error(`_redirects may rewrite only the deep links: ${rewrites.join(', ')}`)
+}
 
 // The pages Astro did not build - the demo, the app and the Studio - are public pages of the site:
 // indexable, each with its own canonical. A `noindex` here would hide one from search.

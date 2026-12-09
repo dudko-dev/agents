@@ -11,6 +11,7 @@ import { definitionToDocument } from '@dudko.dev/agent-web-ui/pipeline-format'
 import { useDialogLayer } from '../components/dialog-layers.js'
 import { DownloadIcon, ExternalIcon, XIcon } from '../components/icons.js'
 import { useLabels } from '../labels.js'
+import { GraphVisits } from './GraphVisits.js'
 import { PipelineEditor, type PipelineController } from './PipelineEditor.js'
 
 export interface GraphSheetProps {
@@ -33,6 +34,13 @@ export interface GraphSheetProps {
   /** Force a colour scheme (default: the system's). */
   theme?: 'light' | 'dark'
   className?: string
+  /**
+   * A node (and a visit of it) to open at once: its visits beside the canvas - the chat's
+   * activity line opens a visit this way.
+   */
+  focus?: { nodeId: string; visit?: number }
+  /** A node's answer and what it was handed (Markdown in the app); plain text without it. */
+  renderContent?: (text: string) => ReactNode
 }
 
 export interface GraphTimelineContext {
@@ -95,8 +103,15 @@ export const GraphSheet = ({
   labels,
   theme,
   className,
+  focus,
+  renderContent,
 }: GraphSheetProps) => {
   const L = useLabels(labels)
+  // The node whose visits are shown (a click on its card, or `focus`), and the visit to open.
+  const [shown, setShown] = useState<{ nodeId: string; visit?: number } | undefined>(focus)
+  useEffect(() => {
+    if (focus) setShown(focus)
+  }, [focus?.nodeId, focus?.visit])
   const latest = graph.versions[graph.versions.length - 1]?.version ?? 1
   const [picked, setPicked] = useState<number | undefined>(undefined)
   // Following the run: the newest version until the person picks one.
@@ -183,11 +198,16 @@ export const GraphSheet = ({
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 0)
   }
+  const runStatus = graph.run.status === 'idle' ? undefined : graph.run.status
+  // A node the run never reached, once the run is over: a failure before it, or a stop.
+  const ended = graph.run.status !== 'running' && graph.run.status !== 'idle'
+  const notRun = (id: string): boolean =>
+    ended && !graph.run.visits.some((v) => v.nodeId === id) && !diff?.removedNodes.includes(id)
   const timeline = renderTimeline ? (
     renderTimeline({ graph, selected, select: setPicked })
   ) : (
     <ol className="awr-graph__timeline" aria-label={L.graphOpen}>
-      {graph.versions.map((v) => (
+      {graph.versions.map((v, i) => (
         <li key={v.version}>
           <button
             type="button"
@@ -201,6 +221,12 @@ export const GraphSheet = ({
               {v.by === 'planner' ? L.graphByPlanner : L.graphByEditor}
               {v.trigger ? ` · ${L.graphTriggers[v.trigger]}` : ''}
             </span>
+            {/* The run, beside the newest version: never "planned" after it ended. */}
+            {i === graph.versions.length - 1 && runStatus !== undefined && (
+              <span className={`awr-graph__state awr-graph__state--${runStatus}`}>
+                {L.graphRunStatus[runStatus]}
+              </span>
+            )}
           </button>
         </li>
       ))}
@@ -257,10 +283,27 @@ export const GraphSheet = ({
           <p>{note}</p>
         </div>
       ) : null}
+      <p className="awr-graph__hint">{L.graphPickNode}</p>
     </>
   )
-  // A viewer's facts, not fields: beside the canvas; on a phone under it, folded.
-  const summary = narrow ? (
+  // A viewer's facts, not fields: beside the canvas; on a phone under it, folded. A node picked
+  // shows its visits there instead.
+  const visitsPanel =
+    shown && version.definition.nodes.some((n) => n.id === shown.nodeId) ? (
+      <GraphVisits
+        key={`${shown.nodeId}#${shown.visit ?? ''}`}
+        nodeId={shown.nodeId}
+        {...(shown.visit !== undefined ? { visit: shown.visit } : {})}
+        definition={version.definition}
+        run={graph.run}
+        {...(renderContent ? { renderContent } : {})}
+        onClose={() => setShown(undefined)}
+        L={L}
+      />
+    ) : undefined
+  const summary = visitsPanel ? (
+    <div className="awr-graph__side">{visitsPanel}</div>
+  ) : narrow ? (
     <details className="awr-graph__summary">
       <summary>{L.graphSummary}</summary>
       {summaryBody}
@@ -327,8 +370,20 @@ export const GraphSheet = ({
               autoFitMaxZoom={SHEET_FIT_MAX_ZOOM}
               narrowWidth={SHEET_NARROW}
               {...(theme ? { theme } : {})}
+              selection={shown ? { kind: 'node', id: shown.nodeId } : null}
+              onSelectionChange={(next) =>
+                setShown(next?.kind === 'node' ? { nodeId: next.id } : undefined)
+              }
               renderNode={({ node, card }) => (
-                <div className={`awr-graph__node${markOf(node.id)}`}>{card}</div>
+                <div
+                  className={`awr-graph__node${markOf(node.id)}${notRun(node.id) ? ' is-notrun' : ''}`}
+                  data-node={node.id}
+                >
+                  {card}
+                  {notRun(node.id) && (
+                    <span className="awr-graph__notrun-tag">{L.graphNotRun}</span>
+                  )}
+                </div>
               )}
             />
           </div>

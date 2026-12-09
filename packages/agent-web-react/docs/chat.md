@@ -2205,8 +2205,11 @@ pipeline editor read-only (`staticPipelineController(graph)`: the statuses, no R
 timeline of versions under it (`showTimeline`, `renderTimeline`) - picking one draws it with what
 changed: added nodes ringed (`.awr-graph__node.is-added`), changed ones (`is-changed`), removed
 ones as ghosts (`is-removed`) -, the refused / waiting edits as chips, "Open in Studio" (only with
-`onOpenInStudio`; the ui package's `writeStudioHandoff` / `takeStudioHandoff` hand a document to
-Pipeline Studio through the origin's shared storage, taken once, validated, within 10 minutes) and
+`onOpenInStudio`; the ui package's `writeStudioHandoffById` / `takeStudioHandoffById` hand a
+document to Pipeline Studio through the origin's shared storage under an id of its own
+(`newStudioHandoffId`, a UUID: one slot per handoff, so two never take each other's place; Studio
+opens it at `/studio/import/<id>`), taken once, validated, within 10 minutes - the single slot of
+`writeStudioHandoff` / `takeStudioHandoff` stays readable for older pages) and
 "Download JSON" (`showDownload`: the version as a pipeline document). Esc and × close it. Beside the canvas, a read-only
 summary for a viewer (no field to edit): the nodes, the connections, the limits (visits per node,
 runs in total, the edits the editor may make - `graph.maxEdits`, from the core's
@@ -2215,7 +2218,29 @@ planner's thought). The canvas fits the graph on open, up to 1.5× its size. Und
 fills the screen, the graph opens readable at its first node, and the summary is under the canvas,
 folded. Labels: `graphOpen`,
 `graphVersion`, `graphByPlanner`, `graphByEditor`, `graphTriggers`, `graphEditRefused`,
-`graphEditPending`, `graphOpenStudio`, `graphDownload`, `graphSummary`, `graphNodes`, `graphConnections`, `graphVisitsPerNode`, `graphTotalRuns`, `graphMaxEdits`, `graphVisitsUsed`, `graphNote`.
+`graphEditPending`, `graphOpenStudio`, `graphDownload`, `graphSummary`, `graphNodes`, `graphConnections`, `graphVisitsPerNode`, `graphTotalRuns`, `graphMaxEdits`, `graphVisitsUsed`, `graphNote`,
+`graphVisits` *(fn: n)*, `graphRunStatus` *(map: running, done, failed, stopped)*, `graphNotRun`,
+`graphVisitOf` *(fn: name, visit)*, `graphVisitTask`, `graphVisitGot`, `graphVisitDid`,
+`graphVisitAnswer`, `graphVisitFailed`, `graphVisitRoute` *(fn: route)*, `graphVisitWhy`,
+`graphPickNode`.
+
+What each agent did is in the sheet. A click on a node (or `focus: { nodeId, visit? }`) shows its
+visits beside the canvas (under it on a phone): the node's task, and for each visit its status and
+route, the outputs it was handed (a reviewer's notes on a revise among them), its agent's steps
+(`PipelineVisitView.steps`: what each was and what it said) and tool calls, its answer
+(`renderContent` - `<AgentChat>` passes its own, so the app's Markdown draws it), the route and why,
+its tokens and time, and a failure's error in full. The version chip of the newest version says the
+run's state (`graphRunStatus`: never "planned" after the run ended - the ui package settles the
+graph's run when its run ends), and a node the run never reached is marked `graphNotRun`
+(`.awr-graph__node.is-notrun`). In the transcript, an answer with a graph counts its visits and the
+agents that ran (`graphVisits`, `agents`) in its activity line, and its activity lists the visits
+(`.awr-graphvisits`): each opens the sheet at that visit (`onOpenGraph(messageId, focus)`,
+`GraphSheetRenderProps.focus`).
+
+The composer's agents chip (`showAgents`, on by default; the pulsing dot and the count of the agents
+running; on a narrow bar - a phone - its icon alone, and only once the run has agents, so the model
+chip keeps its words) opens a menu of the run's agents (`agentsTitle`, `agentsNone`): `SubagentTree` with a Stop
+for a running one (`stopSubagent`), and with `renderGraph` a "Graph of agents" button.
 
 ## Customising
 
@@ -2420,7 +2445,7 @@ shadow root as well as in the light DOM (the package's `e2e/` runs its specs of 
 | `useAudioRecorder` / `startRecording` | record from the microphone: `{ supported, state, elapsedMs, error, limited, start, stop, cancel, clear }`; every track stopped when it ends |
 | `useReadAloud` / `createBrowserSpeaker` / `createAudioSpeaker` / `useSpeechVoices` | read answers aloud: one at a time, the device's voices or an engine that makes audio, in each answer's own language; `speakableText`, `splitForSpeech`, `voiceFor`, `voicesOf`, `languageOfText`, `scriptOfText`, `scriptOfLanguage` (type `SpeechScript`) |
 | `useFollowScroll(ref, turn?, live?, opened?)` | what `<AgentChat>` does with its transcript's scroll position: `ref` is the scrolling element, whose children are the transcript's parts in normal flow; it stays at the end while content arrives, leaves the person where they read once they moved up, and goes to the end when `turn` changes (pass a value that changes when the person sends a message). `live` (default `true`): whether content is arriving - while it is not, a part that grows by itself without a render (an app's frame, a `<details>` opened) unfolds where it is instead of being followed. `opened` (a fourth argument, optional): a value that changes when a conversation is read back onto the screen (a saved chat, a replayed session) - it is shown at its end and stays there while its parts come in after the first drawing (a picture read from the workspace, the chips of the files it names), until the person touches the transcript or 10 s pass. It turns the browser's own scroll anchoring off for that element (`overflow-anchor: none`) and keeps the place itself, the same in every engine. `followsAfterScroll(following, before, now)` / `followsAfterResize(…)` are its rule as pure functions over `ScrollMeasure`s (`{ scrollTop, scrollHeight, clientHeight }`), with `FOLLOW_LEAVE_PX` / `FOLLOW_REJOIN_PX` |
-| `useMcp` / `useMcpServers` | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
+| `useMcp` / `useMcpServers` | one or several MCP servers, merged tools — import from `@dudko.dev/agent-web-react/mcp`. With `apps: true` they declare MCP Apps and return `apps` for `<AgentChat mcpApps>`. `instructions` (on `useMcp`, and on each of `useMcpServers().servers`) is what the server told the agent in its handshake - third-party text that goes into the agent's prompt: show it to the user as the server's words. `protocol` (`useMcp`) / `servers[i].protocol` and `protocols` (`useMcpServers`) are the negotiated MCP revisions; a server is connected with `protocol: 'legacy' \| 'auto' \| 'modern'` (`connect` / `add`) and, experimentally, `skills: true` or `{ consent, dynamic }` (its MCP skills join the agent's catalog as `<server>/<skill>`, so the run's skills - `message.skills` - name the server; `servers[i].skills`; a skill is let into the agent's context only once a person allowed it, see [consent](#tool-consent)) and `apps: false` (that server's apps off, the hook's `apps` the default; `servers[i].apps`). `pendingElicitations` / `answerElicitation` are the servers' [questions to the user](#questions-from-mcp-servers-elicitation). Options: `clientName`, `clientMetadataUrl` (a client ID metadata document, CIMD, used as the OAuth `client_id` where the authorization server supports it; per server through `oauth.clientMetadataUrl`; `oauth.registration: 'auto' \| 'cimd' \| 'dcr'` per server - whichever the server supports, the document only, or dynamic registration only - and `oauthRegistration` / `servers[i].oauthRegistration` say which way was taken), `redirectUrl` (where every sign-in comes back to; default this page; per server through `oauth.redirectUrl`), `onLog`, `elicitation` (`true` or the core's settings; off by default), `apps` (off by default) — see the README |
 | `createQuestionQueue`, `askUserWith`, `questionTimeoutOf`, `questionChoiceOf`, `questionOtherOf`, `withoutOwnWords`, `askUserOutputKept` | the model's questions: the queue behind `useAgent`'s (the controller's) `answerQuestion` (`handler` as `askUser.onQuestion`; a question whose `signal` aborts leaves it; `answer`, `cancel`, `dispose`, `pending`), the hook's rule for `askUser`, the time limit, the card's answers and what of a question's result a view keeps ([above](#questions-from-the-agent-ask_user)) |
 | `elicitationFields`, `elicitationInitialDraft`, `elicitationFormAnswer`, `elicitationLink`, `formatCountdown` | the elicitation prompt's pure logic ([above](#questions-from-mcp-servers-elicitation)) |
 | `mcpOAuthProviderOptions` | the options the MCP hooks hand the core's OAuth provider for one server (pure; same subpath) |
@@ -2460,7 +2485,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Composer:** `placeholder`, `placeholderTextOnly`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
-  `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `notices` *(map
+  `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `agentsNone`, `notices` *(map
   of notice texts)*, `attachmentsOnly` (no longer shown: a message of attachments only is its
   attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
   *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,

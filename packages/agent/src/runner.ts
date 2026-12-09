@@ -33,7 +33,12 @@ import {
   singleTerminal,
   type IOrchestratedRun,
 } from './orchestrator.ts'
-import { graphAsPlan, resolveAgentMode, resolveOrchestrator } from './orchestrator-shared.ts'
+import {
+  graphAsPlan,
+  renderGraphFailure,
+  resolveAgentMode,
+  resolveOrchestrator,
+} from './orchestrator-shared.ts'
 import { renderTrace, renderTraceSteps } from './prompts.ts'
 import { decideNextAction, decideWithDecisionModel, type ReplanDecision } from './replanner.ts'
 import { createMcpSkillRunConsent, isMcpSkillName } from './mcp-skills.ts'
@@ -1300,6 +1305,18 @@ const runAgentLoopInner = async (
     }
     if (graphRun.error) {
       proxiedCtx.emit({ type: 'error', error: graphRun.error, phase: 'execute' })
+      // The answer says plainly which node failed, why, and what was never made.
+      trace.push({
+        step: {
+          id: 'graph-failed',
+          description: 'The graph of agents did not finish',
+          expectedOutcome: '',
+        },
+        summary: renderGraphFailure(graph.definition, graph.visits, graphRun.error),
+        toolCalls: [],
+        durationMs: 0,
+        blocked: true,
+      })
     }
     stepIndex = currentPlan.steps.length
   }

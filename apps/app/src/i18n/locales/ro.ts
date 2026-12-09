@@ -221,6 +221,8 @@ const ro: Catalog = {
   'reason.across': '{reason}, cel mai bun dintre furnizorii dumneavoastră pentru acest rol',
   'chat.emptyTitle': 'Cu ce vă pot ajuta?',
   'chat.voiceMessage': 'Mesaj vocal',
+  'chat.notHere':
+    'Această conversație nu este pe acest dispozitiv. Conversațiile rămân în browserul în care au fost create: un link către o conversație o deschide doar acolo.',
   'chat.emptyLead':
     'Întrebați în orice limbă. Pentru răspunsuri exacte — sume, date, ordonarea unei liste — pot rula un mic program.',
   'chat.try1': 'Câte zile au mai rămas până la sfârșitul anului?',

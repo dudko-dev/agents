@@ -232,6 +232,8 @@ export const en = {
   // ── chat ──
   'chat.emptyTitle': 'How can I help?',
   'chat.voiceMessage': 'Voice message',
+  'chat.notHere':
+    'This chat is not on this device. Chats are kept in the browser they were made in: a link to one opens it only there.',
   'chat.emptyLead':
     'Ask in any language. For exact answers, like sums, dates or tidying a list, I can run a small program.',
   'chat.try1': 'How many days are left until the end of the year?',

@@ -374,6 +374,15 @@ const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // 
   (`canonicalPipelineDocument(doc)` is the document as an editor would save it back). Compare with
   it, not with `JSON.stringify` - a version stored by hand or by another tool would always look
   changed.
+- **Handing a document to another page of the same origin** (an app's "Open in Studio"):
+  `newStudioHandoffId()` (a UUID), `writeStudioHandoffById(storage, id, document, now)` - one slot
+  per handoff in the storage you pass (`localStorage`), validated (a secret value refused), at most
+  `STUDIO_HANDOFF_MAX_CHARS`, stale slots of earlier handoffs cleared - and, on the page that
+  opens (with the id in its address), `takeStudioHandoffById(storage, id, now)`: that slot only,
+  read and removed, `undefined` when it is empty, older than `STUDIO_HANDOFF_MAX_AGE_MS` (10
+  minutes), not JSON or not valid. Only a lower-case UUID names a slot (`isStudioHandoffId`,
+  `studioHandoffKey`). The first version's single slot (`writeStudioHandoff` /
+  `takeStudioHandoff`, `STUDIO_HANDOFF_KEY`) is still read.
 
 ## Motion
 

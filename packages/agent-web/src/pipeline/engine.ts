@@ -1840,6 +1840,14 @@ export const runPipelineGraph = async <E = never>(
     if (!revision || (!revision.definition && !revision.enqueue?.length && !revision.finish)) {
       if (failed.length) {
         const first = failed[0]
+        // The failure that ends the run is said as one, as a thrown visit's is: a view of the run
+        // (the chat's graph sheet) reads the run as failed, at that node.
+        emit({
+          type: 'pipeline.node.failed',
+          nodeId: first.nodeId,
+          visit: first.visit,
+          error: first.error,
+        })
         halted = 'failed'
         stopper.abort()
         halt(new PipelineNodeError(first.nodeId, first.visit, new Error(first.error)))

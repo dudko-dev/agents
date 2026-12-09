@@ -80,6 +80,27 @@ real model). A node's
   is kept across a reload (`agent-studio:draft`, a draft - not a version). Say what the engine does not do (a run ends with
   its page: Interrupted, with what it had; Run again from here is a NEW run at a node, not a resume inside a step) rather
   than faking it.
+- **Addresses** (the in-browser mode only; `src/routes.ts`, pure, `tests/routes.test.ts`): a
+  pipeline of this browser is `/studio/pipeline/<id>/v/<n>` (`/studio/pipeline/<id>`: its latest,
+  then replaced by its `/v/<n>`), a graph the app hands over `/studio/import/<id>`. Only a
+  lower-case UUID is an id and a whole number from 1 a version; anything else is `unknown` - said
+  in words (`ROUTE_WORDS`, `data-testid="route-note"`), nothing read, the canvas left as it was. A
+  pipeline's `id` is its own UUID (`local-store.ts` DB v3: given at its first save, kept for every
+  version; `migratePipelineIds` gives one to every pipeline an older Studio saved, idempotent;
+  `pipelineById` through the `id` index). THE ADDRESS DECIDES FIRST: the draft
+  (`agent-studio:draft`, shared by every tab of the origin) is put back only on `/studio/` (or an
+  address that names nothing here), and over a named version only when it was made on that very
+  version - it never replaces what an address names. Opening from the list, picking a version,
+  saving a new version: a new history entry; the first save of a new canvas, the page's own
+  openings: in place; Back / Forward open what the entry names (not during a run; unsaved changes
+  asked first). The handoff: `takeStudioHandoffById` of exactly the id in the address (the old
+  single slot only on `/studio/`), saved by `saveAsNew` (a free name, a NEW pipeline - never a
+  version of one already here), then the path is that pipeline's. The executor mode has no
+  addresses (its pipelines are a server's, reached with its token): a pipeline / import address
+  opens the in-browser mode for that visit (the stored choice untouched), switching to the
+  executor shows `/studio/`. MCP sign-ins come back to `/studio/` whatever path the page is on
+  (`useMcpServers({ redirectUrl })`: the site's client document lists that one address).
+  `e2e/addresses.spec.ts`, `e2e/handoff.spec.ts`.
 - **Seeing a run** (`LocalStudio.tsx`): the editor's results (the React package's `PipelineResults`, also in the run
   panel; tokens and time only - no price tables, no money budget: the owner's decision) with `renderVisitExtra` (the snapshot after
   the visit, Run again from here), `slots.resultsFinal` (what the run made: Preview site, never "Nothing yet") and
