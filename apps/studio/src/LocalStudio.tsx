@@ -1099,9 +1099,12 @@ export const LocalStudio = ({
     [store],
   )
 
+  // Whether the canvas was already put back (or must not be): the draft below is restored once.
+  const restored = useRef(false)
   // "Open in Studio" from the app (agent.dudko.dev/app/, the same origin): a graph of agents
   // handed through the origin's shared storage - taken once, validated, saved here as a pipeline
-  // of its own and opened.
+  // of its own and opened. It wins over the draft: the draft is shared by every Studio tab of the
+  // origin and holds what ANOTHER tab had open - put back after the handed graph, it replaced it.
   useEffect(() => {
     let handed: PipelineDocument | undefined
     try {
@@ -1110,6 +1113,7 @@ export const LocalStudio = ({
       handed = undefined
     }
     if (!handed) return
+    restored.current = true
     void store
       .save(handed)
       .then(async (r) => {
@@ -1197,7 +1201,6 @@ export const LocalStudio = ({
   // ── The canvas survives a reload ───────────────────────────────────────────
   // What is on the canvas, saved or not, is kept in localStorage (a draft: not a version) and put
   // back when the page opens - on top of the version it was opened from, if any.
-  const restored = useRef(false)
   useEffect(() => {
     if (!listed || restored.current) return
     restored.current = true
