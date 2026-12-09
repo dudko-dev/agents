@@ -32,11 +32,12 @@ Future<void> pumpChat(WidgetTester tester, Widget chat, {Size size = const Size(
   await tester.pump();
 }
 
-Future<void> guidelines(WidgetTester tester, {bool contrast = true}) async {
+Future<void> guidelines(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-  // The transcript's own muted summary line is not this test's (widgets_test.dart's presets).
-  if (contrast) await expectLater(tester, meetsGuideline(textContrastGuideline));
+  // The activity's muted summary in an answer's bubble included (it measured 4.39:1 in the light
+  // theme before the muted token was darkened).
+  await expectLater(tester, meetsGuideline(textContrastGuideline));
 }
 
 void main() {
@@ -229,13 +230,13 @@ void main() {
       expect(find.textContaining('BUILT: a page about otters'), findsWidgets);
       expect(find.textContaining('5 visits · 3 agents'), findsOneWidget);
       expect(find.byKey(const ValueKey('graph-open-msg-1')), findsOneWidget);
-      await guidelines(tester, contrast: false);
+      await guidelines(tester);
       // The activity opens: a row per visit, in the order they ran.
       await tester.tap(find.textContaining('5 visits · 3 agents'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byKey(const ValueKey('graph-row-review#2')), findsOneWidget);
       expect(find.textContaining('Route: approve'), findsWidgets);
-      await guidelines(tester, contrast: false);
+      await guidelines(tester);
       // A visit row opens the sheet at that visit.
       await tester.ensureVisible(find.byKey(const ValueKey('graph-row-review#2')));
       await tester.tap(find.byKey(const ValueKey('graph-row-review#2')));

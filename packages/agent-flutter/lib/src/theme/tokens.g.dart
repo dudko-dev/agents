@@ -5,7 +5,7 @@
 const Map<String, String> defaultLightTokens = {
   '--awr-bg': '#ffffff',
   '--awr-fg': '#1a1a1a',
-  '--awr-muted': '#6b7280',
+  '--awr-muted': '#636a77',
   '--awr-icon': 'var(--awr-muted)',
   '--awr-border': '#e5e7eb',
   '--awr-subtle': '#f6f7f9',
