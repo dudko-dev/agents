@@ -4875,6 +4875,89 @@ details:is(
   outline-offset: 2px;
 }
 
+/* An Orchestrator answer's visits in its activity: each opens the graph sheet at that visit. */
+.awr-graphvisits {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.awr-graphvisits__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+}
+button.awr-graphvisits__row {
+  cursor: pointer;
+}
+button.awr-graphvisits__row:hover {
+  border-color: var(--awr-accent);
+}
+.awr-graphvisits__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.awr-graphvisits__state,
+.awr-graphvisits__route {
+  color: var(--awr-muted);
+  font-size: 12px;
+}
+.awr-graphvisits__state--failed {
+  color: var(--awr-danger);
+}
+.awr-graphvisits__error {
+  flex-basis: 100%;
+  color: var(--awr-danger);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The agents chip's menu: the run's agents, a Stop for a running one, and its graph. */
+.awr-agentsmenu {
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(60vh, 480px);
+  overflow: auto;
+  padding: 10px 12px;
+}
+.awr-agentsmenu__head {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.awr-agentsmenu__none {
+  margin: 0;
+  color: var(--awr-muted);
+  font-size: 13px;
+}
+.awr-agentsmenu__graph {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin: 0 0 8px;
+  padding: 0 12px;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 /* ── Skins ────────────────────────────────────────────────────────────────────
  * The chat's look as a whole, switched at run time: `data-awr-skin` on its root
  * (`<AgentChat skin>`, `<dd-agent-chat skin>`). No attribute (`skin="default"`) is the look

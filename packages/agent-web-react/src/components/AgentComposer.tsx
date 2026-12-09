@@ -47,6 +47,7 @@ import {
   type PageContextOptions,
 } from '@dudko.dev/agent-web-ui'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
+import { SubagentTree } from './SubagentTree.js'
 import { useSpeechToText, type SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
 import { useAudioRecorder } from '../hooks/use-audio-recorder.js'
 import { audioExtensionOf, type RecordedAudio } from '@dudko.dev/agent-web-ui'
@@ -321,7 +322,7 @@ const ModeIcon = ({ mode }: { mode: ToolApprovalMode }) =>
     <ShieldIcon size={14} />
   )
 
-type Menu = 'commands' | 'model' | 'mode' | undefined
+type Menu = 'commands' | 'model' | 'mode' | 'agents' | undefined
 
 /**
  * A chip's open menu by keyboard: the checked row (else the first) takes the focus when it opens,
@@ -565,6 +566,7 @@ export const AgentComposer = ({
   const [reading, setReading] = useState(0)
   const [sendAfterReading, setSendAfterReading] = useState(false)
   const [menu, setMenu] = useState<Menu>(undefined)
+  const agentsRef = useRef<HTMLSpanElement>(null)
   const [active, setActive] = useState(0)
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set())
   const [attachError, setAttachError] = useState<string | undefined>()
@@ -802,6 +804,7 @@ export const AgentComposer = ({
   const commandsStyle = useMenuPlacement(paletteOpen, rootRef, 'stretch')
   const modelStyle = useMenuPlacement(menu === 'model', modelRef, 'left')
   const modeStyle = useMenuPlacement(menu === 'mode', modeRef, 'right')
+  const agentsStyle = useMenuPlacement(menu === 'agents', agentsRef, 'left')
   const closeMenu = () => setMenu(undefined)
   const modelMenuKeys = useMenuKeys(menu === 'model', modelMenuRef, modelChipRef, closeMenu)
   const modeMenuKeys = useMenuKeys(menu === 'mode', modeMenuRef, modeChipRef, closeMenu)
@@ -1950,32 +1953,60 @@ export const AgentComposer = ({
             <ClockIcon size={14} /> {formatElapsed(elapsed)}
           </span>
         )}
-        {showAgents && onOpenGraph && agent.graph && (
-          <button
-            type="button"
-            className={`awr-tchip awr-tchip--btn awr-agents${runningAgents.length ? ' is-busy' : ''}`}
-            title={L.graphOpen}
-            onClick={onOpenGraph}
-          >
-            <span className="awr-agents__dot" aria-hidden="true" />
-            <BotIcon size={14} />{' '}
-            {compactBar
-              ? runningAgents.length
-              : `${L.agents(runningAgents.length)} · ${L.graphVersion(agent.graph.versions[agent.graph.versions.length - 1]?.version ?? 1)}`}
-          </button>
-        )}
-        {showAgents && !(onOpenGraph && agent.graph) && (
-          <span
-            className={`awr-tchip awr-agents${runningAgents.length ? ' is-busy' : ''}`}
-            title={
-              agent.subagents.length
-                ? agent.subagents.map((s) => `${s.name} (${s.status}): ${s.task}`).join('\n')
-                : L.agentsTitle
-            }
-          >
-            <span className="awr-agents__dot" aria-hidden="true" />
-            <BotIcon size={14} />{' '}
-            {compactBar ? runningAgents.length : L.agents(runningAgents.length)}
+        {showAgents && (
+          <span className="awr-popwrap awr-popwrap--agents" ref={agentsRef}>
+            <button
+              type="button"
+              className={`awr-tchip awr-tchip--btn awr-agents${runningAgents.length ? ' is-busy' : ''}`}
+              title={L.agentsTitle}
+              aria-haspopup="dialog"
+              aria-expanded={menu === 'agents'}
+              onClick={() => setMenu(menu === 'agents' ? undefined : 'agents')}
+            >
+              <span className="awr-agents__dot" aria-hidden="true" />
+              <BotIcon size={14} />{' '}
+              {compactBar ? runningAgents.length : L.agents(runningAgents.length)}
+            </button>
+            {menu === 'agents' && (
+              <div
+                className="awr-menu awr-menu--pop awr-agentsmenu"
+                style={agentsStyle}
+                role="dialog"
+                aria-label={L.agentsTitle}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    setMenu(undefined)
+                  }
+                }}
+              >
+                <p className="awr-agentsmenu__head">{L.agentsTitle}</p>
+                {onOpenGraph && agent.graph && (
+                  <button
+                    type="button"
+                    className="awr-agentsmenu__graph"
+                    onClick={() => {
+                      setMenu(undefined)
+                      onOpenGraph()
+                    }}
+                  >
+                    <BotIcon size={14} /> {L.graphOpen} ·{' '}
+                    {L.graphVersion(
+                      agent.graph.versions[agent.graph.versions.length - 1]?.version ?? 1,
+                    )}
+                  </button>
+                )}
+                {agent.subagents.length ? (
+                  <SubagentTree
+                    subagents={agent.subagents}
+                    onStop={(id) => void agent.stopSubagent(id)}
+                    {...(labelsOverride ? { labels: labelsOverride } : {})}
+                  />
+                ) : (
+                  <p className="awr-agentsmenu__none">{L.agentsNone}</p>
+                )}
+              </div>
+            )}
           </span>
         )}
         {(model || thinking) && (

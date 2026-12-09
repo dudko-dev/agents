@@ -1896,6 +1896,175 @@ button.awr-pvisit__file {
   outline: 2px dashed var(--awr-muted, #667085);
   outline-offset: 2px;
 }
+/* The run's state beside the newest version, and on a visit. */
+.awr-graph__state {
+  display: inline-block;
+  color: var(--awr-muted, #667085);
+  font-size: 11px;
+  font-weight: 600;
+}
+.awr-graph__state--running {
+  color: var(--awr-accent, #2563eb);
+}
+.awr-graph__state--done {
+  color: var(--awr-ok, #067647);
+}
+.awr-graph__state--failed {
+  color: var(--awr-danger, #d92d20);
+}
+/* A node the run never reached. */
+.awr-graph__node {
+  position: relative;
+}
+.awr-graph__node.is-notrun {
+  opacity: 0.6;
+}
+.awr-graph__notrun-tag {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  padding: 1px 8px;
+  border: 1px solid var(--awr-border, #d0d5dd);
+  border-radius: 999px;
+  background: var(--awr-bg, #fff);
+  color: var(--awr-muted, #667085);
+  font-size: 11px;
+  font-weight: 600;
+}
+.awr-graph__hint {
+  margin: 14px 0 0;
+  color: var(--awr-muted, #667085);
+}
+/* A node's visits, beside the canvas (under it on a phone). */
+.awr-graph__side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: min(420px, 45%);
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--awr-border, #d0d5dd);
+}
+.awr-graph__visits {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px 16px;
+  font-size: 13px;
+  overscroll-behavior: contain;
+}
+.awr-graph__visits-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.awr-graph__visits-head > h3 {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.awr-graph__visits-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+}
+.awr-graph__visit-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.awr-graph__visit {
+  border: 1px solid var(--awr-border, #d0d5dd);
+  border-radius: 10px;
+}
+.awr-graph__visit--failed {
+  border-color: var(--awr-danger, #d92d20);
+}
+.awr-graph__visit > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.awr-graph__visit-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.awr-graph__route {
+  color: var(--awr-muted, #667085);
+  font-size: 12px;
+}
+.awr-graph__part {
+  padding: 4px 10px 8px;
+}
+.awr-graph__part > h4 {
+  margin: 4px 0;
+  color: var(--awr-muted, #667085);
+  font-size: 12px;
+  font-weight: 600;
+}
+.awr-graph__part > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.awr-graph__error {
+  color: var(--awr-danger, #d92d20);
+  white-space: pre-wrap;
+}
+.awr-graph__why {
+  color: var(--awr-muted, #667085);
+}
+.awr-graph__fold {
+  margin: 4px 0;
+}
+.awr-graph__fold > summary {
+  min-height: 32px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.awr-graph__fold > pre {
+  max-height: 240px;
+  margin: 4px 0;
+  padding: 6px 8px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--awr-code-bg, rgb(127 127 127 / 0.1));
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.awr-graph__tool.is-failed > summary {
+  color: var(--awr-danger, #d92d20);
+}
+.awr-graph__plain {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.awr-graph__text,
+.awr-graph__plain {
+  max-width: 100%;
+  min-width: 0;
+}
+.awr-graph__notrun {
+  color: var(--awr-muted, #667085);
+}
+.awr-graph__usage {
+  margin: 0;
+  padding: 0 10px 8px;
+  color: var(--awr-muted, #667085);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 @media (max-width: 760px) {
   .awr-graph {
     padding: 0;
@@ -1925,6 +2094,12 @@ button.awr-pvisit__file {
   }
   .awr-graph__summary[open] {
     padding-bottom: 12px;
+  }
+  .awr-graph__side {
+    width: auto;
+    max-height: 60%;
+    border-top: 1px solid var(--awr-border, #d0d5dd);
+    border-left: 0;
   }
   .awr-graph__btn > span {
     position: absolute;

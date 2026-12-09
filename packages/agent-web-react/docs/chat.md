@@ -2170,7 +2170,28 @@ planner's thought). The canvas fits the graph on open, up to 1.5× its size. Und
 fills the screen, the graph opens readable at its first node, and the summary is under the canvas,
 folded. Labels: `graphOpen`,
 `graphVersion`, `graphByPlanner`, `graphByEditor`, `graphTriggers`, `graphEditRefused`,
-`graphEditPending`, `graphOpenStudio`, `graphDownload`, `graphSummary`, `graphNodes`, `graphConnections`, `graphVisitsPerNode`, `graphTotalRuns`, `graphMaxEdits`, `graphVisitsUsed`, `graphNote`.
+`graphEditPending`, `graphOpenStudio`, `graphDownload`, `graphSummary`, `graphNodes`, `graphConnections`, `graphVisitsPerNode`, `graphTotalRuns`, `graphMaxEdits`, `graphVisitsUsed`, `graphNote`,
+`graphVisits` *(fn: n)*, `graphRunStatus` *(map: running, done, failed, stopped)*, `graphNotRun`,
+`graphVisitOf` *(fn: name, visit)*, `graphVisitTask`, `graphVisitGot`, `graphVisitDid`,
+`graphVisitAnswer`, `graphVisitFailed`, `graphVisitRoute` *(fn: route)*, `graphVisitWhy`,
+`graphPickNode`.
+
+What each agent did is in the sheet. A click on a node (or `focus: { nodeId, visit? }`) shows its
+visits beside the canvas (under it on a phone): the node's task, and for each visit its status and
+route, the outputs it was handed (a reviewer's notes on a revise among them), its agent's steps
+(`PipelineVisitView.steps`: what each was and what it said) and tool calls, its answer
+(`renderContent` - `<AgentChat>` passes its own, so the app's Markdown draws it), the route and why,
+its tokens and time, and a failure's error in full. The version chip of the newest version says the
+run's state (`graphRunStatus`: never "planned" after the run ended - the ui package settles the
+graph's run when its run ends), and a node the run never reached is marked `graphNotRun`
+(`.awr-graph__node.is-notrun`). In the transcript, an answer with a graph counts its visits and the
+agents that ran (`graphVisits`, `agents`) in its activity line, and its activity lists the visits
+(`.awr-graphvisits`): each opens the sheet at that visit (`onOpenGraph(messageId, focus)`,
+`GraphSheetRenderProps.focus`).
+
+The composer's agents chip (`showAgents`, on by default; the pulsing dot and the count of the agents
+running) opens a menu of the run's agents (`agentsTitle`, `agentsNone`): `SubagentTree` with a Stop
+for a running one (`stopSubagent`), and with `renderGraph` a "Graph of agents" button.
 
 ## Customising
 
@@ -2415,7 +2436,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Composer:** `placeholder`, `placeholderTextOnly`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
-  `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `notices` *(map
+  `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `agentsNone`, `notices` *(map
   of notice texts)*, `attachmentsOnly` (no longer shown: a message of attachments only is its
   attachments), `seeAttachments`, `tooLarge` *(fn: name, mb)*, `tooManyPixels`
   *(fn: name, megapixels)*, `binaryText` *(fn: name)*, `downscaledFrom` *(fn: size - the original's,

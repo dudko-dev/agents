@@ -5,6 +5,7 @@ import type {
   AppView,
   ChatAttachment,
   ChatMessage,
+  GraphView,
   MediaView,
   ToolCallView,
   WrittenFileView,
@@ -56,7 +57,7 @@ export interface MessageListProps {
    * answer opens it - `AgentChat` draws the sheet with its `renderGraph`. Without a handler (or
    * with `showGraph={false}`) there is no button.
    */
-  onOpenGraph?: (messageId: string) => void
+  onOpenGraph?: (messageId: string, focus?: { nodeId: string; visit?: number }) => void
   /** The graph button (default true; nothing without `onOpenGraph`). */
   showGraph?: boolean
   /** Rendered when there are no messages yet. */
@@ -289,6 +290,61 @@ const toolCardsOf = (
 const toolCallCount = (m: ChatMessage): number =>
   (m.steps ?? []).reduce((n, s) => n + s.toolCalls.length, 0)
 
+/**
+ * A graph's visits in an answer's activity, in the order they ran: each a button that opens the
+ * graph sheet at that visit (its input, steps, answer, route, error in full).
+ */
+const GraphVisitRows = ({
+  graph,
+  onOpen,
+  L,
+}: {
+  graph: GraphView
+  onOpen?: (focus: { nodeId: string; visit: number }) => void
+  L: AgentLabels
+}) => {
+  const definition = graph.versions[graph.versions.length - 1]?.definition
+  const nameOf = (id: string) => definition?.nodes.find((n) => n.id === id)?.name || id
+  if (!graph.run.visits.length) return null
+  return (
+    <ol className="awr-graphvisits">
+      {graph.run.visits.map((v) => {
+        const body = (
+          <>
+            <span className="awr-graphvisits__name">
+              {L.graphVisitOf(nameOf(v.nodeId), v.visit)}
+            </span>
+            <span className={`awr-graphvisits__state awr-graphvisits__state--${v.status}`}>
+              {L.graphRunStatus[v.status]}
+            </span>
+            {v.route && (
+              <span className="awr-graphvisits__route">{L.graphVisitRoute(v.route)}</span>
+            )}
+            {v.error && <span className="awr-graphvisits__error">{v.error}</span>}
+          </>
+        )
+        return (
+          <li key={`${v.nodeId}#${v.visit}`}>
+            {onOpen ? (
+              <button
+                type="button"
+                className="awr-graphvisits__row"
+                data-node={v.nodeId}
+                data-visit={v.visit}
+                onClick={() => onOpen({ nodeId: v.nodeId, visit: v.visit })}
+              >
+                {body}
+              </button>
+            ) : (
+              <div className="awr-graphvisits__row">{body}</div>
+            )}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
 const activitySummary = (
   m: ChatMessage,
   showToolCalls: boolean,
@@ -299,11 +355,21 @@ const activitySummary = (
   showApps = false,
 ): string => {
   const steps = m.steps ?? []
-  const parts = [L.steps(steps.length)]
-  if (showToolCalls) parts.push(L.toolCalls(toolCallCount(m)))
+  // A graph's run: its visits and the agents (nodes) that ran - its steps are theirs.
+  const visits = m.graph?.run.visits
+  const parts = visits
+    ? [L.graphVisits(visits.length), L.agents(new Set(visits.map((v) => v.nodeId)).size)]
+    : [L.steps(steps.length)]
+  if (showToolCalls) {
+    parts.push(
+      L.toolCalls(
+        toolCallCount(m) + (visits ?? []).reduce((n, v) => n + (v.tools?.length ?? 0), 0),
+      ),
+    )
+  }
   const escalations = steps.reduce((n, s) => n + (s.escalations?.length ?? 0), 0)
   if (showTiers && escalations > 0) parts.push(L.escalations(escalations))
-  if (m.subagents?.length) parts.push(L.subagents(m.subagents.length))
+  if (m.subagents?.length && !visits) parts.push(L.subagents(m.subagents.length))
   if (m.skills?.length) parts.push(L.skillsUsed(m.skills.join(', ')))
   if (showLearned && m.learned?.length) parts.push(L.learnedNow(m.learned.join(', ')))
   if (showLearned && m.fetches?.length) parts.push(L.fetches(m.fetches.length))
@@ -404,6 +470,7 @@ export const MessageList = ({
             showActivity &&
             (steps.length > 0 ||
               (m.subagents?.length ?? 0) > 0 ||
+              (m.graph?.run.visits.length ?? 0) > 0 ||
               (m.pending && !!liveExtra) ||
               (showDecisions && (m.decisions?.length ?? 0) > 0))
           const usage = showUsage ? usageLine(m.usage, m.durationMs) : ''
@@ -451,9 +518,18 @@ export const MessageList = ({
                           {decisionNote(d, L)}
                         </p>
                       ))}
+                    {m.graph && (
+                      <GraphVisitRows
+                        graph={m.graph}
+                        L={L}
+                        {...(showGraph && onOpenGraph
+                          ? { onOpen: (focus) => onOpenGraph(m.id, focus) }
+                          : {})}
+                      />
+                    )}
                     <StepList
                       steps={steps}
-                      subagents={m.subagents}
+                      subagents={m.graph ? undefined : m.subagents}
                       approvals={m.approvals}
                       notes={m.notes}
                       showNotes={showNotes}
