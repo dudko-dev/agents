@@ -331,7 +331,9 @@ test('no paths in the panel: chats are kept in the history state - the address n
     panel.evaluate(() => (history.state as { chat?: string } | null)?.chat ?? null)
   await send(panel, 'Tell me about alpha')
   await expect(lastAnswer(panel)).toHaveText('About alpha.')
-  await expect.poll(chatOfState).toMatch(/^chat-[0-9a-z]+-[0-9a-z]+$/)
+  await expect
+    .poll(chatOfState)
+    .toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
   const alpha = await chatOfState()
   // A narrow panel keeps New chat in the chats' panel.
   const newChat = panel.getByRole('button', { name: 'New chat' }).locator('visible=true')

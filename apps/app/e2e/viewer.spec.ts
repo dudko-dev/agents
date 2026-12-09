@@ -100,8 +100,8 @@ test('the picture the assistant made opens over the chat, is downloaded as a fil
   ])
   expect(download.suggestedFilename()).toMatch(/^image-[\w-]+\.png$/)
   // The same page (its address moves only to the chat's own once the chat is saved).
-  expect(page.url().replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, '')).toBe(
-    url.replace(/chat\/chat-[0-9a-z]+-[0-9a-z]+$/, ''),
+  expect(page.url().replace(/chat\/(?:[0-9a-f-]{36}|chat-[0-9a-z]+-[0-9a-z]+)$/, '')).toBe(
+    url.replace(/chat\/(?:[0-9a-f-]{36}|chat-[0-9a-z]+-[0-9a-z]+)$/, ''),
   )
 
   // Full size and back.

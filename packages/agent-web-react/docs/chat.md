@@ -1633,11 +1633,16 @@ the 44 px rows) leave it alone.
 ```ts
 const store = new ChatHistoryStore({ dbName: 'my-app-chats' }) // or { memory: true }
 const chats = useChatHistory(agent, { store, resumeLatest: true })
-chats.chats      // [{ id, title, createdAt, updatedAt, messageCount, totalUsage }]
+chats.chats      // [{ id, title, createdAt, updatedAt, messageCount, totalUsage }], newest first
 chats.select(id) // open one
 chats.newChat()  // start fresh
 chats.remove(id)
 ```
+
+A new chat's id (`newChatId()`) is a UUID in lower case (`crypto.randomUUID()`), so it can be
+part of an address (`/chat/<id>`). Chats saved by earlier versions keep their ids
+(`chat-<time>-<random>`) and open as before; nothing reads a time out of an id - the list is
+ordered by the record's `updatedAt`, then `createdAt`.
 
 On mount the hook opens a fresh chat at once (its own id - never the agent's default session),
 reads the list and then opens the latest chat (`resumeLatest`, default true) - unless a message

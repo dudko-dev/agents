@@ -476,7 +476,7 @@ for (const saved of [false, true]) {
     assert.equal(a.result.current.history.loading, true)
     // A chat of its own id from the start, never the agent's default session.
     const fresh = a.result.current.agent.sessionId
-    assert.match(fresh, /^chat-/)
+    assert.match(fresh, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
     // The person sends at once: the run is under way when the list arrives.
     a.result.current.agent.dispatch([running, ...T1.slice(0, 1)])
     await a.flush()
