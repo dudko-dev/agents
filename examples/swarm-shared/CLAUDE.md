@@ -87,6 +87,20 @@ with the same session semantics. **Private, never published** (not in
   default. They widen nothing else: the origin still has to be listed (exactly, with credentials),
   a foreign origin gets no CORS headers at all. Lowercase header names only - anything else throws
   when the handler is created. `tests/visitor.test.ts` pins all three (mutation-checked).
+- **The protocol's version** (`http.ts` `PROTOCOL_VERSION` / `PROTOCOL_VERSION_HEADER`, the
+  contract's `packages/agent-protocol`): every answer of the handler but a CORS preflight carries
+  `agent-protocol-version`, CORS exposes it, GET /sessions/:id adds `protocolVersion`. A breaking
+  change to the wire is a new major there AND here (`tests/gateway.test.ts`, the contract's
+  `tests/spec.test.ts` compare them).
+- **An answer before its item is on record** (`gateway.ts` `early`): the turn's event naming an
+  item reaches the stream before the platform records the park, so the answer route does not 404
+  an item it has no row for while the session's turn RUNS - it is held for the session
+  (`backend.answer`; every platform's single writer keeps it, `acceptAnswer` 'early', and checks it
+  against the real item at the park: a wrong kind or a child's item is dropped there), its kind by
+  its shape (`answerKindOf`), the visitors' kinds and the per-kind check as for a recorded item,
+  202 `held: true`; while the turn is parked on a request not yet recorded, that request's kind.
+  Anything else stays 404. Guards in `tests/gateway.test.ts` / `tests/visitor.test.ts`
+  (mutation-checked).
 - The handler never rejects: every failure is an answer (a 500 says only `internal error`, the log
   has the rest). An event stream ends on the body's `cancel` (the client is gone), the request's
   `signal`, or `closeStreams()`; a frame waits until the reader took the one before it

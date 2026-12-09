@@ -90,7 +90,13 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   `tests/remote-controller.test.ts`, mutation-checked). The server's agent is the NODE core: its events go through the same reducer
   (`remoteEventOf`: its `error` carries `{ name, message }`), the swarm's `turn.started` /
   `turn.ended` become `run.start` and `final` / `stopped` / `error`, a `tool.approval-resolved`
-  with `parked: true` is NOT a refusal (dropped - the card stays), and a later attempt's copy of a
+  with `parked: true` is NOT a refusal (dropped - the card stays; the resumed attempt's second
+  `tool.approval-requested` of the same id is dropped by the REDUCER: one card per id), `send`
+  STEERS the running turn (`steer: true`; `message.queued` / `message.delivered` matched by
+  `messageId` in `remoteEventOf`; `steer_not_allowed` -> sent again without it), the model's
+  questions are `pendingQuestions` / `answerQuestion` (`{ output: answer }` to the answers route),
+  every answer's `agent-protocol-version` is checked (`remoteProtocolProblem`: another major is
+  refused, said, nothing more sent; none = 1), and a later attempt's copy of a
   step / the answer / the plan REPLACES the earlier one (`remoteEventScope`; the turn's actions are
   kept and folded again without it - at-least-once delivery and a resumed park reopen the step).
   What a server agent lacks answers as before an agent exists. Auth is the host's: `headers` (a

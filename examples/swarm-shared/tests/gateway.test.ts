@@ -717,6 +717,110 @@ test('answers: checked against the pending item and its kind before the session 
   })
 })
 
+test('answers: guard - an item not on record yet is held while the turn runs, taken while the park names it, unknown otherwise', async () => {
+  calls.length = 0
+  const answer = (id: string, body: unknown) =>
+    post(`/sessions/s1/answers/${id}`, JSON.stringify(body))
+  const view = (extra: Partial<ISessionView>): ISessionView =>
+    ({
+      sessionId: 's1',
+      status: 'idle',
+      turn: 1,
+      queued: [],
+      dropped: 0,
+      history: [],
+      turns: [],
+      ...extra,
+    }) as ISessionView
+  try {
+    // Idle: nothing can ask it - unknown, as before.
+    stateAnswer = view({ status: 'idle' })
+    assert.deepEqual(await code(await answer('early', { approved: true })), [404, 'not_found'])
+    // A turn runs: the event that names the item may be ahead of its row - held for the
+    // session (its single writer checks it against the item when the turn parks).
+    stateAnswer = view({ status: 'running' })
+    const held = await answer('early', { approved: true })
+    assert.equal(held.status, 202)
+    assert.deepEqual(await held.json(), { requestId: 'early', kind: 'approval', held: true })
+    const heldTool = await answer('early2', { output: { choice: ['Blue'] } })
+    assert.deepEqual(await heldTool.json(), { requestId: 'early2', kind: 'tool', held: true })
+    // Its shape still has to be one of the two, and right for its kind.
+    assert.deepEqual(await code(await answer('early3', { yes: 1 })), [400, 'invalid_answer'])
+    assert.deepEqual(await code(await answer('early3', { approved: 'yes' })), [
+      400,
+      'invalid_answer',
+    ])
+    assert.deepEqual(await code(await answer('early3', { output: 1, error: 'x' })), [
+      400,
+      'invalid_answer',
+    ])
+    // Parked, the row being written: the park's own request is taken by its kind; one it does not
+    // name is unknown; a child's is the child's; one answered is answered.
+    const request = (requestId: string, kind: 'approval' | 'tool', extra = {}) => ({
+      requestId,
+      kind,
+      question: {},
+      ...extra,
+    })
+    stateAnswer = view({
+      status: 'parked',
+      parked: {
+        turn: 1,
+        runId: 'r1',
+        requests: [
+          request('p1', 'tool'),
+          request('p2', 'approval'),
+          request('psub', 'tool', { subagent: { name: 'a', task: 'b' } }),
+          request('ppipe', 'tool', { pipeline: { name: 'a', task: 'b' } }),
+        ],
+        answered: ['p2'],
+      },
+    })
+    assert.deepEqual(await code(await answer('p1', { approved: true })), [400, 'invalid_answer'])
+    const taken = await answer('p1', { output: { choice: ['Blue'] } })
+    assert.equal(taken.status, 202)
+    assert.deepEqual(await taken.json(), { requestId: 'p1', kind: 'tool' })
+    assert.deepEqual(await code(await answer('p2', { approved: true })), [409, 'already_answered'])
+    assert.deepEqual(await code(await answer('psub', { output: 1 })), [409, 'answered_by_subagent'])
+    assert.deepEqual(await code(await answer('ppipe', { output: 1 })), [
+      409,
+      'answered_by_pipeline',
+    ])
+    assert.deepEqual(await code(await answer('nope', { approved: true })), [404, 'not_found'])
+    // Ended: unknown.
+    stateAnswer = view({ status: 'ended' })
+    assert.deepEqual(await code(await answer('early', { approved: true })), [404, 'not_found'])
+  } finally {
+    stateAnswer = undefined
+  }
+  assert.deepEqual(
+    calls
+      .filter((c) => c.name === 'answer')
+      .map((c) => (c.args[1] as { requestId: string }).requestId),
+    ['early', 'early2', 'p1'],
+  )
+})
+
+test('the protocol version: a header on every answer (errors and streams too), a field of the state, exposed to a listed origin', async () => {
+  const check = (res: Response, what: string) =>
+    assert.equal(res.headers.get('agent-protocol-version'), '1', what)
+  check(await get('/healthz', {}), 'healthz')
+  check(await get('/sessions/s1'), 'state')
+  check(await get('/sessions/unknown'), 'a 404')
+  check(await get('/sessions/s1', {}), 'a 401')
+  check(await post('/sessions/s1/messages', '{"text":"hi"}'), 'a message')
+  check(await post('/sessions/s1/answers/nope', '{"approved":true}'), 'an answer refused')
+  check(await call('/nope', { method: 'PUT' }), 'no such route')
+  const state = (await (await get('/sessions/s1')).json()) as { protocolVersion?: string }
+  assert.equal(state.protocolVersion, '1')
+  rows.set('s1', [row(1, 0, 0, 'turn.started')])
+  const stream = await get('/sessions/s1/events', { ...auth, origin: 'https://app.example' })
+  check(stream, 'the event stream')
+  assert.equal(stream.headers.get('access-control-expose-headers'), 'agent-protocol-version')
+  await stream.body?.cancel()
+  await until(() => open() === 0, 'the stream closed its subscription')
+})
+
 test("a child's item: the answer goes to the child that waits for it, once it is shown to be the session's", async () => {
   calls.length = 0
   const answer = (id: string, body: unknown, session = 's1') =>
@@ -868,7 +972,9 @@ test('events: the headers, the retry line, replay after the cursor (paged), Last
   assert.equal(res.status, 200)
   assert.deepEqual(Object.fromEntries(res.headers), {
     'access-control-allow-origin': 'https://app.example',
+    'access-control-expose-headers': 'agent-protocol-version',
     vary: 'Origin',
+    'agent-protocol-version': '1',
     'content-type': 'text/event-stream; charset=utf-8',
     'cache-control': 'no-store, no-transform',
     connection: 'keep-alive',

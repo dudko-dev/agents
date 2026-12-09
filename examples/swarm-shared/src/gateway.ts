@@ -27,7 +27,7 @@
 // that FIRST - before anything else of the session is read - answering a session of someone else
 // exactly as one that does not exist (404, the same body).
 import { cleanPageContext, PAGE_CONTEXT_DEFAULT_MAX_CHARS } from './page-context-shared.ts'
-import { answerProblem } from './answers.ts'
+import { answerKindOf, answerProblem } from './answers.ts'
 import { formatCursor, parseCursor, type ICursor } from './cursor.ts'
 import {
   corsHeaders,
@@ -35,6 +35,8 @@ import {
   errorResponse,
   HttpError,
   jsonResponse,
+  PROTOCOL_VERSION,
+  PROTOCOL_VERSION_HEADER,
   readJson,
 } from './http.ts'
 import { errorMessage, type ILogger } from './log.ts'
@@ -745,6 +747,64 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
     })
   }
 
+  // An answer to an item that has no row (yet). The turn's `tool.approval-requested` /
+  // `user.question-asked` reaches the stream before the platform records the park, so a client
+  // that answers at once would get a 404 for an item a moment from existing. Taken when the
+  // SESSION can be the authority for it - every platform's single writer keeps an answer that
+  // comes while its turn runs (session-state.ts `acceptAnswer`: 'early') and checks it against
+  // the real item when the turn parks (a wrong kind, an item a child answers: dropped there):
+  //   - the turn is parked and names the item (its row is being written): the item's own kind;
+  //   - a turn runs: the kind the answer's SHAPE says (`answerKindOf`; the shapes share no key) -
+  //     a visitor's kinds and the per-kind check hold for it as for a recorded item - and the
+  //     202 says `held: true`.
+  // Anything else (idle, ended, a parked turn that does not name it): undefined - unknown (404).
+  const early = async (
+    p: Principal,
+    sessionId: string,
+    requestId: string,
+    value: unknown,
+    cors: Record<string, string>,
+  ): Promise<Response | undefined> => {
+    const view = await backend.state(sessionId)
+    let kind: 'approval' | 'tool' | undefined
+    let held = false
+    if (view.status === 'parked') {
+      const request = view.parked?.requests.find((x) => x.requestId === requestId)
+      if (!request) return undefined
+      if (request.subagent) {
+        throw new HttpError(409, 'answered_by_subagent', `a subagent answers ${requestId}`)
+      }
+      if (request.pipeline) {
+        throw new HttpError(409, 'answered_by_pipeline', `a pipeline answers ${requestId}`)
+      }
+      if (view.parked?.answered.includes(requestId)) {
+        throw new HttpError(409, 'already_answered', `${requestId} is answered already`)
+      }
+      kind = request.kind
+    } else if (view.status === 'running') {
+      kind = answerKindOf(value)
+      held = true
+      if (!kind) {
+        throw new HttpError(
+          400,
+          'invalid_answer',
+          'an answer is { "approved": true | false, "reason"?: "..." } or { "output": <JSON> } / { "error": "..." }',
+        )
+      }
+    } else {
+      return undefined
+    }
+    if (p.kind === 'visitor' && !visitor?.answerKinds.includes(kind)) {
+      throw answerNotAllowed(kind)
+    }
+    const problem = answerProblem(kind, value)
+    if (problem) {
+      throw new HttpError(400, 'invalid_answer', problem)
+    }
+    await backend.answer(sessionId, { requestId, value, at: now() })
+    return jsonResponse(202, { requestId, kind, ...(held ? { held: true } : {}) }, cors)
+  }
+
   const route = async (
     request: Request,
     url: URL,
@@ -884,8 +944,16 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
             'not_found',
             `no parked turn of session ${r.sessionId} waits for ${r.requestId}`,
           )
+        // No row yet: the item may not be on record yet (the turn's event that names it reaches
+        // the stream BEFORE the platform records the park). Held for the session when its turn
+        // could ask it - see `early` - else unknown.
+        if (!item) {
+          const held = await early(p, r.sessionId, r.requestId, value, cors)
+          if (held) return held
+          throw missing()
+        }
         // The row is the session's (the lookup is by session; checked again), and still open.
-        if (!item || item.sessionId !== r.sessionId || item.state === 'cancelled') {
+        if (item.sessionId !== r.sessionId || item.state === 'cancelled') {
           throw missing()
         }
         // A child's item: the answer goes to the child that waits for it - once it is shown to
@@ -952,7 +1020,11 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
         return jsonResponse(202, { stopping: true, ...(body.end ? { ending: true } : {}) }, cors)
       }
       case 'state': {
-        return jsonResponse(200, await backend.state(r.sessionId), cors)
+        const view = await backend.state(r.sessionId)
+        // A backend's answer that is not an object stays what it is (no JSON: a 500).
+        const body =
+          view && typeof view === 'object' ? { ...view, protocolVersion: PROTOCOL_VERSION } : view
+        return jsonResponse(200, body, cors)
       }
       case 'events': {
         return events(request, r.sessionId, url, cors)
@@ -1005,37 +1077,51 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
     }
   }
 
+  // Every answer names the protocol's version (a header: the event stream's too, and errors).
+  const versioned = (response: Response): Response => {
+    try {
+      response.headers.set(PROTOCOL_VERSION_HEADER, PROTOCOL_VERSION)
+    } catch {
+      // Immutable headers (a platform's own Response): the answer goes as it is.
+    }
+    return response
+  }
+
   return {
-    fetch: async (request) => {
-      const url = new URL(request.url)
-      const origin = request.headers.get('origin') ?? undefined
-      if (request.method === 'OPTIONS') {
-        return new Response(null, {
-          status: 204,
-          headers: corsHeaders(origin, config.corsOrigins, true, credentials, extraHeaders),
-        })
-      }
-      const cors = corsHeaders(origin, config.corsOrigins, false, credentials)
-      try {
-        return await route(request, url, cors)
-      } catch (err) {
-        const httpErr = mapBackendError(err)
-        if (httpErr.status >= 500 && !(err instanceof HttpError)) {
-          log.error('request failed', { path: url.pathname, error: errorMessage(err) })
-        }
-        return errorResponse(
-          new HttpError(httpErr.status, httpErr.code, httpErr.message, {
-            ...cors,
-            ...httpErr.headers,
-            // A refused body may be half read: do not reuse the connection.
-            ...(httpErr.status === 413 ? { connection: 'close' } : {}),
-          }),
-        )
-      }
-    },
+    // A preflight (OPTIONS) is CORS's, not a route of the API: it carries CORS's headers only.
+    fetch: async (request) =>
+      request.method === 'OPTIONS' ? respond(request) : versioned(await respond(request)),
     closeStreams: () => {
       for (const ac of streams) ac.abort()
     },
+  }
+
+  async function respond(request: Request): Promise<Response> {
+    const url = new URL(request.url)
+    const origin = request.headers.get('origin') ?? undefined
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders(origin, config.corsOrigins, true, credentials, extraHeaders),
+      })
+    }
+    const cors = corsHeaders(origin, config.corsOrigins, false, credentials)
+    try {
+      return await route(request, url, cors)
+    } catch (err) {
+      const httpErr = mapBackendError(err)
+      if (httpErr.status >= 500 && !(err instanceof HttpError)) {
+        log.error('request failed', { path: url.pathname, error: errorMessage(err) })
+      }
+      return errorResponse(
+        new HttpError(httpErr.status, httpErr.code, httpErr.message, {
+          ...cors,
+          ...httpErr.headers,
+          // A refused body may be half read: do not reuse the connection.
+          ...(httpErr.status === 413 ? { connection: 'close' } : {}),
+        }),
+      )
+    }
   }
 }
 

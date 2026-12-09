@@ -26,7 +26,7 @@ It is for people who implement:
 
 Everything describes what the code **is** today (`examples/swarm-shared`'s gateway, the ui
 package's remote controller, the two cores). Where they disagree or lean on an undocumented
-detail, it is listed under [Known gaps](#known-gaps), not fixed here.
+detail, it is listed under [Known gaps](#known-gaps).
 
 ## The API in one page
 
@@ -40,12 +40,17 @@ the SAME turn once every item is answered.
 | --- | --- |
 | `POST /sessions` `{ message?, id?, context? }` | 201 `{ sessionId, messageId? }` - start a session (with its first message) |
 | `POST /sessions/{id}/messages` `{ text, id?, steer?, context? }` | 202 `{ messageId, steer? }` - queue a message, or steer the running turn |
-| `POST /sessions/{id}/answers/{requestId}` | 202 `{ requestId, kind, child? }` - answer a parked item: `{ approved, reason? }` for `approval`, `{ output }` / `{ error }` for `tool` (an `ask_user` question: `{ output: { choice: [label] } }`) |
+| `POST /sessions/{id}/answers/{requestId}` | 202 `{ requestId, kind, child?, held? }` - answer a parked item: `{ approved, reason? }` for `approval`, `{ output }` / `{ error }` for `tool` (an `ask_user` question: `{ output: { choice: [label] } }`); answerable the moment its event is on the stream (`held`: taken before the park was recorded) |
 | `POST /sessions/{id}/stop` `{ end? }` | 202 `{ stopping: true, ending? }` - stop the turn (and drop the queue); `end` ends the session |
 | `GET /sessions/{id}` | the session's state (status, queue, parked items, history, turn records) |
 | `GET /sessions/{id}/events` | **the event stream** (SSE) - below |
 | `GET /sessions/{id}/subagents`, `/pipelines` and their `/events` | static children of a parked turn, each with its own stream |
 | `GET /healthz`, `/readyz` | health (no auth) |
+
+**The version is on the wire**: every answer carries `agent-protocol-version: 1` (exposed to a
+listed CORS origin), and `GET /sessions/{id}` says `protocolVersion: "1"`. A client refuses a major
+version it does not know, saying so; a server that names none is one from before the header (1).
+The runner fails a gateway whose answers do not name it.
 
 Errors are always `{ "error": { "code", "message" } }` (the codes: `ErrorCode` in the OpenAPI
 document). Auth is the operator's choice: none, a shared bearer token, or website visitors (a
@@ -129,6 +134,7 @@ the start is the same stream). It prints pass / fail per scenario and exits 1 on
 | `stop` | stop while the model call is open: `turn.ended` `stopped`, no answer; `end: true` ends the session (409 `session_ended`) |
 | `reconnect` | drop mid-turn, resume with `Last-Event-ID`; drop between turns, resume with `?after=` |
 | `errors` | health, a session without a message, the listings, and the error answers |
+| `early-answer` | the question answered the moment its event is on the stream (no poll): 202, never a 404; the same turn goes on; the state's `protocolVersion` |
 
 A scenario is JSON (`src/conformance.ts` has its types; `src/matchers.ts` the matchers: subset
 objects, `$present`, `$absent`, `$type`, `$oneOf`, `$contains`, `$var`, `$gte`, `$includes`). A port
@@ -144,6 +150,22 @@ snapshot - the remote controller folding the stream through `agentStateReducer` 
 event log). Replay the frames into your client's own state and compare what your UI shows: the
 status, the transcript (`messages`), the steps and their tool calls, the approvals and questions,
 the queue, the answer, the usage.
+
+What the web client does, and a client of yours should too:
+
+- **reads the version** of every answer (`agent-protocol-version`) and refuses a major it does not
+  know, in words; no header = 1;
+- **steers**: a message typed while a turn runs is sent with `steer: true` and shown queued; the
+  stream's `message.queued` / `message.delivered` name it by `messageId` (their own `id` is the
+  run's control's), and it moves into the turn as a note - never a turn of its own (the `steering`
+  trace: one note, nothing queued at the end). A turn that ends before it took it, or a gateway
+  that refuses steering (`steer_not_allowed`: sent again without `steer`), makes it the next turn;
+- **answers questions**: `user.question-asked` is a pending question (`pendingQuestions` in the
+  `question` and `early-answer` traces) until `user.question-answered`; the answer is
+  `{ output: <answer> }` on the answers route;
+- **keeps one card per request id**: a resumed attempt asks the same approval again (the `approval`
+  trace's frame `1:2:5`), which is the same card, not a second one;
+- **answers at once**: a request is answerable the moment its event is on the stream.
 
 The traces are generated from a real run (`scripts/client-traces.ts`; ids drawn from a counter,
 clock fields zeroed, the controller's clock the frame's index) and checked in CI:
@@ -204,52 +226,50 @@ checked for that core only.
 
 ## Known gaps
 
-Found while writing the contract; none is changed here. Numbers are for reference in issues.
+Found while writing the contract. Numbers are for reference in issues.
 
 ### Gateway and client (the wire)
 
-1. **No version on the wire.** Nothing a server sends names the protocol version (no header, no
-   field, no route); `info.version` / `x-protocol-version` exist only in these documents. A client
-   cannot tell a newer server from an older one.
-2. **The web client never steers.** `createRemoteAgentController`'s `send()` (a message typed while
-   a turn runs) POSTs WITHOUT `steer`, so it becomes the next turn; the local controller's `send()`
-   steers the running run. The server's steering events name the message as `messageId` (and their
-   own `id` is the run's), which the client does not read.
-3. **The web client cannot answer questions.** The stream carries `user.question-asked` and the
-   reducer shows the question (the `question` trace), but the remote controller answers
-   `pendingQuestions: []` and `answerQuestion() === false`. Also: no swarm port configures
-   `askUser` at all - only the reference backend has the tool, to cover the `tool`-item route.
-4. **A second approval card after a park.** The resumed attempt emits `tool.approval-requested`
-   again with the same id; `remoteEventScope` replaces only steps, the answer and the plan, so the
-   reducer keeps BOTH approvals (the `approval` trace: two entries from frame `1:2:5` on).
-5. **The event comes before the item.** `tool.approval-requested` / `user.question-asked` reach the
-   stream before the platform records the parked item (recorded when the run returns parked); an
-   answer posted at once gets 404 `not_found`. A client has to wait for the state's `parked` (the
-   scenarios poll it) or retry; nothing on the wire says when the item is answerable.
-6. **`steer` in the 202 is not reliable.** The Temporal backend only signals, so the gateway answers
-   `steer: true` even when no turn ran; the Cloudflare backend (and the reference) answer what the
-   session decided.
-7. **`turn.started.resumed` is never seen.** The swarm writes `resumed` (the answered item ids)
-   into a resumed turn's `turn.started` body, but the marker is written once - with the first
-   attempt's body - so the field never reaches a client.
-8. **`retry.attempt` means two things.** The core's `retry` event has an `attempt` of its own (the
-   retry's number) and the run's tag of the same name (the run's attempt); the VS Code gateway had
-   to stop using it as the cursor's.
-9. **`error.error` has two shapes.** Stored by a server it is `{ name, message }`; the browser
-   core's event has a string. The remote controller converts; the schema allows both.
-10. **Child markers are not shown.** `subagent.*` / `pipeline.call.*` markers and the children's own
-    streams are on the wire, but the remote controller folds them as unknown events (nothing shown).
-11. **Visitor auth needs owners.** The gateway refuses GatewayAuth `visitor` without
-    `ISessionBackend.ownerOf`; the Temporal backend has none (and its `create` ignores `owner`), so
-    visitors work on Cloudflare (and the reference), not on the Temporal swarm.
-12. **The VS Code extension's gateway is its own implementation** (`apps/vscode/src/gateway.ts`), a
-    subset with differences: the answer's 202 is `{ accepted: true }` (not `{ requestId, kind }`),
-    the state is `{ sessionId, status, turn }` only, no `steer`, no subagents / pipelines /
-    `healthz` / `readyz`, `retry: 1000` (not 2000), no keep-alive, 429 `queue_full` (a code the swarm
-    does not have), a malformed message id replaced instead of refused (400 `invalid_id`), the
-    cursor's attempt always 1.
-13. **SSE frames are not OpenAPI.** OpenAPI 3.1 cannot type an event stream's frames: the document
-    points at `events.schema.json` through the `x-sse-frame` extension.
+The numbers stay as they were first written (1-5 and 7 are fixed and gone), so an issue that cites
+one still names the same gap.
+
+- **6. `steer` in the 202 is not reliable.** The Temporal backend only signals, so the gateway
+  answers `steer: true` even when no turn ran; the Cloudflare backend (and the reference) answer
+  what the session decided. The web client does not rely on it: a message it sent waits until the
+  stream says where it went (`message.delivered`, or a `turn.started` that takes it).
+- **8. `retry.attempt` means two things.** The core's `retry` event has an `attempt` of its own (the
+  retry's number) and the run's tag of the same name (the run's attempt); the VS Code gateway had
+  to stop using it as the cursor's.
+- **9. `error.error` has two shapes.** Stored by a server it is `{ name, message }`; the browser
+  core's event has a string. The remote controller converts; the schema allows both.
+- **10. Child markers are not shown.** `subagent.*` / `pipeline.call.*` markers and the children's
+  own streams are on the wire, but the remote controller folds them as unknown events (nothing
+  shown) - and so a child's own question or approval is not offered there either.
+- **11. Visitor auth needs owners.** The gateway refuses GatewayAuth `visitor` without
+  `ISessionBackend.ownerOf`; the Temporal backend has none (and its `create` ignores `owner`), so
+  visitors work on Cloudflare (and the reference), not on the Temporal swarm.
+- **12. The VS Code extension's gateway is its own implementation** (`apps/vscode/src/gateway.ts`),
+  a subset with differences. It does speak the version (`agent-protocol-version`, `protocolVersion`)
+  and steering (`steer: true` into the running turn through the run's control, `messageId` on the
+  steering events, `turn.ended.steered`), and the web client's questions and one-card-per-id apply
+  to it as they are. It differs in: the answer's 202 is `{ accepted: true }` (not
+  `{ requestId, kind }`) and its 409 code `answered` (not `already_answered`); approvals only (the
+  runner configures no `ask_user`, so no `tool` item ever parks); no `held` answers (not needed: a
+  turn waits for its answer from the gate's first line, before the card is on the stream); the
+  state is `{ sessionId, status, turn, protocolVersion }` only; no subagents / pipelines /
+  `healthz` / `readyz`; `retry: 1000` (not 2000); no keep-alive; 429 `queue_full` (a code the
+  swarm does not have); a malformed message id replaced instead of refused (400 `invalid_id`); the
+  cursor's attempt always 1; no CORS (it is reached only over the webview's bridge).
+- **13. SSE frames are not OpenAPI.** OpenAPI 3.1 cannot type an event stream's frames: the
+  document points at `events.schema.json` through the `x-sse-frame` extension.
+- **14. No swarm port asks the person questions.** The wire, the gateway (a question is a `tool`
+  item: `{ output: <answer> }`, checked and held like an approval) and the web client
+  (`pendingQuestions`, `answerQuestion`) carry `ask_user` end to end - the reference backend and
+  the `question` / `early-answer` scenarios and traces show it - but no swarm port (Temporal,
+  Cloudflare, Google Cloud, AWS, the support Worker) configures `askUser`, and none is turned on
+  here: it needs a setting of its own on each port, and for a website's VISITORS one more thing
+  first - `answerKinds` names kinds, and allowing `tool` would let a visitor answer ANY deferred
+  tool's item, not only a question; a kind (or a check) for questions alone comes before that.
 
 ### Core (the two cores against the same scenarios)
 

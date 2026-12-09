@@ -14,7 +14,12 @@ import { readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { createRemoteAgentController } from '@dudko.dev/agent-web-ui/controller'
-import { PROTOCOL_VERSION, runScenario, type IStreamFrame } from '../src/conformance.ts'
+import {
+  PROTOCOL_VERSION,
+  PROTOCOL_VERSION_HEADER,
+  runScenario,
+  type IStreamFrame,
+} from '../src/conformance.ts'
 import { loadScenarios, TRACES_DIR } from '../src/paths.ts'
 import { startScriptedModel } from '../src/scripted-model.ts'
 import { conformanceAgentConfig } from '../reference/agent-profile.ts'
@@ -160,15 +165,24 @@ export const foldTrace = async (
     if (method === 'POST' && u.endsWith('/sessions')) {
       return new Response(JSON.stringify({ sessionId: 'SESSION', messageId: firstId }), {
         status: 201,
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          [PROTOCOL_VERSION_HEADER]: PROTOCOL_VERSION,
+        },
       })
     }
     if (method === 'GET' && u.endsWith('/events')) {
-      return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+      return new Response(body, {
+        status: 200,
+        headers: {
+          'content-type': 'text/event-stream',
+          [PROTOCOL_VERSION_HEADER]: PROTOCOL_VERSION,
+        },
+      })
     }
     return new Response(JSON.stringify({}), {
       status: 202,
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', [PROTOCOL_VERSION_HEADER]: PROTOCOL_VERSION },
     })
   }
   const realNow = Date.now

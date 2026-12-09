@@ -4,14 +4,19 @@
 // is a conversation (its turns and their events), a turn is one `agent.run`.
 //
 //   POST /sessions                         { message?, id? } -> 201 { sessionId, messageId? }
-//   POST /sessions/:id/messages            { text, id? }     -> 202 { messageId }
+//   POST /sessions/:id/messages            { text, id?, steer? } -> 202 { messageId, steer? }:
+//                                          `steer: true` while a turn runs = INTO that turn (its
+//                                          RunControl), named on the stream by `messageId`
 //   POST /sessions/:id/answers/:requestId  { approved, reason? } -> 202: the person's decision on
 //                                          a tool call the running turn waits for (an approval);
 //                                          404 when nothing waits for that id, 409 when answered
 //   POST /sessions/:id/stop                { end? }          -> 202 { stopping: true }
 //   GET  /sessions/:id/events              SSE: `id: <turn>:<attempt>:<seq>`,
 //                                          `data: {"cursor","turn","event"}`; Last-Event-ID / ?after=
-//   GET  /sessions/:id                     -> 200 { sessionId, status, turn }
+//   GET  /sessions/:id                     -> 200 { sessionId, status, turn, protocolVersion }
+//
+// Every answer names the protocol version (`agent-protocol-version`, packages/agent-protocol; the
+// swarm gateway's `PROTOCOL_VERSION`): the chat refuses a major version it does not know.
 //
 // A turn is framed by the swarm's markers: `turn.started` (cursor `<turn>:0:0`, `input`,
 // `messageIds`) and `turn.ended` (cursor `<turn>:2147483647:0`, `status`: completed | stopped |
@@ -37,11 +42,24 @@ export interface TurnInput {
   /** The page context the last message of the turn came with (unchecked: the runner checks it). */
   context?: unknown
   /**
+   * The runner hands the gateway what sends a message INTO this turn (the core's
+   * `RunControl.send`): a message posted with `steer: true` while the turn runs goes there. Not
+   * called: such a message waits for the next turn, as any.
+   */
+  setSteer?: (send: SteerSend) => void
+  /**
    * Wait for the person's answer to an approval (`POST …/answers/<id>`), until `signal` aborts
    * (the gate's timeout, a stop): then it rejects.
    */
   waitForAnswer: (id: string, signal: AbortSignal) => Promise<ApprovalAnswer>
 }
+
+/** Sends a message into a running turn (`RunControl.send`): false when the run takes no more. */
+export type SteerSend = (text: string, context?: unknown) => boolean
+
+/** The protocol version this gateway speaks (the swarm gateway's: packages/agent-protocol). */
+export const PROTOCOL_VERSION = '1'
+export const PROTOCOL_VERSION_HEADER = 'agent-protocol-version'
 
 /** The person's decision on one approval, checked. */
 export interface ApprovalAnswer {
@@ -101,11 +119,28 @@ interface Stream {
   controller: ReadableStreamDefaultController<Uint8Array>
   closed: boolean
 }
+/** A message steered into the running turn. */
+interface Steered {
+  id: string
+  text: string
+}
+interface Running {
+  controller: AbortController
+  turn: number
+  steer?: SteerSend | undefined
+  /** Sent to the run, waiting for its `message.queued` (which names the control's own id). */
+  awaiting: Steered[]
+  /** The control's id -> the message. */
+  byControl: Map<string, Steered>
+  /** Every message sent into the turn, in order, and those its run delivered. */
+  sent: Steered[]
+  delivered: Set<string>
+}
 interface Session {
   id: string
   log: Entry[]
   turn: number
-  running?: { controller: AbortController; turn: number } | undefined
+  running?: Running | undefined
   queue: { id: string; text: string; context?: unknown }[]
   /** The approvals the running turn waits on, by request id; ids answered in this turn. */
   waiting: Map<string, (answer: ApprovalAnswer) => void>
@@ -122,7 +157,11 @@ const ID = /^[A-Za-z0-9_-]{1,128}$/
 const json = (status: number, body: unknown): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+    headers: {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+      [PROTOCOL_VERSION_HEADER]: PROTOCOL_VERSION,
+    },
   })
 const problem = (status: number, code: string, message: string): Response =>
   json(status, { error: { code, message } })
@@ -146,6 +185,28 @@ export const eventJson = (event: unknown): string =>
     if (typeof value === 'function' || typeof value === 'symbol') return undefined
     return value
   })
+
+// The core's `message.queued` / `message.delivered` of a message steered into the turn, named by
+// the message's id (`messageId`) as the swarm's gateway names them: the chat matches them to what
+// it sent. The control names a message with its own id, in the order the sends were made.
+const tagSteering = (
+  running: Running,
+  event: { type: string; [key: string]: unknown },
+): { type: string; [key: string]: unknown } => {
+  if (event.type === 'message.queued' && typeof event.id === 'string') {
+    const m = running.awaiting.shift()
+    if (!m) return event
+    running.byControl.set(event.id, m)
+    return { ...event, messageId: m.id }
+  }
+  if (event.type === 'message.delivered' && typeof event.id === 'string') {
+    const m = running.byControl.get(event.id)
+    if (!m) return event
+    running.delivered.add(m.id)
+    return { ...event, messageId: m.id }
+  }
+  return event
+}
 
 const errorText = (err: unknown): string =>
   (err instanceof Error ? err.message : String(err)).slice(0, 2000) || 'the turn failed'
@@ -209,7 +270,15 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     s.turn += 1
     const turn = s.turn
     const controller = new AbortController()
-    s.running = { controller, turn }
+    const running: Running = {
+      controller,
+      turn,
+      awaiting: [],
+      byControl: new Map(),
+      sent: [],
+      delivered: new Set(),
+    }
+    s.running = running
     s.touched = ++clock
     append(
       s,
@@ -226,7 +295,7 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
       // taken as the cursor's attempt it put every later event of the turn BEFORE the retry, so
       // the chat (which drops a frame at or before the last it saw) showed none of them: no
       // step, no tool call, no approval card - a turn waiting on a card nobody could see.
-      append(s, { turn, attempt: 1, seq }, event)
+      append(s, { turn, attempt: 1, seq }, tagSteering(running, event))
     }
     const waitForAnswer: TurnInput['waitForAnswer'] = (id, signal) =>
       new Promise<ApprovalAnswer>((resolve, reject) => {
@@ -252,7 +321,22 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     const end = (body: Record<string, unknown>) => {
       s.waiting.clear()
       s.answered.clear()
-      append(s, { turn, attempt: LAST_ATTEMPT, seq: 0 }, { type: 'turn.ended', turn, ...body })
+      running.steer = undefined
+      const steered = running.sent.filter((m) => running.delivered.has(m.id))
+      // What the run did not take: an ordinary message again, first in the queue (order kept) -
+      // dropped with the queue when the turn was stopped.
+      const left = running.sent.filter((m) => !running.delivered.has(m.id))
+      if (body.status !== 'stopped' && left.length) s.queue.unshift(...left)
+      append(
+        s,
+        { turn, attempt: LAST_ATTEMPT, seq: 0 },
+        {
+          type: 'turn.ended',
+          turn,
+          ...body,
+          ...(steered.length ? { steered: steered.map((m) => m.id) } : {}),
+        },
+      )
       s.running = undefined
       s.touched = ++clock
       queueMicrotask(() => startNext(s))
@@ -267,14 +351,19 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
           signal: controller.signal,
           emit,
           waitForAnswer,
+          setSteer: (send) => {
+            if (s.running === running) running.steer = send
+          },
           ...(context !== undefined ? { context } : {}),
         }),
       )
       .then(
         (out) => {
           if (controller.signal.aborted) return end({ status: 'stopped' })
+          // What the person said into the turn is part of its input in the history.
+          const said = running.sent.filter((m) => running.delivered.has(m.id)).map((m) => m.text)
           s.history.push(
-            { role: 'user', content: input },
+            { role: 'user', content: [input, ...said].join('\n\n') },
             { role: 'assistant', content: out.historyText ?? out.text },
           )
           try {
@@ -343,6 +432,44 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     return { id }
   }
 
+  // `steer: true`: into the turn that runs now, when its runner gave a way in (`setSteer`); else
+  // (nothing runs, the run takes no more) an ordinary message - `steer: false` says so.
+  const steerInto = (s: Session, body: Record<string, unknown>): Response => {
+    const running = s.running
+    const text = body.text
+    if (!running?.steer || s.ended) {
+      const queued = enqueue(s, text, body.id, body.context)
+      return queued instanceof Response ? queued : json(202, { messageId: queued.id, steer: false })
+    }
+    if (typeof text !== 'string' || !text.trim()) {
+      return problem(400, 'invalid_message', '"text" must be a non-empty string')
+    }
+    if (text.length > GATEWAY_LIMITS.messageChars) {
+      return problem(413, 'message_too_long', 'the message is too long')
+    }
+    if (running.sent.length >= GATEWAY_LIMITS.queue) {
+      return problem(429, 'queue_full', 'too many messages are waiting')
+    }
+    const id = typeof body.id === 'string' && ID.test(body.id) ? body.id : newId()
+    if (running.sent.some((m) => m.id === id)) return json(202, { messageId: id, steer: true })
+    const message = { id, text }
+    // Before the send: a run that reads announces it inside the call.
+    running.awaiting.push(message)
+    let taken = false
+    try {
+      taken = running.steer(text, body.context)
+    } catch {
+      taken = false
+    }
+    if (!taken) {
+      running.awaiting.pop()
+      const queued = enqueue(s, text, id, body.context)
+      return queued instanceof Response ? queued : json(202, { messageId: queued.id, steer: false })
+    }
+    running.sent.push(message)
+    return json(202, { messageId: id, steer: true })
+  }
+
   const events = (s: Session, request: Request, url: URL): Response => {
     const from =
       parseCursor(request.headers.get('last-event-id')) ??
@@ -370,7 +497,11 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     })
     return new Response(body, {
       status: 200,
-      headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' },
+      headers: {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-store',
+        [PROTOCOL_VERSION_HEADER]: PROTOCOL_VERSION,
+      },
     })
   }
 
@@ -453,6 +584,10 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     if (!m || !s) return problem(404, 'not_found', 'no such session')
     const what = m[2]
     if (request.method === 'POST' && what === 'messages' && !m[3]) {
+      if (body.steer !== undefined && typeof body.steer !== 'boolean') {
+        return problem(400, 'invalid_steer', '"steer" must be a boolean')
+      }
+      if (body.steer === true) return steerInto(s, body)
       const queued = enqueue(s, body.text, body.id, body.context)
       return queued instanceof Response ? queued : json(202, { messageId: queued.id })
     }
@@ -481,7 +616,12 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     }
     if (request.method === 'GET' && what === 'events' && !m[3]) return events(s, request, url)
     if (request.method === 'GET' && what === undefined) {
-      return json(200, { sessionId: s.id, status: s.running ? 'running' : 'idle', turn: s.turn })
+      return json(200, {
+        sessionId: s.id,
+        status: s.running ? 'running' : 'idle',
+        turn: s.turn,
+        protocolVersion: PROTOCOL_VERSION,
+      })
     }
     return problem(404, 'not_found', 'no such route')
   }

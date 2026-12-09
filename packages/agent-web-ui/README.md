@@ -273,9 +273,23 @@ The options (`RemoteAgentOptions`):
 - `pendingApprovals` - a call the server's policy asks about parks the turn; `approve(id)` /
   `deny(id, reason)` post `{ approved }` to `POST /sessions/:id/answers/:requestId` (no
   `remember`: every call is decided on its own on a server). `stop()` is
-  `POST /sessions/:id/stop`. `send(text)` while a turn runs posts a message that waits in `queued`
-  for its own turn.
-- Not available, answered as before an agent exists: `agent` (`undefined`), `answerQuestion`,
+  `POST /sessions/:id/stop`. A request asked again after the turn resumes (the same id) is one
+  card, not two.
+- `send(text)` while a turn runs STEERS it, as the local controller's does: the message is posted
+  with `steer: true` and shows in `queued`; the gateway gives it to the running turn at its next
+  boundary and the stream's `message.queued` / `message.delivered` name it (`messageId`) - it moves
+  into the turn as a note, never a turn of its own. A turn that ends before it took it, or a
+  gateway that only queues, makes it the next turn; a gateway that refuses steering
+  (`steer_not_allowed`) gets it again as an ordinary message.
+- `pendingQuestions` - the model's questions (`ask_user`): the turn parks on each; `answerQuestion(id,
+  answer)` posts `{ output: answer }` (`{ choice: [label] }`, `{ other }`, `{ declined: true }`) to
+  `POST /sessions/:id/answers/:requestId` and answers `true` (`false` for a question that is not
+  waiting); the card goes at once, the resumed turn says how it was answered.
+- The protocol's version: every answer of the gateway names it (`agent-protocol-version`); a major
+  version other than `REMOTE_PROTOCOL_VERSION` (`'1'`) is refused - said as an error
+  (`remoteProtocolProblem`), nothing more sent, the stream not opened again. A gateway that names
+  none is taken as version 1.
+- Not available, answered as before an agent exists: `agent` (`undefined`),
   `stopSubagent`, `sendRemote`, `forgetSkill` (`false`), `compact` (`undefined`),
   `approveAppToolCall` / `sampleForApp` (throw), `setApprovalMode`, `stopRemote`, `update` (do
   nothing). `reset()` forgets the session; `loadChat({ sessionId })` opens another; `reload()` opens

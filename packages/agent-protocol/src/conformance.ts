@@ -10,6 +10,18 @@ import type { IModelScript, IScriptedModel } from './scripted-model.ts'
 import { compareCursors, createSseParser, parseCursor, type ISseFrame } from './sse.ts'
 
 export const PROTOCOL_VERSION = '1'
+// The header every answer of a gateway names its protocol version in.
+export const PROTOCOL_VERSION_HEADER = 'agent-protocol-version'
+
+// What is wrong with an answer's protocol version (undefined: it names this one's major).
+export const protocolVersionProblem = (headers: Record<string, string>): string | undefined => {
+  const named = headers[PROTOCOL_VERSION_HEADER]
+  if (named === undefined) return `no ${PROTOCOL_VERSION_HEADER} header`
+  const major = /^(\d+)(?:\.\d+)*$/.exec(named.trim())?.[1]
+  return major === PROTOCOL_VERSION
+    ? undefined
+    : `${PROTOCOL_VERSION_HEADER}: ${JSON.stringify(named)}, expected ${PROTOCOL_VERSION} (or ${PROTOCOL_VERSION}.x)`
+}
 
 export interface IHttpExpect {
   status?: number | number[]
@@ -222,6 +234,8 @@ export const runScenario = async (
     }
     http.push(record)
     for (const p of o.validators?.response?.(record) ?? []) failures.push(`${method} ${path}: ${p}`)
+    const version = protocolVersionProblem(kept)
+    if (version) failures.push(`${method} ${path}: ${version}`)
     if (expect?.status !== undefined) {
       const want = Array.isArray(expect.status) ? expect.status : [expect.status]
       if (!want.includes(res.status)) {
@@ -276,6 +290,8 @@ export const runScenario = async (
     }
     http.push(record)
     for (const p of o.validators?.response?.(record) ?? []) failures.push(`GET ${path}: ${p}`)
+    const version = protocolVersionProblem(kept)
+    if (version) failures.push(`GET ${path}: ${version}`)
     if (res.status !== 200 || !contentType.startsWith('text/event-stream') || !res.body) {
       fail(`GET ${path}: status ${res.status} ${contentType}, expected 200 text/event-stream`)
     }

@@ -1465,6 +1465,9 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       return answerQuestion(state, event)
 
     case 'tool.approval-requested':
+      // Once per id: a run that resumes after a park asks the same request again (an agent on a
+      // server: the resumed attempt replays the call up to its answer) - one card, not two.
+      if (state.approvals.some((a) => a.id === event.id)) return state
       return {
         ...state,
         approvals: [

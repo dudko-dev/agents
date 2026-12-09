@@ -689,6 +689,7 @@ test('corsHeaders with credentials: "*" never matches, a listed origin is echoed
     'access-control-allow-origin': SITE,
     vary: 'Origin',
     'access-control-allow-credentials': 'true',
+    'access-control-expose-headers': 'agent-protocol-version',
   })
   // Without credentials (bearer mode) "*" still means any origin, and no credentials.
   assert.equal(corsHeaders('https://x', ['*'], false)['access-control-allow-origin'], '*')
@@ -887,6 +888,35 @@ test('answers: by default a visitor answers no parked item - neither an approval
     assert.deepEqual(g.calls, [], item)
     assert.equal((await ans(op, item, body)).status, 202, `operator ${item}`)
     assert.deepEqual(answered(), [item])
+  }
+})
+
+test("answers: guard - an answer held before its item is on record keeps the visitors' kinds (by its shape)", async () => {
+  const alice = jsonOf(bearer(await tokenFor('alice')))
+  for (const [kinds, expected] of [
+    [['approval'], { approval: 202, tool: 403 }],
+    [['tool'], { approval: 403, tool: 202 }],
+  ] as const) {
+    const g = setup({ answerKinds: [...kinds] })
+    // No row yet, and the session's turn runs: the answer is held, its kind is its shape's.
+    g.backend.parkedItem = async () => undefined
+    g.backend.state = async (sessionId) => ({ sessionId, status: 'running' }) as never
+    for (const [kind, status] of Object.entries(expected)) {
+      g.calls.length = 0
+      const r = await g.call('/sessions/alice-s/answers/early1', {
+        method: 'POST',
+        headers: alice,
+        body: kind === 'tool' ? '{"output":{"choice":["Blue"]}}' : '{"approved":true}',
+      })
+      assert.equal(r.status, status, `${kinds.join('+')} ${kind}`)
+      assert.equal(
+        g.calls.filter((c) => c.name === 'answer').length,
+        status === 202 ? 1 : 0,
+        `${kinds.join('+')} ${kind}: the session signalled only when allowed`,
+      )
+      if (status === 202)
+        assert.deepEqual(await r.json(), { requestId: 'early1', kind, held: true })
+    }
   }
 })
 

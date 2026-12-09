@@ -1759,17 +1759,6 @@
       "stepId": "direct",
       "rule": "write_note",
       "status": "pending"
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "pending"
      }
     ],
     "subagents": [],
@@ -1850,17 +1839,6 @@
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "pending"
-     },
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
       "name": "write_note",
@@ -1953,18 +1931,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -2040,18 +2006,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -2158,18 +2112,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -2252,18 +2194,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -2371,18 +2301,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -2466,18 +2384,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -2585,18 +2491,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -2680,18 +2574,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -2799,18 +2681,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -2894,18 +2764,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -3013,18 +2871,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -3108,18 +2954,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -3228,18 +3062,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -3324,18 +3146,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -3444,18 +3254,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -3544,18 +3342,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -3663,18 +3449,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -3762,18 +3536,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",
@@ -3882,18 +3644,6 @@
       "rule": "write_note",
       "status": "approved",
       "automatic": false
-     },
-     {
-      "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-      "name": "write_note",
-      "input": {
-       "text": "buy milk"
-      },
-      "readOnly": false,
-      "stepId": "direct",
-      "rule": "write_note",
-      "status": "approved",
-      "automatic": false
      }
     ],
     "subagents": [],
@@ -3981,18 +3731,6 @@
       },
       "skills": [],
       "approvals": [
-       {
-        "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
-        "name": "write_note",
-        "input": {
-         "text": "buy milk"
-        },
-        "readOnly": false,
-        "stepId": "direct",
-        "rule": "write_note",
-        "status": "approved",
-        "automatic": false
-       },
        {
         "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
         "name": "write_note",

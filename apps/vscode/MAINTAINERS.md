@@ -41,6 +41,15 @@ webview (<dd-agent-chat backend>)  --postMessage-->  extension host
   reason? }`, checked; 404 when nothing waits for that id, 409 once answered): the core's
   `toolApproval.onRequest` waits on it, carried to the turn by an `AsyncLocalStorage` scope
   (`agent-runner.ts`). The chat draws the core's `tool.approval-requested` as its approval card.
+- **The protocol's version and steering**, as the swarm gateway's (packages/agent-protocol): every
+  answer names `agent-protocol-version: 1` and the state `protocolVersion` (the chat refuses another
+  major). A message the person types while a turn runs comes with `steer: true` and goes INTO the
+  turn through the run's `createRunControl()` (`setSteer`, given by the runner); its
+  `message.queued` / `message.delivered` carry `messageId`, `turn.ended` lists `steered`, the
+  history's user turn keeps what was delivered, and what the run did not take is the next turn
+  (dropped on a stop). What this gateway still lacks of the swarm's (no `ask_user`: the runner
+  does not configure it; no `held` answers: its approvals wait from the gate's first line, so an
+  answer is never early; the rest) is the contract's README, "Known gaps".
 - **The diff** is VS Code's own (`vscode.diff`): the proposal lives on an in-memory, writable file
   system (`dudko-agent-proposal:`), the other side of a new or deleted file on a read-only one.
 - **The editor's context** is taken by the host (`vscode-host.ts`'s snapshot, `editor-context.ts`'s
