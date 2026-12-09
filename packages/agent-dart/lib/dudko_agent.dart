@@ -33,6 +33,8 @@ export 'src/loop_types.dart';
 export 'src/memory/compress.dart';
 export 'src/memory/store.dart';
 export 'src/parse.dart';
+export 'src/pipeline/engine.dart';
+export 'src/pipeline/pipeline.dart';
 export 'src/prompts.dart';
 export 'src/providers/anthropic.dart';
 export 'src/providers/google.dart';
