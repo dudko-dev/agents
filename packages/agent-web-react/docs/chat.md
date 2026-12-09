@@ -2235,7 +2235,8 @@ agents that ran (`graphVisits`, `agents`) in its activity line, and its activity
 `GraphSheetRenderProps.focus`).
 
 The composer's agents chip (`showAgents`, on by default; the pulsing dot and the count of the agents
-running) opens a menu of the run's agents (`agentsTitle`, `agentsNone`): `SubagentTree` with a Stop
+running; on a narrow bar - a phone - its icon alone, and only once the run has agents, so the model
+chip keeps its words) opens a menu of the run's agents (`agentsTitle`, `agentsNone`): `SubagentTree` with a Stop
 for a running one (`stopSubagent`), and with `renderGraph` a "Graph of agents" button.
 
 ## Customising

@@ -1551,6 +1551,9 @@
   border-radius: 50%;
   background: var(--awr-border);
 }
+.awr-agents--compact {
+  padding: 0 6px;
+}
 .awr-agents.is-busy .awr-agents__dot {
   background: var(--awr-ok);
   animation: awr-pulse 1.2s ease-in-out infinite;

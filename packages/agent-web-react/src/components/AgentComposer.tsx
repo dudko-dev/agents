@@ -2029,19 +2029,30 @@ export const AgentComposer = ({
             <ClockIcon size={14} /> {formatElapsed(elapsed)}
           </span>
         )}
-        {showAgents && (
+        {/* On a narrow bar (a phone) the chip shows once the run has agents: there its room is the
+            model chip's words, and an empty menu tells nothing. */}
+        {showAgents && (!compactBar || agent.subagents.length > 0 || Boolean(agent.graph)) && (
           <span className="awr-popwrap awr-popwrap--agents" ref={agentsRef}>
             <button
               type="button"
-              className={`awr-tchip awr-tchip--btn awr-agents${runningAgents.length ? ' is-busy' : ''}`}
+              className={`awr-tchip awr-tchip--btn awr-agents${runningAgents.length ? ' is-busy' : ''}${compactBar ? ' awr-agents--compact' : ''}`}
               title={L.agentsTitle}
+              aria-label={`${L.agentsTitle}: ${L.agents(runningAgents.length)}`}
               aria-haspopup="dialog"
               aria-expanded={menu === 'agents'}
               onClick={() => setMenu(menu === 'agents' ? undefined : 'agents')}
             >
-              <span className="awr-agents__dot" aria-hidden="true" />
-              <BotIcon size={14} />{' '}
-              {compactBar ? runningAgents.length : L.agents(runningAgents.length)}
+              {/* On a narrow bar (a phone) an idle chip is its icon alone: the model chip keeps
+                  its words. While agents run: the pulsing dot and their count. */}
+              {(!compactBar || runningAgents.length > 0) && (
+                <span className="awr-agents__dot" aria-hidden="true" />
+              )}
+              <BotIcon size={14} />
+              {compactBar ? (
+                runningAgents.length > 0 && <span aria-hidden="true">{runningAgents.length}</span>
+              ) : (
+                <span aria-hidden="true"> {L.agents(runningAgents.length)}</span>
+              )}
             </button>
             {menu === 'agents' && (
               <div
