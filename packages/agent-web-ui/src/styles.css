@@ -4152,6 +4152,23 @@ button.awr-frame__state:focus-visible {
 :where(.awr-md) :where(.awr-md__table) {
   max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* A table wider than the answer scrolls in its box - and SAYS so: a scrollbar that stays drawn
+     (an overlay scrollbar - macOS, a phone - shows only while it moves, and a clipped last column
+     looked like the end of the table). */
+  scrollbar-width: thin;
+  scrollbar-color: var(--awr-muted) transparent;
+  padding-bottom: 2px;
+}
+:where(.awr-md) :where(.awr-md__table)::-webkit-scrollbar {
+  height: 8px;
+}
+:where(.awr-md) :where(.awr-md__table)::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--awr-muted);
+}
+:where(.awr-md) :where(.awr-md__table)::-webkit-scrollbar-track {
+  background: transparent;
 }
 :where(.awr-md) :where(.awr-md__table:focus-visible) {
   outline: 2px solid var(--awr-focus, var(--awr-accent));
