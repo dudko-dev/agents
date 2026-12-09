@@ -180,6 +180,15 @@ id, title, createdAt, updatedAt, messages, totalUsage, source) for the history l
 reopened chat continues). Why sembast: pure Dart, the same API and data on every platform
 including the web, no native library to ship, BSD-2.
 
+### Resuming a run on the device
+
+`SembastRunStore(db)` keeps the core's run checkpoints in the same database (a store `runs`):
+pass `runs.persistence` as `AgentConfig.persistence`, list what an app that was killed (or a stop,
+or a failure) left unfinished with `runs.interrupted(sessionId: ...)`, and continue one with
+`LocalAgentController.resume(runId)` - the plan and the finished steps come from the checkpoint,
+only what is left runs. agent-web-ui's controller has no resume (a page's run is not checkpointed
+by default); this one is the Flutter package's own.
+
 ## Not yet
 
 The other chat parts of the React package: files and the workspace panel, generated media, MCP

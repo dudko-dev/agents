@@ -5,6 +5,7 @@ library;
 export 'src/abort.dart';
 export 'src/agent/control.dart' show RunControl, createRunControl, SubagentInfo;
 export 'src/agent/executor.dart' show shouldReplan, splitBlocker, cutStepNote, timedOutStepNote;
+export 'src/agent/persistence.dart';
 export 'src/agent/internal.dart' show ContextWindowExceededError, contextOverflowOf;
 export 'src/agent/runner.dart';
 export 'src/agent/triage.dart'

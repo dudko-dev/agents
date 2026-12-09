@@ -34,6 +34,7 @@ import '../wait_clock.dart';
 import 'control.dart';
 import 'executor.dart';
 import 'internal.dart';
+import 'persistence.dart';
 import 'planner.dart';
 import 'replanner.dart';
 import 'synthesizer.dart';
@@ -61,7 +62,23 @@ Plan directPlan(String goal) {
 }
 
 class RunOptions {
-  const RunOptions({this.onEvent, this.signal, this.sessionId, this.control, this.planning});
+  const RunOptions({
+    this.onEvent,
+    this.signal,
+    this.sessionId,
+    this.control,
+    this.planning,
+    this.runId,
+    this.resumeFromRunId,
+  });
+
+  /// Names this fresh run for `persistence` (1-128 letters, digits, `_`, `-`). Refused when a
+  /// snapshot of that id exists, and together with [resumeFromRunId].
+  final String? runId;
+
+  /// Continue a checkpointed run instead of starting one (needs `persistence.loadRun`): its
+  /// goal, session and id come from the checkpoint, the steps it finished are not run again.
+  final String? resumeFromRunId;
   final AgentEventHandler? onEvent;
   final AbortSignal? signal;
 
@@ -274,20 +291,40 @@ class Agent implements HelperAgent {
   /// Run one goal to its answer.
   Future<RunResult> run(String goal, [RunOptions opts = const RunOptions()]) async {
     final port = opts.control;
+    final track = _RunTrack();
+    RunResult result;
     try {
-      final result = await _runCore(goal, opts, port);
-      if (port != null) result.undelivered = port.detach();
-      return result;
-    } catch (_) {
+      result = await _runCore(goal, opts, port, track);
+    } catch (err) {
+      // Unreachable by design (the core reports its own failures), but a run with a checkpoint
+      // must still be closed out, not left looking as if it is executing.
       port?.detach();
+      track.error ??= errorMessage(err);
+      await track.complete?.call(null);
       rethrow;
     }
+    if (port != null) result.undelivered = port.detach();
+    await track.complete?.call(result);
+    return result;
   }
 
-  Future<RunResult> _runCore(String goal, RunOptions opts, RunControl? port) async {
+  Future<RunResult> _runCore(
+    String goal,
+    RunOptions opts,
+    RunControl? port,
+    _RunTrack track,
+  ) async {
     final cfg = _cfg;
-    final sessionId = opts.sessionId ?? cfg.sessionId;
-    final runId = randomUuid();
+    final persistence = config.persistence;
+    // Validated BEFORE anything is emitted or spent: a bad id throws to the caller.
+    final ownRunId = await resolveRunId(persistence, opts.runId, opts.resumeFromRunId);
+    final resumed = await resolveResume(persistence, opts.resumeFromRunId);
+    // A resumed run is the SAME run: its goal, session and id come from the checkpoint.
+    final sessionId = resumed?.sessionId ?? opts.sessionId ?? cfg.sessionId;
+    final runId = resumed?.runId ?? ownRunId ?? randomUuid();
+    // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events of
+    // one attempt from 1 - (attempt, seq) is their total order across crashes.
+    final attempt = resumed != null ? resumeAttemptOf(resumed) : 1;
     var seq = 0;
     var personAnswers = 0;
     void emit(AgentEvent event) {
@@ -298,7 +335,7 @@ class Agent implements HelperAgent {
       }
       seq += 1;
       event.seq = seq;
-      event.attempt = 1;
+      event.attempt = attempt;
       try {
         opts.onEvent?.call(event);
       } catch (_) {
@@ -306,13 +343,22 @@ class Agent implements HelperAgent {
       }
     }
 
-    final text = goal.trim();
-    var usage = Usage.empty;
+    // The resumed attempt goes on record before it says anything: a crash before its first
+    // checkpoint must not let the next resume reuse the number.
+    if (resumed != null) {
+      await recordResume(persistence, resumed, attempt, (m) => log.warn(m));
+    }
+    final text = (resumed?.goal ?? goal).trim();
+    final startedAt = resumed?.startedAt ?? DateTime.now().millisecondsSinceEpoch;
+    var usage = resumed?.usage ?? Usage.empty;
     final result = RunResult(
       runId: runId,
       goal: text,
-      plan: const Plan(thought: '', steps: []),
-      trace: [],
+      plan: resumed?.plan ?? const Plan(thought: '', steps: []),
+      trace: [...?resumed?.trace],
+      steps: resumed?.trace.length ?? 0,
+      applied: resumed?.applied ?? 0,
+      usage: usage,
     );
     if (text.isEmpty) return result;
 
@@ -335,13 +381,16 @@ class Agent implements HelperAgent {
       }
     }
 
-    final userUpdates = <({String text, bool reconciled})>[];
-    final reconciled = <int>{};
+    final userUpdates = <({String text, bool reconciled})>[...?resumed?.userUpdates];
+    final reconciled = <int>{
+      for (var i = 0; i < userUpdates.length; i += 1)
+        if (userUpdates[i].reconciled) i,
+    };
     PlanStep? currentStep;
-    var escalationCount = 0;
+    var escalationCount = resumed?.escalations ?? 0;
     StepWrites? stepWrites;
     final clock = WaitClock();
-    final counter = CallCounter(cfg.maxToolCalls);
+    final counter = CallCounter(cfg.maxToolCalls, resumed?.toolCalls ?? 0);
     final seed = this.seed;
     // A helper's call also counts on the run that started it, all the way up: it cannot make a
     // call its parent has no budget left for.
@@ -356,6 +405,7 @@ class Agent implements HelperAgent {
         ? createSpawnRun(
             dynamicSubagents,
             seed,
+            spawned: resumed?.subagentsSpawned ?? 0,
             usage: () => usage,
             toolCalls: () => counter.calls,
             countCall: countCall,
@@ -370,9 +420,13 @@ class Agent implements HelperAgent {
         : seed != null
         ? seed.askUser
         : (askUserRoute ??
-              AskUserChannel(handler: askSettings!.onQuestion!, settings: askSettings.settings));
+              AskUserChannel(
+                handler: askSettings!.onQuestion!,
+                settings: askSettings.settings,
+                asked: resumed?.questionsAsked ?? 0,
+              ));
     // Tool search: what `find_tools` found in this run, most recent last.
-    final discovered = <String>[];
+    final discovered = <String>[...?resumed?.discovered];
     final builtins = <String, AgentTool>{
       if (askChannel != null)
         askUserTool: createAskUserTool(askChannel.settings.maxPerRun, (m) => log.warn(m)),
@@ -431,12 +485,20 @@ class Agent implements HelperAgent {
       return null;
     }
 
-    emit(RunStartEvent(goal: text, runId: runId));
+    emit(
+      RunStartEvent(
+        goal: text,
+        runId: runId,
+        resumed: resumed == null
+            ? null
+            : (completedSteps: resumed.trace.length, remainingSteps: resumed.remaining.length),
+      ),
+    );
     port?.attach(emit);
 
     var history = <StoredMessage>[];
     final memory = config.memory;
-    if (memory != null) {
+    if (memory != null && resumed == null) {
       try {
         history = await memory.load(sessionId);
       } catch (_) {
@@ -512,7 +574,7 @@ class Agent implements HelperAgent {
       userUpdates: () => [for (final u in userUpdates) u.text],
       takeRoundUpdates: port != null ? () => deliver('round') : null,
     );
-    await remember(StoredMessage(role: 'user', content: text));
+    if (resumed == null) await remember(StoredMessage(role: 'user', content: text));
     log.info('run: $text');
 
     Future<RunResult> stop() async {
@@ -524,7 +586,7 @@ class Agent implements HelperAgent {
     try {
       var planning = (opts.planning ?? cfg.planning) != false;
       // 'auto': one short question first - does this request need a plan at all (triage.dart)?
-      if ((opts.planning ?? cfg.planning) == 'auto') {
+      if (resumed == null && (opts.planning ?? cfg.planning) == 'auto') {
         final triage = await triageRun(ctx, text);
         if (triage.decisionUsage != null) bumpUsage(triage.decisionUsage!, 'decision');
         if (triage.usage.totalTokens > 0) bumpUsage(triage.usage, 'plan');
@@ -539,20 +601,25 @@ class Agent implements HelperAgent {
         );
         planning = triage.planning;
       }
-      var planned = planning
+      // Resuming: the plan already made - the planner does not run again.
+      var planned = resumed != null
+          ? PlanOutcome(plan: resumed.plan, usage: Usage.empty)
+          : planning
           ? await createPlan(ctx, text)
           : PlanOutcome(plan: directPlan(text), usage: Usage.empty);
-      if (planning) bumpUsage(planned.usage, 'plan');
+      if (resumed == null && planning) bumpUsage(planned.usage, 'plan');
       if (isAborted()) return await stop();
 
       if (planned.failed != null) {
         log.warn('planner failed:', planned.failed);
         emit(ErrorEvent(phase: 'run', error: planned.failed!, code: 'no-plan'));
         result.finalText = planned.failed!;
+        track.error = planned.failed;
         return result;
       }
 
-      if (planned.plan.steps.isEmpty &&
+      if (resumed == null &&
+          planned.plan.steps.isEmpty &&
           ctx.plannerMode == 'prompted' &&
           baseTools.isNotEmpty &&
           text.split(RegExp(r'\s+')).length > 2) {
@@ -571,7 +638,7 @@ class Agent implements HelperAgent {
       result.plan = planned.plan;
       if (isAborted()) return await stop();
 
-      if (planned.plan.steps.isEmpty) {
+      if (resumed == null && planned.plan.steps.isEmpty) {
         log.info('no plan — answering directly (no tools will run)');
         deliver('final');
         SynthesizedAnswer direct;
@@ -594,6 +661,7 @@ class Agent implements HelperAgent {
           log.warn(message);
           emit(ErrorEvent(phase: 'run', error: message, code: 'no-answer'));
           result.finalText = message;
+          track.error = message;
           return result;
         }
         emit(FinalEvent(direct.text));
@@ -602,17 +670,106 @@ class Agent implements HelperAgent {
         return result;
       }
       log.info('plan (${planned.plan.steps.length} steps)');
-      emit(PlanCreatedEvent(planned.plan));
-      for (var i = 0; i < planned.plan.steps.length; i += 1) {
-        emit(PlanStepAddedEvent(planned.plan.steps[i], i));
+      // A consumer attaching mid-resume sees the plan as it stands: what is done, then what is left.
+      final announced = resumed != null
+          ? Plan(
+              thought: planned.plan.thought,
+              steps: [for (final r in resumed.trace) r.step, ...resumed.remaining],
+            )
+          : planned.plan;
+      emit(PlanCreatedEvent(announced));
+      for (var i = 0; i < announced.steps.length; i += 1) {
+        emit(PlanStepAddedEvent(announced.steps[i], i));
       }
 
-      var done = <String>[];
-      final findings = <String>[];
-      var remaining = List.of(planned.plan.steps);
-      var iter = 0;
-      var revisions = 0;
+      var done = <String>[...?resumed?.done];
+      final findings = <String>[...?resumed?.findings];
+      var remaining = List.of(resumed?.remaining ?? planned.plan.steps);
+      var iter = resumed?.iterations ?? 0;
+      var revisions = resumed?.revisions ?? 0;
       var revised = false;
+      // The step being executed, until its result is in the trace. A run stopped (or failed)
+      // there is recorded as it stood at the step's start - the step still to run, not counted.
+      PlanStep? inFlight;
+
+      // ── persistence: checkpoints at iteration boundaries, closed out in one place
+      RunSnapshot buildSnapshot(
+        RunStatus status, {
+        String? finalText,
+        String? error,
+        int? completedAt,
+      }) => RunSnapshot(
+        runId: runId,
+        startedAt: startedAt,
+        status: status,
+        goal: text,
+        sessionId: sessionId,
+        plan: planned.plan,
+        // Copies: a store that keeps the object must not watch the loop change it.
+        remaining: [?inFlight, ...remaining],
+        trace: List.of(result.trace),
+        done: List.of(done),
+        findings: List.of(findings),
+        usage: usage,
+        iterations: inFlight != null ? iter - 1 : iter,
+        revisions: revisions,
+        toolCalls: counter.calls,
+        applied: result.applied,
+        discovered: List.of(discovered),
+        userUpdates: userUpdates.isEmpty
+            ? null
+            : [
+                for (var i = 0; i < userUpdates.length; i += 1)
+                  (text: userUpdates[i].text, reconciled: reconciled.contains(i)),
+              ],
+        escalations: escalationCount > 0 ? escalationCount : null,
+        subagentsSpawned: spawnRun != null && seed == null && spawnRun.root.spawned > 0
+            ? spawnRun.root.spawned
+            : null,
+        // The run's own count only: a helper's and a routed subagent's are their caller's.
+        questionsAsked:
+            askChannel != null && seed == null && askUserRoute == null && askChannel.asked.count > 0
+            ? askChannel.asked.count
+            : null,
+        attempt: attempt,
+        text: finalText,
+        error: error,
+        completedAt: completedAt,
+      );
+      Future<void> persist(SnapshotHook? hook, String name, RunSnapshot snapshot) async {
+        if (hook == null) return;
+        try {
+          await hook(snapshot);
+        } catch (err) {
+          // Observability, not a correctness boundary: a broken store must not end the run.
+          log.warn('persistence.$name threw — the run carries on', err);
+        }
+      }
+
+      if (persistence != null) {
+        track.complete = (res) async {
+          final error = track.error;
+          final status = error != null
+              ? 'failed'
+              : res?.stopped == true
+              ? 'cancelled'
+              : 'complete';
+          await persist(
+            persistence.onRunComplete,
+            'onRunComplete',
+            buildSnapshot(
+              status,
+              finalText: res?.finalText,
+              error: error,
+              completedAt: DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+        };
+        // The plan is in hand. A resumed run already announced its start.
+        if (resumed == null) {
+          await persist(persistence.onRunStart, 'onRunStart', buildSnapshot('executing'));
+        }
+      }
 
       while (remaining.isNotEmpty && iter < cfg.maxIterations) {
         if (isAborted()) return await stop();
@@ -626,6 +783,7 @@ class Agent implements HelperAgent {
         iter += 1;
         final answersBefore = personAnswers;
         final step = remaining.removeAt(0);
+        inFlight = step;
         final stepNo = result.trace.length + 1;
         final total = stepNo + remaining.length;
         final t = tiers;
@@ -758,6 +916,7 @@ class Agent implements HelperAgent {
         }
 
         result.trace.add(stepResult);
+        inFlight = null;
         final applied = stepResult.toolCalls
             .where((c) => c.ok && !isReplayedToolOutput(c.output))
             .length;
@@ -915,6 +1074,11 @@ class Agent implements HelperAgent {
             );
           }
         }
+        // The checkpoint: a boundary a resume can pick up from. Not reached after a `finish`
+        // (the run is over) - the closing snapshot covers that.
+        if (persistence != null) {
+          await persist(persistence.onStepComplete, 'onStepComplete', buildSnapshot('executing'));
+        }
       }
       if (result.budgetExceeded == null && remaining.isNotEmpty) {
         final hit = breach();
@@ -1006,9 +1170,16 @@ class Agent implements HelperAgent {
       if (isAborted()) return await stop();
       emit(ErrorEvent(phase: 'run', error: errorMessage(err)));
       result.finalText = errorMessage(err);
+      track.error = errorMessage(err);
       return result;
     }
   }
+}
+
+/// What one run's closing needs (`RunTrack`): its error, and the closing write.
+class _RunTrack {
+  String? error;
+  Future<void> Function(RunResult? result)? complete;
 }
 
 /// `splitComplexityTag` with the parse module's shape.

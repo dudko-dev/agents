@@ -41,7 +41,8 @@ avoided goes in the README.
 - `tool/gen_ui_data.mjs` — writes the GENERATED files from agent-web-ui's `dist` (the catalogs,
   the tokens and presets, the plural samples, the Markdown cases of `tool/markdown_corpus.json`);
   `--check` fails when they are stale (`test/labels_test.dart` runs it). Never edit a `.g.dart`.
-- `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`),
+- `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`,
+  `SembastRunStore` - the core's run checkpoints, `LocalAgentController.resume`),
   `database_io.dart` / `database_web.dart`.
 - `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame), `reference_test.dart`
   (the gateway scenarios through the remote controller against `reference/serve.ts`, which it

@@ -27,7 +27,8 @@ Dart port differs").
 - `lib/src/tools/` — `tool` (`AgentTool`, `defineTool`, catalogue, prompted dispatch), `schema`
   (the JSON Schema subset checker), `approval`, `wrap`, `ask_user`, `mode`.
 - `lib/src/agent/` — `planner`, `executor`, `replanner`, `synthesizer`, `runner` (`createAgent`,
-  `Agent.run`), `control` (`RunControl`), `internal`, `schemas`.
+  `Agent.run`), `control` (`RunControl`), `internal`, `schemas`, `triage`, `persistence`
+  (`RunSnapshot`, `RunPersistence`, the checks of a resume).
 - `lib/src/subagent/` — `dynamic_shared` (the rules of `spawn_subagent`: input, narrowing, depth,
   budgets, the gate, the event tree - a privilege boundary), `dynamic` (the tool, the helper's
   seed: one consent state and one count for the tree), `tool` (`createSubagentTool`, in-process).
@@ -59,5 +60,6 @@ The consent gate (`tools/approval.dart`), the call budget, the output cap and th
 the subagents' rules (`subagent/`: refused keys, narrowing, depth, the shares of budgets, a
 helper's calls counted up the tree, the shared consent state - `test/subagent_test.dart`) and the
 decision model's (the threshold and the options, the guarded post's origin / private address /
-redirect / size / time, the spec's validation, triage's safe side - `test/decision_test.dart`):
+redirect / size / time, the spec's validation, triage's safe side - `test/decision_test.dart`) and
+the checks of a resume (`test/persistence_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

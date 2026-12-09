@@ -190,3 +190,61 @@ class SembastContextStore implements ContextStore {
   @override
   Future<void> clear(String sessionId) => _store.record(sessionId).delete(db);
 }
+
+/// The core's run checkpoints on the device (`persistence`): a store `runs`, one record per run id
+/// (its latest `RunSnapshot` as JSON). [persistence] is what `AgentConfig.persistence` takes;
+/// [interrupted] lists the runs a resume can continue (stopped, failed, or cut off while
+/// executing - an app that was killed), newest first. A snapshot is the run's goal, plan, step
+/// log and tool results as the model saw them: what the chat itself keeps, never a key.
+class SembastRunStore {
+  SembastRunStore(this.db, {String storeName = 'runs'})
+    : _store = stringMapStoreFactory.store(storeName);
+  final Database db;
+  final StoreRef<String, Map<String, Object?>> _store;
+
+  Future<void> _put(RunSnapshot s) async {
+    await _store.record(s.runId).put(db, jsonClone(s.toJson()) as Json);
+  }
+
+  /// The hooks for `AgentConfig.persistence`.
+  RunPersistence get persistence => RunPersistence(
+    onRunStart: _put,
+    onStepComplete: _put,
+    onRunResume: _put,
+    onRunComplete: _put,
+    loadRun: load,
+  );
+
+  /// The run's latest snapshot, or null (none, or a record it cannot read).
+  Future<RunSnapshot?> load(String runId) async {
+    final row = await _store.record(runId).get(db);
+    if (row == null) return null;
+    try {
+      return RunSnapshot.fromJson(row);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Runs a resume can continue: not complete, with steps left. [sessionId]: of that session
+  /// only. Newest first.
+  Future<List<RunSnapshot>> interrupted({String? sessionId}) async {
+    final rows = await _store.find(db);
+    final out = <RunSnapshot>[];
+    for (final r in rows) {
+      try {
+        final s = RunSnapshot.fromJson(r.value);
+        if (s.status == 'complete' || s.remaining.isEmpty) continue;
+        if (sessionId != null && s.sessionId != sessionId) continue;
+        out.add(s);
+      } on FormatException {
+        continue;
+      }
+    }
+    out.sort((a, b) => b.startedAt - a.startedAt);
+    return out;
+  }
+
+  /// Forget a run (it will not be offered again).
+  Future<void> delete(String runId) => _store.record(runId).delete(db);
+}
