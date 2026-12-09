@@ -1,0 +1,192 @@
+// Saved chats and the agent's memory ON THE DEVICE, in one sembast database: a pure-Dart document
+// store (BSD-2) that runs everywhere Flutter does - a file on Android / iOS / macOS / Linux /
+// Windows (`sembast` io), IndexedDB in a browser (`sembast_web`) - with one API and no native
+// library to ship. Two stores:
+//
+// - `chats`: `ChatRecord`s (`@dudko.dev/agent-web-ui`'s `ChatHistoryStore` shape: id, title,
+//   createdAt, updatedAt, messages, totalUsage) - what the history sidebar lists and reopens;
+// - `memory`: the core's `ContextStore` (`SembastContextStore`): the transcript the agent itself
+//   keeps per session (what a reopened chat continues from).
+//
+// No secret is ever written here: keys live in the vault.
+
+import 'dart:math';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:sembast/sembast.dart';
+
+import '../state/json.dart';
+import 'database_platform.dart' as platform;
+
+/// Open the app's database (a file in the app's support directory; IndexedDB on the web).
+Future<Database> openAgentDatabase({String name = 'dudko-agent.db'}) =>
+    platform.openPlatformDatabase(name);
+
+/// A saved conversation (`ChatRecord`).
+class ChatRecord {
+  const ChatRecord({
+    required this.id,
+    required this.title,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.messages,
+    this.totalUsage,
+    this.source,
+  });
+
+  /// Also the agent's memory session id (or the gateway's session id).
+  final String id;
+  final String title;
+  final int createdAt;
+  final int updatedAt;
+  final List<Json> messages;
+  final Json? totalUsage;
+
+  /// Where it runs: null for this device, or a gateway's base URL.
+  final String? source;
+
+  Json toJson() => {
+    'id': id,
+    'title': title,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+    'messages': messages,
+    'totalUsage': ?totalUsage,
+    'source': ?source,
+  };
+
+  static ChatRecord? fromJson(Object? v) {
+    final m = asJsonObject(v);
+    if (m == null || m['id'] is! String) return null;
+    return ChatRecord(
+      id: m['id'] as String,
+      title: str(m, 'title') ?? 'New chat',
+      createdAt: numOf(m, 'createdAt')?.toInt() ?? 0,
+      updatedAt: numOf(m, 'updatedAt')?.toInt() ?? 0,
+      messages: [for (final x in objs(m, 'messages')) jsonClone(x) as Json],
+      totalUsage: obj(m, 'totalUsage'),
+      source: str(m, 'source'),
+    );
+  }
+}
+
+String _oneLine(Object? text) => text is String ? text.replaceAll(RegExp(r'\s+'), ' ').trim() : '';
+
+/// A conversation's title: its first user message on one line, at most 60 characters
+/// (`chatTitle`); `fallback` when there is none.
+String chatTitle(List<Json> messages, {String fallback = 'New chat'}) {
+  final user = messages.where((m) => m['role'] == 'user').firstOrNull;
+  var first = _oneLine(user?['content']);
+  if (first.isEmpty && user != null) {
+    first = _oneLine([for (final a in objs(user, 'attachments')) a['name']].join(', '));
+  }
+  if (first.isEmpty) return fallback;
+  return first.length > 60 ? '${first.substring(0, 59)}…' : first;
+}
+
+final _rand = Random.secure();
+
+/// A fresh, sortable, unguessable conversation id (also a valid memory session id).
+String newChatId() {
+  final t = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
+  final r = List.generate(10, (_) => _rand.nextInt(36).toRadixString(36)).join();
+  return 'chat-$t-$r';
+}
+
+/// The saved chats (`ChatHistoryStore`).
+class ChatStore {
+  ChatStore(this.db, {String storeName = 'chats'})
+    : _store = stringMapStoreFactory.store(storeName);
+  final Database db;
+  final StoreRef<String, Map<String, Object?>> _store;
+
+  /// Every chat, the most recently updated first.
+  Future<List<ChatRecord>> list() async {
+    final rows = await _store.find(db, finder: Finder(sortOrders: [SortOrder('updatedAt', false)]));
+    return [for (final r in rows) ?ChatRecord.fromJson(r.value)];
+  }
+
+  Future<ChatRecord?> get(String id) async => ChatRecord.fromJson(await _store.record(id).get(db));
+
+  /// Save a conversation as the view has it: its title from its first message, the creation
+  /// time kept, the update time now. Messages still streaming are saved as they are (a reopened
+  /// chat shows them finished: the reducer's `load`).
+  Future<ChatRecord> save(
+    String id,
+    List<Json> messages, {
+    Json? totalUsage,
+    String? source,
+    int Function()? now,
+  }) async {
+    final at = (now ?? () => DateTime.now().millisecondsSinceEpoch)();
+    return db.transaction((txn) async {
+      final before = ChatRecord.fromJson(await _store.record(id).get(txn));
+      final record = ChatRecord(
+        id: id,
+        title: chatTitle(messages),
+        createdAt: before?.createdAt ?? at,
+        updatedAt: at,
+        messages: [for (final m in messages) jsonClone(m) as Json],
+        totalUsage: totalUsage == null ? null : jsonClone(totalUsage) as Json,
+        source: source ?? before?.source,
+      );
+      await _store.record(id).put(txn, record.toJson());
+      return record;
+    });
+  }
+
+  Future<void> rename(String id, String title) async {
+    await _store.record(id).update(db, {'title': title});
+  }
+
+  Future<void> delete(String id) => _store.record(id).delete(db);
+
+  Future<void> clear() => _store.delete(db);
+
+  /// Changes to the list (another view saved or deleted a chat).
+  Stream<List<ChatRecord>> watch() => _store
+      .query(finder: Finder(sortOrders: [SortOrder('updatedAt', false)]))
+      .onSnapshots(db)
+      .map((rows) => [for (final r in rows) ?ChatRecord.fromJson(r.value)]);
+}
+
+/// The core's `ContextStore` on the device: the agent's own transcript per session.
+class SembastContextStore implements ContextStore {
+  SembastContextStore(this.db, {String storeName = 'memory'})
+    : _store = stringMapStoreFactory.store(storeName);
+  final Database db;
+  final StoreRef<String, Map<String, Object?>> _store;
+
+  List<StoredMessage> _read(Map<String, Object?>? row) => [
+    for (final m in objs(row, 'messages'))
+      if (m['role'] is String && m['content'] is String)
+        StoredMessage(
+          role: m['role'] as String,
+          content: m['content'] as String,
+          ts: numOf(m, 'ts')?.toInt(),
+        ),
+  ];
+
+  @override
+  Future<List<StoredMessage>> load(String sessionId) async =>
+      _read(await _store.record(sessionId).get(db));
+
+  @override
+  Future<void> append(String sessionId, StoredMessage message) => db.transaction((txn) async {
+    final had = _read(await _store.record(sessionId).get(txn));
+    await _store.record(sessionId).put(txn, {
+      'messages': [
+        for (final m in [...had, message]) m.toJson(),
+      ],
+    });
+  });
+
+  @override
+  Future<void> replace(String sessionId, List<StoredMessage> messages) =>
+      _store.record(sessionId).put(db, {
+        'messages': [for (final m in messages) m.toJson()],
+      });
+
+  @override
+  Future<void> clear(String sessionId) => _store.record(sessionId).delete(db);
+}

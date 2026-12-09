@@ -1,0 +1,31 @@
+name: dudko_agent_flutter
+description: >-
+  The chat of the dudko_agent LLM agent for Flutter (mobile, desktop, web): one controller for an
+  agent on the device and for an agent on a server (the agent-protocol gateway), keys at rest in
+  secure storage, saved chats on the device, and the chat's widgets. A port of
+  @dudko.dev/agent-web-ui and @dudko.dev/agent-web-react.
+version: 0.0.1
+publish_to: none
+repository: https://github.com/dudko-dev/agents/tree/main/packages/agent-flutter
+license: MIT
+
+environment:
+  sdk: ^3.10.0
+  flutter: '>=3.38.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dudko_agent:
+    path: ../agent-dart
+  http: ^1.6.0
+  flutter_secure_storage: ^11.2.0
+  sembast: ^3.10.1
+  sembast_web: ^2.4.7
+  path_provider: ^2.1.6
+  web: ^1.1.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  lints: ^6.1.0

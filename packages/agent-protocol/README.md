@@ -178,6 +178,10 @@ pnpm --filter @dudko.dev/agent-protocol traces:check    # fail when they are sta
 A change to the gateway, the core's events or the ui package's reducer that changes them changes
 them in the same pull request.
 
+The Flutter client (`packages/agent-flutter`) replays every trace into its remote controller and
+compares the whole state after each frame (`test/traces_test.dart`), and plays every gateway
+scenario through that controller against the reference backend (`test/reference_test.dart`).
+
 ## Core conformance
 
 For a PORT of the agent core. `conformance/core/scenarios/*.json` each give the agent's

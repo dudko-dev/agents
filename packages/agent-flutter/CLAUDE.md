@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+> `packages/agent-flutter` — the Flutter package `dudko_agent_flutter` (on the Dart core
+> `dudko_agent`, `packages/agent-dart`). The root `CLAUDE.md` has the workspace rules; this file is
+> about this package only. Not an npm package: no `package.json`, nothing in `release-plan.mjs`;
+> `publish_to: none` until the owner sets up pub.dev.
+
+## The rule
+
+A 1:1 port of `@dudko.dev/agent-web-ui` (the reducer, the controllers, the labels, the presets, the
+Markdown tree) and of `@dudko.dev/agent-web-react`'s chat (the widgets): the same names, the same
+semantics, the same state. The state is the web UI's `AgentUiState` AS JSON (`lib/src/state/`:
+maps and lists, an absent key is not a null one - `json.dart`), so it is comparable with the web
+UI's field by field; `types.dart` gives widgets typed views over it. A change to the web UI's
+reducer or remote controller that this package has ported is made here too, in the same pull
+request - the client traces (`test/traces_test.dart`) fail otherwise. A difference that cannot be
+avoided goes in the README.
+
+## Layout
+
+- `lib/src/state/` — `reducer.dart` (`agentStateReducer`, its actions, `subagentTree`, the
+  selectors), `json.dart` (the JSON helpers: `undef`, `spread`, `jsStringify`, `jsonDiff`),
+  `questions.dart` (`withoutOwnWords`), `types.dart` (typed views).
+- `lib/src/controller/` — `controller.dart` (`AgentController`, `AgentSnapshot`, answers),
+  `remote_controller.dart` (agent-protocol: sessions, messages, answers, stop, SSE with
+  `Last-Event-ID`, the restore hold, steering, questions, the protocol version), `sse.dart`,
+  `local_controller.dart` (the Dart core), `queues.dart` (consent + question queues).
+- `lib/src/vault/` — `vault.dart` (`SecretVault`, `ProviderCredentialStore`), `vault_io.dart`
+  (flutter_secure_storage), `vault_web.dart` (WebCrypto + IndexedDB), picked by a conditional
+  export (`vault_platform.dart`).
+- `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`),
+  `database_io.dart` / `database_web.dart`.
+- `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame), `reference_test.dart`
+  (the gateway scenarios through the remote controller against `reference/serve.ts`, which it
+  starts), `local_controller_test.dart` (the Dart core against `helpers/scripted_model.dart`, a port
+  of agent-protocol's scripted model), `vault_test.dart`, `web/vault_web_test.dart` (Chrome),
+  `store_test.dart`, `reducer_test.dart`; `helpers/matchers.dart` (agent-protocol's matchers).
+
+## Commands
+
+```bash
+pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter
+pnpm nx run agent-flutter:flutter:test        # builds the reference backend's imports first
+pnpm nx run agent-flutter:flutter:test-web    # Chrome (CHROME_EXECUTABLE)
+pnpm nx run agent-flutter:flutter:conformance # the traces + the reference scenarios only
+```
+
+The targets are named `flutter:*` ON PURPOSE: the machines that run `pnpm check` have no Flutter.
+CI runs them in `ci.yml`'s "Flutter" job (Flutter pinned there, `FLUTTER_VERSION`, from the SDK's
+own archive). Dart's formatter, page width 100; `flutter analyze --fatal-infos` clean.
+
+## Conformance
+
+- The traces are the web UI's snapshot after each frame; this controller must reach the same JSON
+  (minus the event log). Never edit a trace; when agent-protocol regenerates them (a known gap
+  fixed upstream, a reducer change), this port follows main in the same pull request.
+- The reference test plays `conformance/scenarios/*.json` through the controller; a step the
+  runner does not know fails it - a new scenario step is added to the runner here.
+
+## Security guards
+
+The credential binding (`ProviderCredentialStore`: provider type, origin, https / loopback, the
+unscoped store answering nothing, a ref two providers share, the record's shape), the web vault
+(non-extractable key, ciphertext only, a fresh IV), the controller applying `scopedTo`, and
+`withoutOwnWords`: each guard has a test, and a change to one needs a mutation check (break it, see
+a test fail).
