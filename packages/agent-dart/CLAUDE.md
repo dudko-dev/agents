@@ -35,6 +35,10 @@ Dart port differs").
 - `lib/src/decision.dart` (the judge: threshold, options, timeout), `decision_logprobs.dart`,
   `decision_provider.dart` (the spec, the three Decisions APIs over HTTP, the guarded post - a
   security boundary), `agent/triage.dart` (`planning: 'auto'`), `tools/search.dart` (`find_tools`).
+- `lib/src/pipeline/` — `engine` (the definition, `validatePipeline`, the non-backtracking
+  `matches` matcher, the wave scheduler `runPipelineGraph`; deterministic, no clock or timers -
+  the TypeScript engine's rules), `pipeline` (`createPipeline`, the route call, `checkNode`,
+  `beforeNode`, `PipelineControl`, `nodeResolver`).
 - `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
   deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
 - `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
@@ -61,5 +65,7 @@ the subagents' rules (`subagent/`: refused keys, narrowing, depth, the shares of
 helper's calls counted up the tree, the shared consent state - `test/subagent_test.dart`) and the
 decision model's (the threshold and the options, the guarded post's origin / private address /
 redirect / size / time, the spec's validation, triage's safe side - `test/decision_test.dart`) and
-the checks of a resume (`test/persistence_test.dart`):
+the checks of a resume (`test/persistence_test.dart`) and the pipeline engine's (the caps, the
+`otherwise` rule, the condition input bound, the join deferral, the pass rule, the pattern bounds -
+`test/pipeline_engine_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

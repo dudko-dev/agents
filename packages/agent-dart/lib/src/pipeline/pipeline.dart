@@ -250,7 +250,7 @@ class Pipeline {
       return await f;
     } catch (_) {
       // A node that could not be built is tried again on its next visit.
-      if (identical(_agents[id], f)) _agents.remove(id);
+      if (identical(_agents[id], f)) _agents.remove(id)?.ignore();
       rethrow;
     }
   }

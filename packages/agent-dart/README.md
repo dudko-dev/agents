@@ -104,11 +104,24 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   cannot record it refuses the resume). Snapshots are JSON both ways (`toJson` /
   `RunSnapshot.fromJson`); what a store returns is checked (the id, the status, steps left, the
   attempt).
+- **Pipelines** (`createPipeline`, `runPipelineGraph`, `preparePipeline`, `validatePipeline`): a
+  graph of agents with conditions and loops in the browser core's plain JSON definition (nodes
+  with roles, routes and `join`, edges with `always` / `contains` / `matches` / `route` /
+  `otherwise`, `limits` with `onLimit`) - validated as untrusted input (a `matches` pattern runs
+  on a non-backtracking matcher, never `RegExp`), scheduled in waves (joins wait for what can
+  still reach them, a loop's next pass is told apart from this one), every node an agent of its
+  own (`resolveNode`, `nodeResolver`'s registries) with the route call after it (the node's
+  decision model, then its planner model), the host's check after a node answered
+  (`checkNode`), a pause before every visit with a note (`beforeNode`), messages to the agents
+  at work (`createPipelineControl`), a run started at a node (`start`), and the reviser at every
+  wave's boundary (`revise`). Events are the `pipeline.*` objects and the node agents' own, with
+  `nodeId` and `visit`.
 
 ## Not yet (later stages)
 
-MCP; skills and the agent's own lessons (learning); the pipelines engine and the Orchestrator mode
-(and with it the `route` decision point and `mode: 'auto'`); media tools (images, speech, transcription) and attachments
+MCP; skills and the agent's own lessons (learning); the Orchestrator mode (`mode: 'orchestrator'`
+/ `'auto'`: the planner writes a graph the pipeline engine runs, edits of it while it runs);
+media tools (images, speech, transcription) and attachments
 (the providers already send pictures); web fetch / web search; the sandbox (`run_js`); page
 context; the action record; on-device models (the WebLLM equivalents); the vault - keys go
 through a `CredentialStore` the host gives, and the Flutter package will add one on the platform's
