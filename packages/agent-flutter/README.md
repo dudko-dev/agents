@@ -377,7 +377,13 @@ connects what is on.
   proxy's window and origin, a second handshake stopping the app. On the web an `<iframe>` in the
   page (`pageOrigin` is the page's own); on Android, iOS and macOS a WebView (`webview_flutter`)
   whose page is given `pageOrigin` - an origin the sandbox page's allowed hosts must list - and
-  holds the same `<iframe>` and a relay to Dart. The app's JSON-RPC is agent-web-ui's bridge, ported
+  holds the same `<iframe>` and a relay to Dart. On Linux and Windows (no embedded web view) the
+  extension is not even declared to the server (`McpAppHost.supported`, which a host may override
+  with `McpAppHost.supportedOverride`, or `McpServers(appsSupported:)`): by the extension's own
+  negotiation the server answers with its text results, and its tools for an app alone are not
+  offered (the server's apps are handled as declined: no app of it is read, no `mcp.app` event, so
+  no frame or "cannot be shown here" plaque is drawn for it).
+  The app's JSON-RPC is agent-web-ui's bridge, ported
   (`McpAppBridge`: the allow-list, the checks, three in flight); its tool calls go through the
   agent's consent gate (the card says the app asks; Approve / Always allow are `ArmedButton`s);
   links, messages, files and sampling requests are cards above the message box

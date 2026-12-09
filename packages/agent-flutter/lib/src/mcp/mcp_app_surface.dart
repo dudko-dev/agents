@@ -55,6 +55,10 @@ typedef McpAppSurfaceFactory = McpAppSurface? Function();
 /// none elsewhere.
 McpAppSurface? createMcpAppSurface() => impl.createPlatformSurface();
 
+/// Whether this platform can draw an MCP App at all (the web, Android, iOS, macOS - not Linux or
+/// Windows): what `McpAppHost.supported` answers by default.
+bool mcpAppSurfaceSupported() => impl.platformSurfaceSupported();
+
 /// The page's own origin on the web; null on a device (the host gives one: `McpAppHost.pageOrigin`).
 String? platformPageOrigin() => impl.platformPageOrigin();
 

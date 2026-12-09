@@ -16,6 +16,9 @@ McpAppSurface? createPlatformSurface() {
   return _WebViewSurface();
 }
 
+bool platformSurfaceSupported() =>
+    !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+
 String? platformPageOrigin() => null;
 
 class _WebViewSurface implements McpAppSurface {
