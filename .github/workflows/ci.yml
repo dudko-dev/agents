@@ -404,15 +404,16 @@ jobs:
   # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
   # format, its unit and widget tests - with agent-protocol's client traces replayed frame by
   # frame and the gateway's conformance flows played through its remote controller against the
-  # reference backend (Node, started by the test) - and the web vault's tests in Chrome. Flutter is
-  # pinned (the SDK's own archive, no third-party action); its nx targets are `flutter:*`, never
-  # run by the Checks job.
+  # reference backend (Node, started by the test) - and the web vault's tests in Chrome; then the
+  # demo app (apps/flutter-demo): analyze, format, tests, `flutter build web --wasm` and
+  # `flutter build linux`. Flutter is pinned (the SDK's own archive, no third-party action); the nx
+  # targets are `flutter:*`, never run by the Checks job.
   flutter:
     name: Flutter
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       FLUTTER_VERSION: 3.50.2
     steps:
@@ -432,6 +433,11 @@ jobs:
           "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
           "$RUNNER_TEMP/flutter/bin/flutter" --version
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter --parallel=1
+      - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter flutter-demo --parallel=1
       - run: pnpm nx run agent-flutter:flutter:test
       - run: pnpm nx run agent-flutter:flutter:test-web
+      - run: pnpm nx run flutter-demo:flutter:test
+      - run: pnpm nx run flutter-demo:flutter:build-web
+      - name: Install the Linux desktop toolchain
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+      - run: pnpm nx run flutter-demo:flutter:build-linux
