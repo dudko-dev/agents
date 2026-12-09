@@ -1,0 +1,3732 @@
+{
+ "protocolVersion": "1",
+ "scenario": "question",
+ "description": "The model asks the person a closed question (`ask_user`): the turn parks on a `tool` item whose id is the question's, the client answers it with `{ output: { choice: [label] } }`, the same turn goes on and ends. A second answer to the same item is refused.",
+ "input": "Pick a colour with me.",
+ "initial": {
+  "status": "running",
+  "planThought": "",
+  "steps": [],
+  "finalText": "",
+  "finalReasoning": "",
+  "totalUsage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "approvals": [],
+  "subagents": [],
+  "queued": [],
+  "notes": [],
+  "undelivered": [],
+  "skills": [],
+  "learned": [],
+  "learnedNow": [],
+  "fetches": [],
+  "discoveredTools": [],
+  "compactions": [],
+  "usage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "stopped": false,
+  "messages": [
+   {
+    "id": "msg-0",
+    "role": "user",
+    "content": "Pick a colour with me.",
+    "pending": false
+   },
+   {
+    "id": "msg-1",
+    "role": "assistant",
+    "content": "",
+    "pending": true
+   }
+  ],
+  "seq": 2,
+  "submitted": {
+   "userId": "msg-0",
+   "assistantId": "msg-1"
+  },
+  "isRunning": true,
+  "isReady": false,
+  "pendingApprovals": [],
+  "pendingQuestions": [],
+  "approvalMode": "ask-writes",
+  "sessionId": "SESSION",
+  "restoring": false
+ },
+ "steps": [
+  {
+   "frame": {
+    "id": "1:0:0",
+    "data": "{\"cursor\":\"1:0:0\",\"turn\":1,\"event\":{\"messageIds\":[\"m-question-1\"],\"input\":\"Pick a colour with me.\",\"type\":\"turn.started\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:1",
+    "data": "{\"cursor\":\"1:1:1\",\"turn\":1,\"event\":{\"type\":\"plan.created\",\"plan\":{\"thought\":\"Planning is off: one step carries out the request.\",\"steps\":[{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":1,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:2",
+    "data": "{\"cursor\":\"1:1:2\",\"turn\":1,\"event\":{\"type\":\"step.start\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"index\":1,\"total\":1,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":2,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:3",
+    "data": "{\"cursor\":\"1:1:3\",\"turn\":1,\"event\":{\"type\":\"step.tool-call\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"ask_user\",\"input\":{\"question\":\"Which colour?\",\"options\":[{\"label\":\"Red\"},{\"label\":\"Blue\"}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":3,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:4",
+    "data": "{\"cursor\":\"1:1:4\",\"turn\":1,\"event\":{\"type\":\"user.question-asked\",\"id\":\"p_073e800fcfe0c282fc1110ca24368706\",\"question\":\"Which colour?\",\"options\":[{\"label\":\"Red\"},{\"label\":\"Blue\"}],\"multiple\":false,\"allowOther\":false,\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:5",
+    "data": "{\"cursor\":\"1:1:5\",\"turn\":1,\"event\":{\"type\":\"run.parked\",\"items\":[{\"id\":\"p_073e800fcfe0c282fc1110ca24368706\",\"kind\":\"tool\",\"toolName\":\"ask_user\",\"input\":{\"question\":\"Which colour?\",\"options\":[{\"label\":\"Red\"},{\"label\":\"Blue\"}]},\"note\":\"Question for the user: Which colour?\\n1. Red\\n2. Blue\\nAnswer with { \\\"output\\\": { \\\"choice\\\": [\\\"<label>\\\"] } }, { \\\"output\\\": { \\\"other\\\": \\\"<text>\\\" } } or { \\\"output\\\": { \\\"declined\\\": true } }.\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}}],\"at\":0,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:1",
+    "data": "{\"cursor\":\"1:2:1\",\"turn\":1,\"event\":{\"type\":\"log\",\"level\":\"info\",\"message\":\"[resume] continuing run run-00000000-0000-4000-8000-000000000001-1 from step 0/1 (iterations=0, revisions=0)\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":1,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:2",
+    "data": "{\"cursor\":\"1:2:2\",\"turn\":1,\"event\":{\"type\":\"plan.created\",\"plan\":{\"thought\":\"Planning is off: one step carries out the request.\",\"steps\":[{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":2,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:3",
+    "data": "{\"cursor\":\"1:2:3\",\"turn\":1,\"event\":{\"type\":\"step.start\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"index\":1,\"total\":1,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":3,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:4",
+    "data": "{\"cursor\":\"1:2:4\",\"turn\":1,\"event\":{\"type\":\"step.tool-call\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"ask_user\",\"input\":{\"question\":\"Which colour?\",\"options\":[{\"label\":\"Red\"},{\"label\":\"Blue\"}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000010000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000010000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:5",
+    "data": "{\"cursor\":\"1:2:5\",\"turn\":1,\"event\":{\"type\":\"user.question-answered\",\"id\":\"p_073e800fcfe0c282fc1110ca24368706\",\"action\":\"choice\",\"automatic\":false,\"choice\":[\"Blue\"],\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000010000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000010000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:6",
+    "data": "{\"cursor\":\"1:2:6\",\"turn\":1,\"event\":{\"type\":\"step.tool-result\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"ask_user\",\"output\":\"The user chose: \\\"Blue\\\". Go on with that.\",\"ok\":true,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":6,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:7",
+    "data": "{\"cursor\":\"1:2:7\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"Blue\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":7,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Blue",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Blue",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:8",
+    "data": "{\"cursor\":\"1:2:8\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\" it \",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":8,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Blue it ",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue it ",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Blue it ",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:9",
+    "data": "{\"cursor\":\"1:2:9\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"is.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":9,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Blue it is.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue it is.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Blue it is.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:10",
+    "data": "{\"cursor\":\"1:2:10\",\"turn\":1,\"event\":{\"type\":\"usage\",\"phase\":\"execute\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":10,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Blue it is.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue it is.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Blue it is.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:11",
+    "data": "{\"cursor\":\"1:2:11\",\"turn\":1,\"event\":{\"type\":\"step.complete\",\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"result\":{\"step\":{\"id\":\"direct\",\"description\":\"Pick a colour with me.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"summary\":\"Blue it is.\",\"toolCalls\":[{\"name\":\"ask_user\",\"input\":{\"question\":\"Which colour?\",\"options\":[{\"label\":\"Red\"},{\"label\":\"Blue\"}]},\"output\":\"The user chose: \\\"Blue\\\". Go on with that.\",\"ok\":true}],\"durationMs\":0,\"blocked\":false},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":11,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Blue it is.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Blue it is."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue it is.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Blue it is.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Blue it is."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:12",
+    "data": "{\"cursor\":\"1:2:12\",\"turn\":1,\"event\":{\"type\":\"usage\",\"phase\":\"replan\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":12,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Blue it is.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Blue it is."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue it is.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Blue it is.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Blue it is."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:13",
+    "data": "{\"cursor\":\"1:2:13\",\"turn\":1,\"event\":{\"type\":\"replan.decision\",\"mode\":\"finish\",\"reason\":\"done\",\"cause\":\"user-answer\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":13,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Blue it is.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Blue it is."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue it is.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Blue it is.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Blue it is."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:14",
+    "data": "{\"cursor\":\"1:2:14\",\"turn\":1,\"event\":{\"type\":\"final\",\"text\":\"Blue it is.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":14,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "summary": "Blue it is."
+     }
+    ],
+    "finalText": "Blue it is.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue it is.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "summary": "Blue it is."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 19000
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2147483647:0",
+    "data": "{\"cursor\":\"1:2147483647:0\",\"turn\":1,\"event\":{\"status\":\"completed\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"attempt\":2,\"text\":\"Blue it is.\",\"usage\":{\"inputTokens\":30,\"outputTokens\":15,\"totalTokens\":45,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"type\":\"turn.ended\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "ready",
+    "goal": "Pick a colour with me.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Pick a colour with me.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Which colour?",
+         "options": [
+          {
+           "label": "Red"
+          },
+          {
+           "label": "Blue"
+          }
+         ]
+        },
+        "output": "The user chose: \"Blue\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "summary": "Blue it is."
+     }
+    ],
+    "finalText": "Blue it is.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Pick a colour with me.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Blue it is.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Pick a colour with me.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Which colour?",
+           "options": [
+            {
+             "label": "Red"
+            },
+            {
+             "label": "Blue"
+            }
+           ]
+          },
+          "output": "The user chose: \"Blue\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "summary": "Blue it is."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 19000
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Blue"
+      ]
+     }
+    ],
+    "isRunning": false,
+    "isReady": true,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  }
+ ]
+}

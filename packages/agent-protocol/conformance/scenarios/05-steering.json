@@ -1,0 +1,55 @@
+{
+  "protocolVersion": "1",
+  "name": "steering",
+  "description": "While the turn's first model call is still open, the client sends a message with `steer: true`: the gateway takes it into the RUNNING turn (`steer: true` in the 202), the turn's run announces it (`message.queued`, then `message.delivered`, both naming the message), and the turn ends with it among its `steered` messages - no second turn.",
+  "model": {
+    "rules": [
+      { "when": { "structured": true }, "reply": { "json": { "mode": "finish", "reason": "done" } } },
+      {
+        "when": { "toolResults": 0 },
+        "reply": { "toolCalls": [{ "name": "lookup", "args": { "query": "first thing" } }], "hold": true }
+      }
+    ],
+    "fallback": { "text": "Done, and I took your note into account." }
+  },
+  "steps": [
+    { "do": "create", "message": { "text": "Look up the first thing.", "id": "m-steer-1" } },
+    { "do": "waitForModel", "requests": 1 },
+    { "do": "poll", "path": "/sessions/{sessionId}", "until": { "status": "running" } },
+    {
+      "do": "message",
+      "text": "Also check the second thing.",
+      "id": "m-steer-2",
+      "steer": true,
+      "expect": { "status": 202, "body": { "messageId": "m-steer-2", "steer": true } }
+    },
+    {
+      "do": "waitFor",
+      "event": { "type": "message.queued", "messageId": "m-steer-2", "text": "Also check the second thing." }
+    },
+    { "do": "releaseModel" },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1 } },
+    {
+      "do": "get",
+      "path": "/sessions/{sessionId}",
+      "expect": {
+        "status": 200,
+        "body": {
+          "status": "idle",
+          "turn": 1,
+          "queued": [],
+          "turns": { "$contains": { "turn": 1, "status": "completed", "steered": ["m-steer-2"] } }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-steer-1"] },
+      { "type": "message.queued", "messageId": "m-steer-2" },
+      { "type": "message.delivered", "messageId": "m-steer-2" },
+      { "type": "turn.ended", "turn": 1, "status": "completed", "steered": ["m-steer-2"] }
+    ],
+    "absent": [{ "type": "turn.started", "turn": 2 }]
+  }
+}

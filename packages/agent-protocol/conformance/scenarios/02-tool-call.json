@@ -1,0 +1,26 @@
+{
+  "protocolVersion": "1",
+  "name": "tool-call",
+  "description": "The model calls the read-only tool `lookup`, which runs without asking; its call and its result are on the stream, then the answer.",
+  "model": {
+    "rules": [
+      { "when": { "structured": true }, "reply": { "json": { "mode": "finish", "reason": "done" } } },
+      { "when": { "toolResults": 0 }, "reply": { "toolCalls": [{ "name": "lookup", "args": { "query": "weather" } }] } }
+    ],
+    "fallback": { "text": "The lookup says: sunny." }
+  },
+  "steps": [
+    { "do": "create", "message": { "text": "Look up the weather.", "id": "m-tool-1" } },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1 } }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-tool-1"] },
+      { "type": "step.tool-call", "name": "lookup", "input": { "query": "weather" } },
+      { "type": "step.tool-result", "name": "lookup", "ok": true, "output": { "result": "found: weather" } },
+      { "type": "final", "text": "The lookup says: sunny." },
+      { "type": "turn.ended", "turn": 1, "status": "completed", "text": "The lookup says: sunny." }
+    ],
+    "absent": [{ "type": "tool.approval-requested" }]
+  }
+}

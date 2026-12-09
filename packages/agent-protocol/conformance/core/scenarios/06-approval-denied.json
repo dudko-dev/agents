@@ -1,0 +1,148 @@
+{
+  "protocolVersion": "1",
+  "name": "approval-denied",
+  "description": "A tool behind an 'ask' rule: the approval is requested, the person says no (with a reason), the tool does not run - its result is a refusal - and the model answers without it.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "tools": [
+    {
+      "name": "write_note",
+      "description": "Write a note. Changes something.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "saved": true
+      }
+    }
+  ],
+  "approval": {
+    "mode": "autopilot",
+    "rules": {
+      "write_note": "ask"
+    },
+    "answers": {
+      "write_note": {
+        "approved": false,
+        "reason": "not now"
+      }
+    }
+  },
+  "goal": "Write a note: buy milk.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "json": {
+            "mode": "finish",
+            "decision": "finish",
+            "reason": "done"
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 0
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "write_note",
+              "args": {
+                "text": "buy milk"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "text": "I did not write the note."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "step.tool-call",
+        "name": "write_note",
+        "input": {
+          "text": "buy milk"
+        }
+      },
+      {
+        "type": "tool.approval-requested",
+        "name": "write_note",
+        "input": {
+          "text": "buy milk"
+        },
+        "readOnly": false
+      },
+      {
+        "type": "tool.approval-resolved",
+        "name": "write_note",
+        "approved": false,
+        "automatic": false
+      },
+      {
+        "type": "step.tool-result",
+        "name": "write_note",
+        "ok": false
+      },
+      {
+        "type": "final",
+        "text": "I did not write the note."
+      }
+    ],
+    "result": {
+      "text": "I did not write the note.",
+      "steps": 1
+    },
+    "stages": [
+      "executor",
+      "executor"
+    ],
+    "cores": {
+      "node": {
+        "note": "Node's approval id is a UUID.",
+        "events": [
+          {
+            "type": "tool.approval-requested",
+            "id": {
+              "$type": "string"
+            },
+            "rule": "write_note"
+          }
+        ]
+      },
+      "web": {
+        "note": "The browser core's approval id is `approval-<time>-<n>`.",
+        "events": [
+          {
+            "type": "tool.approval-requested",
+            "id": {
+              "$includes": "approval-"
+            },
+            "rule": "write_note"
+          }
+        ]
+      }
+    }
+  }
+}

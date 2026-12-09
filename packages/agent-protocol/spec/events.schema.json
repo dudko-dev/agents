@@ -1,0 +1,3633 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "events.schema.json",
+  "title": "The gateway's event stream",
+  "description": "What one frame of GET /sessions/{sessionId}/events carries (the SSE `data:` line, JSON on one line), and every event the stream forwards: the gateway's own markers (turn.started / turn.ended, the child markers) and the agent's events (the Node core's AgentEvent union, as a server stores it: tagged with runId / seq / attempt, an Error as { name, message }). An event of a type this file does not know is NOT an error: a client ignores what it does not know (the stream grows new types). Every known type is checked against its definition.",
+  "x-protocol-version": "1",
+  "$ref": "#/$defs/Frame",
+  "$defs": {
+    "ProtocolVersion": {
+      "description": "The version of this contract (the OpenAPI document's info.version and x-protocol-version). A breaking change makes a new one.",
+      "const": "1"
+    },
+    "Id": {
+      "description": "A client-chosen or server-drawn id: session, message, item.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "Cursor": {
+      "description": "A position in a stream: `<turn>:<attempt>:<seq>`, three non-negative integers (each at most 2147483647). Ordered by turn, then attempt, then seq. Opaque to a client: it sends back the last one it saw (Last-Event-ID or ?after=).",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,9}):(0|[1-9][0-9]{0,9}):(0|[1-9][0-9]{0,9})$",
+      "maxLength": 40
+    },
+    "Frame": {
+      "description": "The JSON of one frame's `data:` line. `cursor` equals the frame's `id:`; `turn` is the cursor's first part.",
+      "type": "object",
+      "required": [
+        "cursor",
+        "turn",
+        "event"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "$ref": "#/$defs/Cursor"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        }
+      }
+    },
+    "Event": {
+      "description": "One event. `type` names it; a known type must match its definition below, an unknown one is passed on (and ignored by a client that does not know it).",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "turn.started"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_turn_started"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "turn.ended"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_turn_ended"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subagent.started"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_subagent_started"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subagent.waiting"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_subagent_waiting"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subagent.resumed"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_subagent_resumed"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subagent.ended"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_subagent_ended"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pipeline.call.started"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_pipeline_call_started"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pipeline.call.waiting"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_pipeline_call_waiting"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pipeline.call.resumed"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_pipeline_call_resumed"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "pipeline.call.ended"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Marker_pipeline_call_ended"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "plan.thought-delta"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_plan_thought_delta"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "plan.step-added"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_plan_step_added"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "plan.created"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_plan_created"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "plan.revised"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_plan_revised"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "step.start"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_step_start"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "step.escalated"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_step_escalated"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "step.text-delta"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_step_text_delta"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "step.reasoning-delta"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_step_reasoning_delta"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "step.tool-call"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_step_tool_call"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "step.tool-result"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_step_tool_result"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "step.complete"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_step_complete"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "triage.decided"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_triage_decided"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "orchestrator.graph"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_orchestrator_graph"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "orchestrator.fallback"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_orchestrator_fallback"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "orchestrator.edit"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_orchestrator_edit"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "replan.decision"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_replan_decision"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "decision"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_decision"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "final.text-delta"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_final_text_delta"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "final.reasoning-delta"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_final_reasoning_delta"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "final"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_final"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "log"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_log"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "usage"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_usage"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "retry"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_retry"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "budget.exceeded"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_budget_exceeded"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "context.compacted"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_context_compacted"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "skill.activated"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_skill_activated"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tools.discovered"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_tools_discovered"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tool.approval-requested"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_tool_approval_requested"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "tool.approval-resolved"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_tool_approval_resolved"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "user.question-asked"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_user_question_asked"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "user.question-answered"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_user_question_answered"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mcp.elicitation-requested"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_mcp_elicitation_requested"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "mcp.elicitation-answered"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_mcp_elicitation_answered"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subagent.start"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_subagent_start"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subagent.event"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_subagent_event"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subagent.complete"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_subagent_complete"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subagent.error"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_subagent_error"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "message.queued"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_message_queued"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "page.context"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_page_context"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "message.delivered"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_message_delivered"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "egress.request"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_egress_request"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "skill.learned"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_skill_learned"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "skill.forgotten"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_skill_forgotten"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "media.generated"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_media_generated"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "media.transcribed"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_media_transcribed"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "revisions.exceeded"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_revisions_exceeded"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "lease.lost"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_lease_lost"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "run.parked"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_run_parked"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "journal.diverged"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_journal_diverged"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "error"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Agent_error"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "type": "string",
+                "pattern": "^pipeline\\.(started|finished|stopped|failed|revised|node\\.)"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/PipelineEvent"
+          }
+        }
+      ]
+    },
+    "RunTags": {
+      "description": "Set by the agent on every event of a run: its id, the attempt (1 for a fresh run, one more for every resume) and the event's number in the attempt (from 1). A server stores only events that carry all three. `nodeId` / `visit`: an event a pipeline forwards from a node.",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "PlanStep": {
+      "type": "object",
+      "required": [
+        "id",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "expectedOutcome": {
+          "type": "string"
+        },
+        "suggestedTools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requiresTools": {
+          "type": "boolean"
+        },
+        "direct": {
+          "type": "boolean"
+        },
+        "complexity": {
+          "type": "string"
+        }
+      }
+    },
+    "Plan": {
+      "type": "object",
+      "required": [
+        "steps"
+      ],
+      "properties": {
+        "thought": {
+          "type": "string"
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PlanStep"
+          }
+        }
+      }
+    },
+    "Usage": {
+      "type": "object",
+      "required": [
+        "inputTokens",
+        "outputTokens",
+        "totalTokens"
+      ],
+      "properties": {
+        "inputTokens": {
+          "type": "number"
+        },
+        "outputTokens": {
+          "type": "number"
+        },
+        "totalTokens": {
+          "type": "number"
+        },
+        "reasoningTokens": {
+          "type": "number"
+        },
+        "cachedInputTokens": {
+          "type": "number"
+        },
+        "cacheWriteTokens": {
+          "type": "number"
+        }
+      }
+    },
+    "ParkedItem": {
+      "description": "What a parked run waits for. `approval`: a tool call to allow (`request`); `tool`: a call whose result comes from outside (`toolName`, `input`, `note`) - an ask_user question is one (`toolName: ask_user`).",
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "approval",
+            "tool"
+          ]
+        },
+        "request": {
+          "type": "object"
+        },
+        "toolName": {
+          "type": "string"
+        },
+        "input": {},
+        "note": {
+          "type": "string"
+        },
+        "step": {
+          "$ref": "#/$defs/PlanStep"
+        }
+      }
+    },
+    "PipelineEvent": {
+      "description": "A pipeline's own events (its stream, or an orchestrated turn's graph in the session's stream). Loosely described: see the core's PipelineEvent.",
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Marker_turn_started": {
+      "description": "The gateway's marker: a turn begins (cursor `<turn>:0:0`, before every attempt of the turn). On a session's own stream it names the messages the turn takes (`messageIds`, in order - several queued messages become one turn) and its `input` (their texts joined by a blank line). Written ONCE per turn: a parked turn that goes on writes no second one. A child's own stream (a subagent, a pipeline, a node visit) starts with one too, whose body names the child.",
+      "type": "object",
+      "required": [
+        "type",
+        "turn"
+      ],
+      "properties": {
+        "type": {
+          "const": "turn.started"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "messageIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "input": {
+          "type": "string"
+        },
+        "resumed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mode": {
+          "enum": [
+            "plan",
+            "orchestrator"
+          ]
+        }
+      }
+    },
+    "Marker_turn_ended": {
+      "description": "The gateway's marker: the turn is over (cursor `<turn>:2147483647:0`, after every attempt - a late event of a dead attempt included). `text`: the answer (completed); `error`: why it failed; `steered`: the ids of the messages steered into the turn that its run took, in order. A parked turn has NOT ended.",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "status"
+      ],
+      "properties": {
+        "type": {
+          "const": "turn.ended"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "runId": {
+          "type": "string"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        },
+        "steered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Id"
+          }
+        },
+        "route": {
+          "type": "string"
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stoppedBy": {
+          "type": "string"
+        }
+      }
+    },
+    "Marker_subagent_started": {
+      "description": "The gateway's marker about a static subagent / pipeline child of the parked turn (in the parked attempt's slot, at seq 2^30 and above): started, waiting for a person (`requests`, answered on the session's answers route), resumed, ended (`status`).",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "itemId",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "subagent.started"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "itemId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "events": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "requests": {
+          "type": "array"
+        },
+        "answered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Marker_subagent_waiting": {
+      "description": "The gateway's marker about a static subagent / pipeline child of the parked turn (in the parked attempt's slot, at seq 2^30 and above): started, waiting for a person (`requests`, answered on the session's answers route), resumed, ended (`status`).",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "itemId",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "subagent.waiting"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "itemId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "events": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "requests": {
+          "type": "array"
+        },
+        "answered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Marker_subagent_resumed": {
+      "description": "The gateway's marker about a static subagent / pipeline child of the parked turn (in the parked attempt's slot, at seq 2^30 and above): started, waiting for a person (`requests`, answered on the session's answers route), resumed, ended (`status`).",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "itemId",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "subagent.resumed"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "itemId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "events": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "requests": {
+          "type": "array"
+        },
+        "answered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Marker_subagent_ended": {
+      "description": "The gateway's marker about a static subagent / pipeline child of the parked turn (in the parked attempt's slot, at seq 2^30 and above): started, waiting for a person (`requests`, answered on the session's answers route), resumed, ended (`status`).",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "itemId",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "subagent.ended"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "itemId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "events": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "requests": {
+          "type": "array"
+        },
+        "answered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Marker_pipeline_call_started": {
+      "description": "The gateway's marker about a static subagent / pipeline child of the parked turn (in the parked attempt's slot, at seq 2^30 and above): started, waiting for a person (`requests`, answered on the session's answers route), resumed, ended (`status`).",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "itemId",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "pipeline.call.started"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "itemId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "events": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "requests": {
+          "type": "array"
+        },
+        "answered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Marker_pipeline_call_waiting": {
+      "description": "The gateway's marker about a static subagent / pipeline child of the parked turn (in the parked attempt's slot, at seq 2^30 and above): started, waiting for a person (`requests`, answered on the session's answers route), resumed, ended (`status`).",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "itemId",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "pipeline.call.waiting"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "itemId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "events": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "requests": {
+          "type": "array"
+        },
+        "answered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Marker_pipeline_call_resumed": {
+      "description": "The gateway's marker about a static subagent / pipeline child of the parked turn (in the parked attempt's slot, at seq 2^30 and above): started, waiting for a person (`requests`, answered on the session's answers route), resumed, ended (`status`).",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "itemId",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "pipeline.call.resumed"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "itemId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "events": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "requests": {
+          "type": "array"
+        },
+        "answered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Marker_pipeline_call_ended": {
+      "description": "The gateway's marker about a static subagent / pipeline child of the parked turn (in the parked attempt's slot, at seq 2^30 and above): started, waiting for a person (`requests`, answered on the session's answers route), resumed, ended (`status`).",
+      "type": "object",
+      "required": [
+        "type",
+        "turn",
+        "itemId",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "pipeline.call.ended"
+        },
+        "turn": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "itemId": {
+          "$ref": "#/$defs/Id"
+        },
+        "name": {
+          "type": "string"
+        },
+        "task": {
+          "type": "string"
+        },
+        "workflowId": {
+          "type": "string"
+        },
+        "events": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "completed",
+            "stopped",
+            "failed"
+          ]
+        },
+        "requests": {
+          "type": "array"
+        },
+        "answered": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nodeId": {
+          "type": "string"
+        },
+        "visit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "Agent_plan_thought_delta": {
+      "description": "A piece of the planner's thinking as it streams.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "delta",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "plan.thought-delta"
+            },
+            "delta": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_plan_step_added": {
+      "description": "A step of the plan as soon as it is coherent (plan.created is the canonical plan).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "index",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "plan.step-added"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "Agent_plan_created": {
+      "description": "The plan (with planning off: one step, `direct`).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "plan",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "plan.created"
+            },
+            "plan": {
+              "$ref": "#/$defs/Plan"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_plan_revised": {
+      "description": "The replanner changed the plan.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "plan",
+            "reason",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "plan.revised"
+            },
+            "plan": {
+              "$ref": "#/$defs/Plan"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_step_start": {
+      "description": "A step begins.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "index",
+            "total",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "step.start"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "tier": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "tierReason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_step_escalated": {
+      "description": "A failed step goes on on a stronger model tier.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "from",
+            "to",
+            "model",
+            "reason",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "step.escalated"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "from": {
+              "type": "string"
+            },
+            "to": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_step_text_delta": {
+      "description": "A piece of the step's text.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "delta",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "step.text-delta"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "delta": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_step_reasoning_delta": {
+      "description": "A piece of the model's thoughts in a step.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "delta",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "step.reasoning-delta"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "delta": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_step_tool_call": {
+      "description": "The model called a tool.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "name",
+            "input",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "step.tool-call"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "name": {
+              "type": "string"
+            },
+            "input": {}
+          }
+        }
+      ]
+    },
+    "Agent_step_tool_result": {
+      "description": "A tool's result (`ok: false`: it failed or was refused).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "name",
+            "output",
+            "ok",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "step.tool-result"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "name": {
+              "type": "string"
+            },
+            "output": {},
+            "ok": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_step_complete": {
+      "description": "A step ended; `result` is the step's record.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "result",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "step.complete"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "result": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_triage_decided": {
+      "description": "planning: 'auto' decided how the run starts.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "planning",
+            "reason",
+            "by",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "triage.decided"
+            },
+            "planning": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "by": {
+              "enum": [
+                "decision-model",
+                "model",
+                "fallback"
+              ]
+            },
+            "mode": {
+              "enum": [
+                "orchestrator"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "Agent_orchestrator_graph": {
+      "description": "The Orchestrator mode laid the work out as a graph.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "version",
+            "graph",
+            "definition",
+            "thought",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "orchestrator.graph"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "graph": {
+              "type": "object"
+            },
+            "definition": {
+              "type": "object"
+            },
+            "thought": {
+              "type": "string"
+            },
+            "maxEdits": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "Agent_orchestrator_fallback": {
+      "description": "No graph: the run goes on in the plan mode.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "reason",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "orchestrator.fallback"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "issues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Agent_orchestrator_edit": {
+      "description": "The graph editor decided at a pause.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "version",
+            "mode",
+            "ops",
+            "reason",
+            "status",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "orchestrator.edit"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "mode": {
+              "enum": [
+                "edit",
+                "finish"
+              ]
+            },
+            "ops": {
+              "type": "array"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "trigger": {},
+            "status": {
+              "enum": [
+                "applied",
+                "refused",
+                "pending-approval"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "Agent_replan_decision": {
+      "description": "The replanner's decision after a step.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "mode",
+            "reason",
+            "cause",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "replan.decision"
+            },
+            "mode": {
+              "enum": [
+                "continue",
+                "revise",
+                "finish"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "cause": {
+              "type": "string"
+            },
+            "failed": {
+              "const": true
+            },
+            "confidence": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_decision": {
+      "description": "A decision model was asked a closed question.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "point",
+            "accepted",
+            "threshold",
+            "durationMs",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "decision"
+            },
+            "point": {
+              "type": "string"
+            },
+            "accepted": {
+              "type": "boolean"
+            },
+            "choice": {
+              "type": "string"
+            },
+            "confidence": {
+              "type": "number"
+            },
+            "threshold": {
+              "type": "number"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "durationMs": {
+              "type": "number"
+            },
+            "model": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_final_text_delta": {
+      "description": "A piece of the answer.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "delta",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "final.text-delta"
+            },
+            "delta": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_final_reasoning_delta": {
+      "description": "A piece of the model's thoughts while it writes the answer.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "delta",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "final.reasoning-delta"
+            },
+            "delta": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_final": {
+      "description": "The answer of the run.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "text",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "final"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_log": {
+      "description": "A log line of the run.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "level",
+            "message",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "log"
+            },
+            "level": {
+              "enum": [
+                "debug",
+                "info",
+                "warn",
+                "error",
+                "none"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_usage": {
+      "description": "What one model call (or media / search call) spent.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "phase",
+            "usage",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "usage"
+            },
+            "phase": {
+              "type": "string"
+            },
+            "usage": {
+              "$ref": "#/$defs/Usage"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_retry": {
+      "description": "A model call is retried. Its own `attempt` here is the RETRY's number - never the run's attempt nor the cursor's (it shadows RunTags.attempt on this one type).",
+      "type": "object",
+      "required": [
+        "type",
+        "phase",
+        "attempt",
+        "error",
+        "runId",
+        "seq"
+      ],
+      "properties": {
+        "type": {
+          "const": "retry"
+        },
+        "phase": {
+          "enum": [
+            "plan",
+            "execute",
+            "replan",
+            "synthesize"
+          ]
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "error": {
+          "type": "string"
+        }
+      }
+    },
+    "Agent_budget_exceeded": {
+      "description": "A run-level cap was crossed.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "kind",
+            "tokens",
+            "cap",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "budget.exceeded"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "tokens": {
+              "type": "number"
+            },
+            "cap": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_context_compacted": {
+      "description": "The context was compacted.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "scope",
+            "beforeTokens",
+            "afterTokens",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "context.compacted"
+            },
+            "scope": {
+              "enum": [
+                "history",
+                "trace",
+                "tool-results"
+              ]
+            },
+            "beforeTokens": {
+              "type": "number"
+            },
+            "afterTokens": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_skill_activated": {
+      "description": "A skill was activated.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "name",
+            "by",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "skill.activated"
+            },
+            "name": {
+              "type": "string"
+            },
+            "by": {
+              "enum": [
+                "plan",
+                "tool"
+              ]
+            },
+            "server": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_tools_discovered": {
+      "description": "find_tools activated tools.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "step",
+            "query",
+            "names",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "tools.discovered"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "query": {
+              "type": "string"
+            },
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Agent_tool_approval_requested": {
+      "description": "A tool call waits for a person's decision. With parking its `id` is the id of the `approval` item the turn parks on: answer it with POST /sessions/{sessionId}/answers/{id}.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "name",
+            "input",
+            "readOnly",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "tool.approval-requested"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "input": {},
+            "readOnly": {
+              "type": "boolean"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "subagent": {
+              "type": "object"
+            },
+            "mcpSkills": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "skill": {
+              "type": "object"
+            },
+            "rule": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_tool_approval_resolved": {
+      "description": "A decision. `parked: true`: NOT a refusal - nobody answered yet, the turn parks on the item (`approved` is false then).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "name",
+            "approved",
+            "automatic",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "tool.approval-resolved"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "approved": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "automatic": {
+              "type": "boolean"
+            },
+            "parked": {
+              "const": true
+            }
+          }
+        }
+      ]
+    },
+    "Agent_user_question_asked": {
+      "description": "The model asks the person a closed question (ask_user). With parking its `id` is the id of the `tool` item the turn parks on: answer `{ \"output\": { \"choice\": [label] } }`, `{ \"output\": { \"other\": text } }` or `{ \"output\": { \"declined\": true } }`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "question",
+            "options",
+            "multiple",
+            "allowOther",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "user.question-asked"
+            },
+            "id": {
+              "type": "string"
+            },
+            "question": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "label"
+                ],
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "multiple": {
+              "type": "boolean"
+            },
+            "allowOther": {
+              "type": "boolean"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "subagent": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_user_question_answered": {
+      "description": "How a question ended (never the person's own words).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "action",
+            "automatic",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "user.question-answered"
+            },
+            "id": {
+              "type": "string"
+            },
+            "action": {
+              "enum": [
+                "choice",
+                "other",
+                "declined",
+                "timeout",
+                "stopped"
+              ]
+            },
+            "automatic": {
+              "type": "boolean"
+            },
+            "choice": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_mcp_elicitation_requested": {
+      "description": "An MCP server asks the user for input during a tool call.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "server",
+            "tool",
+            "mode",
+            "message",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "mcp.elicitation-requested"
+            },
+            "id": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            },
+            "mode": {
+              "enum": [
+                "form",
+                "url"
+              ]
+            },
+            "message": {
+              "type": "string"
+            },
+            "requestedSchema": {
+              "type": "object"
+            },
+            "url": {
+              "type": "string"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            },
+            "subagent": {
+              "type": "object"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_mcp_elicitation_answered": {
+      "description": "How an MCP question ended.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "server",
+            "tool",
+            "action",
+            "automatic",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "mcp.elicitation-answered"
+            },
+            "id": {
+              "type": "string"
+            },
+            "server": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string"
+            },
+            "action": {
+              "enum": [
+                "accept",
+                "decline",
+                "cancel"
+              ]
+            },
+            "automatic": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Agent_subagent_start": {
+      "description": "A subagent (or a helper the model started) begins.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "name",
+            "task",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "subagent.start"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "task": {
+              "type": "string"
+            },
+            "profile": {
+              "type": "string"
+            },
+            "parentId": {
+              "type": "string"
+            },
+            "depth": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "dynamic": {
+              "const": true
+            },
+            "role": {
+              "type": "string"
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Agent_subagent_event": {
+      "description": "A child's event, forwarded.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "name",
+            "event",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "subagent.event"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "event": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Agent_subagent_complete": {
+      "description": "A subagent ended with its answer.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "name",
+            "text",
+            "usage",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "subagent.complete"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "usage": {
+              "$ref": "#/$defs/Usage"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_subagent_error": {
+      "description": "A subagent failed or was stopped.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "name",
+            "error",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "subagent.error"
+            },
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            },
+            "stopped": {
+              "type": "boolean"
+            },
+            "usage": {
+              "$ref": "#/$defs/Usage"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_message_queued": {
+      "description": "A message sent into the running turn waits for its next boundary. `id` is the RUN's own id of it; `messageId` (added by the gateway's steering) is the id the client POSTed.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "text",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "message.queued"
+            },
+            "id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "messageId": {
+              "$ref": "#/$defs/Id"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_page_context": {
+      "description": "A page context reached the run (its keys only).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "keys",
+            "at",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "page.context"
+            },
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "at": {
+              "enum": [
+                "run",
+                "message"
+              ]
+            },
+            "dropped": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "Agent_message_delivered": {
+      "description": "The message reached the model. `messageId`: as for message.queued.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "id",
+            "text",
+            "at",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "message.delivered"
+            },
+            "id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "at": {
+              "enum": [
+                "round",
+                "step",
+                "final"
+              ]
+            },
+            "messageId": {
+              "$ref": "#/$defs/Id"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_egress_request": {
+      "description": "A web request of the agent, allowed or refused.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "url",
+            "allowed",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "egress.request"
+            },
+            "url": {
+              "type": "string"
+            },
+            "allowed": {
+              "type": "boolean"
+            },
+            "status": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_skill_learned": {
+      "description": "The agent wrote a lesson.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "name",
+            "description",
+            "update",
+            "chars",
+            "sources",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "skill.learned"
+            },
+            "name": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "update": {
+              "type": "boolean"
+            },
+            "chars": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Agent_skill_forgotten": {
+      "description": "The agent dropped a lesson.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "name",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "skill.forgotten"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_media_generated": {
+      "description": "A media tool wrote a file.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "kind",
+            "path",
+            "mediaType",
+            "bytes",
+            "model",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "media.generated"
+            },
+            "kind": {
+              "enum": [
+                "image",
+                "speech"
+              ]
+            },
+            "path": {
+              "type": "string"
+            },
+            "mediaType": {
+              "type": "string"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "model": {
+              "type": "string"
+            },
+            "references": {
+              "type": "object"
+            },
+            "step": {
+              "$ref": "#/$defs/PlanStep"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_media_transcribed": {
+      "description": "An audio file was transcribed.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "source",
+            "name",
+            "text",
+            "model",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "media.transcribed"
+            },
+            "source": {
+              "enum": [
+                "attachment",
+                "tool"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "language": {
+              "type": "string"
+            },
+            "durationInSeconds": {
+              "type": "number"
+            },
+            "model": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_revisions_exceeded": {
+      "description": "The plan revision cap was reached.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "cap",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "revisions.exceeded"
+            },
+            "cap": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    },
+    "Agent_lease_lost": {
+      "description": "The run's lease was lost (a platform with a run lease).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "owner",
+            "reason",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "lease.lost"
+            },
+            "owner": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_run_parked": {
+      "description": "The run parked: it waits for every item's answer. The turn does NOT end (no turn.ended): it goes on as the same turn - a later attempt - once every item is answered.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "items",
+            "at",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "run.parked"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ParkedItem"
+              }
+            },
+            "at": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_journal_diverged": {
+      "description": "A resumed run stopped replaying its journal.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "position",
+            "kind",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "journal.diverged"
+            },
+            "position": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "model",
+                "tool"
+              ]
+            },
+            "stage": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "Agent_error": {
+      "description": "An error of the run. A server stores the Error as `{ name, message }`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/RunTags"
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "error",
+            "phase",
+            "runId",
+            "seq",
+            "attempt"
+          ],
+          "properties": {
+            "type": {
+              "const": "error"
+            },
+            "error": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "message"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              ]
+            },
+            "phase": {
+              "enum": [
+                "plan",
+                "execute",
+                "replan",
+                "synthesize",
+                "init",
+                "run"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

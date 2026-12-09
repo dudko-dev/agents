@@ -1,0 +1,82 @@
+{
+  "protocolVersion": "1",
+  "name": "output-cap-hit",
+  "description": "The executor's per-call output cap (limits.perCall.executor) cuts its reply off (`finish_reason: length`): the run still ends, its answer the text the model wrote before the cut (with the cores' cut-off note after it).",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6,
+    "limits": {
+      "perCall": {
+        "executor": 64
+      }
+    }
+  },
+  "goal": "Write a long story.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "json": {
+            "mode": "finish",
+            "decision": "finish",
+            "reason": "done"
+          }
+        }
+      }
+    ],
+    "fallback": {
+      "text": "Once upon a time there was",
+      "cutOff": true
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "step.complete"
+      },
+      {
+        "type": "final",
+        "text": {
+          "$includes": "Once upon a time there was"
+        }
+      }
+    ],
+    "result": {
+      "stopped": false,
+      "steps": 1,
+      "text": {
+        "$includes": "Once upon a time there was"
+      }
+    },
+    "stages": [
+      "executor"
+    ],
+    "cores": {
+      "node": {
+        "note": "Node says the cut as a `log` event (warn) naming the cap.",
+        "events": [
+          {
+            "type": "log",
+            "level": "warn",
+            "message": {
+              "$includes": "cut off at limits.perCall.executor"
+            }
+          }
+        ]
+      },
+      "web": {
+        "note": "The browser core says the cut to its logger only: no event.",
+        "absent": [
+          {
+            "type": "log"
+          }
+        ]
+      }
+    }
+  }
+}

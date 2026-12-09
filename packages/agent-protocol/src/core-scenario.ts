@@ -1,0 +1,83 @@
+// CORE-level conformance: one run of an agent core (planner / executor / replanner / synthesizer,
+// tools, approvals, questions, compaction, limits) on a scripted model, its events and its
+// result checked - for every port of the core (Node, the browser core, Go, Rust, Dart). The
+// shapes below are the contract between conformance/core-runner.ts and a HARNESS: a small program
+// per core that reads a scenario on stdin, runs it, and prints what happened.
+//
+// THE HARNESS CONTRACT (README, "Core conformance"):
+//   in:   the scenario JSON (ICoreScenario) on stdin; the model's OpenAI-compatible base URL in
+//         AGENT_CONFORMANCE_MODEL_URL and its id in AGENT_CONFORMANCE_MODEL.
+//   out:  one JSON object per line on stdout -
+//           {"harness": {"core": "<name>", "version": "<x>"}}   first (optional)
+//           {"event": <AgentEvent>}                              every event, in order
+//           {"result": <ICoreResult>}                            last: the run's result
+//         or, when the run throws, {"error": {"message": "..."}} last. An Error inside an event is
+//         printed as {"name", "message"}. Anything else on stdout is a failure; stderr is free.
+//   exit: 0 (a run that failed is an {"error"} line, not an exit code).
+import type { IModelScript } from './scripted-model.ts'
+
+export interface ICoreTool {
+  name: string
+  description: string
+  // Known to change nothing (the approval modes let it through).
+  readOnly?: boolean
+  // JSON Schema of the input.
+  inputSchema: Record<string, unknown>
+  // What the stub returns for every call...
+  result?: unknown
+  // ...or the error it throws.
+  error?: string
+}
+
+export interface ICoreScenario {
+  protocolVersion: string
+  name: string
+  description: string
+  // The agent's configuration, by the names the cores share (planning, synthesize,
+  // maxIterations, maxStepsPerTask, maxRevisions, compaction, limits, ...): passed through.
+  agent: Record<string, unknown>
+  tools?: ICoreTool[]
+  // Tool consent: the mode and rules as the cores name them, and the person's answer per tool.
+  approval?: {
+    mode?: string
+    rules?: Record<string, string>
+    answers?: Record<string, { approved: boolean; reason?: string }>
+  }
+  // The ask_user tool on, and what the person answers.
+  askUser?: { answer: unknown }
+  // The conversation before the run.
+  history?: { role: 'user' | 'assistant'; content: string }[]
+  goal: string
+  model: IModelScript
+  expect: ICoreExpect & {
+    // What a core does on top of (or unlike) the common expectation - a known difference, by the
+    // harness's `core` name. Checked only for that core.
+    cores?: Record<string, ICoreExpect & { note: string }>
+  }
+}
+
+export interface ICoreExpect {
+  // In this order among the run's events (others may come between them).
+  events?: unknown[]
+  // None of these may be among them.
+  absent?: unknown[]
+  // Matches the result line.
+  result?: unknown
+  // The stages the model was asked, in order, at least these (a subsequence).
+  stages?: string[]
+}
+
+// What every harness prints as the run's result - the same shape for every core.
+export interface ICoreResult {
+  // The answer.
+  text: string
+  // Steps executed (the trace's length).
+  steps: number
+  stopped: boolean
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number }
+  // The core's own result, as it is (for a person reading a failure; never compared).
+  raw?: unknown
+}
+
+export const MODEL_URL_ENV = 'AGENT_CONFORMANCE_MODEL_URL'
+export const MODEL_ID_ENV = 'AGENT_CONFORMANCE_MODEL'

@@ -1,0 +1,1978 @@
+{
+ "protocolVersion": "1",
+ "scenario": "tool-call",
+ "description": "The model calls the read-only tool `lookup`, which runs without asking; its call and its result are on the stream, then the answer.",
+ "input": "Look up the weather.",
+ "initial": {
+  "status": "running",
+  "planThought": "",
+  "steps": [],
+  "finalText": "",
+  "finalReasoning": "",
+  "totalUsage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "approvals": [],
+  "subagents": [],
+  "queued": [],
+  "notes": [],
+  "undelivered": [],
+  "skills": [],
+  "learned": [],
+  "learnedNow": [],
+  "fetches": [],
+  "discoveredTools": [],
+  "compactions": [],
+  "usage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "stopped": false,
+  "messages": [
+   {
+    "id": "msg-0",
+    "role": "user",
+    "content": "Look up the weather.",
+    "pending": false
+   },
+   {
+    "id": "msg-1",
+    "role": "assistant",
+    "content": "",
+    "pending": true
+   }
+  ],
+  "seq": 2,
+  "submitted": {
+   "userId": "msg-0",
+   "assistantId": "msg-1"
+  },
+  "isRunning": true,
+  "isReady": false,
+  "pendingApprovals": [],
+  "pendingQuestions": [],
+  "approvalMode": "ask-writes",
+  "sessionId": "SESSION",
+  "restoring": false
+ },
+ "steps": [
+  {
+   "frame": {
+    "id": "1:0:0",
+    "data": "{\"cursor\":\"1:0:0\",\"turn\":1,\"event\":{\"messageIds\":[\"m-tool-1\"],\"input\":\"Look up the weather.\",\"type\":\"turn.started\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:1",
+    "data": "{\"cursor\":\"1:1:1\",\"turn\":1,\"event\":{\"type\":\"plan.created\",\"plan\":{\"thought\":\"Planning is off: one step carries out the request.\",\"steps\":[{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":1,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:2",
+    "data": "{\"cursor\":\"1:1:2\",\"turn\":1,\"event\":{\"type\":\"step.start\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"index\":1,\"total\":1,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":2,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:3",
+    "data": "{\"cursor\":\"1:1:3\",\"turn\":1,\"event\":{\"type\":\"step.tool-call\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"lookup\",\"input\":{\"query\":\"weather\"},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":3,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "status": "calling",
+        "inputTokens": 5,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "status": "calling",
+          "inputTokens": 5,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:4",
+    "data": "{\"cursor\":\"1:1:4\",\"turn\":1,\"event\":{\"type\":\"step.tool-result\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"lookup\",\"output\":{\"result\":\"found: weather\"},\"ok\":true,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "status": "done",
+        "inputTokens": 5,
+        "startedAt": 1700000004000,
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "outputTokens": 7,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "status": "done",
+          "inputTokens": 5,
+          "startedAt": 1700000004000,
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "outputTokens": 7,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:5",
+    "data": "{\"cursor\":\"1:1:5\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"The look\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "The look",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "status": "done",
+        "inputTokens": 5,
+        "startedAt": 1700000004000,
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "outputTokens": 7,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "The look",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "The look",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "status": "done",
+          "inputTokens": 5,
+          "startedAt": 1700000004000,
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "outputTokens": 7,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:6",
+    "data": "{\"cursor\":\"1:1:6\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"up says:\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":6,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "The lookup says:",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "status": "done",
+        "inputTokens": 5,
+        "startedAt": 1700000004000,
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "outputTokens": 7,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "The lookup says:",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "The lookup says:",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "status": "done",
+          "inputTokens": 5,
+          "startedAt": 1700000004000,
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "outputTokens": 7,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:7",
+    "data": "{\"cursor\":\"1:1:7\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\" sunny.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":7,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "The lookup says: sunny.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "status": "done",
+        "inputTokens": 5,
+        "startedAt": 1700000004000,
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "outputTokens": 7,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "The lookup says: sunny.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "The lookup says: sunny.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "status": "done",
+          "inputTokens": 5,
+          "startedAt": 1700000004000,
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "outputTokens": 7,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:8",
+    "data": "{\"cursor\":\"1:1:8\",\"turn\":1,\"event\":{\"type\":\"usage\",\"phase\":\"execute\",\"usage\":{\"inputTokens\":20,\"outputTokens\":10,\"totalTokens\":30,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":8,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "The lookup says: sunny.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "status": "done",
+        "inputTokens": 5,
+        "startedAt": 1700000004000,
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "outputTokens": 7,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "The lookup says: sunny.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "The lookup says: sunny.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "status": "done",
+          "inputTokens": 5,
+          "startedAt": 1700000004000,
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "outputTokens": 7,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:9",
+    "data": "{\"cursor\":\"1:1:9\",\"turn\":1,\"event\":{\"type\":\"step.complete\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"result\":{\"step\":{\"id\":\"direct\",\"description\":\"Look up the weather.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"summary\":\"The lookup says: sunny.\",\"toolCalls\":[{\"name\":\"lookup\",\"input\":{\"query\":\"weather\"},\"output\":{\"result\":\"found: weather\"},\"ok\":true}],\"durationMs\":0,\"blocked\":false},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":9,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "The lookup says: sunny.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 5,
+        "outputTokens": 7,
+        "startedAt": 1700000004000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "The lookup says: sunny."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "The lookup says: sunny.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "The lookup says: sunny.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 5,
+          "outputTokens": 7,
+          "startedAt": 1700000004000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "The lookup says: sunny."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:10",
+    "data": "{\"cursor\":\"1:1:10\",\"turn\":1,\"event\":{\"type\":\"replan.decision\",\"mode\":\"finish\",\"reason\":\"last planned step reached\",\"cause\":\"last-step\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":10,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "The lookup says: sunny.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 5,
+        "outputTokens": 7,
+        "startedAt": 1700000004000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "The lookup says: sunny."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "The lookup says: sunny.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "The lookup says: sunny.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 5,
+          "outputTokens": 7,
+          "startedAt": 1700000004000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "The lookup says: sunny."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:11",
+    "data": "{\"cursor\":\"1:1:11\",\"turn\":1,\"event\":{\"type\":\"final\",\"text\":\"The lookup says: sunny.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":11,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 5,
+        "outputTokens": 7,
+        "startedAt": 1700000004000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "summary": "The lookup says: sunny."
+     }
+    ],
+    "finalText": "The lookup says: sunny.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "The lookup says: sunny.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 5,
+          "outputTokens": 7,
+          "startedAt": 1700000004000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "summary": "The lookup says: sunny."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 11000
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2147483647:0",
+    "data": "{\"cursor\":\"1:2147483647:0\",\"turn\":1,\"event\":{\"status\":\"completed\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"attempt\":1,\"text\":\"The lookup says: sunny.\",\"usage\":{\"inputTokens\":20,\"outputTokens\":10,\"totalTokens\":30,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"type\":\"turn.ended\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "ready",
+    "goal": "Look up the weather.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the weather.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "weather"
+        },
+        "output": {
+         "result": "found: weather"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 5,
+        "outputTokens": 7,
+        "startedAt": 1700000004000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "summary": "The lookup says: sunny."
+     }
+    ],
+    "finalText": "The lookup says: sunny.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the weather.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "The lookup says: sunny.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the weather.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "weather"
+          },
+          "output": {
+           "result": "found: weather"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 5,
+          "outputTokens": 7,
+          "startedAt": 1700000004000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "summary": "The lookup says: sunny."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 11000
+     }
+    ],
+    "seq": 4,
+    "isRunning": false,
+    "isReady": true,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  }
+ ]
+}

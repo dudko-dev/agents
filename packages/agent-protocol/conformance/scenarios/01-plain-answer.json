@@ -1,0 +1,44 @@
+{
+  "protocolVersion": "1",
+  "name": "plain-answer",
+  "description": "One message, a text answer: the session starts with its first message, the turn's markers frame the agent's events, the answer is the turn's, and the state shows the completed turn and the conversation.",
+  "model": {
+    "rules": [{ "when": { "structured": true }, "reply": { "json": { "mode": "finish", "reason": "done" } } }],
+    "fallback": { "text": "Hello from the conformance model." }
+  },
+  "steps": [
+    {
+      "do": "create",
+      "message": { "text": "Say hello.", "id": "m-plain-1" },
+      "expect": { "status": 201, "body": { "sessionId": { "$type": "string" }, "messageId": "m-plain-1" } }
+    },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1 } },
+    {
+      "do": "get",
+      "path": "/sessions/{sessionId}",
+      "expect": {
+        "status": 200,
+        "body": {
+          "sessionId": { "$var": "sessionId" },
+          "status": "idle",
+          "turn": 1,
+          "queued": [],
+          "dropped": 0,
+          "history": [
+            { "role": "user", "content": "Say hello." },
+            { "role": "assistant", "content": "Hello from the conformance model." }
+          ],
+          "turns": { "$contains": { "turn": 1, "status": "completed", "messageIds": ["m-plain-1"] } }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-plain-1"], "input": "Say hello." },
+      { "type": "final", "text": "Hello from the conformance model." },
+      { "type": "turn.ended", "turn": 1, "status": "completed", "text": "Hello from the conformance model." }
+    ],
+    "absent": [{ "type": "turn.started", "turn": 2 }]
+  }
+}

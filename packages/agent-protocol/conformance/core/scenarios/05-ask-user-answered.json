@@ -1,0 +1,109 @@
+{
+  "protocolVersion": "1",
+  "name": "ask-user-answered",
+  "description": "The model asks the person a closed question (ask_user); the host answers with a choice; the answer goes back to the model as the tool's result and the question's events never carry the person's own words.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "askUser": {
+    "answer": {
+      "choice": [
+        "Blue"
+      ]
+    }
+  },
+  "goal": "Pick a colour with me.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "json": {
+            "mode": "finish",
+            "decision": "finish",
+            "reason": "done"
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 0
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "ask_user",
+              "args": {
+                "question": "Which colour?",
+                "options": [
+                  {
+                    "label": "Red"
+                  },
+                  {
+                    "label": "Blue"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "text": "Blue it is."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "step.tool-call",
+        "name": "ask_user"
+      },
+      {
+        "type": "user.question-asked",
+        "question": "Which colour?",
+        "options": [
+          {
+            "label": "Red"
+          },
+          {
+            "label": "Blue"
+          }
+        ],
+        "multiple": false,
+        "allowOther": false
+      },
+      {
+        "type": "user.question-answered",
+        "action": "choice",
+        "choice": [
+          "Blue"
+        ],
+        "automatic": false
+      },
+      {
+        "type": "step.tool-result",
+        "name": "ask_user",
+        "ok": true
+      },
+      {
+        "type": "final",
+        "text": "Blue it is."
+      }
+    ],
+    "result": {
+      "text": "Blue it is.",
+      "steps": 1
+    },
+    "stages": [
+      "executor",
+      "executor"
+    ]
+  }
+}

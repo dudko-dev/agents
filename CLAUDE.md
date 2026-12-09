@@ -57,6 +57,15 @@ package, six private apps and private examples (with their shared package):
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback
   only. Not in `.github/scripts/release-plan.mjs`'s list, and must stay out of it.
+- `packages/agent-protocol` — `@dudko.dev/agent-protocol` (private, not published yet; not in
+  `.github/scripts/release-plan.mjs`): the swarm gateway's HTTP + SSE API and the cores' behaviour
+  as a language-neutral, versioned contract (protocol `1`) for the Go / Rust / Flutter work -
+  `spec/openapi.yaml`, `spec/events.schema.json`, gateway conformance scenarios with a runner for
+  ANY gateway, client traces (the web UI's state after each frame), core conformance scenarios with
+  a runner for any core's harness (harnesses for both cores), and a reference backend
+  (swarm-shared's handler on an in-memory platform). TypeScript run directly by Node, no build. A
+  new gateway route, error code or event is documented there in the same pull request. Its own
+  `CLAUDE.md` has the rules.
 - `apps/demo` — the Vite demo of the React package (private, never published), at `/demo/`. The
   pipeline editor page it had (`/pipeline/`) is Pipeline Studio now; `/pipeline/` redirects there.
 - `apps/studio` — `studio` (private, never published): Pipeline Studio at
@@ -418,7 +427,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
