@@ -6,6 +6,14 @@ import {
   graphAsPlan,
   graphSecretKind,
   graphToPipeline,
+  judgeNodeVisit,
+  lastPassRoute,
+  NODE_CUT_NOTE,
+  NODE_PARTIAL_NOTE,
+  orchestratorSystemPrompt,
+  PARTIAL_ANSWER_MIN_CHARS,
+  renderGraphFailure,
+  renderNodeRole,
   nodeToolNames,
   normalizeGraph,
   ORCHESTRATOR_DEFAULTS,
@@ -330,4 +338,112 @@ test('the catalogue is bounded by characters and says how many it left out', () 
   assert.match(text, /…and \d+ more/)
   assert.match(renderOrchestratorCatalog(RES), /- gh__pr \(MCP gh\): PR/)
   assert.match(renderOrchestratorCatalog(RES), /- lookup \[read-only\]/)
+})
+
+// ── the last pass of a review loop, a partial answer, a graph that did not finish ──
+
+const REVIEW = {
+  id: 'critic',
+  routes: [{ label: 'approve' }, { label: 'revise' }],
+  settings: { orchestrator: { kind: 'review' } },
+}
+const LOOP_EDGES = [
+  { from: 'score', to: 'critic', when: { kind: 'always' } },
+  { from: 'critic', to: 'score', when: { kind: 'route', label: 'revise' } },
+  { from: 'critic', to: 'assemble', when: { kind: 'route', label: 'approve' } },
+]
+
+test('lastPassRoute: a reviewer on its last visit, or with the way back closed, goes on', () => {
+  const at = (visit: number, closed: string[] = []) => ({
+    visit,
+    maxVisits: 3,
+    closedRoutes: closed.map((label) => ({ label })),
+  })
+  // Not the last pass: the route stands.
+  assert.equal(lastPassRoute(REVIEW, 'revise', at(2), LOOP_EDGES), undefined)
+  assert.equal(lastPassRoute(REVIEW, undefined, at(2), LOOP_EDGES), undefined)
+  // Its way on always stands.
+  assert.equal(lastPassRoute(REVIEW, 'approve', at(3), LOOP_EDGES), undefined)
+  // The last visit: "revise" (or no route) goes on to "approve".
+  assert.equal(lastPassRoute(REVIEW, 'revise', at(3), LOOP_EDGES)?.route, 'approve')
+  assert.match(lastPassRoute(REVIEW, undefined, at(3), LOOP_EDGES)?.reason ?? '', /no route/)
+  // The way back closed (the builder used its visits): the same, on any visit.
+  const closed = lastPassRoute(REVIEW, 'revise', at(2, ['revise']), LOOP_EDGES)
+  assert.equal(closed?.route, 'approve')
+  assert.match(closed?.reason ?? '', /way back is closed/)
+  // Only a review node, and only with a way on.
+  assert.equal(lastPassRoute({ ...REVIEW, settings: {} }, 'revise', at(3), LOOP_EDGES), undefined)
+  assert.equal(
+    lastPassRoute(REVIEW, 'revise', at(3), LOOP_EDGES.slice(0, 2)),
+    undefined,
+    'no edge on: nothing to go to',
+  )
+  // A route that does not lead back is not a way back, whatever its name.
+  const twoWaysOn = [
+    { from: 'critic', to: 'a', when: { kind: 'route', label: 'approve' } },
+    { from: 'critic', to: 'b', when: { kind: 'route', label: 'revise' } },
+  ]
+  assert.equal(lastPassRoute(REVIEW, 'revise', at(3), twoWaysOn), undefined)
+})
+
+test('judgeNodeVisit: a [BLOCKER] of one sentence fails; a cut or substantive answer is partial', () => {
+  const ok = judgeNodeVisit({ blocked: false, summary: 'x' }, 'the answer')
+  assert.deepEqual(ok, { text: 'the answer' })
+  const failed = judgeNodeVisit({ blocked: true, summary: 'the data is gone' }, 'the data is gone')
+  assert.ok('error' in failed && /could not do its job: the data is gone/.test(failed.error))
+  const long = `**Итог**\n${'| a | b |\n'.repeat(5)}`
+  const partial = judgeNodeVisit({ blocked: true, summary: long }, long)
+  assert.ok('text' in partial && partial.partial === 'blocked')
+  assert.ok('text' in partial && partial.text.startsWith('**Итог**'))
+  assert.ok('text' in partial && partial.text.endsWith(NODE_PARTIAL_NOTE))
+  const big = 'x'.repeat(PARTIAL_ANSWER_MIN_CHARS)
+  assert.equal(
+    (judgeNodeVisit({ blocked: true, summary: big }, big) as { partial?: string }).partial,
+    'blocked',
+  )
+  const cutSummary =
+    "a short line\n[cut off: this step's output reached the output limit before it finished.]"
+  const cut = judgeNodeVisit({ blocked: true, summary: cutSummary }, 'a short line')
+  assert.ok('text' in cut && cut.partial === 'cut' && cut.text.endsWith(NODE_CUT_NOTE))
+  // Nothing but the cut note: nothing to hand on.
+  const empty = judgeNodeVisit(
+    { blocked: true, summary: "[cut off: this step's output reached the output limit]" },
+    '',
+  )
+  assert.ok('error' in empty)
+})
+
+test('renderGraphFailure: the node, its visit, the reason, and what never ran', () => {
+  const definition = {
+    nodes: [
+      { id: 'score', name: 'Scores' },
+      { id: 'assemble', name: 'Builds the table' },
+      { id: 'collect' },
+    ],
+  }
+  const cause = new Error('the node could not do its job: no data')
+  const text = renderGraphFailure(definition, [{ nodeId: 'collect' }, { nodeId: 'score' }], {
+    message: 'Pipeline node "score" failed (visit 3): the node could not do its job: no data',
+    nodeId: 'score',
+    visit: 3,
+    cause,
+  })
+  assert.match(text, /THE GRAPH DID NOT FINISH/)
+  assert.match(
+    text,
+    /Node "Scores" \(score\) failed on its visit 3: the node could not do its job: no data/,
+  )
+  assert.match(text, /Never run, so nothing they make was made: "Builds the table" \(assemble\)\./)
+  assert.ok(!/collect/.test(text.split('\n')[2] ?? ''))
+})
+
+test('the planner is told: one node per item for parallel work; a reviewer, its last pass', () => {
+  const system = orchestratorSystemPrompt('CATALOG', { maxNodes: 16, maxNodeVisits: 3 })
+  assert.match(system, /ONE NODE PER ITEM/)
+  assert.match(system, /Never one node that does the items one after another/)
+  assert.match(system, /a reviewer's last visit approves with what is still open/)
+  const role = renderNodeRole({ id: 'critic', settings: { orchestrator: { kind: 'review' } } })
+  assert.match(role, /LAST visit/)
+  assert.match(role, /Open \(not fixed in this run\)/)
+  assert.ok(!/LAST visit/.test(renderNodeRole({ id: 'score' })))
 })

@@ -377,3 +377,114 @@ test('edits: a resume replays the applied edits at their waves, never asking the
     [['applied', 2]],
   )
 })
+
+// The owner's run (a backend-language comparison): collect → [pick ‖ criteria] → score → critic;
+// the critic says "revise" every time. Score's third (last) visit ends in [BLOCKER] after a full
+// table, and the critic's last visit still picks "revise" - the run must end in the builder.
+const CRITIC_LOOP = {
+  thought: 'Collect, pick, score, criticise, assemble.',
+  entry: 'collect',
+  nodes: [
+    { id: 'collect', role: 'Collects', instructions: 'Collect the top languages.' },
+    { id: 'pick', role: 'Picks the top 3', instructions: 'Pick three.' },
+    { id: 'criteria', role: 'Chooses criteria', instructions: 'Choose the criteria.' },
+    { id: 'score', role: 'Scores the languages', instructions: 'Score them.' },
+    {
+      id: 'critic',
+      role: 'Reviews the scores',
+      instructions: 'Approve or revise.',
+      kind: 'review',
+      routes: [{ label: 'approve' }, { label: 'revise' }],
+    },
+    { id: 'assemble', role: 'Builds the HTML table', instructions: 'Build the table.' },
+  ],
+  edges: [
+    { from: 'collect', to: 'pick' },
+    { from: 'collect', to: 'criteria' },
+    { from: 'pick', to: 'score' },
+    { from: 'criteria', to: 'score' },
+    { from: 'score', to: 'critic' },
+    { from: 'critic', to: 'score', when: 'route', label: 'revise' },
+    { from: 'critic', to: 'assemble', when: 'route', label: 'approve' },
+  ],
+}
+
+const TABLE = Array.from(
+  { length: 12 },
+  (_, i) => `| criterion ${i + 1} | Go 9 | Java 8 | Python 7 |`,
+).join('\n')
+
+const criticLoop = (scoreLast: string) => {
+  let scores = 0
+  return (info: CallInfo): Reply => {
+    const call = callOf(info)
+    if (call === 'orchestrator') return { text: JSON.stringify(CRITIC_LOOP) }
+    if (call === 'editor') return { text: JSON.stringify({ mode: 'keep', reason: 'fine' }) }
+    // The critic's route call always says "revise".
+    if (call === 'route') return { text: JSON.stringify({ route: 'revise', reason: 'not yet' }) }
+    if (call === 'node:score') {
+      scores += 1
+      return { text: scores < 3 ? `**Scores ${scores}**\n${TABLE}` : scoreLast }
+    }
+    if (call === 'node:critic') return { text: 'Verdict: revise - cite the sources.' }
+    if (call === 'node:assemble') return { text: '<table>the approved scores</table>' }
+    if (call.startsWith('node:')) return { text: `${call.slice(5)} done.` }
+    if (call === 'synthesizer') return { text: 'The synthesized answer.' }
+    return { text: 'ok' }
+  }
+}
+
+test('orchestrator: a critic loop ends in the builder - the last pass is held to "approve"', async () => {
+  const r = await run(criticLoop(`**Итоговая оценка**\n${TABLE}\n[BLOCKER] no sources to cite`))
+  const finished = ofType(r.events, 'pipeline.node.finished')
+  assert.deepEqual(
+    finished.map((e) => `${e.nodeId}#${e.visit}${e.route ? `→${e.route}` : ''}`),
+    [
+      'collect#1',
+      'pick#1',
+      'criteria#1',
+      'score#1',
+      'critic#1→revise',
+      'score#2',
+      'critic#2→revise',
+      'score#3',
+      'critic#3→approve',
+      'assemble#1',
+    ],
+  )
+  // Score's third visit said [BLOCKER] after a whole table: a partial answer, handed on with a
+  // note - not a failure that ends the graph.
+  assert.ok(!finished.some((e) => e.failed))
+  const score3 = finished.find((e) => e.nodeId === 'score' && e.visit === 3)
+  assert.match(score3?.text ?? '', /could not do all of its job/)
+  assert.match(score3?.text ?? '', /Итоговая оценка/)
+  // The critic's "revise" on its last visit is held, and says why.
+  const critic3 = finished.find((e) => e.nodeId === 'critic' && e.visit === 3)
+  assert.match(critic3?.reason ?? '', /cannot be taken - this was the reviewer's last visit/)
+  // The critic was told the rule.
+  assert.match(
+    r.infos[r.calls.indexOf('node:critic')]?.user ?? '',
+    /Open \(not fixed in this run\)/,
+  )
+  assert.equal(ofType(r.events, 'pipeline.node.failed').length, 0)
+  assert.ok(!ofType(r.events, 'pipeline.finished')[0].stoppedBy)
+})
+
+test('orchestrator: a graph that fails says which node, why, and what never ran', async () => {
+  const r = await run(criticLoop('[BLOCKER] the data is gone'))
+  // Score#3 said it could not be done in one sentence: a failure; the editor keeps; the run fails
+  // at that node - said as the engine's failure, and to the synthesizer.
+  const failed = ofType(r.events, 'pipeline.node.failed')
+  assert.deepEqual(
+    failed.map((e) => `${e.nodeId}#${e.visit}`),
+    ['score#3'],
+  )
+  assert.match(failed[0].error, /the node could not do its job: the data is gone/)
+  const synth = r.infos[r.calls.lastIndexOf('synthesizer')]?.user ?? ''
+  assert.match(synth, /THE GRAPH DID NOT FINISH/)
+  assert.match(synth, /Node "Scores the languages" \(score\) failed on its visit 3/)
+  assert.match(
+    synth,
+    /Never run, so nothing they make was made: "Builds the HTML table" \(assemble\)/,
+  )
+})

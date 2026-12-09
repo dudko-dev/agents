@@ -1875,10 +1875,34 @@ const agent = await createAgent({
   waves and never asks the editor for a boundary it had passed.
 - **A cap ends the run.** The definition's limits are `maxNodeVisits` (3, at most 10), `maxRuns`
   (48) and `onLimit: 'stop'`: a paid run never loops on.
+- **A review loop ends in the work it guards.** A `review` node is told the rule of a last pass: on
+  its LAST visit, or when the route that sends the work back is closed (where it leads has used all
+  its visits - the engine says both in the node's input), it approves and hands the work on with
+  every finding still open under "Open (not fixed in this run)". The runner holds it to that
+  (`lastPassRoute`): a route back into the loop picked on such a pass - or no route at all - is
+  taken as the reviewer's way on (`approve` when it has one), with the reason in the visit's
+  `reason`. So the builder after the loop always runs, instead of the run stopping at the cap.
+- **What fails a visit.** A node's run that throws, or whose last step said it could not be done
+  (`[BLOCKER]`) in the one sentence a step is asked for. A step the output limit cut off, or one
+  that said `[BLOCKER]` after an answer of substance (three lines or more, or 400 characters), is a
+  PARTIAL answer: handed on with a note saying so (`judgeNodeVisit`) - a long table the limit cut
+  off is still the table the next node needs. A failure's message is kept whole (up to the engine's 2,000
+  characters), not a first line.
+- **Parallel work over several items.** The planner is told to lay out ONE NODE PER ITEM when the
+  request names how many ("the top 3 languages": three scoring nodes, each with its place - the
+  1st, the 2nd, the 3rd of the chosen -, fed by the node that chooses them and joined by the next),
+  never one node that does them in turn. The graph stays a static graph on purpose: the engine's
+  determinism, its visit caps, resume by visit, the editor's frozen nodes and every executor of a
+  definition (Studio, the swarm's ports, the pipelines executor) key on a node's id and visit - a
+  map node whose copies appear at run time would change all of them. Where the number is only known
+  while the graph runs, the graph editor can still add the nodes (`add_node` + `enqueue`).
 - **The answer.** Each finished visit is a step of the trace (`<node>#<visit>`) and a checkpoint; the
   synthesizer writes the answer from them. `synthesize: 'auto'` skips it when ONE last node answered
   (its words are the answer); `false` answers with what the last node(s) said. A node that fails ends
-  the graph, not the run: an `error` event, and the answer from what was done.
+  the graph, not the run: an `error` event, the engine's `pipeline.node.failed` (also when a failed
+  visit ended the run at a pause the editor let go), and the answer from what was done - the
+  synthesizer is told which node failed, at which visit and why, and which nodes never ran
+  (`renderGraphFailure`), and says so plainly instead of passing partial results off as the work.
 - **Resume.** The snapshot keeps the graph and the finished visits (`orchestrator`); a resume
   answers them from there, in order (the engine is deterministic), and runs the rest. Granularity is
   the visit: a visit in flight runs again.
