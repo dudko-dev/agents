@@ -7,6 +7,17 @@ export 'src/agent/control.dart' show RunControl, createRunControl, SubagentInfo;
 export 'src/agent/executor.dart' show shouldReplan, splitBlocker, cutStepNote, timedOutStepNote;
 export 'src/agent/persistence.dart';
 export 'src/agent/internal.dart' show ContextWindowExceededError, contextOverflowOf;
+export 'src/agent/orchestrator.dart'
+    show
+        graphPlanSchema,
+        graphEditSchema,
+        orchestratorResources,
+        createGraphPlan,
+        GraphPlanOutcome,
+        visitAsStep,
+        singleTerminal,
+        isTierWorker;
+export 'src/agent/orchestrator_shared.dart';
 export 'src/agent/runner.dart';
 export 'src/agent/triage.dart'
     show
@@ -15,6 +26,7 @@ export 'src/agent/triage.dart'
         triageContext,
         triageOptions,
         triageGraphOptions,
+        orchestratorTriageOption,
         triageWordOf,
         TriageOutcome;
 export 'src/config.dart';
@@ -22,7 +34,7 @@ export 'src/decision.dart';
 export 'src/decision_logprobs.dart';
 export 'src/decision_provider.dart';
 export 'src/events.dart';
-export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson;
+export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson, jsonCopy;
 export 'src/limits.dart';
 export 'src/llm/context_editing.dart';
 export 'src/llm/generate.dart';
@@ -64,7 +76,8 @@ export 'src/subagent/dynamic_shared.dart'
         SpawnReservation,
         SpawnBudget,
         createSpawnGate;
-export 'src/subagent/tool.dart' show createSubagentTool, SubagentToolOptions, SubagentProfile;
+export 'src/subagent/tool.dart'
+    show createSubagentTool, SubagentToolOptions, SubagentProfile, subagentWorkerOf;
 export 'src/thinking.dart';
 export 'src/tiers.dart';
 export 'src/tools/approval.dart';

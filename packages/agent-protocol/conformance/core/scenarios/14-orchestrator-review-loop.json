@@ -1,0 +1,238 @@
+{
+  "protocolVersion": "1",
+  "name": "orchestrator-review-loop",
+  "description": "mode: 'orchestrator': the Orchestrator lays the work out as a graph (draft -> review -> build, the reviewer's 'revise' route back to the draft, two visits a node) and the pipeline engine runs it - every node a helper of the run (subagent.start / subagent.complete, its events nested), the reviewer's route picked by the route call after it answered. The reviewer sends the draft back, the graph editor is asked at the pause (trigger 'review') and keeps the graph; on its LAST visit the reviewer asks for 'revise' again, and the run takes its way on instead ('approve', a reason that says so) - so the loop ends in the builder, never at the visit cap. One terminal visit: its words are the answer, no synthesizer.",
+  "agent": {
+    "mode": "orchestrator",
+    "synthesize": "auto",
+    "maxIterations": 12,
+    "maxStepsPerTask": 4
+  },
+  "goal": "Write a short page about otters.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "other",
+          "structured": true,
+          "userIncludes": "Decide: keep, edit or finish."
+        },
+        "reply": {
+          "json": {
+            "mode": "keep",
+            "reason": "The loop handles it."
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "other",
+          "structured": true,
+          "userIncludes": "Lay out the graph."
+        },
+        "reply": {
+          "json": {
+            "thought": "Draft the page, review it, then build it.",
+            "entry": "draft",
+            "nodes": [
+              {
+                "id": "draft",
+                "role": "Writes the draft",
+                "instructions": "Write a draft of the page."
+              },
+              {
+                "id": "review",
+                "role": "Reviews the draft",
+                "instructions": "Review the draft.",
+                "kind": "review",
+                "routes": [
+                  {
+                    "label": "approve"
+                  },
+                  {
+                    "label": "revise"
+                  }
+                ]
+              },
+              {
+                "id": "build",
+                "role": "Builds the page",
+                "instructions": "Build the page from the approved draft."
+              }
+            ],
+            "edges": [
+              {
+                "from": "draft",
+                "to": "review"
+              },
+              {
+                "from": "review",
+                "to": "draft",
+                "when": "route",
+                "label": "revise"
+              },
+              {
+                "from": "review",
+                "to": "build",
+                "when": "route",
+                "label": "approve"
+              }
+            ],
+            "maxNodeVisits": 2
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "other",
+          "structured": true
+        },
+        "reply": {
+          "json": {
+            "route": "revise",
+            "reason": "It needs another pass."
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "userIncludes": "You are the node \"draft\""
+        },
+        "reply": {
+          "text": "DRAFT: otters are playful river mammals."
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "userIncludes": "You are the node \"review\""
+        },
+        "reply": {
+          "text": "REVIEW: the draft is thin; add where otters live."
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "userIncludes": "You are the node \"build\""
+        },
+        "reply": {
+          "text": "BUILT: a page about otters, the playful river mammals."
+        }
+      }
+    ],
+    "fallback": {
+      "text": "The conformance model has no rule for this request."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "orchestrator.graph",
+        "version": 1,
+        "graph": {
+          "entry": "draft"
+        },
+        "definition": {
+          "entry": "draft",
+          "limits": {
+            "maxNodeVisits": 2,
+            "onLimit": "stop"
+          }
+        }
+      },
+      {
+        "type": "plan.created"
+      },
+      {
+        "type": "pipeline.started"
+      },
+      {
+        "type": "pipeline.node.started",
+        "nodeId": "draft",
+        "visit": 1
+      },
+      {
+        "type": "subagent.start",
+        "name": "draft",
+        "dynamic": true,
+        "depth": 1,
+        "nodeId": "draft",
+        "visit": 1
+      },
+      {
+        "type": "subagent.complete",
+        "name": "draft",
+        "text": "DRAFT: otters are playful river mammals."
+      },
+      {
+        "type": "pipeline.node.finished",
+        "nodeId": "review",
+        "visit": 1,
+        "route": "revise"
+      },
+      {
+        "type": "pipeline.node.started",
+        "nodeId": "draft",
+        "visit": 2
+      },
+      {
+        "type": "pipeline.node.finished",
+        "nodeId": "review",
+        "visit": 2,
+        "route": "approve",
+        "reason": {
+          "$type": "string"
+        }
+      },
+      {
+        "type": "pipeline.node.finished",
+        "nodeId": "build",
+        "visit": 1,
+        "text": "BUILT: a page about otters, the playful river mammals."
+      },
+      {
+        "type": "pipeline.finished"
+      },
+      {
+        "type": "final",
+        "text": "BUILT: a page about otters, the playful river mammals."
+      }
+    ],
+    "absent": [
+      {
+        "type": "orchestrator.fallback"
+      },
+      {
+        "type": "orchestrator.edit"
+      },
+      {
+        "type": "subagent.error"
+      },
+      {
+        "type": "pipeline.node.failed"
+      },
+      {
+        "type": "pipeline.node.started",
+        "nodeId": "draft",
+        "visit": 3
+      }
+    ],
+    "result": {
+      "text": "BUILT: a page about otters, the playful river mammals.",
+      "steps": 5
+    },
+    "stages": [
+      "other",
+      "executor",
+      "executor",
+      "other",
+      "other",
+      "executor",
+      "executor",
+      "other",
+      "executor"
+    ]
+  }
+}

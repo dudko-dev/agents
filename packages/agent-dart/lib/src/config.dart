@@ -12,6 +12,7 @@ import 'loop_types.dart';
 import 'memory/compress.dart';
 import 'memory/store.dart';
 import 'decision.dart';
+import 'agent/orchestrator_shared.dart';
 import 'agent/persistence.dart';
 import 'prompts.dart';
 import 'subagent/dynamic_shared.dart';
@@ -90,6 +91,8 @@ class AgentConfig {
     this.decision,
     this.toolSearchThreshold,
     this.persistence,
+    this.mode,
+    this.orchestrator,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -209,6 +212,13 @@ class AgentConfig {
   /// Checkpoints of a run, to resume it (`RunOptions.resumeFromRunId`) after the app was killed.
   final RunPersistence? persistence;
 
+  /// How a run is carried out: 'plan' (default: the plan loop), 'orchestrator' (the planner lays
+  /// the work out as a graph of agents the pipeline engine runs) or 'auto' (the triage picks).
+  final String? mode;
+
+  /// The Orchestrator mode's caps and switches (`mode: 'orchestrator' | 'auto'`).
+  final OrchestratorConfig? orchestrator;
+
   /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
   /// (a helper's config leaves out the caller's memory, session, ...).
   AgentConfig copyWith({
@@ -257,6 +267,8 @@ class AgentConfig {
     DecisionConfig? decision,
     int? toolSearchThreshold,
     RunPersistence? persistence,
+    String? mode,
+    OrchestratorConfig? orchestrator,
     Set<String> clear = const {},
   }) => AgentConfig(
     model: model ?? this.model,
@@ -314,6 +326,8 @@ class AgentConfig {
         ? null
         : (toolSearchThreshold ?? this.toolSearchThreshold),
     persistence: clear.contains('persistence') ? null : (persistence ?? this.persistence),
+    mode: clear.contains('mode') ? null : (mode ?? this.mode),
+    orchestrator: clear.contains('orchestrator') ? null : (orchestrator ?? this.orchestrator),
   );
 }
 

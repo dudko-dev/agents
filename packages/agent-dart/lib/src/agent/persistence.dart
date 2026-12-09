@@ -57,6 +57,7 @@ class RunSnapshot {
     this.text,
     this.error,
     this.completedAt,
+    this.orchestrator,
   });
   final String runId;
   final int startedAt;
@@ -104,6 +105,12 @@ class RunSnapshot {
   final String? error;
   final int? completedAt;
 
+  /// The Orchestrator mode (`OrchestratorSnapshot`, JSON): the graph, the definition the engine
+  /// runs, the visits that finished (`visits`: `{ nodeId, visit, text, route?, reason?, failed?,
+  /// untrusted? }`), the edits applied (`versions`, `revisions`) and the last wave boundary the
+  /// run passed (`wave`) - a resume answers the visits from here and replays the edits.
+  final Map<String, Object?>? orchestrator;
+
   RunSnapshot copyWith({RunStatus? status, int? attempt, bool closeOut = false}) => RunSnapshot(
     runId: runId,
     startedAt: startedAt,
@@ -131,6 +138,7 @@ class RunSnapshot {
     text: closeOut ? null : text,
     error: closeOut ? null : error,
     completedAt: closeOut ? null : completedAt,
+    orchestrator: orchestrator,
   );
 
   Map<String, Object?> toJson() => compact({
@@ -142,6 +150,7 @@ class RunSnapshot {
     'plan': plan.toJson(),
     'remaining': [for (final s in remaining) s.toJson()],
     'trace': [for (final r in trace) r.toJson()],
+    'orchestrator': orchestrator,
     'done': done,
     'findings': findings,
     'usage': usage.toJson(),
@@ -205,6 +214,7 @@ class RunSnapshot {
         text: j['text'] as String?,
         error: j['error'] as String?,
         completedAt: n('completedAt'),
+        orchestrator: j['orchestrator'] == null ? null : _orchestratorOf(j['orchestrator']),
       );
     } on FormatException {
       rethrow;
@@ -212,6 +222,26 @@ class RunSnapshot {
       throw FormatException('not a run snapshot: $err');
     }
   }
+}
+
+/// The Orchestrator part of a stored snapshot, checked for its shape (a graph and a definition as
+/// objects, the visits as a list of `{ nodeId, visit, text }`) and copied as plain JSON.
+Map<String, Object?> _orchestratorOf(Object? raw) {
+  Object? copy(Object? v) => v is Map
+      ? <String, Object?>{for (final e in v.entries) '${e.key}': copy(e.value)}
+      : v is List
+      ? [for (final x in v) copy(x)]
+      : v;
+  final o = copy(raw);
+  if (o is! Map<String, Object?> || o['graph'] is! Map || o['definition'] is! Map) {
+    throw const FormatException('not a run snapshot: its orchestrator part has no graph');
+  }
+  final visits = o['visits'];
+  if (visits is! List ||
+      visits.any((v) => v is! Map || v['nodeId'] is! String || v['visit'] is! int)) {
+    throw const FormatException('not a run snapshot: its orchestrator visits are not readable');
+  }
+  return o;
 }
 
 typedef SnapshotHook = FutureOr<void> Function(RunSnapshot snapshot);
@@ -273,7 +303,7 @@ Future<RunSnapshot?> resolveResume(RunPersistence? persistence, String? resumeFr
   if (snapshot.status == 'complete') {
     throw StateError('Run "$resumeFromRunId" is already complete; nothing to resume');
   }
-  if (snapshot.remaining.isEmpty) {
+  if (snapshot.remaining.isEmpty && snapshot.orchestrator == null) {
     throw StateError(
       'Run "$resumeFromRunId" has no steps left to run (status="${snapshot.status}"); nothing to resume',
     );

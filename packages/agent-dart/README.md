@@ -116,12 +116,35 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   at work (`createPipelineControl`), a run started at a node (`start`), and the reviser at every
   wave's boundary (`revise`). Events are the `pipeline.*` objects and the node agents' own, with
   `nodeId` and `visit`.
+- **The Orchestrator mode** (`mode: 'orchestrator'`, `RunOptions(mode:)`; `'auto'`: the triage's
+  third answer, a graph of agents): the planner ("You are the Orchestrator") lays the work out as
+  a GRAPH over the agent's own resources - nodes with a role, instructions, a worker (an executor
+  tier, or a subagent tool of `createSubagentTool` and its profiles), tools; review nodes with
+  `approve` / `revise`; edges with routes - normalized (unknown names dropped, ids made slugs, the
+  caps of `orchestrator`) and checked (reachable, a last node, every loop with a way out and a
+  condition, no secret in it; one repair call, else the plan mode, `orchestrator.fallback`). The
+  pipeline engine runs it: every node a helper of the run (its tools a subset of the run's, a share
+  of what is left of the budgets, the run's consent gate; `subagent.*` events with `nodeId` /
+  `visit`), the route call after a node with routes (the decision model, then the planner's model),
+  a reviewer's LAST pass held to its way on (`lastPassRoute`: a review loop ends in the work it
+  guards), a node that could not do its job failed - one that wrote something of substance handed
+  on with a note (`judgeNodeVisit`). At the pause between waves the graph editor ("You are the
+  Graph Editor", `orchestrator.reviseOn`: a failure, a review sent back, a message, every wave) may
+  keep, edit or finish the rest of the graph: nodes that ran are frozen, an edit is checked like a
+  planned graph, one that widens what the run does (a tool that writes or reads the open web, a
+  subagent worker, more visits) or follows untrusted input passes the consent gate as
+  `orchestrator.edit` (`orchestrator.edit` events: applied / refused / pending-approval). One
+  terminal visit with `synthesize: 'auto'` is the answer; a graph that failed is told to the
+  synthesizer plainly (which node, why, what never ran). A checkpoint keeps the graph, the visits
+  and the applied edits (`RunSnapshot.orchestrator`): a resume answers the finished visits from it
+  and replays the edits at their waves. Events `orchestrator.graph` (before `plan.created`, the
+  nodes as its steps), `orchestrator.fallback`, `orchestrator.edit`, the engine's `pipeline.*`.
 
 ## Not yet (later stages)
 
-MCP; skills and the agent's own lessons (learning); the Orchestrator mode (`mode: 'orchestrator'`
-/ `'auto'`: the planner writes a graph the pipeline engine runs, edits of it while it runs);
-media tools (images, speech, transcription) and attachments
+MCP (a graph's `mcpServers`); skills and the agent's own lessons (learning; a graph's `skills`, a
+node of kind `human` - the Orchestrator mode names none of them yet); `chooseMode` (the triage
+alone, for a host that runs the stages itself); media tools (images, speech, transcription) and attachments
 (the providers already send pictures); web fetch / web search; the sandbox (`run_js`); page
 context; the action record; on-device models (the WebLLM equivalents); the vault - keys go
 through a `CredentialStore` the host gives, and the Flutter package will add one on the platform's
@@ -150,6 +173,10 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
 - **No call journal** (`persistence.journal`, parking, `deferResult`): like the browser core, the
   port has run snapshots only - the journal is the Node core's, for a run another worker resumes.
 - **Cancellation** is the package's own `AbortController` / `AbortSignal` (Dart has none).
+- **A graph is JSON**: the Orchestrator's graph, its edits and the snapshot's `orchestrator` part are
+  maps (the TypeScript objects, keys in the same order), compared and printed as `JSON.stringify`
+  does. The engine's own events reach `onEvent` as `JsonAgentEvent` (their `toJson()` is the
+  object), a node's helper events as `JsonAgentEvent`s carrying `nodeId` / `visit`.
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
 
 ## Develop

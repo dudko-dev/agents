@@ -195,7 +195,8 @@ The other chat parts of the React package: files and the workspace panel, genera
 Apps and elicitation cards, voice, the image viewer, the model and thinking menus, slash commands,
 page context; the graph of agents of an Orchestrator run (the agents chip's "Graph of agents").
 And in the core: MCP; skills and the agent's lessons; models on the device; voice; attachments to a local agent (the core takes
-text); the Orchestrator mode's graph; other tabs / several windows on one conversation.
+text); other tabs / several windows on one conversation. (The Orchestrator mode itself runs in
+the Dart core - `AgentConfig(mode: 'orchestrator')` - its graph is drawn by the next stage.)
 
 ## Develop
 

@@ -17,6 +17,7 @@ import '../logger.dart';
 import '../loop_types.dart';
 import '../memory/compress.dart';
 import '../memory/store.dart';
+import '../pipeline/engine.dart';
 import '../prompts.dart';
 import '../providers/registry.dart';
 import '../subagent/dynamic.dart';
@@ -34,6 +35,8 @@ import '../wait_clock.dart';
 import 'control.dart';
 import 'executor.dart';
 import 'internal.dart';
+import 'orchestrator.dart';
+import 'orchestrator_shared.dart';
 import 'persistence.dart';
 import 'planner.dart';
 import 'replanner.dart';
@@ -70,7 +73,12 @@ class RunOptions {
     this.planning,
     this.runId,
     this.resumeFromRunId,
+    this.mode,
   });
+
+  /// This run in another mode than `config.mode` ('plan' | 'orchestrator' | 'auto'). Ignored on
+  /// resume: a run resumes in the mode it started in.
+  final String? mode;
 
   /// Names this fresh run for `persistence` (1-128 letters, digits, `_`, `-`). Refused when a
   /// snapshot of that id exists, and together with [resumeFromRunId].
@@ -199,7 +207,15 @@ class Agent implements HelperAgent {
     required this.strategy,
     required this.catalog,
     required this.toolDefTokens,
+    required this.orchestratorSettings,
+    required this.orchestratorDeps,
   }) : _cfg = cfg;
+
+  /// `config.orchestrator`, resolved.
+  final ResolvedOrchestrator orchestratorSettings;
+
+  /// What the Orchestrator mode's nodes are built from: this agent's own pieces.
+  final OrchestratorNodeDeps orchestratorDeps;
 
   /// `config.decisionModel`, resolved (a spec built into a model). Absent when the feature is off.
   final DecisionModel? decisionModel;
@@ -401,7 +417,14 @@ class Agent implements HelperAgent {
             counter.count();
           }
         : counter.count;
-    final spawnRun = dynamicSubagents != null || seed != null
+    // The mode of this run: a helper never orchestrates (its config has no mode), a resume keeps
+    // the mode it started in.
+    final runMode = seed != null
+        ? 'plan'
+        : resumed != null
+        ? (resumed.orchestrator != null ? 'orchestrator' : 'plan')
+        : resolveAgentMode(opts.mode ?? config.mode);
+    final spawnRun = dynamicSubagents != null || seed != null || runMode != 'plan'
         ? createSpawnRun(
             dynamicSubagents,
             seed,
@@ -584,10 +607,14 @@ class Agent implements HelperAgent {
     }
 
     try {
-      var planning = (opts.planning ?? cfg.planning) != false;
+      Map<String, Object?>? orchestrator;
+      var planning = runMode != 'plan' || (opts.planning ?? cfg.planning) != false;
+      var graphFirst = runMode == 'orchestrator' && resumed == null;
       // 'auto': one short question first - does this request need a plan at all (triage.dart)?
-      if (resumed == null && (opts.planning ?? cfg.planning) == 'auto') {
-        final triage = await triageRun(ctx, text);
+      // `mode: 'auto'`: or a graph of agents (the third answer).
+      if (resumed == null &&
+          (runMode == 'auto' || (runMode == 'plan' && (opts.planning ?? cfg.planning) == 'auto'))) {
+        final triage = await triageRun(ctx, text, graph: runMode == 'auto');
         if (triage.decisionUsage != null) bumpUsage(triage.decisionUsage!, 'decision');
         if (triage.usage.totalTokens > 0) bumpUsage(triage.usage, 'plan');
         if (isAborted()) return await stop();
@@ -600,14 +627,52 @@ class Agent implements HelperAgent {
           ),
         );
         planning = triage.planning;
+        graphFirst = triage.mode == 'orchestrator';
+      }
+      // The Orchestrator mode: the graph this run runs (laid out here, or the checkpoint's).
+      orchestrator = resumed?.orchestrator == null
+          ? null
+          : (jsonCopy(resumed!.orchestrator) as Map).cast<String, Object?>();
+      OrchestratorResources resources() => orchestratorResources(
+        tools: baseTools,
+        catalog: catalog,
+        hidden: builtinNames,
+        tiers: tiers == null
+            ? null
+            : {
+                if (tiers!.byTier[ModelTier.light] != null)
+                  'light': tiers!.byTier[ModelTier.light]!.id,
+                'standard': tiers!.byTier[ModelTier.standard]?.id ?? '',
+                if (tiers!.byTier[ModelTier.strong] != null)
+                  'strong': tiers!.byTier[ModelTier.strong]!.id,
+              },
+      );
+      PlanOutcome? laidOut;
+      if (graphFirst) {
+        final outcome = await createGraphPlan(ctx, text, resources(), orchestratorSettings);
+        bumpUsage(outcome.usage, 'plan');
+        if (isAborted()) return await stop();
+        if (outcome.kind == 'graph') {
+          orchestrator = {'graph': outcome.graph, 'definition': outcome.definition, 'visits': []};
+          laidOut = PlanOutcome(plan: graphAsPlan(outcome.graph!), usage: Usage.empty);
+        } else if (outcome.kind == 'empty') {
+          laidOut = PlanOutcome(
+            plan: Plan(thought: outcome.thought ?? '', steps: const []),
+            usage: Usage.empty,
+          );
+        } else {
+          log.warn('orchestrator: falling back to the plan mode -', outcome.reason);
+          emit(OrchestratorFallbackEvent(reason: outcome.reason ?? '', issues: outcome.issues));
+        }
       }
       // Resuming: the plan already made - the planner does not run again.
       var planned = resumed != null
           ? PlanOutcome(plan: resumed.plan, usage: Usage.empty)
-          : planning
-          ? await createPlan(ctx, text)
-          : PlanOutcome(plan: directPlan(text), usage: Usage.empty);
-      if (resumed == null && planning) bumpUsage(planned.usage, 'plan');
+          : laidOut ??
+                (planning
+                    ? await createPlan(ctx, text)
+                    : PlanOutcome(plan: directPlan(text), usage: Usage.empty));
+      if (resumed == null && planning && laidOut == null) bumpUsage(planned.usage, 'plan');
       if (isAborted()) return await stop();
 
       if (planned.failed != null) {
@@ -677,6 +742,19 @@ class Agent implements HelperAgent {
               steps: [for (final r in resumed.trace) r.step, ...resumed.remaining],
             )
           : planned.plan;
+      final graphNow = orchestrator;
+      if (graphNow != null) {
+        final graph = (graphNow['graph']! as Map).cast<String, Object?>();
+        emit(
+          OrchestratorGraphEvent(
+            version: 1,
+            graph: graph,
+            definition: (graphNow['definition']! as Map).cast<String, Object?>(),
+            thought: '${graph['thought'] ?? ''}',
+            maxEdits: orchestratorSettings.maxEdits,
+          ),
+        );
+      }
       emit(PlanCreatedEvent(announced));
       for (var i = 0; i < announced.steps.length; i += 1) {
         emit(PlanStepAddedEvent(announced.steps[i], i));
@@ -708,6 +786,10 @@ class Agent implements HelperAgent {
         // Copies: a store that keeps the object must not watch the loop change it.
         remaining: [?inFlight, ...remaining],
         trace: List.of(result.trace),
+        // A copy: a store that keeps the object must not watch the graph run change it.
+        orchestrator: orchestrator == null
+            ? null
+            : (jsonCopy(orchestrator) as Map).cast<String, Object?>(),
         done: List.of(done),
         findings: List.of(findings),
         usage: usage,
@@ -768,6 +850,162 @@ class Agent implements HelperAgent {
         // The plan is in hand. A resumed run already announced its start.
         if (resumed == null) {
           await persist(persistence.onRunStart, 'onRunStart', buildSnapshot('executing'));
+        }
+      }
+      // The Orchestrator mode: the graph runs on the pipeline engine instead of the step loop.
+      // Each finished visit is a step of the trace and a checkpoint; a resume answers those from
+      // the checkpoint and runs the rest. A node that fails ends the graph, not the run: the
+      // answer is written from what was done.
+      OrchestratedRun? graphRun;
+      final graph = orchestrator;
+      if (graph != null) {
+        remaining = [];
+        final definition = (graph['definition']! as Map).cast<String, Object?>();
+        final visits = (graph['visits'] as List).cast<Map<String, Object?>>();
+        final graphResources = resources();
+        final running = <SpawnReservation>[];
+        // Edits while it runs (orchestrator.reviseOn): the person's messages are taken at each
+        // pause between waves; a risky edit passes the run's consent gate as `orchestrator.edit`.
+        final untrusted = {
+          for (final t in graphResources.tools)
+            if (t.untrusted) t.name,
+          for (final w in graphResources.workers)
+            if (w.kind == 'remote') w.name,
+        };
+        final untrustedSince = <String>{};
+        final revise = createGraphReviser(
+          ctx,
+          snapshot: graph,
+          takeMessages: () => deliver('step'),
+          onRevision: () async {
+            if (persistence != null) {
+              await persist(
+                persistence.onStepComplete,
+                'onStepComplete',
+                buildSnapshot('executing'),
+              );
+            }
+          },
+          request: text,
+          resources: graphResources,
+          settings: orchestratorSettings,
+          untrustedSince: untrustedSince,
+          approve: (input) => gateToolCall(
+            approval,
+            toolName: 'orchestrator.edit',
+            input: input,
+            readOnly: false,
+            events: ApprovalEvents(
+              requested: (req) => emit(
+                ToolApprovalRequestedEvent(
+                  id: req.id,
+                  name: req.toolName,
+                  input: req.input,
+                  readOnly: req.readOnly,
+                  step: req.step,
+                  rule: req.rule,
+                ),
+              ),
+              resolved:
+                  ({
+                    required String id,
+                    required String name,
+                    required bool approved,
+                    String? reason,
+                    required bool automatic,
+                  }) => emit(
+                    ToolApprovalResolvedEvent(
+                      id: id,
+                      name: name,
+                      approved: approved,
+                      reason: reason,
+                      automatic: automatic,
+                    ),
+                  ),
+              wait: clock.pause,
+            ),
+            signal: opts.signal,
+          ),
+          addUsage: (u) => bumpUsage(u, 'replan'),
+        );
+        final nodeRun = OrchestratorNodeRun(
+          scope: spawnRun!,
+          control: port ?? seed?.control,
+          runId: runId,
+          elicitations: seed?.elicitations ?? AskedCount(0),
+          askUser: askChannel,
+          addUsage: (u, [phase]) => bumpUsage(u, phase ?? 'subagent'),
+        );
+        try {
+          graphRun = await runOrchestratedGraph(
+            input: text,
+            definition: definition,
+            maxConcurrent: orchestratorSettings.maxConcurrent,
+            done: List.of(visits),
+            runNode: (node, request, input, nodeEmit, signal) => isTierWorker(node['model'])
+                ? runAgentNode(
+                    orchestratorDeps,
+                    nodeRun,
+                    orchestratorSettings,
+                    graphResources,
+                    running,
+                    node,
+                    request,
+                    input,
+                    nodeEmit,
+                    signal,
+                  )
+                : runSubagentNode(tools, node, request, signal),
+            onVisit: (record, step) async {
+              visits.add(record);
+              result.trace.add(step);
+              iter += 1;
+              result.steps = result.trace.length;
+              result.applied += step.toolCalls.where((c) => c.ok).length;
+              done.add('${step.step.description} — ${clipForLog(step.summary, _findingChars)}');
+              for (final c in step.toolCalls) {
+                if (!c.ok || builtinNames.contains(c.name)) continue;
+                findings.add('- ${c.name}: ${clipForLog(asJson(c.output), _findingChars)}');
+              }
+              while (findings.join('\n').length > _findingsBudget && findings.length > 1) {
+                findings.removeAt(0);
+              }
+              if (persistence != null) {
+                await persist(
+                  persistence.onStepComplete,
+                  'onStepComplete',
+                  buildSnapshot('executing'),
+                );
+              }
+            },
+            emit: emit,
+            signal: opts.signal,
+            revise: revise,
+            untrusted: untrusted,
+            untrustedSince: untrustedSince,
+          );
+        } catch (err) {
+          if (isAborted()) return await stop();
+          rethrow;
+        }
+        final failure = graphRun.error;
+        if (failure != null) {
+          final message = errorMessage(failure);
+          log.warn('orchestrator: the graph failed -', message);
+          emit(ErrorEvent(phase: 'execute', error: message));
+          // The answer says plainly which node failed, why, and what was never made.
+          done.add(
+            renderGraphFailure(
+              definition,
+              [for (final v in visits) v['nodeId']! as String],
+              message: message,
+              nodeId: failure is PipelineNodeError ? failure.nodeId : null,
+              visit: failure is PipelineNodeError ? failure.visit : null,
+              cause: failure is PipelineNodeError && failure.cause != null
+                  ? errorMessage(failure.cause)
+                  : null,
+            ),
+          );
         }
       }
 
@@ -1094,7 +1332,10 @@ class Agent implements HelperAgent {
           if (r.summary.trim().isNotEmpty && !_stockStep.hasMatch(r.summary.trim()))
             r.summary.trim(),
       ];
-      var summary = stepWords.isNotEmpty
+      final graphText = graphRun?.result?.text;
+      var summary = graphText != null && graphText.isNotEmpty
+          ? graphText
+          : stepWords.isNotEmpty
           ? stepWords.join('\n\n')
           : 'Done — the changes have been applied.';
       final directOnly =
@@ -1102,9 +1343,12 @@ class Agent implements HelperAgent {
           !revised &&
           planned.plan.steps.length == 1 &&
           planned.plan.steps.first.direct;
-      final ownWordsOnly =
-          cfg.synthesize == false ||
-          (cfg.synthesize == 'auto' && directOnly && stepWords.isNotEmpty);
+      final ownWordsOnly = graph != null && graphRun != null
+          ? cfg.synthesize == false ||
+                (cfg.synthesize == 'auto' &&
+                    singleTerminal(graphRun, (graph['definition']! as Map).cast<String, Object?>()))
+          : cfg.synthesize == false ||
+                (cfg.synthesize == 'auto' && directOnly && stepWords.isNotEmpty);
       if (!ownWordsOnly) {
         deliver('final');
         try {
@@ -1113,7 +1357,11 @@ class Agent implements HelperAgent {
             text,
             done,
             findings: findings,
-            effects: _actionEffectsNote([for (final r in result.trace) ...r.toolCalls]),
+            // What the run changed, from its own calls: an answer never claims a file nobody
+            // wrote (a graph's nodes say what they did themselves).
+            effects: graphRun != null
+                ? null
+                : _actionEffectsNote([for (final r in result.trace) ...r.toolCalls]),
           );
           bumpUsage(synth.usage, 'synthesize');
           if (synth.text.isNotEmpty) summary = synth.text;
@@ -1199,6 +1447,9 @@ Future<Agent> createAgent(AgentConfig config) async {
     throw ArgumentError('model must be a LanguageModel or a ProviderModelSpec');
   }
   final cfg = resolveConfig(config);
+  // A bad mode or orchestrator setting is a configuration error, here and not mid-run.
+  resolveAgentMode(config.mode);
+  final orchestratorSettings = resolveOrchestrator(config.orchestrator);
   final log = AgentLogger(cfg.logLevel, config.logger);
   Future<LanguageModel> build(StageInput? override, String stage) => buildModelFromStage(
     resolveStage(config.model, override, stage),
@@ -1345,6 +1596,24 @@ Future<Agent> createAgent(AgentConfig config) async {
     strategy: strategy,
     catalog: catalog,
     toolDefTokens: toolDefTokens,
+    orchestratorSettings: orchestratorSettings,
+    // The Orchestrator mode's nodes run as helpers built from this agent's own pieces.
+    orchestratorDeps: OrchestratorNodeDeps(
+      config: config,
+      limits: cfg.limits,
+      maxToolCalls: cfg.maxToolCalls,
+      maxIterations: cfg.maxIterations,
+      tools: () => baseTools,
+      implicit: () => [...builtinNames],
+      models: HelperModels(
+        executor: executorModel,
+        planner: plannerModel,
+        synthesizer: synthesizerModel,
+        tiers: tiers == null ? null : {for (final e in tiers.byTier.entries) e.key: e.value.model},
+      ),
+      approval: () => approval,
+      createAgent: createAgent,
+    ),
   );
 }
 

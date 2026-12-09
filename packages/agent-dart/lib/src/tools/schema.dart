@@ -1,6 +1,6 @@
 // A small JSON Schema checker for what the core validates: a tool's input and a structured
 // answer (the TypeScript core's Zod schemas). It covers the subset tool schemas use - `type`
-// (one or a list), `properties`, `required`, `additionalProperties` as a schema, `items`, `enum`,
+// (one or a list), `properties`, `required`, `additionalProperties` as a schema, `items`, `enum`, `minLength`,
 // `const`, `anyOf` / `oneOf` - and answers the first problem as a sentence, or null. An unknown
 // key is not a problem (a Zod object strips it): `stripUnknown` drops it from a closed object.
 
@@ -43,6 +43,10 @@ String? validateJsonSchema(Map<String, Object?> schema, Object? value, [String p
   }
   if (schema.containsKey('const') && schema['const'] != value) {
     return '${_at(path)} must be ${schema['const']}';
+  }
+  final minLength = schema['minLength'];
+  if (value is String && minLength is int && value.length < minLength) {
+    return '${_at(path)} must have at least $minLength character(s)';
   }
   final en = schema['enum'];
   if (en is List && !en.contains(value)) {

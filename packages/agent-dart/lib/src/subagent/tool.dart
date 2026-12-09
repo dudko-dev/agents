@@ -196,7 +196,7 @@ AgentTool createSubagentTool(
   final description = profileNames.isNotEmpty
       ? '${opts.description}\n\nOptional `profile` (omit it for the default):\n${profileNames.map((n) => '- $n: ${profiles[n]!.description}').join('\n')}'
       : opts.description;
-  return AgentTool(
+  final tool = AgentTool(
     // As the browser core's `jsonSchema()` input: the tool reads it itself.
     rawInput: true,
     description: description,
@@ -335,4 +335,17 @@ AgentTool createSubagentTool(
       }
     },
   );
+  // A worker the Orchestrator mode may run a node on (agent/orchestrator.dart): its profiles.
+  _workerMarks[tool] = (
+    profiles: {for (final n in profileNames) n: profiles[n]!.description},
+    remote: false,
+  );
+  return tool;
 }
+
+final _workerMarks = Expando<({Map<String, String> profiles, bool remote})>('subagentWorker');
+
+/// The mark [createSubagentTool] puts on its tool (`tool.subagentWorker`): the profiles by name
+/// and whether it runs on a server. Null for any other tool.
+({Map<String, String> profiles, bool remote})? subagentWorkerOf(AgentTool? tool) =>
+    tool == null ? null : _workerMarks[tool];
