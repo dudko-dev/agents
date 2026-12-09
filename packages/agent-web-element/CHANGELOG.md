@@ -1,3 +1,8 @@
+# 1.7.0 / 2026-12-09
+
+### :tada: Enhancements
+- The chat inside is `@dudko.dev/agent-web-react` 1.7.0: commands that need text with examples, an orchestrator run's agents and visits inspectable; on `@dudko.dev/agent-web-ui` 1.8.0 (#386, #389)
+
 # 1.6.1 / 2026-12-09
 
 ### :bug: Fixes

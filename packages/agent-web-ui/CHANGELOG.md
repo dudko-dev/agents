@@ -1,3 +1,13 @@
+# 1.8.0 / 2026-12-09
+
+### :tada: Enhancements
+- Slash commands that need their text: `SlashCommand.args` (`'optional' | 'required'`), `argsHint`, `examples` and the helpers `commandNeedsText`, `commandPickAction`, `commandSubmitIntent`, `commandNeedsTextNotice`, `commandExampleTitle`, `commandWithExample`; labels `commandNeedsText`, `commandUseExample` (#386)
+- Studio handoff by id: `newStudioHandoffId`, `writeStudioHandoffById`, `takeStudioHandoffById` (one slot per id, stale slots swept; the old single slot still read) (#387)
+- The graph of an orchestrator run: each visit's steps (`PipelineVisitView.steps`), the run settled when it ends (never "running" after), nodes that never ran; new labels for visits, agents and states in all 33 languages, and `subagents` / `agents` / `agentsTitle` translated (#389)
+
+### :bug: Fixes
+- A Markdown table keeps a thin scrollbar drawn, so a cut column reads as more to scroll (#389)
+
 # 1.7.1 / 2026-12-09
 
 ### :bug: Fixes
