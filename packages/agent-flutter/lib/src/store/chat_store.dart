@@ -311,3 +311,32 @@ class SembastRunStore {
   /// Forget a run (it will not be offered again).
   Future<void> delete(String runId) => _store.record(runId).delete(db);
 }
+
+/// The core's workspace on the device: `VirtualFileSystem(store: SembastVfsStore(db))` keeps its
+/// files in the app's database (a store `files`, one record per `<namespace>:<path>`, as the
+/// browser core keeps them in IndexedDB). A record that is not a file is skipped.
+class SembastVfsStore implements VfsStore {
+  SembastVfsStore(this.db, {String storeName = 'files'})
+    : _store = stringMapStoreFactory.store(storeName);
+  final Database db;
+  final StoreRef<String, Map<String, Object?>> _store;
+
+  @override
+  Future<VirtualFile?> get(String key) async =>
+      VirtualFile.fromJson(await _store.record(key).get(db));
+
+  @override
+  Future<void> put(String key, VirtualFile file) => _store.record(key).put(db, file.toJson());
+
+  @override
+  Future<void> delete(String key) => _store.record(key).delete(db);
+
+  @override
+  Future<List<VirtualFile>> all(String prefix) async {
+    final records = await _store.find(
+      db,
+      finder: Finder(filter: Filter.custom((r) => '${r.key}'.startsWith(prefix))),
+    );
+    return [for (final r in records) ?VirtualFile.fromJson(r.value)];
+  }
+}

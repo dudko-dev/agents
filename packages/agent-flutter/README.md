@@ -204,6 +204,41 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   assistant is ready", with "Do not send") and goes once it is ready; an agent that could not
   start, or none, refuses it in words and keeps the text.
 
+### Files: the workspace
+
+`AgentChat(files: VirtualFileSystem(store: SembastVfsStore(db)))` - the Dart core's workspace (a
+port of the browser core's `VirtualFileSystem`, its files in the app's database) - and the agent's
+file tools over it (`createFileTools(vfs)`: `fs_list`, `fs_read` with a line range, `fs_write`
+with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
+
+- a **Files** button in the header opens `FilesPanel` - every file, "Add files" (the platform's
+  picker, under `/attachments/`, never over another file), each opened in its preview, downloaded
+  (the platform's save dialog) or deleted;
+- under an answer, `FileChips` for the files its run wrote (`file.written`; "no longer in the
+  files" once deleted) and `NamedFileChips` for the workspace files its text names - an inline code
+  span or a link whose whole content is an absolute path, never one in plain words, a code block or
+  a URL, percent-decoded BEFORE the path rules, kept only when the LISTING has it (nothing is read
+  to find out), at most 12, the scan linear in the text and capped at 100,000 characters
+  (agent-web-ui's `named-files.ts`, ported);
+- a workspace link of an answer opens its preview (`onOpenFile`, by default the panel at that file);
+- `FilePreview` by kind (`fileKindOf`): a page in the **sandboxed frame**, a picture, Markdown
+  formatted or as source, CSV / JSON / code / text as text (cut at 20,000 characters, "Show the
+  rest"), anything else "no preview";
+- the composer's attachments are written to the workspace before the message goes (all or
+  nothing: a write that fails deletes what this message wrote, says so, and the message does not
+  go), so the model is told where each file is.
+
+**The sandboxed frame** (`SandboxedFrame`, agent-web-ui's `html-preview.ts` ported, string for
+string): untrusted HTML gets our Content-Security-Policy as its first element (no network source
+at all, no frame, no form, scripts only with `htmlScripts: true`), inside a shell of ours whose own
+policy is `frame-src 'none'` (a frame may always navigate itself; only the embedding document stops
+it), in a frame sandboxed WITHOUT `allow-same-origin` - no access to the app, its keys or storage.
+On the web that is the web chat's own `<iframe srcdoc>`; on Android, iOS and macOS a WebView whose
+page holds the shell in a sandboxed frame (the page's own policy runs no script and loads nothing;
+its navigation is refused once loaded; JavaScript is off unless `htmlScripts`). Linux and Windows
+have no embedded web engine in Flutter: there a page is shown as its source, said so - never
+rendered another way.
+
 ### Labels in 33 languages
 
 Every string comes from `AgentLabels`: agent-web-ui's catalogs (`./locales`), GENERATED into
@@ -442,8 +477,9 @@ card asks for it.
 
 ## Not yet
 
-The other chat parts of the React package: files and the workspace panel, generated media,
-voice, the image viewer, page context; files dropped or pasted into the composer; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
+The other chat parts of the React package: generated media, voice, the image viewer, page
+context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
+embedded web engine: its source); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
 And in the core: a graph's skills; models on the device; voice; speech in an attachment (the core's transcription); other tabs / several windows on one conversation.
 

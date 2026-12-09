@@ -515,6 +515,35 @@ class MessageDeliveredEvent extends AgentEvent {
   Map<String, Object?> body() => {'id': id, 'text': text, 'at': at};
 }
 
+/// A file tool (`fs_write`) wrote a file of the workspace: emitted after a successful write.
+class FileWrittenEvent extends AgentEvent {
+  FileWrittenEvent({required this.path, required this.mediaType, required this.bytes, this.step});
+  final String path;
+  final String mediaType;
+  final int bytes;
+  final PlanStep? step;
+  @override
+  String get type => 'file.written';
+  @override
+  Map<String, Object?> body() => {
+    'path': path,
+    'mediaType': mediaType,
+    'bytes': bytes,
+    if (step != null) 'step': step!.toJson(),
+  };
+}
+
+/// A file tool (`fs_delete`) deleted a file that existed.
+class FileDeletedEvent extends AgentEvent {
+  FileDeletedEvent({required this.path, this.step});
+  final String path;
+  final PlanStep? step;
+  @override
+  String get type => 'file.deleted';
+  @override
+  Map<String, Object?> body() => {'path': path, if (step != null) 'step': step!.toJson()};
+}
+
 class StoppedEvent extends AgentEvent {
   StoppedEvent();
   @override

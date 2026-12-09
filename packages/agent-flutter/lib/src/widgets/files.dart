@@ -1,0 +1,878 @@
+// The workspace in the chat (the React package's `FilesPanel`, `FileChips`, `NamedFileChips`,
+// `WorkspaceFileLink`'s preview, `FilePreview`, `SourceView`, `SandboxedFrame`): the files the
+// person added and the agent wrote, a chip for each file an answer wrote or names, a preview by
+// kind - a page in the sandboxed frame (`html_preview.dart`'s three layers; its source as text
+// where the platform has no web engine), a picture, Markdown formatted or as source, text and code
+// as text - a download through the platform's save dialog, and the panel of every file.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dudko_agent/dudko_agent.dart' show VirtualFileSystem, VirtualFileInfo, VirtualFile;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../composer/composer_logic.dart' show freeAttachmentPath;
+import '../composer/pick_files.dart';
+import '../files/html_preview.dart';
+import '../files/named_files.dart';
+import '../files/sandboxed_surface.dart';
+import '../l10n/labels.dart';
+import '../theme/theme.dart';
+import 'format.dart';
+import 'markdown_view.dart';
+import 'parts.dart';
+
+/// How much of a text file a preview shows before "Show the rest" / a download.
+const filePreviewChars = 20000;
+
+/// The workspace as the chat shows it: the listing (kept up to date from the file system's
+/// changes), whether a path is a file of it (`NamedFileChips` asks the listing, never the store),
+/// reading and saving a file.
+class WorkspaceFiles extends ChangeNotifier {
+  WorkspaceFiles(this.vfs, {this.save}) {
+    _sub = vfs.changes.listen((_) => unawaited(refresh()));
+    unawaited(refresh());
+  }
+
+  final VirtualFileSystem vfs;
+
+  /// Saves a file for the person (default: the platform's save dialog, `FilePicker.saveFile`).
+  final Future<void> Function(String name, Uint8List bytes, String mediaType)? save;
+  StreamSubscription<Object?>? _sub;
+  List<VirtualFileInfo> _files = const [];
+  Set<String> _paths = const {};
+  bool _disposed = false;
+
+  List<VirtualFileInfo> get files => _files;
+  bool exists(String path) => _paths.contains(path);
+  VirtualFileInfo? info(String path) => _files.where((f) => f.path == path).firstOrNull;
+
+  Future<void> refresh() async {
+    final list = await vfs.list();
+    if (_disposed) return;
+    _files = list;
+    _paths = {for (final f in list) f.path};
+    notifyListeners();
+  }
+
+  Future<VirtualFile?> read(String path) => vfs.read(path);
+
+  /// Hand a file to the person (a download).
+  Future<void> download(String path) async {
+    final f = await vfs.read(path);
+    if (f == null) return;
+    final name = fileNameOf(path);
+    if (save != null) return save!(name, f.bytes, f.mimeType);
+    await FilePicker.saveFile(fileName: name, bytes: f.bytes, mimeType: f.mimeType);
+  }
+
+  /// Put picked files into the workspace (under `/attachments/`, never over another file).
+  Future<List<String>> add(List<PickedFile> picked) async {
+    final out = <String>[];
+    for (final p in picked) {
+      final path = await freeAttachmentPath(p.name, (x) async => await vfs.read(x) != null);
+      final kind = fileKindOf(path, p.mediaType);
+      if (kind == 'image' || kind == 'file') {
+        await vfs.write(path, p.bytes, mimeType: p.mediaType);
+      } else {
+        await vfs.write(path, utf8.decode(p.bytes, allowMalformed: true), mimeType: p.mediaType);
+      }
+      out.add(path);
+    }
+    return out;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _sub?.cancel();
+    super.dispose();
+  }
+}
+
+IconData _iconOf(String kind) => switch (kind) {
+  'image' => Icons.image_outlined,
+  'html' || 'code' || 'json' => Icons.code,
+  'csv' => Icons.table_chart_outlined,
+  'markdown' || 'text' => Icons.description_outlined,
+  _ => Icons.insert_drive_file_outlined,
+};
+
+String _kindLabel(AgentLabels l, String kind) => switch (kind) {
+  'image' => l.t('kind.image'),
+  'file' => l.t('kind.file'),
+  _ => l.t('kind.text'),
+};
+
+/// Text as source: monospace, selectable; HTML coloured by `tokenizeHtml` (drawn as text, never
+/// as markup), cut at [maxChars] with a note.
+class SourceView extends StatelessWidget {
+  const SourceView({super.key, required this.text, this.html = false, this.maxChars});
+  final String text;
+  final bool html;
+  final int? maxChars;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final cut = maxChars != null && text.length > maxChars!;
+    final shown = cut ? text.substring(0, maxChars) : text;
+    final base = t.text(size: t.fontSize * 0.84, mono: true);
+    final spans = html
+        ? [
+            for (final tok in tokenizeHtml(shown))
+              TextSpan(
+                text: tok.text,
+                style: switch (tok.kind) {
+                  'tag' => base.copyWith(color: t.accent),
+                  'attr' => base.copyWith(fontWeight: FontWeight.w600),
+                  'string' => base.copyWith(color: t.warn),
+                  'comment' => base.copyWith(color: t.muted, fontStyle: FontStyle.italic),
+                  _ => base,
+                },
+              ),
+          ]
+        : [TextSpan(text: shown, style: base)];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SelectableText.rich(TextSpan(children: spans)),
+        if (cut)
+          Padding(
+            padding: EdgeInsets.only(top: t.gap(6)),
+            child: Text(
+              l.t('fileCut', {'chars': maxChars}),
+              style: t.text(size: t.fontSize * 0.82, color: t.muted),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Untrusted HTML in the sandboxed frame (the web's three layers, `html_preview.dart`): no access
+/// to the app, no network, no navigation; scripts only with [scripts]. Where the platform has no
+/// web engine (Linux, Windows) it is its source, said so.
+class SandboxedFrame extends StatefulWidget {
+  const SandboxedFrame({
+    super.key,
+    required this.html,
+    this.scripts = false,
+    this.height = 300,
+    this.surfaceFactory,
+  });
+  final String html;
+  final bool scripts;
+  final double height;
+
+  /// Make the drawing surface (default: the platform's, `createSandboxedFrameSurface`; tests give
+  /// a fake).
+  final SandboxedFrameSurfaceFactory? surfaceFactory;
+
+  @override
+  State<SandboxedFrame> createState() => _SandboxedFrameState();
+}
+
+class _SandboxedFrameState extends State<SandboxedFrame> {
+  SandboxedFrameSurface? _surface;
+
+  @override
+  void initState() {
+    super.initState();
+    _make();
+  }
+
+  void _make() {
+    final surface = (widget.surfaceFactory ?? createSandboxedFrameSurface)();
+    _surface = surface;
+    if (surface != null) {
+      unawaited(
+        surface.load(widget.html, scripts: widget.scripts).then((_) {
+          if (mounted) setState(() {});
+        }),
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(SandboxedFrame old) {
+    super.didUpdateWidget(old);
+    if (old.html != widget.html || old.scripts != widget.scripts) {
+      _surface?.dispose();
+      _make();
+    }
+  }
+
+  @override
+  void dispose() {
+    _surface?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final surface = _surface;
+    if (surface == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l.t('htmlNoFrameHere'),
+            style: t.text(size: t.fontSize * 0.84, color: t.muted),
+          ),
+          SizedBox(height: t.gap(6)),
+          SourceView(text: widget.html, html: true, maxChars: filePreviewChars),
+        ],
+      );
+    }
+    return SizedBox(
+      height: clampFrameHeight(widget.height).toDouble(),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(t.radiusControl),
+        child: surface.build(context),
+      ),
+    );
+  }
+}
+
+/// A file's preview by its kind: a page in the sandboxed frame or as source, a picture, Markdown
+/// formatted or as source, text as text, anything else "no preview" - with a download.
+class FilePreview extends StatefulWidget {
+  const FilePreview({
+    super.key,
+    required this.files,
+    required this.path,
+    this.onClose,
+    this.htmlScripts = false,
+    this.htmlHeight = 300,
+    this.surfaceFactory,
+    this.onOpenImage,
+  });
+  final WorkspaceFiles files;
+  final String path;
+  final VoidCallback? onClose;
+
+  /// Run a page's own inline scripts in its frame (default off).
+  final bool htmlScripts;
+  final double htmlHeight;
+  final SandboxedFrameSurfaceFactory? surfaceFactory;
+
+  /// A picture tapped (the image viewer).
+  final void Function(String path)? onOpenImage;
+
+  @override
+  State<FilePreview> createState() => _FilePreviewState();
+}
+
+class _FilePreviewState extends State<FilePreview> {
+  VirtualFile? _file;
+  bool _read = false;
+  bool _source = false;
+  bool _tall = false;
+  bool _all = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(FilePreview old) {
+    super.didUpdateWidget(old);
+    if (old.path != widget.path) unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final f = await widget.files.read(widget.path);
+    if (!mounted) return;
+    setState(() {
+      _file = f;
+      _read = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final f = _file;
+    final name = fileNameOf(widget.path);
+    final kind = f == null ? 'file' : fileKindOf(f.path, f.mimeType);
+    final text = f == null || kind == 'image' || kind == 'file' ? '' : f.text;
+    final tooLarge = kind == 'html' && text.length > htmlPreviewMaxChars;
+    final canRender = kind == 'markdown' || (kind == 'html' && !tooLarge);
+    final source = !canRender || _source;
+    final linked = kind == 'html' && !source ? linkedFilesOf(text) : const <String>[];
+    Widget body;
+    if (!_read) {
+      body = const SizedBox(height: 24);
+    } else if (f == null) {
+      body = Text(l.t('fileGone'), style: t.text(color: t.muted));
+    } else if (kind == 'image') {
+      body = Semantics(
+        image: true,
+        label: name,
+        child: GestureDetector(
+          onTap: widget.onOpenImage == null ? null : () => widget.onOpenImage!(widget.path),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 360),
+            child: Image.memory(f.bytes, fit: BoxFit.contain, gaplessPlayback: true),
+          ),
+        ),
+      );
+    } else if (kind == 'file') {
+      body = Text(l.t('fileNoPreview'), style: t.text(color: t.muted));
+    } else if (kind == 'html' && !source) {
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SandboxedFrame(
+            html: text,
+            scripts: widget.htmlScripts,
+            height: _tall ? widget.htmlHeight * 2 : widget.htmlHeight,
+            surfaceFactory: widget.surfaceFactory,
+          ),
+          if (linked.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: t.gap(4)),
+              child: Text(
+                l.t('htmlLinkedFiles', {'names': linked.join(', ')}),
+                style: t.text(size: t.fontSize * 0.8, color: t.muted),
+              ),
+            ),
+        ],
+      );
+    } else if (kind == 'markdown' && !source) {
+      final shown = _all || text.length <= filePreviewChars
+          ? text
+          : text.substring(0, filePreviewChars);
+      body = AgentMarkdown(shown);
+    } else {
+      final long = text.length > 1200 || '\n'.allMatches(text).length > 16;
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (tooLarge)
+            Padding(
+              padding: EdgeInsets.only(bottom: t.gap(6)),
+              child: Text(l.t('htmlTooLarge'), style: t.text(color: t.muted)),
+            ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: long && !_all ? 320 : double.infinity),
+            child: SingleChildScrollView(
+              primary: false,
+              child: SourceView(text: text, html: kind == 'html', maxChars: filePreviewChars),
+            ),
+          ),
+          if (long)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ChatButton(
+                label: _all ? l.t('fileShowLess') : l.t('fileShowRest'),
+                onPressed: () => setState(() => _all = !_all),
+              ),
+            ),
+        ],
+      );
+    }
+    return ChatCard(
+      key: ValueKey('file-preview-${widget.path}'),
+      padding: EdgeInsets.all(t.gap(8)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(_iconOf(kind), size: 16, color: t.icon),
+              SizedBox(width: t.gap(6)),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: name,
+                          style: t.text(weight: FontWeight.w600),
+                        ),
+                        TextSpan(
+                          text:
+                              ' · ${kind == 'html' ? l.t('htmlFrameTitle') : _kindLabel(l, kind)}',
+                          style: t.text(size: t.fontSize * 0.84, color: t.muted),
+                        ),
+                      ],
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              if (canRender)
+                ChatIconButton(
+                  icon: source ? Icons.visibility_outlined : Icons.code,
+                  tooltip: source
+                      ? (kind == 'html' ? l.t('preview') : l.t('fileRendered'))
+                      : l.t('fileSource'),
+                  onPressed: () => setState(() => _source = !_source),
+                ),
+              if (kind == 'html' && !source)
+                ChatIconButton(
+                  icon: _tall ? Icons.unfold_less : Icons.unfold_more,
+                  tooltip: _tall ? l.t('htmlShorter') : l.t('htmlTaller'),
+                  onPressed: () => setState(() => _tall = !_tall),
+                ),
+              if (f != null)
+                ChatIconButton(
+                  icon: Icons.download_outlined,
+                  tooltip: l.t('fileDownload', {'name': name}),
+                  onPressed: () => unawaited(widget.files.download(widget.path)),
+                ),
+              if (widget.onClose != null)
+                ChatIconButton(
+                  icon: Icons.close,
+                  tooltip: l.t('closePreview'),
+                  onPressed: widget.onClose,
+                ),
+            ],
+          ),
+          if (kind == 'html' && f != null)
+            Padding(
+              padding: EdgeInsets.only(bottom: t.gap(6)),
+              child: Text(
+                source
+                    ? l.t('htmlSourceNote')
+                    : '${l.t('htmlSandboxed')} · ${l.t('htmlNoNetwork')}${widget.htmlScripts ? '' : ' · ${l.t('htmlScriptsOff')}'}',
+                style: t.text(size: t.fontSize * 0.8, color: t.muted),
+              ),
+            ),
+          body,
+          if (f != null)
+            Padding(
+              padding: EdgeInsets.only(top: t.gap(4)),
+              child: Text(
+                '${widget.path} · ${formatBytes(f.size)}'
+                '${text.isNotEmpty ? ' · ${l.t('fileLines', {'count': lineCountOfText(text)})}' : ''}',
+                style: t.text(size: t.fontSize * 0.78, color: t.muted),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The lines of a text as the core's `fs_read` counts them.
+int lineCountOfText(String text) {
+  final lines = text.split('\n');
+  return lines.length > 1 && lines.last.isEmpty ? lines.length - 1 : lines.length;
+}
+
+/// One file as a chip: its kind's icon, its name; gone from the workspace, it says so.
+class FileChip extends StatelessWidget {
+  const FileChip({
+    super.key,
+    required this.path,
+    this.mediaType,
+    this.gone = false,
+    this.open = false,
+    this.onTap,
+  });
+  final String path;
+  final String? mediaType;
+  final bool gone;
+  final bool open;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final name = fileNameOf(path);
+    final kind = fileKindOf(path, mediaType ?? '');
+    return Semantics(
+      button: !gone,
+      expanded: gone ? null : open,
+      label: gone ? '$name · ${l.t('fileGone')}' : l.t('fileOpen', {'name': name}),
+      excludeSemantics: true,
+      child: Tooltip(
+        message: path,
+        child: InkWell(
+          key: ValueKey('file-chip-$path'),
+          onTap: gone ? null : onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: minTarget),
+            padding: EdgeInsets.symmetric(horizontal: t.gap(10)),
+            decoration: BoxDecoration(
+              color: open ? t.accent.withValues(alpha: 0.12) : t.cardBg,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: open ? t.accent : t.cardBorder),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(_iconOf(kind), size: 16, color: gone ? t.muted : t.icon),
+                SizedBox(width: t.gap(6)),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 200),
+                  child: Text(
+                    gone ? '$name · ${l.t('fileGone')}' : name,
+                    overflow: TextOverflow.ellipsis,
+                    style: t
+                        .text(size: t.fontSize * 0.86, color: gone ? t.muted : t.fg)
+                        .copyWith(decoration: gone ? TextDecoration.lineThrough : null),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A row of file chips under a heading ("Files written in this answer: 2"); one opens its
+/// preview below the row.
+class FileChips extends StatefulWidget {
+  const FileChips({
+    super.key,
+    required this.files,
+    required this.paths,
+    this.mediaTypes = const {},
+    this.heading,
+    this.showHeader = true,
+    this.htmlScripts = false,
+    this.surfaceFactory,
+    this.onOpenImage,
+  });
+  final WorkspaceFiles files;
+  final List<String> paths;
+  final Map<String, String> mediaTypes;
+
+  /// The heading's words (default `filesWritten`).
+  final String? heading;
+  final bool showHeader;
+  final bool htmlScripts;
+  final SandboxedFrameSurfaceFactory? surfaceFactory;
+  final void Function(String path)? onOpenImage;
+
+  @override
+  State<FileChips> createState() => _FileChipsState();
+}
+
+class _FileChipsState extends State<FileChips> {
+  String? _open;
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.paths.isEmpty) return const SizedBox.shrink();
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    return ListenableBuilder(
+      listenable: widget.files,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.showHeader)
+            Padding(
+              padding: EdgeInsets.only(bottom: t.gap(4)),
+              child: Text(
+                widget.heading ?? l.n('filesWritten', widget.paths.length),
+                style: t.text(size: t.fontSize * 0.84, color: t.muted),
+              ),
+            ),
+          Wrap(
+            spacing: t.gap(6),
+            runSpacing: t.gap(6),
+            children: [
+              for (final p in widget.paths)
+                FileChip(
+                  path: p,
+                  mediaType: widget.mediaTypes[p] ?? widget.files.info(p)?.mimeType,
+                  gone: !widget.files.exists(p),
+                  open: _open == p,
+                  onTap: () => setState(() => _open = _open == p ? null : p),
+                ),
+            ],
+          ),
+          if (_open != null && widget.files.exists(_open!))
+            Padding(
+              padding: EdgeInsets.only(top: t.gap(6)),
+              child: FilePreview(
+                files: widget.files,
+                path: _open!,
+                htmlScripts: widget.htmlScripts,
+                surfaceFactory: widget.surfaceFactory,
+                onOpenImage: widget.onOpenImage,
+                onClose: () => setState(() => _open = null),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The workspace files an answer NAMES in its text (`pathsNamedIn` → `namedFilesOf` on the
+/// listing): chips under it, at most [max], without the ones it wrote ([exclude]).
+class NamedFileChips extends StatelessWidget {
+  const NamedFileChips({
+    super.key,
+    required this.files,
+    required this.text,
+    this.exclude = const [],
+    this.max = namedFilesMax,
+    this.htmlScripts = false,
+    this.surfaceFactory,
+    this.onOpenImage,
+  });
+  final WorkspaceFiles files;
+  final String text;
+  final Iterable<String> exclude;
+  final int max;
+  final bool htmlScripts;
+  final SandboxedFrameSurfaceFactory? surfaceFactory;
+  final void Function(String path)? onOpenImage;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: files,
+    builder: (context, _) {
+      final paths = namedFilesOf(pathsNamedIn(text), files.exists, exclude: exclude, max: max);
+      if (paths.isEmpty) return const SizedBox.shrink();
+      return FileChips(
+        files: files,
+        paths: paths,
+        heading: AgentLabels.of(context).n('filesNamed', paths.length),
+        htmlScripts: htmlScripts,
+        surfaceFactory: surfaceFactory,
+        onOpenImage: onOpenImage,
+      );
+    },
+  );
+}
+
+/// Every file of the workspace: add (the platform's picker), open (its preview), download, delete.
+class FilesPanel extends StatefulWidget {
+  const FilesPanel({
+    super.key,
+    required this.files,
+    this.pick,
+    this.allowDelete = true,
+    this.htmlScripts = false,
+    this.surfaceFactory,
+    this.onOpenImage,
+    this.initialPath,
+  });
+  final WorkspaceFiles files;
+
+  /// The picker for "Add files" (default: the platform's; null result: nothing added).
+  final Future<List<PickedFile>> Function()? pick;
+  final bool allowDelete;
+  final bool htmlScripts;
+  final SandboxedFrameSurfaceFactory? surfaceFactory;
+  final void Function(String path)? onOpenImage;
+
+  /// The file to open at once ("Show in Files").
+  final String? initialPath;
+
+  @override
+  State<FilesPanel> createState() => _FilesPanelState();
+}
+
+class _FilesPanelState extends State<FilesPanel> {
+  late String? _open = widget.initialPath;
+
+  Future<void> _add() async {
+    List<PickedFile> picked;
+    try {
+      picked = await (widget.pick ?? pickComposerFiles)();
+    } catch (_) {
+      return;
+    }
+    await widget.files.add(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    return ListenableBuilder(
+      listenable: widget.files,
+      builder: (context, _) {
+        final files = widget.files.files;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      '${l.t('files')} · ${files.length}',
+                      style: t.text(weight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+                ChatButton(
+                  key: const ValueKey('files-add'),
+                  icon: Icons.upload_file,
+                  label: l.t('upload'),
+                  onPressed: () => unawaited(_add()),
+                ),
+              ],
+            ),
+            SizedBox(height: t.gap(8)),
+            if (files.isEmpty)
+              Padding(
+                padding: EdgeInsets.all(t.gap(8)),
+                child: Text(l.t('filesEmpty'), style: t.text(color: t.muted)),
+              ),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final f in files) ...[
+                    Semantics(
+                      button: true,
+                      expanded: _open == f.path,
+                      child: InkWell(
+                        key: ValueKey('files-row-${f.path}'),
+                        onTap: () => setState(() => _open = _open == f.path ? null : f.path),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: minTarget),
+                          child: Row(
+                            children: [
+                              SizedBox(width: t.gap(4)),
+                              Icon(
+                                _iconOf(fileKindOf(f.path, f.mimeType)),
+                                size: 18,
+                                color: t.icon,
+                              ),
+                              SizedBox(width: t.gap(8)),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      fileNameOf(f.path),
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t.text(weight: FontWeight.w600),
+                                    ),
+                                    Text(
+                                      '${f.path} · ${formatBytes(f.size)}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t.text(size: t.fontSize * 0.8, color: t.muted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              ChatIconButton(
+                                icon: Icons.download_outlined,
+                                tooltip: l.t('fileDownload', {'name': fileNameOf(f.path)}),
+                                onPressed: () => unawaited(widget.files.download(f.path)),
+                              ),
+                              if (widget.allowDelete)
+                                ChatIconButton(
+                                  icon: Icons.delete_outline,
+                                  tooltip: '${l.t('delete')} ${fileNameOf(f.path)}',
+                                  onPressed: () => unawaited(widget.files.vfs.delete(f.path)),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_open == f.path)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: t.gap(8)),
+                        child: FilePreview(
+                          files: widget.files,
+                          path: f.path,
+                          htmlScripts: widget.htmlScripts,
+                          surfaceFactory: widget.surfaceFactory,
+                          onOpenImage: widget.onOpenImage,
+                          onClose: () => setState(() => _open = null),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Open [FilesPanel] over the chat (a sheet; the whole screen on a phone).
+Future<void> showFilesPanel(
+  BuildContext context,
+  WorkspaceFiles files, {
+  String? path,
+  bool htmlScripts = false,
+  SandboxedFrameSurfaceFactory? surfaceFactory,
+  void Function(String path)? onOpenImage,
+}) {
+  final theme = AgentChatTheme.of(context);
+  final labels = AgentLabels.of(context);
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) {
+      final narrow = MediaQuery.sizeOf(ctx).width < 600;
+      final panel = AgentChatThemeScope(
+        theme: theme,
+        child: AgentLabelsScope(
+          labels: labels,
+          child: Material(
+            color: theme.bg,
+            child: SafeArea(
+              child: Padding(
+                padding: EdgeInsets.all(theme.gap(12)),
+                child: Column(
+                  children: [
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: ChatIconButton(
+                        icon: Icons.close,
+                        tooltip: labels.t('close'),
+                        onPressed: () => Navigator.of(ctx).pop(),
+                      ),
+                    ),
+                    Expanded(
+                      child: FilesPanel(
+                        files: files,
+                        initialPath: path,
+                        htmlScripts: htmlScripts,
+                        surfaceFactory: surfaceFactory,
+                        onOpenImage: onOpenImage,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return narrow
+          ? Dialog.fullscreen(child: panel)
+          : Dialog(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720, maxHeight: 760),
+                child: panel,
+              ),
+            );
+    },
+  );
+}

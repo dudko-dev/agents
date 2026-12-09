@@ -68,6 +68,16 @@ avoided goes in the README.
   TypeScript files is made here too. Widgets: `widgets/composer.dart` (`AgentComposer`,
   `agentCommands`, `composerMessage`), `widgets/model_menu.dart` (the model chip / menu / picker,
   the thinking chip); `test/composer_test.dart` (what a person does, 320 / 390 px, the guidelines).
+- `lib/src/files/` — `html_preview.dart` (agent-web-ui's `html-preview.ts`: the sandboxed frame's
+  security core - the policy, the tokens, the policy first, the shell; `buildSandboxedHostPage`, a
+  device WebView's page around the same shell), `named_files.dart` (`named-files.ts` +
+  `file-kinds.ts`), `sandboxed_surface*.dart` (an `<iframe>` on the web, a WebView on Android / iOS /
+  macOS, none on Linux / Windows - the source then). `tool/gen_files_fixtures.mjs` writes
+  `test/generated/files_cases.json`, `test/files_logic_test.dart` runs the port on it, the
+  generator's `--check`, and a test for each guard (mutation-checked). Widgets: `widgets/files.dart`
+  (`WorkspaceFiles`, `FilesPanel`, `FileChips`, `NamedFileChips`, `FilePreview`, `SourceView`,
+  `SandboxedFrame`); `composer/save_attachments.dart`; `SembastVfsStore` in `store/chat_store.dart`.
+  `test/files_test.dart` (the chat with a workspace, a fake surface, 320 / 390 px).
 - `lib/src/store/chat_binding.dart` — `ChatBinding`, `isChatId`, `ChatChangeCause`: a port of
   agent-web-ui's `chat-binding.ts` (`AgentChat`'s `chatId` / `onChatChange`); a change to one is
   made in the other. `test/chat_binding_test.dart`.
@@ -169,7 +179,12 @@ cap and order, nothing but `ping` before `ui/initialize`, links / messages / dow
 a linked file read from the app's own server and judged again, full screen only declared and on a
 press, every "yes" an `ArmedButton` (shown, uncovered and still 500 ms; a held key never counts),
 an app's tool call through the agent's gate with its frame, one request per app at a time, no app
-without an origin of its own), and the notebook's
+without an origin of its own), the sandboxed frame's (never
+`allow-same-origin` or a navigation / popup / form / modal / download token, the policy first and
+with no network source, the shell's `frame-src 'none'`, the document escaped into its `srcdoc`, the
+device page's own policy, its navigation refused once loaded, JavaScript off without scripts, no
+rendering where there is no web engine), the named files' (only paths the listing has, decoded
+before the rules, fences and code spans, the caps, the linear scan), and the notebook's
 (never a lesson's instructions in the state, only the agent's own lessons, a stored record that is
 not a skill skipped, a bad name never written, Undo once): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).

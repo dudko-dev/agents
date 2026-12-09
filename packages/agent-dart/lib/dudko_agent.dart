@@ -35,6 +35,8 @@ export 'src/decision.dart';
 export 'src/decision_logprobs.dart';
 export 'src/decision_provider.dart';
 export 'src/events.dart';
+export 'src/files/tools.dart';
+export 'src/files/vfs.dart';
 export 'src/images.dart';
 export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson, jsonCopy;
 export 'src/learning.dart';

@@ -222,7 +222,9 @@ class AgentComposer extends StatefulWidget {
   final bool running;
 
   /// A new message: the typed text and every attachment shown (the host's and the composer's).
-  final void Function(String text, List<ComposerAttachment> attachments) onSend;
+  /// What it answers (also later, a Future) is said as a notice when it is words: the message did
+  /// not go (its attachments could not be saved, say) - the box and the attachments are kept.
+  final FutureOr<String?> Function(String text, List<ComposerAttachment> attachments) onSend;
 
   /// Said while the agent works: false when it could not be delivered.
   final bool Function(String text)? onSteer;
@@ -536,7 +538,28 @@ class _AgentComposerState extends State<AgentComposer> {
         return;
     }
     final attachments = _all;
-    widget.onSend(text, attachments);
+    final sent = widget.onSend(text, attachments);
+    if (sent is Future<String?>) {
+      unawaited(
+        sent.then((refused) {
+          if (!mounted) return;
+          if (refused != null) {
+            _say(_Notice(refused, tone: 'error'));
+          } else {
+            _clearSent();
+          }
+        }),
+      );
+      return;
+    }
+    if (sent != null) {
+      _say(_Notice(sent, tone: 'error'));
+      return;
+    }
+    _clearSent();
+  }
+
+  void _clearSent() {
     setState(() {
       _own.clear();
       _notices.clear();

@@ -68,6 +68,8 @@ class _DemoAppState extends State<DemoApp> {
   String _lang = _option('lang') ?? 'en';
 
   Database? _db;
+  // The workspace on the device: what the person attaches and the agent writes (`fs_*` tools).
+  VirtualFileSystem? _files;
   AgentController? _controller;
   String? _source;
   // The person's MCP servers: their tools go to an agent on this device.
@@ -92,7 +94,10 @@ class _DemoAppState extends State<DemoApp> {
     unawaited(_loadMcp());
     final db = await openAgentDatabase(name: 'dudko-agent-demo.db');
     if (!mounted) return;
-    setState(() => _db = db);
+    setState(() {
+      _db = db;
+      _files = VirtualFileSystem(store: SembastVfsStore(db), namespace: 'demo');
+    });
     if (_option('mcp') != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openMcp());
     }
@@ -152,7 +157,13 @@ class _DemoAppState extends State<DemoApp> {
     if (ask != null) unawaited(controller.run(ask));
   }
 
-  void _connectLocal(AgentConfig config) {
+  void _connectLocal(AgentConfig input) {
+    final files = _files;
+    // The agent on the device gets the workspace's tools: it reads what was attached and writes
+    // reports, pages and data the person opens from the chat.
+    final config = files == null
+        ? input
+        : input.copyWith(tools: {...?input.tools, ...createFileTools(files)});
     _base = config;
     _thinking = 'off';
     _mcpVersion = _mcp.version;
@@ -305,6 +316,7 @@ class _DemoAppState extends State<DemoApp> {
                         ),
                     ],
                     longText: const ComposerLongText(maxInputChars: 8000),
+                    files: controller is LocalAgentController ? _files : null,
                     // Their questions come here; an agent on a server has its own servers.
                     mcp: _source == null ? _mcp : null,
                     onOpenElicitationLink: openElicitationLink,

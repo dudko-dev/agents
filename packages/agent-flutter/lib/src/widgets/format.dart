@@ -45,3 +45,10 @@ String formatCountdown(Duration d) {
   final s = d.inSeconds < 0 ? 0 : d.inSeconds;
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
+
+/// A file's size: bytes, KB or MB (1,024 per step).
+String formatBytes(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(bytes < 10 * 1024 ? 1 : 0)} KB';
+  return '${(bytes / 1024 / 1024).toStringAsFixed(1)} MB';
+}

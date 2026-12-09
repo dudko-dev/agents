@@ -1,0 +1,328 @@
+// The workspace in the chat: the files an answer wrote and names as chips, a preview by kind (a
+// page only in the sandboxed frame - the shell built by `html_preview.dart` - or as source where
+// there is no web engine; Markdown formatted or as source; text as text), the Files panel (add,
+// open, delete), attachments saved there before a message goes - at 320 and 390 px with the
+// accessibility guidelines.
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers/fake_controller.dart';
+
+class FakeSurface implements SandboxedFrameSurface {
+  static final loads = <({String html, bool scripts})>[];
+  static int disposed = 0;
+  @override
+  Future<void> load(String html, {bool scripts = false}) async =>
+      loads.add((html: html, scripts: scripts));
+  @override
+  Widget build(BuildContext context) => const ColoredBox(
+    key: ValueKey('fake-frame'),
+    color: Color(0xffeeeeee),
+    child: SizedBox.expand(),
+  );
+  @override
+  void dispose() => disposed++;
+}
+
+Future<void> pumpChat(
+  WidgetTester tester,
+  Widget chat, {
+  Size size = const Size(390, 844),
+  Brightness brightness = Brightness.light,
+}) async {
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(body: SafeArea(child: chat)),
+    ),
+  );
+  await tester.pump();
+}
+
+/// Let the workspace's async reads land.
+Future<void> settle(WidgetTester tester) async {
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+  await tester.pump();
+  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+  await tester.pump();
+}
+
+const page = '<!doctype html><title>Site</title><link href="style.css"><p>Hello</p>';
+
+List<Map<String, Object?>> run(String answer) => [
+  {'type': 'run.start', 'goal': 'Make a site'},
+  {
+    'type': 'file.written',
+    'path': '/site/index.html',
+    'mediaType': 'text/html',
+    'bytes': page.length,
+  },
+  {'type': 'final', 'text': answer},
+  {'type': 'done'},
+];
+
+Future<VirtualFileSystem> workspace() async {
+  final vfs = VirtualFileSystem();
+  await vfs.write('/site/index.html', page, mimeType: 'text/html');
+  await vfs.write('/notes/a.md', '# Notes\n\n**bold** point');
+  await vfs.write('/r.csv', 'a,b\n1,2\n');
+  return vfs;
+}
+
+void main() {
+  setUp(FakeSurface.loads.clear);
+
+  testWidgets('a written page: a chip, its preview in the sandboxed frame, its source', (
+    tester,
+  ) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('Done: the site is in `/site/index.html`.'));
+    await pumpChat(
+      tester,
+      AgentChat(controller: c, files: vfs, sandboxedFrameFactory: FakeSurface.new),
+    );
+    await settle(tester);
+    expect(find.text('Files written in this answer: 1'), findsOneWidget);
+    // The page it wrote is not named twice (excluded from the named chips).
+    expect(find.text('Files in this answer: 1'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('file-chip-/site/index.html')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('fake-frame')), findsOneWidget);
+    expect(FakeSurface.loads.single.html, page);
+    expect(FakeSurface.loads.single.scripts, isFalse);
+    expect(find.textContaining('isolated · no network · scripts off'), findsOneWidget);
+    expect(find.text('linked files are not loaded: style.css'), findsOneWidget);
+    await tester.tap(find.byTooltip('Source'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('fake-frame')), findsNothing);
+    expect(find.textContaining('<p>Hello</p>', findRichText: true), findsOneWidget);
+    expect(find.text('shown as text, nothing runs'), findsOneWidget);
+  });
+
+  testWidgets('htmlScripts runs a page\'s own scripts - still in the sandboxed frame', (
+    tester,
+  ) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('Done.'));
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        files: vfs,
+        htmlScripts: true,
+        sandboxedFrameFactory: FakeSurface.new,
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('file-chip-/site/index.html')));
+    await settle(tester);
+    expect(FakeSurface.loads.single.scripts, isTrue);
+  });
+
+  testWidgets('no web engine on the platform: the page is its source, said so', (tester) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('Done.'));
+    await pumpChat(tester, AgentChat(controller: c, files: vfs, sandboxedFrameFactory: () => null));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('file-chip-/site/index.html')));
+    await settle(tester);
+    expect(find.textContaining('cannot draw the page in an isolated frame'), findsOneWidget);
+    expect(find.textContaining('<p>Hello</p>', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('the files an answer names: only those of the workspace, each once', (tester) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()
+      ..events([
+        {'type': 'run.start', 'goal': 'Summarise'},
+        {
+          'type': 'final',
+          'text':
+              'See `/notes/a.md`, [the table](/r.csv), `/missing.md` and [again](/notes/a.md).\n```\n`/r.csv`\n```',
+        },
+        {'type': 'done'},
+      ]);
+    await pumpChat(tester, AgentChat(controller: c, files: vfs));
+    await settle(tester);
+    expect(find.text('Files in this answer: 2'), findsOneWidget);
+    expect(find.byKey(const ValueKey('file-chip-/notes/a.md')), findsOneWidget);
+    expect(find.byKey(const ValueKey('file-chip-/r.csv')), findsOneWidget);
+    expect(find.byKey(const ValueKey('file-chip-/missing.md')), findsNothing);
+    // Markdown: formatted, then its source.
+    await tester.tap(find.byKey(const ValueKey('file-chip-/notes/a.md')));
+    await settle(tester);
+    expect(find.text('Notes'), findsWidgets);
+    await tester.tap(find.byTooltip('Source'));
+    await settle(tester);
+    expect(find.textContaining('**bold** point', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('a file deleted after the answer: its chip says it is gone', (tester) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('Done.'));
+    await pumpChat(tester, AgentChat(controller: c, files: vfs));
+    await settle(tester);
+    await tester.runAsync(() => vfs.delete('/site/index.html'));
+    await settle(tester);
+    expect(find.textContaining('no longer in the files'), findsOneWidget);
+  });
+
+  testWidgets('the Files panel: every file, add one, open one, delete one', (tester) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController();
+    await pumpChat(tester, AgentChat(controller: c, files: vfs, title: 'A'));
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('files-open')));
+    await tester.pumpAndSettle();
+    expect(find.text('Files · 3'), findsOneWidget);
+    expect(find.byKey(const ValueKey('files-row-/r.csv')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('files-row-/r.csv')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('file-preview-/r.csv')), findsOneWidget);
+    await tester.tap(find.byTooltip('Delete r.csv'));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('files-row-/r.csv')), findsNothing);
+    expect(find.text('Files · 2'), findsOneWidget);
+  });
+
+  testWidgets('FilesPanel: "Add files" writes under /attachments/, never over a file', (
+    tester,
+  ) async {
+    final vfs = VirtualFileSystem();
+    late WorkspaceFiles files;
+    await tester.runAsync(() async {
+      await vfs.write('/attachments/a.txt', 'old');
+      files = WorkspaceFiles(vfs);
+    });
+    addTearDown(files.dispose);
+    await pumpChat(
+      tester,
+      FilesPanel(
+        files: files,
+        pick: () async => [
+          PickedFile(
+            name: 'a.txt',
+            mediaType: 'text/plain',
+            bytes: Uint8List.fromList(utf8.encode('new')),
+          ),
+        ],
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('files-add')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('files-row-/attachments/a-2.txt')), findsOneWidget);
+    final old = await tester.runAsync(() => vfs.read('/attachments/a.txt'));
+    expect(old!.content, 'old');
+  });
+
+  testWidgets(
+    'attachments are saved in the workspace before the message goes, named to the model',
+    (tester) async {
+      final vfs = VirtualFileSystem();
+      final c = FakeController();
+      await pumpChat(
+        tester,
+        AgentChat(
+          controller: c,
+          files: vfs,
+          attachmentOptions: ComposerAttachmentOptions(
+            pick: () async => [
+              PickedFile(
+                name: 'notes.md',
+                mediaType: 'text/markdown',
+                bytes: Uint8List.fromList(utf8.encode('# N')),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Attach files'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      await tester.enterText(find.byKey(const ValueKey('composer-input')), 'Read it');
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Send'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      final goal = c.calls.firstWhere((x) => x.startsWith('run:'));
+      expect(goal, contains('### notes.md (also saved as /attachments/notes.md)'));
+      final saved = await tester.runAsync(() => vfs.read('/attachments/notes.md'));
+      expect(saved!.content, '# N');
+    },
+  );
+
+  testWidgets('a save that fails: the message does not go, said in words, files kept', (
+    tester,
+  ) async {
+    final vfs = VirtualFileSystem(maxFileBytes: 2);
+    final c = FakeController();
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        files: vfs,
+        attachmentOptions: ComposerAttachmentOptions(
+          pick: () async => [
+            PickedFile(
+              name: 'big.txt',
+              mediaType: 'text/plain',
+              bytes: Uint8List.fromList(utf8.encode('too big')),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('Attach files'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('composer-input')), 'Read it');
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('Send'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    expect(c.calls.where((x) => x.startsWith('run:')), isEmpty);
+    expect(find.textContaining('big.txt: could not be saved'), findsOneWidget);
+    expect(find.textContaining('big.txt'), findsWidgets);
+    expect(await tester.runAsync(vfs.list), isEmpty);
+  });
+
+  for (final width in [320.0, 390.0]) {
+    for (final brightness in Brightness.values) {
+      testWidgets('${width.round()} px, ${brightness.name}: chips and a preview - a11y', (
+        tester,
+      ) async {
+        final vfs = (await tester.runAsync(workspace))!;
+        final c = FakeController()..events(run('See `/notes/a.md` and `/r.csv`.'));
+        await pumpChat(
+          tester,
+          AgentChat(controller: c, files: vfs, title: 'A', sandboxedFrameFactory: FakeSurface.new),
+          size: Size(width, 900),
+          brightness: brightness,
+        );
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('file-chip-/r.csv')));
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      });
+    }
+  }
+}
