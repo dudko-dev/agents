@@ -75,6 +75,7 @@ class AgentContext {
     this.setCurrentStep,
     this.userUpdates,
     this.takeRoundUpdates,
+    this.mcpInstructions,
   });
 
   ResolvedConfig config;
@@ -117,6 +118,10 @@ class AgentContext {
   final List<String> Function()? userUpdates;
   final List<String> Function()? takeRoundUpdates;
 
+  /// The rendered instructions of the MCP servers whose tools are mounted
+  /// (`renderMcpInstructions`); null when none sent any or `config.mcpInstructions` is false.
+  final String? mcpInstructions;
+
   List<HistoryMessage> get historyMessages => [
     for (final m in history) (role: m.role, content: m.content),
   ];
@@ -153,6 +158,7 @@ class AgentContext {
     setCurrentStep: setCurrentStep,
     userUpdates: userUpdates,
     takeRoundUpdates: takeRoundUpdates,
+    mcpInstructions: mcpInstructions,
   );
 
   bool get aborted => signal?.aborted == true;
@@ -198,7 +204,13 @@ int _capWindow(AgentContext ctx, ThinkingStage stage) =>
     ctx.config.compaction.contextWindowTokens;
 
 StageCallOptions stageCall(AgentContext ctx, ThinkingStage stage, String baseSystem) {
-  final system = withSystem(baseSystem, ctx.raw.systemPrompt);
+  // The MCP servers' instructions go to the stages that choose and call tools, after the stage's
+  // own text and under their own preamble: third-party text.
+  final mcp = ctx.mcpInstructions;
+  final withMcp = mcp != null && mcp.isNotEmpty && (stage == 'planner' || stage == 'executor')
+      ? '$baseSystem\n\n$mcp'
+      : baseSystem;
+  final system = withSystem(withMcp, ctx.raw.systemPrompt);
   final thinking = resolveThinking(thinkingFor(stage, ctx.raw.thinking, ctx.raw.stageThinking));
   final cap = stageReasons(ctx.raw, stage)
       ? (stageOutputCap(ctx.raw, stage, _capWindow(ctx, stage)).tokens ?? 0)

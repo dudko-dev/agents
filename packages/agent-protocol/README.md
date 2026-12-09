@@ -219,7 +219,11 @@ The runner serves the scripted model, starts the HARNESS command once per scenar
 **The harness contract** (`src/core-scenario.ts`):
 
 - in: the scenario JSON on stdin; the model's base URL in `AGENT_CONFORMANCE_MODEL_URL`, its id in
-  `AGENT_CONFORMANCE_MODEL`;
+  `AGENT_CONFORMANCE_MODEL`; when the scenario has `mcp.servers`, the runner starts those MCP
+  servers (the test MCP server of `packages/test-servers`: tools `echo`, `secret`, `boom`) for the
+  run and puts `{ "<name>": { "url", "protocol" } }` in `AGENT_CONFORMANCE_MCP_SERVERS`: the
+  harness connects them through its core's own MCP client (Streamable HTTP, `protocol` 'legacy' or
+  'modern') and adds their tools, named `<server>__<tool>`;
 - out, one JSON object per line on stdout: `{"harness": {"core": "<name>", "version": "<x>"}}`
   first, then `{"event": <AgentEvent>}` for every event in order, then
   `{"result": {"text", "steps", "stopped", "usage": {"inputTokens", "outputTokens", "totalTokens"}, "raw"?}}`
@@ -251,6 +255,7 @@ is the `web` entry).
 | `tool-search` | `toolSelectionStrategy: 'search'`: `find_tools`, `tools.discovered`, the found tool offered and called |
 | `orchestrator-review-loop` | `mode: 'orchestrator'`: a graph (draft, review, build) the engine runs, each node a helper; the reviewer sends the work back once, the editor keeps the graph, and on its last visit the reviewer's way on is taken - the loop ends in the builder, whose words are the answer |
 | `orchestrator-node-failed` | `mode: 'orchestrator'`: a node whose step says [BLOCKER] in one sentence fails its visit; the editor keeps the graph, so it stops there, the next node never runs and the synthesizer says what failed |
+| `mcp-tool-call` | `mcp`: two MCP servers the runner starts (`packages/test-servers`), one on the 2025 revisions and one on 2026-07-28; their tools mounted as `<server>__<tool>`, one of each called, the servers' answers the tools' results |
 
 The model's JSON replies are SUPERSETS of what both cores take (a plan's step with `id`,
 `description`, `expectedOutcome`; a replanner decision with both `mode` and `decision`): see below.

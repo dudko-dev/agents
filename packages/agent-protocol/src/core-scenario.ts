@@ -29,6 +29,13 @@ export interface ICoreTool {
   error?: string
 }
 
+export interface ICoreMcpServer {
+  // The revisions it speaks: 'legacy' (default, the 2025 revisions) or 'modern' (2026-07-28).
+  protocol?: 'legacy' | 'modern'
+  // The `instructions` of its initialize / server/discover result.
+  instructions?: string
+}
+
 export interface ICoreScenario {
   protocolVersion: string
   name: string
@@ -45,6 +52,11 @@ export interface ICoreScenario {
   }
   // The ask_user tool on, and what the person answers.
   askUser?: { answer: unknown }
+  // MCP servers the runner starts for the run (`packages/test-servers`' server: the tools `echo`,
+  // `secret`, `boom`, by the revision given and with the instructions given); a harness reads
+  // their URLs from MCP_SERVERS_ENV and connects them its core's own way. The tools are mounted
+  // as `<server>__<tool>`.
+  mcp?: { servers: Record<string, ICoreMcpServer> }
   // The conversation before the run.
   history?: { role: 'user' | 'assistant'; content: string }[]
   goal: string
@@ -81,3 +93,5 @@ export interface ICoreResult {
 
 export const MODEL_URL_ENV = 'AGENT_CONFORMANCE_MODEL_URL'
 export const MODEL_ID_ENV = 'AGENT_CONFORMANCE_MODEL'
+// The scenario's MCP servers as JSON: `{ "<name>": { "url", "protocol" } }`.
+export const MCP_SERVERS_ENV = 'AGENT_CONFORMANCE_MCP_SERVERS'

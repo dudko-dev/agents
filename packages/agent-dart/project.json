@@ -27,7 +27,7 @@
       "options": { "cwd": "packages/agent-dart" },
       "dependsOn": ["dart:get"],
       "cache": true,
-      "inputs": ["default"]
+      "inputs": ["default", { "input": "default", "projects": ["@dudko.dev/test-servers"] }]
     },
     "dart:conformance": {
       "command": "mkdir -p build && dart compile exe bin/conformance_harness.dart -o build/conformance_harness && node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/conformance/core-runner.ts --harness build/conformance_harness --verbose",
