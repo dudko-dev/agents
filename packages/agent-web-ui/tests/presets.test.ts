@@ -63,6 +63,37 @@ test('a solid preset: its text over its own surfaces is WCAG AA', () => {
   }
 })
 
+test('the default look: secondary text over every surface it sits on is WCAG AA, light and dark', () => {
+  // The sheet's first block (light) and the forced dark one. The muted text sits on the page, the
+  // cards (the activity's summary) and an answer's bubble (where the Flutter chat draws the
+  // activity): #6b7280 measured 4.39:1 over the light bubble.
+  const block = (selector: string) => {
+    const start = css.indexOf(selector)
+    assert.ok(start >= 0, selector)
+    const body = css.slice(start, css.indexOf('}', start))
+    const tokens: Record<string, string> = {}
+    for (const m of body.matchAll(/(--awr-[a-z0-9-]+):\s*([^;]+);/g)) tokens[m[1]] = m[2].trim()
+    return tokens
+  }
+  const light = block(':where(.awr-chat, .awr-theme) {')
+  const dark = { ...light, ...block(":where(.awr-chat, .awr-theme)[data-awr-theme='dark'] {") }
+  for (const [scheme, t] of [
+    ['light', light],
+    ['dark', dark],
+  ] as const) {
+    const c = (name: string) => {
+      const color = parseCssColor(t[name] ?? '')
+      assert.ok(color, `${scheme}: ${name}`)
+      return color
+    }
+    for (const surface of ['--awr-bg', '--awr-subtle', '--awr-assistant-bg'])
+      for (const text of ['--awr-fg', '--awr-muted']) {
+        const ratio = contrastRatio(c(text), c(surface))
+        assert.ok(ratio >= WCAG_AA_TEXT, `${scheme}: ${text} over ${surface}: ${ratio.toFixed(2)}`)
+      }
+  }
+})
+
 test('chatPresetOf finds a preset by its id, and nothing else', () => {
   assert.equal(chatPresetOf('paper')?.name, 'Paper')
   assert.equal(chatPresetOf('contrast')?.theme, 'light')

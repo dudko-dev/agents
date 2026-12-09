@@ -14,7 +14,7 @@
 :where(.awr-pipeline, .awr-canvas:not(.awr-pipeline .awr-canvas)) {
   --awr-bg: #ffffff;
   --awr-fg: #1a1a1a;
-  --awr-muted: #6b7280;
+  --awr-muted: #636a77;
   --awr-border: #e5e7eb;
   --awr-subtle: #f6f7f9;
   --awr-accent: #4f46e5;
@@ -1667,7 +1667,7 @@ button.awr-pvisit__file {
 :where(.awr-graph) {
   --awr-bg: #ffffff;
   --awr-fg: #1a1a1a;
-  --awr-muted: #6b7280;
+  --awr-muted: #636a77;
   --awr-border: #e5e7eb;
   --awr-subtle: #f6f7f9;
   --awr-accent: #4f46e5;

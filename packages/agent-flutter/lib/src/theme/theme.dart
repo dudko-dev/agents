@@ -224,7 +224,7 @@ class AgentChatTheme {
       ? _c('--awr-glass-canvas', _c('--awr-bg', const Color(0xffffffff)))
       : _c('--awr-bg', const Color(0xffffffff));
   Color get fg => _c('--awr-fg', const Color(0xff1a1a1a));
-  Color get muted => _c('--awr-muted', const Color(0xff6b7280));
+  Color get muted => _c('--awr-muted', const Color(0xff636a77));
   Color get icon => _c('--awr-icon', muted);
   Color get border => _c('--awr-border', const Color(0xffe5e7eb));
   Color get subtle => _c('--awr-subtle', const Color(0xfff6f7f9));

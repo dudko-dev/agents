@@ -11,7 +11,7 @@
 :where(.awr-chat, .awr-theme) {
   --awr-bg: #ffffff;
   --awr-fg: #1a1a1a;
-  --awr-muted: #6b7280;
+  --awr-muted: #636a77;
   /* The icon buttons (the header's, the message box's, a file's): the secondary text's colour
      unless the host gives icons one of their own (with a text colour of its own, usually). */
   --awr-icon: var(--awr-muted);
@@ -835,7 +835,7 @@
 }
 .awr-keyform__btn--ghost {
   background: transparent;
-  color: var(--awr-muted, #6b7280);
+  color: var(--awr-muted, #636a77);
   border-color: var(--awr-border, #e5e7eb);
 }
 
@@ -865,7 +865,7 @@
 }
 .awr-btn--ghost {
   background: transparent;
-  color: var(--awr-muted, #6b7280);
+  color: var(--awr-muted, #636a77);
 }
 
 /* ── Tool consent ─────────────────────────────────────────────────────────── */
@@ -940,7 +940,7 @@
 .awr-modeswitch__opt {
   border: none;
   background: transparent;
-  color: var(--awr-muted, #6b7280);
+  color: var(--awr-muted, #636a77);
   font: inherit;
   font-size: 12px;
   padding: 3px 10px;
