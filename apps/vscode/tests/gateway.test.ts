@@ -156,6 +156,111 @@ test('Stop aborts the turn (its signal) and the chat says it stopped', async () 
   s.close()
 })
 
+/** A runner whose run takes messages steered into it (as the core's RunControl announces them). */
+const steerable =
+  (seen: TurnInput[], deliver: boolean): TurnRunner =>
+  async (turn) => {
+    seen.push(turn)
+    if (turn.turn > 1) {
+      turn.emit({ type: 'final', text: `Then: ${turn.input}` })
+      return { text: `Then: ${turn.input}` }
+    }
+    let release!: (text: string) => void
+    const note = new Promise<string>((r) => (release = r))
+    let n = 0
+    turn.setSteer?.((text) => {
+      n += 1
+      const id = `msg-${n}`
+      turn.emit({ type: 'message.queued', id, text })
+      queueMicrotask(() => {
+        if (deliver) turn.emit({ type: 'message.delivered', id, text, at: 'round' })
+        release(text)
+      })
+      return true
+    })
+    turn.emit({ type: 'step.start', step: { id: 's1', description: 'Wait' }, index: 1, total: 1 })
+    const text = deliver ? `Noted: ${await note}` : (await note, 'Done.')
+    turn.emit({ type: 'final', text })
+    return { text }
+  }
+
+test('steering: a message typed while the turn runs goes INTO it (the run control), named by its id; the history keeps it with the turn', async () => {
+  const seen: TurnInput[] = []
+  const s = stack(steerable(seen, true))
+  const chat = s.chat()
+  const done = chat.run('go')
+  await until(() => chat.getSnapshot().steps.length === 1, 'the step')
+  assert.equal(chat.send('use staging'), true)
+  const result = await done
+  assert.equal(result?.final, 'Noted: use staging')
+  const snap = chat.getSnapshot()
+  assert.deepEqual(
+    snap.notes.map((n) => n.text),
+    ['use staging'],
+  )
+  assert.deepEqual(snap.queued, [])
+  assert.equal(snap.messages.filter((m) => m.role === 'user').length, 1)
+  assert.equal(seen.length, 1, 'no second turn')
+  await chat.run('next')
+  assert.equal(seen[1]!.history[0]!.content, 'go\n\nuse staging')
+  s.close()
+})
+
+test('steering: what the run did not take becomes the next turn (same id); nothing runs = an ordinary message; a bad steer is refused', async () => {
+  const seen: TurnInput[] = []
+  const gw = createLocalGateway({ runTurn: steerable(seen, false), newId: () => 's1' })
+  await call(gw.handle, 'POST', '/sessions', { message: 'go', id: 'm1' })
+  await until(() => seen.length === 1, 'the turn')
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/s1/messages', { text: 'x', steer: 'yes' })).status,
+    400,
+  )
+  const steered = await call(gw.handle, 'POST', '/sessions/s1/messages', {
+    text: 'later',
+    id: 'm2',
+    steer: true,
+  })
+  assert.deepEqual(steered.body, { messageId: 'm2', steer: true })
+  await until(() => seen.length === 2, 'the next turn')
+  assert.equal(seen[1]!.input, 'later')
+  await until(() => !(gw.sessionIds().length === 0), 'idle')
+  // No turn runs now: a steer is an ordinary message, and says so.
+  await new Promise((r) => setTimeout(r, 20))
+  const plain = await call(gw.handle, 'POST', '/sessions/s1/messages', {
+    text: 'third',
+    id: 'm3',
+    steer: true,
+  })
+  assert.deepEqual(plain.body, { messageId: 'm3', steer: false })
+  gw.close()
+})
+
+test('the protocol version: every answer names it (the stream and errors too), the state carries it', async () => {
+  const gw = createLocalGateway({ runTurn: echo(), newId: () => 's1' })
+  const versionOf = async (method: string, path: string, body?: unknown) =>
+    (
+      await gw.handle(
+        new Request(`${BRIDGE_BASE_URL}${path}`, {
+          method,
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        }),
+      )
+    ).headers.get('agent-protocol-version')
+  assert.equal(await versionOf('POST', '/sessions', {}), '1')
+  assert.equal(await versionOf('GET', '/sessions/s1'), '1')
+  assert.equal(await versionOf('GET', '/sessions/nope'), '1')
+  assert.equal(await versionOf('POST', '/sessions/s1/answers/q', { approved: true }), '1')
+  const ac = new AbortController()
+  const stream = await gw.handle(
+    new Request(`${BRIDGE_BASE_URL}/sessions/s1/events`, { signal: ac.signal }),
+  )
+  assert.equal(stream.headers.get('agent-protocol-version'), '1')
+  ac.abort()
+  await stream.body?.cancel()
+  assert.equal((await call(gw.handle, 'GET', '/sessions/s1')).body.protocolVersion, '1')
+  gw.close()
+})
+
 test('an Error in an event travels as { name, message }', () => {
   const err = new TypeError('bad')
   assert.equal(
@@ -213,6 +318,7 @@ test('the routes: bad input is refused with the gateway error shape', async () =
   assert.deepEqual((await call(gw.handle, 'GET', '/sessions/s1')).body, {
     sessionId: 's1',
     status: 'idle',
+    protocolVersion: '1',
     turn: 0,
   })
   assert.equal((await call(gw.handle, 'POST', '/sessions/s1/stop', { end: true })).status, 202)

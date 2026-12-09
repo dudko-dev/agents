@@ -7,16 +7,22 @@
 // through the same reducer.
 //
 //   POST /sessions                         the first message starts the session
-//   POST /sessions/:id/messages            every later one (a turn of its own, queued behind one
-//                                          that runs)
-//   POST /sessions/:id/answers/:requestId  a parked approval: { approved, reason? }
+//   POST /sessions/:id/messages            every later one: a turn of its own, or - sent while a
+//                                          turn runs (`send`) - `steer: true`, INTO that turn
+//   POST /sessions/:id/answers/:requestId  a parked approval: { approved, reason? }; a question
+//                                          (`ask_user`): { output: <the answer> }
 //   POST /sessions/:id/stop                Stop
 //   GET  /sessions/:id/events              SSE, resumed with Last-Event-ID after a drop
 //
 // Transport-agnostic auth: `headers` (a function, called before every request - a signed visitor
 // token, a bearer) and/or `credentials: 'include'` (a cookie). Nothing is kept by this module but
 // the session's id, which the host is told of (`onSessionId`) to keep where it likes.
-import type { AgentEvent, IUsage, RunResult } from '@dudko.dev/agent-web'
+//
+// The protocol's version (packages/agent-protocol): every answer of the gateway names it
+// (`agent-protocol-version`); a MAJOR version this module does not know is refused with a clear
+// error - nothing of such a server is folded or sent again. A server that names none is taken
+// as version 1 (the gateways before the header).
+import type { AgentEvent, AskUserAnswer, IUsage, RunResult } from '@dudko.dev/agent-web'
 import { agentStateReducer, createInitialAgentState, type AgentAction } from './state.js'
 import type { AgentUiState } from './types.js'
 import { errMessage } from './util.js'
@@ -26,6 +32,7 @@ import {
   type PageContext,
   type PageContextOptions,
 } from './page-context.js'
+import type { PendingQuestion } from './questions.js'
 import type {
   AgentController,
   SendOptions,
@@ -176,6 +183,33 @@ const compareCursors = (
   b: { turn: number; attempt: number; seq: number },
 ): number => a.turn - b.turn || a.attempt - b.attempt || a.seq - b.seq
 
+// ── the protocol's version ───────────────────────────────────────────────
+
+/** The protocol version this controller speaks (packages/agent-protocol). */
+export const REMOTE_PROTOCOL_VERSION = '1'
+/** The header every answer of the gateway names it in. */
+export const REMOTE_PROTOCOL_HEADER = 'agent-protocol-version'
+
+/**
+ * Why a server's protocol version cannot be spoken here - or undefined when it can: none named
+ * (a gateway before the header: taken as 1), or the same MAJOR version (`1`, `1.2`). Anything
+ * else - another major, or not a version at all - is refused.
+ */
+export const remoteProtocolProblem = (named: string | null | undefined): string | undefined => {
+  if (named === null || named === undefined || named.trim() === '') return undefined
+  const major = /^\s*(\d+)(?:\.\d+)*\s*$/.exec(named)?.[1]
+  if (major === REMOTE_PROTOCOL_VERSION) return undefined
+  return `the agent's server speaks protocol version ${JSON.stringify(named.trim().slice(0, 32))}; this chat speaks version ${REMOTE_PROTOCOL_VERSION} - update the chat (or point it at a server of version ${REMOTE_PROTOCOL_VERSION})`
+}
+
+/** A server whose protocol version this controller does not speak. */
+export class RemoteProtocolError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RemoteProtocolError'
+  }
+}
+
 /**
  * What a part of the view an event writes into, so the copy a LATER attempt of the turn writes
  * again replaces the earlier one (delivery is at-least-once: a step a crash interrupted runs again
@@ -195,6 +229,14 @@ export const remoteEventScope = (event: { type: string; step?: unknown }): strin
  * which the stream stores as `{ name, message }` - the reducer wants its text.
  */
 export const remoteEventOf = (event: Record<string, unknown>): AgentEvent => {
+  // A message steered into the running turn: the run's control names it with an id of its own,
+  // the gateway adds the message's (`messageId`) - the one this controller sent and shows queued.
+  if (
+    (event.type === 'message.queued' || event.type === 'message.delivered') &&
+    typeof event.messageId === 'string'
+  ) {
+    return { ...event, id: event.messageId } as unknown as AgentEvent
+  }
   if (event.type === 'error' && typeof event.error !== 'string') {
     const err = event.error as { message?: unknown } | undefined
     return {
@@ -246,6 +288,21 @@ export const createInitialRemoteSnapshot = (
     Boolean(options.sessionId?.trim()),
   )
 
+/** The model's questions the person may answer here: asked, not answered, not answered here yet. */
+const pendingQuestionsOf = (
+  state: AgentUiState,
+  answering: ReadonlySet<string>,
+): PendingQuestion[] =>
+  (state.questions ?? [])
+    .filter((q) => q.status === 'pending' && !q.remote && !q.subagent && !answering.has(q.id))
+    .map((q) => ({
+      id: q.id,
+      question: q.question,
+      options: q.options.map((o) => ({ ...o })),
+      multiple: q.multiple,
+      allowOther: q.allowOther,
+    }))
+
 const snapshotOf = (
   state: AgentUiState,
   sessionId: string,
@@ -260,7 +317,8 @@ const snapshotOf = (
     pendingApprovals: state.approvals.filter(
       (a) => a.status === 'pending' && !a.remote && !answering.has(a.id),
     ),
-    pendingQuestions: [],
+    // The model's questions (`ask_user`): its turn parks on them; `answerQuestion` posts the answer.
+    pendingQuestions: pendingQuestionsOf(state, answering),
     // The server's policy decides; a view hides the switch for a remote agent.
     approvalMode: 'ask-writes' as const,
     sessionId,
@@ -289,7 +347,7 @@ interface TurnEntry {
  * ```
  *
  * What a server agent does not have answers as "not available", as the local controller does
- * before its agent exists: `agent` is `undefined`; `answerQuestion`, `stopSubagent`, `sendRemote`
+ * before its agent exists: `agent` is `undefined`; `stopSubagent`, `sendRemote`
  * and `forgetSkill` answer `false`; `compact` resolves `undefined`; `approveAppToolCall` and
  * `sampleForApp` throw; `setApprovalMode`, `stopRemote` and `reload` do nothing (`reload` opens
  * the stream again). `run` takes text only (images or files: refused, said as an error). A run's
@@ -498,6 +556,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       fold(event({ type: 'run.start', goal }))
       queueShown()
     } else if (raw.type === 'turn.ended') {
+      // What the turn took in while it ran is no turn of its own.
+      const steered = Array.isArray(raw.steered) ? raw.steered : []
+      if (steered.length) waiting = waiting.filter((w) => !steered.includes(w.id))
       endTurn(raw)
     } else if (raw.type === 'tool.approval-resolved' && raw.parked === true) {
       // The run parked on the question: it is still the person's to answer, not refused.
@@ -506,6 +567,13 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         answering.delete(raw.id)
       }
       if (raw.type === 'final') turnFinal = true
+      // A message steered into this turn reached it: it waits for no turn of its own.
+      if (raw.type === 'message.delivered' && typeof raw.messageId === 'string') {
+        waiting = waiting.filter((w) => w.id !== raw.messageId)
+      }
+      if (raw.type === 'user.question-answered' && typeof raw.id === 'string') {
+        answering.delete(raw.id)
+      }
       fold(event(shown), attempt, remoteEventScope(raw as { type: string; step?: unknown }))
     }
     if (raw.type === 'turn.started' || raw.type === 'turn.ended') tell(shown)
@@ -533,6 +601,12 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       credentials: options.credentials ?? 'same-origin',
       ...(signal ? { signal } : {}),
     })
+    const versionProblem = remoteProtocolProblem(res.headers.get(REMOTE_PROTOCOL_HEADER))
+    if (versionProblem) {
+      refused = versionProblem
+      void res.body?.cancel().catch(() => {})
+      throw new RemoteProtocolError(versionProblem)
+    }
     if (!res.ok) {
       let code: string | undefined
       let message = `the agent's server answered ${res.status}`
@@ -556,6 +630,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     }
   }
 
+  // Set once a server named a protocol version this controller does not speak: nothing more is
+  // sent to it, and its stream is not opened again.
+  let refused: string | undefined
   const sayError = (err: unknown): void =>
     fold(event({ type: 'error', phase: 'execute', error: errMessage(err) }))
 
@@ -587,7 +664,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   }
   const openStream = async (generation = streamGeneration): Promise<void> => {
     const sid = sessionId
-    if (disposed || !sid || generation !== streamGeneration || streamAbort) return
+    if (disposed || refused || !sid || generation !== streamGeneration || streamAbort) return
     const ac = new AbortController()
     streamAbort = ac
     const decoder = new TextDecoder()
@@ -633,6 +710,12 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       }
     } catch (err) {
       if (generation === streamGeneration && !disposed) {
+        if (err instanceof RemoteProtocolError) {
+          sayError(err)
+          if (streamAbort === ac) streamAbort = undefined
+          restored()
+          return
+        }
         if (err instanceof GatewayError && err.status === 404) {
           // The gateway does not know the session (any more): a new one starts with the next
           // message.
@@ -681,6 +764,10 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     // The person acts: what was read of the session so far is shown, the rest as it arrives.
     restored()
     if (state.status === 'running') return undefined
+    if (refused) {
+      sayError(new RemoteProtocolError(refused))
+      return undefined
+    }
     if (runOptions?.images?.length || runOptions?.files?.length) {
       sayError(new Error('this agent takes text only: attachments are not sent'))
       return undefined
@@ -755,15 +842,29 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       sendOptions?.context === false
         ? undefined
         : (sendOptions?.context ?? withoutAskOnSend(pageContexts.preview()))
-    void post(`/sessions/${encodeURIComponent(sessionId)}/messages`, {
+    const body = {
       text: clean,
       id,
       ...(context && Object.keys(context).length ? { context } : {}),
-    }).catch((err) => {
-      waiting = waiting.filter((w) => w.id !== id)
-      fold({ type: 'undelivered', texts: [...state.undelivered, clean], keepQueued: true })
-      sayError(err)
-    })
+    }
+    const path = `/sessions/${encodeURIComponent(sessionId)}/messages`
+    // INTO the running turn (as the local controller's `send` steers its run): the gateway takes
+    // it at the turn's next boundary and names it on the stream (`message.queued` /
+    // `message.delivered`, `messageId`). A turn that ends first, or a gateway that only queues,
+    // makes it the next turn's - it waits here until a turn takes it either way.
+    void post(path, { ...body, steer: true })
+      .catch((err) => {
+        // A gateway that takes no message into a running turn: an ordinary one, then.
+        if (err instanceof GatewayError && err.status === 400 && err.code === 'steer_not_allowed') {
+          return post(path, body)
+        }
+        throw err
+      })
+      .catch((err) => {
+        waiting = waiting.filter((w) => w.id !== id)
+        fold({ type: 'undelivered', texts: [...state.undelivered, clean], keepQueued: true })
+        sayError(err)
+      })
     return true
   }
 
@@ -806,6 +907,26 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   }
   const deny = (id: string, reason?: string): void =>
     answer(id, { approved: false, ...(reason ? { reason: reason.slice(0, 2000) } : {}) })
+
+  // A question of the model (`ask_user`): its turn parked on a `tool` item with the question's id,
+  // answered with the person's answer as the tool's output.
+  const answerQuestion = (id: string, answer: AskUserAnswer): boolean => {
+    const sid = sessionId
+    if (disposed || !sid || answering.has(id)) return false
+    if (!pendingQuestionsOf(state, answering).some((q) => q.id === id)) return false
+    if (!answer || typeof answer !== 'object') return false
+    answering.add(id)
+    changed()
+    void post(`/sessions/${encodeURIComponent(sid)}/answers/${encodeURIComponent(id)}`, {
+      output: answer,
+    }).catch((err) => {
+      if (err instanceof GatewayError && err.status === 409) return
+      answering.delete(id)
+      changed()
+      sayError(err)
+    })
+    return true
+  }
 
   const reset = (): void => {
     if (disposed) return
@@ -894,7 +1015,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     },
     approve,
     deny,
-    answerQuestion: () => false,
+    answerQuestion,
     setApprovalMode: () => {},
     approveAppToolCall: notAvailable('An app’s tool call'),
     sampleForApp: notAvailable('An app’s sampling'),

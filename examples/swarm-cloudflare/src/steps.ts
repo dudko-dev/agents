@@ -864,7 +864,6 @@ export const runTurnPhase = async (
     started: {
       messageIds: input.messageIds,
       input: input.input,
-      ...(input.answers ? { resumed: Object.keys(input.answers) } : {}),
     },
     scope: { turn, k },
     // A setup that guards only a turn's input (a classifier in front of a fresh run) says no.

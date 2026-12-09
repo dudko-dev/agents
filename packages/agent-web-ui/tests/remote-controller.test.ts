@@ -255,6 +255,12 @@ test('remote: a parked approval waits in pendingApprovals, approve posts it, the
   assert.deepEqual(answer.body, { approved: true })
   const after = chat.getSnapshot()
   assert.equal(after.approvals.find((a) => a.id === 'q-1')?.status, 'approved')
+  // ONE card: the resumed attempt asks the same request again (the gateway's run replays the call
+  // up to its answer) - the reducer keeps one approval per id.
+  assert.deepEqual(
+    after.approvals.map((a) => a.id),
+    ['q-1'],
+  )
   // One step, its text written once - the parked attempt's copy went.
   assert.equal(after.steps.length, 1)
   assert.equal(after.steps[0]!.text, 'Checking the order. ')
@@ -311,6 +317,116 @@ test('remote: a message sent while a turn runs is shown as queued and becomes th
   // Nothing runs: send is for a running turn only.
   assert.equal(chat.send('x'), false)
   chat.dispose()
+})
+
+test('remote: send() during a turn steers it - steer: true, and the message shows as delivered INTO the running turn, not as the next one', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat } = make(gw)
+  const done = chat.run('wait for my note')
+  await until(() => chat.getSnapshot().steps.length === 1, 'the step')
+  assert.equal(chat.send('use the staging database'), true)
+  const result = await done
+  assert.equal(result?.final, 'Noted: use the staging database')
+  const sent = gw.requests.filter((r) => r.path === '/sessions/session-1/messages')
+  assert.equal(sent.length, 1)
+  assert.equal((sent[0]!.body as { steer?: unknown }).steer, true)
+  const snap = chat.getSnapshot()
+  // Delivered into the turn (a note of it, matched by the message's id), nothing queued, no
+  // second turn, ready.
+  assert.deepEqual(
+    snap.notes.map((n) => n.text),
+    ['use the staging database'],
+  )
+  assert.equal(snap.notes[0]!.id, (sent[0]!.body as { id: string }).id)
+  assert.deepEqual(snap.queued, [])
+  assert.equal(snap.isRunning, false)
+  assert.equal(snap.messages.filter((m) => m.role === 'user').length, 1)
+  chat.dispose()
+})
+
+test('remote: a gateway that takes no message into a running turn (steer_not_allowed) gets it as an ordinary one: the next turn', async () => {
+  const gw = createScriptedGateway({ script: true, steer: 'refuse' })
+  const { chat } = make(gw)
+  void chat.run('wait for it')
+  await until(() => chat.getSnapshot().steps.length === 1, 'the step')
+  assert.equal(chat.send('and this'), true)
+  await until(
+    () => gw.requests.filter((r) => r.path === '/sessions/session-1/messages').length === 2,
+    'the second POST',
+  )
+  const [first, second] = gw.requests.filter((r) => r.path === '/sessions/session-1/messages')
+  assert.equal((first!.body as { steer?: unknown }).steer, true)
+  assert.equal((second!.body as { steer?: unknown }).steer, undefined)
+  assert.equal((second!.body as { id: string }).id, (first!.body as { id: string }).id)
+  assert.deepEqual(
+    chat.getSnapshot().queued.map((q) => q.text),
+    ['and this'],
+  )
+  assert.equal(chat.getSnapshot().error, undefined)
+  chat.dispose()
+})
+
+test('remote: a question of the model waits in pendingQuestions; answerQuestion posts it to /answers as the tool output; the turn goes on', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat } = make(gw)
+  const done = chat.run('pick a colour with me')
+  await until(() => chat.getSnapshot().pendingQuestions.length === 1, 'the question')
+  const q = chat.getSnapshot().pendingQuestions[0]!
+  assert.equal(q.id, 'ask-1')
+  assert.equal(q.question, 'Which colour?')
+  assert.deepEqual(
+    q.options.map((o) => o.label),
+    ['Red', 'Blue'],
+  )
+  assert.equal(chat.answerQuestion('nope', { choice: ['Blue'] }), false)
+  assert.equal(chat.answerQuestion('ask-1', { choice: ['Blue'] }), true)
+  // Answered here: not offered again while the answer travels, and not sent twice.
+  assert.deepEqual(chat.getSnapshot().pendingQuestions, [])
+  assert.equal(chat.answerQuestion('ask-1', { choice: ['Red'] }), false)
+  const result = await done
+  assert.equal(result?.final, 'You chose Blue.')
+  const posted = gw.requests.filter((r) => r.path === '/sessions/session-1/answers/ask-1')
+  assert.deepEqual(
+    posted.map((r) => r.body),
+    [{ output: { choice: ['Blue'] } }],
+  )
+  const view = chat.getSnapshot().questions?.find((x) => x.id === 'ask-1')
+  assert.equal(view?.status, 'choice')
+  assert.deepEqual(view?.choice, ['Blue'])
+  chat.dispose()
+})
+
+test('remote: guard - a server of another MAJOR protocol version is refused with a clear error; nothing more is sent or folded', async () => {
+  for (const named of ['2', '0', 'v1', 'abc']) {
+    const gw = createScriptedGateway({ script: true, protocolVersion: named })
+    const { chat } = make(gw)
+    assert.equal(await chat.run('hello'), undefined, named)
+    const snap = chat.getSnapshot()
+    assert.match(snap.error ?? '', /protocol version/, named)
+    assert.equal(snap.isRunning, false)
+    assert.deepEqual(snap.undelivered, ['hello'])
+    // Refused once: a second message is not even sent.
+    const before = gw.requests.length
+    assert.equal(await chat.run('again'), undefined)
+    assert.equal(gw.requests.length, before, `${named}: nothing more sent`)
+    chat.dispose()
+  }
+  // A session given: its stream is refused, said, and not opened again.
+  const gw = createScriptedGateway({ protocolVersion: '2' })
+  const sid = gw.createSession()
+  const { chat } = make(gw, { sessionId: sid })
+  await until(() => Boolean(chat.getSnapshot().error), 'the refusal')
+  assert.match(chat.getSnapshot().error ?? '', /protocol version "2"/)
+  await new Promise((r) => setTimeout(r, 30))
+  assert.equal(gw.requests.filter((r) => r.path.endsWith('/events')).length, 1)
+  chat.dispose()
+  // The same major (a minor of it), or no version named (a gateway before the header): spoken.
+  for (const named of ['1', '1.4', null]) {
+    const ok = createScriptedGateway({ script: true, protocolVersion: named })
+    const c = make(ok).chat
+    assert.equal((await c.run('hi'))?.final, 'You said: hi', String(named))
+    c.dispose()
+  }
 })
 
 test('remote: a session the gateway does not know is forgotten; the next message starts a new one', async () => {

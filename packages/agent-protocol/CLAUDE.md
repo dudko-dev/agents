@@ -28,7 +28,11 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   make a document or scenario simpler: write the difference into the README's "Known gaps" (and,
   for a core, into the scenario's `expect.cores.<core>` with a `note`).
 - **One protocol version**, `"1"`: `info.version`, `x-protocol-version` (both documents),
-  `PROTOCOL_VERSION`, every scenario and trace. A breaking change to the wire is a new version.
+  `PROTOCOL_VERSION`, every scenario and trace - and ON THE WIRE: swarm-shared's
+  `PROTOCOL_VERSION` (the `agent-protocol-version` header, the state's `protocolVersion`), the ui
+  package's `REMOTE_PROTOCOL_VERSION`, the VS Code gateway's; `tests/spec.test.ts` holds the
+  gateway's to this one and the runner fails an answer without it. A breaking change to the wire
+  is a new version, in all of them.
 - A new route, error code or event in swarm-shared / the cores is documented HERE in the same pull
   request: `tests/spec.test.ts` fails on a gateway route or error code the OpenAPI document lacks.
 - A change that alters what the reference serves or what the remote controller makes of it changes

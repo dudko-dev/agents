@@ -234,10 +234,13 @@ it("an id nobody created: 404 on every route, and nothing is written for it; ano
   await t.swarm.create('s1', OPTIONS, 0, { id: 'm1', text: 'hi', at: 1 })
   await t.swarm.create('s2', OPTIONS, 0, { id: 'm2', text: 'hi', at: 1 })
   await t.swarm.turnOutcome('s1', 1, 0, parkedResult([approval('item-1')]))
+  // s2's own turn runs, so an item it has no row for is HELD for s2 (an answer may come before
+  // its item is on record) - s2's, checked when s2 parks; s1's item is untouched.
   const wrong = await call(gw, 'POST', '/sessions/s2/answers/item-1', {
     body: { approved: true },
   })
-  assert.equal(wrong.status, 404)
+  assert.equal(wrong.status, 202)
+  assert.deepEqual(await wrong.json(), { requestId: 'item-1', kind: 'approval', held: true })
   assert.equal((await t.swarm.parkedItem('s1', 'item-1'))?.state, 'pending')
   const right = await call(gw, 'POST', '/sessions/s1/answers/item-1', {
     body: { approved: true },

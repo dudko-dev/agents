@@ -28,7 +28,13 @@ info:
       codes of its own - a client treats an unknown code by its status.
     - Ids in a path are `[A-Za-z0-9_-]{1,64}`; anything else is a 404 `not_found`.
     - CORS: an `Origin` the operator listed gets `access-control-allow-origin` (exact; `*` only
-      without credentials); `OPTIONS` on any path answers the preflight (204).
+      without credentials) and `access-control-expose-headers: agent-protocol-version`; `OPTIONS`
+      on any path answers the preflight (204, CORS's headers only).
+    - The protocol's version: EVERY answer of the API (a JSON answer, an error, an event stream)
+      carries `agent-protocol-version: 1` (this document's `info.version`), and the session's
+      state carries `protocolVersion: "1"`. A client refuses a MAJOR version it does not know
+      (`2`, ...), with an error that says so; a minor (`1.x`) only adds. A server that sends no
+      version is one from before the header: a client takes it as `1`.
   license:
     name: MIT
   x-protocol-version: '1'
@@ -55,6 +61,8 @@ paths:
       responses:
         '200':
           description: Up.
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
@@ -67,11 +75,15 @@ paths:
       responses:
         '200':
           description: Ready.
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Ready' }
         '503':
           description: Not ready.
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Ready' }
@@ -93,6 +105,7 @@ paths:
         '201':
           description: Started.
           headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
             location:
               description: '`/sessions/{sessionId}`'
               schema: { type: string }
@@ -122,6 +135,8 @@ paths:
       responses:
         '200':
           description: The state.
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SessionView' }
@@ -149,6 +164,12 @@ paths:
         the turn ends (dropped when it was stopped). The 202's `steer` says what the session
         decided when the backend can tell (`false`: no turn ran, it is an ordinary message); a
         backend that only signals answers `steer: true`, what was asked.
+
+        A chat client sends what the person types while a turn runs with `steer: true` (the web
+        UI's `createRemoteAgentController.send`, as the core's RunControl does in process) and
+        matches the stream's `message.queued` / `message.delivered` to it by `messageId`; a
+        gateway that refuses it (`steer_not_allowed`) gets the same message (the same `id`)
+        again without `steer`.
       requestBody:
         required: true
         content:
@@ -157,6 +178,8 @@ paths:
       responses:
         '202':
           description: Taken.
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MessageResponse' }
@@ -186,6 +209,16 @@ paths:
         waits for is answered. An item of a child (a subagent's / a pipeline node's own park)
         goes to that child (`child` in the 202). Items a subagent or a pipeline answers take no
         client answer (409). A visitor answers only the kinds its operator allows (403).
+
+        An answer may come BEFORE its item is on record: the event that names the item reaches the
+        stream before the platform records the park. It is not refused for that: while the
+        session's turn RUNS, the answer is held for it (`held: true` in the 202; its kind is the
+        one its shape says - `approved` for an approval, `output` / `error` for a tool item - and
+        the visitors' kinds and the per-kind check apply to it as to any) and the session checks
+        it against the item when the turn parks: one that does not fit, or names an item a child
+        answers, is dropped there. While the turn is parked on items not yet recorded, the park's
+        own request is taken by its kind. Otherwise (nothing runs, the park does not name it) an
+        unknown item is 404.
       requestBody:
         required: true
         content:
@@ -194,6 +227,8 @@ paths:
       responses:
         '202':
           description: Taken.
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AnswerResponse' }
@@ -227,6 +262,8 @@ paths:
       responses:
         '202':
           description: Taken.
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/StopResponse' }
@@ -270,6 +307,7 @@ paths:
         '200':
           description: The stream.
           headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
             cache-control:
               schema: { type: string, const: 'no-store, no-transform' }
             x-accel-buffering:
@@ -296,6 +334,8 @@ paths:
       responses:
         '200':
           description: The calls (none on a platform without static subagents).
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SubagentList' }
@@ -333,6 +373,8 @@ paths:
       responses:
         '200':
           description: The calls (none on a platform without pipelines).
+          headers:
+            agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PipelineList' }
@@ -416,6 +458,12 @@ components:
         visitor; `POST /sessions` without one sets a new one (`set-cookie`), renewed past half
         its life. Taken only from a listed origin (403 `origin_not_allowed` otherwise). The name
         is the operator's (default `__Host-swarm-visitor`; `__Host-` unless waived).
+  headers:
+    ProtocolVersion:
+      description: |
+        The protocol version the server speaks: on every answer of the API (`info.version`). A
+        client refuses a major version it does not know.
+      schema: { type: string, pattern: '^[0-9]+(\\.[0-9]+)*$', example: '1' }
   parameters:
     SessionId:
       name: sessionId
@@ -449,6 +497,8 @@ components:
   responses:
     EventStream:
       description: An event stream, framed as the session's.
+      headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
         text/event-stream:
           schema: { type: string }
@@ -458,12 +508,15 @@ components:
         The request is not usable: `invalid_json`, `invalid_body`, `invalid_message`, `invalid_id`,
         `invalid_steer`, `steer_not_here`, `steer_not_allowed`, `invalid_context`,
         `invalid_answer`, `invalid_cursor`.
+      headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Unauthorized:
       description: '`unauthorized`: no valid credential (`www-authenticate: Bearer`).'
       headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
         www-authenticate:
           schema: { type: string }
       content:
@@ -471,17 +524,22 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
       description: '`origin_not_allowed` (the visitor cookie from an unlisted origin), `answer_not_allowed` (a kind a visitor may not answer); a platform''s admission adds its own (e.g. a captcha).'
+      headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     NotFound:
       description: '`not_found`: no such route, session (or not the visitor''s - the same answer), stream, or item that anything waits for.'
+      headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     MethodNotAllowed:
       description: '`method_not_allowed` (with `allow`).'
       headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
         allow:
           schema: { type: string }
       content:
@@ -489,22 +547,29 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Conflict:
       description: '`session_ended`, `session_exists` (a session-bound token''s session is there already), `already_answered`, `answered_by_subagent`, `answered_by_pipeline`.'
+      headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     TooLarge:
       description: '`body_too_large` (over maxBodyBytes; the connection is closed), `message_too_long` (over messageMaxChars).'
+      headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     UnsupportedMediaType:
       description: '`unsupported_media_type`: a body that is not application/json.'
+      headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     TooManyRequests:
       description: '`rate_limited` (the visitors'' buckets), with `retry-after` in seconds.'
       headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
         retry-after:
           schema: { type: string }
       content:
@@ -512,12 +577,15 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Internal:
       description: '`internal`: says nothing more (the log has it).'
+      headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Unavailable:
       description: '`unavailable` (the backend cannot be reached; `retry-after: 2`) or `too_many_streams` (`retry-after: 5`).'
       headers:
+        agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
         retry-after:
           schema: { type: string }
       content:
@@ -649,6 +717,11 @@ components:
       properties:
         requestId: { $ref: '#/components/schemas/Id' }
         kind: { $ref: '#/components/schemas/ParkedKind' }
+        held:
+          const: true
+          description: |
+            The item was not on record yet and the turn runs: the answer is held for it and checked
+            when the turn parks (`kind` is the one the answer's shape says).
         child:
           description: The child the answer went to (an item of a child's own park).
           type: object
@@ -748,8 +821,12 @@ components:
     SessionView:
       description: The session's state (swarm-shared's `view`). Times are the gateway's clock, ms.
       type: object
-      required: [sessionId, status, turn, queued, dropped, history, turns]
+      required: [sessionId, status, turn, queued, dropped, history, turns, protocolVersion]
       properties:
+        protocolVersion:
+          description: The protocol version the server speaks (as the `agent-protocol-version` header).
+          type: string
+          pattern: '^[0-9]+(\.[0-9]+)*$'
         sessionId: { type: string }
         status: { enum: [idle, running, stopping, parked, ended] }
         turn:

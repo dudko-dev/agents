@@ -1128,7 +1128,7 @@
       }
     },
     "Marker_turn_started": {
-      "description": "The gateway's marker: a turn begins (cursor `<turn>:0:0`, before every attempt of the turn). On a session's own stream it names the messages the turn takes (`messageIds`, in order - several queued messages become one turn) and its `input` (their texts joined by a blank line). Written ONCE per turn: a parked turn that goes on writes no second one. A child's own stream (a subagent, a pipeline, a node visit) starts with one too, whose body names the child.",
+      "description": "The gateway's marker: a turn begins (cursor `<turn>:0:0`, before every attempt of the turn). On a session's own stream it names the messages the turn takes (`messageIds`, in order - several queued messages become one turn) and its `input` (their texts joined by a blank line). Written ONCE per turn: a parked turn that goes on writes no second one - so nothing here says which items a resumed attempt was answered with (the resumed attempt's own `tool.approval-resolved` / `user.question-answered` do, and the state's `turns`). (A `resumed` field the platforms put in the body of a RESUMED turn's start is never on the wire: that marker's slot, `<turn>:0:0`, is written by the turn's first attempt and a later write of it is a no-op by design - the cursor is persisted and a frame is never written twice.) A child's own stream (a subagent, a pipeline, a node visit) starts with one too, whose body names the child.",
       "type": "object",
       "required": [
         "type",
@@ -1150,12 +1150,6 @@
         },
         "input": {
           "type": "string"
-        },
-        "resumed": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
         },
         "mode": {
           "enum": [

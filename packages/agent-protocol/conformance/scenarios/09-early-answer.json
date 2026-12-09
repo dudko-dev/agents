@@ -1,0 +1,78 @@
+{
+  "protocolVersion": "1",
+  "name": "early-answer",
+  "description": "The client answers the model's question the moment `user.question-asked` reaches the stream - without waiting for the state to show the park. The event comes before the platform records the item, so the answer may arrive while the turn still runs: it is taken (202, `held: true` when it was held for the turn), never a 404, and the SAME turn goes on with it once it parks. Every answer names the protocol version (`agent-protocol-version`), and so does the state (`protocolVersion`).",
+  "model": {
+    "rules": [
+      {
+        "when": { "structured": true },
+        "reply": { "json": { "mode": "finish", "reason": "done" } }
+      },
+      {
+        "when": { "toolResults": 0 },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "ask_user",
+              "args": {
+                "question": "Tea or coffee?",
+                "options": [{ "label": "Tea" }, { "label": "Coffee" }]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": { "text": "Tea, then." }
+  },
+  "steps": [
+    { "do": "create", "message": { "text": "Ask me what I drink.", "id": "m-early-1" } },
+    {
+      "do": "waitFor",
+      "event": { "type": "user.question-asked", "question": "Tea or coffee?" },
+      "capture": { "questionId": "id" }
+    },
+    {
+      "do": "answer",
+      "requestId": { "$var": "questionId" },
+      "body": { "output": { "choice": ["Tea"] } },
+      "expect": { "status": 202, "body": { "requestId": { "$var": "questionId" }, "kind": "tool" } }
+    },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1 } },
+    {
+      "do": "get",
+      "path": "/sessions/{sessionId}",
+      "expect": {
+        "status": 200,
+        "body": {
+          "protocolVersion": "1",
+          "status": "idle",
+          "turn": 1,
+          "parked": { "$absent": true },
+          "turns": { "$contains": { "turn": 1, "status": "completed" } }
+        }
+      }
+    }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-early-1"] },
+      {
+        "type": "user.question-asked",
+        "id": { "$var": "questionId" },
+        "question": "Tea or coffee?"
+      },
+      {
+        "type": "user.question-answered",
+        "id": { "$var": "questionId" },
+        "action": "choice",
+        "choice": ["Tea"]
+      },
+      { "type": "turn.ended", "turn": 1, "status": "completed", "text": "Tea, then." }
+    ],
+    "absent": [
+      { "type": "turn.started", "turn": 2 },
+      { "type": "turn.ended", "status": { "$oneOf": ["failed", "stopped"] } }
+    ]
+  }
+}

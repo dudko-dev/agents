@@ -7,8 +7,12 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { matchRoute } from 'swarm-shared'
-import { PROTOCOL_VERSION } from '../src/conformance.ts'
+import {
+  matchRoute,
+  PROTOCOL_VERSION as GATEWAY_PROTOCOL_VERSION,
+  PROTOCOL_VERSION_HEADER as GATEWAY_PROTOCOL_VERSION_HEADER,
+} from 'swarm-shared'
+import { PROTOCOL_VERSION, PROTOCOL_VERSION_HEADER } from '../src/conformance.ts'
 import { loadScenarios } from '../src/paths.ts'
 import { createContract, loadSpec } from '../src/validate.ts'
 
@@ -36,6 +40,30 @@ test('one protocol version: the OpenAPI document, the events schema and the runn
   const defs = spec.events.$defs as Record<string, { const?: string }>
   assert.equal(defs.ProtocolVersion?.const, PROTOCOL_VERSION)
   assert.equal(spec.openapi.openapi, '3.1.0')
+})
+
+test('the version on the wire: the gateway sends this protocol version, the document names its header everywhere', () => {
+  assert.equal(GATEWAY_PROTOCOL_VERSION, PROTOCOL_VERSION)
+  assert.equal(GATEWAY_PROTOCOL_VERSION_HEADER, PROTOCOL_VERSION_HEADER)
+  const components = spec.openapi.components as {
+    headers: Record<string, unknown>
+    responses: Record<string, { headers?: Record<string, unknown> }>
+  }
+  assert.ok(components.headers.ProtocolVersion)
+  for (const [name, r] of Object.entries(components.responses)) {
+    assert.ok(r.headers?.[PROTOCOL_VERSION_HEADER], `components.responses.${name}`)
+  }
+  for (const { path, method } of operations()) {
+    const responses = (
+      spec.openapi.paths[path]![method.toLowerCase()] as {
+        responses: Record<string, { headers?: Record<string, unknown>; $ref?: string }>
+      }
+    ).responses
+    for (const [status, r] of Object.entries(responses)) {
+      if (r.$ref) continue
+      assert.ok(r.headers?.[PROTOCOL_VERSION_HEADER], `${method} ${path} ${status}`)
+    }
+  }
 })
 
 test('both documents compile (every $ref resolves, the events schema is valid 2020-12)', () => {

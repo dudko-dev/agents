@@ -650,7 +650,6 @@ export const createActivities = (deps: IActivityDeps) => {
       started: {
         messageIds: input.messageIds,
         input: input.input,
-        ...(input.answers ? { resumed: Object.keys(input.answers) } : {}),
       },
       ...(input.subagents ? { subagents: input.subagents } : {}),
       ...(input.pipelines ? { pipelines: input.pipelines } : {}),

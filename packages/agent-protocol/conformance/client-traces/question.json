@@ -700,7 +700,22 @@
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
-    "pendingQuestions": [],
+    "pendingQuestions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
     "approvalMode": "ask-writes",
     "sessionId": "SESSION",
     "restoring": false
@@ -881,7 +896,22 @@
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
-    "pendingQuestions": [],
+    "pendingQuestions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
     "approvalMode": "ask-writes",
     "sessionId": "SESSION",
     "restoring": false
@@ -1062,7 +1092,22 @@
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
-    "pendingQuestions": [],
+    "pendingQuestions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
     "approvalMode": "ask-writes",
     "sessionId": "SESSION",
     "restoring": false
@@ -1243,7 +1288,22 @@
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
-    "pendingQuestions": [],
+    "pendingQuestions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
     "approvalMode": "ask-writes",
     "sessionId": "SESSION",
     "restoring": false
@@ -1388,7 +1448,22 @@
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
-    "pendingQuestions": [],
+    "pendingQuestions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
     "approvalMode": "ask-writes",
     "sessionId": "SESSION",
     "restoring": false
@@ -1569,7 +1644,22 @@
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
-    "pendingQuestions": [],
+    "pendingQuestions": [
+     {
+      "id": "p_073e800fcfe0c282fc1110ca24368706",
+      "question": "Which colour?",
+      "options": [
+       {
+        "label": "Red"
+       },
+       {
+        "label": "Blue"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
     "approvalMode": "ask-writes",
     "sessionId": "SESSION",
     "restoring": false

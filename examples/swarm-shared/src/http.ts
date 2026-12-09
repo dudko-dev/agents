@@ -15,6 +15,12 @@ export class HttpError extends Error {
   }
 }
 
+// The protocol this API speaks (packages/agent-protocol: `info.version`). Sent on EVERY answer as
+// the header below and in GET /sessions/:id as `protocolVersion`; a client refuses a MAJOR
+// version it does not know. A breaking change to the wire is a new major.
+export const PROTOCOL_VERSION = '1'
+export const PROTOCOL_VERSION_HEADER = 'agent-protocol-version'
+
 const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
   'cache-control': 'no-store',
@@ -149,6 +155,8 @@ export const corsHeaders = (
     'access-control-allow-origin': wildcard ? '*' : origin,
     vary: 'Origin',
     ...(credentials ? { 'access-control-allow-credentials': 'true' } : {}),
+    // A cross-origin page reads the protocol's version only when it is exposed.
+    ...(preflight ? {} : { 'access-control-expose-headers': PROTOCOL_VERSION_HEADER }),
     ...(preflight
       ? {
           'access-control-allow-methods': 'GET, POST, OPTIONS',

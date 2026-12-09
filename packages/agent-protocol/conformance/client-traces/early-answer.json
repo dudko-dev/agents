@@ -1,0 +1,3822 @@
+{
+ "protocolVersion": "1",
+ "scenario": "early-answer",
+ "description": "The client answers the model's question the moment `user.question-asked` reaches the stream - without waiting for the state to show the park. The event comes before the platform records the item, so the answer may arrive while the turn still runs: it is taken (202, `held: true` when it was held for the turn), never a 404, and the SAME turn goes on with it once it parks. Every answer names the protocol version (`agent-protocol-version`), and so does the state (`protocolVersion`).",
+ "input": "Ask me what I drink.",
+ "initial": {
+  "status": "running",
+  "planThought": "",
+  "steps": [],
+  "finalText": "",
+  "finalReasoning": "",
+  "totalUsage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "approvals": [],
+  "subagents": [],
+  "queued": [],
+  "notes": [],
+  "undelivered": [],
+  "skills": [],
+  "learned": [],
+  "learnedNow": [],
+  "fetches": [],
+  "discoveredTools": [],
+  "compactions": [],
+  "usage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "stopped": false,
+  "messages": [
+   {
+    "id": "msg-0",
+    "role": "user",
+    "content": "Ask me what I drink.",
+    "pending": false
+   },
+   {
+    "id": "msg-1",
+    "role": "assistant",
+    "content": "",
+    "pending": true
+   }
+  ],
+  "seq": 2,
+  "submitted": {
+   "userId": "msg-0",
+   "assistantId": "msg-1"
+  },
+  "isRunning": true,
+  "isReady": false,
+  "pendingApprovals": [],
+  "pendingQuestions": [],
+  "approvalMode": "ask-writes",
+  "sessionId": "SESSION",
+  "restoring": false
+ },
+ "steps": [
+  {
+   "frame": {
+    "id": "1:0:0",
+    "data": "{\"cursor\":\"1:0:0\",\"turn\":1,\"event\":{\"messageIds\":[\"m-early-1\"],\"input\":\"Ask me what I drink.\",\"type\":\"turn.started\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:1",
+    "data": "{\"cursor\":\"1:1:1\",\"turn\":1,\"event\":{\"type\":\"plan.created\",\"plan\":{\"thought\":\"Planning is off: one step carries out the request.\",\"steps\":[{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":1,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:2",
+    "data": "{\"cursor\":\"1:1:2\",\"turn\":1,\"event\":{\"type\":\"step.start\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"index\":1,\"total\":1,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":2,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:3",
+    "data": "{\"cursor\":\"1:1:3\",\"turn\":1,\"event\":{\"type\":\"step.tool-call\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"ask_user\",\"input\":{\"question\":\"Tea or coffee?\",\"options\":[{\"label\":\"Tea\"},{\"label\":\"Coffee\"}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":3,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:4",
+    "data": "{\"cursor\":\"1:1:4\",\"turn\":1,\"event\":{\"type\":\"user.question-asked\",\"id\":\"p_edc0deae1a19afac5a5f597f430ce20f\",\"question\":\"Tea or coffee?\",\"options\":[{\"label\":\"Tea\"},{\"label\":\"Coffee\"}],\"multiple\":false,\"allowOther\":false,\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:5",
+    "data": "{\"cursor\":\"1:1:5\",\"turn\":1,\"event\":{\"type\":\"run.parked\",\"items\":[{\"id\":\"p_edc0deae1a19afac5a5f597f430ce20f\",\"kind\":\"tool\",\"toolName\":\"ask_user\",\"input\":{\"question\":\"Tea or coffee?\",\"options\":[{\"label\":\"Tea\"},{\"label\":\"Coffee\"}]},\"note\":\"Question for the user: Tea or coffee?\\n1. Tea\\n2. Coffee\\nAnswer with { \\\"output\\\": { \\\"choice\\\": [\\\"<label>\\\"] } }, { \\\"output\\\": { \\\"other\\\": \\\"<text>\\\" } } or { \\\"output\\\": { \\\"declined\\\": true } }.\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}}],\"at\":0,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:1",
+    "data": "{\"cursor\":\"1:2:1\",\"turn\":1,\"event\":{\"type\":\"log\",\"level\":\"info\",\"message\":\"[resume] continuing run run-00000000-0000-4000-8000-000000000001-1 from step 0/1 (iterations=0, revisions=0)\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":1,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:2",
+    "data": "{\"cursor\":\"1:2:2\",\"turn\":1,\"event\":{\"type\":\"plan.created\",\"plan\":{\"thought\":\"Planning is off: one step carries out the request.\",\"steps\":[{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":2,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000004000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000004000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:3",
+    "data": "{\"cursor\":\"1:2:3\",\"turn\":1,\"event\":{\"type\":\"step.start\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"index\":1,\"total\":1,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":3,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:4",
+    "data": "{\"cursor\":\"1:2:4\",\"turn\":1,\"event\":{\"type\":\"step.tool-call\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"ask_user\",\"input\":{\"question\":\"Tea or coffee?\",\"options\":[{\"label\":\"Tea\"},{\"label\":\"Coffee\"}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000010000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000010000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "pending"
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false
+     }
+    ],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:5",
+    "data": "{\"cursor\":\"1:2:5\",\"turn\":1,\"event\":{\"type\":\"user.question-answered\",\"id\":\"p_edc0deae1a19afac5a5f597f430ce20f\",\"action\":\"choice\",\"automatic\":false,\"choice\":[\"Tea\"],\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "calling",
+        "inputTokens": 19,
+        "startedAt": 1700000010000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "calling",
+          "inputTokens": 19,
+          "startedAt": 1700000010000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:6",
+    "data": "{\"cursor\":\"1:2:6\",\"turn\":1,\"event\":{\"type\":\"step.tool-result\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"ask_user\",\"output\":\"The user chose: \\\"Tea\\\". Go on with that.\",\"ok\":true,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":6,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:7",
+    "data": "{\"cursor\":\"1:2:7\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"Tea,\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":7,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Tea,",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea,",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Tea,",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:8",
+    "data": "{\"cursor\":\"1:2:8\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\" the\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":8,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Tea, the",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea, the",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Tea, the",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:9",
+    "data": "{\"cursor\":\"1:2:9\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"n.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":9,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Tea, then.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea, then.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Tea, then.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:10",
+    "data": "{\"cursor\":\"1:2:10\",\"turn\":1,\"event\":{\"type\":\"usage\",\"phase\":\"execute\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":10,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Tea, then.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "status": "done",
+        "inputTokens": 19,
+        "startedAt": 1700000010000,
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "outputTokens": 10,
+        "durationMs": 2000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea, then.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Tea, then.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "status": "done",
+          "inputTokens": 19,
+          "startedAt": 1700000010000,
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "outputTokens": 10,
+          "durationMs": 2000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:11",
+    "data": "{\"cursor\":\"1:2:11\",\"turn\":1,\"event\":{\"type\":\"step.complete\",\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"result\":{\"step\":{\"id\":\"direct\",\"description\":\"Ask me what I drink.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"summary\":\"Tea, then.\",\"toolCalls\":[{\"name\":\"ask_user\",\"input\":{\"question\":\"Tea or coffee?\",\"options\":[{\"label\":\"Tea\"},{\"label\":\"Coffee\"}]},\"output\":\"The user chose: \\\"Tea\\\". Go on with that.\",\"ok\":true}],\"durationMs\":0,\"blocked\":false},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":11,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Tea, then.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Tea, then."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea, then.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Tea, then.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Tea, then."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:12",
+    "data": "{\"cursor\":\"1:2:12\",\"turn\":1,\"event\":{\"type\":\"usage\",\"phase\":\"replan\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":12,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Tea, then.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Tea, then."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea, then.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Tea, then.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Tea, then."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:13",
+    "data": "{\"cursor\":\"1:2:13\",\"turn\":1,\"event\":{\"type\":\"replan.decision\",\"mode\":\"finish\",\"reason\":\"done\",\"cause\":\"user-answer\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":13,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Tea, then.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Tea, then."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea, then.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Tea, then.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Tea, then."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2:14",
+    "data": "{\"cursor\":\"1:2:14\",\"turn\":1,\"event\":{\"type\":\"final\",\"text\":\"Tea, then.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":14,\"attempt\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "summary": "Tea, then."
+     }
+    ],
+    "finalText": "Tea, then.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea, then.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "summary": "Tea, then."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 19000
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2147483647:0",
+    "data": "{\"cursor\":\"1:2147483647:0\",\"turn\":1,\"event\":{\"status\":\"completed\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"attempt\":2,\"text\":\"Tea, then.\",\"usage\":{\"inputTokens\":30,\"outputTokens\":15,\"totalTokens\":45,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"type\":\"turn.ended\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "ready",
+    "goal": "Ask me what I drink.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Ask me what I drink.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "ask_user",
+        "input": {
+         "question": "Tea or coffee?",
+         "options": [
+          {
+           "label": "Tea"
+          },
+          {
+           "label": "Coffee"
+          }
+         ]
+        },
+        "output": "The user chose: \"Tea\". Go on with that.",
+        "ok": true,
+        "status": "done",
+        "inputTokens": 19,
+        "outputTokens": 10,
+        "startedAt": 1700000010000,
+        "durationMs": 2000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "summary": "Tea, then."
+     }
+    ],
+    "finalText": "Tea, then.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Ask me what I drink.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Tea, then.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Ask me what I drink.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "ask_user",
+          "input": {
+           "question": "Tea or coffee?",
+           "options": [
+            {
+             "label": "Tea"
+            },
+            {
+             "label": "Coffee"
+            }
+           ]
+          },
+          "output": "The user chose: \"Tea\". Go on with that.",
+          "ok": true,
+          "status": "done",
+          "inputTokens": 19,
+          "outputTokens": 10,
+          "startedAt": 1700000010000,
+          "durationMs": 2000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "summary": "Tea, then."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 19000
+     }
+    ],
+    "seq": 4,
+    "questions": [
+     {
+      "id": "p_edc0deae1a19afac5a5f597f430ce20f",
+      "question": "Tea or coffee?",
+      "options": [
+       {
+        "label": "Tea"
+       },
+       {
+        "label": "Coffee"
+       }
+      ],
+      "multiple": false,
+      "allowOther": false,
+      "stepId": "direct",
+      "status": "choice",
+      "automatic": false,
+      "choice": [
+       "Tea"
+      ]
+     }
+    ],
+    "isRunning": false,
+    "isReady": true,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  }
+ ]
+}

@@ -156,7 +156,6 @@ export const createMemoryPlatform = async (o: IMemoryPlatformOptions): Promise<I
     marker(s, turn, TURN_START_ATTEMPT, {
       messageIds: input.messageIds,
       input: input.input,
-      ...(resume ? { resumed: Object.keys(input.answers!) } : {}),
       type: 'turn.started',
     })
     const runId = resume ? s.runs.get(turn)! : `run-${s.id}-${turn}`

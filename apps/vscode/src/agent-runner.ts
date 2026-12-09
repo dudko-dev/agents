@@ -12,6 +12,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import {
   createAgent,
+  createRunControl,
   withActionRecord,
   type AgentModel,
   type IAgent,
@@ -684,7 +685,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
   }
 
   return {
-    runTurn: async ({ input: said, history, signal, emit, context, waitForAnswer }) => {
+    runTurn: async ({ input: said, history, signal, emit, context, waitForAnswer, setSteer }) => {
       // `/review`: this turn only, on the review's own agent (read-only, its tools only).
       const review = reviewRequestOf(said)
       const input = review ? reviewGoal(review.args) : said
@@ -694,6 +695,13 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
       })
       const shared = allowedContext(context, options.editorContext?.() ?? {})
       const scope: TurnScope = { waitForAnswer, seen: new Set(), reviews: new Set() }
+      // What the person types while the turn runs goes INTO it (the chat sends it with `steer`),
+      // its editor context checked as the turn's own.
+      const control = createRunControl()
+      setSteer?.((text, ctx) => {
+        const shared = allowedContext(ctx, options.editorContext?.() ?? {})
+        return control.send(text, shared ? { context: shared } : undefined)
+      })
       const result = await turnScope
         .run(scope, () =>
           a.run({
@@ -701,6 +709,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
             history,
             signal,
             onEvent: (event) => emit(event as never),
+            control,
             ...(shared ? { context: shared } : {}),
           }),
         )

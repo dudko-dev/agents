@@ -106,6 +106,20 @@ const toolProblem = (a: Record<string, unknown>): string | undefined => {
     : undefined
 }
 
+// The kind an answer is written for, by its shape alone (the two shapes share no key): an
+// approval names `approved`, a tool's answer `output` or `error`. For an answer that comes before
+// its item is on record (the gateway holds it): the session checks it against the item's real
+// kind when the turn parks, and drops it if it does not fit.
+export const answerKindOf = (value: unknown): ParkedKind | undefined => {
+  if (!isPlainObject(value)) {
+    return undefined
+  }
+  if ('approved' in value) {
+    return 'approval'
+  }
+  return 'output' in value || 'error' in value ? 'tool' : undefined
+}
+
 // Why `value` cannot answer an item of `kind` - or undefined when it can.
 export const answerProblem = (kind: ParkedKind, value: unknown): string | undefined => {
   if (!isPlainObject(value)) {

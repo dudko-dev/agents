@@ -10,11 +10,24 @@
 // `script: true` - a turn per message, by its text:
 //   contains "approve"  the turn parks on a tool call's approval (`delete_order`, item
 //                       `q-<turn>`); the answer resumes it as attempt 2: the step again, the
+//                       request again (as the real gateway's resumed run asks it again), the
 //                       call (or its refusal), the answer, `turn.ended`
+//   contains "colour"   the turn parks on the model's question (`ask_user`, item `ask-<turn>`, a
+//                       `tool` item); the answer `{ output: { choice: [label] } }` resumes it:
+//                       `user.question-answered`, the answer "You chose <label>."
+//   contains "wait"     the turn starts a step and waits for a message steered into it
+//                       (`steer: true`): `message.queued` / `message.delivered` naming it
+//                       (`messageId`), then the answer "Noted: <its text>", `turn.ended` with
+//                       `steered`
 //   contains "slow"     the turn starts a step and waits for a stop
 //   contains "open"     a step calls the tool `open_site_page` ({ path: '/studio/' }), whose
 //                       result is `{ url: 'https://agent.dudko.dev/studio/' }`, then the answer
 //   anything else       an answer streamed in three deltas: "You said: <text>"
+//
+// A message with `steer: true` while a turn runs goes INTO it (`message.queued` with `messageId`
+// at once; delivered by a "wait" turn, dropped by a stop); `steer: 'refuse'` in the options answers
+// it 400 `steer_not_allowed` (a gateway that takes none). Every answer names the protocol version
+// (`agent-protocol-version`, `protocolVersion` in the options: default '1', null for none).
 
 export interface GatewayCursor {
   turn: number
@@ -35,8 +48,16 @@ interface Session {
   turn: number
   running: boolean
   queue: { id: string; text: string }[]
-  parked?: { requestId: string; turn: number; text: string; answered: boolean }
+  parked?: {
+    requestId: string
+    turn: number
+    text: string
+    answered: boolean
+    kind: 'approval' | 'question'
+  }
   ended: boolean
+  // Messages steered into the running turn, not delivered yet.
+  steering?: { id: string; text: string }[]
 }
 
 interface Stream {
@@ -71,6 +92,10 @@ export interface ScriptedGatewayOptions {
   token?: string
   /** CORS: the origin allowed (the gateway's `CORS_ORIGINS`). */
   corsOrigin?: string
+  /** `'refuse'`: a message with `steer: true` is answered 400 `steer_not_allowed`. */
+  steer?: 'refuse'
+  /** The version every answer names (default '1'); null: none (a gateway before the header). */
+  protocolVersion?: string | null
 }
 
 export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
@@ -162,7 +187,36 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
         parked: true,
       })
       emit(s, turn, 1, { type: 'run.parked', items: [{ id: requestId, kind: 'approval' }], at: 1 })
-      s.parked = { requestId, turn, text, answered: false }
+      s.parked = { requestId, turn, text, answered: false, kind: 'approval' }
+      return
+    }
+    if (/colour/i.test(text)) {
+      emit(s, turn, 1, { type: 'step.start', step: STEP, index: 1, total: 1 })
+      const requestId = `ask-${turn}`
+      const question = {
+        question: 'Which colour?',
+        options: [{ label: 'Red' }, { label: 'Blue' }],
+      }
+      emit(s, turn, 1, { type: 'step.tool-call', step: STEP, name: 'ask_user', input: question })
+      emit(s, turn, 1, {
+        type: 'user.question-asked',
+        id: requestId,
+        ...question,
+        multiple: false,
+        allowOther: false,
+        step: STEP,
+      })
+      emit(s, turn, 1, {
+        type: 'run.parked',
+        items: [{ id: requestId, kind: 'tool', toolName: 'ask_user', input: question }],
+        at: 1,
+      })
+      s.parked = { requestId, turn, text, answered: false, kind: 'question' }
+      return
+    }
+    if (/wait/i.test(text)) {
+      emit(s, turn, 1, { type: 'step.start', step: STEP, index: 1, total: 1 })
+      s.steering = []
       return
     }
     if (/slow/i.test(text)) {
@@ -194,7 +248,24 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
     marker(s, turn, 'ended', { runId: `run-${turn}`, ...body })
     s.running = false
     s.parked = undefined
+    s.steering = undefined
     queueMicrotask(() => startNext(s))
+  }
+  const resumeQuestion = (s: Session, choice: string): void => {
+    const p = s.parked
+    if (!p) return
+    const turn = p.turn
+    emit(s, turn, 2, { type: 'step.start', step: STEP, index: 1, total: 1 })
+    emit(s, turn, 2, {
+      type: 'user.question-answered',
+      id: p.requestId,
+      action: 'choice',
+      automatic: false,
+      choice: [choice],
+    })
+    const answer = `You chose ${choice}.`
+    emit(s, turn, 2, { type: 'final', text: answer })
+    finish(s, turn, { status: 'completed', text: answer, usage })
   }
   const resume = (s: Session, approved: boolean, reason?: string): void => {
     const p = s.parked
@@ -202,6 +273,15 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
     const turn = p.turn
     emit(s, turn, 2, { type: 'step.start', step: STEP, index: 1, total: 1 })
     emit(s, turn, 2, { type: 'step.text-delta', step: STEP, delta: 'Checking the order. ' })
+    // The resumed run replays the call up to its answer: it asks the same request again.
+    emit(s, turn, 2, {
+      type: 'tool.approval-requested',
+      id: p.requestId,
+      name: 'delete_order',
+      input: { order: 42 },
+      readOnly: false,
+      step: STEP,
+    })
     emit(s, turn, 2, {
       type: 'tool.approval-resolved',
       id: p.requestId,
@@ -259,9 +339,11 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
         },
       })
     }
+    const version = opts.protocolVersion === undefined ? '1' : opts.protocolVersion
     const withCors = async (res: Response | Promise<Response>): Promise<Response> => {
       const r = await res
       for (const [k, v] of Object.entries(cors)) r.headers.set(k, v)
+      if (version !== null) r.headers.set('agent-protocol-version', version)
       return r
     }
     if (opts.token && headers.authorization !== `Bearer ${opts.token}`) {
@@ -295,6 +377,41 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
         return problem(400, 'invalid_message', '"text" must be a non-empty string')
       }
       const id = typeof b.id === 'string' ? b.id : `m-${Date.now()}`
+      if (b.steer === true) {
+        if (opts.steer === 'refuse') {
+          return problem(
+            400,
+            'steer_not_allowed',
+            'this gateway does not take messages into a running turn',
+          )
+        }
+        if (s.running && !s.parked) {
+          const turn = s.turn
+          const text = b.text
+          emit(s, turn, 1, { type: 'message.queued', id: `ctl-${id}`, messageId: id, text })
+          if (s.steering) {
+            // A "wait" turn takes it at once, and answers.
+            emit(s, turn, 1, {
+              type: 'message.delivered',
+              id: `ctl-${id}`,
+              messageId: id,
+              text,
+              at: 'round',
+            })
+            const answer = `Noted: ${text}`
+            emit(s, turn, 1, { type: 'final', text: answer })
+            queueMicrotask(() =>
+              finish(s, turn, { status: 'completed', text: answer, usage, steered: [id] }),
+            )
+          }
+          return json(202, { messageId: id, steer: true })
+        }
+        if (opts.script) {
+          s.queue.push({ id, text: b.text })
+          queueMicrotask(() => startNext(s))
+        }
+        return json(202, { messageId: id, steer: false })
+      }
       if (opts.script) {
         s.queue.push({ id, text: b.text })
         queueMicrotask(() => startNext(s))
@@ -306,6 +423,19 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
       const p = s.parked
       if (!p || p.requestId !== requestId) return problem(404, 'not_found', 'nothing waits')
       if (p.answered) return problem(409, 'already_answered', 'answered already')
+      if (p.kind === 'question') {
+        const choice = (b.output as { choice?: unknown } | undefined)?.choice
+        if (
+          Object.keys(b).length !== 1 ||
+          !Array.isArray(choice) ||
+          typeof choice[0] !== 'string'
+        ) {
+          return problem(400, 'invalid_answer', 'a question is answered { output: { choice } }')
+        }
+        p.answered = true
+        queueMicrotask(() => resumeQuestion(s, choice[0] as string))
+        return json(202, { requestId, kind: 'tool' })
+      }
       if (typeof b.approved !== 'boolean' || 'remember' in b) {
         return problem(400, 'invalid_answer', 'an approval is { approved, reason? }')
       }

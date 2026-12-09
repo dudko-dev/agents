@@ -171,9 +171,9 @@ Every route but `/healthz` and `/readyz` needs `Authorization: Bearer <token>`. 
 | --- | --- | --- |
 | `POST /sessions` | optional `{ "message": "...", "id"?: "..." }` (the first message) | `201 { sessionId, messageId? }`, `Location: /sessions/<id>` |
 | `POST /sessions/:id/messages` | `{ "text": "...", "id"?: "...", "context"?: { ... }, "steer"?: true }` | `202 { messageId }` (with `steer`: `202 { messageId, steer }`, `steer` what was decided where the gateway can know it - see [Steering a running turn](#steering-a-running-turn); not a boolean: `400 invalid_steer`; a deployment that refuses it: `400 steer_not_allowed`; on `POST /sessions`, which has no turn to steer, `400 steer_not_here`). `id` (`[A-Za-z0-9_-]{1,64}`) makes a retried POST harmless: the session drops a repeat. `context`: what the user is looking at (a flat object, the core's page context; also on `POST /sessions` with its `message`) - only the keys `CONTEXT_KEYS` allows are kept, cleaned and capped as the core does (not an object: `400 invalid_context`; no `CONTEXT_KEYS`: ignored); the turn passes the latest of its messages' to `agent.run({ context })`. Untrusted data in the model's user prompt, never a policy input |
-| `POST /sessions/:id/answers/:requestId` | the answer, by the item's kind: `{ "approved": true \| false, "reason"? }` or `{ "output": <JSON> }` / `{ "error": "..." }` | `202 { requestId, kind, child? }` (`child`: the child that waited for it - `itemId`, `workflowId`, `nodeId` / `visit`); `404` nothing of this session waits for that id, `409` `already_answered` / `answered_by_subagent` / `answered_by_pipeline`, `400` `invalid_answer` - see [Parking](#parking-a-persons-answer-a-result-from-outside). The turn's own items and those its children wait for alike |
+| `POST /sessions/:id/answers/:requestId` | the answer, by the item's kind: `{ "approved": true \| false, "reason"? }` or `{ "output": <JSON> }` / `{ "error": "..." }` | `202 { requestId, kind, child?, held? }` (`child`: the child that waited for it - `itemId`, `workflowId`, `nodeId` / `visit`; `held`: taken before the item was on record, see [Parking](#parking-a-persons-answer-a-result-from-outside)); `404` nothing of this session waits for that id, `409` `already_answered` / `answered_by_subagent` / `answered_by_pipeline`, `400` `invalid_answer` - see [Parking](#parking-a-persons-answer-a-result-from-outside). The turn's own items and those its children wait for alike |
 | `POST /sessions/:id/stop` | optional `{ "end": true }` | `202`. Stops the running turn and drops the messages queued behind it; `end` also ends the session |
-| `GET /sessions/:id` | | `200` the state: `status` (`idle` / `running` / `stopping` / `parked` / `ended`), `turn`, `running`, `queued`, `dropped`, `parked` (its `waiting`: the children that wait for a person), `history`, `turns` (the last 20: status, run id, attempt, text or error, usage) |
+| `GET /sessions/:id` | | `200` the state: `status` (`idle` / `running` / `stopping` / `parked` / `ended`), `turn`, `running`, `queued`, `dropped`, `parked` (its `waiting`: the children that wait for a person), `history`, `turns` (the last 20: status, run id, attempt, text or error, usage), `protocolVersion` (`"1"`: every answer of the API also names it in the `agent-protocol-version` header; a client refuses a major version it does not know) |
 | `GET /sessions/:id/events?after=<cursor>` | | `text/event-stream` (below) |
 | `GET /sessions/:id/subagents` | | `200 { subagents: [{ itemId, turn, runId, state, workflowId, name, task, events }] }`: the session's static subagent calls |
 | `GET /sessions/:id/subagents/:itemId/events?after=<cursor>` | | `text/event-stream`: one child's own stream (same frames, `turn` is 1) |
@@ -331,11 +331,19 @@ swarm is scaled to zero - and refuses, before the session hears of it:
 
 | Answer | Refused with |
 | --- | --- |
-| an id nothing of this session waits for (unknown, another session's - a child's item included -, a stopped turn's, a child that has ended, a child that cannot be shown to be this session's) | `404 not_found` |
+| an id nothing of this session waits for (unknown, another session's - a child's item included -, a stopped turn's, a child that has ended, a child that cannot be shown to be this session's) - except while a turn RUNS (below) | `404 not_found` |
 | an item the turn already went on with | `409 already_answered` |
 | an item a subagent answers | `409 answered_by_subagent` |
 | an item a pipeline answers | `409 answered_by_pipeline` |
 | the wrong shape for the kind: an approval is `{ "approved": true \| false, "reason"? }` (no `remember`: an approval is for one call, on whichever worker), a tool result `{ "output": <JSON> }` or `{ "error": "..." }`, bounded | `400 invalid_answer` |
+
+The stream names an item (`tool.approval-requested`, `user.question-asked`) a moment BEFORE the
+park is recorded, so a client that answers at once may find no row yet. While the session's turn
+runs, such an answer is not refused: it is held for the session (`202` with `held: true`; its kind
+is the one its shape says, checked as above, a visitor's kinds too) and the workflow checks it
+against the item when the turn parks - one that does not fit, or names an item a child answers, is
+dropped there. While the turn is parked on a request whose row is still being written, that
+request is answered by its kind.
 
 The workflow checks it again (the authority), and the core a third time on the resume. When every
 item has its answer, the workflow runs the activity again, which resumes the run with them

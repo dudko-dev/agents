@@ -1746,8 +1746,11 @@ What happens:
 - **A message** - the first one `POST /sessions` (`{ message, id }`), every later one
   `POST /sessions/:id/messages` (`{ text, id }`; the id makes a retried POST harmless). It shows at
   once, as a local run's does; the turn's own start (`turn.started`) takes its place. A message
-  typed while a turn runs is a turn of its own on a server (not steering): it waits in `queued`
-  until its turn starts. `run` resolves with the turn's result (`final`, `stopped`, `usage`), or
+  typed while a turn runs STEERS that turn, as a local run's does: it is posted with
+  `steer: true`, waits in `queued`, and moves into the turn (a note where it arrived) when the
+  stream's `message.delivered` names it (`messageId`). A turn that ends before it took it, or a
+  gateway that only queues, makes it the next turn; a gateway that refuses steering
+  (`steer_not_allowed`) gets it again without `steer`. `run` resolves with the turn's result (`final`, `stopped`, `usage`), or
   `undefined` when it failed - the gateway's error is said (`error`) and the words come back in
   `undelivered`.
 - **The stream** - `GET /sessions/:id/events` (SSE through `fetch`, so a header can carry the
@@ -1763,13 +1766,20 @@ What happens:
   `POST /sessions/:id/answers/:requestId`. The card goes at once (not offered twice while the
   answer travels); the resumed turn says how it was decided. "Always allow" is not a server's -
   every call is decided on its own there: pass `allowRemember={false}` (`approve`'s `remember` is
-  not sent).
+  not sent). The resumed turn asks the same request again (the same id): one card, not two.
+- **Questions** - the model's `ask_user` parks the turn on a `tool` item with the question's id:
+  it is in `pendingQuestions` and the question card shows; `answerQuestion` posts
+  `{ output: <the answer> }` to the same answers route. The card goes at once; the resumed turn's
+  `user.question-answered` says how it was answered.
+- **The protocol's version** - every answer of the gateway names it (`agent-protocol-version`); a
+  server of another major version is refused, said as an error, and nothing more is sent to it
+  (no header: taken as version 1).
 - **Stop** - `POST /sessions/:id/stop`: the turn ends stopped; the messages waiting behind it are
   dropped there and come back in `undelivered`.
 - **`reset`** forgets the session (the next message starts a new one); **`loadChat({ sessionId })`**
   opens another one (replayed); **`reload`** opens the stream again at once.
 - **Not available** on a server, answered as before an agent exists: `agent` is `undefined`;
-  `answerQuestion`, `stopSubagent`, `sendRemote`, `forgetSkill` answer `false`; `compact` resolves
+  `stopSubagent`, `sendRemote`, `forgetSkill` answer `false`; `compact` resolves
   `undefined`; `approveAppToolCall` / `sampleForApp` throw; `setApprovalMode`, `stopRemote` do
   nothing. `run` takes text only: images or files are refused in words - give the chat `textOnly`.
   Saved chats (`history`) are the page's IndexedDB, not the server's: leave them off.

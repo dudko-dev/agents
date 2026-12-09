@@ -33,4 +33,8 @@ Node code shows up as a red test here.
   same reducer (`session-state.ts`) and handler every swarm platform runs, so what it serves is what
   the swarm serves, minus durability.
 - **Versioned from the start.** Everything carries `protocolVersion` `"1"`; the runners refuse a
-  scenario of another version. The wire itself carries no version yet (known gap 1).
+  scenario of another version. The wire carries it too: the `agent-protocol-version` header on
+  every answer (a header, not a route or a field of every body: it costs nothing, a stream has it
+  before its first frame, and a client reads it off whatever it happened to call first) and
+  `protocolVersion` in the state; a client refuses a MAJOR it does not know, and takes a server
+  without the header as `1` (the gateways before it).

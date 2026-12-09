@@ -74,6 +74,30 @@ test('the runner fails a gateway that ignores the cursor on reconnect', async ()
   })
 })
 
+test('the runner fails a gateway that names no protocol version, or another major one', async () => {
+  for (const [name, set] of [
+    ['none', (h: Headers) => h.delete('agent-protocol-version')],
+    ['2', (h: Headers) => h.set('agent-protocol-version', '2')],
+  ] as const) {
+    const unversioned =
+      (f: (r: Request) => Promise<Response>) =>
+      async (r: Request): Promise<Response> => {
+        const res = await f(r)
+        const headers = new Headers(res.headers)
+        set(headers)
+        return new Response(res.body, { status: res.status, headers })
+      }
+    await withServedGateway(unversioned, async (urls) => {
+      const [result] = await runConformance({ ...urls, only: ['plain-answer'], print: () => {} })
+      assert.equal(result?.ok, false, name)
+      assert.ok(
+        result!.failures.some((f) => f.includes('agent-protocol-version')),
+        result!.failures.join('\n'),
+      )
+    })
+  }
+})
+
 test('the runner fails a gateway whose answers break the OpenAPI document', async () => {
   // The message route's 202 without its messageId.
   const careless =

@@ -492,13 +492,15 @@ test('through the Worker: a visitor answers nothing by default (403, before anyt
     assert.equal(((await r.json()) as { error: { code: string } }).error.code, 'answer_not_allowed')
   }
   assert.equal(read, 0, 'no parked item was read for a visitor')
-  // An operator gets as far as the item (none is parked here: its 404).
+  // An operator gets as far as the item: none is on record yet, and the session's turn runs -
+  // the answer is held for it (the object checks it when the turn parks).
   const op = await p.call(`/sessions/${sessionId}/answers/q1`, {
     method: 'POST',
     headers: json(bearer(OPERATOR)),
     body: '{"approved":true}',
   })
-  assert.equal(op.status, 404)
+  assert.equal(op.status, 202)
+  assert.deepEqual(await op.json(), { requestId: 'q1', kind: 'approval', held: true })
   assert.equal(read, 1)
 })
 

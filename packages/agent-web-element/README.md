@@ -320,7 +320,10 @@ first message starts a session (`POST /sessions`), the next ones go to it, each 
 from `GET /sessions/:id/events` (SSE; a dropped stream is opened again with `Last-Event-ID` -
 nothing missed, nothing twice), Stop is `POST /sessions/:id/stop`. A call the server's policy asks
 about shows its consent card; **Allow once** / **Deny** are posted to
-`POST /sessions/:id/answers/:requestId`. With `session-storage` (or your own `session` and
+`POST /sessions/:id/answers/:requestId`, and so is the answer to a question the model asks (its
+card, as in a local chat). A message typed while a turn runs goes INTO that turn (`steer: true`),
+as a local chat's does. The element refuses a gateway of another major protocol version
+(`agent-protocol-version`), in words. With `session-storage` (or your own `session` and
 `dd-agent-session`) a reload continues the conversation: its stream is replayed.
 
 ### One conversation in every tab: `session-persist="browser"`
