@@ -1320,7 +1320,8 @@ export const ChatScreen = ({
         // A voice message only with a speech-to-text model the core transcribes it with.
         voiceMessage: Boolean(voice.voiceMessages),
         skillCommands: false,
-        showAgents: false,
+        // The agents chip: the run's agents (helpers, a graph's nodes) with Stop, and its graph.
+        showAgents: true,
       }}
       slots={{
         footerStart: (

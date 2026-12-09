@@ -67,6 +67,18 @@ export const ES_LABELS: AgentLabels = {
   graphMaxEdits: 'Cambios',
   graphVisitsUsed: 'Visitas hasta ahora',
   graphNote: 'Nota',
+  graphVisits: (n) => count(n, 'visita', 'visitas'),
+  graphRunStatus: { running: 'En curso', done: 'Hecho', failed: 'Falló', stopped: 'Detenido' },
+  graphNotRun: 'No se ejecutó',
+  graphVisitOf: (name, visit) => `${name} · visita ${visit}`,
+  graphVisitTask: 'Su tarea',
+  graphVisitGot: 'Qué recibió',
+  graphVisitDid: 'Qué hizo',
+  graphVisitAnswer: 'Su respuesta',
+  graphVisitFailed: 'Por qué falló',
+  graphVisitRoute: (route) => `Ruta: ${route}`,
+  graphVisitWhy: 'Por qué',
+  graphPickNode: 'Elige un nodo para ver qué hizo',
 
   steps: (n) => count(n, 'paso', 'pasos'),
   toolCalls: (n) => count(n, 'llamada a herramientas', 'llamadas a herramientas'),
@@ -150,7 +162,8 @@ export const ES_LABELS: AgentLabels = {
   timerRunning: 'Duración de esta ejecución hasta ahora',
   timerLast: 'La última ejecución tardó',
   agents: (n) => count(n, 'agente', 'agentes'),
-  agentsTitle: 'Subagentes activos en esta ejecución',
+  agentsTitle: 'Agentes de esta ejecución',
+  agentsNone: 'Aún no hay agentes en esta ejecución',
   notices: {
     limit: (kind, used, cap) => {
       const calls = kind === 'tool-calls'
@@ -682,6 +695,23 @@ export const DE_LABELS: AgentLabels = {
   graphMaxEdits: 'Änderungen',
   graphVisitsUsed: 'Besuche bisher',
   graphNote: 'Notiz',
+  graphVisits: (n) => count(n, 'Besuch', 'Besuche'),
+  graphRunStatus: {
+    running: 'Läuft',
+    done: 'Fertig',
+    failed: 'Fehlgeschlagen',
+    stopped: 'Gestoppt',
+  },
+  graphNotRun: 'Nicht gelaufen',
+  graphVisitOf: (name, visit) => `${name} · Besuch ${visit}`,
+  graphVisitTask: 'Seine Aufgabe',
+  graphVisitGot: 'Was er bekam',
+  graphVisitDid: 'Was er tat',
+  graphVisitAnswer: 'Seine Antwort',
+  graphVisitFailed: 'Warum er scheiterte',
+  graphVisitRoute: (route) => `Route: ${route}`,
+  graphVisitWhy: 'Warum',
+  graphPickNode: 'Wählen Sie einen Knoten, um zu sehen, was er tat',
 
   steps: (n) => count(n, 'Schritt', 'Schritte'),
   toolCalls: (n) => count(n, 'Tool-Aufruf', 'Tool-Aufrufe'),
@@ -764,7 +794,8 @@ export const DE_LABELS: AgentLabels = {
   timerRunning: 'Bisherige Dauer dieses Laufs',
   timerLast: 'Der letzte Lauf dauerte',
   agents: (n) => count(n, 'Agent', 'Agenten'),
-  agentsTitle: 'Aktive Subagenten in diesem Lauf',
+  agentsTitle: 'Agenten dieses Laufs',
+  agentsNone: 'Noch keine Agenten in diesem Lauf',
   notices: {
     limit: (kind, used, cap) => {
       const calls = kind === 'tool-calls'

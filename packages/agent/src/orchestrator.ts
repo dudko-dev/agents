@@ -28,6 +28,8 @@ import {
   graphEditWidens,
   graphSecretKind,
   graphToPipeline,
+  judgeNodeVisit,
+  lastPassRoute,
   pipelineNodeKind,
   renderGraphDiff,
   renderGraphEditPrompt,
@@ -607,15 +609,13 @@ export const runOrchestratedGraph = async (
           },
         }),
       )
-      // A node whose last step said it could not be done failed (the editor is asked).
-      const last = result.trace.at(-1)
-      if (last?.blocked) {
-        throw new Error(
-          `the node could not do its job: ${clipNodeOutput(last.summary).slice(0, 500)}`,
-        )
-      }
-      emit({ type: 'subagent.complete', id, name: node.id, text: result.text, usage: { ...spent } })
-      return { text: result.text, toolCalls }
+      // A node whose last step said it could not be done - and wrote nothing of substance -
+      // failed (the editor is asked); one the output cap cut off, or that said so after an answer
+      // of substance, hands its answer on with a note (`judgeNodeVisit`).
+      const judged = judgeNodeVisit(result.trace.at(-1), result.text)
+      if ('error' in judged) throw new Error(judged.error)
+      emit({ type: 'subagent.complete', id, name: node.id, text: judged.text, usage: { ...spent } })
+      return { text: judged.text, toolCalls }
     } catch (err) {
       const message = stoppedByUser ? 'stopped by the user' : errorMessage(err)
       emit({
@@ -714,6 +714,12 @@ export const runOrchestratedGraph = async (
         nctx.emit({ type: 'usage', phase: 'replan', usage: picked.usage })
         if (picked.route) output.route = picked.route
         if (picked.route && picked.reason) output.reason = picked.reason
+        // A reviewer's last pass takes its way on: a review loop ends in the work it guards.
+        const held = lastPassRoute(node, output.route, nodeInput, nctx.pipeline.edges)
+        if (held) {
+          output.route = held.route
+          output.reason = held.reason
+        }
       }
       const untrusted = [
         ...new Set(toolCalls.map((c) => c.name).filter((name) => untrustedTools.has(name))),

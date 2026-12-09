@@ -1127,6 +1127,22 @@ h1 {
 .app .md .awr-md__table {
   max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  /* A table wider than the answer scrolls in its box, and a scrollbar that stays drawn says so: an
+     overlay scrollbar shows only while it moves, and the cut last column looked like the end. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-border-strong) transparent;
+  padding-bottom: 2px;
+}
+.app .md .awr-md__table::-webkit-scrollbar {
+  height: 8px;
+}
+.app .md .awr-md__table::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--c-border-strong);
+}
+.app .md .awr-md__table::-webkit-scrollbar-track {
+  background: transparent;
 }
 .app .md .awr-md__table:focus-visible {
   outline: 2px solid var(--c-focus);
