@@ -65,6 +65,7 @@ class AgentContext {
     this.strategy = 'all',
     this.caching = false,
     this.askUser = false,
+    this.subagents = false,
     this.builtinTools = const {},
     this.toolHint,
     this.overBudget,
@@ -96,6 +97,10 @@ class AgentContext {
   final String strategy;
   final bool caching;
   final bool askUser;
+
+  /// Set while `spawn_subagent` is among the tools (`config.subagents.dynamic`): the planner's
+  /// and the executor's prompts say when a helper is worth it.
+  final bool subagents;
   final Set<String> builtinTools;
   final String? Function(String name)? toolHint;
   final bool Function(Usage extra)? overBudget;
@@ -130,6 +135,7 @@ class AgentContext {
     strategy: strategy,
     caching: caching,
     askUser: askUser,
+    subagents: subagents,
     builtinTools: builtinTools,
     toolHint: toolHint,
     overBudget: overBudget,

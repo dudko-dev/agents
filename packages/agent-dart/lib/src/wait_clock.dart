@@ -39,6 +39,24 @@ class WaitTimer {
 class WaitClock {
   int _waits = 0;
   final Set<_Entry> _entries = {};
+  final Set<void Function(bool waiting)> _watchers = {};
+
+  void _tell(bool waiting) {
+    for (final w in List.of(_watchers)) {
+      try {
+        w(waiting);
+      } catch (_) {
+        // A listener's failure is not the clock's.
+      }
+    }
+  }
+
+  /// Be told when the clock stops (true) and when it runs again (false). Returns what ends the
+  /// subscription.
+  void Function() watch(void Function(bool waiting) listener) {
+    _watchers.add(listener);
+    return () => _watchers.remove(listener);
+  }
 
   bool get paused => _waits > 0;
 
@@ -70,6 +88,7 @@ class WaitClock {
       for (final e in List.of(_entries)) {
         _stop(e);
       }
+      _tell(true);
     }
     return () {
       if (over) return;
@@ -79,6 +98,7 @@ class WaitClock {
         for (final e in List.of(_entries)) {
           _start(e);
         }
+        _tell(false);
       }
     };
   }
@@ -119,6 +139,89 @@ class WaitClock {
     done: () {
       timer.cancel();
       removeOuter?.call();
+    },
+  );
+}
+
+/// Keep [follower] stopped for as long as [leader] is (`followClock`): a host tool a subagent
+/// calls runs in the calling run, so the child's clock follows that run's waits while the call
+/// is in flight. Returns what ends the following (and starts [follower] again if it held it).
+void Function() followClock(WaitClock follower, WaitClock leader) {
+  void Function()? resume = leader.paused ? follower.pause() : null;
+  final unwatch = leader.watch((waiting) {
+    if (waiting) {
+      resume ??= follower.pause();
+      return;
+    }
+    final r = resume;
+    resume = null;
+    r?.call();
+  });
+  return () {
+    unwatch();
+    final r = resume;
+    resume = null;
+    r?.call();
+  };
+}
+
+const _maxNesting = 64;
+
+/// Whether an event of a run (or of a subagent of it, at any depth) says that a person started
+/// or stopped being asked (`humanWaitOf`): a tool approval, an MCP elicitation or an `ask_user`
+/// question. `key` pairs the two events of one question - the ids of the subagents the event
+/// passed through are part of it. Reads the event's JSON (`toJson()`).
+({String key, bool waiting})? humanWaitOf(Object? event) {
+  var current = event is Map ? event : null;
+  var path = '';
+  for (var depth = 0; depth < _maxNesting && current?['type'] == 'subagent.event'; depth += 1) {
+    path += '${current!['id']}/';
+    final inner = current['event'];
+    current = inner is Map ? inner : null;
+  }
+  final id = current?['id'];
+  if (current == null || id is! String) return null;
+  return switch (current['type']) {
+    'tool.approval-requested' => (key: '${path}approval:$id', waiting: true),
+    'tool.approval-resolved' => (key: '${path}approval:$id', waiting: false),
+    'mcp.elicitation-requested' => (key: '${path}elicitation:$id', waiting: true),
+    'mcp.elicitation-answered' => (key: '${path}elicitation:$id', waiting: false),
+    'user.question-asked' => (key: '${path}question:$id', waiting: true),
+    'user.question-answered' => (key: '${path}question:$id', waiting: false),
+    _ => null,
+  };
+}
+
+/// What [followHumanWaits] returns.
+class HumanWaitFollower {
+  HumanWaitFollower._(this.see, this.end);
+
+  /// Give it every event of the subagent (its JSON), as it arrives.
+  final void Function(Object? event) see;
+
+  /// The subagent is over: any wait still counted ends here.
+  final void Function() end;
+}
+
+/// Keep [clock] stopped for as long as a subagent waits for a person, going by its events
+/// (`followHumanWaits`): a question that was put stops it until that same question is closed.
+HumanWaitFollower followHumanWaits(WaitClock clock) {
+  final open = <String, void Function()>{};
+  return HumanWaitFollower._(
+    (event) {
+      final wait = humanWaitOf(event);
+      if (wait == null) return;
+      if (wait.waiting) {
+        open.putIfAbsent(wait.key, clock.pause);
+        return;
+      }
+      open.remove(wait.key)?.call();
+    },
+    () {
+      for (final resume in open.values) {
+        resume();
+      }
+      open.clear();
     },
   );
 }

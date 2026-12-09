@@ -226,6 +226,8 @@ is the `web` entry).
 | `compaction-triggered` | a long history in a small window: `context.compacted` (`history`) first |
 | `output-cap-hit` | `limits.perCall.executor` cuts the reply (`finish_reason: length`): the run still ends |
 | `replanner-unparseable` | the replanner's reply is not its JSON: the run goes on (`continue`) |
+| `subagent-spawned` | `subagents.dynamic`: the model starts a helper (`spawn_subagent`); its events nested, its tokens charged, its answer the tool's result |
+| `subagent-refused` | a `spawn_subagent` call that names a model: refused (a failed call), no helper starts |
 
 The model's JSON replies are SUPERSETS of what both cores take (a plan's step with `id`,
 `description`, `expectedOutcome`; a replanner decision with both `mode` and `decision`): see below.

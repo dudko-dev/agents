@@ -9,6 +9,7 @@ import '../llm/generate.dart';
 import '../loop_types.dart';
 import '../parse.dart';
 import '../prompts.dart';
+import '../subagent/dynamic_shared.dart';
 import '../tools/ask_user.dart';
 import 'internal.dart';
 import 'schemas.dart';
@@ -50,6 +51,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
         toolCatalog: ctx.toolCatalog,
         mode: mode,
         history: ctx.historyMessages,
+        subagents: ctx.subagents ? spawnPlannerNote : null,
         askUser: ctx.askUser ? askUserPlannerNote : null,
         tiers: ctx.tiers != null,
       ),

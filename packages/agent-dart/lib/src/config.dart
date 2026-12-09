@@ -12,6 +12,7 @@ import 'loop_types.dart';
 import 'memory/compress.dart';
 import 'memory/store.dart';
 import 'prompts.dart';
+import 'subagent/dynamic_shared.dart';
 import 'providers/registry.dart';
 import 'thinking.dart';
 import 'tools/approval.dart';
@@ -82,6 +83,7 @@ class AgentConfig {
     this.logLevel,
     this.logger,
     this.httpClient,
+    this.subagents,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -183,6 +185,106 @@ class AgentConfig {
 
   /// The HTTP client the built-in providers use (a proxy, a test). Dart only.
   final http.Client? httpClient;
+
+  /// Let the model start helper agents (`spawn_subagent`): `SubagentsConfig(dynamic: true)`.
+  final SubagentsConfig? subagents;
+
+  /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
+  /// (a helper's config leaves out the caller's memory, session, ...).
+  AgentConfig copyWith({
+    StageInput? model,
+    StageInput? planner,
+    StageInput? synthesizer,
+    Map<ModelTier, StageInput>? executorTiers,
+    Object? escalation,
+    CredentialStore? credentials,
+    String? clientName,
+    ToolSet? tools,
+    List<String>? availableTools,
+    List<String>? excludedTools,
+    String? toolMode,
+    String? toolSelectionStrategy,
+    ToolApprovalConfig? toolApproval,
+    Object? askUser,
+    String? systemPrompt,
+    Prompts? prompts,
+    Future<String?> Function()? describeState,
+    ContextStore? memory,
+    String? sessionId,
+    int? maxIterations,
+    int? maxStepsPerTask,
+    int? maxRevisions,
+    int? maxToolCalls,
+    int? maxPlanSteps,
+    int? chatTimeoutMs,
+    PhaseBudgets? budgets,
+    TokenLimits? limits,
+    double? temperature,
+    Object? thinking,
+    Map<String, Object?>? stageThinking,
+    bool? promptCaching,
+    CompactionConfig? compaction,
+    bool? planning,
+    bool? replan,
+    Object? replanAfter,
+    Object? synthesize,
+    int? compressAfterChars,
+    String? logLevel,
+    AgentLoggerSink? logger,
+    http.Client? httpClient,
+    SubagentsConfig? subagents,
+    Set<String> clear = const {},
+  }) => AgentConfig(
+    model: model ?? this.model,
+    planner: clear.contains('planner') ? null : (planner ?? this.planner),
+    synthesizer: clear.contains('synthesizer') ? null : (synthesizer ?? this.synthesizer),
+    executorTiers: clear.contains('executorTiers') ? null : (executorTiers ?? this.executorTiers),
+    escalation: clear.contains('escalation') ? null : (escalation ?? this.escalation),
+    credentials: clear.contains('credentials') ? null : (credentials ?? this.credentials),
+    clientName: clear.contains('clientName') ? null : (clientName ?? this.clientName),
+    tools: clear.contains('tools') ? null : (tools ?? this.tools),
+    availableTools: clear.contains('availableTools')
+        ? null
+        : (availableTools ?? this.availableTools),
+    excludedTools: clear.contains('excludedTools') ? null : (excludedTools ?? this.excludedTools),
+    toolMode: clear.contains('toolMode') ? null : (toolMode ?? this.toolMode),
+    toolSelectionStrategy: clear.contains('toolSelectionStrategy')
+        ? null
+        : (toolSelectionStrategy ?? this.toolSelectionStrategy),
+    toolApproval: clear.contains('toolApproval') ? null : (toolApproval ?? this.toolApproval),
+    askUser: clear.contains('askUser') ? null : (askUser ?? this.askUser),
+    systemPrompt: clear.contains('systemPrompt') ? null : (systemPrompt ?? this.systemPrompt),
+    prompts: clear.contains('prompts') ? null : (prompts ?? this.prompts),
+    describeState: clear.contains('describeState') ? null : (describeState ?? this.describeState),
+    memory: clear.contains('memory') ? null : (memory ?? this.memory),
+    sessionId: clear.contains('sessionId') ? null : (sessionId ?? this.sessionId),
+    maxIterations: clear.contains('maxIterations') ? null : (maxIterations ?? this.maxIterations),
+    maxStepsPerTask: clear.contains('maxStepsPerTask')
+        ? null
+        : (maxStepsPerTask ?? this.maxStepsPerTask),
+    maxRevisions: clear.contains('maxRevisions') ? null : (maxRevisions ?? this.maxRevisions),
+    maxToolCalls: clear.contains('maxToolCalls') ? null : (maxToolCalls ?? this.maxToolCalls),
+    maxPlanSteps: clear.contains('maxPlanSteps') ? null : (maxPlanSteps ?? this.maxPlanSteps),
+    chatTimeoutMs: clear.contains('chatTimeoutMs') ? null : (chatTimeoutMs ?? this.chatTimeoutMs),
+    budgets: clear.contains('budgets') ? null : (budgets ?? this.budgets),
+    limits: clear.contains('limits') ? null : (limits ?? this.limits),
+    temperature: clear.contains('temperature') ? null : (temperature ?? this.temperature),
+    thinking: clear.contains('thinking') ? null : (thinking ?? this.thinking),
+    stageThinking: clear.contains('stageThinking') ? null : (stageThinking ?? this.stageThinking),
+    promptCaching: clear.contains('promptCaching') ? null : (promptCaching ?? this.promptCaching),
+    compaction: clear.contains('compaction') ? null : (compaction ?? this.compaction),
+    planning: clear.contains('planning') ? null : (planning ?? this.planning),
+    replan: clear.contains('replan') ? null : (replan ?? this.replan),
+    replanAfter: clear.contains('replanAfter') ? null : (replanAfter ?? this.replanAfter),
+    synthesize: clear.contains('synthesize') ? null : (synthesize ?? this.synthesize),
+    compressAfterChars: clear.contains('compressAfterChars')
+        ? null
+        : (compressAfterChars ?? this.compressAfterChars),
+    logLevel: clear.contains('logLevel') ? null : (logLevel ?? this.logLevel),
+    logger: clear.contains('logger') ? null : (logger ?? this.logger),
+    httpClient: clear.contains('httpClient') ? null : (httpClient ?? this.httpClient),
+    subagents: clear.contains('subagents') ? null : (subagents ?? this.subagents),
+  );
 }
 
 class ResolvedBudgets {

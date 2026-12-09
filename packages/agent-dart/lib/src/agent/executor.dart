@@ -11,6 +11,7 @@ import '../llm/context_editing.dart';
 import '../llm/tool_loop.dart';
 import '../loop_types.dart';
 import '../prompts.dart';
+import '../subagent/dynamic_shared.dart';
 import '../tiers.dart';
 import '../tools/ask_user.dart';
 import '../tools/tool.dart';
@@ -103,6 +104,7 @@ Future<StepOutcome> executeStep(
       done: done,
       mode: ctx.executorMode,
       updates: ctx.userUpdates?.call(),
+      subagents: ctx.subagents ? spawnExecutorNote : null,
       askUser: ctx.askUser ? askUserExecutorNote : null,
     ),
   );

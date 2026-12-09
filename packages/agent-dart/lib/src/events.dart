@@ -516,4 +516,125 @@ class ErrorEvent extends AgentEvent {
   Map<String, Object?> body() => compact({'phase': phase, 'error': error, 'code': code});
 }
 
+/// A subagent started (`subagent.start`). `profile` is set when the parent chose one of the
+/// subagent's named profiles. The tree: `parentId` is the id of the subagent that made the call,
+/// or the `runId` of the run when the run itself made it; `depth` is 1 for the run's own
+/// subagents, 2 for theirs, ... `dynamic` marks a helper the model started with
+/// `spawn_subagent`: `role` is what the model wrote for it, `tools` the tool names it was given.
+class SubagentStartEvent extends AgentEvent {
+  SubagentStartEvent({
+    required this.id,
+    required this.name,
+    required this.task,
+    this.profile,
+    this.parentId,
+    this.depth,
+    this.dynamic = false,
+    this.role,
+    this.tools,
+  });
+  final String id;
+  final String name;
+  final String task;
+  final String? profile;
+  final String? parentId;
+  final int? depth;
+  final bool dynamic;
+  final String? role;
+  final List<String>? tools;
+  @override
+  String get type => 'subagent.start';
+  @override
+  Map<String, Object?> body() => compact({
+    'id': id,
+    'name': name,
+    'task': task,
+    'profile': profile,
+    'parentId': parentId,
+    'depth': depth,
+    'dynamic': dynamic ? true : null,
+    'role': role,
+    'tools': tools,
+  });
+
+  /// A copy with another parent / depth, numbered as this one.
+  SubagentStartEvent adopted({String? parentId, required int depth}) =>
+      SubagentStartEvent(
+          id: id,
+          name: name,
+          task: task,
+          profile: profile,
+          parentId: parentId ?? this.parentId,
+          depth: depth,
+          dynamic: dynamic,
+          role: role,
+          tools: tools,
+        )
+        ..seq = seq
+        ..attempt = attempt;
+}
+
+/// An event of a running subagent, forwarded verbatim (`subagent.event`).
+class SubagentEventEvent extends AgentEvent {
+  SubagentEventEvent({required this.id, required this.name, required this.event});
+  final String id;
+  final String name;
+  final AgentEvent event;
+  @override
+  String get type => 'subagent.event';
+  @override
+  Map<String, Object?> body() => {'id': id, 'name': name, 'event': event.toJson()};
+
+  /// A copy carrying [inner], numbered as this one.
+  SubagentEventEvent withEvent(AgentEvent inner) =>
+      SubagentEventEvent(id: id, name: name, event: inner)
+        ..seq = seq
+        ..attempt = attempt;
+}
+
+class SubagentCompleteEvent extends AgentEvent {
+  SubagentCompleteEvent({
+    required this.id,
+    required this.name,
+    required this.text,
+    required this.usage,
+  });
+  final String id;
+  final String name;
+  final String text;
+  final Usage usage;
+  @override
+  String get type => 'subagent.complete';
+  @override
+  Map<String, Object?> body() => {'id': id, 'name': name, 'text': text, 'usage': usage.toJson()};
+}
+
+/// A subagent failed (`subagent.error`). `stopped` is set when the user stopped it
+/// (`RunControl.stopSubagent`); `usage` is what a dynamic helper had spent when it failed
+/// (already charged to the parent).
+class SubagentErrorEvent extends AgentEvent {
+  SubagentErrorEvent({
+    required this.id,
+    required this.name,
+    required this.error,
+    this.stopped = false,
+    this.usage,
+  });
+  final String id;
+  final String name;
+  final String error;
+  final bool stopped;
+  final Usage? usage;
+  @override
+  String get type => 'subagent.error';
+  @override
+  Map<String, Object?> body() => compact({
+    'id': id,
+    'name': name,
+    'error': error,
+    'stopped': stopped ? true : null,
+    'usage': usage?.toJson(),
+  });
+}
+
 typedef AgentEventHandler = void Function(AgentEvent event);
