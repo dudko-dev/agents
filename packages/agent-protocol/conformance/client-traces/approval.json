@@ -86,7 +86,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -109,14 +109,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -134,7 +134,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -177,7 +177,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -200,14 +200,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -225,7 +225,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -286,7 +286,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -309,14 +309,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -352,7 +352,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -423,7 +423,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -446,14 +446,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -499,7 +499,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -570,7 +570,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -605,14 +605,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -658,7 +658,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
@@ -741,7 +741,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -776,14 +776,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -829,7 +829,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
@@ -912,7 +912,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -947,14 +947,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1000,7 +1000,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
@@ -1083,7 +1083,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -1118,14 +1118,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1171,7 +1171,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
@@ -1254,7 +1254,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -1289,14 +1289,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1342,7 +1342,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
@@ -1415,7 +1415,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -1450,14 +1450,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1493,7 +1493,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
@@ -1576,7 +1576,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -1611,14 +1611,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1664,7 +1664,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
@@ -1747,7 +1747,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -1782,14 +1782,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1835,7 +1835,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [
@@ -1918,7 +1918,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -1954,14 +1954,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -2021,7 +2021,7 @@
       ]
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -2099,7 +2099,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -2135,14 +2135,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -2209,7 +2209,7 @@
       ]
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -2288,7 +2288,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -2324,14 +2324,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "The no",
       "pending": true,
@@ -2399,7 +2399,7 @@
       ]
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -2478,7 +2478,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -2514,14 +2514,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "The note is ",
       "pending": true,
@@ -2589,7 +2589,7 @@
       ]
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -2668,7 +2668,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -2704,14 +2704,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "The note is saved.",
       "pending": true,
@@ -2779,7 +2779,7 @@
       ]
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -2858,7 +2858,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -2894,14 +2894,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "The note is saved.",
       "pending": true,
@@ -2969,7 +2969,7 @@
       ]
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -3049,7 +3049,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -3085,14 +3085,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "The note is saved.",
       "pending": true,
@@ -3161,7 +3161,7 @@
       ]
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -3241,7 +3241,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -3281,14 +3281,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "The note is saved.",
       "pending": true,
@@ -3357,7 +3357,7 @@
       ]
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -3436,7 +3436,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -3476,14 +3476,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "The note is saved.",
       "pending": false,
@@ -3552,7 +3552,7 @@
       "durationMs": 20000
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -3631,7 +3631,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [
      {
       "id": "p_9d7489028565abb4fee0aa5ab5e387a1",
@@ -3671,14 +3671,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Note: buy milk.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "The note is saved.",
       "pending": false,
@@ -3747,7 +3747,7 @@
       "durationMs": 20000
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": false,
     "isReady": true,
     "pendingApprovals": [],

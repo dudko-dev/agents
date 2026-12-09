@@ -86,7 +86,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -109,14 +109,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -134,7 +134,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -177,7 +177,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -200,14 +200,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -225,7 +225,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -286,7 +286,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -309,14 +309,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -352,7 +352,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -431,7 +431,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -454,14 +454,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -515,7 +515,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -594,7 +594,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -617,14 +617,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -678,7 +678,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -790,7 +790,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -813,14 +813,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -874,7 +874,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -986,7 +986,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1009,14 +1009,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1070,7 +1070,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -1182,7 +1182,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1205,14 +1205,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1266,7 +1266,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -1360,7 +1360,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1383,14 +1383,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1426,7 +1426,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -1538,7 +1538,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1561,14 +1561,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1622,7 +1622,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -1734,7 +1734,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1757,14 +1757,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -1818,7 +1818,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -1923,7 +1923,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1946,14 +1946,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -2011,7 +2011,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -2117,7 +2117,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -2140,14 +2140,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea,",
       "pending": true,
@@ -2206,7 +2206,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -2312,7 +2312,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -2335,14 +2335,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea, the",
       "pending": true,
@@ -2401,7 +2401,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -2507,7 +2507,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -2530,14 +2530,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea, then.",
       "pending": true,
@@ -2596,7 +2596,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -2702,7 +2702,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -2725,14 +2725,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea, then.",
       "pending": true,
@@ -2791,7 +2791,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -2898,7 +2898,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -2921,14 +2921,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea, then.",
       "pending": true,
@@ -2988,7 +2988,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -3095,7 +3095,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -3118,14 +3118,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea, then.",
       "pending": true,
@@ -3185,7 +3185,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -3292,7 +3292,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -3319,14 +3319,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea, then.",
       "pending": true,
@@ -3386,7 +3386,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -3492,7 +3492,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -3519,14 +3519,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea, then.",
       "pending": false,
@@ -3586,7 +3586,7 @@
       "durationMs": 19000
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",
@@ -3692,7 +3692,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -3719,14 +3719,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Ask me what I drink.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Tea, then.",
       "pending": false,
@@ -3786,7 +3786,7 @@
       "durationMs": 19000
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "questions": [
      {
       "id": "p_edc0deae1a19afac5a5f597f430ce20f",

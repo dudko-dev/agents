@@ -86,7 +86,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -109,14 +109,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -134,7 +134,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -177,7 +177,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -200,14 +200,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -225,7 +225,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -286,7 +286,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -309,14 +309,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -352,7 +352,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -414,7 +414,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -437,14 +437,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Hello from ",
       "pending": true,
@@ -481,7 +481,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -543,7 +543,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -566,14 +566,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Hello from the conform",
       "pending": true,
@@ -610,7 +610,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -672,7 +672,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -695,14 +695,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Hello from the conformance model.",
       "pending": true,
@@ -739,7 +739,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -801,7 +801,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -824,14 +824,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Hello from the conformance model.",
       "pending": true,
@@ -868,7 +868,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -931,7 +931,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -954,14 +954,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Hello from the conformance model.",
       "pending": true,
@@ -999,7 +999,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -1062,7 +1062,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1089,14 +1089,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Hello from the conformance model.",
       "pending": true,
@@ -1134,7 +1134,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -1196,7 +1196,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1223,14 +1223,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Hello from the conformance model.",
       "pending": false,
@@ -1268,7 +1268,7 @@
       "durationMs": 9000
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -1330,7 +1330,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -1357,14 +1357,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Say hello.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "Hello from the conformance model.",
       "pending": false,
@@ -1402,7 +1402,7 @@
       "durationMs": 9000
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": false,
     "isReady": true,
     "pendingApprovals": [],

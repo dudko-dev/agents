@@ -99,7 +99,13 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   refused, said, nothing more sent; none = 1), and a later attempt's copy of a
   step / the answer / the plan REPLACES the earlier one (`remoteEventScope`; the turn's actions are
   kept and folded again without it - at-least-once delivery and a resumed park reopen the step).
-  What a server agent lacks answers as before an agent exists. Auth is the host's: `headers` (a
+  What a server agent lacks answers as before an agent exists. The turn shown at the send
+  (`submitted`) is taken over by its `run.start` (the reducer keeps its two message ids and their
+  place): `turn.started` arrives seconds after the send, and a copy under new ids took the
+  person's message out of the transcript and drew it again (the site's support chat) - the guard
+  in `tests/remote-controller.test.ts` (every snapshot), `tests/state.test.ts`, the element's
+  `e2e/remote-redraw.spec.ts`, the site's support spec and the React package's
+  `e2e/restore.spec.ts` record it frame by frame (mutation-checked). Auth is the host's: `headers` (a
   function per request) and / or `credentials`. Tests: `tests/remote-controller.test.ts` against
   `tests/helpers/scripted-gateway.ts` (the gateway's routes, frames and errors as a fetch handler;
   the element's `e2e/remote.spec.ts` serves the same file - keep its exports) - the parked skip,
