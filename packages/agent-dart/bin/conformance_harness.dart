@@ -78,6 +78,7 @@ Future<Map<String, Object?>> _run(
   final subagents = asObject(agent['subagents']);
   final dynamicSubagents = subagents?['dynamic'];
   final dynamicConfig = asObject(dynamicSubagents);
+  final orchestrator = asObject(agent['orchestrator']);
   final config = AgentConfig(
     model: ProviderModelSpec(providerType: 'openai-compatible', baseURL: baseURL, model: modelId),
     // The model is a plain OpenAI-compatible endpoint: native tool calls, as the TypeScript cores'.
@@ -137,6 +138,21 @@ Future<Map<String, Object?>> _run(
                     timeoutMs: _int(dynamicConfig['timeoutMs']),
                     defaultTools: dynamicConfig['defaultTools'] as String?,
                   ),
+          ),
+    mode: agent['mode'] as String?,
+    orchestrator: orchestrator == null
+        ? null
+        : OrchestratorConfig(
+            maxNodes: orchestrator['maxNodes'],
+            maxTotalNodes: orchestrator['maxTotalNodes'],
+            maxEdits: orchestrator['maxEdits'],
+            maxNodeVisits: orchestrator['maxNodeVisits'],
+            maxRuns: orchestrator['maxRuns'],
+            maxConcurrent: orchestrator['maxConcurrent'],
+            nodeBudgetShare: orchestrator['nodeBudgetShare'],
+            defaultTools: orchestrator['defaultTools'],
+            nodePlanning: orchestrator['nodePlanning'],
+            reviseOn: orchestrator['reviseOn'] as List?,
           ),
     tools: tools,
     toolApproval: approval == null

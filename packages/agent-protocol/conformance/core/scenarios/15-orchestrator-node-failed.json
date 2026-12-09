@@ -1,0 +1,186 @@
+{
+  "protocolVersion": "1",
+  "name": "orchestrator-node-failed",
+  "description": "mode: 'orchestrator' with a node that cannot do its job: the first node's step says [BLOCKER] in one sentence, so its visit FAILS (subagent.error) - nothing of substance to hand on. The graph editor is asked at the pause (trigger 'failure') and keeps the graph, so the graph stops there (pipeline.node.failed), the node after it never runs, the run says so (error, phase 'execute') and the synthesizer is told plainly what failed and what was never made - the answer is written, not a crash.",
+  "agent": {
+    "mode": "orchestrator",
+    "synthesize": "auto",
+    "maxIterations": 12,
+    "maxStepsPerTask": 4
+  },
+  "goal": "Fetch the source and build a page from it.",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "other",
+          "structured": true,
+          "userIncludes": "Decide: keep, edit or finish."
+        },
+        "reply": {
+          "json": {
+            "mode": "keep",
+            "reason": "Nothing else can fetch it."
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "other",
+          "structured": true,
+          "userIncludes": "Lay out the graph."
+        },
+        "reply": {
+          "json": {
+            "thought": "Fetch the source, then build the page.",
+            "entry": "fetch",
+            "nodes": [
+              {
+                "id": "fetch",
+                "role": "Fetches the source",
+                "instructions": "Fetch the source."
+              },
+              {
+                "id": "build",
+                "role": "Builds the page",
+                "instructions": "Build the page from the source."
+              }
+            ],
+            "edges": [
+              {
+                "from": "fetch",
+                "to": "build"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "replanner"
+        },
+        "reply": {
+          "json": {
+            "decision": "finish",
+            "mode": "finish",
+            "reason": "The step cannot be done.",
+            "plan": []
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "userIncludes": "You are the node \"fetch\""
+        },
+        "reply": {
+          "text": "[BLOCKER] The source is not reachable."
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "userIncludes": "You are the node \"build\""
+        },
+        "reply": {
+          "text": "BUILT: a page."
+        }
+      },
+      {
+        "when": {
+          "stage": "synthesizer",
+          "userIncludes": "THE GRAPH DID NOT FINISH."
+        },
+        "reply": {
+          "text": "The fetch step failed - the source is not reachable - so no page was built."
+        }
+      }
+    ],
+    "fallback": {
+      "text": "The conformance model has no rule for this request."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "orchestrator.graph",
+        "version": 1,
+        "graph": {
+          "entry": "fetch"
+        }
+      },
+      {
+        "type": "pipeline.node.started",
+        "nodeId": "fetch",
+        "visit": 1
+      },
+      {
+        "type": "subagent.start",
+        "name": "fetch",
+        "dynamic": true
+      },
+      {
+        "type": "subagent.error",
+        "name": "fetch",
+        "error": {
+          "$type": "string"
+        }
+      },
+      {
+        "type": "pipeline.node.failed",
+        "nodeId": "fetch",
+        "visit": 1
+      },
+      {
+        "type": "error",
+        "phase": "execute"
+      },
+      {
+        "type": "final",
+        "text": "The fetch step failed - the source is not reachable - so no page was built."
+      }
+    ],
+    "absent": [
+      {
+        "type": "orchestrator.fallback"
+      },
+      {
+        "type": "pipeline.node.started",
+        "nodeId": "build"
+      },
+      {
+        "type": "subagent.complete",
+        "name": "fetch"
+      }
+    ],
+    "result": {
+      "text": "The fetch step failed - the source is not reachable - so no page was built."
+    },
+    "stages": [
+      "other",
+      "executor",
+      "other",
+      "synthesizer"
+    ],
+    "cores": {
+      "web": {
+        "note": "The browser core's trace holds the visits only: the one visit that failed.",
+        "result": {
+          "steps": 1
+        }
+      },
+      "dart": {
+        "note": "The browser core's trace: the one visit that failed.",
+        "result": {
+          "steps": 1
+        }
+      },
+      "node": {
+        "note": "Node also records the failure as a step of its trace (`graph-failed`, blocked, the failure the synthesizer is told), after the visit that failed.",
+        "result": {
+          "steps": 2
+        }
+      }
+    }
+  }
+}

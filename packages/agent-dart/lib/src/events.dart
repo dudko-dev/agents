@@ -683,4 +683,122 @@ class DecisionEvent extends AgentEvent {
   });
 }
 
+/// The Orchestrator mode laid the work out as a graph (`orchestrator.graph`; `plan.created`
+/// follows with the nodes as steps, for consumers that do not know graphs). [version] is 1 for
+/// the planner's graph; a resume announces it again. [definition] is what the engine runs.
+class OrchestratorGraphEvent extends AgentEvent {
+  OrchestratorGraphEvent({
+    required this.version,
+    required this.graph,
+    required this.definition,
+    required this.thought,
+    this.maxEdits,
+  });
+  final int version;
+  final Map<String, Object?> graph;
+  final Map<String, Object?> definition;
+  final String thought;
+
+  /// `orchestrator.maxEdits`: the edits the graph editor may make in this run, at most.
+  final int? maxEdits;
+  @override
+  String get type => 'orchestrator.graph';
+  @override
+  Map<String, Object?> body() => compact({
+    'version': version,
+    'graph': graph,
+    'definition': definition,
+    'thought': thought,
+    'maxEdits': maxEdits,
+  });
+}
+
+/// The Orchestrator mode could not lay out a graph that runs (`orchestrator.fallback`): the run
+/// goes on in the plan mode. [issues]: what was wrong.
+class OrchestratorFallbackEvent extends AgentEvent {
+  OrchestratorFallbackEvent({required this.reason, this.issues});
+  final String reason;
+  final List<String>? issues;
+  @override
+  String get type => 'orchestrator.fallback';
+  @override
+  Map<String, Object?> body() => compact({'reason': reason, 'issues': issues});
+}
+
+/// The graph editor decided at a pause between waves (`orchestrator.edit`): an edit that was
+/// `applied` (the graph is now [version]), `refused` (it broke a rule - [issues] - or the person
+/// said no), or `pending-approval` (it widens what the run does, or follows untrusted input, and
+/// waits for the person). [mode] 'finish' ends the graph. A replay of a resumed run announces its
+/// applied edits again.
+class OrchestratorEditEvent extends AgentEvent {
+  OrchestratorEditEvent({
+    required this.version,
+    required this.mode,
+    required this.ops,
+    required this.reason,
+    required this.trigger,
+    required this.status,
+    this.graph,
+    this.definition,
+    this.diff,
+    this.issues,
+    this.widens,
+    this.tainted,
+  });
+  final int version;
+
+  /// 'edit' | 'finish'
+  final String mode;
+  final List<Object?> ops;
+  final String reason;
+
+  /// 'failure' | 'review' | 'message' | 'wave'
+  final String trigger;
+
+  /// 'applied' | 'refused' | 'pending-approval'
+  final String status;
+  final Map<String, Object?>? graph;
+  final Map<String, Object?>? definition;
+  final List<String>? diff;
+  final List<String>? issues;
+  final List<String>? widens;
+  final bool? tainted;
+  @override
+  String get type => 'orchestrator.edit';
+  @override
+  Map<String, Object?> body() => compact({
+    'version': version,
+    'mode': mode,
+    'ops': ops,
+    'reason': reason,
+    'trigger': trigger,
+    'status': status,
+    'graph': graph,
+    'definition': definition,
+    'diff': diff,
+    'issues': issues,
+    'widens': widens,
+    'tainted': tainted,
+  });
+}
+
+/// An event that reaches a run as JSON: the pipeline engine's own (`pipeline.*`) and what a node
+/// of a graph forwards (its helper's `subagent.*` events), with `nodeId` and `visit` set - the
+/// browser core's `AgentEvent & { nodeId, visit }`. [json] is the object as it is.
+class JsonAgentEvent extends AgentEvent {
+  JsonAgentEvent(Map<String, Object?> json) : json = Map.unmodifiable(json);
+  final Map<String, Object?> json;
+  @override
+  String get type => '${json['type']}';
+
+  /// The node the event is about, when it is a graph's.
+  String? get nodeId => json['nodeId'] as String?;
+  int? get visit => (json['visit'] as num?)?.toInt();
+  @override
+  Map<String, Object?> body() => {
+    for (final e in json.entries)
+      if (e.key != 'type' && e.key != 'seq' && e.key != 'attempt') e.key: e.value,
+  };
+}
+
 typedef AgentEventHandler = void Function(AgentEvent event);

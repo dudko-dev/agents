@@ -39,6 +39,11 @@ Dart port differs").
   `matches` matcher, the wave scheduler `runPipelineGraph`; deterministic, no clock or timers -
   the TypeScript engine's rules), `pipeline` (`createPipeline`, the route call, `checkNode`,
   `beforeNode`, `PipelineControl`, `nodeResolver`).
+- `lib/src/agent/orchestrator_shared.dart` (the Orchestrator mode's pure rules: settings,
+  normalize, checks, secrets, the definition, `lastPassRoute`, `judgeNodeVisit`,
+  `renderGraphFailure`, edits, what widens, the prompts - the port of the file both TypeScript cores
+  share, word for word) and `orchestrator.dart` (the graph plan call, a node as a helper of the run,
+  the graph on the engine, the reviser at the waves' pauses); the runner wires `mode`.
 - `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
   deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
 - `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
@@ -67,5 +72,9 @@ decision model's (the threshold and the options, the guarded post's origin / pri
 redirect / size / time, the spec's validation, triage's safe side - `test/decision_test.dart`) and
 the checks of a resume (`test/persistence_test.dart`) and the pipeline engine's (the caps, the
 `otherwise` rule, the condition input bound, the join deferral, the pass rule, the pattern bounds -
-`test/pipeline_engine_test.dart`):
+`test/pipeline_engine_test.dart`) and the Orchestrator mode's (unknown names dropped, the caps,
+reachability, a last node, loops with a way out, review routes, the human node, secrets, frozen
+nodes, enqueue only from nodes that ran, what widens, the consent gate of an edit, `maxEdits`, the
+replay of edits and visits on resume, a node's tools, the snapshot's shape, the last pass, a
+failed visit - `test/orchestrator_shared_test.dart`, `test/orchestrator_agent_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

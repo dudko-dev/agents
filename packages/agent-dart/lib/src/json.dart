@@ -58,3 +58,10 @@ Object? tryJsonDecode(String? s) {
 /// A decoded JSON object as a typed map, or null.
 Map<String, Object?>? asObject(Object? v) =>
     v is Map ? {for (final e in v.entries) '${e.key}': e.value} : null;
+
+/// A deep copy of plain JSON (`JSON.parse(JSON.stringify(value))` for maps, lists and scalars).
+Object? jsonCopy(Object? v) => v is Map
+    ? <String, Object?>{for (final e in v.entries) '${e.key}': jsonCopy(e.value)}
+    : v is List
+    ? [for (final x in v) jsonCopy(x)]
+    : v;

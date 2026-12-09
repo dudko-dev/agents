@@ -230,6 +230,8 @@ is the `web` entry).
 | `subagent-refused` | a `spawn_subagent` call that names a model: refused (a failed call), no helper starts |
 | `triage-direct` | `planning: 'auto'`: the Triage question to the language model says one piece of work, so no planner runs |
 | `tool-search` | `toolSelectionStrategy: 'search'`: `find_tools`, `tools.discovered`, the found tool offered and called |
+| `orchestrator-review-loop` | `mode: 'orchestrator'`: a graph (draft, review, build) the engine runs, each node a helper; the reviewer sends the work back once, the editor keeps the graph, and on its last visit the reviewer's way on is taken - the loop ends in the builder, whose words are the answer |
+| `orchestrator-node-failed` | `mode: 'orchestrator'`: a node whose step says [BLOCKER] in one sentence fails its visit; the editor keeps the graph, so it stops there, the next node never runs and the synthesizer says what failed |
 
 The model's JSON replies are SUPERSETS of what both cores take (a plan's step with `id`,
 `description`, `expectedOutcome`; a replanner decision with both `mode` and `decision`): see below.
