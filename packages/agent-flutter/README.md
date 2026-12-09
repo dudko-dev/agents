@@ -285,6 +285,66 @@ The web build needs `web/auth.html` (the demo has one) and the server's CORS to 
 origin (with `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` for 2026-07-28). On Linux and
 Windows `flutter_web_auth_2` signs in in a web view (`desktop_webview_window`: on Linux
 `libwebkit2gtk-4.1-dev` to build).
+### MCP: what the web has and where Flutter is
+
+Every MCP feature of the browser core (`@dudko.dev/agent-web/mcp`), the React package
+(`useMcp`, `useMcpServers`, `ElicitationPrompt`, the MCP skills consent card, `McpAppFrame`,
+`ArmedButton`) and the ui package (`elicitation.ts`, `mcp-app.ts`, `mcp-app-policy.ts`, the
+sandbox page), against the Dart core (`dudko_agent`) and this package. "Yes" means the same
+behaviour with the same guards, and a test names where it is held; "no" is a gap. The web exposes
+no general `resources/*` or `prompts/*` API (only what skills and apps read), so neither has a row.
+
+| Feature (web) | Dart core | Flutter | Test |
+| --- | --- | --- | --- |
+| **Transports** | | | |
+| Streamable HTTP, the 2025 revisions (`initialize`, `Mcp-Session-Id`, the GET stream of notices) | yes | yes | `agent-dart/test/mcp_test.dart` (a legacy server) |
+| Streamable HTTP, 2026-07-28 (`server/discover`, `Mcp-Method` / `Mcp-Name`, `subscriptions/listen` reopened with backoff) | yes | yes | `mcp_test.dart` (a modern server), core scenario `16-mcp-tool-call` |
+| `protocol: legacy / auto / modern` (decided once; `auto` falls back, `modern` refuses a 2025 server) | yes | yes (the add form) | `mcp_test.dart` "auto speaks 2025…", `mcp_servers_test.dart` |
+| HTTP+SSE, the deprecated 2024-11-05 transport (`transport: 'sse'`, the 2025 revisions only) | no | no | - |
+| Per-server connect deadline, one failing server never holds the others | yes | yes | `mcp_test.dart` "one failing server…" |
+| Message size and request deadline bounds (16 MiB, 60 s) | yes (the port's own; the SDK has none) | yes | `mcp_test.dart` "bounds" |
+| CORS diagnosis (`diagnoseMcpCors`) | n/a off the web | no (the web build reports the browser's failure as is) | - |
+| **Authorization** | | | |
+| None | yes | yes | `mcp_servers_test.dart` |
+| Static headers / `getHeaders` | yes | yes (a header's value in the vault, bound to the address) | `mcp_servers_test.dart` "sent to their server…" |
+| OAuth 2.1: discovery, PKCE, state, `iss`, the token bound to its server, https only | yes | yes (`flutter_web_auth_2`, `web/auth.html`) | `mcp_test.dart` "OAuth", `mcp_servers_test.dart` |
+| OAuth client by metadata document (CIMD) or dynamic registration (DCR) | yes | yes (`clientMetadataUrl`) | `mcp_test.dart` |
+| Refresh before the connect and on a 401 | yes | yes | `mcp_test.dart` "an expired token is refreshed…" |
+| Enterprise-managed authorization (ID-JAG: the IdP's token exchange, `private_key_jwt` / secret, the JWT bearer grant) | no | no | - |
+| **Tools** | | | |
+| `tools/list` paging (100 pages, a repeated cursor ends it) | yes | yes | `mcp_test.dart` "pagination…" |
+| Naming `<server>__<tool>`, sanitized, 64 characters, no two tools one key | yes | yes | `mcp_test.dart` "names" |
+| `readOnlyHint` to the consent gate; `destructive` read for the host | yes | yes (shown on the servers screen) | `mcp_test.dart` |
+| `listed`: every tool, mounted or not, for a host's settings | yes | yes | `mcp_test.dart` |
+| `list_changed` → `onToolsChanged`, `refreshServer` in place, reconnect | yes | yes (`changed`, `refresh`, `reconnect`) | `mcp_test.dart` "a tool list change…" |
+| A rule per tool (always allow / ask / never), the host's rules win | n/a (the core's rules) | yes | `mcp_servers_test.dart` "a rule per tool…" |
+| Structured results (`structuredContent` once, the `outputSchema` note), `isError`, JSON-RPC errors | yes | yes | `mcp_test.dart` "structured content…" |
+| Server `instructions` under the third-party preamble, capped (`mcpInstructions`) | yes | yes | `mcp_test.dart` "shared" |
+| **Elicitation** | | | |
+| Form mode: the flat form, the answer checked, sent once, only to the server that asked | yes | yes (`ElicitationPrompt`) | `mcp_elicitation_test.dart`, `mcp_widgets_test.dart` |
+| URL mode (opt-in): https / loopback only, no credentials, opened only on a tap | yes | yes (`elicitation: McpElicitationOptions(url: true)`) | `mcp_elicitation_test.dart`, `mcp_widgets_test.dart` "a link…" |
+| Caps (5 per call, 20 per run), the time limit, the step's clock stopped while it waits, helpers refused, names-only events | yes | yes | `mcp_elicitation_test.dart` |
+| A question nobody answered said; the queue cancelled on a stop and on dispose | n/a | yes | `mcp_widgets_test.dart`, `mcp_servers_test.dart` |
+| **MCP skills** (`io.modelcontextprotocol/skills`) | | | |
+| `skills: true` per server (2026-07-28 only), `<server>/<skill>` in the catalog, caps (32 / 64, 16 000 / 32 000 characters) | no | no | - |
+| `SKILL.md` and files read on demand, verified (size, SHA-256, frontmatter), third-party preamble, code tools always asked while one acts | no | no | - |
+| `resources/directory/read` (a skill's directories, drift noted, `onToolsChanged` once) | no | no | - |
+| Load by URI (`skills/get`), nested skills | no | no | - |
+| Consent: `once-per-skill` / `ask` / `never`, "Always for this server" | no | no | - |
+| The consent card with the skill's text as preview | n/a | no | - |
+| Generated (`dynamic`) skills: read whole into a snapshot before anyone is asked, the yes bound to its digests | no | no | - |
+| **MCP Apps** (`io.modelcontextprotocol/ui`) | | | |
+| The extension declared, `_meta.ui` read, `visibility` (an app-only tool not mounted), the `mcp.app` event | no | no | - |
+| `readUiResource` (only a `ui://` its server declares, MIME / size checked, cached), the CSP from declared origins | no | no | - |
+| The sandboxed frame on an origin of its own (the shell, the sandbox page `/sandbox/v1/<policy>`, the handshake, a reload breaks it) | n/a | no | - |
+| The JSON-RPC bridge and its allow-list (`ui/initialize`, `tools/call`, `ui/open-link`, `ui/message`, size, display mode; at most 3 in flight) | n/a | no | - |
+| An app's tool call through the consent gate (`approveAppToolCall`, "always allow" per server identity) | no | no | - |
+| Link and message requests (`AppRequestPrompt`) | n/a | no | - |
+| `ArmedButton`: every "yes" to an app armed only after 500 ms on screen and still | n/a | no | - |
+| Downloads (`ui/download-file`: the server's resource only, size cap, refused types / extensions) | no | no | - |
+| Sampling (`sampling/createMessage` → `sampleForApp`: caps, rate per app, consent) | no | no | - |
+| Fullscreen (`ui/request-display-mode`, only on a gesture), the colour scheme handed to the frame | n/a | no | - |
+
 ## Skills and the agent's notebook
 
 The Dart core's skills (`AgentConfig.skills`) and notebook (`learning`) work on the device as they
