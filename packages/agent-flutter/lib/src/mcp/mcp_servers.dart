@@ -48,6 +48,7 @@ class McpServerSpec {
     this.toolPermissions = const {},
     this.skills = false,
     this.skillsDynamic = false,
+    this.apps = false,
   });
 
   /// Its key: tools are mounted as `<name>__<tool>`. Letters, digits, `-` and `_`.
@@ -72,6 +73,11 @@ class McpServerSpec {
   /// what a person approves. Off by default: for a server you trust with this.
   final bool skillsDynamic;
 
+  /// Its MCP Apps (the `io.modelcontextprotocol/ui` extension): a tool's app drawn in the chat, on
+  /// an origin of its own (the sandbox page), its tool calls through the agent's consent gate. Off
+  /// by default; off, an app-only tool is not mounted and its other tools are plain tools.
+  final bool apps;
+
   /// The person's rule per tool, by its mounted key: `allow`, `ask` or `deny` (none: the
   /// consent mode decides; a read-only tool passes 'ask-writes').
   final Map<String, ToolPermission> toolPermissions;
@@ -85,6 +91,7 @@ class McpServerSpec {
     Map<String, ToolPermission>? toolPermissions,
     bool? skills,
     bool? skillsDynamic,
+    bool? apps,
   }) => McpServerSpec(
     name: name,
     url: url ?? this.url,
@@ -95,6 +102,7 @@ class McpServerSpec {
     toolPermissions: toolPermissions ?? this.toolPermissions,
     skills: skills ?? this.skills,
     skillsDynamic: skillsDynamic ?? this.skillsDynamic,
+    apps: apps ?? this.apps,
   );
 
   Map<String, Object?> toJson() => {
@@ -107,6 +115,7 @@ class McpServerSpec {
     'toolPermissions': {for (final e in toolPermissions.entries) e.key: e.value.wire},
     if (skills) 'skills': true,
     if (skillsDynamic) 'skillsDynamic': true,
+    if (apps) 'apps': true,
   };
 
   static McpServerSpec? fromJson(Object? raw) {
@@ -124,6 +133,7 @@ class McpServerSpec {
       enabled: raw['enabled'] != false,
       skills: raw['skills'] == true,
       skillsDynamic: raw['skillsDynamic'] == true,
+      apps: raw['apps'] == true,
       toolPermissions: {
         for (final e in perms.entries)
           if (_permission(e.value) != null) '${e.key}': _permission(e.value)!,
@@ -303,6 +313,13 @@ class McpServers extends ChangeNotifier {
 
   /// Bumped on every change: a host rebuilds its agent when it moves.
   int get version => _version;
+
+  /// The MCP Apps side of a connected, enabled server whose apps are on (`McpAppHost.connectionOf`).
+  McpAppsConnection? appsOf(String server) {
+    final spec = _specs[server];
+    if (spec == null || !spec.enabled || !spec.apps) return null;
+    return _connections[server]?.apps;
+  }
 
   /// The tools of every connected, enabled server, keyed `<server>__<tool>`.
   ToolSet get tools => {
@@ -544,9 +561,11 @@ class McpServers extends ChangeNotifier {
                 ? (spec.skillsDynamic ? const McpSkillsOptions(dynamic: true) : true)
                 : null,
             connectTimeoutMs: connectTimeoutMs,
+            apps: spec.apps,
           ),
         },
         ConnectMcpOptions(
+          apps: spec.apps,
           clientName: clientName,
           onLog: _log,
           httpClient: httpClient,

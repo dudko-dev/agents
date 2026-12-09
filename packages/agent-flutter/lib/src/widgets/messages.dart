@@ -58,6 +58,10 @@ class TranscriptOptions {
 typedef ToolCardBuilder =
     Widget? Function(BuildContext context, ToolCallView call, ChatMessageView message);
 
+/// Draws an MCP App of an answer (`AgentChat.mcpApps` passes `McpAppFrame`); null: none.
+typedef AppBuilder =
+    Widget? Function(BuildContext context, Map<String, Object?> app, ChatMessageView message);
+
 /// The transcript.
 class MessageList extends StatefulWidget {
   const MessageList({
@@ -72,11 +76,15 @@ class MessageList extends StatefulWidget {
     this.footer,
     this.onOpenGraph,
     this.toolCardBuilder,
+    this.appBuilder,
   });
   final AgentUiState state;
 
   /// The host's cards for an answer's tool calls (nothing is drawn without it).
   final ToolCardBuilder? toolCardBuilder;
+
+  /// The MCP Apps of an answer, between its activity and its text.
+  final AppBuilder? appBuilder;
   final TranscriptOptions options;
   final MessageBuilder? messageBuilder;
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
@@ -166,6 +174,7 @@ class _MessageListState extends State<MessageList> {
                 options: widget.options,
                 toolCallBuilder: widget.toolCallBuilder,
                 toolCardBuilder: widget.toolCardBuilder,
+                appBuilder: widget.appBuilder,
                 onOpenLink: widget.onOpenLink,
                 onOpenFile: widget.onOpenFile,
                 onOpenGraph: widget.onOpenGraph == null || !widget.options.showGraph
@@ -236,11 +245,15 @@ class _AssistantMessage extends StatefulWidget {
     this.replan,
     this.toolCallBuilder,
     this.toolCardBuilder,
+    this.appBuilder,
     this.onOpenLink,
     this.onOpenFile,
     this.onOpenGraph,
   });
   final ToolCardBuilder? toolCardBuilder;
+
+  /// The MCP Apps of an answer, between its activity and its text.
+  final AppBuilder? appBuilder;
   final ChatMessageView message;
   final TranscriptOptions options;
   final PlanView? plan;
@@ -423,6 +436,13 @@ class _AssistantMessageState extends State<_AssistantMessage> {
                     padding: EdgeInsets.only(bottom: t.gap(6)),
                     child: card,
                   ),
+          if (widget.appBuilder != null && !m.isUser)
+            for (final a in m.apps)
+              if (widget.appBuilder!(context, a, m) case final frame?)
+                Padding(
+                  padding: EdgeInsets.only(bottom: t.gap(6)),
+                  child: frame,
+                ),
           body,
           if (o.showLearned && m.learned.isNotEmpty)
             Padding(

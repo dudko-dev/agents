@@ -19,6 +19,7 @@ export 'src/agent/orchestrator.dart'
         isTierWorker;
 export 'src/agent/orchestrator_shared.dart';
 export 'src/agent/runner.dart';
+export 'src/app_sampling.dart';
 export 'src/agent/triage.dart'
     show
         triageRun,
@@ -43,6 +44,7 @@ export 'src/llm/model.dart';
 export 'src/llm/tool_loop.dart';
 export 'src/logger.dart';
 export 'src/loop_types.dart';
+export 'src/mcp/apps.dart';
 export 'src/mcp/connect.dart';
 export 'src/mcp/elicitation.dart';
 export 'src/mcp/listen.dart';

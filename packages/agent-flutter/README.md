@@ -293,6 +293,28 @@ connects what is on.
   description, size and files, the very text the model would read behind "Show what the
   assistant would read", Allow once / Always for this server / Deny). The servers screen offers
   the switch only where 2026-07-28 may be spoken and counts a server's skills.
+- **MCP Apps** (`McpServerSpec(apps: true)`, the add form's "Its apps" where the app passes
+  `offerApps`): `AgentChat(mcpApps: McpAppHost(connectionOf: servers.appsOf, approve:
+  controller.approveAppToolCall, sampler: controller.sampleForApp, openUrl: ..., saveFile: ...,
+  sandboxUrl: 'https://{server}.apps.example/sandbox/v1', pageOrigin: ...))` draws a tool's app in
+  its answer (`McpAppFrame`) - ALWAYS on an origin of its own: the sandbox page agent-web-ui ships
+  (`./mcp-app-sandbox`, `apps/app-sandbox`) on another origin than the frame's page, through the
+  web's shell (no script, `frame-src` pinned to the proxy's exact URL), the handshake held to the
+  proxy's window and origin, a second handshake stopping the app. On the web an `<iframe>` in the
+  page (`pageOrigin` is the page's own); on Android, iOS and macOS a WebView (`webview_flutter`)
+  whose page is given `pageOrigin` - an origin the sandbox page's allowed hosts must list - and
+  holds the same `<iframe>` and a relay to Dart. The app's JSON-RPC is agent-web-ui's bridge, ported
+  (`McpAppBridge`: the allow-list, the checks, three in flight); its tool calls go through the
+  agent's consent gate (the card says the app asks; Approve / Always allow are `ArmedButton`s);
+  links, messages, files and sampling requests are cards above the message box
+  (`AppRequestPrompt`, each "yes" armed only after 500 ms shown, uncovered and still); full screen
+  only for an app that declared it, right after a press in its frame. Without a sandbox page that
+  can be used, or on Linux / Windows (no web view in Flutter), the frame says so and the app does
+  not run - never in a weaker frame. Where it differs from the web: there is no opaque fallback
+  (the web runs an app without a sandbox page in an opaque `srcdoc` frame); "the person just acted
+  in the frame" is a pointer down on it within 5 s (a WebView has no transient user activation to
+  read); the side panel (`variant: 'panel'`) is not ported - full screen is; the host context's
+  `timeZone` is the platform's name for it, not always an IANA id.
 - `McpServersPanel` is the screen: each server's state and protocol, its tools (the server's words
   as text, read-only / may change things) with a rule each, Sign in / Sign out, Connect again,
   Remove, and the form that adds one (a header's value straight to the vault).
@@ -350,16 +372,16 @@ no general `resources/*` or `prompts/*` API (only what skills and apps read), so
 | The consent card with the skill's text as preview | n/a | yes (`SkillConsentCard` in `ToolApprovalPrompt`, `showSkillPreview`) | `mcp_skills_widgets_test.dart` |
 | Generated (`dynamic`) skills: read whole into a snapshot before anyone is asked, the yes bound to its digests | yes (`McpSkillsOptions(dynamic: true)`) | yes ("Also its generated skills") | `mcp_skills_test.dart` "generated skills…" |
 | **MCP Apps** (`io.modelcontextprotocol/ui`) | | | |
-| The extension declared, `_meta.ui` read, `visibility` (an app-only tool not mounted), the `mcp.app` event | no | no | - |
-| `readUiResource` (only a `ui://` its server declares, MIME / size checked, cached), the CSP from declared origins | no | no | - |
-| The sandboxed frame on an origin of its own (the shell, the sandbox page `/sandbox/v1/<policy>`, the handshake, a reload breaks it) | n/a | no | - |
-| The JSON-RPC bridge and its allow-list (`ui/initialize`, `tools/call`, `ui/open-link`, `ui/message`, size, display mode; at most 3 in flight) | n/a | no | - |
-| An app's tool call through the consent gate (`approveAppToolCall`, "always allow" per server identity) | no | no | - |
-| Link and message requests (`AppRequestPrompt`) | n/a | no | - |
-| `ArmedButton`: every "yes" to an app armed only after 500 ms on screen and still | n/a | no | - |
-| Downloads (`ui/download-file`: the server's resource only, size cap, refused types / extensions) | no | no | - |
-| Sampling (`sampling/createMessage` → `sampleForApp`: caps, rate per app, consent) | no | no | - |
-| Fullscreen (`ui/request-display-mode`, only on a gesture), the colour scheme handed to the frame | n/a | no | - |
+| The extension declared, `_meta.ui` read, `visibility` (an app-only tool not mounted), the `mcp.app` event | yes (`apps` per server / connection) | yes (`McpServerSpec(apps: true)`, the add form's "Its apps" with `offerApps`) | `agent-dart/test/mcp_apps_test.dart`, `mcp_servers_test.dart` "a server's apps…" |
+| `readUiResource` (only a `ui://` its server declares, MIME / size checked, cached), the CSP from declared origins | yes (`ConnectedMcp.apps`) | yes (`McpServers.appsOf`) | `mcp_apps_test.dart` |
+| The sandboxed frame on an origin of its own (the shell, the sandbox page `/sandbox/v1/<policy>`, the handshake, a reload breaks it) | n/a | yes (`McpAppFrame`: a WebView on Android / iOS / macOS, an `<iframe>` on the web; the SAME shell and sandbox page) | `mcp_app_test.dart` (fixtures from the TypeScript), `mcp_app_frame_test.dart` |
+| The JSON-RPC bridge and its allow-list (`ui/initialize`, `tools/call`, `ui/open-link`, `ui/message`, size, display mode; at most 3 in flight) | n/a | yes (`McpAppBridge`, a port of `mcp-app.ts`) | `mcp_app_test.dart` (scripted conversations against the TypeScript's answers) |
+| An app's tool call through the consent gate (`approveAppToolCall`, "always allow" per server identity) | yes (`Agent.approveAppToolCall`, `appGrantKey`) | yes (`McpAppHost`, `LocalAgentController.approveAppToolCall` with the frame) | `mcp_apps_test.dart`, `mcp_app_frame_test.dart` |
+| Link and message requests (`AppRequestPrompt`) | n/a | yes (`AppRequestPrompt`; an accepted message is a draft in the box) | `mcp_app_frame_test.dart` |
+| `ArmedButton`: every "yes" to an app armed only after 500 ms on screen and still | n/a | yes (`ArmedButton` on `PromptArming`, a port of `createPromptArming`; covered = another widget hit first at its middle) | `mcp_app_test.dart`, `mcp_app_frame_test.dart` "a covered…", "a key held down…" |
+| Downloads (`ui/download-file`: the server's resource only, size cap, refused types / extensions) | yes (`readResource`) | yes (with the host's `saveFile`) | `mcp_app_test.dart`, `mcp_app_frame_test.dart` "a file…" |
+| Sampling (`sampling/createMessage` → `sampleForApp`: caps, rate per app, consent) | yes (`Agent.sampleForApp`, `config.appSampling`) | yes (`McpAppHost(sampler: controller.sampleForApp)`, the card with "Always for this app") | `mcp_apps_test.dart`, `mcp_app_frame_test.dart` "the cards at 320 px…" |
+| Fullscreen (`ui/request-display-mode`, only on a gesture), the colour scheme handed to the frame | n/a | yes (only for an app that declared it, within 5 s of a press in its frame; Esc / Exit leaves; the app's prompts drawn in that chrome) | `mcp_app_test.dart`, `mcp_app_frame_test.dart` "full screen…" |
 
 ## Skills and the agent's notebook
 
@@ -381,12 +403,11 @@ card asks for it.
 
 ## Not yet
 
-The other chat parts of the React package: files and the workspace panel, generated media, MCP
-Apps (sandboxed frames), voice, the image viewer, the model and thinking menus, slash commands
+The other chat parts of the React package: files and the workspace panel, generated media, voice, the image viewer, the model and thinking menus, slash commands
 (with them the composer's `/orchestrate`, which runs one message as a graph of agents), page
 context; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
-And in the core: MCP Apps; a graph's skills; models on the device; voice; attachments to a local agent (the core takes
+And in the core: a graph's skills; models on the device; voice; attachments to a local agent (the core takes
 text); other tabs / several windows on one conversation.
 
 ## Develop

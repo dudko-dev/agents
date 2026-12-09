@@ -4,14 +4,17 @@
 // browser core; what is not ported yet is listed in the README.
 
 import 'dart:async';
+import 'dart:convert';
 
 import '../abort.dart';
+import '../app_sampling.dart';
 import '../config.dart';
 import '../decision.dart';
 import '../decision_provider.dart';
 import '../events.dart';
 import '../json.dart';
 import '../limits.dart';
+import '../llm/generate.dart';
 import '../llm/model.dart';
 import '../logger.dart';
 import '../loop_types.dart';
@@ -182,6 +185,41 @@ const _findingChars = 600;
 const _findingsBudget = 6000;
 final _stockStep = RegExp(r'^(Executed \d+ tool call\(s\)\.|Step produced no output\.)$');
 
+/// A tool call an MCP App asks for (see `Agent.approveAppToolCall`).
+class AppToolCallRequest {
+  const AppToolCallRequest({
+    required this.tool,
+    required this.toolName,
+    required this.server,
+    required this.resourceUri,
+    required this.input,
+    required this.readOnly,
+    this.serverId,
+  });
+
+  /// The name the consent rules match: the tool's key, `server__tool` (`McpAppTool.key`).
+  final String tool;
+
+  /// The tool's own name on its server.
+  final String toolName;
+  final String server;
+  final String resourceUri;
+  final Object? input;
+  final bool readOnly;
+
+  /// The server's identity on its connection (`McpAppTool.serverId`): "always allow" is kept
+  /// under it, so a server removed and another added under the same name inherits nothing.
+  final String? serverId;
+}
+
+/// What an app's "always allow" is kept under: the server's identity on its connection (else its
+/// name), the tool and the app's resource - that app's alone.
+String appGrantKey(AppToolCallRequest call) => jsonEncode([
+  call.serverId != null && call.serverId!.isNotEmpty ? call.serverId : 'name:${call.server}',
+  call.tool,
+  call.resourceUri,
+]);
+
 ToolSet _filterTools(ToolSet all, List<String>? available, List<String>? excluded) => {
   for (final e in all.entries)
     if ((available == null || available.isEmpty || available.contains(e.key)) &&
@@ -236,6 +274,199 @@ class Agent implements HelperAgent {
 
   /// `config.mcpSkills.consent`, checked.
   final String? mcpSkillConsent;
+
+  // "Always allow" an MCP App was given (`approveAppToolCall`): apart from the model's.
+  final Set<String> _appRemembered = {};
+  // MCP Apps asking the model (`sampleForApp`): the caps, and each app's rate.
+  late final ResolvedAppSampling _appSampling = resolveAppSampling(config.appSampling);
+  late final AppSamplingLimiter _samplingLimiter = AppSamplingLimiter(
+    _appSampling.maxRequestsPerMinute,
+    _appSampling.maxRequests,
+  );
+  bool _samplingThinks = false;
+
+  /// An MCP App asks to call a tool of its server: run the agent's consent gate for it - the
+  /// policy as it is (a rule, a refusal of the mode, then an "always allow"), the request saying
+  /// it is the app's (`app`), the grant kept under the app's own key ([appGrantKey]: the server's
+  /// identity on its connection, the tool, the app's resource), apart from the model's. [onEvent]
+  /// receives `tool.approval-requested` (with `app`) and `tool.approval-resolved`. Resolves when
+  /// the call may go; throws [ToolDeniedError]. Make the call afterwards with
+  /// `ConnectedMcp.apps.callAppTool`.
+  Future<void> approveAppToolCall(
+    AppToolCallRequest call, {
+    void Function(AgentEvent event)? onEvent,
+    AbortSignal? signal,
+    Set<String>? remembered,
+  }) async {
+    final grants = remembered ?? _appRemembered;
+    final key = appGrantKey(call);
+    final state = ApprovalState(
+      ToolApprovalConfig(
+        mode: approval.mode,
+        rules: approval.config.rules,
+        onRequest: approval.config.onRequest,
+        timeoutMs: approval.config.timeoutMs,
+      ),
+    );
+    if (grants.contains(key)) state.remembered.add(call.tool);
+    await gateToolCall(
+      state,
+      toolName: call.tool,
+      input: call.input,
+      readOnly: call.readOnly,
+      app: (server: call.server, tool: call.toolName, resourceUri: call.resourceUri),
+      events: ApprovalEvents(
+        requested: (req) => onEvent?.call(
+          ToolApprovalRequestedEvent(
+            id: req.id,
+            name: req.toolName,
+            input: req.input,
+            readOnly: req.readOnly,
+            app: req.app,
+            rule: req.rule,
+          ),
+        ),
+        resolved:
+            ({
+              required String id,
+              required String name,
+              required bool approved,
+              String? reason,
+              required bool automatic,
+            }) => onEvent?.call(
+              ToolApprovalResolvedEvent(
+                id: id,
+                name: name,
+                approved: approved,
+                reason: reason,
+                automatic: automatic,
+              ),
+            ),
+      ),
+      signal: signal,
+    );
+    // "Always allow" chosen now: kept under the app's key.
+    if (state.remembered.contains(call.tool)) grants.add(key);
+  }
+
+  /// Answer a completion an MCP App asks for (its `sampling/createMessage`) with this agent's
+  /// synthesizer model - outside any run, with no tools and none of the agent's context. The
+  /// request is checked ([appSamplingRequestOf]), counted against the app's rate limit
+  /// (`config.appSampling`), and put to [approve] with what the model will get; only on `true` is
+  /// it sent. Its tokens are charged and reported to [onEvent] as a `usage` event of phase `app` -
+  /// the ONLY event: the answer goes to the caller, never into memory, an event or a run. Throws
+  /// [AppSamplingError] (`rpcCode` is what the app is told), or the model's error.
+  Future<Map<String, Object?>> sampleForApp({
+    required String server,
+    required String resourceUri,
+    required Object? params,
+    required FutureOr<bool> Function(AppSamplingView view, AbortSignal? signal) approve,
+    AbortSignal? signal,
+    void Function(AgentEvent event)? onEvent,
+    String? sessionId,
+  }) async {
+    if (!_appSampling.enabled) {
+      throw AppSamplingError('disabled', 'This host does not answer sampling requests');
+    }
+    if (server.isEmpty || resourceUri.isEmpty) throw AppSamplingError('invalid', 'no app named');
+    final checked = appSamplingRequestOf(
+      params,
+      maxTokens: _appSampling.maxTokens,
+      maxInputChars: _appSampling.maxInputChars,
+      images: true,
+    );
+    final view = AppSamplingView(
+      server: server,
+      resourceUri: resourceUri,
+      messages: checked.messages,
+      systemPrompt: checked.systemPrompt,
+      maxTokens: checked.maxTokens,
+      requestedMaxTokens: checked.requestedMaxTokens,
+      temperature: checked.temperature,
+    );
+    // Counted before the user is asked: an app cannot put more prompts in front of them.
+    final limited = _samplingLimiter.take(
+      '$server\u0000$resourceUri',
+      DateTime.now().millisecondsSinceEpoch,
+    );
+    if (limited != null) {
+      throw AppSamplingError(
+        'rate-limited',
+        limited == 'minute'
+            ? 'Too many sampling requests: at most ${_appSampling.maxRequestsPerMinute} a minute'
+            : 'Too many sampling requests: at most ${_appSampling.maxRequests} for this app',
+      );
+    }
+    log.info(
+      'app $resourceUri of $server: a sampling request (${view.messages.length} message(s), up to ${view.maxTokens} tokens)',
+    );
+    var approved = false;
+    try {
+      approved =
+          await withDeadline(
+            Future.sync(() => approve(view, signal)),
+            approval.timeoutMs,
+            signal,
+          ) ==
+          true;
+    } catch (_) {
+      approved = false;
+    }
+    if (!approved) throw AppSamplingError('denied', 'User rejected sampling request');
+    final sid = sessionId ?? _cfg.sessionId;
+    void spend(Usage u) {
+      _charge(sid, u);
+      try {
+        onEvent?.call(UsageEvent('app', u));
+      } catch (_) {
+        // A bad handler must not lose the answer.
+      }
+    }
+
+    Future<GenerateResult> ask(int maxOutputTokens) async {
+      final r = await generate(
+        synthesizerModel,
+        GenerateOptions(
+          system: view.systemPrompt,
+          messages: [
+            for (final m in view.messages)
+              m.role == 'assistant'
+                  ? ModelMessage.assistant(m.text)
+                  : ModelMessage('user', [
+                      if (m.text.isNotEmpty) TextPart(m.text),
+                      for (final i in m.images)
+                        FilePart(data: base64.decode(i.data), mediaType: i.mimeType),
+                    ]),
+          ],
+          maxOutputTokens: maxOutputTokens,
+          temperature: view.temperature,
+          abortSignal: signal,
+          timeoutMs: _cfg.chatTimeoutMs,
+        ),
+      );
+      spend(r.usage);
+      return r;
+    }
+
+    final room = _appSampling.reasoningTokens;
+    var result = await ask(view.maxTokens + (_samplingThinks ? room : 0));
+    if (!_samplingThinks &&
+        room > 0 &&
+        result.finishReason == 'length' &&
+        result.usage.reasoningTokens > 0) {
+      _samplingThinks = true;
+      log.info(
+        'app $resourceUri of $server: the model reasoned its way through the cap - asked again with $room tokens for reasoning',
+      );
+      result = await ask(view.maxTokens + room);
+    }
+    return {
+      'role': 'assistant',
+      'content': {'type': 'text', 'text': result.text},
+      'model': synthesizerModel.modelId,
+      'stopReason': appSamplingStopReason(result.finishReason),
+    };
+  }
 
   /// Skills (name + description) - the host's, and the agent's own lessons, marked `learned`.
   List<Map<String, Object?>> get skills => [

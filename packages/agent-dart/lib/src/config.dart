@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:http/http.dart' as http;
 
+import 'app_sampling.dart';
 import 'limits.dart';
 import 'llm/model.dart';
 import 'loop_types.dart';
@@ -104,6 +105,7 @@ class AgentConfig {
     this.orchestrator,
     this.mcpInstructions,
     this.mcpSkills,
+    this.appSampling,
     this.skills,
     this.learning,
   });
@@ -241,6 +243,11 @@ class AgentConfig {
   /// (default), `ask` or `never`. Asked through `toolApproval.onRequest`, whatever the mode.
   final McpSkillsAgentOptions? mcpSkills;
 
+  /// MCP Apps asking this agent's model for a completion (`Agent.sampleForApp`): the caps, or
+  /// `AppSamplingSettings.off()`. Nothing happens unless a host calls `sampleForApp`, and each
+  /// request is put to the host's consent callback first.
+  final AppSamplingSettings? appSampling;
+
   /// Packaged instructions the planner may pick and the executor loads (`load_skill`,
   /// `read_skill_file`): the host's own.
   final List<Skill>? skills;
@@ -300,6 +307,7 @@ class AgentConfig {
     OrchestratorConfig? orchestrator,
     bool? mcpInstructions,
     McpSkillsAgentOptions? mcpSkills,
+    AppSamplingSettings? appSampling,
     List<Skill>? skills,
     Object? learning,
     Set<String> clear = const {},
@@ -365,6 +373,7 @@ class AgentConfig {
         ? null
         : (mcpInstructions ?? this.mcpInstructions),
     mcpSkills: clear.contains('mcpSkills') ? null : (mcpSkills ?? this.mcpSkills),
+    appSampling: clear.contains('appSampling') ? null : (appSampling ?? this.appSampling),
     skills: clear.contains('skills') ? null : (skills ?? this.skills),
     learning: clear.contains('learning') ? null : (learning ?? this.learning),
   );
