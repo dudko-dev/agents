@@ -94,12 +94,21 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   tools or a quarter of the window): the executor starts with `find_tools` (keyword search over the
   catalogue), the tools it finds are offered from the next round on (`tools.discovered`); the
   planner sees the catalogue grouped and shortened.
+- **Persistence and resume** (`persistence: RunPersistence(...)`, `RunOptions(resumeFromRunId:)`,
+  `RunOptions(runId:)`): a `RunSnapshot` when the plan is in hand (`onRunStart`), after every step
+  (`onStepComplete`) and when the run resolves (`onRunComplete`: `complete`, `failed`,
+  `cancelled`); a resume continues from the last boundary - the planner does not run again, a
+  finished step is not repeated, a step that was in flight runs again from its start - with its
+  goal, session, counters and the user's messages from the checkpoint, its events numbered with
+  the next `attempt`, which goes on record before it emits anything (`onRunResume`; a store that
+  cannot record it refuses the resume). Snapshots are JSON both ways (`toJson` /
+  `RunSnapshot.fromJson`); what a store returns is checked (the id, the status, steps left, the
+  attempt).
 
 ## Not yet (later stages)
 
 MCP; skills and the agent's own lessons (learning); the pipelines engine and the Orchestrator mode
-(and with it the `route` decision point and `mode: 'auto'`); persistence and resume
-(`persistence`, `resumeFromRunId`); media tools (images, speech, transcription) and attachments
+(and with it the `route` decision point and `mode: 'auto'`); media tools (images, speech, transcription) and attachments
 (the providers already send pictures); web fetch / web search; the sandbox (`run_js`); page
 context; the action record; on-device models (the WebLLM equivalents); the vault - keys go
 through a `CredentialStore` the host gives, and the Flutter package will add one on the platform's
@@ -125,6 +134,8 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   SDKs send a placeholder). The private-address guard reads the host's literal (`localhost`,
   private and loopback IPv4 / IPv6 ranges); it does not resolve a name - the browser core's
   guarded fetch cannot either.
+- **No call journal** (`persistence.journal`, parking, `deferResult`): like the browser core, the
+  port has run snapshots only - the journal is the Node core's, for a run another worker resumes.
 - **Cancellation** is the package's own `AbortController` / `AbortSignal` (Dart has none).
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
 

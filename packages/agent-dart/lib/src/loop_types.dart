@@ -55,6 +55,15 @@ class StepEscalation {
   final ModelTier to;
   final EscalationReason reason;
   Map<String, Object?> toJson() => {'from': from.name, 'to': to.name, 'reason': reason.wire};
+
+  static StepEscalation? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final from = ModelTier.parse(j['from']);
+    final to = ModelTier.parse(j['to']);
+    final reason = EscalationReason.values.where((r) => r.wire == j['reason']).firstOrNull;
+    if (from == null || to == null || reason == null) return null;
+    return StepEscalation(from: from, to: to, reason: reason);
+  }
 }
 
 /// `config.escalation` as an object.
@@ -117,6 +126,14 @@ class Plan {
     'thought': thought,
     'steps': [for (final s in steps) s.toJson()],
   };
+
+  static Plan fromJson(Map<String, Object?> j) => Plan(
+    thought: j['thought'] as String? ?? '',
+    steps: [
+      for (final s in (j['steps'] as List<Object?>? ?? const []))
+        PlanStep.fromJson((s! as Map).cast<String, Object?>()),
+    ],
+  );
 }
 
 /// Token (and call) usage (`IUsage`).
@@ -193,6 +210,13 @@ class ToolCall {
     'output': toJsonValue(output),
     'ok': ok,
   };
+
+  static ToolCall fromJson(Map<String, Object?> j) => ToolCall(
+    name: j['name'] as String? ?? '',
+    input: j['input'],
+    output: j['output'],
+    ok: j['ok'] == true,
+  );
 }
 
 /// What a step came to (`IStepResult`).
@@ -242,6 +266,22 @@ class StepResult {
     'model': model,
     'escalations': escalations?.map((e) => e.toJson()).toList(),
   });
+
+  static StepResult fromJson(Map<String, Object?> j) => StepResult(
+    step: PlanStep.fromJson((j['step']! as Map).cast<String, Object?>()),
+    summary: j['summary'] as String? ?? '',
+    toolCalls: [
+      for (final c in (j['toolCalls'] as List<Object?>? ?? const []))
+        ToolCall.fromJson((c! as Map).cast<String, Object?>()),
+    ],
+    blocked: j['blocked'] == true,
+    tier: ModelTier.parse(j['tier']),
+    model: j['model'] as String?,
+    escalations: (j['escalations'] as List<Object?>?)
+        ?.map(StepEscalation.fromJson)
+        .whereType<StepEscalation>()
+        .toList(),
+  );
 }
 
 /// Sentinel the executor emits when it cannot complete a step.

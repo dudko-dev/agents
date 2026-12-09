@@ -19,6 +19,49 @@ void main() {
     'pending': pending,
   };
 
+  RunSnapshot run(String id, String status, {int startedAt = 1, String session = 's'}) =>
+      RunSnapshot(
+        runId: id,
+        startedAt: startedAt,
+        status: status,
+        goal: 'g',
+        sessionId: session,
+        plan: const Plan(
+          thought: 't',
+          steps: [PlanStep(id: 's1', description: 'One')],
+        ),
+        remaining: status == 'complete' ? const [] : const [PlanStep(id: 's1', description: 'One')],
+        trace: const [],
+        done: const [],
+        findings: const [],
+        usage: const Usage(inputTokens: 1),
+        iterations: 0,
+        revisions: 0,
+        toolCalls: 0,
+        applied: 0,
+        attempt: 1,
+      );
+
+  test('run checkpoints: the latest per run, the interrupted ones newest first', () async {
+    final runs = SembastRunStore(db);
+    final p = runs.persistence;
+    await p.onRunStart!(run('a', 'executing', startedAt: 1));
+    await p.onRunComplete!(run('a', 'cancelled', startedAt: 1));
+    await p.onRunStart!(run('b', 'executing', startedAt: 2, session: 'other'));
+    await p.onRunComplete!(run('c', 'complete', startedAt: 3));
+    expect((await p.loadRun!('a'))!.status, 'cancelled');
+    expect((await p.loadRun!('a'))!.usage.inputTokens, 1);
+    expect(await p.loadRun!('none'), isNull);
+    expect((await runs.interrupted()).map((s) => s.runId), ['b', 'a']);
+    expect((await runs.interrupted(sessionId: 's')).map((s) => s.runId), ['a']);
+    await runs.delete('a');
+    expect((await runs.interrupted()).map((s) => s.runId), ['b']);
+    // A record it cannot read is not a snapshot (and not a crash).
+    await stringMapStoreFactory.store('runs').record('bad').put(db, {'runId': 'bad'});
+    expect(await runs.load('bad'), isNull);
+    expect((await runs.interrupted()).map((s) => s.runId), ['b']);
+  });
+
   test('a chat is saved, listed newest first, read back and deleted', () async {
     final store = ChatStore(db);
     var t = 1000;

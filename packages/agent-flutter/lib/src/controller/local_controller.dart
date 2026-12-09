@@ -163,7 +163,22 @@ class LocalAgentController extends AgentController {
   );
 
   @override
-  Future<ChatRunResult?> run(String goal, {String? label, List<Json>? attachments}) async {
+  Future<ChatRunResult?> run(String goal, {String? label, List<Json>? attachments}) =>
+      _go(goal, label: label, attachments: attachments);
+
+  /// Continue a run that was checkpointed and did not finish (`persistence`: an app that was
+  /// killed, a stop, a failure) - its goal, plan and finished steps come from the checkpoint
+  /// (`SembastRunStore.interrupted` lists them), only what is left runs. Resolves null when it
+  /// could not start (a run is going, no agent yet); a checkpoint that cannot be resumed is an
+  /// `error` event, as a failed run is.
+  Future<ChatRunResult?> resume(String runId) => _go('', resumeFromRunId: runId);
+
+  Future<ChatRunResult?> _go(
+    String goal, {
+    String? label,
+    List<Json>? attachments,
+    String? resumeFromRunId,
+  }) async {
     final current = _agent;
     if (disposed || current == null || _abort != null) return null;
     final controller = AbortController();
@@ -175,7 +190,10 @@ class LocalAgentController extends AgentController {
     var began = false;
     final shownGoal = label ?? goal;
     apply(const StatusAction('running'));
-    final shownAtAll = shownGoal.trim().isNotEmpty || (attachments?.isNotEmpty ?? false);
+    // A resume shows no new message: the conversation already has the run's question.
+    final shownAtAll =
+        resumeFromRunId == null &&
+        (shownGoal.trim().isNotEmpty || (attachments?.isNotEmpty ?? false));
     if (shownAtAll) apply(SubmittedAction(shownGoal, attachments: attachments));
     try {
       final result = await current.run(
@@ -183,7 +201,8 @@ class LocalAgentController extends AgentController {
         RunOptions(
           signal: controller.signal,
           control: control,
-          sessionId: _sessionId,
+          sessionId: resumeFromRunId == null ? _sessionId : null,
+          resumeFromRunId: resumeFromRunId,
           onEvent: (event) {
             var json = event.toJson();
             final start = json['type'] == 'run.start';
@@ -228,7 +247,9 @@ class LocalAgentController extends AgentController {
       _approvalQueue.settleAll(const ToolApprovalDecision(false, reason: 'the run ended'));
       _questionQueue.cancel();
       apply(StatusAction(_buildStatus.status, _buildStatus.error));
-      if (stopped && !began && shownGoal.trim().isNotEmpty) left = [shownGoal, ...left];
+      if (stopped && !began && shownAtAll && shownGoal.trim().isNotEmpty) {
+        left = [shownGoal, ...left];
+      }
       if (left.isNotEmpty) {
         if (!controller.signal.aborted && !stopped && followUp) {
           apply(const UndeliveredAction([]));

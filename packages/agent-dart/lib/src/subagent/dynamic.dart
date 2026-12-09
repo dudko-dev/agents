@@ -306,7 +306,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
           maxToolCalls: budget.maxToolCalls,
           // A helper starts from the task alone: no memory, no session; it asks the person
           // only through its caller's channel (the seed).
-          clear: const {'memory', 'sessionId', 'askUser', 'availableTools'},
+          clear: const {'memory', 'sessionId', 'persistence', 'askUser', 'availableTools'},
         );
         seedHelperConfig(
           config,

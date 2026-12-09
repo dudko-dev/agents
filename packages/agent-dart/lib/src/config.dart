@@ -12,6 +12,7 @@ import 'loop_types.dart';
 import 'memory/compress.dart';
 import 'memory/store.dart';
 import 'decision.dart';
+import 'agent/persistence.dart';
 import 'prompts.dart';
 import 'subagent/dynamic_shared.dart';
 import 'providers/registry.dart';
@@ -88,6 +89,7 @@ class AgentConfig {
     this.decisionModel,
     this.decision,
     this.toolSearchThreshold,
+    this.persistence,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -204,6 +206,9 @@ class AgentConfig {
   /// 'auto' tool selection searches (`find_tools`) above this many tools (default 40).
   final int? toolSearchThreshold;
 
+  /// Checkpoints of a run, to resume it (`RunOptions.resumeFromRunId`) after the app was killed.
+  final RunPersistence? persistence;
+
   /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
   /// (a helper's config leaves out the caller's memory, session, ...).
   AgentConfig copyWith({
@@ -251,6 +256,7 @@ class AgentConfig {
     Object? decisionModel,
     DecisionConfig? decision,
     int? toolSearchThreshold,
+    RunPersistence? persistence,
     Set<String> clear = const {},
   }) => AgentConfig(
     model: model ?? this.model,
@@ -307,6 +313,7 @@ class AgentConfig {
     toolSearchThreshold: clear.contains('toolSearchThreshold')
         ? null
         : (toolSearchThreshold ?? this.toolSearchThreshold),
+    persistence: clear.contains('persistence') ? null : (persistence ?? this.persistence),
   );
 }
 

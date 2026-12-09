@@ -6,6 +6,7 @@
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart';
 
 import 'helpers/scripted_model.dart';
 
@@ -291,6 +292,59 @@ void main() {
     final stopped = c.value.messages.last.subagents.single;
     expect(stopped.status, 'stopped');
     expect(c.stopSubagent(helper.id), isFalse);
+    c.dispose();
+  });
+
+  test('a stopped run is resumed from its checkpoint on the device', () async {
+    final db = await databaseFactoryMemory.openDatabase(newChatId());
+    addTearDown(db.close);
+    final runs = SembastRunStore(db);
+    model.use({
+      'rules': [
+        {
+          'when': {'stage': 'planner'},
+          'reply': {
+            'json': {
+              'thought': 'two',
+              'steps': [
+                {'description': 'First part'},
+                {'description': 'Second part'},
+              ],
+            },
+          },
+        },
+        {
+          'when': {'stage': 'executor', 'userIncludes': 'STEP 2/2'},
+          'reply': {'text': 'Second done.', 'hold': true},
+        },
+        {
+          'when': {'stage': 'executor'},
+          'reply': {'text': 'First done.'},
+        },
+      ],
+      'fallback': {'text': 'Both parts are done.'},
+    });
+    final c = await ready(
+      config().copyWith(planning: true, synthesize: true, persistence: runs.persistence),
+    );
+    final run = c.run('Do two parts.');
+    await _until(
+      () => model.requests.any((r) => '${r['messages']}'.contains('STEP 2/2')),
+      'step 2',
+    );
+    c.stop();
+    expect((await run)?.stopped, isTrue);
+    model.release();
+    final left = await runs.interrupted();
+    expect(left.single.status, 'cancelled');
+    expect(left.single.remaining.single.description, 'Second part');
+    final result = await c.resume(left.single.runId);
+    expect(result?.finalText, 'Both parts are done.');
+    expect(c.value.messages.last.content, 'Both parts are done.');
+    expect(await runs.interrupted(), isEmpty);
+    expect((await runs.load(left.single.runId))!.attempt, 2);
+    expect(await c.resume('no-such-run'), isNull);
+    expect(jsStringify(c.value.json), contains('No persisted run'));
     c.dispose();
   });
 
