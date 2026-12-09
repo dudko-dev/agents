@@ -20,6 +20,7 @@ It is for people who implement:
 | The event stream's payloads (JSON Schema 2020-12) | [`spec/events.schema.json`](spec/events.schema.json) |
 | Gateway conformance: scenarios + runner | [`conformance/scenarios/`](conformance/scenarios), [`conformance/server-runner.ts`](conformance/server-runner.ts) |
 | Client traces (replay and compare your state) | [`conformance/client-traces/`](conformance/client-traces) |
+| Reducer traces (a core's events folded by the web UI) | [`conformance/reducer-traces/`](conformance/reducer-traces) |
 | Core conformance: scenarios + runner + harnesses | [`conformance/core/scenarios/`](conformance/core/scenarios), [`conformance/core-runner.ts`](conformance/core-runner.ts), [`conformance/core/`](conformance/core) |
 | The reference backend (Node, in memory) | [`reference/`](reference) |
 | Why it is built this way | [`docs/design.md`](docs/design.md) |
@@ -177,6 +178,24 @@ pnpm --filter @dudko.dev/agent-protocol traces:check    # fail when they are sta
 
 A change to the gateway, the core's events or the ui package's reducer that changes them changes
 them in the same pull request.
+
+### The reducer traces: an agent on the device
+
+`conformance/reducer-traces/<scenario>.json` is for a client that runs the agent itself (the
+Flutter package's local controller): the events the BROWSER core emitted for a core scenario
+(`events`, clock fields 0, ids from a counter) and the state the web UI's `agentStateReducer`
+reached after them (`checkpoints[].state` after event `checkpoints[].after`; event `i` folded with
+`at` = 1 700 000 000 000 + (i + 1) × 1000) - after every event of the run but its usage and text
+deltas, and after a node's steps. Today the Orchestrator mode's scenarios (`orchestrator-review-loop`,
+`orchestrator-node-failed`): the graph's versions, its run as the pipeline view folds it (the
+nodes, the edges that fired, each visit's steps and tool calls, the run settled at its end), the
+transcript. Fold the events into your own state and compare at each checkpoint.
+
+```bash
+pnpm --filter @dudko.dev/agent-protocol traces:reducer   # write them again
+```
+
+`tests/reducer-traces.test.ts` fails when they are stale.
 
 The Flutter client (`packages/agent-flutter`) replays every trace into its remote controller and
 compares the whole state after each frame (`test/traces_test.dart`), and plays every gateway

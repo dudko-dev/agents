@@ -289,17 +289,30 @@ class SubagentTree extends StatelessWidget {
 /// run's agents - the tree, a Stop for a running one. On a narrow bar an idle chip is its icon
 /// alone, shown once the run has agents.
 class AgentsChip extends StatelessWidget {
-  const AgentsChip({super.key, required this.subagents, this.onStop, this.compact = false});
+  const AgentsChip({
+    super.key,
+    required this.subagents,
+    this.onStop,
+    this.compact = false,
+    this.graph,
+    this.onOpenGraph,
+  });
   final List<SubagentView> subagents;
   final void Function(String id)? onStop;
   final bool compact;
+
+  /// The run's graph of agents (the Orchestrator mode): with [onOpenGraph], the menu's first entry
+  /// opens it.
+  final GraphView? graph;
+  final VoidCallback? onOpenGraph;
 
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final running = subagents.where((s) => s.status == 'running').length;
-    if (compact && subagents.isEmpty) return const SizedBox.shrink();
+    final graph = onOpenGraph != null ? this.graph : null;
+    if (compact && subagents.isEmpty && graph == null) return const SizedBox.shrink();
     return MenuAnchor(
       menuChildren: [
         ConstrainedBox(
@@ -319,7 +332,21 @@ class AgentsChip extends StatelessWidget {
                   ),
                 ),
                 SizedBox(height: t.gap(6)),
-                if (subagents.isEmpty)
+                if (graph != null)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: t.gap(6)),
+                    child: ChatButton(
+                      key: const ValueKey('agents-graph'),
+                      icon: Icons.smart_toy_outlined,
+                      label:
+                          '${l.t('graphOpen')} · ${l.t('graphVersion', {'count': graph.latest?.version ?? 1})}',
+                      onPressed: () {
+                        MenuController.maybeOf(context)?.close();
+                        onOpenGraph!();
+                      },
+                    ),
+                  ),
+                if (subagents.isEmpty && graph == null)
                   Text(l.t('agentsNone'), style: t.text(color: t.muted))
                 else
                   SubagentTree(subagents: subagents, onStop: onStop),

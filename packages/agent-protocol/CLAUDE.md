@@ -15,6 +15,8 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
   JSON itself): what IS on the wire today.
 - `conformance/scenarios/*.json` + `conformance/server-runner.ts` (gateway level),
   `conformance/client-traces/*.json` (generated: `scripts/client-traces.ts`),
+  `conformance/reducer-traces/*.json` (generated: `scripts/reducer-traces.ts` - the browser
+  core's events for the Orchestrator's core scenarios and the web reducer's state after them),
   `conformance/core/scenarios/*.json` + `conformance/core-runner.ts` + `conformance/core/harness-*.ts`
   (core level).
 - `src/` - the runners' engines (`conformance.ts`, `core-conformance.ts`, `core-scenario.ts` - the
@@ -49,7 +51,8 @@ keep it out until the owner decides to publish. Not synced to the site's docs.
 does it): `spec` (documents vs the gateway's code), `traffic` (every scenario in process, every
 answer and frame validated, two mutation checks), `conformance` (the runner over a socket against
 the reference; a forgetful and a careless gateway fail), `client-traces` (up to date),
-`core-conformance` (both cores' harnesses pass; a broken harness fails).
+`core-conformance` (both cores' harnesses pass; a broken harness fails), `reducer-traces` (up to
+date: `pnpm --filter @dudko.dev/agent-protocol traces:reducer`; never hand-edit one).
 
 ```bash
 pnpm nx run-many -t typecheck format:check test -p @dudko.dev/agent-protocol

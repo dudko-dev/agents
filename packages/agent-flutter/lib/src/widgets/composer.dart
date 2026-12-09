@@ -43,6 +43,8 @@ class AgentComposer extends StatefulWidget {
     this.showAgents = true,
     this.subagents = const [],
     this.onStopSubagent,
+    this.graph,
+    this.onOpenGraph,
     this.textOnly = false,
     this.placeholder,
   });
@@ -75,6 +77,10 @@ class AgentComposer extends StatefulWidget {
   final bool showAgents;
   final List<SubagentView> subagents;
   final void Function(String id)? onStopSubagent;
+
+  /// The run's graph of agents: the agents chip opens it ([onOpenGraph]).
+  final GraphView? graph;
+  final VoidCallback? onOpenGraph;
   final bool textOnly;
   final String? placeholder;
 
@@ -211,6 +217,8 @@ class _AgentComposerState extends State<AgentComposer> {
                     hintStyle: t.text(color: t.muted),
                     border: InputBorder.none,
                     isDense: true,
+                    // One line of text is still a 44 px target.
+                    constraints: const BoxConstraints(minHeight: minTarget),
                     contentPadding: EdgeInsets.symmetric(horizontal: t.gap(6), vertical: t.gap(10)),
                   ),
                 ),
@@ -227,6 +235,8 @@ class _AgentComposerState extends State<AgentComposer> {
                     AgentsChip(
                       subagents: widget.subagents,
                       onStop: widget.onStopSubagent,
+                      graph: widget.graph,
+                      onOpenGraph: widget.onOpenGraph,
                       // On a narrow bar (a phone) an idle chip is its icon alone, shown once the
                       // run has agents.
                       compact: MediaQuery.sizeOf(context).width < 480,
