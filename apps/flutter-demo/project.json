@@ -1,0 +1,45 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "flutter-demo",
+  "projectType": "application",
+  "sourceRoot": "apps/flutter-demo/lib",
+  "tags": ["lang:dart", "flutter"],
+  "implicitDependencies": ["agent-flutter", "agent-dart"],
+  "targets": {
+    "flutter:get": {
+      "command": "flutter pub get",
+      "options": { "cwd": "apps/flutter-demo" }
+    },
+    "flutter:analyze": {
+      "command": "flutter analyze --fatal-infos",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": true,
+      "inputs": ["default", "^default"]
+    },
+    "flutter:format-check": {
+      "command": "dart format --output=none --set-exit-if-changed lib test",
+      "options": { "cwd": "apps/flutter-demo" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "flutter:test": {
+      "command": "flutter test",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
+    "flutter:build-web": {
+      "command": "flutter build web --wasm",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
+    "flutter:build-linux": {
+      "command": "flutter build linux",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    }
+  }
+}

@@ -90,6 +90,13 @@ package, six private apps and private examples (with their shared package):
   files are generated again). A change to the ui package's reducer, remote controller or Markdown
   parser it ports is made there too. Its nx targets are `flutter:*` (never `test` / `format:check`); CI runs them in `ci.yml`'s
   "Flutter" job. Its own `CLAUDE.md` has the rules.
+- `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
+  no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
+  web (CanvasKit / skwasm, `flutter build web --wasm`) - connect a provider key (an agent on the
+  device, the key in the vault) or an agent-protocol server's URL, then the chat with saved chats,
+  the presets, light / dark and the 33 languages; start-up options (`backend`, `ask`, `preset`,
+  `theme`, `lang`) from the web's query string or `--dart-define`. Its nx targets are `flutter:*`;
+  CI's "Flutter" job runs its tests and builds web and Linux.
 - `apps/demo` — the Vite demo of the React package (private, never published), at `/demo/`. The
   pipeline editor page it had (`/pipeline/`) is Pipeline Studio now; `/pipeline/` redirects there.
 - `apps/studio` — `studio` (private, never published): Pipeline Studio at
@@ -451,7 +458,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-flutter`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -547,7 +554,7 @@ nobody looks for an hour, hand-off, push again).
 - Do not push to `main` directly; work on a branch and open a pull request.
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
-- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
+- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its demo (`apps/flutter-demo`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
   under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb), Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `codeql.yml` (CodeQL's advanced setup: what it scans is `.github/codeql/codeql-config.yml` - the shipped sources, not tests, e2e, scripts or fixtures; GitHub's default setup must stay off for it); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via

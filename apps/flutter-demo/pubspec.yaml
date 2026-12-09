@@ -1,0 +1,28 @@
+name: dudko_agent_demo
+description: >-
+  The demo of dudko_agent_flutter: the chat on an agent on this device (your own provider key) or
+  on a server (an agent-protocol gateway), on Android, iOS, macOS, Linux, Windows and the web.
+publish_to: none
+version: 0.0.1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+  dudko_agent:
+    path: ../../packages/agent-dart
+  dudko_agent_flutter:
+    path: ../../packages/agent-flutter
+  sembast: ^3.10.1
+
+dev_dependencies:
+  flutter_secure_storage: ^11.2.0
+  flutter_test:
+    sdk: flutter
+  lints: ^6.1.0
+
+flutter:
+  uses-material-design: true
