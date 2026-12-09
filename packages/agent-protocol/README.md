@@ -256,6 +256,7 @@ is the `web` entry).
 | `orchestrator-review-loop` | `mode: 'orchestrator'`: a graph (draft, review, build) the engine runs, each node a helper; the reviewer sends the work back once, the editor keeps the graph, and on its last visit the reviewer's way on is taken - the loop ends in the builder, whose words are the answer |
 | `orchestrator-node-failed` | `mode: 'orchestrator'`: a node whose step says [BLOCKER] in one sentence fails its visit; the editor keeps the graph, so it stops there, the next node never runs and the synthesizer says what failed |
 | `mcp-tool-call` | `mcp`: two MCP servers the runner starts (`packages/test-servers`), one on the 2025 revisions and one on 2026-07-28; their tools mounted as `<server>__<tool>`, one of each called, the servers' answers the tools' results |
+| `learned-lesson` | `learning: true`: the model writes a lesson down with `save_skill`; the core keeps it as a skill of its own and says so (`skill.learned`: its normalized name, the description, a source without its query - never the instructions) |
 
 The model's JSON replies are SUPERSETS of what both cores take (a plan's step with `id`,
 `description`, `expectedOutcome`; a replanner decision with both `mode` and `decision`): see below.

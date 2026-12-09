@@ -35,6 +35,7 @@ export 'src/decision_logprobs.dart';
 export 'src/decision_provider.dart';
 export 'src/events.dart';
 export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson, jsonCopy;
+export 'src/learning.dart';
 export 'src/limits.dart';
 export 'src/llm/context_editing.dart';
 export 'src/llm/generate.dart';
@@ -76,6 +77,7 @@ export 'src/providers/google.dart';
 export 'src/providers/openai_compatible.dart';
 export 'src/providers/registry.dart';
 export 'src/run_errors.dart';
+export 'src/skills.dart';
 export 'src/subagent/dynamic.dart' show HelperAgent, saveSkillTool, forgetSkillTool;
 export 'src/subagent/dynamic_shared.dart'
     show

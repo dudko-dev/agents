@@ -159,6 +159,16 @@ Future<Map<String, Object?>> _run(
                   ),
           ),
     mode: agent['mode'] as String?,
+    // The notebook: `true` (in memory), or its settings.
+    learning: agent['learning'] == true
+        ? true
+        : asObject(agent['learning']) == null
+        ? null
+        : LearningConfig(
+            maxSkills: _int(asObject(agent['learning'])!['maxSkills']),
+            maxSkillChars: _int(asObject(agent['learning'])!['maxSkillChars']),
+            nudge: asObject(agent['learning'])!['nudge'] != false,
+          ),
     orchestrator: orchestrator == null
         ? null
         : OrchestratorConfig(

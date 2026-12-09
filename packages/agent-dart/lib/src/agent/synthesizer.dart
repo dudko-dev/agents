@@ -10,6 +10,7 @@ import '../llm/model.dart';
 import '../loop_types.dart';
 import '../parse.dart';
 import '../prompts.dart';
+import '../skills.dart';
 import 'internal.dart';
 
 class SynthesizedAnswer {
@@ -38,6 +39,9 @@ Future<SynthesizedAnswer> synthesizeAnswer(
       direct: direct,
       history: direct ? ctx.historyMessages : null,
       effects: effects,
+      activeSkills: ctx.activeSkills?.call().isNotEmpty == true
+          ? renderActiveSkills(ctx.activeSkills!())
+          : null,
     ),
   );
   final first = await _streamAnswer(ctx, parts);
