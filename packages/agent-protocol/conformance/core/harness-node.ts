@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { createAgent, markReadOnly, type IAgentConfig } from '@dudko.dev/agent'
 import { jsonSchema, tool, type ToolSet } from 'ai'
 import type { ICoreResult } from '../../src/core-scenario.ts'
-import { harness, modelEnv } from './harness-io.ts'
+import { harness, mcpServersEnv, modelEnv } from './harness-io.ts'
 
 const version = (): string => {
   const main = createRequire(import.meta.url).resolve('@dudko.dev/agent')
@@ -40,7 +40,13 @@ await harness({ core: 'node', version: version() }, async (scenario, emit) => {
     baseURL,
     apiKey: 'not-a-real-key',
     model,
-    mcpServers: {},
+    // The scenario's MCP servers (none: an agent without any).
+    mcpServers: Object.fromEntries(
+      Object.entries(mcpServersEnv()).map(([name, s]) => [
+        name,
+        { url: s.url, ...(s.protocol === 'modern' ? { protocol: 'modern' } : {}) },
+      ]),
+    ),
     logLevel: 'none',
     ...scenario.agent,
     tools,

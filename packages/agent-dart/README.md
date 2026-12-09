@@ -140,9 +140,52 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   and replays the edits at their waves. Events `orchestrator.graph` (before `plan.created`, the
   nodes as its steps), `orchestrator.fallback`, `orchestrator.edit`, the engine's `pipeline.*`.
 
+- **MCP over Streamable HTTP** (`connectMcpHttp`, `McpHttpServerConfig`, `ConnectedMcp`): remote
+  MCP servers' tools as the agent's own, in both revisions the browser core speaks - the 2025
+  revisions (`initialize`, `Mcp-Session-Id`, a server's notices on the GET stream, reconnected with
+  `Last-Event-ID` and a backoff) and 2026-07-28 (`protocol: 'auto' | 'modern'`: `server/discover`,
+  no session, the revision, client info and capabilities in every request's `_meta`, the
+  `Mcp-Method` / `Mcp-Name` headers, tool list changes over a `subscriptions/listen` stream kept
+  open with the browser core's backoff and final errors). Servers connect concurrently, each
+  under its own deadline (`connectTimeoutMs`, 30 s) - one that fails or hangs is reported in
+  `results` and the others mount; `tools/list` is read page by page (at most 100 pages, a repeated
+  cursor ends it); every tool is mounted as `server__tool` (sanitized, at most 64 characters, a
+  clash suffixed `_2`, never another server's key; `listed` has every tool, mounted or not);
+  `readOnlyHint` marks the tool read-only for the consent gate; an `isError` result is a failed
+  call, structured content reaches the model once, a result that breaks its tool's
+  `outputSchema` is passed on with a note; `refreshServer` re-lists one server in place,
+  `onToolsChanged` says when. The servers' `instructions` reach the planner's and the executor's
+  system prompts under the browser core's preamble, quoted line by line and capped
+  (`config.mcpInstructions`, on by default). Headers: static (`headers`, a token from the host's
+  vault) or made at connect (`getHeaders`).
+- **MCP OAuth 2.1** (`McpOAuthProvider`, `beginMcpOAuth`, `finishMcpOAuth`, `readOAuthCallback`):
+  RFC 9728 / RFC 8414 discovery, the client by a client ID metadata document or dynamic
+  registration (`registration: 'auto' | 'cimd' | 'dcr'`, the browser core's rules - a stored client
+  of the other kind forgotten with its tokens, `cimd` refusing a server without support before
+  anything is registered), PKCE (S256), the single-use `state`, the `iss` check of RFC 9207, the
+  resource indicator, refresh-token rotation (before the connect when the token has expired, and
+  once on a 401 mid-session), a 403 `insufficient_scope` failing the call instead of starting a
+  sign-in. Everything it keeps is in an `McpOAuthStorage` the host gives (the Flutter package's
+  vault), under the server's origin, path and query - a token is never sent to another server;
+  https only (a loopback host aside), for the server and every OAuth endpoint. Nothing navigates:
+  `needsAuthorization` and `authorizationUrl` tell the host to open the page, and
+  `finishMcpOAuth` takes what came back.
+- **MCP elicitation** (`onElicitation`, `elicitation` of `ConnectMcpOptions`): a server's question
+  in the middle of a tool call - a form, or with `elicitation.url` a link - answered by the HOST,
+  never the model, as the browser core does (`mcp/elicitation.ts` ported): the form reduced to the
+  flat subset before a host sees it, the answer checked against it before the server does, caps
+  per call (5) and per run (20), a time limit (300 s, the step's own limit paused meanwhile), a
+  failed handler said by its kind, a helper's call refused unless `subagents`, the link https (or
+  loopback) without credentials and never opened here; 2025: `elicitation/create` with a server's
+  calls one at a time, 2026-07-28: `input_required` rounds with the answers and `requestState`
+  sent back as received. Without a handler nothing is declared. Events
+  `mcp.elicitation-requested` / `mcp.elicitation-answered` carry field names, never a value.
+
 ## Not yet (later stages)
 
-MCP (a graph's `mcpServers`); skills and the agent's own lessons (learning; a graph's `skills`, a
+MCP skills, MCP Apps (sandboxed frames), the deprecated
+HTTP+SSE transport and enterprise-managed authorization (ID-JAG); a graph's `mcpServers`; skills
+and the agent's own lessons (learning; a graph's `skills`, a
 node of kind `human` - the Orchestrator mode names none of them yet); `chooseMode` (the triage
 alone, for a host that runs the stages itself); media tools (images, speech, transcription) and attachments
 (the providers already send pictures); web fetch / web search; the sandbox (`run_js`); page
@@ -177,6 +220,17 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   maps (the TypeScript objects, keys in the same order), compared and printed as `JSON.stringify`
   does. The engine's own events reach `onEvent` as `JsonAgentEvent` (their `toJson()` is the
   object), a node's helper events as `JsonAgentEvent`s carrying `nodeId` / `visit`.
+- **MCP has its own client** instead of an SDK: the browser core uses the MCP SDK's client. The
+  maintained pure-Dart SDK (`mcp_dart`, MIT) was weighed and not taken: its Streamable HTTP
+  transport makes its own `http.Client` (no host client, so neither a test's nor a platform's),
+  reads a server's messages without a size bound, keeps a pending OAuth flow in the transport's
+  memory (a page redirect or a killed app loses it) and leaves the refresh to the provider - so the
+  browser core's guards would have been rebuilt around it anyway. The client here is the subset the
+  core uses (handshake, `tools/list`, `tools/call`, notices, a server's requests), and it bounds
+  what the SDK does not: every message (a JSON body or one event's data) at 16 MiB
+  (`mcpMaxMessageBytes`), every request at 60 s (`requestTimeoutMs`), every OAuth answer at 1 MiB.
+  Redirects are not followed (a bearer token stays with its server). The 2025 GET stream is opened
+  only when `onToolsChanged` is given (it carries nothing else this client reads).
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
 
 ## Develop

@@ -1,7 +1,10 @@
-# 1.7.1 / 2026-12-09
+# 1.8.0 / 2026-12-09
+
+### :tada: Enhancements
+- The `chat` attribute / property and the `dd-agent-chat-change` event (`{ chatId, cause }`): bind a saved chat to the page's address - the recipe recommends `#chat=<id>` (#398)
 
 ### :bug: Fixes
-- On `@dudko.dev/agent-web-ui` 1.8.1: a new chat's id is a UUID, existing ids kept; the chats list ordered by its records' times (#391)
+- On `@dudko.dev/agent-web-ui` 1.9.0: a new chat's id is a UUID, existing ids kept; the chats list ordered by its records' times (#391)
 
 # 1.7.0 / 2026-12-09
 

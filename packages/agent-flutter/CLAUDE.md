@@ -38,14 +38,34 @@ avoided goes in the README.
   `steps.dart`, `prompts.dart` (approval, mode switch, question), `composer.dart`, `parts.dart`
   (usage, context meter, plan, status, `ChatCard`, `ChatButton`), `subagents.dart`
   (`SubagentTree`, `SubagentRow`, the composer's `AgentsChip`), `graph.dart` (the graph of agents:
-  `GraphSheet`, `GraphCanvas` - a layered read-only layout -, `GraphVisitsPanel`, `GraphVisitRows`,
-  `showGraphSheet`), `markdown_view.dart`, `format.dart`.
+  `GraphSheet` - the web sheet's panel, summary and timeline -, `GraphVisitsPanel`,
+  `GraphVisitRows`, `showGraphSheet`), `graph_canvas.dart` (`GraphCanvas`: the web canvas drawn by
+  one CustomPainter - grid, cards with the stylesheet's box (`graphCardLayout`), ports, routed edges
+  and arrowheads, pills, tones, ghosts - pan / pinch / wheel, fit on open, a Semantics button per
+  node; `graphScene` is the editor's `canvasNodes` / `canvasEdges` + the canvas's routing),
+  `svg_path.dart` (the web's inline icons drawn from their SVG path data), `markdown_view.dart`,
+  `format.dart`.
+- `lib/src/canvas/` — `geometry.dart`, `labels.dart`: agent-web-ui's `src/canvas/` ported file for
+  file, the same function names; `lib/src/pipeline/` — `edit.dart` (`autoLayout` only),
+  `graph_layout.dart` (`graphSheetLayout`). Pure Dart. A change to those TypeScript files is made
+  here too: `tool/gen_canvas_fixtures.mjs` writes `test/generated/canvas_cases.json` (each function
+  run by the TypeScript on fixed and seeded random inputs) and `graph_owner_run.json` (an
+  Orchestrator run folded by the web reducer), and `test/canvas_geometry_test.dart` runs the port on
+  the same inputs and runs the generator's `--check` - stale fixtures or a differing answer are red.
+  JavaScript's half-up `Math.round`, stable sort and number printing are written out
+  (`jsRound`, `jsNumber`). Every condition of the port is mutation-checked against these cases.
 - `tool/gen_ui_data.mjs` — writes the GENERATED files from agent-web-ui's `dist` (the catalogs,
   the tokens and presets, the plural samples, the Markdown cases of `tool/markdown_corpus.json`);
   `--check` fails when they are stale (`test/labels_test.dart` runs it). Never edit a `.g.dart`.
 - `lib/src/store/chat_binding.dart` — `ChatBinding`, `isChatId`, `ChatChangeCause`: a port of
   agent-web-ui's `chat-binding.ts` (`AgentChat`'s `chatId` / `onChatChange`); a change to one is
   made in the other. `test/chat_binding_test.dart`.
+- `lib/src/mcp/` — `mcp_servers.dart` (`McpServers`: the person's MCP servers, their secrets in the
+  vault bound to the address, the OAuth round trip through `flutter_web_auth_2`, a rule per tool,
+  `applyTo`), `elicitation_form.dart` (a port of agent-web-ui's `elicitation.ts`: the queue, the
+  form's fields / draft / answer, the link). Widgets: `widgets/mcp.dart` (`ElicitationPrompt`,
+  `McpServersPanel`, `McpServerForm`). Tests: `test/mcp_servers_test.dart` (against the real test
+  servers, through the Dart core's `test/helpers/mcp_servers.ts`), `test/mcp_widgets_test.dart`.
 - `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`,
   `SembastRunStore` - the core's run checkpoints, `LocalAgentController.resume`),
   `database_io.dart` / `database_web.dart`.
@@ -59,7 +79,9 @@ avoided goes in the README.
   `store_test.dart`, `reducer_test.dart`, `remote_controller_test.dart`, `labels_test.dart`,
   `theme_test.dart`, `markdown_test.dart` (the corpus against the TypeScript trees),
   `widgets_test.dart` (what a person sees and does; 320 px in every preset and scheme with the
-  tap-target, label and contrast guidelines), `golden_test.dart` (Linux only, `goldens/`);
+  tap-target, label and contrast guidelines), `golden_test.dart` (Linux only, `goldens/`),
+  `graph_golden_test.dart` (the graph sheet at 1280 / 390, light / dark, text in Roboto from the
+  pinned SDK's cache - Linux only), `canvas_geometry_test.dart` (above);
   `helpers/matchers.dart` (agent-protocol's matchers), `helpers/fake_controller.dart`.
 
 ## Commands
@@ -96,8 +118,8 @@ own archive). Dart's formatter, page width 100; `flutter analyze --fatal-infos` 
   a new part goes into that test's conversation.
 - Material widgets come from `package:material_ui` (Flutter 3.50 deprecates
   `package:flutter/material.dart`).
-- Goldens: `flutter test --update-goldens test/golden_test.dart` after a deliberate change of the
-  look (Linux, the pinned Flutter).
+- Goldens: `flutter test --update-goldens test/golden_test.dart test/graph_golden_test.dart` after a
+  deliberate change of the look (Linux, the pinned Flutter).
 
 ## Security guards
 
@@ -106,5 +128,9 @@ unscoped store answering nothing, a ref two providers share, the record's shape)
 (non-extractable key, ciphertext only, a fresh IV), the controller applying `scopedTo`,
 `withoutOwnWords`, the remote controller (the protocol version, the cursor skip), and the Markdown
 parser (links only http(s) / mailto never decoded, workspace paths decoded before the check, a
-link's words hold no link, raw HTML as text): each guard has a test, and a change to one needs a mutation check (break it, see
+link's words hold no link, raw HTML as text), and MCP's (headers and tokens in the vault bound to
+the server's address, https only for credentials, only the app's own redirect read back, secrets
+deleted with the server, the host's rules over the servers'; the question card: the server's text
+plain, the form checked before it is sent and sent once, an unsafe link never offered, a new
+question from an empty form, the queue cancelled on a stop and on dispose): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).

@@ -9,7 +9,6 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/labels.dart';
@@ -19,6 +18,7 @@ import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
 import 'markdown_view.dart';
+import 'graph_canvas.dart';
 import 'parts.dart';
 
 /// A node (and a visit of it) a sheet opens at.
@@ -126,345 +126,13 @@ class _GraphFoldState extends State<GraphFold> {
   }
 }
 
-// ── the canvas ─────────────────────────────────────────────────────────────
-
-const double _cardW = 176;
-const double _cardH = 88;
-const double _gapX = 28;
-const double _gapY = 56;
-const double _pad = 20;
-
-/// Where each node of [definition] is drawn: layers by distance from the entry (top to bottom), a
-/// layer's nodes side by side in the definition's order, centred. A node no edge reaches (a ghost
-/// of a removed one) goes in a layer of its own at the end. Pure.
-({Map<String, Offset> positions, Size size}) graphLayout(Json definition) {
-  final nodes = [for (final n in objs(definition, 'nodes')) '${n['id']}'];
-  if (nodes.isEmpty) return (positions: const {}, size: Size.zero);
-  final out = <String, List<String>>{};
-  for (final e in objs(definition, 'edges')) {
-    (out['${e['from']}'] ??= []).add('${e['to']}');
-  }
-  final entry = definition['entry'] is String ? definition['entry'] as String : nodes.first;
-  final depth = <String, int>{entry: 0};
-  final queue = [entry];
-  while (queue.isNotEmpty) {
-    final id = queue.removeAt(0);
-    for (final to in out[id] ?? const <String>[]) {
-      if (depth.containsKey(to) || !nodes.contains(to)) continue;
-      depth[to] = depth[id]! + 1;
-      queue.add(to);
-    }
-  }
-  final deepest = depth.values.fold<int>(0, math.max);
-  final layers = <int, List<String>>{};
-  for (final id in nodes) {
-    (layers[depth[id] ?? deepest + 1] ??= []).add(id);
-  }
-  final keys = layers.keys.toList()..sort();
-  final widest = layers.values.map((l) => l.length).fold<int>(1, math.max);
-  final width = _pad * 2 + widest * _cardW + (widest - 1) * _gapX;
-  final positions = <String, Offset>{};
-  for (var row = 0; row < keys.length; row++) {
-    final layer = layers[keys[row]]!;
-    final span = layer.length * _cardW + (layer.length - 1) * _gapX;
-    final left = (width - span) / 2;
-    for (var i = 0; i < layer.length; i++) {
-      positions[layer[i]] = Offset(left + i * (_cardW + _gapX), _pad + row * (_cardH + _gapY));
-    }
-  }
-  return (
-    positions: positions,
-    size: Size(width, _pad * 2 + keys.length * _cardH + (keys.length - 1) * _gapY),
-  );
-}
-
-/// The graph drawn read-only: node cards with their status and visits, edges with those that
-/// fired. A tap on a node selects it ([onSelect]).
-class GraphCanvas extends StatelessWidget {
-  const GraphCanvas({
-    super.key,
-    required this.definition,
-    required this.run,
-    this.diff,
-    this.selected,
-    this.onSelect,
-  });
-  final Json definition;
-  final PipelineRunView run;
-  final GraphVersionDiff? diff;
-  final String? selected;
-  final void Function(String nodeId)? onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AgentChatTheme.of(context);
-    final l = AgentLabels.of(context);
-    final layout = graphLayout(definition);
-    final ended = run.status != 'running' && run.status != 'idle';
-    final visited = {for (final v in run.visits) v.nodeId};
-    // The run's decisions are by edge id; a version's edges are matched by what they join.
-    final fired = <String, int>{};
-    final live = <String>{};
-    run.edges.forEach((_, e) {
-      final edge = asJsonObject(e)!;
-      final key = '${edge['from']}→${edge['to']}';
-      fired[key] = (fired[key] ?? 0) + ((edge['count'] as num?)?.toInt() ?? 0);
-      if (edge['live'] == true) live.add(key);
-    });
-    final cards = <Widget>[];
-    for (final n in objs(definition, 'nodes')) {
-      final id = '${n['id']}';
-      final at = layout.positions[id]!;
-      final removed = diff?.removedNodes.contains(id) ?? false;
-      final added = diff?.addedNodes.contains(id) ?? false;
-      final changed = diff?.changedNodes.contains(id) ?? false;
-      final status = run.nodeStatus(id);
-      final visits = run.nodeVisits(id);
-      final notRun = ended && !visited.contains(id) && !removed;
-      final review = pipelineKindOf(n) == 'review';
-      final shown = notRun
-          ? l.t('graphNotRun')
-          : switch (status) {
-              'running' || 'done' || 'failed' => _statusLabel(l, status),
-              _ => '',
-            };
-      final color = removed ? t.muted : _statusColor(t, status);
-      final name = _nameOf(definition, id);
-      final mark = removed
-          ? '− '
-          : added
-          ? '+ '
-          : changed
-          ? '~ '
-          : '';
-      cards.add(
-        Positioned(
-          left: at.dx,
-          top: at.dy,
-          width: _cardW,
-          height: _cardH,
-          child: Semantics(
-            button: onSelect != null,
-            selected: selected == id,
-            label: [
-              '$mark$name',
-              if (shown.isNotEmpty) shown,
-              if (visits > 0) l.n('graphVisits', visits),
-            ].join(', '),
-            excludeSemantics: true,
-            child: Opacity(
-              opacity: removed || notRun ? 0.6 : 1,
-              child: Material(
-                color: t.cardBg,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(t.radiusCard),
-                  side: BorderSide(
-                    color: selected == id
-                        ? t.focus
-                        : added
-                        ? t.accent
-                        : (status == 'idle' || status == 'waiting' ? t.cardBorder : color),
-                    width: selected == id || status == 'running' ? 2 : 1,
-                  ),
-                ),
-                child: InkWell(
-                  key: ValueKey('graph-node-$id'),
-                  borderRadius: BorderRadius.circular(t.radiusCard),
-                  onTap: onSelect == null || removed ? null : () => onSelect!(id),
-                  child: Padding(
-                    padding: EdgeInsets.all(t.gap(8)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              review ? Icons.rate_review_outlined : Icons.smart_toy_outlined,
-                              size: 14,
-                              color: t.icon,
-                            ),
-                            SizedBox(width: t.gap(4)),
-                            Expanded(
-                              child: Text(
-                                '$mark$name',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: t
-                                    .text(
-                                      size: t.fontSize * 0.9,
-                                      weight: FontWeight.w600,
-                                      color: t.fg,
-                                    )
-                                    .copyWith(
-                                      decoration: removed ? TextDecoration.lineThrough : null,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Spacer(),
-                        Row(
-                          children: [
-                            if (shown.isNotEmpty)
-                              Flexible(
-                                child: GraphStatusTag(
-                                  label: shown,
-                                  color: notRun ? t.muted : color,
-                                ),
-                              ),
-                            if (shown.isNotEmpty && visits > 0) SizedBox(width: t.gap(6)),
-                            if (visits > 0)
-                              Flexible(
-                                child: Text(
-                                  l.n('graphVisits', visits),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: t.text(size: t.fontSize * 0.8, color: t.fg),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    final edges = [
-      for (final e in objs(definition, 'edges'))
-        (
-          from: '${e['from']}',
-          to: '${e['to']}',
-          label: _edgeLabel(e),
-          fired: (fired['${e['from']}→${e['to']}'] ?? 0) > 0,
-          live: live.contains('${e['from']}→${e['to']}'),
-        ),
-    ];
-    return SizedBox(
-      width: layout.size.width,
-      height: layout.size.height,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _EdgePainter(
-                edges: edges,
-                positions: layout.positions,
-                idle: t.border,
-                fired: t.accent,
-                labelStyle: t.text(size: t.fontSize * 0.74, color: t.muted),
-                textDirection: Directionality.of(context),
-              ),
-            ),
-          ),
-          ...cards,
-        ],
-      ),
-    );
-  }
-}
+// ── the canvas: graph_canvas.dart ─────────────────────────────────────────
 
 /// A node's kind in a definition the Orchestrator made (`pipelineNodeKind`).
 String pipelineKindOf(Json node) {
   final o = obj(obj(node, 'settings'), 'orchestrator');
   final kind = o?['kind'];
   return kind == 'review' || kind == 'human' ? kind as String : 'agent';
-}
-
-String? _edgeLabel(Json edge) {
-  final when = obj(edge, 'when');
-  return switch (when?['kind']) {
-    'route' => '${when!['label']}',
-    'contains' => '"${when!['text']}"',
-    'otherwise' => 'otherwise',
-    _ => null,
-  };
-}
-
-class _EdgePainter extends CustomPainter {
-  _EdgePainter({
-    required this.edges,
-    required this.positions,
-    required this.idle,
-    required this.fired,
-    required this.labelStyle,
-    required this.textDirection,
-  });
-  final List<({String from, String to, String? label, bool fired, bool live})> edges;
-  final Map<String, Offset> positions;
-  final Color idle;
-  final Color fired;
-  final TextStyle labelStyle;
-  final TextDirection textDirection;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    var loops = 0;
-    for (final e in edges) {
-      final a = positions[e.from];
-      final b = positions[e.to];
-      if (a == null || b == null) continue;
-      final paint = Paint()
-        ..color = e.fired ? fired : idle
-        ..strokeWidth = e.live ? 2.5 : (e.fired ? 1.8 : 1.2)
-        ..style = PaintingStyle.stroke;
-      final path = Path();
-      Offset end;
-      Offset mid;
-      Offset dir;
-      if (b.dy > a.dy) {
-        // Down a layer (or more): from the bottom of the source to the top of the target.
-        final start = Offset(a.dx + _cardW / 2, a.dy + _cardH);
-        end = Offset(b.dx + _cardW / 2, b.dy);
-        final bend = (end.dy - start.dy) / 2;
-        path
-          ..moveTo(start.dx, start.dy)
-          ..cubicTo(start.dx, start.dy + bend, end.dx, end.dy - bend, end.dx, end.dy);
-        mid = Offset((start.dx + end.dx) / 2, (start.dy + end.dy) / 2);
-        dir = const Offset(0, 1);
-      } else {
-        // Back up (a loop) or across: out of the source's right side, round, into the target's.
-        loops += 1;
-        final out = 18.0 + 10 * loops;
-        final start = Offset(a.dx + _cardW, a.dy + _cardH * 0.65);
-        end = Offset(b.dx + _cardW, b.dy + _cardH * 0.35);
-        final x = math.max(start.dx, end.dx) + out;
-        path
-          ..moveTo(start.dx, start.dy)
-          ..cubicTo(x, start.dy, x, end.dy, end.dx, end.dy);
-        mid = Offset(x - out * 0.25, (start.dy + end.dy) / 2);
-        dir = const Offset(-1, 0);
-      }
-      canvas.drawPath(path, paint);
-      // The arrowhead.
-      final head = Path()
-        ..moveTo(end.dx, end.dy)
-        ..lineTo(end.dx - dir.dx * 7 - dir.dy * 4, end.dy - dir.dy * 7 + dir.dx * 4)
-        ..lineTo(end.dx - dir.dx * 7 + dir.dy * 4, end.dy - dir.dy * 7 - dir.dx * 4)
-        ..close();
-      canvas.drawPath(head, Paint()..color = paint.color);
-      final label = e.label;
-      if (label != null && label.isNotEmpty) {
-        final tp = TextPainter(
-          text: TextSpan(text: label, style: labelStyle),
-          textDirection: textDirection,
-          maxLines: 1,
-          ellipsis: '…',
-        )..layout(maxWidth: 120);
-        tp.paint(canvas, Offset(mid.dx + 4, mid.dy - tp.height / 2));
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_EdgePainter old) =>
-      !listEquals(old.edges, edges) ||
-      !mapEquals(old.positions, positions) ||
-      old.idle != idle ||
-      old.fired != fired;
 }
 
 // ── a node's visits ────────────────────────────────────────────────────────
@@ -749,9 +417,77 @@ class GraphVisitRows extends StatelessWidget {
 
 // ── the sheet ──────────────────────────────────────────────────────────────
 
-/// The graph of agents a run in the Orchestrator mode laid out (`GraphSheet`): the canvas, the
-/// version timeline, the edits refused or waiting, a summary, and a node's visits once one is
-/// picked (or [focus]). Under [narrowWidth] everything is in one column.
+/// A version on the timeline (`.awr-graph__chip`): its number, who made it and why, and - beside
+/// the newest - the run's state; pressed when it is the one shown.
+class _GraphChip extends StatelessWidget {
+  const _GraphChip({
+    super.key,
+    required this.title,
+    required this.detail,
+    this.state,
+    this.stateColor,
+    this.selected = false,
+    this.onPressed,
+    this.tooltip,
+    this.borderColor,
+  });
+  final String title;
+  final String detail;
+  final String? state;
+  final Color? stateColor;
+  final bool selected;
+  final VoidCallback? onPressed;
+  final String? tooltip;
+  final Color? borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final small = t.text(size: 12);
+    Widget chip = Container(
+      constraints: const BoxConstraints(minHeight: minTarget),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: selected ? t.accent : (borderColor ?? t.border),
+          width: selected ? 2 : 1,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            title,
+            style: small.copyWith(fontWeight: FontWeight.w700, color: t.fg),
+          ),
+          const SizedBox(height: 2),
+          Text(detail, style: small.copyWith(color: t.muted)),
+          if (state != null) ...[
+            const SizedBox(height: 2),
+            GraphStatusTag(label: state!, color: stateColor ?? t.muted),
+          ],
+        ],
+      ),
+    );
+    if (onPressed != null) {
+      chip = Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(borderRadius: BorderRadius.circular(10), onTap: onPressed, child: chip),
+      );
+    }
+    return tooltip == null || tooltip!.isEmpty ? chip : Tooltip(message: tooltip!, child: chip);
+  }
+}
+
+/// The graph of agents a run in the Orchestrator mode laid out, as the web's `GraphSheet` lays it
+/// out: a header, the canvas (the cards with their live status, the edges that fired) with a
+/// summary of the graph beside it - a node's visits once one is picked (or [focus]) - and the
+/// timeline of the graph's versions under them. Over [narrowWidth] it is a panel over a scrim (at
+/// most 1200 × 860); under it, it fills the screen, the summary folded under the canvas.
 class GraphSheet extends StatefulWidget {
   const GraphSheet({
     super.key,
@@ -776,6 +512,7 @@ class GraphSheet extends StatefulWidget {
 class _GraphSheetState extends State<GraphSheet> {
   late GraphFocus? _shown = widget.focus;
   int? _picked;
+  bool _summaryOpen = false;
 
   @override
   void didUpdateWidget(GraphSheet old) {
@@ -798,44 +535,46 @@ class _GraphSheetState extends State<GraphSheet> {
     final canvas = graphVersionCanvas(before?.definition, version.definition);
     final run = graph.run;
     final runStatus = run.status == 'idle' ? null : run.status;
-    final timeline = Wrap(
-      spacing: t.gap(6),
-      runSpacing: t.gap(6),
-      children: [
-        for (var i = 0; i < versions.length; i++)
-          ChatButton(
-            key: ValueKey('graph-version-${versions[i].version}'),
-            selected: versions[i].version == selected,
-            onPressed: () => setState(() => _picked = versions[i].version),
-            tooltip: [versions[i].reason, ...versions[i].diff].whereType<String>().join('\n'),
-            label: [
-              l.t('graphVersion', {'count': versions[i].version}),
-              versions[i].by == 'planner' ? l.t('graphByPlanner') : l.t('graphByEditor'),
-              if (versions[i].trigger != null) l.t('graphTriggers.${versions[i].trigger}'),
-              // The run, beside the newest version: never "planned" after it ended.
-              if (i == versions.length - 1 && runStatus != null) _statusLabel(l, runStatus),
-            ].join(' · '),
-          ),
-        for (final e in graph.edits)
-          Tooltip(
-            message: [e.reason, ...e.issues, ...e.widens].join('\n'),
-            child: Container(
-              constraints: const BoxConstraints(minHeight: minTarget),
-              padding: EdgeInsets.symmetric(horizontal: t.gap(10), vertical: t.gap(6)),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(t.radiusControl),
-                border: Border.all(color: e.status == 'refused' ? t.danger : t.warn),
+    final timeline = Container(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: t.border)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            for (var i = 0; i < versions.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              _GraphChip(
+                key: ValueKey('graph-version-${versions[i].version}'),
+                selected: versions[i].version == selected,
+                onPressed: () => setState(() => _picked = versions[i].version),
+                tooltip: [versions[i].reason, ...versions[i].diff].whereType<String>().join('\n'),
+                title: l.t('graphVersion', {'count': versions[i].version}),
+                detail: [
+                  versions[i].by == 'planner' ? l.t('graphByPlanner') : l.t('graphByEditor'),
+                  if (versions[i].trigger != null) l.t('graphTriggers.${versions[i].trigger}'),
+                ].join(' · '),
+                // The run, beside the newest version: never "planned" after it ended.
+                state: i == versions.length - 1 && runStatus != null
+                    ? _statusLabel(l, runStatus)
+                    : null,
+                stateColor: runStatus == null ? null : _statusColor(t, runStatus),
               ),
-              child: Text(
-                '${e.status == 'refused' ? l.t('graphEditRefused') : l.t('graphEditPending')} · ${l.t('graphTriggers.${e.trigger}')}',
-                style: t.text(
-                  size: t.fontSize * 0.86,
-                  color: e.status == 'refused' ? t.danger : t.warn,
-                ),
+            ],
+            for (final e in graph.edits) ...[
+              const SizedBox(width: 8),
+              _GraphChip(
+                tooltip: [e.reason, ...e.issues, ...e.widens].join('\n'),
+                title: e.status == 'refused' ? l.t('graphEditRefused') : l.t('graphEditPending'),
+                detail: l.t('graphTriggers.${e.trigger}'),
+                borderColor: e.status == 'refused' ? t.danger : t.warn,
               ),
-            ),
-          ),
-      ],
+            ],
+          ],
+        ),
+      ),
     );
     final limits = version.limits;
     final editsUsed = versions.where((v) => v.by == 'editor').length;
@@ -856,40 +595,55 @@ class _GraphSheetState extends State<GraphSheet> {
         limits?['maxRuns'] != null ? '$visitsUsed / ${limits!['maxRuns']}' : '$visitsUsed',
       ),
     ];
-    final summary = Column(
+    final small = t.text(size: 13);
+    final summaryBody = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          header: true,
-          child: Text(l.t('graphSummary'), style: t.text(weight: FontWeight.w700)),
-        ),
-        SizedBox(height: t.gap(6)),
-        for (final (term, value) in rows)
+        for (final (i, (term, value)) in rows.indexed)
           Padding(
-            padding: EdgeInsets.symmetric(vertical: t.gap(2)),
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(term, style: t.text(color: t.muted)),
+                  child: Text(term, style: small.copyWith(color: t.muted)),
                 ),
-                Text(value, style: t.text(weight: FontWeight.w600)),
+                const SizedBox(width: 12),
+                Text(
+                  value,
+                  style: small.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ],
             ),
           ),
-        if (note != null && note.isNotEmpty) ...[
-          SizedBox(height: t.gap(8)),
-          Semantics(
-            header: true,
-            child: Text(l.t('graphNote'), style: t.text(weight: FontWeight.w600)),
+        if (note != null && note.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(top: 14),
+            padding: const EdgeInsets.only(top: 12),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.border)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    l.t('graphNote'),
+                    style: t.text(size: 12, weight: FontWeight.w500, color: t.muted),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(note, style: small.copyWith(height: 1.45)),
+              ],
+            ),
           ),
-          Text(note, style: t.text(size: t.fontSize * 0.9)),
-        ],
-        SizedBox(height: t.gap(8)),
-        Text(
-          l.t('graphPickNode'),
-          style: t.text(size: t.fontSize * 0.86, color: t.muted),
-        ),
+        const SizedBox(height: 14),
+        Text(l.t('graphPickNode'), style: small.copyWith(color: t.muted)),
       ],
     );
     final shown = _shown;
@@ -904,16 +658,10 @@ class _GraphSheetState extends State<GraphSheet> {
             onOpenLink: widget.onOpenLink,
           )
         : null;
-    final drawn = GraphCanvas(
-      definition: canvas.definition,
-      run: run,
-      diff: canvas.diff,
-      selected: shown?.nodeId,
-      onSelect: (id) => setState(() => _shown = (nodeId: id, visit: null)),
-    );
+    final summaryTitle = l.t('graphSummary');
     final header = Container(
       constraints: const BoxConstraints(minHeight: 52),
-      padding: EdgeInsets.symmetric(horizontal: t.gap(12)),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 4),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: t.border)),
       ),
@@ -924,8 +672,9 @@ class _GraphSheetState extends State<GraphSheet> {
               header: true,
               child: Text(
                 '${l.t('graphOpen')} · ${l.t('graphVersion', {'count': version.version})}',
-                style: t.text(weight: FontWeight.w700),
+                style: t.text(size: 15, weight: FontWeight.w600),
                 overflow: TextOverflow.ellipsis,
+                maxLines: 1,
               ),
             ),
           ),
@@ -933,78 +682,127 @@ class _GraphSheetState extends State<GraphSheet> {
         ],
       ),
     );
-    Widget canvasBox(double? height) => Container(
-      height: height,
-      decoration: BoxDecoration(
-        color: t.subtle,
-        borderRadius: BorderRadius.circular(t.radiusCard),
-        border: Border.all(color: t.border),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(t.radiusCard),
-        // Centred in its box; scrolled both ways when it is larger.
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            scrollDirection: Axis.vertical,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minWidth: box.maxWidth.isFinite ? box.maxWidth : 0,
-                  minHeight: box.maxHeight.isFinite ? box.maxHeight : 0,
-                ),
-                child: Align(alignment: Alignment.topCenter, child: drawn),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < widget.narrowWidth;
-        final side = Padding(
-          padding: EdgeInsets.all(t.gap(12)),
-          child:
-              visitsPanel ??
-              (narrow ? GraphFold(title: Text(l.t('graphSummary')), child: summary) : summary),
+        final drawn = GraphCanvas(
+          definition: canvas.definition,
+          run: run,
+          diff: canvas.diff,
+          selected: shown?.nodeId,
+          narrow: narrow,
+          fitKey: version.version,
+          onSelect: (id) => setState(() => _shown = (nodeId: id, visit: null)),
         );
-        final body = narrow
-            ? ListView(
-                padding: EdgeInsets.all(t.gap(12)),
+        final Widget side;
+        if (visitsPanel != null) {
+          final panel = SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+            child: visitsPanel,
+          );
+          side = narrow
+              ? ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: t.border)),
+                    ),
+                    child: panel,
+                  ),
+                )
+              : SizedBox(
+                  width: math.min(420, box.maxWidth * 0.45),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      border: BorderDirectional(start: BorderSide(color: t.border)),
+                    ),
+                    child: panel,
+                  ),
+                );
+        } else if (narrow) {
+          // Folded under the canvas (`<details>`): a 44 px header that opens it.
+          side = DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.border)),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.4),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, _summaryOpen ? 12 : 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      button: true,
+                      expanded: _summaryOpen,
+                      child: InkWell(
+                        key: const ValueKey('graph-summary'),
+                        onTap: () => setState(() => _summaryOpen = !_summaryOpen),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: minTarget),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _summaryOpen ? Icons.expand_more : Icons.chevron_right,
+                                size: 18,
+                                color: t.icon,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  summaryTitle,
+                                  style: small.copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_summaryOpen) summaryBody,
+                  ],
+                ),
+              ),
+            ),
+          );
+        } else {
+          side = Container(
+            width: 240,
+            decoration: BoxDecoration(
+              border: BorderDirectional(start: BorderSide(color: t.border)),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  canvasBox(math.min(graphLayout(canvas.definition).size.height + 2, 420)),
-                  if (widget.showTimeline) ...[SizedBox(height: t.gap(10)), timeline],
+                  Semantics(
+                    header: true,
+                    child: Text(summaryTitle, style: small.copyWith(fontWeight: FontWeight.w600)),
+                  ),
+                  const SizedBox(height: 10),
+                  summaryBody,
+                ],
+              ),
+            ),
+          );
+        }
+        final body = narrow
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: drawn),
                   side,
                 ],
               )
             : Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.all(t.gap(12)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: canvasBox(null)),
-                          if (widget.showTimeline) ...[SizedBox(height: t.gap(10)), timeline],
-                        ],
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 380,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border(left: BorderSide(color: t.border)),
-                      ),
-                      child: SingleChildScrollView(child: side),
-                    ),
-                  ),
+                  Expanded(child: drawn),
+                  side,
                 ],
               );
-        return Material(
+        final panel = Material(
           color: t.bg,
           // The chat's text style over Material's: text without a style of its own reads right in
           // every scheme.
@@ -1015,7 +813,34 @@ class _GraphSheetState extends State<GraphSheet> {
               children: [
                 header,
                 Expanded(child: body),
+                if (widget.showTimeline) timeline,
               ],
+            ),
+          ),
+        );
+        if (narrow) return panel;
+        // A panel over the page (`.awr-graph` / `.awr-graph__panel`).
+        return ColoredBox(
+          color: const Color(0x660F1115),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200, maxHeight: 860),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: t.border),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x40000000), offset: Offset(0, 20), blurRadius: 60),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(13),
+                    child: SizedBox.expand(child: panel),
+                  ),
+                ),
+              ),
             ),
           ),
         );
@@ -1038,7 +863,8 @@ Future<void> showGraphSheet(
   final labels = AgentLabels.of(context);
   return Navigator.of(context).push(
     PageRouteBuilder<void>(
-      opaque: true,
+      // A phone: the sheet fills the screen. Wider: a panel over a scrim, the chat behind it.
+      opaque: MediaQuery.sizeOf(context).width < 760,
       pageBuilder: (routeContext, _, _) => AgentChatThemeScope(
         theme: theme,
         child: AgentLabelsScope(

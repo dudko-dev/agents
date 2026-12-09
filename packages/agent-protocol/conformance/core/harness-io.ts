@@ -1,6 +1,11 @@
 // What both TypeScript harnesses share: read the scenario from stdin, print lines as the harness
 // contract says (src/core-scenario.ts). A harness in another language does the same in its own.
-import { MODEL_ID_ENV, MODEL_URL_ENV, type ICoreScenario } from '../../src/core-scenario.ts'
+import {
+  MCP_SERVERS_ENV,
+  MODEL_ID_ENV,
+  MODEL_URL_ENV,
+  type ICoreScenario,
+} from '../../src/core-scenario.ts'
 
 export const readScenario = async (): Promise<ICoreScenario> => {
   const chunks: Buffer[] = []
@@ -12,6 +17,12 @@ export const modelEnv = (): { baseURL: string; model: string } => {
   const baseURL = process.env[MODEL_URL_ENV]
   if (!baseURL) throw new Error(`${MODEL_URL_ENV} is not set`)
   return { baseURL, model: process.env[MODEL_ID_ENV] ?? 'conformance' }
+}
+
+// The scenario's MCP servers the runner started: name -> URL and revision ('legacy' | 'modern').
+export const mcpServersEnv = (): Record<string, { url: string; protocol: string }> => {
+  const raw = process.env[MCP_SERVERS_ENV]
+  return raw ? (JSON.parse(raw) as Record<string, { url: string; protocol: string }>) : {}
 }
 
 const replacer = (_key: string, value: unknown): unknown =>

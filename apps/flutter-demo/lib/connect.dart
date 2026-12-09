@@ -19,8 +19,17 @@ const providers = <String, String>{
 };
 
 class ConnectScreen extends StatefulWidget {
-  const ConnectScreen({super.key, required this.db, required this.onLocal, required this.onRemote});
+  const ConnectScreen({
+    super.key,
+    required this.db,
+    required this.onLocal,
+    required this.onRemote,
+    this.onMcp,
+  });
   final Database db;
+
+  /// Opens the MCP servers screen (their tools go to an agent on this device).
+  final VoidCallback? onMcp;
   final ValueChanged<AgentConfig> onLocal;
   final ValueChanged<String> onRemote;
 
@@ -133,7 +142,17 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Connect the agent')),
+      appBar: AppBar(
+        title: const Text('Connect the agent'),
+        actions: [
+          if (widget.onMcp != null)
+            IconButton(
+              tooltip: 'MCP servers',
+              icon: const Icon(Icons.hub_outlined),
+              onPressed: widget.onMcp,
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

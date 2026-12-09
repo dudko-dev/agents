@@ -44,6 +44,14 @@ Dart port differs").
   `renderGraphFailure`, edits, what widens, the prompts - the port of the file both TypeScript cores
   share, word for word) and `orchestrator.dart` (the graph plan call, a node as a helper of the run,
   the graph on the engine, the reviser at the waves' pauses); the runner wires `mode`.
+- `lib/src/mcp/` — MCP over Streamable HTTP (the browser core's `mcp/`): `shared` (a port of
+  `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
+  (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),
+  `oauth` (discovery, CIMD / DCR, PKCE, state, iss, refresh, `McpOAuthStorage` keyed by the
+  server), `elicitation` (a port of `mcp/elicitation.ts`: the form, the answer, the caps, the two
+  drivers), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
+  cores' own test servers (`test/mcp_test.dart`, `test/helpers/mcp_servers.ts` - Node starts
+  `packages/test-servers`).
 - `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
   deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
 - `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
@@ -76,5 +84,11 @@ the checks of a resume (`test/persistence_test.dart`) and the pipeline engine's 
 reachability, a last node, loops with a way out, review routes, the human node, secrets, frozen
 nodes, enqueue only from nodes that ran, what widens, the consent gate of an edit, `maxEdits`, the
 replay of edits and visits on resume, a node's tools, the snapshot's shape, the last pass, a
-failed visit - `test/orchestrator_shared_test.dart`, `test/orchestrator_agent_test.dart`):
+failed visit - `test/orchestrator_shared_test.dart`, `test/orchestrator_agent_test.dart`) and MCP's
+(the tool keys and the 64-character limit, the page cap and the repeated cursor, the message size
+bound, the request deadline, `readOnlyHint` to the gate, the instructions' quoting, caps and
+stages; OAuth's state, PKCE, the token bound to its server, `iss`, https only, `cimd` / `dcr`, the
+refresh before the connect and on a 401 - `test/mcp_test.dart`; elicitation's form, answer, caps,
+time limit, helper refusal, link check, names-only events, no capability without a handler -
+`test/mcp_elicitation_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

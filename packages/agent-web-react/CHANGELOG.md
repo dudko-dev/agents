@@ -1,7 +1,10 @@
-# 1.7.1 / 2026-12-09
+# 1.8.0 / 2026-12-09
+
+### :tada: Enhancements
+- `<AgentChat chatId onChatChange showChatNotHere>` and `useChatBinding`: open a saved chat by its id, told every change (a pick, a new chat, a delete); a chat not on this device said in words, nothing created; `useChatHistory().select` answers whether it opened (#398)
 
 ### :bug: Fixes
-- On `@dudko.dev/agent-web-ui` 1.8.1: a new chat's id is a UUID, existing ids kept; the chats list ordered by its records' times (#391)
+- On `@dudko.dev/agent-web-ui` 1.9.0: a new chat's id is a UUID, existing ids kept; the chats list ordered by its records' times (#391)
 
 # 1.7.0 / 2026-12-09
 

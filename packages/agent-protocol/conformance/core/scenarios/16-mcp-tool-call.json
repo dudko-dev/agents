@@ -1,0 +1,47 @@
+{
+  "protocolVersion": "1",
+  "name": "mcp-tool-call",
+  "description": "Planning off, two MCP servers the runner starts - one on the 2025 revisions, one on 2026-07-28: their tools mounted as <server>__<tool>, the model calls one of each, the servers' answers come back on the stream and to the model, which then answers.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "mcp": {
+    "servers": {
+      "old": { "protocol": "legacy", "instructions": "Call echo with a short text." },
+      "new": { "protocol": "modern" }
+    }
+  },
+  "goal": "Echo a and b.",
+  "model": {
+    "rules": [
+      {
+        "when": { "stage": "replanner" },
+        "reply": { "json": { "mode": "finish", "decision": "finish", "reason": "done" } }
+      },
+      {
+        "when": { "stage": "executor", "toolResults": 0 },
+        "reply": { "toolCalls": [{ "name": "old__echo", "args": { "text": "a" } }] }
+      },
+      {
+        "when": { "stage": "executor", "toolResults": 1 },
+        "reply": { "toolCalls": [{ "name": "new__echo", "args": { "text": "b" } }] }
+      }
+    ],
+    "fallback": { "text": "The servers said echo:a and echo:b." }
+  },
+  "expect": {
+    "events": [
+      { "type": "step.tool-call", "name": "old__echo", "input": { "text": "a" } },
+      { "type": "step.tool-result", "name": "old__echo", "ok": true, "output": "echo:a" },
+      { "type": "step.tool-call", "name": "new__echo", "input": { "text": "b" } },
+      { "type": "step.tool-result", "name": "new__echo", "ok": true, "output": "echo:b" },
+      { "type": "final", "text": "The servers said echo:a and echo:b." }
+    ],
+    "absent": [{ "type": "tool.approval-requested" }],
+    "result": { "text": "The servers said echo:a and echo:b.", "steps": 1 },
+    "stages": ["executor", "executor", "executor"]
+  }
+}

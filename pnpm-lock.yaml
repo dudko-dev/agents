@@ -930,6 +930,9 @@ importers:
       '@dudko.dev/agent-web-ui':
         specifier: workspace:*
         version: link:../agent-web-ui
+      '@dudko.dev/test-servers':
+        specifier: workspace:*
+        version: link:../test-servers
       '@types/node':
         specifier: ^22.9.0
         version: 22.20.7

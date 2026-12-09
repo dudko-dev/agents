@@ -1,0 +1,574 @@
+// The person's own MCP servers on the device (the React package's `useMcpServers`, for Flutter):
+// add, remove, reconnect, switch off; a permission per tool (the core's consent rules); headers
+// (a token you already hold) and OAuth tokens kept in the vault; the OAuth round trip through the
+// platform's browser (`flutter_web_auth_2`: a system sheet on mobile, a window on desktop, a popup
+// on the web whose redirect page posts the address back); a server's questions (elicitation)
+// queued for the chat's card. The tools of every connected server, merged, are what an agent on
+// the device is given (`applyTo`).
+//
+// A security boundary. Every secret is in the vault - never in the server list - and BOUND to the
+// server's address: headers and OAuth tokens are filed under the server's origin, path and query
+// (`mcpOAuthNamespace`), so a server whose address changes, or another server, is never sent
+// them. https only (a loopback host aside) for a server with headers or OAuth. Guards and their
+// tests: `test/mcp_servers_test.dart`, each with a mutation check.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
+import 'package:http/http.dart' as http;
+
+import '../vault/vault.dart';
+import 'elicitation_form.dart';
+
+/// How a server is reached: no authorization, headers from the vault, or OAuth.
+enum McpAuthKind { none, headers, oauth }
+
+/// One server as the person set it up. Nothing secret: headers and tokens live in the vault.
+@immutable
+class McpServerSpec {
+  const McpServerSpec({
+    required this.name,
+    required this.url,
+    this.protocol = 'legacy',
+    this.auth = McpAuthKind.none,
+    this.enabled = true,
+    this.toolPermissions = const {},
+  });
+
+  /// Its key: tools are mounted as `<name>__<tool>`. Letters, digits, `-` and `_`.
+  final String name;
+  final String url;
+
+  /// `legacy` (the 2025 revisions), `auto` or `modern` (2026-07-28).
+  final String protocol;
+  final McpAuthKind auth;
+  final bool enabled;
+
+  /// The person's rule per tool, by its mounted key: `allow`, `ask` or `deny` (none: the
+  /// consent mode decides; a read-only tool passes 'ask-writes').
+  final Map<String, ToolPermission> toolPermissions;
+
+  McpServerSpec copyWith({
+    String? url,
+    String? protocol,
+    McpAuthKind? auth,
+    bool? enabled,
+    Map<String, ToolPermission>? toolPermissions,
+  }) => McpServerSpec(
+    name: name,
+    url: url ?? this.url,
+    protocol: protocol ?? this.protocol,
+    auth: auth ?? this.auth,
+    enabled: enabled ?? this.enabled,
+    toolPermissions: toolPermissions ?? this.toolPermissions,
+  );
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'url': url,
+    'protocol': protocol,
+    'auth': auth.name,
+    'enabled': enabled,
+    'toolPermissions': {for (final e in toolPermissions.entries) e.key: e.value.wire},
+  };
+
+  static McpServerSpec? fromJson(Object? raw) {
+    if (raw is! Map || raw['name'] is! String || raw['url'] is! String) return null;
+    final perms = raw['toolPermissions'] is Map ? raw['toolPermissions'] as Map : const {};
+    return McpServerSpec(
+      name: raw['name'] as String,
+      url: raw['url'] as String,
+      protocol: mcpProtocolModes.contains(raw['protocol']) ? raw['protocol'] as String : 'legacy',
+      auth: McpAuthKind.values.firstWhere(
+        (k) => k.name == raw['auth'],
+        orElse: () => McpAuthKind.none,
+      ),
+      enabled: raw['enabled'] != false,
+      toolPermissions: {
+        for (final e in perms.entries)
+          if (_permission(e.value) != null) '${e.key}': _permission(e.value)!,
+      },
+    );
+  }
+}
+
+ToolPermission? _permission(Object? wire) => switch (wire) {
+  'allow' => ToolPermission.allow,
+  'ask' => ToolPermission.ask,
+  'deny' => ToolPermission.deny,
+  _ => null,
+};
+
+extension on ToolPermission {
+  String get wire => switch (this) {
+    ToolPermission.allow => 'allow',
+    ToolPermission.ask => 'ask',
+    ToolPermission.deny => 'deny',
+  };
+}
+
+/// Where a server stands.
+enum McpServerStatus { off, connecting, connected, needsAuthorization, error }
+
+/// A server as the screen shows it.
+@immutable
+class McpServerView {
+  const McpServerView({
+    required this.spec,
+    required this.status,
+    this.error,
+    this.tools = const [],
+    this.protocol,
+    this.hasHeaders = false,
+  });
+  final McpServerSpec spec;
+  final McpServerStatus status;
+
+  /// What went wrong, as the core said it (the server's own words inside are third-party text).
+  final String? error;
+
+  /// Every tool it listed, mounted or not.
+  final List<McpListedTool> tools;
+  final McpServerProtocol? protocol;
+
+  /// Headers are kept in the vault for it (their values are never shown).
+  final bool hasHeaders;
+}
+
+/// Opens [url] in the platform's browser and answers the address the authorization server sent
+/// the person back to (`flutter_web_auth_2` by default).
+typedef McpAuthBrowser = Future<String> Function(Uri url, String callbackUrlScheme);
+
+/// The default browser: `FlutterWebAuth2.authenticate`.
+Future<String> flutterWebAuthBrowser(Uri url, String callbackUrlScheme) =>
+    FlutterWebAuth2.authenticate(url: '$url', callbackUrlScheme: callbackUrlScheme);
+
+/// The core's OAuth storage in the vault. Its keys are the core's (`mcp-oauth:<origin><path>:...`):
+/// a token is filed under the server it was issued for.
+class VaultOAuthStorage implements McpOAuthStorage {
+  VaultOAuthStorage(this.vault);
+  final SecretVault vault;
+  @override
+  Future<String?> get(String key) => vault.getSecret(key);
+  @override
+  Future<void> set(String key, String value) => vault.setSecret(key, value);
+  @override
+  Future<void> delete(String key) => vault.deleteSecret(key);
+}
+
+const _listKey = 'mcp-servers';
+
+/// The vault id of a server's headers: under its address, never its name alone.
+String mcpHeadersKey(String url) => 'mcp-headers:${mcpOAuthNamespace(url).substring(10)}';
+
+final _nameRule = RegExp(r'^[A-Za-z0-9_-]{1,40}$');
+
+const _loopback = {'localhost', '127.0.0.1', '::1', '[::1]'};
+
+/// Why [url] cannot be a server's address, or null. Credentials of any kind go to https only
+/// (a loopback host aside); an address with user info is never taken.
+String? mcpServerUrlProblem(String url, McpAuthKind auth) {
+  final u = Uri.tryParse(url.trim());
+  if (u == null || !u.hasScheme || u.host.isEmpty || (u.scheme != 'https' && u.scheme != 'http')) {
+    return 'not an http(s) address';
+  }
+  if (u.userInfo.isNotEmpty) return 'an address must not carry credentials';
+  if (u.scheme == 'http' && !_loopback.contains(u.host)) {
+    return auth == McpAuthKind.none
+        ? null
+        : 'headers and sign-in are sent over https only (or to this device)';
+  }
+  return null;
+}
+
+/// The person's MCP servers: their connections, tools, rules, secrets and questions.
+class McpServers extends ChangeNotifier {
+  McpServers({
+    required this.vault,
+    required this.redirectUrl,
+    String? callbackUrlScheme,
+    McpAuthBrowser? browser,
+    this.httpClient,
+    this.clientName = 'dudko-agent-flutter',
+    this.clientMetadataUrl,
+    this.elicitation = const McpElicitationOptions(),
+    this.connectTimeoutMs,
+    this.onLog,
+  }) : browser = browser ?? flutterWebAuthBrowser,
+       callbackUrlScheme = callbackUrlScheme ?? Uri.parse(redirectUrl).scheme {
+    _questions = ElicitationQueue(
+      timeoutMs: () => elicitationTimeoutOf(elicitation),
+      onChange: (_) {
+        if (!_disposed) notifyListeners();
+      },
+    );
+  }
+
+  final SecretVault vault;
+
+  /// Where the authorization server sends the person back: a custom scheme on mobile / desktop
+  /// (`dudkoagent://oauth`), the app's `auth.html` on the web.
+  final String redirectUrl;
+  final String callbackUrlScheme;
+  final McpAuthBrowser browser;
+  final http.Client? httpClient;
+  final String clientName;
+
+  /// A client ID metadata document of the app's (CIMD), when it hosts one.
+  final String? clientMetadataUrl;
+
+  /// The servers' questions: on unless null (then a server cannot ask).
+  final McpElicitationOptions? elicitation;
+  final int? connectTimeoutMs;
+  final void Function(String level, String message)? onLog;
+
+  final _specs = <String, McpServerSpec>{};
+  final _views = <String, McpServerView>{};
+  final _connections = <String, ConnectedMcp>{};
+  final _providers = <String, McpOAuthProvider>{};
+  final _changed = <String>{};
+  late final ElicitationQueue _questions;
+  bool _disposed = false;
+  int _version = 0;
+
+  /// The servers in the order they were added.
+  List<McpServerView> get servers => [
+    for (final s in _specs.values)
+      _views[s.name] ?? McpServerView(spec: s, status: McpServerStatus.off),
+  ];
+
+  McpServerView? server(String name) =>
+      _views[name] ??
+      (_specs[name] == null
+          ? null
+          : McpServerView(spec: _specs[name]!, status: McpServerStatus.off));
+
+  /// Bumped on every change: a host rebuilds its agent when it moves.
+  int get version => _version;
+
+  /// The tools of every connected, enabled server, keyed `<server>__<tool>`.
+  ToolSet get tools => {
+    for (final name in _specs.keys)
+      if (_specs[name]!.enabled) ...?_connections[name]?.tools,
+  };
+
+  /// The person's rules per tool, for the consent gate.
+  Map<String, ToolPermission> get toolRules => {
+    for (final s in _specs.values)
+      if (s.enabled) ...s.toolPermissions,
+  };
+
+  /// Servers that announced a change of their tools since the last refresh.
+  Set<String> get changed => Set.unmodifiable(_changed);
+
+  /// The questions waiting for the person, oldest first.
+  List<PendingElicitation> get pendingElicitations => _questions.pending;
+
+  /// The person's answer to a question. False when it no longer waits.
+  bool answerElicitation(String id, McpElicitationResult result) => _questions.answer(id, result);
+
+  /// [config] with these servers' tools and rules added (the host's own win on a clash).
+  AgentConfig applyTo(AgentConfig config) {
+    final approval = config.toolApproval;
+    final rules = {...toolRules, ...?approval?.rules};
+    return config.copyWith(
+      tools: {...tools, ...?config.tools},
+      toolApproval: ToolApprovalConfig(
+        mode: approval?.mode ?? ToolApprovalMode.askWrites,
+        rules: rules.isEmpty ? null : rules,
+        onRequest: approval?.onRequest,
+        timeoutMs: approval?.timeoutMs,
+      ),
+    );
+  }
+
+  void _touch() {
+    if (_disposed) return;
+    _version += 1;
+    notifyListeners();
+  }
+
+  void _log(String level, String message) => onLog?.call(level, message);
+
+  McpOAuthProvider _providerOf(McpServerSpec spec) => _providers.putIfAbsent(
+    spec.name,
+    () => McpOAuthProvider(
+      serverUrl: spec.url,
+      redirectUrl: redirectUrl,
+      storage: VaultOAuthStorage(vault),
+      clientName: clientName,
+      clientMetadataUrl: clientMetadataUrl,
+    ),
+  );
+
+  Future<void> _saveList() =>
+      vault.setSecret(_listKey, jsonEncode([for (final s in _specs.values) s.toJson()]));
+
+  /// Read the saved servers and connect the enabled ones.
+  Future<void> load() async {
+    final raw = await vault.getSecret(_listKey);
+    final list = raw == null ? const [] : (jsonDecode(raw) as List? ?? const []);
+    _specs.clear();
+    for (final item in list) {
+      final s = McpServerSpec.fromJson(item);
+      if (s != null && _nameRule.hasMatch(s.name)) _specs[s.name] = s;
+    }
+    _touch();
+    await Future.wait([
+      for (final s in _specs.values)
+        if (s.enabled) _connect(s),
+    ]);
+  }
+
+  /// Add (or replace) a server; [headers] go to the vault, filed under its address.
+  Future<void> add(McpServerSpec spec, {Map<String, String>? headers}) async {
+    if (!_nameRule.hasMatch(spec.name)) {
+      throw ArgumentError('a server name is 1-40 letters, digits, "-" or "_"');
+    }
+    final problem = mcpServerUrlProblem(spec.url, spec.auth);
+    if (problem != null) throw ArgumentError('MCP server "${spec.name}": $problem');
+    final before = _specs[spec.name];
+    if (before != null) await _forget(before);
+    _specs[spec.name] = spec;
+    if (spec.auth == McpAuthKind.headers && headers != null && headers.isNotEmpty) {
+      await vault.setSecret(mcpHeadersKey(spec.url), jsonEncode(headers));
+    }
+    await _saveList();
+    _touch();
+    if (spec.enabled) await _connect(spec);
+  }
+
+  /// Remove a server: its connection closed, its headers and tokens deleted.
+  Future<void> remove(String name) async {
+    final spec = _specs.remove(name);
+    if (spec == null) return;
+    await _forget(spec);
+    await _saveList();
+    _touch();
+  }
+
+  Future<void> _forget(McpServerSpec spec) async {
+    await _close(spec.name);
+    _views.remove(spec.name);
+    await vault.deleteSecret(mcpHeadersKey(spec.url));
+    final provider = _providers.remove(spec.name) ?? _providerOf(spec);
+    _providers.remove(spec.name);
+    await provider.reset();
+  }
+
+  Future<void> _close(String name) async {
+    final c = _connections.remove(name);
+    _changed.remove(name);
+    if (c != null) await c.close();
+  }
+
+  /// Switch a server on or off (off: its tools leave the agent, its secrets stay).
+  Future<void> setEnabled(String name, bool enabled) async {
+    final spec = _specs[name];
+    if (spec == null) return;
+    _specs[name] = spec.copyWith(enabled: enabled);
+    await _saveList();
+    if (enabled) {
+      await _connect(_specs[name]!);
+    } else {
+      await _close(name);
+      _views[name] = McpServerView(spec: _specs[name]!, status: McpServerStatus.off);
+      _touch();
+    }
+  }
+
+  /// The person's rule for one tool (null: the consent mode decides).
+  Future<void> setToolPermission(String name, String toolKey, ToolPermission? permission) async {
+    final spec = _specs[name];
+    if (spec == null) return;
+    final rules = {...spec.toolPermissions};
+    if (permission == null) {
+      rules.remove(toolKey);
+    } else {
+      rules[toolKey] = permission;
+    }
+    _specs[name] = spec.copyWith(toolPermissions: rules);
+    final view = _views[name];
+    if (view != null) {
+      _views[name] = McpServerView(
+        spec: _specs[name]!,
+        status: view.status,
+        error: view.error,
+        tools: view.tools,
+        protocol: view.protocol,
+        hasHeaders: view.hasHeaders,
+      );
+    }
+    await _saveList();
+    _touch();
+  }
+
+  /// Connect one server again (after a sign-in, a change of its tools, a failure).
+  Future<void> reconnect(String name) async {
+    final spec = _specs[name];
+    if (spec != null && spec.enabled) await _connect(spec);
+  }
+
+  /// Read a server's tools again in place (after `changed` named it).
+  Future<void> refresh(String name) async {
+    final c = _connections[name];
+    if (c == null) return;
+    await c.refreshServer(name);
+    _changed.remove(name);
+    final view = _views[name];
+    if (view != null) {
+      _views[name] = McpServerView(
+        spec: view.spec,
+        status: view.status,
+        tools: [for (final t in c.listed) t],
+        protocol: view.protocol,
+        hasHeaders: view.hasHeaders,
+      );
+    }
+    _touch();
+  }
+
+  Future<void> _connect(McpServerSpec spec) async {
+    await _close(spec.name);
+    _views[spec.name] = McpServerView(spec: spec, status: McpServerStatus.connecting);
+    _touch();
+    Map<String, String>? headers;
+    var hasHeaders = false;
+    if (spec.auth == McpAuthKind.headers) {
+      // Read under THIS address: headers saved for another one are not found.
+      final raw = await vault.getSecret(mcpHeadersKey(spec.url));
+      if (raw != null) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          headers = {for (final e in decoded.entries) '${e.key}': '${e.value}'};
+          hasHeaders = headers.isNotEmpty;
+        }
+      }
+    }
+    ConnectedMcp c;
+    try {
+      c = await connectMcpHttp(
+        {
+          spec.name: McpHttpServerConfig(
+            url: spec.url,
+            headers: headers,
+            authProvider: spec.auth == McpAuthKind.oauth ? _providerOf(spec) : null,
+            protocol: spec.protocol,
+            connectTimeoutMs: connectTimeoutMs,
+          ),
+        },
+        ConnectMcpOptions(
+          clientName: clientName,
+          onLog: _log,
+          httpClient: httpClient,
+          onToolsChanged: (server) {
+            _changed.add(server);
+            _touch();
+          },
+          onElicitation: elicitation == null ? null : _questions.handler,
+          elicitation: elicitation,
+        ),
+      );
+    } catch (e) {
+      // A configuration error (an address, a protocol): said, nothing connected.
+      _views[spec.name] = McpServerView(
+        spec: spec,
+        status: McpServerStatus.error,
+        error: errorMessage(e),
+        hasHeaders: hasHeaders,
+      );
+      _touch();
+      return;
+    }
+    // Removed or switched off while it connected: let it go.
+    if (_disposed || _specs[spec.name]?.enabled != true || _specs[spec.name]?.url != spec.url) {
+      await c.close();
+      return;
+    }
+    final result = c.results.single;
+    if (!result.connected) {
+      await c.close();
+      _views[spec.name] = McpServerView(
+        spec: spec,
+        status: result.needsAuthorization
+            ? McpServerStatus.needsAuthorization
+            : McpServerStatus.error,
+        error: result.error,
+        hasHeaders: hasHeaders,
+      );
+    } else {
+      _connections[spec.name] = c;
+      _views[spec.name] = McpServerView(
+        spec: _specs[spec.name]!,
+        status: McpServerStatus.connected,
+        tools: [...c.listed],
+        protocol: c.protocols.isEmpty ? null : c.protocols.single,
+        hasHeaders: hasHeaders,
+      );
+    }
+    _touch();
+  }
+
+  /// The OAuth round trip for [name]: the authorization page in the platform's browser, the
+  /// address it came back to checked (state, issuer) and the code exchanged, then a reconnect.
+  /// Throws what went wrong (a refusal, a mismatch); the person's browser is the only one asked.
+  Future<void> signIn(String name) async {
+    final spec = _specs[name];
+    if (spec == null || spec.auth != McpAuthKind.oauth) {
+      throw StateError('MCP server "$name" does not sign in with OAuth');
+    }
+    final provider = _providerOf(spec);
+    final client = httpClient ?? http.Client();
+    try {
+      final begun = await beginMcpOAuth(provider, client: client);
+      if (begun == 'REDIRECT') {
+        final url = provider.authorizationUrl;
+        if (url == null) throw StateError('no authorization page was given');
+        final back = await browser(url, callbackUrlScheme);
+        // Only an address on our own redirect is read: anything else is not this flow's.
+        if (!_isOurRedirect(back)) {
+          throw StateError('the sign-in came back to an address that is not this app\'s');
+        }
+        final callback = readOAuthCallback(back);
+        if (callback == null) throw StateError('the sign-in came back without a code');
+        await finishMcpOAuth(provider, callback, client: client);
+      }
+    } finally {
+      if (httpClient == null) client.close();
+    }
+    await _connect(spec);
+  }
+
+  bool _isOurRedirect(String back) {
+    final got = Uri.tryParse(back);
+    final want = Uri.parse(redirectUrl);
+    if (got == null) return false;
+    return got.scheme == want.scheme &&
+        got.host == want.host &&
+        got.port == want.port &&
+        got.path == want.path;
+  }
+
+  /// Forget the sign-in of [name] (tokens and registration), and disconnect it.
+  Future<void> signOut(String name) async {
+    final spec = _specs[name];
+    if (spec == null) return;
+    await _providerOf(spec).reset();
+    await _connect(spec);
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _questions.dispose();
+    for (final c in _connections.values) {
+      unawaited(c.close());
+    }
+    _connections.clear();
+    super.dispose();
+  }
+}

@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process'
 import { PROTOCOL_VERSION } from './conformance.ts'
 import {
+  MCP_SERVERS_ENV,
   MODEL_ID_ENV,
   MODEL_URL_ENV,
   type ICoreExpect,
@@ -36,15 +37,40 @@ export interface ICoreRunOptions {
   cwd?: string
 }
 
+// The test MCP server (`packages/test-servers`), loaded only for a scenario that has `mcp`. By a
+// specifier the compiler does not follow: that package's source is checked by its own tsconfig.
+interface ILocalMcpServerLike {
+  url: string
+  close: () => Promise<void>
+}
+const TEST_SERVERS: string = '@dudko.dev/test-servers'
+const startMcpServer = async (opts: {
+  protocol: 'legacy' | 'modern'
+  instructions?: string
+}): Promise<ILocalMcpServerLike> => {
+  const mod = (await import(TEST_SERVERS)) as {
+    startLocalMcpServer: (o: typeof opts) => Promise<ILocalMcpServerLike>
+  }
+  return mod.startLocalMcpServer(opts)
+}
+
 const runHarness = (
   o: ICoreRunOptions,
   scenario: ICoreScenario,
+  mcpServers: Record<string, { url: string; protocol: string }>,
 ): Promise<{ stdout: string; stderr: string; code: number | null; timedOut: boolean }> =>
   new Promise((resolve, reject) => {
     const child = spawn(o.harness, {
       shell: true,
       cwd: o.cwd ?? process.cwd(),
-      env: { ...process.env, [MODEL_URL_ENV]: o.model.baseURL, [MODEL_ID_ENV]: 'conformance' },
+      env: {
+        ...process.env,
+        [MODEL_URL_ENV]: o.model.baseURL,
+        [MODEL_ID_ENV]: 'conformance',
+        ...(Object.keys(mcpServers).length > 0
+          ? { [MCP_SERVERS_ENV]: JSON.stringify(mcpServers) }
+          : {}),
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     let stdout = ''
@@ -135,7 +161,23 @@ export const runCoreScenario = async (
     return { name: scenario.name, ok: false, failures, events, stages: [], stderr: '' }
   }
   o.model.use(scenario.model)
-  const run = await runHarness(o, scenario)
+  // The scenario's MCP servers: started for this run only, closed after it.
+  const started: ILocalMcpServerLike[] = []
+  const mcpServers: Record<string, { url: string; protocol: string }> = {}
+  let run: Awaited<ReturnType<typeof runHarness>>
+  try {
+    for (const [name, server] of Object.entries(scenario.mcp?.servers ?? {})) {
+      const mcp = await startMcpServer({
+        protocol: server.protocol ?? 'legacy',
+        ...(server.instructions ? { instructions: server.instructions } : {}),
+      })
+      started.push(mcp)
+      mcpServers[name] = { url: mcp.url, protocol: server.protocol ?? 'legacy' }
+    }
+    run = await runHarness(o, scenario, mcpServers)
+  } finally {
+    await Promise.allSettled(started.map((m) => m.close()))
+  }
   const stages = o.model.requests().map(stageOf)
   if (run.timedOut) failures.push(`the harness did not finish within ${o.timeoutMs ?? 60_000} ms`)
   if (run.code !== 0 && !run.timedOut) failures.push(`the harness exited with ${run.code}`)

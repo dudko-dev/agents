@@ -37,6 +37,7 @@ test('the core scenarios are well formed', () => {
     'subagent-refused',
     'triage-direct',
     'tool-search',
+    'mcp-tool-call',
   ]) {
     assert.ok(names.has(want), `no core scenario ${want}`)
   }
