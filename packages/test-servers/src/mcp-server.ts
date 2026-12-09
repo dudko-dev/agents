@@ -78,12 +78,7 @@ export type ProbeFault = 'unauthorized' | 'server_error' | 'garbage' | 'cors'
 
 /** How `subscriptions/listen` is answered instead (see `ILocalMcpServer.listenFaults`). */
 export type ListenFault =
-  | 'not_found'
-  | 'not_allowed'
-  | 'unauthorized'
-  | 'forbidden'
-  | 'unavailable'
-  | 'silent'
+  'not_found' | 'not_allowed' | 'unauthorized' | 'forbidden' | 'unavailable' | 'silent'
 
 export interface ILocalMcpServerOptions extends IListenOptions {
   /** The protocol revisions to speak. Default `'legacy'`. */
