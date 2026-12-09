@@ -7,7 +7,19 @@ export 'src/agent/control.dart' show RunControl, createRunControl, SubagentInfo;
 export 'src/agent/executor.dart' show shouldReplan, splitBlocker, cutStepNote, timedOutStepNote;
 export 'src/agent/internal.dart' show ContextWindowExceededError, contextOverflowOf;
 export 'src/agent/runner.dart';
+export 'src/agent/triage.dart'
+    show
+        triageRun,
+        triageQuestion,
+        triageContext,
+        triageOptions,
+        triageGraphOptions,
+        triageWordOf,
+        TriageOutcome;
 export 'src/config.dart';
+export 'src/decision.dart';
+export 'src/decision_logprobs.dart';
+export 'src/decision_provider.dart';
 export 'src/events.dart';
 export 'src/json.dart' show asObject, toJsonValue, jsonStringify, asJson;
 export 'src/limits.dart';
@@ -56,6 +68,7 @@ export 'src/tools/approval.dart';
 export 'src/tools/ask_user.dart';
 export 'src/tools/mode.dart';
 export 'src/tools/schema.dart';
+export 'src/tools/search.dart';
 export 'src/tools/tool.dart';
 export 'src/tools/wrap.dart' show ToolRunContext, toolRunContextOf, limitModelOutput, CallCounter;
 export 'src/wait_clock.dart';

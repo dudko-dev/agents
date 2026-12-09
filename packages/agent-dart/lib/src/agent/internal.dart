@@ -7,6 +7,7 @@ import 'dart:async';
 
 import '../abort.dart';
 import '../config.dart';
+import '../decision.dart';
 import '../events.dart';
 import '../llm/generate.dart';
 import '../llm/model.dart';
@@ -66,6 +67,8 @@ class AgentContext {
     this.caching = false,
     this.askUser = false,
     this.subagents = false,
+    this.decisionModel,
+    this.discovered,
     this.builtinTools = const {},
     this.toolHint,
     this.overBudget,
@@ -101,6 +104,12 @@ class AgentContext {
   /// Set while `spawn_subagent` is among the tools (`config.subagents.dynamic`): the planner's
   /// and the executor's prompts say when a helper is worth it.
   final bool subagents;
+
+  /// `config.decisionModel`, resolved. Absent when the feature is off.
+  final DecisionModel? decisionModel;
+
+  /// Tool search: the tools `find_tools` found so far in the run, oldest first.
+  final List<String> Function()? discovered;
   final Set<String> builtinTools;
   final String? Function(String name)? toolHint;
   final bool Function(Usage extra)? overBudget;
@@ -136,6 +145,8 @@ class AgentContext {
     caching: caching,
     askUser: askUser,
     subagents: subagents,
+    decisionModel: decisionModel,
+    discovered: discovered,
     builtinTools: builtinTools,
     toolHint: toolHint,
     overBudget: overBudget,

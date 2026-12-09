@@ -35,6 +35,8 @@ test('the core scenarios are well formed', () => {
     'output-cap-hit',
     'subagent-spawned',
     'subagent-refused',
+    'triage-direct',
+    'tool-search',
   ]) {
     assert.ok(names.has(want), `no core scenario ${want}`)
   }

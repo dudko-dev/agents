@@ -14,6 +14,7 @@ import '../prompts.dart';
 import '../subagent/dynamic_shared.dart';
 import '../tiers.dart';
 import '../tools/ask_user.dart';
+import '../tools/search.dart';
 import '../tools/tool.dart';
 import '../wait_clock.dart';
 import 'internal.dart';
@@ -29,6 +30,11 @@ List<String>? _activeToolNames(AgentContext ctx, PlanStep step) {
   final builtins = ctx.builtinTools.where(ctx.tools.containsKey).toList();
   final suggested = step.suggestedTools ?? const <String>[];
   final known = suggested.where(ctx.tools.containsKey).toList();
+  if (strategy == 'search') {
+    final found = ctx.discovered?.call() ?? const <String>[];
+    final discovered = found.length > 16 ? found.sublist(found.length - 16) : found;
+    return {...builtins, ...known, ...discovered}.toList();
+  }
   if (strategy != 'plan-narrowed') return null;
   if (step.direct) return ctx.tools.keys.toList();
   if (known.isEmpty && suggested.isNotEmpty) return ctx.tools.keys.toList();
@@ -90,6 +96,7 @@ Future<StepOutcome> executeStep(
   final state = await ctx.state();
   ctx.setCurrentStep?.call(step);
   final initial = _activeToolNames(ctx, step);
+  final searchMode = ctx.strategy == 'search';
   final toolCatalog = _catalogFor(ctx, initial ?? ctx.tools.keys.toList());
   final parts = ctx.prompts.executor!(
     ExecutorPromptContext(
@@ -104,6 +111,7 @@ Future<StepOutcome> executeStep(
       done: done,
       mode: ctx.executorMode,
       updates: ctx.userUpdates?.call(),
+      searchMode: searchMode && ctx.tools.containsKey(findToolsName),
       subagents: ctx.subagents ? spawnExecutorNote : null,
       askUser: ctx.askUser ? askUserExecutorNote : null,
     ),
@@ -128,7 +136,10 @@ Future<StepOutcome> executeStep(
         maxOutputTokens: call.maxOutputTokens,
         prompt: prompt,
         tools: ctx.tools,
-        activeTools: () => initial,
+        // In search mode the active set grows while the step runs.
+        activeTools: searchMode
+            ? () => {...?initial, ...?ctx.discovered?.call()}.toList()
+            : () => initial,
         describeTools: (names) => _catalogFor(ctx, names),
         maxSteps: ctx.config.maxStepsPerTask,
         shouldStop: ctx.overBudget,

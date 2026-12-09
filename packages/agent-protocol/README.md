@@ -228,6 +228,8 @@ is the `web` entry).
 | `replanner-unparseable` | the replanner's reply is not its JSON: the run goes on (`continue`) |
 | `subagent-spawned` | `subagents.dynamic`: the model starts a helper (`spawn_subagent`); its events nested, its tokens charged, its answer the tool's result |
 | `subagent-refused` | a `spawn_subagent` call that names a model: refused (a failed call), no helper starts |
+| `triage-direct` | `planning: 'auto'`: the Triage question to the language model says one piece of work, so no planner runs |
+| `tool-search` | `toolSelectionStrategy: 'search'`: `find_tools`, `tools.discovered`, the found tool offered and called |
 
 The model's JSON replies are SUPERSETS of what both cores take (a plan's step with `id`,
 `description`, `expectedOutcome`; a replanner decision with both `mode` and `decision`): see below.

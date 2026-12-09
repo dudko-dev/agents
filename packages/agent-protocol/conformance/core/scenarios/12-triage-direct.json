@@ -1,0 +1,102 @@
+{
+  "protocolVersion": "1",
+  "name": "triage-direct",
+  "description": "planning: 'auto' without a decision model: one short Triage question to the language model first (a structured answer); it says the request is one piece of work, so no planner runs - one direct step answers. triage.decided says so (planning false, by the model).",
+  "agent": {
+    "planning": "auto",
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6
+  },
+  "tools": [
+    {
+      "name": "lookup",
+      "description": "Look something up. Read-only.",
+      "readOnly": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "result": {
+        "result": "sunny"
+      }
+    }
+  ],
+  "goal": "What is the weather?",
+  "model": {
+    "rules": [
+      {
+        "when": {
+          "stage": "other",
+          "structured": true
+        },
+        "reply": {
+          "json": {
+            "route": "direct",
+            "reason": "One lookup."
+          }
+        }
+      },
+      {
+        "when": {
+          "stage": "executor",
+          "toolResults": 0
+        },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "lookup",
+              "args": {
+                "query": "weather"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": {
+      "text": "It is sunny."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "triage.decided",
+        "planning": false,
+        "by": "model",
+        "reason": "One lookup."
+      },
+      {
+        "type": "step.tool-call",
+        "name": "lookup"
+      },
+      {
+        "type": "final",
+        "text": "It is sunny."
+      }
+    ],
+    "absent": [
+      {
+        "type": "triage.decided",
+        "planning": true
+      }
+    ],
+    "result": {
+      "text": "It is sunny.",
+      "steps": 1
+    },
+    "stages": [
+      "other",
+      "executor",
+      "executor"
+    ]
+  }
+}

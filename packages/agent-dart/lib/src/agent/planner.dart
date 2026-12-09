@@ -51,6 +51,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
         toolCatalog: ctx.toolCatalog,
         mode: mode,
         history: ctx.historyMessages,
+        searchMode: ctx.strategy == 'search',
         subagents: ctx.subagents ? spawnPlannerNote : null,
         askUser: ctx.askUser ? askUserPlannerNote : null,
         tiers: ctx.tiers != null,
