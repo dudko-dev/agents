@@ -198,6 +198,10 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
   /// Drop the `undelivered` messages.
   void discardUndelivered() => apply(const UndeliveredAction([]));
 
+  /// Forget one of the agent's own lessons (the notebook); false when there is none of that name
+  /// (or this agent keeps no notebook: an agent on a server).
+  Future<bool> forgetSkill(String name) async => false;
+
   /// Tear everything down; every method is then a no-op. Idempotent.
   @override
   @mustCallSuper

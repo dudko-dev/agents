@@ -94,6 +94,13 @@ const Map<String, Object> flutterOnlyLabels = {
   'mcpReadOnly': 'read-only',
   'mcpDestructive': 'may change things',
   'mcpHeadersKept': 'A header is kept in the vault for this address',
+  // The agent's notebook (the web UI's `notebook*` / `learnedNow` words).
+  'learnedNow': 'learned: {names}',
+  'notebookTitle': 'Notebook',
+  'notebookEmpty': 'The agent has not written any lessons down yet.',
+  'notebookForget': 'Forget',
+  'notebookRevision': 'revision {n}',
+  'notebookFrom': 'from',
 };
 
 /// The language of the labels for a BCP 47 tag: the exact tag, its language and script, its

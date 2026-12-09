@@ -126,6 +126,20 @@ class _DemoAppState extends State<DemoApp> {
     ),
   );
 
+  // The agent's own lessons, with Forget.
+  void _openNotebook(BuildContext context, LocalAgentController c) => showModalBottomSheet<void>(
+    context: context,
+    builder: (_) => ValueListenableBuilder<AgentSnapshot>(
+      valueListenable: c,
+      builder: (context, s, _) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: LearnedSkills(lessons: s.learned, onForget: c.forgetSkill),
+        ),
+      ),
+    ),
+  );
+
   void _connectRemote(String url, {String? ask}) {
     final controller = RemoteAgentController(baseUrl: url);
     setState(() {
@@ -218,6 +232,14 @@ class _DemoAppState extends State<DemoApp> {
                     values: agentLabelLocales,
                     onSelected: (v) => setState(() => _lang = v),
                   ),
+                  if (controller is LocalAgentController)
+                    Builder(
+                      builder: (context) => IconButton(
+                        tooltip: 'Notebook',
+                        icon: const Icon(Icons.menu_book_outlined),
+                        onPressed: () => _openNotebook(context, controller),
+                      ),
+                    ),
                   IconButton(
                     tooltip: 'MCP servers',
                     icon: const Icon(Icons.hub_outlined),

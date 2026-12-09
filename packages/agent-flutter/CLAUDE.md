@@ -67,6 +67,11 @@ avoided goes in the README.
   `McpServersPanel`, `McpServerForm`). Tests: `test/mcp_servers_test.dart` (against the real test
   servers, through the Dart core's `test/helpers/mcp_servers.ts`), `test/mcp_widgets_test.dart`.
 - `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`,
+- `lib/src/widgets/notebook.dart` — `LearnedSkills` (the notebook) and `MemoryCard` (a fact with
+  Undo, drawn through `AgentChat.toolCardBuilder`); `lessonsOf` (local controller) is the notebook
+  as the state keeps it. Tests: `test/notebook_test.dart` (widgets), `test/notebook_device_test.dart`
+  (the store and the controller over the core - no widget binding: it answers HTTP with 400).
+- `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`, `SembastSkillStore`,
   `SembastRunStore` - the core's run checkpoints, `LocalAgentController.resume`),
   `database_io.dart` / `database_web.dart`.
 - `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame),
@@ -132,5 +137,7 @@ link's words hold no link, raw HTML as text), and MCP's (headers and tokens in t
 the server's address, https only for credentials, only the app's own redirect read back, secrets
 deleted with the server, the host's rules over the servers'; the question card: the server's text
 plain, the form checked before it is sent and sent once, an unsafe link never offered, a new
-question from an empty form, the queue cancelled on a stop and on dispose): each guard has a test, and a change to one needs a mutation check (break it, see
+question from an empty form, the queue cancelled on a stop and on dispose), and the notebook's
+(never a lesson's instructions in the state, only the agent's own lessons, a stored record that is
+not a skill skipped, a bad name never written, Undo once): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).

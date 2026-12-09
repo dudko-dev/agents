@@ -112,6 +112,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
           planning: false,
           synthesize: false,
           askUser: true,
+          // The agent's notebook, kept on the device: its lessons, each written with consent.
+          learning: LearningConfig(store: SembastSkillStore(widget.db)),
           toolApproval: const ToolApprovalConfig(mode: ToolApprovalMode.askWrites),
         ),
       );
