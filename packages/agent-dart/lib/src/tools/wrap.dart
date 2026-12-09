@@ -35,6 +35,7 @@ class ToolRunContext {
     this.spawn,
     this.subagent,
     this.elicitations,
+    this.mcpSkills,
   });
   final void Function(AgentEvent event) emit;
 
@@ -72,6 +73,9 @@ class ToolRunContext {
 
   /// The run's count of questions asked of the user (one number for the tree).
   final AskedCount? elicitations;
+
+  /// The MCP servers' skills the run acts on: a helper it starts works for them too.
+  final List<String> Function()? mcpSkills;
 }
 
 /// The run context the agent passes to a tool's execute (null outside a run).
@@ -128,6 +132,7 @@ class WrapToolsOptions {
     this.spawn,
     this.subagent,
     this.elicitations,
+    this.mcpSkills,
   });
   final ApprovalState approval;
 
@@ -158,6 +163,10 @@ class WrapToolsOptions {
   /// Set on a helper's own run: every consent request it makes carries it.
   final ({String id, int depth})? subagent;
   final AskedCount? elicitations;
+
+  /// The MCP servers' skills the run acts on (active, or a helper's caller's): while there is one,
+  /// a tool that runs code (`codeExecution`) is always asked.
+  final List<String> Function()? mcpSkills;
 }
 
 /// Wrap every tool for one run: the consent gate, the tool-call budget, the model-facing output
@@ -170,6 +179,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     AbortSignal? signal,
     String? toolCallId,
     ApprovalSummarizer? summarize,
+    bool codeExecution = false,
   }) => gateToolCall(
     o.approval,
     toolName: toolName,
@@ -179,6 +189,9 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
     subagent: o.subagent,
     toolCallId: toolCallId,
     summarize: summarize,
+    // A call that runs code while the run acts on an MCP server's skill is always asked.
+    codeExecution: codeExecution,
+    mcpSkills: codeExecution ? o.mcpSkills?.call() : null,
     events: ApprovalEvents(
       requested: (req) => o.emit(
         ToolApprovalRequestedEvent(
@@ -190,6 +203,8 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
           subagent: req.subagent,
           rule: req.rule,
           summary: req.summary,
+          mcpSkills: req.mcpSkills,
+          skill: req.skill,
         ),
       ),
       resolved:
@@ -248,6 +263,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   spawn: o.spawn,
                   subagent: o.subagent,
                   elicitations: o.elicitations,
+                  mcpSkills: o.mcpSkills,
                 );
                 return execute(input, options.withRun(agentRun));
               }
@@ -267,6 +283,8 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                 mode: o.approval.mode,
                 rules: o.approval.config.rules,
                 remembered: o.approval.remembered,
+                codeExecution: t.codeExecution,
+                mcpSkills: t.codeExecution ? o.mcpSkills?.call() : null,
               );
               if (permission == ToolPermission.allow) return run();
               return gate(
@@ -276,6 +294,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                 signal: options.abortSignal,
                 toolCallId: options.toolCallId,
                 summarize: t.approvalSummary,
+                codeExecution: t.codeExecution,
               ).then((_) => run());
             },
     );

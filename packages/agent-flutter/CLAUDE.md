@@ -138,7 +138,9 @@ the server's address, https only for credentials, an enterprise provider only fo
 and its token forgotten with the server, only the app's own redirect read back, secrets
 deleted with the server, the host's rules over the servers'; the question card: the server's text
 plain, the form checked before it is sent and sent once, an unsafe link never offered, a new
-question from an empty form, the queue cancelled on a stop and on dispose), and the notebook's
+question from an empty form, the queue cancelled on a stop and on dispose; the skill consent card:
+the server's text plain, its preview collapsed, Deny with the skill's reason, "Always for this
+server" only where offered), and the notebook's
 (never a lesson's instructions in the state, only the agent's own lessons, a stored record that is
 not a skill skipped, a bad name never written, Undo once): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).

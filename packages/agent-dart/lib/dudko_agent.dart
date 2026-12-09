@@ -48,6 +48,8 @@ export 'src/mcp/elicitation.dart';
 export 'src/mcp/listen.dart';
 export 'src/mcp/oauth.dart';
 export 'src/mcp/shared.dart';
+export 'src/mcp/skills.dart';
+export 'src/mcp/skills_client.dart';
 export 'src/mcp/transport.dart'
     show
         McpTransport,

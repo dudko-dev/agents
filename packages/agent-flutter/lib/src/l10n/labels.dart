@@ -51,6 +51,19 @@ const Map<String, Object> flutterOnlyLabels = {
   'pipelineSkippedBy.maxRuns': 'run limit reached',
   'pipelineEdge': 'Connection from {from} to {to}',
   'pipelineConnectsTo': 'Connects to: {names}.',
+  // An MCP server's skill on the consent card: the React card's words the catalogs have no key
+  // for yet (`skillConsentDynamic`, `skillConsentNoFileListing`, the `ask` form of the note).
+  'skillDynamic':
+      'This server publishes no checksums for this skill: you approve the copy the agent just read, and only that copy is used.',
+  'skillNoFileListing':
+      'The server cannot list this skill’s files: that copy is its SKILL.md alone.',
+  'skillNoteAsk':
+      'Instructions written by the server “{server}”, not by you. They reach the agent only if you allow it, and you are asked again in every task that loads them. They cannot change the agent’s rules or approvals.',
+  'skillHidePreview': 'Hide what the agent would read',
+  // The servers screen: a server's skills (the Skills extension, 2026-07-28 only).
+  'mcpSkills': 'Its skills (instructions it serves)',
+  'mcpSkillsDynamic': 'Also its generated skills (no checksums)',
+  'mcpSkillsCount': 'skills: {count}',
   // A server's link (elicitation's URL mode: the web UI's `elicitationUrl*` words).
   'elicitUrlLead': 'The server “{server}” asks you to open a page:',
   'elicitUrlFull': 'Full address',

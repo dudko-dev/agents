@@ -50,6 +50,7 @@ const startMcpServer = async (opts: {
   protocol: 'legacy' | 'modern'
   instructions?: string
   sse?: boolean
+  skills?: boolean
 }): Promise<ILocalMcpServerLike> => {
   const mod = (await import(TEST_SERVERS)) as {
     startLocalMcpServer: (o: typeof opts) => Promise<ILocalMcpServerLike>
@@ -217,13 +218,18 @@ export const runCoreScenario = async (
         protocol: server.protocol ?? 'legacy',
         ...(server.instructions ? { instructions: server.instructions } : {}),
         ...(server.transport === 'sse' ? { sse: true } : {}),
+        ...(server.skills ? { skills: true } : {}),
       })
       started.push(mcp)
       if (server.transport === 'sse' && !mcp.sseUrl) throw new Error('no HTTP+SSE endpoint')
       mcpServers[name] =
         server.transport === 'sse'
           ? { url: mcp.sseUrl!, protocol: 'legacy', transport: 'sse' }
-          : { url: mcp.url, protocol: server.protocol ?? 'legacy' }
+          : {
+              url: mcp.url,
+              protocol: server.protocol ?? 'legacy',
+              ...(server.skills ? { skills: true } : {}),
+            }
     }
     run = await runHarness(o, scenario, mcpServers)
   } finally {

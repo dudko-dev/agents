@@ -357,6 +357,8 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     this.subagent,
     this.rule,
     this.summary,
+    this.mcpSkills,
+    this.skill,
   });
   final String id;
   final String name;
@@ -366,6 +368,13 @@ class ToolApprovalRequestedEvent extends AgentEvent {
   final ({String id, int depth})? subagent;
   final String? rule;
   final String? summary;
+
+  /// See `ToolApprovalRequest.mcpSkills`.
+  final List<String>? mcpSkills;
+
+  /// Set when the request is about an MCP server's skill about to enter the model's context, not
+  /// a tool call (see `ToolApprovalRequest.skill`): the server's words, as plain text.
+  final Map<String, Object?>? skill;
   @override
   String get type => 'tool.approval-requested';
   @override
@@ -376,6 +385,8 @@ class ToolApprovalRequestedEvent extends AgentEvent {
     'readOnly': readOnly,
     'step': step?.toJson(),
     'subagent': subagent == null ? null : {'id': subagent!.id, 'depth': subagent!.depth},
+    'mcpSkills': mcpSkills,
+    'skill': skill,
     'rule': rule,
     'summary': summary,
   });

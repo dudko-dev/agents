@@ -76,6 +76,7 @@ Future<Map<String, Object?>> _run(
               url: asObject(e.value)!['url'] as String,
               protocol: asObject(e.value)!['protocol'] == 'modern' ? 'modern' : null,
               transport: asObject(e.value)!['transport'] == 'sse' ? 'sse' : null,
+              skills: asObject(e.value)!['skills'] == true ? true : null,
               authProvider: _enterpriseProvider(
                 asObject(e.value)!['url'] as String,
                 asObject(asObject(e.value)!['enterprise']),

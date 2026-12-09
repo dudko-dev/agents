@@ -21,6 +21,8 @@ import 'elicitation.dart';
 import 'listen.dart';
 import 'oauth.dart';
 import 'shared.dart';
+import 'skills.dart';
+import 'skills_client.dart';
 import 'transport.dart';
 
 /// One server of [connectMcpHttp].
@@ -34,6 +36,7 @@ class McpHttpServerConfig {
     this.requestTimeoutMs,
     this.protocol,
     this.transport,
+    this.skills,
   });
 
   final String url;
@@ -66,6 +69,14 @@ class McpHttpServerConfig {
   /// `getHeaders` and `authProvider`; the 2025 revisions only, so [protocol] must be absent or
   /// `legacy`.
   final String? transport;
+
+  /// EXPERIMENTAL (the Skills extension is Beta): load the skills this server serves
+  /// (`io.modelcontextprotocol/skills`) into the agent's skills catalog, as `<server>/<skill>`.
+  /// `true`, or [McpSkillsOptions] (`consent`, `dynamic`); off by default - then the extension is
+  /// not declared and nothing of it is sent. Needs the 2026-07-28 revision ([protocol] `auto` or
+  /// `modern`). The skills come with the server's tools (each mounted tool carries them), so
+  /// merging `tools` into the agent's config is all a host does. Third-party text: knowledge only.
+  final Object? skills;
 }
 
 /// A mounted tool, for a catalogue.
@@ -294,6 +305,7 @@ class _ServerConnect {
   McpServerProtocol? protocol;
   List<Map<String, Object?>>? listed;
   McpListenSupervisor? listener;
+  McpSkillCatalog? skills;
   String? error;
   bool needsAuthorization = false;
 }
@@ -331,6 +343,8 @@ Future<ConnectedMcp> connectMcpHttp(
           ),
         );
   final unmountedKeys = <String, Set<String>>{};
+  // server name -> its skills (`skills: true`, 2026-07-28, the server offers the extension).
+  final skillCatalogs = <String, McpSkillCatalog>{};
 
   Future<_ServerConnect> open(String name, McpHttpServerConfig cfg) async {
     final out = _ServerConnect(name);
@@ -340,6 +354,16 @@ Future<ConnectedMcp> connectMcpHttp(
     Future<_ServerConnect> attempt() async {
       final mode = mcpProtocolMode(cfg.protocol, name);
       final httpTransport = mcpHttpTransportOf(cfg.transport, mode, name);
+      // `skills: true` (experimental): the Skills extension is written against 2026-07-28, so it
+      // is declared only where that revision may be spoken.
+      final skillsSetting = mcpSkillsSettingOf(cfg.skills, name);
+      final skillsWanted = skillsSetting.on && mode != 'legacy';
+      if (skillsSetting.on && mode == 'legacy') {
+        log(
+          'warn',
+          "[mcp] $name: skills: true needs protocol 'auto' or 'modern' (the Skills extension is written against 2026-07-28); no skills are requested",
+        );
+      }
       if (cfg.headers != null && cfg.getHeaders != null) {
         throw ArgumentError('MCP server "$name": specify either headers or getHeaders, not both');
       }
@@ -407,7 +431,11 @@ Future<ConnectedMcp> connectMcpHttp(
         // Elicitation is declared only with a handler: without one a server cannot ask.
         capabilities: {
           if (sessionOf(name) != null) 'elicitation': sessionOf(name)!.capability,
-          if (provider is McpEnterpriseOAuthProvider) 'extensions': {provider.extension: {}},
+          if (provider is McpEnterpriseOAuthProvider || skillsWanted)
+            'extensions': {
+              if (provider is McpEnterpriseOAuthProvider) provider.extension: {},
+              if (skillsWanted) mcpSkillsExtension: {},
+            },
         },
         requestTimeoutMs: cfg.requestTimeoutMs ?? mcpDefaultRequestTimeoutMs,
         log: (level, message) => log(level, '[mcp] $name: $message'),
@@ -437,19 +465,53 @@ Future<ConnectedMcp> connectMcpHttp(
           );
         }
       }
+      // `skills: true`: only on 2026-07-28, and only from a server that declares it. Listed here;
+      // nothing of a skill is read yet.
+      McpSkillCatalog? skills;
+      if (skillsWanted) {
+        if (hs.era != 'modern') {
+          log(
+            'info',
+            '[mcp] $name: skills: true, but the connection uses ${hs.version} - the Skills extension needs 2026-07-28; no skills',
+          );
+        } else if (mcpSkillsCapabilityOf(hs.capabilities) == null) {
+          log('info', '[mcp] $name: the server does not offer skills ($mcpSkillsExtension)');
+        } else {
+          final notifySkills = opts.onToolsChanged;
+          skills = McpSkillCatalog(
+            name,
+            McpSkillsClient(t, hs.capabilities),
+            log,
+            consent: skillsSetting.consent,
+            dynamic: skillsSetting.dynamic,
+            // A directory read that shows a skill changed is announced as a list change is.
+            onChanged: notifySkills == null ? null : () => notifySkills(name),
+            codeOf: (err) => err is McpRpcError ? err.code : null,
+          );
+          await skills.refresh();
+        }
+      }
+      out.skills = skills;
       // Subscribe before the first list: a change in between is not lost.
       final notify = opts.onToolsChanged;
       if (notify != null) {
         void announce() => notify(name);
         t.onNotification = (method, _) {
           if (method == 'notifications/tools/list_changed') announce();
+          // A change of the server's skills is a resource list change: the refresh re-lists both.
+          if (skills != null && method == 'notifications/resources/list_changed') announce();
         };
         if (hs.era == 'modern') {
           final tc = hs.capabilities['tools'];
+          final rc = hs.capabilities['resources'];
+          final resources = skills != null && rc is Map && rc['listChanged'] == true;
           if (tc is Map && tc['listChanged'] == true) {
             final l = McpListenSupervisor(
               server: name,
-              listen: (signal) => t.listen({'toolsListChanged': true}, signal: signal),
+              listen: (signal) => t.listen({
+                'toolsListChanged': true,
+                if (resources) 'resourcesListChanged': true,
+              }, signal: signal),
               log: log,
               onResubscribed: announce,
             );
@@ -652,7 +714,8 @@ Future<ConnectedMcp> connectMcpHttp(
           return withStructuredContent(flat, structured, note);
         },
       );
-      markMcpTool(tool, name, instructionsOf[name]);
+      // And its skills (`skills: true`): they come with its tools, like its instructions.
+      markMcpTool(tool, name, instructionsOf[name], skillCatalogs[name]);
       tools[key] = tool;
       catalog.add(
         McpCatalogEntry(name: key, description: description, server: name, readOnly: readOnly),
@@ -676,6 +739,9 @@ Future<ConnectedMcp> connectMcpHttp(
   }
 
   final connects = await Future.wait([for (final e in servers.entries) open(e.key, e.value)]);
+  for (final s in connects) {
+    if (s.transport != null && s.skills != null) skillCatalogs[s.name] = s.skills!;
+  }
   for (final s in connects) {
     final t = s.transport;
     if (t == null || s.listed == null) {
@@ -715,6 +781,8 @@ Future<ConnectedMcp> connectMcpHttp(
       final t = transports[name];
       if (t == null || t.closed) throw StateError('MCP server "$name" is not connected');
       mount(name, t, await listAllTools(t, () => _warnTruncated(log, name)));
+      // Its skills too: a change of them reaches here the way a tool change does.
+      await skillCatalogs[name]?.refresh();
     },
     close: () async {
       for (final l in listeners.values) {

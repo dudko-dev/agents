@@ -603,6 +603,7 @@ class _ServerCard extends StatelessWidget {
                         if (view.spec.transport == 'sse') l.t('mcpTransport.sse'),
                         if (view.status == McpServerStatus.connected)
                           l.n('mcpTools', view.tools.length),
+                        if (view.skillCount > 0) l.t('mcpSkillsCount', {'count': view.skillCount}),
                       ].join(' · '),
                       style: t.text(size: t.fontSize * 0.86, color: statusColor),
                     ),
@@ -789,6 +790,8 @@ class _McpServerFormState extends State<McpServerForm> {
   String _protocol = 'legacy';
   String _transport = 'streamable-http';
   McpAuthKind _auth = McpAuthKind.none;
+  bool _skills = false;
+  bool _skillsDynamic = false;
   String? _error;
 
   @override
@@ -811,6 +814,9 @@ class _McpServerFormState extends State<McpServerForm> {
           protocol: _transport == 'sse' ? 'legacy' : _protocol,
           transport: _transport,
           auth: _auth,
+          // Skills need 2026-07-28: never with the 2025-only choices.
+          skills: _skills && _transport != 'sse' && _protocol != 'legacy',
+          skillsDynamic: _skills && _skillsDynamic && _transport != 'sse' && _protocol != 'legacy',
         ),
         headers: _auth == McpAuthKind.headers && _value.text.isNotEmpty
             ? {_header.text.trim(): _value.text}
@@ -884,6 +890,37 @@ class _McpServerFormState extends State<McpServerForm> {
                   ),
               ],
               onChanged: (v) => setState(() => _protocol = v ?? 'legacy'),
+            ),
+          // A server's skills: the Skills extension is written against 2026-07-28.
+          if (_transport != 'sse' && _protocol != 'legacy')
+            Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CheckboxListTile(
+                    key: const ValueKey('mcp-skills'),
+                    value: _skills,
+                    onChanged: (v) => setState(() => _skills = v == true),
+                    title: Text(l.t('mcpSkills'), style: t.text()),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    dense: true,
+                    minTileHeight: minTarget,
+                  ),
+                  if (_skills)
+                    CheckboxListTile(
+                      key: const ValueKey('mcp-skills-dynamic'),
+                      value: _skillsDynamic,
+                      onChanged: (v) => setState(() => _skillsDynamic = v == true),
+                      title: Text(l.t('mcpSkillsDynamic'), style: t.text()),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      dense: true,
+                      minTileHeight: minTarget,
+                    ),
+                ],
+              ),
             ),
           gap,
           DropdownButtonFormField<McpAuthKind>(

@@ -23,6 +23,9 @@ const state = () => ({
   heldListens: mcp.heldListens(),
   initializeCapabilities: mcp.initializeCapabilities,
   elicitations: mcp.elicitations,
+  skillReads: mcp.skillReads,
+  skillGets: mcp.skillGets,
+  skillDirectoryReads: mcp.skillDirectoryReads,
 })
 
 process.stdout.write(
@@ -54,6 +57,13 @@ lines.on('line', (line) => {
       case 'removeTool':
         mcp.removeTool(cmd.name ?? 'extra')
         break
+      case 'addSkill': {
+        const v = (cmd.value ?? {}) as { description?: string; body?: string; listed?: boolean }
+        await mcp.addSkill(cmd.name ?? 'added', v.description ?? 'An added skill', v.body ?? '', {
+          listed: v.listed ?? true,
+        })
+        break
+      }
       case 'set': {
         const target = (mcp as unknown as Record<string, Record<string, unknown>>)[cmd.key ?? '']
         Object.assign(target, cmd.value)

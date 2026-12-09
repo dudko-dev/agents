@@ -22,6 +22,7 @@ class ToolApprovalPrompt extends StatelessWidget {
     required this.onApprove,
     required this.onDeny,
     this.allowRemember = true,
+    this.showSkillPreview = true,
   });
   final List<ApprovalView> approvals;
   final void Function(String id, {required bool remember}) onApprove;
@@ -31,6 +32,10 @@ class ToolApprovalPrompt extends StatelessWidget {
   /// it every time). False for an agent on a server: every call is decided on its own there.
   final bool allowRemember;
 
+  /// On a request about an MCP server's skill: the preview of the instructions the model would
+  /// read (plain text, collapsed). Default true.
+  final bool showSkillPreview;
+
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
@@ -39,80 +44,238 @@ class ToolApprovalPrompt extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final a in approvals)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.gap(8)),
-            child: Semantics(
-              container: true,
-              label: '${l.t('approvalLead')} ${a.name}',
-              child: ChatCard(
-                accent: t.accent,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      l.t('approvalLead'),
-                      style: t.text(size: t.fontSize * 0.88, color: t.muted),
-                    ),
-                    Wrap(
-                      spacing: t.gap(6),
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(a.name, style: t.text(weight: FontWeight.w700, mono: true)),
-                        if (a.readOnly)
-                          Text(
-                            l.t('readOnlyTool'),
-                            style: t.text(size: t.fontSize * 0.82, color: t.ok),
-                          ),
-                        if (a.subagent?['name'] != null)
-                          Text(
-                            '${a.subagent!['name']}',
-                            style: t.text(size: t.fontSize * 0.82, color: t.muted),
-                          ),
-                      ],
-                    ),
-                    SizedBox(height: t.gap(6)),
-                    Container(
-                      constraints: const BoxConstraints(maxHeight: 200),
-                      decoration: BoxDecoration(
-                        color: t.codeBg,
-                        borderRadius: BorderRadius.circular(t.radiusControl),
+          if (a.skill != null)
+            Padding(
+              padding: EdgeInsets.only(bottom: t.gap(8)),
+              child: SkillConsentCard(
+                approval: a,
+                skill: a.skill!,
+                allowRemember: allowRemember,
+                showPreview: showSkillPreview,
+                onApprove: onApprove,
+                onDeny: onDeny,
+              ),
+            )
+          else
+            Padding(
+              padding: EdgeInsets.only(bottom: t.gap(8)),
+              child: Semantics(
+                container: true,
+                label: '${l.t('approvalLead')} ${a.name}',
+                child: ChatCard(
+                  accent: t.accent,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l.t('approvalLead'),
+                        style: t.text(size: t.fontSize * 0.88, color: t.muted),
                       ),
-                      child: SingleChildScrollView(
-                        padding: EdgeInsets.all(t.gap(8)),
-                        child: Text(
-                          a.summary ?? prettyValue(a.input),
-                          style: t.text(size: t.fontSize * 0.86, mono: a.summary == null),
+                      Wrap(
+                        spacing: t.gap(6),
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(a.name, style: t.text(weight: FontWeight.w700, mono: true)),
+                          if (a.readOnly)
+                            Text(
+                              l.t('readOnlyTool'),
+                              style: t.text(size: t.fontSize * 0.82, color: t.ok),
+                            ),
+                          if (a.subagent?['name'] != null)
+                            Text(
+                              '${a.subagent!['name']}',
+                              style: t.text(size: t.fontSize * 0.82, color: t.muted),
+                            ),
+                        ],
+                      ),
+                      SizedBox(height: t.gap(6)),
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        decoration: BoxDecoration(
+                          color: t.codeBg,
+                          borderRadius: BorderRadius.circular(t.radiusControl),
+                        ),
+                        child: SingleChildScrollView(
+                          padding: EdgeInsets.all(t.gap(8)),
+                          child: Text(
+                            a.summary ?? prettyValue(a.input),
+                            style: t.text(size: t.fontSize * 0.86, mono: a.summary == null),
+                          ),
                         ),
                       ),
-                    ),
-                    SizedBox(height: t.gap(8)),
-                    Wrap(
-                      spacing: t.gap(8),
-                      runSpacing: t.gap(6),
-                      children: [
-                        ChatButton(
-                          label: l.t('approve'),
-                          filled: true,
-                          onPressed: () => onApprove(a.id, remember: false),
-                        ),
-                        if (allowRemember && a.rule == null)
+                      SizedBox(height: t.gap(8)),
+                      Wrap(
+                        spacing: t.gap(8),
+                        runSpacing: t.gap(6),
+                        children: [
                           ChatButton(
-                            label: l.t('alwaysAllow'),
-                            onPressed: () => onApprove(a.id, remember: true),
+                            label: l.t('approve'),
+                            filled: true,
+                            onPressed: () => onApprove(a.id, remember: false),
                           ),
-                        ChatButton(
-                          label: l.t('deny'),
-                          danger: true,
-                          onPressed: () => onDeny(a.id, l.t('declinedReason')),
-                        ),
-                      ],
-                    ),
-                  ],
+                          if (allowRemember && a.rule == null)
+                            ChatButton(
+                              label: l.t('alwaysAllow'),
+                              onPressed: () => onApprove(a.id, remember: true),
+                            ),
+                          ChatButton(
+                            label: l.t('deny'),
+                            danger: true,
+                            onPressed: () => onDeny(a.id, l.t('declinedReason')),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
       ],
+    );
+  }
+}
+
+String _kb(int n) => n < 1024
+    ? '$n B'
+    : n < 1024 * 1024
+    ? '${(n / 1024).toStringAsFixed(1)} KB'
+    : '${(n / 1024 / 1024).toStringAsFixed(1)} MB';
+
+/// The card for a request about an MCP server's skill (`approval.skill`; the React package's
+/// `SkillConsentCard`): which server offers which skill, its description, size and files, and -
+/// collapsed - the very text the model would read. Every string of the server's is plain text in
+/// a box captioned as the server's.
+class SkillConsentCard extends StatefulWidget {
+  const SkillConsentCard({
+    super.key,
+    required this.approval,
+    required this.skill,
+    required this.onApprove,
+    required this.onDeny,
+    this.allowRemember = true,
+    this.showPreview = true,
+  });
+  final ApprovalView approval;
+  final SkillConsentView skill;
+  final void Function(String id, {required bool remember}) onApprove;
+  final void Function(String id, String? reason) onDeny;
+  final bool allowRemember;
+  final bool showPreview;
+
+  @override
+  State<SkillConsentCard> createState() => _SkillConsentCardState();
+}
+
+class _SkillConsentCardState extends State<SkillConsentCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final a = widget.approval;
+    final s = widget.skill;
+    final small = t.text(size: t.fontSize * 0.82, color: t.muted);
+    Widget quote(String text, {bool mono = false}) => Container(
+      constraints: const BoxConstraints(maxHeight: 240),
+      decoration: BoxDecoration(
+        color: t.codeBg,
+        borderRadius: BorderRadius.circular(t.radiusControl),
+      ),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(t.gap(8)),
+        child: Text(
+          text,
+          style: t.text(size: t.fontSize * 0.86, mono: mono),
+        ),
+      ),
+    );
+    final more = s.fileCount - s.files.length;
+    return Semantics(
+      container: true,
+      label: l.t('skillLead', {'server': s.server, 'skill': s.skill}),
+      child: ChatCard(
+        key: ValueKey('skill-consent-${s.name}'),
+        accent: t.accent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l.t('skillLead', {'server': s.server, 'skill': s.skill}),
+              style: t.text(weight: FontWeight.w700),
+            ),
+            if (s.description.isNotEmpty) ...[SizedBox(height: t.gap(6)), quote(s.description)],
+            SizedBox(height: t.gap(6)),
+            Wrap(
+              spacing: t.gap(8),
+              children: [
+                Text(s.name, style: t.text(size: t.fontSize * 0.86, mono: true)),
+                Text(
+                  s.fileCount > 0
+                      ? l.t('skillSizeFiles', {'size': _kb(s.size), 'count': s.fileCount})
+                      : l.t('skillSize', {'size': _kb(s.size)}),
+                  style: small,
+                ),
+              ],
+            ),
+            if (s.byUri) Text(l.t('skillByUri'), style: small),
+            if (s.nestedIn != null)
+              Text(l.t('skillNested', {'enclosing': s.nestedIn}), style: small),
+            if (s.dynamic) Text(l.t('skillDynamic'), style: small),
+            if (s.dynamic && s.noFileListing) Text(l.t('skillNoFileListing'), style: small),
+            if (widget.showPreview && s.body != null) ...[
+              SizedBox(height: t.gap(4)),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Semantics(
+                  expanded: _open,
+                  child: ChatButton(
+                    label: l.t(_open ? 'skillHidePreview' : 'skillPreview'),
+                    onPressed: () => setState(() => _open = !_open),
+                  ),
+                ),
+              ),
+              if (_open) ...[
+                quote(s.body!, mono: true),
+                if (s.files.isNotEmpty)
+                  Text(
+                    more > 0
+                        ? l.t('skillFilesMore', {'paths': s.files.join(', '), 'count': more})
+                        : l.t('skillFiles', {'paths': s.files.join(', ')}),
+                    style: small,
+                  ),
+              ],
+            ],
+            SizedBox(height: t.gap(6)),
+            Text(
+              l.t(s.consent == 'ask' ? 'skillNoteAsk' : 'skillNote', {'server': s.server}),
+              style: small,
+            ),
+            SizedBox(height: t.gap(8)),
+            Wrap(
+              spacing: t.gap(8),
+              runSpacing: t.gap(6),
+              children: [
+                ChatButton(
+                  label: l.t('approve'),
+                  filled: true,
+                  onPressed: () => widget.onApprove(a.id, remember: false),
+                ),
+                if (widget.allowRemember)
+                  ChatButton(
+                    label: l.t('skillAlways'),
+                    onPressed: () => widget.onApprove(a.id, remember: true),
+                  ),
+                ChatButton(
+                  label: l.t('deny'),
+                  danger: true,
+                  onPressed: () => widget.onDeny(a.id, l.t('skillDeclined')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
