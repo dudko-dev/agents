@@ -997,6 +997,37 @@ const applyGraphEvent = (
     }
     return graph
   }
+  // The run is over, and its graph's run with it: a graph still "running" when its run ended is
+  // settled - failed at the visit that failed, stopped, or done (an older core does not say a
+  // failure that ended the graph at a pause between waves as one). A view never shows a graph
+  // at work after its run.
+  if (
+    graph.run.status === 'running' &&
+    (event.type === 'final' ||
+      event.type === 'stopped' ||
+      (event.type === 'error' && event.phase === 'run'))
+  ) {
+    const failedVisit = [...graph.run.visits].reverse().find((v) => v.status === 'failed')
+    const run =
+      event.type === 'stopped'
+        ? pipelineStateReducer(graph.run, {
+            type: 'event',
+            event: { type: 'pipeline.finished', stoppedBy: 'aborted', runs: graph.run.runs },
+          })
+        : failedVisit
+          ? pipelineStateReducer(graph.run, {
+              type: 'run.error',
+              error: failedVisit.error ?? (event.type === 'error' ? event.error : ''),
+              nodeId: failedVisit.nodeId,
+            })
+          : event.type === 'error'
+            ? pipelineStateReducer(graph.run, { type: 'run.error', error: event.error })
+            : pipelineStateReducer(graph.run, {
+                type: 'event',
+                event: { type: 'pipeline.finished', runs: graph.run.runs },
+              })
+    return { ...graph, run }
+  }
   let inner: AgentEvent | undefined
   if (event.type.startsWith('pipeline.')) inner = event
   else if (event.type === 'subagent.event' && event.nodeId !== undefined) {

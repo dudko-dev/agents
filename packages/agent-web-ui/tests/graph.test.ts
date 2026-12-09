@@ -269,3 +269,53 @@ test('graph sheet layout: a long chain wraps into bands in a wide, short canvas;
     [],
   )
 })
+
+test('graph: the run ends, its graph with it - failed at the visit that failed, never "running"', () => {
+  // An older core: the graph failed at a pause (a failed visit the editor let go) and said
+  // nothing more than the visit's failure; then the run wrote its answer.
+  const upToFailure = EVENTS.slice(
+    0,
+    EVENTS.findIndex((e) => e.type === 'orchestrator.edit'),
+  )
+  const failed = fold([...upToFailure, { type: 'final', text: 'Partly done.' } as AgentEvent])
+  const run = failed.messages.find((m) => m.role === 'assistant')?.graph?.run
+  assert.equal(run?.status, 'failed')
+  assert.equal(run?.failedNode, 'build')
+  assert.equal(run?.error, 'the builder is down')
+  // Stopped by the person: stopped.
+  const stopped = fold([...upToFailure.slice(0, 6), { type: 'stopped' } as AgentEvent])
+  assert.equal(stopped.messages.find((m) => m.role === 'assistant')?.graph?.run.status, 'stopped')
+  // Nothing failed and no pipeline.finished came: done.
+  const done = fold([...EVENTS.slice(0, 5), { type: 'final', text: 'ok' } as AgentEvent])
+  assert.equal(done.messages.find((m) => m.role === 'assistant')?.graph?.run.status, 'done')
+})
+
+test('graph: a visit keeps its agent’s steps - what each was and what it said', () => {
+  const step = { id: 'direct', description: 'Score the three languages', expectedOutcome: '' }
+  const s = fold([
+    ...EVENTS.slice(0, 6),
+    {
+      type: 'subagent.event',
+      id: 'h1',
+      name: 'build',
+      nodeId: 'build',
+      visit: 1,
+      event: { type: 'step.start', step, index: 1, total: 1 },
+    } as AgentEvent,
+    {
+      type: 'subagent.event',
+      id: 'h1',
+      name: 'build',
+      nodeId: 'build',
+      visit: 1,
+      event: {
+        type: 'step.complete',
+        step,
+        result: { step, summary: 'Go 9, Java 8', toolCalls: [], blocked: true },
+      },
+    } as AgentEvent,
+  ])
+  assert.deepEqual(s.graph?.run.visits[0]?.steps, [
+    { description: 'Score the three languages', summary: 'Go 9, Java 8', blocked: true },
+  ])
+})

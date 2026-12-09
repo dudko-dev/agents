@@ -129,8 +129,10 @@ export interface AgentLabels {
   modes: Record<ToolApprovalMode, { label: string; hint: string }>
   timerRunning: string
   timerLast: string
+  /** The agents chip: "2 agents" (running ones), its menu's heading, and an empty menu. */
   agents: (n: number) => string
   agentsTitle: string
+  agentsNone: string
   /** Banners: a limit stopped the run / the context was compacted. */
   notices: NoticeTexts
   /** No longer shown: a message of attachments only is shown as its attachments, with no text. */
@@ -304,6 +306,25 @@ export interface AgentLabels {
   graphMaxEdits: string
   graphVisitsUsed: string
   graphNote: string
+  /** "8 visits" - the visits of a graph's run (its activity line). */
+  graphVisits: (n: number) => string
+  /** The run of the graph, beside its newest version. */
+  graphRunStatus: Record<'running' | 'done' | 'failed' | 'stopped', string>
+  /** On a node the run never reached (a node before it failed, or the run stopped). */
+  graphNotRun: string
+  /** One visit of a node: "Score · visit 2". */
+  graphVisitOf: (name: string, visit: number) => string
+  /** The parts of a visit: the node's task, what it was handed, its steps, its answer, its error. */
+  graphVisitTask: string
+  graphVisitGot: string
+  graphVisitDid: string
+  graphVisitAnswer: string
+  graphVisitFailed: string
+  /** The route it took, and why. */
+  graphVisitRoute: (route: string) => string
+  graphVisitWhy: string
+  /** The visits panel before a node is picked. */
+  graphPickNode: string
   /** On a tool call made by an attempt that was escalated. */
   attemptTag: (n: number) => string
   /** On a write the core did not run a second time (it succeeded in an earlier attempt). */
@@ -860,7 +881,8 @@ export const defaultLabels: AgentLabels = {
   timerRunning: 'This run so far',
   timerLast: 'The last run took',
   agents: (n) => plural(n, 'agent', 'agents'),
-  agentsTitle: 'Subagents running in this run',
+  agentsTitle: 'Agents of this run',
+  agentsNone: 'No agents in this run yet',
   notices: defaultNoticeTexts,
   attachmentsOnly: '(attachments)',
   seeAttachments: 'See the attachments.',
@@ -1003,6 +1025,18 @@ export const defaultLabels: AgentLabels = {
   graphMaxEdits: 'Edits',
   graphVisitsUsed: 'Visits so far',
   graphNote: 'Note',
+  graphVisits: (n) => plural(n, 'visit', 'visits'),
+  graphRunStatus: { running: 'Running', done: 'Done', failed: 'Failed', stopped: 'Stopped' },
+  graphNotRun: 'Not run',
+  graphVisitOf: (name, visit) => `${name} · visit ${visit}`,
+  graphVisitTask: 'Its task',
+  graphVisitGot: 'What it received',
+  graphVisitDid: 'What it did',
+  graphVisitAnswer: 'Its answer',
+  graphVisitFailed: 'Why it failed',
+  graphVisitRoute: (route) => `Route: ${route}`,
+  graphVisitWhy: 'Why',
+  graphPickNode: 'Pick a node to see what it did',
   attemptTag: (n) => `attempt ${n}`,
   replayed: 'not run again',
   replayedTitle:
