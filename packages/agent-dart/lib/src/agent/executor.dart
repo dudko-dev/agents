@@ -1,0 +1,244 @@
+// The executor (`agent/executor.ts`): one plan step through the tool loop (native or prompted),
+// its events, the [BLOCKER] sentinel, the narrowing of 'plan-narrowed', a step the output cap
+// or the time limit cut off (blocked, and said so), and when the replanner is consulted.
+
+import 'dart:async';
+
+import '../abort.dart';
+import '../config.dart';
+import '../events.dart';
+import '../llm/context_editing.dart';
+import '../llm/tool_loop.dart';
+import '../loop_types.dart';
+import '../prompts.dart';
+import '../tiers.dart';
+import '../tools/ask_user.dart';
+import '../tools/tool.dart';
+import '../wait_clock.dart';
+import 'internal.dart';
+
+/// Split the executor's reply into a clean summary and the `blocked` flag.
+({String summary, bool blocked}) splitBlocker(String raw) {
+  if (!raw.contains(blockerToken)) return (summary: raw.trim(), blocked: false);
+  return (summary: raw.split(blockerToken).join().trim(), blocked: true);
+}
+
+List<String>? _activeToolNames(AgentContext ctx, PlanStep step) {
+  final strategy = ctx.strategy;
+  final builtins = ctx.builtinTools.where(ctx.tools.containsKey).toList();
+  final suggested = step.suggestedTools ?? const <String>[];
+  final known = suggested.where(ctx.tools.containsKey).toList();
+  if (strategy != 'plan-narrowed') return null;
+  if (step.direct) return ctx.tools.keys.toList();
+  if (known.isEmpty && suggested.isNotEmpty) return ctx.tools.keys.toList();
+  return {...known, ...builtins}.toList();
+}
+
+const cutStepNote =
+    "[cut off: this step's output reached the output limit before it finished. A tool call it was writing (a file's content, say) may not have run - check what is really there, and write long content in several smaller calls.]";
+
+const timedOutStepNote =
+    "[timed out: this step ran out of time (chatTimeoutMs) before it finished. A tool call it was writing (a file's content, say) may not have run - check what is really there, and write long content in several smaller calls.]";
+
+/// True for the error a step's time limit ends it with.
+bool isStepTimeout(Object? err) => errorName(err) == 'TimeoutError';
+
+String _summaryOf(String text, int toolCallCount) {
+  if (text.isNotEmpty) return text;
+  return toolCallCount > 0 ? 'Executed $toolCallCount tool call(s).' : 'Step produced no output.';
+}
+
+String _catalogFor(AgentContext ctx, List<String> names) => renderCatalog({
+  for (final n in names)
+    if (ctx.tools[n] != null) n: ctx.tools[n]!,
+}, ctx.toolHint);
+
+/// One attempt at a step on a given tier.
+class StepAttempt {
+  StepAttempt({this.tier, this.earlier, this.calls});
+  final ModelTier? tier;
+  final List<EarlierAttempt>? earlier;
+  final List<ToolCall>? calls;
+}
+
+class StepOutcome {
+  const StepOutcome({
+    required this.result,
+    required this.usage,
+    required this.stoppedByBudget,
+    required this.outcome,
+  });
+  final StepResult result;
+  final Usage usage;
+  final bool stoppedByBudget;
+  final AttemptOutcome outcome;
+}
+
+Future<StepOutcome> executeStep(
+  AgentContext base,
+  String goal,
+  PlanStep step,
+  int index,
+  int total,
+  List<String> done, [
+  StepAttempt? attempt,
+]) async {
+  attempt ??= StepAttempt();
+  final t = attempt.tier != null ? base.tiers?.byTier[attempt.tier] : null;
+  final ctx = t != null ? base.forTier(t) : base;
+  final state = await ctx.state();
+  ctx.setCurrentStep?.call(step);
+  final initial = _activeToolNames(ctx, step);
+  final toolCatalog = _catalogFor(ctx, initial ?? ctx.tools.keys.toList());
+  final parts = ctx.prompts.executor!(
+    ExecutorPromptContext(
+      goal: goal,
+      state: state,
+      step: step.description,
+      direct: step.direct,
+      history: step.direct ? ctx.historyMessages : null,
+      index: index,
+      total: total,
+      toolCatalog: toolCatalog,
+      done: done,
+      mode: ctx.executorMode,
+      updates: ctx.userUpdates?.call(),
+      askUser: ctx.askUser ? askUserExecutorNote : null,
+    ),
+  );
+  final prompt = attempt.earlier != null && attempt.earlier!.isNotEmpty
+      ? '${parts.prompt}\n\n${renderEarlierAttempts(attempt.earlier!)}'
+      : parts.prompt;
+  final inFlight = <({String name, Object? input})>[];
+  final deadline = deadlineSignal(ctx.clock, ctx.signal, ctx.config.chatTimeoutMs);
+  final call = stageCall(ctx, 'executor', parts.system);
+  final compaction = ctx.config.compaction;
+  ToolLoopResult loop;
+  try {
+    loop = await runToolLoop(
+      ctx.executorModel,
+      ToolLoopOptions(
+        mode: ctx.executorMode,
+        system: call.system,
+        cacheSystem: call.cacheSystem,
+        reasoning: call.reasoning,
+        providerOptions: call.providerOptions,
+        maxOutputTokens: call.maxOutputTokens,
+        prompt: prompt,
+        tools: ctx.tools,
+        activeTools: () => initial,
+        describeTools: (names) => _catalogFor(ctx, names),
+        maxSteps: ctx.config.maxStepsPerTask,
+        shouldStop: ctx.overBudget,
+        takeUpdates: ctx.takeRoundUpdates,
+        temperature: ctx.config.temperature,
+        abortSignal: deadline.signal,
+        clearToolResults: compaction.clearToolResultsAfterTokens > 0
+            ? ToolResultClearing(
+                triggerTokens: compaction.clearToolResultsAfterTokens,
+                keep: compaction.keepToolResults,
+              )
+            : null,
+        callbacks: ToolLoopCallbacks(
+          onToolResultsCleared: (info) {
+            ctx.log.info("cleared ${info.cleared} stale tool result(s) from the step's context");
+            ctx.emit(
+              ContextCompactedEvent(
+                scope: 'tool-results',
+                beforeTokens: info.beforeTokens,
+                afterTokens: info.afterTokens,
+              ),
+            );
+          },
+          onTextDelta: (d) => ctx.emit(StepTextDeltaEvent(step, d)),
+          onReasoningDelta: (d) => ctx.emit(StepReasoningDeltaEvent(step, d)),
+          onToolCall: (name, input) {
+            ctx.log.info('tool call: $name', input);
+            ctx.emit(StepToolCallEvent(step, name, input));
+            if (attempt!.calls != null) inFlight.add((name: name, input: input));
+          },
+          onToolResult: (name, output, ok) {
+            ctx.log.debug(
+              'tool result: $name ${ok ? 'ok' : 'FAILED'}',
+              toolResultForLog(name, output),
+            );
+            ctx.emit(StepToolResultEvent(step, name, output, ok));
+            final calls = attempt!.calls;
+            if (calls != null) {
+              final at = inFlight.indexWhere((c) => c.name == name);
+              final input = at >= 0 ? inFlight.removeAt(at).input : null;
+              calls.add(ToolCall(name: name, input: input, output: output, ok: ok));
+            }
+          },
+        ),
+      ),
+    );
+  } catch (err) {
+    throw contextOverflowOf(err, ctx.executorModel) ?? err;
+  } finally {
+    deadline.done();
+  }
+  final cut = capNotice(ctx, 'executor', loop.finishReason);
+  if (cut != null) ctx.log.warn(cut);
+  cutWhileReasoning(ctx, 'executor', loop.finishReason, loop.usage);
+  final split = splitBlocker(loop.text);
+  final isCut = loop.finishReason == 'length';
+  final said = _summaryOf(split.summary, loop.toolCalls.length);
+  return StepOutcome(
+    result: StepResult(
+      step: step,
+      summary: isCut ? '$said\n$cutStepNote' : said,
+      toolCalls: loop.toolCalls,
+      blocked: split.blocked || isCut,
+    ),
+    usage: loop.usage,
+    stoppedByBudget: loop.stoppedByBudget,
+    outcome: AttemptOutcome(
+      toolCalls: loop.toolCalls,
+      blocked: split.blocked,
+      empty: split.summary.isEmpty,
+      cut: isCut,
+      stopped: loop.stoppedByBudget,
+    ),
+  );
+}
+
+/// The replanner runs when a step was blocked or a tool call failed and stayed failed.
+bool shouldReplan(StepResult result) {
+  if (result.blocked) return true;
+  final calls = result.toolCalls;
+  for (var i = 0; i < calls.length; i += 1) {
+    final c = calls[i];
+    if (!c.ok && !calls.skip(i + 1).any((later) => later.ok && later.name == c.name)) return true;
+  }
+  return false;
+}
+
+/// The configured `replanAfter` trigger for one step result. A predicate that throws or
+/// outlives the watchdog falls back to 'failure'.
+Future<bool> replanWanted(
+  Object trigger,
+  StepResult result, {
+  AbortSignal? signal,
+  int? timeoutMs,
+  void Function(Object err)? onError,
+}) async {
+  if (trigger == 'always') return true;
+  if (trigger is! ReplanPredicate) return shouldReplan(result);
+  final decided = () async {
+    try {
+      return await trigger(result);
+    } catch (err) {
+      onError?.call(err);
+      return shouldReplan(result);
+    }
+  }();
+  final guard = timeoutSignal(signal, timeoutMs);
+  if (guard == null) return decided;
+  final c = Completer<bool>();
+  unawaited(decided.then((v) => c.isCompleted ? null : c.complete(v)));
+  guard.addListener(() {
+    if (!c.isCompleted) c.complete(shouldReplan(result));
+  });
+  return c.future;
+}

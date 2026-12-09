@@ -1,0 +1,246 @@
+// Per-run tool wrapping (`tools/wrap.ts`): the consent gate, the tool-call budget, the
+// model-facing output cap, and the run context a tool's `execute` reaches as
+// `options.agentRun`. Built-in tools (`ask_user`) skip the gate and the budget. A security
+// boundary: each guard has a test (test/wrap_test.dart) and a mutation check.
+
+import 'dart:async';
+
+import '../abort.dart';
+import '../events.dart';
+import '../json.dart';
+import '../limits.dart';
+import '../llm/model.dart';
+import '../loop_types.dart';
+import '../tiers.dart';
+import '../wait_clock.dart';
+import 'approval.dart';
+import 'ask_user.dart';
+import 'tool.dart';
+
+/// What a tool's `execute` can reach of the run that called it (`ToolRunContext`).
+class ToolRunContext {
+  ToolRunContext({
+    required this.emit,
+    this.step,
+    this.signal,
+    required this.addUsage,
+    this.usage,
+    required this.approve,
+    this.runId,
+    this.clock,
+    this.askUser,
+  });
+  final void Function(AgentEvent event) emit;
+
+  /// The plan step being executed, when there is one.
+  final PlanStep? step;
+  final AbortSignal? signal;
+
+  /// Charge what was spent on the run's behalf (a subagent's tokens: phase 'subagent').
+  final void Function(Usage usage, [UsagePhase? phase]) addUsage;
+  final Usage Function()? usage;
+
+  /// Run the consent gate for a call made on the run's behalf.
+  final Future<void> Function(
+    String toolName,
+    Object? input,
+    bool readOnly, [
+    ApprovalSummarizer? summarize,
+  ])
+  approve;
+  final String? runId;
+  final WaitClock? clock;
+
+  /// Internal - the run's way to the person (`config.askUser`).
+  final AskUserChannel? askUser;
+}
+
+/// The run context the agent passes to a tool's execute (null outside a run).
+ToolRunContext? toolRunContextOf(ToolCallOptions options) =>
+    options.agentRun is ToolRunContext ? options.agentRun as ToolRunContext : null;
+
+String _truncated(String s, int max) =>
+    s.length > max ? '${s.substring(0, max)}… [truncated ${s.length - max} chars]' : s;
+
+/// Cap what the MODEL sees of a tool result at [maxChars] (`limitModelOutput`). The tool's own
+/// `toModelOutput` runs first.
+FutureOr<ToolResultOutput> Function(Object? output) limitModelOutput(
+  FutureOr<ToolResultOutput> Function(Object? output)? original,
+  int maxChars,
+) => (output) async {
+  final base = original != null ? await original(output) : defaultModelOutput(output);
+  if (base.type == 'text' || base.type == 'error-text') {
+    return ToolResultOutput(base.type, _truncated('${base.value}', maxChars));
+  }
+  final text = asJson(base.value);
+  if (text.length <= maxChars) return base;
+  return ToolResultOutput(base.type == 'json' ? 'text' : 'error-text', _truncated(text, maxChars));
+};
+
+/// Throws [ToolBudgetError] once [cap] calls were made (cap <= 0 = unlimited).
+class CallCounter {
+  CallCounter(this.cap, [int initial = 0]) : _calls = initial < 0 ? 0 : initial;
+  final int? cap;
+  int _calls;
+  int get calls => _calls;
+  bool get exhausted => cap != null && cap! > 0 && _calls >= cap!;
+  void count() {
+    if (exhausted) throw ToolBudgetError(cap!);
+    _calls += 1;
+  }
+}
+
+class WrapToolsOptions {
+  WrapToolsOptions({
+    required this.approval,
+    required this.builtins,
+    required this.emit,
+    required this.step,
+    this.signal,
+    required this.addUsage,
+    this.usage,
+    required this.countCall,
+    required this.maxToolOutputChars,
+    this.runId,
+    this.stepWrites,
+    this.clock,
+    this.askUser,
+  });
+  final ApprovalState approval;
+
+  /// Names that skip the gate and the call budget (built-in meta-tools).
+  final Set<String> builtins;
+  final void Function(AgentEvent event) emit;
+  final PlanStep? Function() step;
+  final AbortSignal? signal;
+  final void Function(Usage usage, [UsagePhase? phase]) addUsage;
+  final Usage Function()? usage;
+
+  /// Called before each counted call; throw to refuse it.
+  final void Function() countCall;
+  final int maxToolOutputChars;
+  final String? runId;
+
+  /// The writes of the step in flight while it may be escalated (see `tiers.dart`).
+  final StepWrites? Function()? stepWrites;
+  final WaitClock? clock;
+  final AskUserChannel? askUser;
+}
+
+/// Wrap every tool for one run: the consent gate, the tool-call budget, the model-facing output
+/// cap, and the run context passed as `options.agentRun`.
+ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
+  Future<void> gate(
+    String toolName,
+    Object? input,
+    bool readOnly, {
+    AbortSignal? signal,
+    String? toolCallId,
+    ApprovalSummarizer? summarize,
+  }) => gateToolCall(
+    o.approval,
+    toolName: toolName,
+    input: input,
+    readOnly: readOnly,
+    step: o.step(),
+    toolCallId: toolCallId,
+    summarize: summarize,
+    events: ApprovalEvents(
+      requested: (req) => o.emit(
+        ToolApprovalRequestedEvent(
+          id: req.id,
+          name: req.toolName,
+          input: req.input,
+          readOnly: req.readOnly,
+          step: req.step,
+          subagent: req.subagent,
+          rule: req.rule,
+          summary: req.summary,
+        ),
+      ),
+      resolved:
+          ({
+            required String id,
+            required String name,
+            required bool approved,
+            String? reason,
+            required bool automatic,
+          }) => o.emit(
+            ToolApprovalResolvedEvent(
+              id: id,
+              name: name,
+              approved: approved,
+              reason: reason,
+              automatic: automatic,
+            ),
+          ),
+      wait: o.clock?.pause,
+    ),
+    signal: signal ?? o.signal,
+  );
+
+  final out = <String, AgentTool>{};
+  for (final entry in tools.entries) {
+    final name = entry.key;
+    final t = entry.value;
+    final execute = t.execute;
+    final builtin = o.builtins.contains(name);
+    final readOnly = builtin || t.readOnly;
+    out[name] = t.copyWith(
+      toModelOutput: o.maxToolOutputChars > 0
+          ? limitModelOutput(t.toModelOutput, o.maxToolOutputChars)
+          : null,
+      execute: execute == null
+          ? null
+          : (input, options) {
+              final writes = readOnly ? null : o.stepWrites?.call();
+              // Before the gate and the budget: a call that is not made costs neither.
+              final earlier = replayedWrite(writes, name, input);
+              if (earlier != null) return replayOutput(earlier.output);
+              FutureOr<Object?> call() {
+                if (!builtin) o.countCall();
+                final agentRun = ToolRunContext(
+                  emit: o.emit,
+                  step: o.step(),
+                  signal: o.signal,
+                  addUsage: o.addUsage,
+                  usage: o.usage,
+                  approve: (toolName, toolInput, ro, [summarize]) =>
+                      gate(toolName, toolInput, ro, summarize: summarize),
+                  runId: o.runId,
+                  clock: o.clock,
+                  askUser: o.askUser,
+                );
+                return execute(input, options.withRun(agentRun));
+              }
+
+              FutureOr<Object?> run() {
+                if (writes == null) return call();
+                return Future.sync(call).then((value) {
+                  recordWrite(writes, name, input, value);
+                  return value;
+                });
+              }
+
+              if (builtin) return run();
+              final permission = decideToolPermission(
+                toolName: name,
+                readOnly: readOnly,
+                mode: o.approval.mode,
+                rules: o.approval.config.rules,
+                remembered: o.approval.remembered,
+              );
+              if (permission == ToolPermission.allow) return run();
+              return gate(
+                name,
+                input,
+                readOnly,
+                signal: options.abortSignal,
+                toolCallId: options.toolCallId,
+                summarize: t.approvalSummary,
+              ).then((_) => run());
+            },
+    );
+  }
+  return out;
+}

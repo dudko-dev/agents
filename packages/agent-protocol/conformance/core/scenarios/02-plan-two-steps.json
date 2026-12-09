@@ -173,6 +173,30 @@
             "type": "replan.decision"
           }
         ]
+      },
+      "dart": {
+        "note": "The Dart core (packages/agent-dart) ports the browser core and does what it does here. The browser core emits `plan.step-added` AFTER `plan.created` (one per step) and no `replan.decision` for the replanner it skipped.",
+        "events": [
+          {
+            "type": "run.start"
+          },
+          {
+            "type": "plan.created"
+          },
+          {
+            "type": "plan.step-added",
+            "index": 0
+          },
+          {
+            "type": "plan.step-added",
+            "index": 1
+          }
+        ],
+        "absent": [
+          {
+            "type": "replan.decision"
+          }
+        ]
       }
     }
   }

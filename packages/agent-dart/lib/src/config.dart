@@ -1,0 +1,423 @@
+// The agent's configuration (`config.ts`): the same field names as `BrowserAgentConfig`, the
+// same defaults, and the same per-call output-cap rules (`stageOutputCap`: the host's value
+// wins, 0 = no cap, else a share of the context window, none for a stage that thinks).
+
+import 'dart:async';
+
+import 'package:http/http.dart' as http;
+
+import 'limits.dart';
+import 'llm/model.dart';
+import 'loop_types.dart';
+import 'memory/compress.dart';
+import 'memory/store.dart';
+import 'prompts.dart';
+import 'providers/registry.dart';
+import 'thinking.dart';
+import 'tools/approval.dart';
+import 'tools/ask_user.dart';
+import 'tools/tool.dart';
+
+/// 'failure' | 'always' | a predicate on the step result.
+typedef ReplanPredicate = FutureOr<bool> Function(StepResult result);
+
+/// Per-phase generation budgets (max output tokens) - the legacy form of `limits.perCall`.
+class PhaseBudgets {
+  const PhaseBudgets({this.planner, this.executor, this.replanner, this.synthesizer});
+  final int? planner;
+  final int? executor;
+  final int? replanner;
+  final int? synthesizer;
+  int? operator [](String stage) => switch (stage) {
+    'planner' => planner,
+    'executor' => executor,
+    'replanner' => replanner,
+    'synthesizer' => synthesizer,
+    _ => null,
+  };
+}
+
+/// Leveled log sink: 'silent' | 'error' | 'warn' | 'info' | 'debug'.
+typedef AgentLoggerSink = void Function(String level, String message);
+
+class AgentConfig {
+  AgentConfig({
+    required this.model,
+    this.planner,
+    this.synthesizer,
+    this.executorTiers,
+    this.escalation,
+    this.credentials,
+    this.clientName,
+    this.tools,
+    this.availableTools,
+    this.excludedTools,
+    this.toolMode,
+    this.toolSelectionStrategy,
+    this.toolApproval,
+    this.askUser,
+    this.systemPrompt,
+    this.prompts,
+    this.describeState,
+    this.memory,
+    this.sessionId,
+    this.maxIterations,
+    this.maxStepsPerTask,
+    this.maxRevisions,
+    this.maxToolCalls,
+    this.maxPlanSteps,
+    this.chatTimeoutMs,
+    this.budgets,
+    this.limits,
+    this.temperature,
+    this.thinking,
+    this.stageThinking,
+    this.promptCaching,
+    this.compaction,
+    this.planning,
+    this.replan,
+    this.replanAfter,
+    this.synthesize,
+    this.compressAfterChars,
+    this.logLevel,
+    this.logger,
+    this.httpClient,
+  });
+
+  /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
+  final StageInput model;
+  final StageInput? planner;
+  final StageInput? synthesizer;
+
+  /// Executor models by tier. Off unless `light` or `strong` is set.
+  final Map<ModelTier, StageInput>? executorTiers;
+
+  /// null, a bool, or an [EscalationConfig]. Default: on when tiers are on.
+  final Object? escalation;
+
+  /// Fetches API keys for [ProviderModelSpec] models.
+  final CredentialStore? credentials;
+
+  /// The openai-compatible provider's name (default 'agent-dart').
+  final String? clientName;
+
+  /// Host tools the executor may call.
+  final ToolSet? tools;
+
+  /// Whitelist: only these tool names are mounted (default: all).
+  final List<String>? availableTools;
+
+  /// Blacklist, applied after the whitelist.
+  final List<String>? excludedTools;
+
+  /// 'auto' | 'native' | 'prompted' (default 'auto').
+  final String? toolMode;
+
+  /// 'all' | 'plan-narrowed' | 'auto' (default 'auto').
+  final String? toolSelectionStrategy;
+  final ToolApprovalConfig? toolApproval;
+
+  /// null, a bool, or an [AskUserConfig].
+  final Object? askUser;
+
+  /// Prepended to every phase's system prompt.
+  final String? systemPrompt;
+
+  /// Override any phase prompt builder.
+  final Prompts? prompts;
+
+  /// Serialize the host's current world state into prompt context (grounding).
+  final Future<String?> Function()? describeState;
+  final ContextStore? memory;
+  final String? sessionId;
+
+  /// Hard cap on executed steps incl. replans (default 8).
+  final int? maxIterations;
+
+  /// Cap on tool-calling rounds inside one executor call (default 4).
+  final int? maxStepsPerTask;
+
+  /// Cap on replanner "revise" decisions per run (default 2).
+  final int? maxRevisions;
+
+  /// Cap on tool calls per run (default: unlimited).
+  final int? maxToolCalls;
+
+  /// Cap on the steps of one plan (default 8).
+  final int? maxPlanSteps;
+
+  /// Per-call timeout (default 120000); for the executor, of a whole step.
+  final int? chatTimeoutMs;
+  final PhaseBudgets? budgets;
+  final TokenLimits? limits;
+  final double? temperature;
+
+  /// Thinking for every stage: true, a level, or a [ThinkingConfig].
+  final Object? thinking;
+
+  /// Per-stage thinking; a stage entry wins over [thinking].
+  final Map<String, Object?>? stageThinking;
+
+  /// Provider prompt caching (default true).
+  final bool? promptCaching;
+  final CompactionConfig? compaction;
+
+  /// Make a plan with the planner (default true); false = one direct step.
+  final bool? planning;
+
+  /// Master switch for the replan phase (default true).
+  final bool? replan;
+
+  /// 'failure' (default) | 'always' | a [ReplanPredicate].
+  final Object? replanAfter;
+
+  /// Write a final summary (default true); 'auto' skips it for one direct step.
+  final Object? synthesize;
+
+  /// Legacy: compress stored history past this many chars after each run (0 = off).
+  final int? compressAfterChars;
+
+  /// 'silent' | 'error' | 'warn' (default) | 'info' | 'debug'.
+  final String? logLevel;
+  final AgentLoggerSink? logger;
+
+  /// The HTTP client the built-in providers use (a proxy, a test). Dart only.
+  final http.Client? httpClient;
+}
+
+class ResolvedBudgets {
+  const ResolvedBudgets({
+    required this.planner,
+    required this.executor,
+    required this.replanner,
+    required this.synthesizer,
+    required this.compaction,
+  });
+  final int planner;
+  final int executor;
+  final int replanner;
+  final int synthesizer;
+  final int compaction;
+
+  int operator [](String stage) => switch (stage) {
+    'planner' => planner,
+    'executor' => executor,
+    'replanner' => replanner,
+    'synthesizer' => synthesizer,
+    _ => compaction,
+  };
+
+  ResolvedBudgets withExecutor(int cap) => ResolvedBudgets(
+    planner: planner,
+    executor: cap,
+    replanner: replanner,
+    synthesizer: synthesizer,
+    compaction: compaction,
+  );
+}
+
+class ResolvedConfig {
+  ResolvedConfig({
+    required this.clientName,
+    required this.sessionId,
+    required this.toolMode,
+    required this.toolSelectionStrategy,
+    required this.maxIterations,
+    required this.maxStepsPerTask,
+    required this.maxRevisions,
+    required this.maxToolCalls,
+    required this.maxPlanSteps,
+    required this.chatTimeoutMs,
+    required this.budgets,
+    required this.limits,
+    required this.temperature,
+    required this.planning,
+    required this.replan,
+    required this.replanAfter,
+    required this.synthesize,
+    required this.compressAfterChars,
+    required this.compaction,
+    required this.logLevel,
+  });
+  final String clientName;
+  final String sessionId;
+  final String toolMode;
+  final String toolSelectionStrategy;
+  final int maxIterations;
+  final int maxStepsPerTask;
+  final int maxRevisions;
+  final int maxToolCalls;
+  final int maxPlanSteps;
+  final int chatTimeoutMs;
+
+  /// Effective per-call output caps; 0 = no cap for that stage.
+  ResolvedBudgets budgets;
+  final TokenLimits limits;
+  final double? temperature;
+  final bool planning;
+  final bool replan;
+  final Object replanAfter;
+  final Object synthesize;
+  final int compressAfterChars;
+  ResolvedCompaction compaction;
+  final String logLevel;
+
+  ResolvedConfig copyWith({ResolvedBudgets? budgets}) => ResolvedConfig(
+    clientName: clientName,
+    sessionId: sessionId,
+    toolMode: toolMode,
+    toolSelectionStrategy: toolSelectionStrategy,
+    maxIterations: maxIterations,
+    maxStepsPerTask: maxStepsPerTask,
+    maxRevisions: maxRevisions,
+    maxToolCalls: maxToolCalls,
+    maxPlanSteps: maxPlanSteps,
+    chatTimeoutMs: chatTimeoutMs,
+    budgets: budgets ?? this.budgets,
+    limits: limits,
+    temperature: temperature,
+    planning: planning,
+    replan: replan,
+    replanAfter: replanAfter,
+    synthesize: synthesize,
+    compressAfterChars: compressAfterChars,
+    compaction: compaction,
+    logLevel: logLevel,
+  );
+}
+
+// The default output cap of one call per phase is a share of the context window. These give the
+// long-standing numbers at the default 128k window: planner 800, executor 1200, replanner 400,
+// synthesizer 3000, compaction 1024.
+const _budgetShares = {
+  'planner': (num: 1, den: 160, min: 256, max: 2000),
+  'executor': (num: 3, den: 320, min: 384, max: 8192),
+  'replanner': (num: 1, den: 320, min: 192, max: 1500),
+  'synthesizer': (num: 3, den: 128, min: 512, max: 8192),
+  'compaction': (num: 1, den: 125, min: 256, max: 4096),
+};
+
+/// `Math.round` of JavaScript: halves round up.
+int _jsRound(double x) => (x + 0.5).floor();
+
+int _share(int window, String stage) {
+  final s = _budgetShares[stage]!;
+  final v = _jsRound(window * s.num / s.den);
+  return v < s.min ? s.min : (v > s.max ? s.max : v);
+}
+
+/// The output cap of one call of a stage, and where it came from.
+class OutputCap {
+  const OutputCap({this.tokens, required this.derived});
+
+  /// The cap in force; null = none.
+  final int? tokens;
+
+  /// true when it came from the window, false when the host set it.
+  final bool derived;
+}
+
+// The stages of an agent (keyed by its config object) that think with no `thinking` in the config.
+final _reasoningStages = Expando<Set<String>>();
+
+/// True once a call of [stage] reported reasoning tokens (or its model reasons by default).
+bool stageReasons(AgentConfig c, ThinkingStage stage) =>
+    _reasoningStages[c]?.contains(stage) ?? false;
+
+/// Tell the caps which models the agent's stages run on (`noteStageModels`).
+void noteStageModels(AgentConfig c, Map<ThinkingStage, List<Object?>> models) {
+  for (final e in models.entries) {
+    if (resolveThinking(thinkingFor(e.key, c.thinking, c.stageThinking)).reasoning != null) {
+      continue;
+    }
+    if (e.value.any(reasonsByDefault)) (_reasoningStages[c] ??= {}).add(e.key);
+  }
+}
+
+/// Tell the caps what a call of [stage] showed (`observeReasoning`). True when a DEFAULT cap cut
+/// that very call off while it reasoned (the caller repeats it once, uncapped).
+bool observeReasoning(
+  AgentConfig c,
+  ThinkingStage stage,
+  int contextWindowTokens,
+  String? finishReason,
+  int? reasoningTokens,
+) {
+  if (reasoningTokens == null || reasoningTokens <= 0) return false;
+  final cap = stageOutputCap(c, stage, contextWindowTokens);
+  (_reasoningStages[c] ??= {}).add(stage);
+  return finishReason == 'length' && cap.derived && cap.tokens != null;
+}
+
+/// The output cap of one call of [stage] (`stageOutputCap`).
+OutputCap stageOutputCap(AgentConfig c, ThinkingStage stage, int contextWindowTokens) {
+  final set = c.limits?.perCall?[stage] ?? c.budgets?[stage];
+  if (set != null) return OutputCap(tokens: set > 0 ? set : null, derived: false);
+  final thinking = resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking));
+  if (thinking.reasoning != null && thinking.reasoning != 'none') {
+    return const OutputCap(derived: false);
+  }
+  if (stageReasons(c, stage)) return const OutputCap(derived: false);
+  return OutputCap(tokens: _share(contextWindowTokens, stage), derived: true);
+}
+
+/// The notice for a call the output cap cut off (`outputCapNotice`), else null.
+String? outputCapNotice(
+  AgentConfig c,
+  ThinkingStage stage,
+  int contextWindowTokens,
+  String? finishReason,
+) {
+  if (finishReason != 'length') return null;
+  final cap = stageOutputCap(c, stage, contextWindowTokens);
+  if (cap.tokens == null || cap.tokens == 0) return null;
+  return cap.derived
+      ? "[$stage] the model's output was cut off at ${cap.tokens} tokens, the default cap for this stage (a share of the $contextWindowTokens-token window); raise limits.perCall.$stage, or set it to 0 for no cap"
+      : "[$stage] the model's output was cut off at limits.perCall.$stage (${cap.tokens} tokens); raise it";
+}
+
+/// The effective per-call output caps (`resolveBudgets`).
+ResolvedBudgets resolveBudgets(AgentConfig c, int contextWindowTokens) => ResolvedBudgets(
+  planner: stageOutputCap(c, 'planner', contextWindowTokens).tokens ?? 0,
+  executor: stageOutputCap(c, 'executor', contextWindowTokens).tokens ?? 0,
+  replanner: stageOutputCap(c, 'replanner', contextWindowTokens).tokens ?? 0,
+  synthesizer: stageOutputCap(c, 'synthesizer', contextWindowTokens).tokens ?? 0,
+  compaction:
+      c.limits?.perCall?.compaction ??
+      c.compaction?.summaryMaxTokens ??
+      _share(contextWindowTokens, 'compaction'),
+);
+
+ResolvedConfig resolveConfig(AgentConfig c) {
+  final compaction = resolveCompaction(c.compaction);
+  final synthesize = c.synthesize ?? true;
+  if (synthesize != true && synthesize != false && synthesize != 'auto') {
+    throw ArgumentError('synthesize must be true, false or "auto"');
+  }
+  final replanAfter = c.replanAfter ?? 'failure';
+  if (replanAfter != 'failure' && replanAfter != 'always' && replanAfter is! ReplanPredicate) {
+    throw ArgumentError('replanAfter must be "failure", "always" or a predicate');
+  }
+  return ResolvedConfig(
+    clientName: c.clientName ?? 'agent-dart',
+    sessionId: c.sessionId ?? 'default',
+    toolMode: c.toolMode ?? 'auto',
+    toolSelectionStrategy: c.toolSelectionStrategy ?? 'auto',
+    maxIterations: c.maxIterations ?? 8,
+    maxStepsPerTask: c.maxStepsPerTask ?? 4,
+    maxRevisions: c.maxRevisions ?? 2,
+    maxToolCalls: c.maxToolCalls ?? 0,
+    maxPlanSteps: c.maxPlanSteps ?? 8,
+    chatTimeoutMs: c.chatTimeoutMs ?? 120000,
+    budgets: resolveBudgets(c, compaction.contextWindowTokens),
+    limits: c.limits ?? const TokenLimits(),
+    temperature: c.temperature,
+    planning: c.planning ?? true,
+    replan: c.replan ?? true,
+    replanAfter: replanAfter,
+    synthesize: synthesize,
+    compressAfterChars: c.compressAfterChars ?? 12000,
+    compaction: compaction,
+    logLevel: c.logLevel ?? 'warn',
+  );
+}

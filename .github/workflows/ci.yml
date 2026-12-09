@@ -376,3 +376,27 @@ jobs:
           name: playwright-traces-site-${{ matrix.shard }}
           path: apps/app/test-results/
           retention-days: 7
+
+  # The Dart port of the core (packages/agent-dart: pure Dart, no Flutter): analyze, format, its
+  # unit and end-to-end tests (a scripted OpenAI-compatible endpoint it starts itself), and the
+  # agent-protocol's core conformance scenarios through its harness. The SDK is pinned; its nx
+  # targets are named `dart:*` so that the Checks job (no Dart there) never runs them.
+  dart:
+    name: Dart core
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-dart --parallel=1
+      - run: pnpm nx run agent-dart:dart:conformance

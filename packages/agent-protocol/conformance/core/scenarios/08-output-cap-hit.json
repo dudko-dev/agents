@@ -76,6 +76,14 @@
             "type": "log"
           }
         ]
+      },
+      "dart": {
+        "note": "The Dart core (packages/agent-dart) ports the browser core and does what it does here. The browser core says the cut to its logger only: no event.",
+        "absent": [
+          {
+            "type": "log"
+          }
+        ]
       }
     }
   }

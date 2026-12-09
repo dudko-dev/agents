@@ -1,0 +1,519 @@
+// The agent's event stream (`events.ts`): every event is a class of a sealed hierarchy whose
+// `toJson()` is exactly the object the TypeScript core emits - `type` first, optional fields left
+// out when absent - so a UI, a log or a conformance runner reads the two cores the same way.
+
+import 'json.dart';
+import 'limits.dart';
+import 'loop_types.dart';
+
+typedef ReplanMode = String; // 'continue' | 'revise' | 'finish'
+
+/// The four stages (`Phase`).
+enum Phase { plan, execute, replan, synthesize }
+
+/// What a `usage` event is charged to (`UsagePhase`): the stages plus compaction, subagents,
+/// the decision model, media, search and an app's completion.
+typedef UsagePhase = String;
+
+/// An event of a run. `seq` / `attempt` order a run's events (set by the runner when it emits:
+/// `attempt` 1 for a fresh run, `seq` from 1).
+sealed class AgentEvent {
+  AgentEvent();
+
+  String get type;
+  int? seq;
+  int? attempt;
+
+  /// The event's own fields, without `type`, `seq` and `attempt`.
+  Map<String, Object?> body();
+
+  Map<String, Object?> toJson() =>
+      compact({'type': type, ...body(), 'seq': seq, 'attempt': attempt});
+
+  @override
+  String toString() => jsonStringify(toJson());
+}
+
+class RunStartEvent extends AgentEvent {
+  RunStartEvent({required this.goal, this.runId, this.resumed});
+  final String goal;
+  final String? runId;
+
+  /// `{ completedSteps, remainingSteps }` when it continues a checkpointed run.
+  final ({int completedSteps, int remainingSteps})? resumed;
+  @override
+  String get type => 'run.start';
+  @override
+  Map<String, Object?> body() => compact({
+    'goal': goal,
+    'runId': runId,
+    'resumed': resumed == null
+        ? null
+        : {'completedSteps': resumed!.completedSteps, 'remainingSteps': resumed!.remainingSteps},
+  });
+}
+
+class PlanCreatedEvent extends AgentEvent {
+  PlanCreatedEvent(this.plan);
+  final Plan plan;
+  @override
+  String get type => 'plan.created';
+  @override
+  Map<String, Object?> body() => {'plan': plan.toJson()};
+}
+
+class PlanStepAddedEvent extends AgentEvent {
+  PlanStepAddedEvent(this.step, this.index);
+  final PlanStep step;
+  final int index;
+  @override
+  String get type => 'plan.step-added';
+  @override
+  Map<String, Object?> body() => {'step': step.toJson(), 'index': index};
+}
+
+class PlanRevisedEvent extends AgentEvent {
+  PlanRevisedEvent(this.plan, this.reason);
+  final Plan plan;
+  final String reason;
+  @override
+  String get type => 'plan.revised';
+  @override
+  Map<String, Object?> body() => {'plan': plan.toJson(), 'reason': reason};
+}
+
+class TriageDecidedEvent extends AgentEvent {
+  TriageDecidedEvent({required this.planning, required this.reason, required this.by});
+  final bool planning;
+  final String reason;
+
+  /// 'decision-model' | 'model' | 'fallback'
+  final String by;
+  @override
+  String get type => 'triage.decided';
+  @override
+  Map<String, Object?> body() => {'planning': planning, 'reason': reason, 'by': by};
+}
+
+class StepStartEvent extends AgentEvent {
+  StepStartEvent({
+    required this.step,
+    required this.index,
+    required this.total,
+    this.tier,
+    this.model,
+    this.tierReason,
+  });
+  final PlanStep step;
+  final int index;
+  final int total;
+  final ModelTier? tier;
+  final String? model;
+  final TierReason? tierReason;
+  @override
+  String get type => 'step.start';
+  @override
+  Map<String, Object?> body() => compact({
+    'step': step.toJson(),
+    'index': index,
+    'total': total,
+    'tier': tier?.name,
+    'model': model,
+    'tierReason': tierReason == null ? null : tierReasonName(tierReason!),
+  });
+}
+
+class StepEscalatedEvent extends AgentEvent {
+  StepEscalatedEvent({
+    required this.step,
+    required this.from,
+    required this.to,
+    required this.model,
+    required this.reason,
+  });
+  final PlanStep step;
+  final ModelTier from;
+  final ModelTier to;
+  final String model;
+  final EscalationReason reason;
+  @override
+  String get type => 'step.escalated';
+  @override
+  Map<String, Object?> body() => {
+    'step': step.toJson(),
+    'from': from.name,
+    'to': to.name,
+    'model': model,
+    'reason': reason.wire,
+  };
+}
+
+class StepTextDeltaEvent extends AgentEvent {
+  StepTextDeltaEvent(this.step, this.delta);
+  final PlanStep step;
+  final String delta;
+  @override
+  String get type => 'step.text-delta';
+  @override
+  Map<String, Object?> body() => {'step': step.toJson(), 'delta': delta};
+}
+
+class StepReasoningDeltaEvent extends AgentEvent {
+  StepReasoningDeltaEvent(this.step, this.delta);
+  final PlanStep step;
+  final String delta;
+  @override
+  String get type => 'step.reasoning-delta';
+  @override
+  Map<String, Object?> body() => {'step': step.toJson(), 'delta': delta};
+}
+
+class StepToolCallEvent extends AgentEvent {
+  StepToolCallEvent(this.step, this.name, this.input);
+  final PlanStep step;
+  final String name;
+  final Object? input;
+  @override
+  String get type => 'step.tool-call';
+  @override
+  Map<String, Object?> body() => {'step': step.toJson(), 'name': name, 'input': toJsonValue(input)};
+}
+
+class StepToolResultEvent extends AgentEvent {
+  StepToolResultEvent(this.step, this.name, this.output, this.ok);
+  final PlanStep step;
+  final String name;
+  final Object? output;
+  final bool ok;
+  @override
+  String get type => 'step.tool-result';
+  @override
+  Map<String, Object?> body() => {
+    'step': step.toJson(),
+    'name': name,
+    'output': toJsonValue(output),
+    'ok': ok,
+  };
+}
+
+class StepCompleteEvent extends AgentEvent {
+  StepCompleteEvent(this.step, this.result);
+  final PlanStep step;
+  final StepResult result;
+  @override
+  String get type => 'step.complete';
+  @override
+  Map<String, Object?> body() => {'step': step.toJson(), 'result': result.toJson()};
+}
+
+/// Why the replanner was consulted.
+enum ReplanCause {
+  llmDecision('llm-decision'),
+  userMessage('user-message'),
+  userAnswer('user-answer'),
+  decisionModel('decision-model');
+
+  const ReplanCause(this.wire);
+  final String wire;
+}
+
+class ReplanDecisionEvent extends AgentEvent {
+  ReplanDecisionEvent({
+    required this.mode,
+    required this.reason,
+    this.byUser = false,
+    this.cause,
+    this.failed = false,
+    this.confidence,
+  });
+  final ReplanMode mode;
+  final String reason;
+  final bool byUser;
+  final ReplanCause? cause;
+  final bool failed;
+  final double? confidence;
+  @override
+  String get type => 'replan.decision';
+  @override
+  Map<String, Object?> body() => compact({
+    'mode': mode,
+    'reason': reason,
+    'byUser': byUser ? true : null,
+    'cause': cause?.wire,
+    'failed': failed ? true : null,
+    'confidence': confidence,
+  });
+}
+
+class FinalTextDeltaEvent extends AgentEvent {
+  FinalTextDeltaEvent(this.delta);
+  final String delta;
+  @override
+  String get type => 'final.text-delta';
+  @override
+  Map<String, Object?> body() => {'delta': delta};
+}
+
+class FinalReasoningDeltaEvent extends AgentEvent {
+  FinalReasoningDeltaEvent(this.delta);
+  final String delta;
+  @override
+  String get type => 'final.reasoning-delta';
+  @override
+  Map<String, Object?> body() => {'delta': delta};
+}
+
+class FinalEvent extends AgentEvent {
+  FinalEvent(this.text);
+  final String text;
+  @override
+  String get type => 'final';
+  @override
+  Map<String, Object?> body() => {'text': text};
+}
+
+class UsageEvent extends AgentEvent {
+  UsageEvent(this.phase, this.usage);
+  final UsagePhase phase;
+  final Usage usage;
+  @override
+  String get type => 'usage';
+  @override
+  Map<String, Object?> body() => {'phase': phase, 'usage': usage.toJson()};
+}
+
+class RetryEvent extends AgentEvent {
+  RetryEvent(this.phase, this.attemptNo, this.error);
+  final Phase phase;
+
+  /// The retry's attempt (`attempt` in the TypeScript event - here named apart from the run's
+  /// attempt number the runner stamps on every event).
+  final int attemptNo;
+  final String error;
+  @override
+  String get type => 'retry';
+  @override
+  Map<String, Object?> body() => {'phase': phase.name, 'attempt': attemptNo, 'error': error};
+
+  // The TypeScript runner numbers an event with `{ ...event, seq, attempt }`: the RUN's attempt
+  // overwrites the retry's own, so that is what a consumer reads there. Kept the same.
+  @override
+  Map<String, Object?> toJson() =>
+      compact({'type': type, ...body(), 'seq': seq, 'attempt': attempt ?? attemptNo});
+}
+
+class BudgetExceededEvent extends AgentEvent {
+  BudgetExceededEvent(this.breach);
+  final LimitBreach breach;
+  @override
+  String get type => 'budget.exceeded';
+  @override
+  Map<String, Object?> body() => breach.toJson();
+}
+
+class ContextCompactedEvent extends AgentEvent {
+  ContextCompactedEvent({
+    required this.scope,
+    required this.beforeTokens,
+    required this.afterTokens,
+  });
+
+  /// 'history' | 'trace' | 'tool-results'
+  final String scope;
+  final int beforeTokens;
+  final int afterTokens;
+  @override
+  String get type => 'context.compacted';
+  @override
+  Map<String, Object?> body() => {
+    'scope': scope,
+    'beforeTokens': beforeTokens,
+    'afterTokens': afterTokens,
+  };
+}
+
+class ToolsDiscoveredEvent extends AgentEvent {
+  ToolsDiscoveredEvent({this.step, required this.query, required this.names});
+  final PlanStep? step;
+  final String query;
+  final List<String> names;
+  @override
+  String get type => 'tools.discovered';
+  @override
+  Map<String, Object?> body() => compact({'step': step?.toJson(), 'query': query, 'names': names});
+}
+
+class ToolApprovalRequestedEvent extends AgentEvent {
+  ToolApprovalRequestedEvent({
+    required this.id,
+    required this.name,
+    required this.input,
+    required this.readOnly,
+    this.step,
+    this.subagent,
+    this.rule,
+    this.summary,
+  });
+  final String id;
+  final String name;
+  final Object? input;
+  final bool readOnly;
+  final PlanStep? step;
+  final ({String id, int depth})? subagent;
+  final String? rule;
+  final String? summary;
+  @override
+  String get type => 'tool.approval-requested';
+  @override
+  Map<String, Object?> body() => compact({
+    'id': id,
+    'name': name,
+    'input': toJsonValue(input),
+    'readOnly': readOnly,
+    'step': step?.toJson(),
+    'subagent': subagent == null ? null : {'id': subagent!.id, 'depth': subagent!.depth},
+    'rule': rule,
+    'summary': summary,
+  });
+}
+
+class ToolApprovalResolvedEvent extends AgentEvent {
+  ToolApprovalResolvedEvent({
+    required this.id,
+    required this.name,
+    required this.approved,
+    this.reason,
+    required this.automatic,
+  });
+  final String id;
+  final String name;
+  final bool approved;
+  final String? reason;
+  final bool automatic;
+  @override
+  String get type => 'tool.approval-resolved';
+  @override
+  Map<String, Object?> body() => compact({
+    'id': id,
+    'name': name,
+    'approved': approved,
+    'reason': reason,
+    'automatic': automatic,
+  });
+}
+
+/// One option of an `ask_user` question.
+class AskUserOption {
+  const AskUserOption({required this.label, this.description});
+  final String label;
+  final String? description;
+  Map<String, Object?> toJson() => compact({'label': label, 'description': description});
+}
+
+class UserQuestionAskedEvent extends AgentEvent {
+  UserQuestionAskedEvent({
+    required this.id,
+    required this.question,
+    required this.options,
+    required this.multiple,
+    required this.allowOther,
+    this.step,
+    this.subagent,
+  });
+  final String id;
+  final String question;
+  final List<AskUserOption> options;
+  final bool multiple;
+  final bool allowOther;
+  final PlanStep? step;
+  final ({String id, int depth})? subagent;
+  @override
+  String get type => 'user.question-asked';
+  @override
+  Map<String, Object?> body() => compact({
+    'id': id,
+    'question': question,
+    'options': [for (final o in options) o.toJson()],
+    'multiple': multiple,
+    'allowOther': allowOther,
+    'step': step?.toJson(),
+    'subagent': subagent == null ? null : {'id': subagent!.id, 'depth': subagent!.depth},
+  });
+}
+
+class UserQuestionAnsweredEvent extends AgentEvent {
+  UserQuestionAnsweredEvent({
+    required this.id,
+    required this.action,
+    required this.automatic,
+    this.choice,
+    this.reason,
+  });
+  final String id;
+
+  /// 'choice' | 'other' | 'declined' | 'timeout' | 'stopped'
+  final String action;
+  final bool automatic;
+  final List<String>? choice;
+
+  /// 'handler-error' | 'invalid-answer' | 'cannot-park'
+  final String? reason;
+  @override
+  String get type => 'user.question-answered';
+  @override
+  Map<String, Object?> body() => compact({
+    'id': id,
+    'action': action,
+    'automatic': automatic,
+    'choice': choice,
+    'reason': reason,
+  });
+}
+
+class MessageQueuedEvent extends AgentEvent {
+  MessageQueuedEvent(this.id, this.text);
+  final String id;
+  final String text;
+  @override
+  String get type => 'message.queued';
+  @override
+  Map<String, Object?> body() => {'id': id, 'text': text};
+}
+
+class MessageDeliveredEvent extends AgentEvent {
+  MessageDeliveredEvent(this.id, this.text, this.at);
+  final String id;
+  final String text;
+
+  /// 'round' | 'step' | 'final'
+  final String at;
+  @override
+  String get type => 'message.delivered';
+  @override
+  Map<String, Object?> body() => {'id': id, 'text': text, 'at': at};
+}
+
+class StoppedEvent extends AgentEvent {
+  StoppedEvent();
+  @override
+  String get type => 'stopped';
+  @override
+  Map<String, Object?> body() => {};
+}
+
+class ErrorEvent extends AgentEvent {
+  ErrorEvent({required this.phase, required this.error, this.code});
+
+  /// A [Phase] name or 'run'.
+  final String phase;
+  final String error;
+
+  /// 'no-plan' | 'no-answer'
+  final String? code;
+  @override
+  String get type => 'error';
+  @override
+  Map<String, Object?> body() => compact({'phase': phase, 'error': error, 'code': code});
+}
+
+typedef AgentEventHandler = void Function(AgentEvent event);
