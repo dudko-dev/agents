@@ -21,6 +21,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:dudko_agent/dudko_agent.dart' show RunFile;
+
 import 'package:http/http.dart' as http;
 
 import '../state/json.dart';
@@ -556,7 +558,12 @@ class RemoteAgentController extends AgentController {
   // ── the methods ──
 
   @override
-  Future<ChatRunResult?> run(String goal, {String? label, List<Json>? attachments}) async {
+  Future<ChatRunResult?> run(
+    String goal, {
+    String? label,
+    List<Json>? attachments,
+    List<RunFile>? files,
+  }) async {
     if (disposed) return null;
     _restored();
     if (state['status'] == 'running') return null;
@@ -564,7 +571,7 @@ class RemoteAgentController extends AgentController {
       _sayError(RemoteProtocolError(_refused!));
       return null;
     }
-    if (attachments != null && attachments.isNotEmpty) {
+    if ((attachments != null && attachments.isNotEmpty) || (files != null && files.isNotEmpty)) {
       _sayError('this agent takes text only: attachments are not sent');
       return null;
     }

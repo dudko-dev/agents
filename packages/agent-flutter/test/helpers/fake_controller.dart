@@ -38,9 +38,34 @@ class FakeController extends AgentController {
   }
 
   @override
-  Future<ChatRunResult?> run(String goal, {String? label, List<Json>? attachments}) async {
+  Future<ChatRunResult?> run(
+    String goal, {
+    String? label,
+    List<Json>? attachments,
+    List<RunFile>? files,
+  }) async {
     calls.add('run:$goal');
+    if (files != null && files.isNotEmpty) {
+      calls.add('files:${files.map((f) => '${f.name}|${f.mediaType}').join(',')}');
+    }
+    lastFiles = files;
     return null;
+  }
+
+  List<RunFile>? lastFiles;
+  List<Map<String, Object?>> skillList = const [];
+  ({bool? images, bool? pdf, bool? files})? caps;
+
+  @override
+  List<Map<String, Object?>> get skills => skillList;
+
+  @override
+  ({bool? images, bool? pdf, bool? files})? get capabilities => caps;
+
+  @override
+  Future<CompactResult?> compact() async {
+    calls.add('compact');
+    return const CompactResult();
   }
 
   @override

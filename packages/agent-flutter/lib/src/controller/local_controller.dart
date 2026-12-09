@@ -179,8 +179,40 @@ class LocalAgentController extends AgentController {
   );
 
   @override
-  Future<ChatRunResult?> run(String goal, {String? label, List<Json>? attachments}) =>
-      _go(goal, label: label, attachments: attachments);
+  Future<ChatRunResult?> run(
+    String goal, {
+    String? label,
+    List<Json>? attachments,
+    List<RunFile>? files,
+
+    /// This run in another mode than the config's ('plan' | 'orchestrator' | 'auto'): the
+    /// composer's `/orchestrate` runs one message as a graph of agents.
+    String? mode,
+  }) => _go(goal, label: label, attachments: attachments, files: files, mode: mode);
+
+  @override
+  List<Map<String, Object?>> get skills => _agent?.skills ?? const [];
+
+  @override
+  ({bool? images, bool? pdf, bool? files})? get capabilities => _agent?.capabilities;
+
+  /// Summarise the stored conversation now (the core's `compact`): a `context.compacted` event
+  /// when it did. Null without an agent or while a run goes (it would lose the run's turns).
+  @override
+  Future<CompactResult?> compact() async {
+    final current = _agent;
+    if (disposed || current == null || _abort != null) return null;
+    final result = await current.compact(sessionId: _sessionId);
+    if (result.compacted && !disposed) {
+      _dispatchEvent({
+        'type': 'context.compacted',
+        'scope': 'history',
+        'beforeTokens': result.beforeTokens,
+        'afterTokens': result.afterTokens,
+      });
+    }
+    return result;
+  }
 
   /// Continue a run that was checkpointed and did not finish (`persistence`: an app that was
   /// killed, a stop, a failure) - its goal, plan and finished steps come from the checkpoint
@@ -193,6 +225,8 @@ class LocalAgentController extends AgentController {
     String goal, {
     String? label,
     List<Json>? attachments,
+    List<RunFile>? files,
+    String? mode,
     String? resumeFromRunId,
   }) async {
     final current = _agent;
@@ -219,6 +253,8 @@ class LocalAgentController extends AgentController {
           control: control,
           sessionId: resumeFromRunId == null ? _sessionId : null,
           resumeFromRunId: resumeFromRunId,
+          images: files == null || files.isEmpty ? null : files,
+          mode: mode,
           onEvent: (event) {
             var json = event.toJson();
             final start = json['type'] == 'run.start';

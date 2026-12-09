@@ -57,6 +57,17 @@ avoided goes in the README.
 - `tool/gen_ui_data.mjs` — writes the GENERATED files from agent-web-ui's `dist` (the catalogs,
   the tokens and presets, the plural samples, the Markdown cases of `tool/markdown_corpus.json`);
   `--check` fails when they are stale (`test/labels_test.dart` runs it). Never edit a `.g.dart`.
+- `lib/src/composer/` — `composer_logic.dart` (agent-web-ui's `composer.ts`: commands, Enter while
+  the agent works or starts, attachments and their bounds, `withAttachments`, the long-text rule,
+  the menus' keys), `model_search.dart` (the app's `models/model-search.ts`: the picker's rows,
+  pins, recents), `image_resize.dart` (`image-resize.ts`: `imageSizeOf`, the downscaled size, the
+  downscale on `dart:ui` + `package:image`'s JPEG), `pick_files.dart` (the platform's picker).
+  Pure but the last two. `tool/gen_composer_fixtures.mjs` writes `test/generated/composer_cases.json`
+  from the TypeScript, `test/composer_logic_test.dart` runs the port on it and the generator's
+  `--check`; every condition is mutation-checked against those cases. A change to those
+  TypeScript files is made here too. Widgets: `widgets/composer.dart` (`AgentComposer`,
+  `agentCommands`, `composerMessage`), `widgets/model_menu.dart` (the model chip / menu / picker,
+  the thinking chip); `test/composer_test.dart` (what a person does, 320 / 390 px, the guidelines).
 - `lib/src/store/chat_binding.dart` — `ChatBinding`, `isChatId`, `ChatChangeCause`: a port of
   agent-web-ui's `chat-binding.ts` (`AgentChat`'s `chatId` / `onChatChange`); a change to one is
   made in the other. `test/chat_binding_test.dart`.

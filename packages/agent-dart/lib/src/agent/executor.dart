@@ -109,6 +109,7 @@ Future<StepOutcome> executeStep(
   final parts = ctx.prompts.executor!(
     ExecutorPromptContext(
       goal: goal,
+      attachments: ctx.attachmentsNote,
       state: state,
       step: step.description,
       direct: step.direct,
@@ -146,7 +147,8 @@ Future<StepOutcome> executeStep(
         reasoning: call.reasoning,
         providerOptions: call.providerOptions,
         maxOutputTokens: call.maxOutputTokens,
-        prompt: prompt,
+        prompt: promptFor(ctx, prompt).prompt,
+        messages: promptFor(ctx, prompt).messages,
         tools: ctx.tools,
         // In search mode the active set grows while the step runs.
         activeTools: searchMode
@@ -199,7 +201,9 @@ Future<StepOutcome> executeStep(
       ),
     );
   } catch (err) {
-    throw contextOverflowOf(err, ctx.executorModel) ?? err;
+    throw imageRefusal(ctx, err, ctx.executorModel) ??
+        contextOverflowOf(err, ctx.executorModel) ??
+        err;
   } finally {
     deadline.done();
   }

@@ -12,6 +12,7 @@ import '../config.dart';
 import '../decision.dart';
 import '../decision_provider.dart';
 import '../events.dart';
+import '../images.dart';
 import '../json.dart';
 import '../limits.dart';
 import '../llm/generate.dart';
@@ -26,6 +27,7 @@ import '../memory/compress.dart';
 import '../memory/store.dart';
 import '../pipeline/engine.dart';
 import '../prompts.dart';
+import '../providers/capabilities.dart';
 import '../providers/registry.dart';
 import '../subagent/dynamic.dart';
 import '../subagent/dynamic_shared.dart';
@@ -81,7 +83,18 @@ class RunOptions {
     this.runId,
     this.resumeFromRunId,
     this.mode,
+    this.images,
+    this.files,
   });
+
+  /// Images sent with the goal (pasted screenshots, photos). They reach the planner, the executor
+  /// and the synthesizer of a vision-capable model; a model known not to take images ends the run
+  /// at once with ImagesNotSupportedError's message (see [Agent.capabilities]).
+  final List<RunFile>? images;
+
+  /// Other attachments: PDFs and files the provider reads natively, as data or as an http(s) URL.
+  /// Same rules as [images], per kind.
+  final List<RunFile>? files;
 
   /// This run in another mode than `config.mode` ('plan' | 'orchestrator' | 'auto'). Ignored on
   /// resume: a run resumes in the mode it started in.
@@ -106,6 +119,26 @@ class RunOptions {
   /// This run with or without the planner (true | false | 'auto'), whatever `config.planning`
   /// says.
   final Object? planning;
+}
+
+/// What [Agent.compact] did.
+class CompactResult {
+  const CompactResult({
+    this.compacted = false,
+    this.beforeTokens = 0,
+    this.afterTokens = 0,
+    this.usage = Usage.empty,
+  });
+  final bool compacted;
+  final int beforeTokens;
+  final int afterTokens;
+  final Usage usage;
+  Map<String, Object?> toJson() => {
+    'compacted': compacted,
+    'beforeTokens': beforeTokens,
+    'afterTokens': afterTokens,
+    'usage': usage.toJson(),
+  };
 }
 
 class RunResult {
@@ -549,6 +582,66 @@ class Agent implements HelperAgent {
   void setToolApprovalMode(ToolApprovalMode mode) => approval.mode = mode;
   ToolApprovalMode get toolApprovalMode => approval.mode;
 
+  /// What the executor model takes (`capabilities`): `inputs`, then `vision`, then what is known
+  /// about the model; the prompted (text-only) path takes no PDF or file, and a picture only when
+  /// the model is known to read it.
+  Map<String, bool?> get _accepts {
+    final textOnly = selectToolMode(executorModel, _cfg.toolMode) == 'prompted';
+    final inputs = config.inputs;
+    return {
+      'image':
+          inputs?.images ??
+          config.vision ??
+          (textOnly ? supportsImages(executorModel) == true : supportsImages(executorModel)),
+      'pdf': inputs?.pdf ?? (textOnly ? false : supportsPdf(executorModel)),
+      'file': inputs?.files ?? (textOnly ? false : null),
+    };
+  }
+
+  /// What the agent's model takes besides text: true / false / null (unknown: tried) per kind.
+  ({bool? images, bool? pdf, bool? files}) get capabilities {
+    final a = _accepts;
+    return (images: a['image'], pdf: a['pdf'], files: a['file']);
+  }
+
+  /// Summarise the stored transcript (needs `memory`) now, whatever its size (`force`, default
+  /// true): the before / after size and what the summary cost. A manual call (`/compact`).
+  Future<CompactResult> compact({String? sessionId, AbortSignal? signal, bool force = true}) async {
+    final memory = config.memory;
+    if (memory == null) return const CompactResult();
+    final id = sessionId ?? _cfg.sessionId;
+    final transcript = await memory.load(id);
+    final beforeTokens = estimateMessagesTokens(transcript);
+    var spent = Usage.empty;
+    final compacted = await compressHistory(
+      transcript,
+      summaryModel,
+      CompressOptions(
+        thresholdTokens: _cfg.compaction.thresholdTokens,
+        keepRecent: _cfg.compaction.keepRecentTurns,
+        summaryMaxTokens: _cfg.budgets.compaction,
+        maxInputTokens: (_cfg.compaction.contextWindowTokens * 0.6).floor(),
+        force: force,
+        timeoutMs: _cfg.chatTimeoutMs,
+        abortSignal: signal,
+        onUsage: (u) {
+          spent = spent + u;
+          _charge(id, u);
+        },
+      ),
+    );
+    if (identical(compacted, transcript)) {
+      return CompactResult(beforeTokens: beforeTokens, afterTokens: beforeTokens, usage: spent);
+    }
+    await memory.replace(id, compacted);
+    return CompactResult(
+      compacted: true,
+      beforeTokens: beforeTokens,
+      afterTokens: estimateMessagesTokens(compacted),
+      usage: spent,
+    );
+  }
+
   /// The window the agent fits its runs into.
   int get contextWindowTokens => _cfg.compaction.contextWindowTokens;
 
@@ -912,6 +1005,23 @@ class Agent implements HelperAgent {
       ),
     );
     port?.attach(emit);
+    final images = [...?opts.images, ...?opts.files];
+    final accepts = _accepts;
+    final refusedKind = images.map(attachmentKind).where((k) => accepts[k] == false).firstOrNull;
+    if (refusedKind != null) {
+      // Fail before spending a single token, with a message a user can act on.
+      final err = unsupportedAttachment(
+        modelLabel(executorModel),
+        refusedKind,
+        selectToolMode(executorModel, _cfg.toolMode) == 'prompted'
+            ? 'it runs in the text-only prompted tool mode'
+            : null,
+      );
+      log.warn(err.message);
+      emit(ErrorEvent(phase: 'run', error: err.message));
+      result.finalText = err.message;
+      return result;
+    }
 
     var history = <StoredMessage>[];
     final memory = config.memory;
@@ -1001,9 +1111,26 @@ class Agent implements HelperAgent {
                   : true,
               tools: learning!.tools.keys.toList(),
             ),
+      images: images.isNotEmpty ? images : null,
+      // No file now, but one in an earlier turn: the model is told, or it answers about a
+      // picture it only read the name of.
+      attachmentsNote:
+          images.isEmpty && history.any((m) => m.role == 'user' && hasAttachedMark(m.content))
+          ? noAttachmentNote
+          : null,
     );
-    if (resumed == null) await remember(StoredMessage(role: 'user', content: text));
-    log.info('run: $text');
+    // Memory is text: an image is remembered by its name, not its pixels.
+    if (resumed == null) {
+      await remember(
+        StoredMessage(
+          role: 'user',
+          content: images.isNotEmpty
+              ? '$text\n[attached: ${[for (var i = 0; i < images.length; i++) images[i].name ?? '${attachmentKind(images[i])} ${i + 1}'].join(', ')}]'
+              : text,
+        ),
+      );
+    }
+    log.info('run: $text', images.isNotEmpty ? '(+${images.length} image(s))' : '');
 
     Future<RunResult> stop() async {
       emit(StoppedEvent());

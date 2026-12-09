@@ -54,6 +54,14 @@ class McpSkillsAgentOptions {
   final String? consent;
 }
 
+/// What a model takes besides text (`AgentConfig.inputs`).
+class AgentInputs {
+  const AgentInputs({this.images, this.pdf, this.files});
+  final bool? images;
+  final bool? pdf;
+  final bool? files;
+}
+
 class AgentConfig {
   AgentConfig({
     required this.model,
@@ -87,6 +95,8 @@ class AgentConfig {
     this.thinking,
     this.stageThinking,
     this.promptCaching,
+    this.inputs,
+    this.vision,
     this.compaction,
     this.planning,
     this.replan,
@@ -186,6 +196,14 @@ class AgentConfig {
 
   /// Provider prompt caching (default true).
   final bool? promptCaching;
+
+  /// What the executor model takes besides text (`inputs`): a `false` refuses that kind of
+  /// attachment before a token is spent; absent = what is known about the model
+  /// (`supportsImages` / `supportsPdf`), unknown = tried.
+  final AgentInputs? inputs;
+
+  /// The older switch for pictures (`inputs.images` wins).
+  final bool? vision;
   final CompactionConfig? compaction;
 
   /// Make a plan with the planner (default true); false = one direct step; 'auto' = a short
@@ -289,6 +307,8 @@ class AgentConfig {
     Object? thinking,
     Map<String, Object?>? stageThinking,
     bool? promptCaching,
+    AgentInputs? inputs,
+    bool? vision,
     CompactionConfig? compaction,
     Object? planning,
     bool? replan,
@@ -349,6 +369,8 @@ class AgentConfig {
     thinking: clear.contains('thinking') ? null : (thinking ?? this.thinking),
     stageThinking: clear.contains('stageThinking') ? null : (stageThinking ?? this.stageThinking),
     promptCaching: clear.contains('promptCaching') ? null : (promptCaching ?? this.promptCaching),
+    inputs: clear.contains('inputs') ? null : (inputs ?? this.inputs),
+    vision: clear.contains('vision') ? null : (vision ?? this.vision),
     compaction: clear.contains('compaction') ? null : (compaction ?? this.compaction),
     planning: clear.contains('planning') ? null : (planning ?? this.planning),
     replan: clear.contains('replan') ? null : (replan ?? this.replan),

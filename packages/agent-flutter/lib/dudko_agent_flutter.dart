@@ -2,6 +2,7 @@
 /// and an agent on a server, keys at rest, saved chats, and the chat's widgets.
 library;
 
+export 'package:dudko_agent/dudko_agent.dart' show RunFile, CompactResult;
 export 'src/canvas/geometry.dart';
 export 'src/canvas/labels.dart';
 export 'src/controller/controller.dart';

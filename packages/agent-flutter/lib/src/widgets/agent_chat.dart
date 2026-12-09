@@ -145,6 +145,15 @@ class AgentChat extends StatefulWidget {
     this.onRemoveAttachment,
     this.textOnly = false,
     this.composerToolbar,
+    this.model,
+    this.thinking,
+    this.commands = const [],
+    this.builtinCommands = true,
+    this.skillCommands = true,
+    this.showCommands = true,
+    this.attachmentOptions = const ComposerAttachmentOptions(),
+    this.convertFile,
+    this.longText,
     this.chatId,
     this.onChatChange,
     this.showChatNotHere = true,
@@ -215,6 +224,33 @@ class AgentChat extends StatefulWidget {
   final void Function(ComposerAttachment)? onRemoveAttachment;
   final bool textOnly;
   final Widget? composerToolbar;
+
+  /// The composer's model chip (and switcher: a menu, or the picker for a long list) and thinking
+  /// chip.
+  final ComposerModelChip? model;
+  final ComposerThinkingChip? thinking;
+
+  /// The host's "/" commands (after the built-ins and the agent's skills), e.g. `/orchestrate`.
+  final List<SlashCommand> commands;
+
+  /// /compact /new /stop, the consent modes and /think (default true).
+  final bool builtinCommands;
+
+  /// The agent's skills as "/skill-name …" (default true).
+  final bool skillCommands;
+
+  /// The "/" button (default true; never without commands).
+  final bool showCommands;
+
+  /// The composer's own attachments through the platform's picker (default on; null: off - the
+  /// host's [onAttach] alone). An agent on a server takes text only.
+  final ComposerAttachmentOptions? attachmentOptions;
+
+  /// Turn a file the model cannot read into text (a PDF to Markdown, say).
+  final Future<ConvertedFile?> Function(PickedFile file)? convertFile;
+
+  /// The message box's limit: over it a paste is attached whole, never cut.
+  final ComposerLongText? longText;
 
   /// The composer's agents chip (the run's subagents, Stop for a running one). Default true.
   final bool showAgents;
@@ -611,17 +647,41 @@ class _AgentChatState extends State<AgentChat> {
             children: [?approvals, ?questions, ?elicitations, ?appRequests],
           )
         : null;
+    final textOnly = widget.textOnly || remote;
     final composerFallback = AgentComposer(
       running: s.isRunning,
-      enabled: s.isReady || s.isRunning,
+      status: s.status,
+      ready: s.isReady,
       queued: s.queued,
       undelivered: s.undelivered,
-      onSend: (text, attachments) => unawaited(
-        c.run(
-          text,
-          attachments: attachments.isEmpty ? null : [for (final a in attachments) a.toJson()],
+      onSend: (text, attachments) {
+        final message = composerMessage(text, attachments, longText: widget.longText);
+        unawaited(
+          c.run(
+            message.goal,
+            label: attachments.isEmpty ? null : text,
+            attachments: attachments.isEmpty ? null : [for (final a in attachments) a.toJson()],
+            files: message.files.isEmpty ? null : message.files,
+          ),
+        );
+      },
+      commands: [
+        ...agentCommands(
+          c,
+          AgentLabels.of(context),
+          thinking: widget.thinking,
+          builtins: widget.builtinCommands,
+          skills: widget.skillCommands,
         ),
-      ),
+        ...widget.commands,
+      ],
+      showCommands: widget.showCommands,
+      model: widget.model,
+      thinking: widget.thinking,
+      longText: widget.longText,
+      attachmentOptions: textOnly ? null : widget.attachmentOptions,
+      capabilities: c.capabilities,
+      convertFile: widget.convertFile,
       onSteer: c.send,
       onStop: c.stop,
       onSendUndelivered: c.sendUndelivered,
@@ -629,7 +689,7 @@ class _AgentChatState extends State<AgentChat> {
       attachments: widget.attachments,
       onAttach: widget.onAttach,
       onRemoveAttachment: widget.onRemoveAttachment,
-      textOnly: widget.textOnly || remote,
+      textOnly: textOnly,
       toolbar: widget.composerToolbar,
       showAgents: widget.showAgents,
       subagents: s.subagents,
