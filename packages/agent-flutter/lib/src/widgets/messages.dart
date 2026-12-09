@@ -29,6 +29,8 @@ class TranscriptOptions {
     this.showPlan = true,
     this.activityOpen = false,
     this.showGraph = true,
+    this.showLearned = true,
+    this.showToolCards = true,
   });
   final bool showActivity;
   final bool showToolCalls;
@@ -42,7 +44,19 @@ class TranscriptOptions {
   /// A run in the Orchestrator mode: the "Graph of agents" button under its answer and its visit
   /// rows opening the graph (nothing without `MessageList.onOpenGraph`).
   final bool showGraph;
+
+  /// The lessons an answer wrote down (`learned: a, b`) under it.
+  final bool showLearned;
+
+  /// The host's cards for an answer's tool calls (`MessageList.toolCardBuilder`).
+  final bool showToolCards;
 }
+
+/// A tool call as a card in the answer itself - outside the folded activity, above the text - for
+/// the calls the person should see without opening it (a fact remembered: `MemoryCard`). Return
+/// null for the rest.
+typedef ToolCardBuilder =
+    Widget? Function(BuildContext context, ToolCallView call, ChatMessageView message);
 
 /// The transcript.
 class MessageList extends StatefulWidget {
@@ -57,8 +71,12 @@ class MessageList extends StatefulWidget {
     this.onOpenFile,
     this.footer,
     this.onOpenGraph,
+    this.toolCardBuilder,
   });
   final AgentUiState state;
+
+  /// The host's cards for an answer's tool calls (nothing is drawn without it).
+  final ToolCardBuilder? toolCardBuilder;
   final TranscriptOptions options;
   final MessageBuilder? messageBuilder;
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
@@ -147,6 +165,7 @@ class _MessageListState extends State<MessageList> {
                 replan: isRun ? widget.state.replan : null,
                 options: widget.options,
                 toolCallBuilder: widget.toolCallBuilder,
+                toolCardBuilder: widget.toolCardBuilder,
                 onOpenLink: widget.onOpenLink,
                 onOpenFile: widget.onOpenFile,
                 onOpenGraph: widget.onOpenGraph == null || !widget.options.showGraph
@@ -216,10 +235,12 @@ class _AssistantMessage extends StatefulWidget {
     this.planThought,
     this.replan,
     this.toolCallBuilder,
+    this.toolCardBuilder,
     this.onOpenLink,
     this.onOpenFile,
     this.onOpenGraph,
   });
+  final ToolCardBuilder? toolCardBuilder;
   final ChatMessageView message;
   final TranscriptOptions options;
   final PlanView? plan;
@@ -393,7 +414,32 @@ class _AssistantMessageState extends State<_AssistantMessage> {
                 style: t.text(size: t.fontSize * 0.86, color: t.muted),
               ),
             ),
+          // The host's cards for this answer's tool calls, above its text.
+          if (o.showToolCards && widget.toolCardBuilder != null)
+            for (final s in steps)
+              for (final c in s.toolCalls)
+                if (widget.toolCardBuilder!(context, c, m) case final card?)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: t.gap(6)),
+                    child: card,
+                  ),
           body,
+          if (o.showLearned && m.learned.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(top: t.gap(6)),
+              child: Row(
+                children: [
+                  Icon(Icons.menu_book_outlined, size: 14, color: t.icon),
+                  SizedBox(width: t.gap(4)),
+                  Expanded(
+                    child: Text(
+                      l.t('learnedNow', {'names': m.learned.join(', ')}),
+                      style: t.text(size: t.fontSize * 0.86, color: t.muted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (footer.isNotEmpty)
             Padding(
               padding: EdgeInsets.only(top: t.gap(6)),

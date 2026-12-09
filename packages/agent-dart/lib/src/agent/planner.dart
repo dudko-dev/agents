@@ -9,6 +9,7 @@ import '../llm/generate.dart';
 import '../loop_types.dart';
 import '../parse.dart';
 import '../prompts.dart';
+import '../skills.dart';
 import '../subagent/dynamic_shared.dart';
 import '../tools/ask_user.dart';
 import 'internal.dart';
@@ -39,6 +40,24 @@ List<PlanStep> _toSteps(List<Map<String, Object?>> raw, int cap) {
   ];
 }
 
+/// The planner's picks among the configured skills; an unknown name is dropped, said in the log.
+List<String> _validSkills(AgentContext ctx, Object? names) {
+  final known = {for (final s in ctx.skills ?? const <Skill>[]) s.name};
+  final picked = <String>{
+    if (names is List)
+      for (final n in names)
+        if (n is String) n,
+  }.toList();
+  final kept = picked.where(known.contains).toList();
+  if (kept.length < picked.length) {
+    ctx.log.warn('planner picked unknown skills, dropped:', [
+      for (final n in picked)
+        if (!known.contains(n)) n,
+    ]);
+  }
+  return kept;
+}
+
 Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) async {
   final state = await ctx.state();
   final effectiveGoal = nudge != null ? '$goal\n\n$nudge' : goal;
@@ -55,6 +74,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
         subagents: ctx.subagents ? spawnPlannerNote : null,
         askUser: ctx.askUser ? askUserPlannerNote : null,
         tiers: ctx.tiers != null,
+        skills: ctx.skills != null && ctx.skills!.isNotEmpty ? renderSkillIndex(ctx.skills!) : null,
       ),
     );
     return (call: stageCall(ctx, 'planner', parts.system), prompt: parts.prompt);
@@ -90,7 +110,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
       return PlanOutcome(
         plan: Plan(thought: result.object['thought'] as String, steps: _toSteps(steps, cap)),
         usage: wasted + result.usage,
-        skills: const [],
+        skills: _validSkills(ctx, result.object['skills']),
       );
     } catch (err) {
       if (ctx.aborted) rethrow;
@@ -151,7 +171,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
       ], cap),
     ),
     usage: wasted + result.usage,
-    skills: const [],
+    skills: _validSkills(ctx, parsed.skills),
     failed: failed,
   );
 }

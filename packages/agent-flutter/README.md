@@ -285,6 +285,23 @@ The web build needs `web/auth.html` (the demo has one) and the server's CORS to 
 origin (with `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` for 2026-07-28). On Linux and
 Windows `flutter_web_auth_2` signs in in a web view (`desktop_webview_window`: on Linux
 `libwebkit2gtk-4.1-dev` to build).
+## Skills and the agent's notebook
+
+The Dart core's skills (`AgentConfig.skills`) and notebook (`learning`) work on the device as they
+do in the browser: `SembastSkillStore(db)` keeps the agent's lessons in the app's database (a store
+`skills`) - pass it as `LearningConfig(store: ...)`. The local controller's snapshot has the
+notebook (`learned`: each lesson's name, when it applies, its revision and sources - never its
+instructions), filled from the store when the agent is built and from the run's `skill.learned` /
+`skill.forgotten`; `forgetSkill(name)` drops one of the agent's own (never a host's skill),
+`reloadLearnedSkills()` reads the store again. `save_skill` is a write: in `ask-writes` the consent
+card asks for it.
+
+- `LearnedSkills(lessons: snapshot.learned, onForget: controller.forgetSkill)` - the notebook.
+- An answer says what it wrote down (`learned: a, b`, `TranscriptOptions.showLearned`).
+- `MemoryCard(kind, text, onUndo, undone, problem)` - one fact the host's app remembered, changed or
+  forgot, with Undo (once at a time; "Undone" once the host says so). The package keeps no memory
+  of its own: `AgentChat(toolCardBuilder: (context, call, message) => ...)` draws a card for the
+  tool calls the host says are memory, above the answer's text (`TranscriptOptions.showToolCards`).
 
 ## Not yet
 
@@ -293,7 +310,7 @@ Apps (sandboxed frames), MCP skills and their consent card, voice, the image vie
 (with them the composer's `/orchestrate`, which runs one message as a graph of agents), page
 context; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
-And in the core: MCP Apps and MCP skills, the HTTP+SSE transport; skills and the agent's lessons; models on the device; voice; attachments to a local agent (the core takes
+And in the core: MCP Apps and MCP skills, the HTTP+SSE transport; a graph's skills; models on the device; voice; attachments to a local agent (the core takes
 text); other tabs / several windows on one conversation.
 
 ## Develop

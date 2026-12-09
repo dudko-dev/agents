@@ -150,6 +150,7 @@ class AgentChat extends StatefulWidget {
     this.showElicitations = true,
     this.elicitationBuilder,
     this.onOpenElicitationLink,
+    this.toolCardBuilder,
   });
 
   final AgentController controller;
@@ -237,6 +238,9 @@ class AgentChat extends StatefulWidget {
 
   /// Opens a server's link (URL mode), on the person's tap only. Without it no link is opened.
   final OpenElicitationLink? onOpenElicitationLink;
+
+  /// A tool call as a card in its answer (a fact remembered: `MemoryCard`); null for the rest.
+  final ToolCardBuilder? toolCardBuilder;
 
   @override
   State<AgentChat> createState() => _AgentChatState();
@@ -646,6 +650,7 @@ class _AgentChatState extends State<AgentChat> {
             onOpenLink: widget.onOpenLink,
             onOpenFile: widget.onOpenFile,
             onOpenGraph: (id, focus) => _openGraph(context, id, focus),
+            toolCardBuilder: widget.toolCardBuilder,
           );
     Widget pane(Widget child) => t.isGlass
         ? ClipRect(

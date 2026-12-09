@@ -15,7 +15,8 @@ Connect either:
 
 Then chat: the saved chats on the device (beside the chat, or behind the menu on a phone), the
 seven presets and light / dark (the palette button and the sun), the chat's 33 languages (the
-translate button), Disconnect.
+translate button), Disconnect. On this device the agent keeps a notebook of lessons (in the
+app's database; `save_skill` asks first) - the book button lists them, with Forget.
 
 **MCP servers** (the hub button, on the connect screen too): add your own servers - an https
 address (http only on this device), the protocol, no authorization, a header kept in the vault,

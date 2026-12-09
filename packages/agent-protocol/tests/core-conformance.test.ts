@@ -38,6 +38,7 @@ test('the core scenarios are well formed', () => {
     'triage-direct',
     'tool-search',
     'mcp-tool-call',
+    'learned-lesson',
   ]) {
     assert.ok(names.has(want), `no core scenario ${want}`)
   }

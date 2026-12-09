@@ -1,0 +1,59 @@
+{
+  "protocolVersion": "1",
+  "name": "learned-lesson",
+  "description": "Planning off, learning on: the model writes a lesson down with save_skill (a tool like any other, through the gate), the core keeps it as one of its own skills and says so (skill.learned, never its instructions), and the run answers.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 6,
+    "maxStepsPerTask": 6,
+    "learning": true
+  },
+  "goal": "Fetch the report; the API answered 429 the first time.",
+  "model": {
+    "rules": [
+      {
+        "when": { "stage": "replanner" },
+        "reply": { "json": { "mode": "finish", "decision": "finish", "reason": "done" } }
+      },
+      {
+        "when": { "stage": "executor", "toolResults": 0 },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "save_skill",
+              "args": {
+                "name": "Retry on 429",
+                "description": "When the reports API answers 429 Too Many Requests.",
+                "instructions": "Wait for the Retry-After seconds, then call it again once; never loop faster.",
+                "sources": ["https://docs.example/rate-limits?key=abc"]
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": { "text": "Done; the lesson is saved." }
+  },
+  "expect": {
+    "events": [
+      { "type": "step.tool-call", "name": "save_skill" },
+      {
+        "type": "skill.learned",
+        "name": "retry-on-429",
+        "description": "When the reports API answers 429 Too Many Requests.",
+        "update": false,
+        "sources": ["https://docs.example/rate-limits"]
+      },
+      {
+        "type": "step.tool-result",
+        "name": "save_skill",
+        "ok": true,
+        "output": { "saved": true, "name": "retry-on-429", "update": false }
+      },
+      { "type": "final", "text": "Done; the lesson is saved." }
+    ],
+    "result": { "text": "Done; the lesson is saved.", "steps": 1 },
+    "stages": ["executor", "executor"]
+  }
+}

@@ -159,6 +159,17 @@ class ElicitationView extends JsonView {
   List<String> get fields => [for (final x in list(json, 'fields')) '$x'];
 }
 
+/// A lesson of the agent's notebook (`LessonView`): its name, when it applies, its revision, its
+/// size, where it came from. Never its instructions.
+class LessonView extends JsonView {
+  const LessonView(super.json);
+  String get name => s('name') ?? '';
+  String get description => s('description') ?? '';
+  int get revision => iOrNull('revision') ?? 1;
+  int get chars => i('chars');
+  List<String> get sources => [for (final x in list(json, 'sources')) '$x'];
+}
+
 /// A delegated task in a subagent (`SubagentView`).
 class SubagentView extends JsonView {
   const SubagentView(super.json);
@@ -246,6 +257,9 @@ class ChatMessageView extends JsonView {
   UsageView? get usage => obj(json, 'usage') == null ? null : UsageView(obj(json, 'usage')!);
   int? get durationMs => iOrNull('durationMs');
   List<String> get skills => [for (final x in list(json, 'skills')) '$x'];
+
+  /// The lessons the agent wrote down while it produced this answer (`learned: a, b`).
+  List<String> get learned => [for (final x in list(json, 'learned')) '$x'];
   bool get error => b('error');
   bool get stopped => b('stopped');
 
@@ -294,6 +308,9 @@ class AgentUiState extends JsonView {
   List<UserNoteView> get notes => [for (final x in objs(json, 'notes')) UserNoteView(x)];
   List<String> get undelivered => [for (final x in list(json, 'undelivered')) '$x'];
   List<String> get skills => [for (final x in list(json, 'skills')) '$x'];
+
+  /// The agent's own lessons (the notebook): what its store holds, updated by the run's events.
+  List<LessonView> get learned => [for (final x in objs(json, 'learned')) LessonView(x)];
   List<CompactionView> get compactions => [
     for (final x in objs(json, 'compactions')) CompactionView(x),
   ];

@@ -15,6 +15,7 @@ import '../logger.dart';
 import '../loop_types.dart';
 import '../memory/store.dart';
 import '../prompts.dart';
+import '../skills.dart';
 import '../thinking.dart';
 import '../tiers.dart';
 import '../tools/tool.dart';
@@ -76,6 +77,9 @@ class AgentContext {
     this.userUpdates,
     this.takeRoundUpdates,
     this.mcpInstructions,
+    this.skills,
+    this.activeSkills,
+    this.learning,
   });
 
   ResolvedConfig config;
@@ -122,6 +126,16 @@ class AgentContext {
   /// (`renderMcpInstructions`); null when none sent any or `config.mcpInstructions` is false.
   final String? mcpInstructions;
 
+  /// All the skills (the host's and the agent's lessons): live.
+  final List<Skill>? skills;
+
+  /// The skills active in this run.
+  final List<Skill> Function()? activeSkills;
+
+  /// Set when `config.learning` is on: whether the executor is told to write lessons down, and
+  /// the notebook's tools (a narrowed step still gets them).
+  final ({bool nudge, List<String> tools})? learning;
+
   List<HistoryMessage> get historyMessages => [
     for (final m in history) (role: m.role, content: m.content),
   ];
@@ -159,6 +173,9 @@ class AgentContext {
     userUpdates: userUpdates,
     takeRoundUpdates: takeRoundUpdates,
     mcpInstructions: mcpInstructions,
+    skills: skills,
+    activeSkills: activeSkills,
+    learning: learning,
   );
 
   bool get aborted => signal?.aborted == true;
