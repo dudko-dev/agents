@@ -19,10 +19,12 @@ const addressOf = (page: Page) => {
 
 /** A new pipeline saved under `name`; answers its address. */
 const saveNew = async (page: Page, name: string) => {
-  // From the welcome, or over a canvas (another tab's draft put back): a new pipeline either way.
-  const welcome = page.getByRole('button', { name: 'New pipeline' })
-  await expect(welcome.or(page.locator('.st-editor'))).toBeVisible()
-  if (await welcome.isVisible()) await importDefinition(page)
+  // From the welcome, or over a canvas (another tab's draft put back): a new pipeline either way -
+  // once the page has shown what it opened on ("Opening…" gone).
+  await expect(page.getByText('Opening…')).toHaveCount(0)
+  const editor = page.locator('.st-editor')
+  await expect(page.getByRole('button', { name: 'New pipeline' }).or(editor).first()).toBeVisible()
+  if (!(await editor.isVisible())) await importDefinition(page)
   else {
     await page.getByRole('button', { name: 'New', exact: true }).click()
     await page.locator('.st-editor .awr-pipeline input[type=file]').setInputFiles({
@@ -94,6 +96,14 @@ test('two tabs, two pipelines: the shared draft never replaces what an address n
 }) => {
   await page.goto('./')
   const a = await saveNew(page, 'tab-a')
+  const draftName = (p: Page) =>
+    p.evaluate(
+      () =>
+        (JSON.parse(localStorage.getItem('agent-studio:draft') ?? 'null') as { name?: string })
+          ?.name,
+    )
+  // Tab A's canvas is the draft before tab B opens: B starts on it, at the Studio's own address.
+  await expect.poll(() => draftName(page)).toBe('tab-a')
   const second = await page.context().newPage()
   await second.goto('./')
   const b = await saveNew(second, 'tab-b')
