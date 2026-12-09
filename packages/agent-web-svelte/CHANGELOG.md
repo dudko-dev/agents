@@ -1,3 +1,8 @@
+# 1.5.1 / 2026-12-09
+
+### :bug: Fixes
+- On `@dudko.dev/agent-web-ui` 1.9.1: muted text at 4.5:1 contrast in the light theme (#401)
+
 # 1.5.0 / 2026-12-09
 
 ### :tada: Enhancements

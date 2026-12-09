@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent-web-ui",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "private": false,
   "description": "The framework-free UI logic of @dudko.dev/agent-web, the in-browser LLM agent: the headless reducer that turns the agent's events into UI state, every UI string, the composer's and transcript's pure helpers, voice, saved chats, the sandboxed-frame and MCP Apps security cores, the MCP Apps sandbox page for a server, and the pipeline editor's logic - plus the stylesheets. No React: build a front end for any framework on it.",
   "type": "module",
