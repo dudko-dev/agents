@@ -147,6 +147,9 @@ const Map<String, Object> catalogDe = {
   'compacted': 'Die Unterhaltung wurde zusammengefasst, damit sie passt · {before} → {after} Token',
   'group.commands': 'Befehle',
   'group.consent': 'Erlaubnisse',
+  'commandNeedsText':
+      'Schreiben Sie Ihren Text hinter /{name} und drücken Sie dann die Eingabetaste.',
+  'commandUseExample': 'Ein Beispiel ausprobieren: {title}',
   'cmd.compact': 'Unterhaltung zusammenfassen, um Platz zu schaffen',
   'cmd.new': 'Diese Unterhaltung leeren',
   'cmd.stop': 'Aktuelle Antwort anhalten',

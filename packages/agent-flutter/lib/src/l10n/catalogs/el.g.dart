@@ -146,6 +146,8 @@ const Map<String, Object> catalogEl = {
   'compacted': 'Η συνομιλία συνοψίστηκε για να χωρέσει · {before} → {after} tokens',
   'group.commands': 'Εντολές',
   'group.consent': 'Άδειες',
+  'commandNeedsText': 'Γράψτε το κείμενό σας μετά το /{name} και πατήστε Enter.',
+  'commandUseExample': 'Δοκιμάστε ένα παράδειγμα: {title}',
   'cmd.compact': 'Σύνοψη της συνομιλίας για να ελευθερωθεί χώρος',
   'cmd.new': 'Καθαρισμός αυτής της συνομιλίας',
   'cmd.stop': 'Διακοπή της τρέχουσας απάντησης',

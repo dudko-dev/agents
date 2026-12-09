@@ -152,6 +152,8 @@ const Map<String, Object> catalogUk = {
   'compacted': 'Розмову скорочено, щоб вона вмістилася · {before} → {after} токенів',
   'group.commands': 'Команди',
   'group.consent': 'Дозволи',
+  'commandNeedsText': 'Напишіть текст після /{name} і натисніть Enter.',
+  'commandUseExample': 'Спробувати приклад: {title}',
   'cmd.compact': 'Стиснути розмову, щоб звільнити місце',
   'cmd.new': 'Очистити цю розмову',
   'cmd.stop': 'Зупинити поточну відповідь',

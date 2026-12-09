@@ -144,6 +144,8 @@ const Map<String, Object> catalogSv = {
   'compacted': 'Samtalet sammanfattades för att få plats · {before} → {after} tokens',
   'group.commands': 'Kommandon',
   'group.consent': 'Tillstånd',
+  'commandNeedsText': 'Skriv din text efter /{name} och tryck sedan på Enter.',
+  'commandUseExample': 'Prova ett exempel: {title}',
   'cmd.compact': 'Sammanfatta samtalet för att frigöra utrymme',
   'cmd.new': 'Rensa det här samtalet',
   'cmd.stop': 'Stoppa det pågående svaret',

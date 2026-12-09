@@ -145,6 +145,8 @@ const Map<String, Object> catalogNl = {
   'compacted': 'Het gesprek is samengevat zodat het past · {before} → {after} tokens',
   'group.commands': 'Opdrachten',
   'group.consent': 'Toestemmingen',
+  'commandNeedsText': 'Typ je tekst na /{name} en druk op Enter.',
+  'commandUseExample': 'Probeer een voorbeeld: {title}',
   'cmd.compact': 'Het gesprek samenvatten om ruimte vrij te maken',
   'cmd.new': 'Dit gesprek leegmaken',
   'cmd.stop': 'Het huidige antwoord stoppen',

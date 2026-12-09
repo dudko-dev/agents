@@ -144,6 +144,8 @@ const Map<String, Object> catalogNb = {
   'compacted': 'Samtalen er oppsummert så den får plass · {before} → {after} tokens',
   'group.commands': 'Kommandoer',
   'group.consent': 'Tillatelser',
+  'commandNeedsText': 'Skriv teksten din etter /{name}, og trykk på Enter.',
+  'commandUseExample': 'Prøv et eksempel: {title}',
   'cmd.compact': 'Oppsummer samtalen for å frigjøre plass',
   'cmd.new': 'Tøm denne samtalen',
   'cmd.stop': 'Stopp svaret som pågår',
