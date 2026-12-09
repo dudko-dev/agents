@@ -184,7 +184,11 @@ class LocalAgentController extends AgentController {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
-  }) => _go(goal, label: label, attachments: attachments, files: files);
+
+    /// This run in another mode than the config's ('plan' | 'orchestrator' | 'auto'): the
+    /// composer's `/orchestrate` runs one message as a graph of agents.
+    String? mode,
+  }) => _go(goal, label: label, attachments: attachments, files: files, mode: mode);
 
   @override
   List<Map<String, Object?>> get skills => _agent?.skills ?? const [];
@@ -222,6 +226,7 @@ class LocalAgentController extends AgentController {
     String? label,
     List<Json>? attachments,
     List<RunFile>? files,
+    String? mode,
     String? resumeFromRunId,
   }) async {
     final current = _agent;
@@ -249,6 +254,7 @@ class LocalAgentController extends AgentController {
           sessionId: resumeFromRunId == null ? _sessionId : null,
           resumeFromRunId: resumeFromRunId,
           images: files == null || files.isEmpty ? null : files,
+          mode: mode,
           onEvent: (event) {
             var json = event.toJson();
             final start = json['type'] == 'run.start';

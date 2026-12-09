@@ -464,7 +464,8 @@ ToolSet createSkillTools(
           },
         );
   final readFile = AgentTool(
-    description: 'Read one of a skill\'s bundled files (paths are listed by load_skill); a directory path ("templates/", "." for the root) returns its listing.',
+    description:
+        'Read one of a skill\'s bundled files (paths are listed by load_skill); a directory path ("templates/", "." for the root) returns its listing.',
     inputSchema: const {
       'type': 'object',
       'properties': {

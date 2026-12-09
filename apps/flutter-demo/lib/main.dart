@@ -77,6 +77,8 @@ class _DemoAppState extends State<DemoApp> {
   );
   AgentConfig? _base;
   int _mcpVersion = -1;
+  // The composer's thinking chip: the level every stage of an agent on this device runs at.
+  String _thinking = 'off';
   final _navigator = GlobalKey<NavigatorState>();
 
   @override
@@ -152,6 +154,7 @@ class _DemoAppState extends State<DemoApp> {
 
   void _connectLocal(AgentConfig config) {
     _base = config;
+    _thinking = 'off';
     _mcpVersion = _mcp.version;
     final controller = LocalAgentController(_mcp.applyTo(config));
     setState(() {
@@ -159,6 +162,26 @@ class _DemoAppState extends State<DemoApp> {
       _controller = controller;
       _source = null;
     });
+  }
+
+  /// The model the agent on this device runs (a label: the key's provider has one model here).
+  ComposerModelChip? _modelChip() {
+    final spec = _base?.model;
+    if (_controller is! LocalAgentController || spec is! ProviderModelSpec) return null;
+    return ComposerModelChip(label: spec.model, shortLabel: spec.model.split('/').last);
+  }
+
+  void _setThinking(String level) {
+    final base = _base;
+    final c = _controller;
+    if (base == null || c is! LocalAgentController || c.value.isRunning) return;
+    setState(() => _thinking = level);
+    final next = base.copyWith(
+      thinking: level == 'off' ? null : level,
+      clear: level == 'off' ? const {'thinking'} : const {},
+    );
+    _base = next;
+    c.update(_mcp.applyTo(next));
   }
 
   void _disconnect() {
@@ -264,6 +287,24 @@ class _DemoAppState extends State<DemoApp> {
                       ).showSnackBar(SnackBar(content: Text('Link copied: $href')));
                     },
                     controller: controller,
+                    model: _modelChip(),
+                    thinking: controller is LocalAgentController
+                        ? ComposerThinkingChip(value: _thinking, onChange: _setThinking)
+                        : null,
+                    commands: [
+                      if (controller is LocalAgentController)
+                        SlashCommand(
+                          name: 'orchestrate',
+                          description: 'Run this message as a graph of agents',
+                          args: 'required',
+                          argsHint: 'Describe the task for the graph of agents.',
+                          examples: const [
+                            'Compare three laptops for a student:\nprice, weight, battery life',
+                          ],
+                          run: (task) async => controller.run(task, mode: 'orchestrator'),
+                        ),
+                    ],
+                    longText: const ComposerLongText(maxInputChars: 8000),
                     // Their questions come here; an agent on a server has its own servers.
                     mcp: _source == null ? _mcp : null,
                     onOpenElicitationLink: openElicitationLink,

@@ -59,8 +59,10 @@ AttachmentKind attachmentKind(RunFile f) {
 const _kindLabel = {'image': 'images', 'pdf': 'PDF files', 'file': 'file attachments'};
 
 const _kindHint = {
-  'image': 'Remove the image, or switch to a vision-capable model such as Gemini, Claude or GPT-4o/GPT-5.',
-  'pdf': 'Convert the PDF to text first (e.g. PDF → Markdown), or switch to a model that reads PDFs such as Gemini, Claude or GPT-4o/GPT-5.',
+  'image':
+      'Remove the image, or switch to a vision-capable model such as Gemini, Claude or GPT-4o/GPT-5.',
+  'pdf':
+      'Convert the PDF to text first (e.g. PDF → Markdown), or switch to a model that reads PDFs such as Gemini, Claude or GPT-4o/GPT-5.',
   'file': 'Paste its text instead, or switch to a model that accepts this file type.',
 };
 

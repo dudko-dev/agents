@@ -79,11 +79,12 @@ class PipelineNodeContext {
   final void Function(Map<String, Object?> event) emit;
 }
 
-typedef PipelineNodeRunner = Future<PipelineNodeOutput> Function(
-  Map<String, Object?> node,
-  PipelineNodeInput input,
-  PipelineNodeContext ctx,
-);
+typedef PipelineNodeRunner =
+    Future<PipelineNodeOutput> Function(
+      Map<String, Object?> node,
+      PipelineNodeInput input,
+      PipelineNodeContext ctx,
+    );
 
 class PipelineResult {
   const PipelineResult({

@@ -17,11 +17,13 @@ import 'internal.dart';
 const triageOptions = [
   DecisionOption(
     id: 'direct',
-    description: 'One piece of work: a question to answer, a lookup, a greeting, or one action - at most a few tool calls in a row, with nothing to lay out in advance.',
+    description:
+        'One piece of work: a question to answer, a lookup, a greeting, or one action - at most a few tool calls in a row, with nothing to lay out in advance.',
   ),
   DecisionOption(
     id: 'plan',
-    description: 'Several distinct pieces of work, or work whose parts depend on each other: it needs a plan of steps before it starts.',
+    description:
+        'Several distinct pieces of work, or work whose parts depend on each other: it needs a plan of steps before it starts.',
   ),
 ];
 
@@ -31,7 +33,8 @@ const _prompt =
 /// `mode: 'auto'`'s third answer - a graph of agents (the Orchestrator mode).
 const orchestratorTriageOption = DecisionOption(
   id: 'graph',
-  description: 'Work for SEVERAL agents: parts that run in parallel, work that is checked by a reviewer and sent back for changes, or parts that need different tools or models - a graph of agents.',
+  description:
+      'Work for SEVERAL agents: parts that run in parallel, work that is checked by a reviewer and sent back for changes, or parts that need different tools or models - a graph of agents.',
 );
 
 const triageGraphOptions = [...triageOptions, orchestratorTriageOption];

@@ -86,10 +86,8 @@ class AskUserContext {
   final AbortSignal signal;
 }
 
-typedef AskUserHandler = FutureOr<AskUserAnswer> Function(
-  AskUserRequest request,
-  AskUserContext ctx,
-);
+typedef AskUserHandler =
+    FutureOr<AskUserAnswer> Function(AskUserRequest request, AskUserContext ctx);
 
 class AskUserConfig {
   const AskUserConfig({this.onQuestion, this.timeoutMs, this.maxPerRun});

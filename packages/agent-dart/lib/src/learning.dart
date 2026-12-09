@@ -315,7 +315,8 @@ Future<Learning> createLearning(
           },
           'instructions': {
             'type': 'string',
-            'description': 'What to do NEXT TIME, in order, starting from the approach that works (e.g. `Pass format "jpg"`). The approach that failed goes last, as what to avoid. Short markdown, not a story of what happened.',
+            'description':
+                'What to do NEXT TIME, in order, starting from the approach that works (e.g. `Pass format "jpg"`). The approach that failed goes last, as what to avoid. Short markdown, not a story of what happened.',
           },
           'sources': {
             'type': 'array',
@@ -331,7 +332,8 @@ Future<Learning> createLearning(
       execute: (input, options) => save((input as Map).cast<String, Object?>(), options),
     ),
     forgetSkillToolName: AgentTool(
-      description: 'Delete a lesson YOU wrote earlier that turned out wrong or outdated. Skills the host configured cannot be deleted.',
+      description:
+          'Delete a lesson YOU wrote earlier that turned out wrong or outdated. Skills the host configured cannot be deleted.',
       inputSchema: const {
         'type': 'object',
         'properties': {

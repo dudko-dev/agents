@@ -80,12 +80,13 @@ class StageOverride implements StageInput {
 }
 
 /// Builds a model of one provider type from a resolved spec and its key.
-typedef ProviderFactory = LanguageModel Function(
-  ProviderModelSpec spec,
-  String? apiKey, {
-  required String clientName,
-  http.Client? client,
-});
+typedef ProviderFactory =
+    LanguageModel Function(
+      ProviderModelSpec spec,
+      String? apiKey, {
+      required String clientName,
+      http.Client? client,
+    });
 
 const _requiresBaseUrl = {'openai-compatible'};
 

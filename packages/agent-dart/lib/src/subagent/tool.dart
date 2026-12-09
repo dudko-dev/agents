@@ -209,7 +209,8 @@ AgentTool createSubagentTool(
       'properties': {
         'task': {
           'type': 'string',
-          'description': 'A complete, self-contained task: the subagent sees nothing of your context except this text.',
+          'description':
+              'A complete, self-contained task: the subagent sees nothing of your context except this text.',
         },
         if (profileNames.isNotEmpty)
           'profile': {

@@ -67,7 +67,14 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   window, run-level token limits, `chatTimeoutMs` paused while a person is asked, thinking per
   stage, context editing inside a step, history and step-log compaction with the same
   `estimateTokens`; `RunControl` (messages into a running run, `subagents()`, `stopSubagent(id)`);
-  a `ContextStore` with `MemoryStore`; `runErrorOf`.
+  a `ContextStore` with `MemoryStore`; `runErrorOf`; `agent.compact()` (summarise the stored
+  conversation now).
+- **Attachments**: `RunOptions(images: [...], files: [...])` (`RunFile`: bytes, base64, a data URL
+  or an http(s) URL) reach the planner, the executor and the synthesizer as file parts; a model
+  known not to take a kind (`inputs`, `vision`, else `supportsImages` / `supportsPdf`) ends the run
+  before a token is spent with the TypeScript's words, a provider's refusal becomes the same clear
+  error, memory keeps the names (`[attached: ...]`) and the next message without files is told so;
+  `agent.capabilities`.
 - **Subagents**: `createSubagentTool` (a subagent the host defines: `{ task }` and optional named
   `profiles`, its host tools behind the PARENT's consent gate, `maxConcurrent`, `timeoutMs` that
   does not count a person's wait, `outputMaxChars`) and `subagents: SubagentsConfig(dynamic: ...)`
@@ -258,8 +265,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 A graph's `mcpServers`; skills
 a graph's `skills` and a node of kind `human` (the Orchestrator mode names
 none of them yet); `chooseMode` (the triage
-alone, for a host that runs the stages itself); media tools (images, speech, transcription) and attachments
-(the providers already send pictures); web fetch / web search; the sandbox (`run_js`); page
+alone, for a host that runs the stages itself); media tools (images, speech, transcription; an audio attachment is not
+transcribed); web fetch / web search; the sandbox (`run_js`); page
 context; the action record; on-device models (the WebLLM equivalents); the vault - keys go
 through a `CredentialStore` the host gives, and the Flutter package will add one on the platform's
 secure storage; the client of the swarm gateway (HTTP + SSE).

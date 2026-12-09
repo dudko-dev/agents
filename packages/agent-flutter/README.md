@@ -121,8 +121,8 @@ as Markdown; tokens by kind and the duration), `StepList` / `ToolCallRow`, `Tool
 on a server), `ApprovalModeSwitch` (Auto / Ask / Ask always / Read only), `QuestionPrompt` (one
 question at a time, "1 of 2", options as buttons or toggles with Send, "Other…" for the person's
 words, Skip, the time left, keys 1-6), `AgentComposer` (Enter sends, Shift+Enter a new line;
-while the agent works it steers; Stop; the queue; "Not delivered" with Send now / Discard;
-attachments kept minimal: the host's own picker through `onAttach`, chips to remove; the agents
+while the agent works it steers; Stop; the queue; "Not delivered" with Send now / Discard; the
+commands, the model and thinking chips, attachments and the long-text rule - below; the agents
 chip - the run's agents at work, a menu of them with Stop for a running one), `SubagentTree` /
 `SubagentRow` (the run's subagents and the helpers the model started, nested by who started whom,
 each with its status, model, tokens, tool calls and time, its tools, what it is doing or its
@@ -164,6 +164,45 @@ showUsage, showThoughts, showPlan, activityOpen, showGraph)`; and builders that 
 toggles and expanded / collapsed states announced, the status a live region; text over its
 surface at 4.5:1 or more (a test runs Flutter's tap-target, label and contrast guidelines at 320 px
 in every preset, light and dark). A phone of 320 px wide is the floor: nothing overflows.
+
+### The composer
+
+The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
+(`lib/src/composer/`) and held to the TypeScript by fixtures (`tool/gen_composer_fixtures.mjs`):
+
+- **Commands.** "/" opens the matching commands (the "/" button all of them), grouped, arrows /
+  Tab / Enter / Escape: the built-ins `/compact` (`controller.compact()`: the core summarises the
+  conversation now), `/new`, `/stop`, `/autopilot`, `/ask`, `/ask-all`, `/read-only` and `/think`
+  (with a thinking chip) - `builtinCommands: false` leaves them out; the agent's skills as
+  "/skill-name …" (`skillCommands`); and the host's (`commands: [SlashCommand(...)]`). A command
+  with `args: 'required'` (the demo's `/orchestrate`, which runs one message as a graph of agents:
+  `LocalAgentController.run(task, mode: 'orchestrator')`) puts "/name " in the box when picked and
+  says what to type (`argsHint`) - Enter with nothing after the name keeps the box, never runs it
+  empty; `examples` are buttons that put a ready text in the box (editable, not sent).
+- **Model and thinking.** `model: ComposerModelChip(label, shortLabel, options, value, onSelect)`:
+  a short list is a menu with its sections' headings (`section`); from 20 models on (a gateway
+  lists thousands) the chip opens the model picker - a search where separators and case do not
+  count (`gpt5` finds GPT-5), the matches marked, grouped by vendor, pinned (`pinned`, `onPin`) and
+  recent (`recent`) models first, a lazily built list (the app's picker, its `model-search.ts`
+  ported). `thinking: ComposerThinkingChip(value, onChange)`: Default / No thinking / Low / Medium
+  / High, or your levels.
+- **Attachments.** "+" opens the platform's picker (`file_picker`; `attachmentOptions` - on by
+  default, null for off, `pick:` your own). A picture is downscaled on the device to 1568 px /
+  1.15 MP (PNG stays PNG, the rest goes as JPEG - WebP as PNG: no WebP encoder on the device; GIF
+  and SVG as they are), a text file is inlined into the message, a PDF or another file goes to the
+  model as a file part when the model takes it (`controller.capabilities`; a refusal says why) -
+  the Dart core's `RunOptions.images` / `files`; `convertFile` turns a file the model cannot read
+  into text. The web's bounds: 20 MB sent per file, 50 MB / 200 MP for an original the composer
+  shrinks or converts (the pixels read from the file's header, nothing decoded), 20 pictures and
+  20 MB in one message - what does not fit is said, never dropped in silence. An agent on a server
+  takes text only (no "+").
+- **The long-text rule.** `longText: ComposerLongText(maxInputChars: 8000)`: one character typed
+  into a full box stops there; any longer text that would take it over (a paste, a keyboard's
+  chip, a draft) is attached WHOLE as `pasted-<date-time>.txt` - never cut; without attachments it
+  is refused in words. The counter shows from 90% of the limit.
+- **A send before the agent is ready.** While the agent starts, a send waits ("Sends when the
+  assistant is ready", with "Do not send") and goes once it is ready; an agent that could not
+  start, or none, refuses it in words and keeps the text.
 
 ### Labels in 33 languages
 
@@ -403,12 +442,10 @@ card asks for it.
 
 ## Not yet
 
-The other chat parts of the React package: files and the workspace panel, generated media, voice, the image viewer, the model and thinking menus, slash commands
-(with them the composer's `/orchestrate`, which runs one message as a graph of agents), page
-context; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
+The other chat parts of the React package: files and the workspace panel, generated media,
+voice, the image viewer, page context; files dropped or pasted into the composer; the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
-And in the core: a graph's skills; models on the device; voice; attachments to a local agent (the core takes
-text); other tabs / several windows on one conversation.
+And in the core: a graph's skills; models on the device; voice; speech in an attachment (the core's transcription); other tabs / several windows on one conversation.
 
 ## Develop
 
