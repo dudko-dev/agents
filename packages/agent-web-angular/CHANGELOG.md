@@ -1,3 +1,8 @@
+# 1.4.3 / 2026-12-09
+
+### :bug: Fixes
+- On `@dudko.dev/agent-web-ui` 1.8.1: a new chat's id is a UUID, existing ids kept; the chats list ordered by its records' times (#391)
+
 # 1.4.2 / 2026-12-09
 
 ### :tada: Enhancements
