@@ -170,10 +170,20 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   https only (a loopback host aside), for the server and every OAuth endpoint. Nothing navigates:
   `needsAuthorization` and `authorizationUrl` tell the host to open the page, and
   `finishMcpOAuth` takes what came back.
+- **MCP elicitation** (`onElicitation`, `elicitation` of `ConnectMcpOptions`): a server's question
+  in the middle of a tool call - a form, or with `elicitation.url` a link - answered by the HOST,
+  never the model, as the browser core does (`mcp/elicitation.ts` ported): the form reduced to the
+  flat subset before a host sees it, the answer checked against it before the server does, caps
+  per call (5) and per run (20), a time limit (300 s, the step's own limit paused meanwhile), a
+  failed handler said by its kind, a helper's call refused unless `subagents`, the link https (or
+  loopback) without credentials and never opened here; 2025: `elicitation/create` with a server's
+  calls one at a time, 2026-07-28: `input_required` rounds with the answers and `requestState`
+  sent back as received. Without a handler nothing is declared. Events
+  `mcp.elicitation-requested` / `mcp.elicitation-answered` carry field names, never a value.
 
 ## Not yet (later stages)
 
-MCP elicitation (a server's questions), MCP skills, MCP Apps (sandboxed frames), the deprecated
+MCP skills, MCP Apps (sandboxed frames), the deprecated
 HTTP+SSE transport and enterprise-managed authorization (ID-JAG); a graph's `mcpServers`; skills
 and the agent's own lessons (learning; a graph's `skills`, a
 node of kind `human` - the Orchestrator mode names none of them yet); `chooseMode` (the triage

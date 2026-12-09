@@ -60,6 +60,12 @@ avoided goes in the README.
 - `lib/src/store/chat_binding.dart` — `ChatBinding`, `isChatId`, `ChatChangeCause`: a port of
   agent-web-ui's `chat-binding.ts` (`AgentChat`'s `chatId` / `onChatChange`); a change to one is
   made in the other. `test/chat_binding_test.dart`.
+- `lib/src/mcp/` — `mcp_servers.dart` (`McpServers`: the person's MCP servers, their secrets in the
+  vault bound to the address, the OAuth round trip through `flutter_web_auth_2`, a rule per tool,
+  `applyTo`), `elicitation_form.dart` (a port of agent-web-ui's `elicitation.ts`: the queue, the
+  form's fields / draft / answer, the link). Widgets: `widgets/mcp.dart` (`ElicitationPrompt`,
+  `McpServersPanel`, `McpServerForm`). Tests: `test/mcp_servers_test.dart` (against the real test
+  servers, through the Dart core's `test/helpers/mcp_servers.ts`), `test/mcp_widgets_test.dart`.
 - `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`,
   `SembastRunStore` - the core's run checkpoints, `LocalAgentController.resume`),
   `database_io.dart` / `database_web.dart`.
@@ -122,5 +128,9 @@ unscoped store answering nothing, a ref two providers share, the record's shape)
 (non-extractable key, ciphertext only, a fresh IV), the controller applying `scopedTo`,
 `withoutOwnWords`, the remote controller (the protocol version, the cursor skip), and the Markdown
 parser (links only http(s) / mailto never decoded, workspace paths decoded before the check, a
-link's words hold no link, raw HTML as text): each guard has a test, and a change to one needs a mutation check (break it, see
+link's words hold no link, raw HTML as text), and MCP's (headers and tokens in the vault bound to
+the server's address, https only for credentials, only the app's own redirect read back, secrets
+deleted with the server, the host's rules over the servers'; the question card: the server's text
+plain, the form checked before it is sent and sent once, an unsafe link never offered, a new
+question from an empty form, the queue cancelled on a stop and on dispose): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).

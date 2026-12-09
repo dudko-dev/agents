@@ -140,6 +140,25 @@ class QuestionView extends JsonView {
   String? get reason => s('reason');
 }
 
+/// A server's question as the reducer keeps it (`ElicitationView`): never a value the person
+/// typed - the names of the fields an accepted form had, at most.
+class ElicitationView extends JsonView {
+  const ElicitationView(super.json);
+  String get id => s('id') ?? '';
+  String get server => s('server') ?? '';
+  String get tool => s('tool') ?? '';
+  String get mode => s('mode') ?? 'form';
+  String get message => s('message') ?? '';
+  String? get stepId => s('stepId');
+  Json? get subagent => obj(json, 'subagent');
+
+  /// `pending`, `accepted`, `declined` or `cancelled`.
+  String get status => s('status') ?? 'pending';
+  bool get automatic => b('automatic');
+  String? get reason => s('reason');
+  List<String> get fields => [for (final x in list(json, 'fields')) '$x'];
+}
+
 /// A delegated task in a subagent (`SubagentView`).
 class SubagentView extends JsonView {
   const SubagentView(super.json);
@@ -266,6 +285,9 @@ class AgentUiState extends JsonView {
   List<ApprovalView> get approvals => [for (final x in objs(json, 'approvals')) ApprovalView(x)];
   List<SubagentView> get subagents => [for (final x in objs(json, 'subagents')) SubagentView(x)];
   List<QuestionView> get questions => [for (final x in objs(json, 'questions')) QuestionView(x)];
+  List<ElicitationView> get elicitations => [
+    for (final x in objs(json, 'elicitations')) ElicitationView(x),
+  ];
   List<QueuedMessageView> get queued => [
     for (final x in objs(json, 'queued')) QueuedMessageView(x),
   ];

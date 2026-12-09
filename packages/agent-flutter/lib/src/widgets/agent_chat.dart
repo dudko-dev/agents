@@ -14,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 import '../controller/controller.dart';
 import '../controller/remote_controller.dart';
 import '../l10n/labels.dart';
+import '../mcp/elicitation_form.dart';
+import '../mcp/mcp_servers.dart';
 import '../state/json.dart';
 import '../state/types.dart';
 import '../store/chat_binding.dart';
@@ -21,6 +23,7 @@ import '../store/chat_store.dart';
 import '../theme/theme.dart';
 import 'composer.dart';
 import 'graph.dart';
+import 'mcp.dart';
 import 'messages.dart';
 import 'parts.dart';
 import 'prompts.dart';
@@ -143,6 +146,10 @@ class AgentChat extends StatefulWidget {
     this.chatId,
     this.onChatChange,
     this.showChatNotHere = true,
+    this.mcp,
+    this.showElicitations = true,
+    this.elicitationBuilder,
+    this.onOpenElicitationLink,
   });
 
   final AgentController controller;
@@ -220,6 +227,16 @@ class AgentChat extends StatefulWidget {
 
   /// The "This chat is not on this device" notice (`chatNotHere`, dismissible). Default true.
   final bool showChatNotHere;
+
+  /// The person's MCP servers: their questions (elicitation) are shown as cards above the
+  /// message box, with the run's questions nobody answered.
+  final McpServers? mcp;
+  final bool showElicitations;
+  final Widget Function(BuildContext context, List<PendingElicitation> pending, Widget fallback)?
+  elicitationBuilder;
+
+  /// Opens a server's link (URL mode), on the person's tap only. Without it no link is opened.
+  final OpenElicitationLink? onOpenElicitationLink;
 
   @override
   State<AgentChat> createState() => _AgentChatState();
@@ -539,8 +556,27 @@ class _AgentChatState extends State<AgentChat> {
             return widget.questionBuilder?.call(context, s.pendingQuestions, fallback) ?? fallback;
           })()
         : null;
-    final waiting = (approvals != null || questions != null)
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [?approvals, ?questions])
+    final mcp = widget.mcp;
+    final elicitations = widget.showElicitations && mcp != null
+        ? ListenableBuilder(
+            listenable: mcp,
+            builder: (context, _) {
+              final fallback = ElicitationPrompt(
+                elicitations: mcp.pendingElicitations,
+                outcomes: s.elicitations,
+                onAnswer: mcp.answerElicitation,
+                onOpenLink: widget.onOpenElicitationLink,
+              );
+              return widget.elicitationBuilder?.call(context, mcp.pendingElicitations, fallback) ??
+                  fallback;
+            },
+          )
+        : null;
+    final waiting = (approvals != null || questions != null || elicitations != null)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [?approvals, ?questions, ?elicitations],
+          )
         : null;
     final composerFallback = AgentComposer(
       running: s.isRunning,
