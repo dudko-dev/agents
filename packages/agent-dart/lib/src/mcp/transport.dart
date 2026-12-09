@@ -244,6 +244,7 @@ class McpTransport {
     this.requestTimeoutMs = mcpDefaultRequestTimeoutMs,
     this.maxMessageBytes = mcpMaxMessageBytes,
     this.log,
+    this.sse = false,
   });
 
   final Uri url;
@@ -255,6 +256,11 @@ class McpTransport {
   final int requestTimeoutMs;
   final int maxMessageBytes;
   final void Function(String level, String message)? log;
+
+  /// The deprecated HTTP+SSE transport (2024-11-05): [url] is the GET stream, whose `endpoint`
+  /// event names where to POST (the same origin only); every answer and notice arrives on that
+  /// stream. The 2025 revisions only.
+  final bool sse;
 
   McpNotificationHandler? onNotification;
   McpServerRequestHandler? onRequest;
@@ -276,6 +282,12 @@ class McpTransport {
   /// version probe did not reach the server (a network failure): an `auto` connection then
   /// speaks the 2025 revisions, as the TypeScript cores' SDK does.
   Future<McpHandshake> connect(String mode, {void Function()? onProbeBlocked}) async {
+    if (sse) {
+      if (mode != 'legacy') {
+        throw ArgumentError('the HTTP+SSE transport speaks the 2025 revisions only');
+      }
+      await _openSse();
+    }
     if (mode != 'legacy') {
       Map<String, Object?>? discovered;
       Object? refusal;
@@ -451,10 +463,11 @@ class McpTransport {
     String verb,
     Map<String, String> h,
     String? body,
-    AbortSignal signal,
-  ) async {
+    AbortSignal signal, {
+    Uri? target,
+  }) async {
     signal.throwIfAborted();
-    final req = http.AbortableRequest(verb, url, abortTrigger: signal.whenAborted)
+    final req = http.AbortableRequest(verb, target ?? url, abortTrigger: signal.whenAborted)
       ..headers.addAll(h)
       ..followRedirects = false;
     if (body != null) req.body = body;
@@ -478,6 +491,7 @@ class McpTransport {
     Object? expectId,
   }) async {
     final encoded = jsonEncode(message);
+    if (sse) return _postSse(encoded, signal, expectId: expectId);
     for (var attempt = 0; ; attempt++) {
       final token = await auth?.accessToken();
       final res = await _send('POST', _headersFor(method, params, token), encoded, signal);
@@ -626,6 +640,179 @@ class McpTransport {
     } catch (_) {}
   }
 
+  // ── the deprecated HTTP+SSE transport (2024-11-05) ──
+
+  Uri? _endpoint;
+  StreamSubscription<_Event>? _sseStream;
+  final _waiting = <String, Completer<Map<String, Object?>>>{};
+
+  /// Open the GET stream and wait for its `endpoint` event. A 401 is answered once through
+  /// [auth] (the SDK's `onUnauthorized`); the endpoint must be on the stream's own origin.
+  Future<void> _openSse() async {
+    final local = AbortController();
+    _open.add(local);
+    final endpoint = Completer<Uri>();
+    for (var attempt = 0; ; attempt++) {
+      final token = await auth?.accessToken();
+      final res = await _send(
+        'GET',
+        {
+          ...headers,
+          'accept': 'text/event-stream',
+          if (token != null) 'authorization': 'Bearer $token',
+        },
+        null,
+        local.signal,
+      );
+      if (res.statusCode == 401) {
+        final challenge = McpAuthChallenge.parse(res.headers['www-authenticate']);
+        await _drain(res);
+        if (attempt == 0 && auth != null && await auth!.unauthorized(challenge)) continue;
+        throw McpUnauthorizedError(
+          'the MCP server requires an authorization${auth == null ? '' : ' - a person must sign in'}',
+        );
+      }
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        await _drain(res);
+        throw McpHttpError(res.statusCode, 'SSE error: HTTP ${res.statusCode}');
+      }
+      if (!(res.headers['content-type'] ?? '').contains('text/event-stream')) {
+        await _drain(res);
+        throw McpHttpError(res.statusCode, 'SSE error: the answer is not an event stream');
+      }
+      _sseStream = _readEvents(res.stream, maxMessageBytes).listen(
+        (ev) {
+          if (ev.event == 'endpoint') {
+            // One session per connection: a second endpoint is not followed.
+            if (endpoint.isCompleted) return;
+            final Uri target;
+            try {
+              target = url.resolve(ev.data.trim());
+            } catch (_) {
+              endpoint.completeError(const FormatException('the SSE endpoint is not a URL'));
+              return;
+            }
+            if (target.origin != url.origin) {
+              endpoint.completeError(
+                StateError('Endpoint origin does not match connection origin: ${target.origin}'),
+              );
+              return;
+            }
+            endpoint.complete(target);
+            return;
+          }
+          if (ev.event != null && ev.event != 'message') return;
+          if (utf8.encode(ev.data).length > maxMessageBytes) {
+            _failSse(McpMessageTooLargeError(maxMessageBytes));
+            return;
+          }
+          final Object? decoded;
+          try {
+            decoded = _decode(ev.data);
+          } catch (e) {
+            log?.call('warn', 'SSE stream: $e');
+            return;
+          }
+          final notices = <Object?>[];
+          for (final m in decoded is List ? decoded : [decoded]) {
+            final msg = _objectOrNull(m);
+            if (msg == null) continue;
+            if (msg['method'] == null && msg['id'] != null) {
+              _waiting.remove('${msg['id']}')?.complete(msg);
+            } else {
+              notices.add(msg);
+            }
+          }
+          if (notices.isNotEmpty) unawaited(_dispatch(notices, null));
+        },
+        onError: (Object e) {
+          if (!endpoint.isCompleted) endpoint.completeError(e);
+          _failSse(e);
+        },
+        onDone: () {
+          final ended = StateError('the MCP server ended the SSE stream');
+          if (!endpoint.isCompleted) endpoint.completeError(ended);
+          _failSse(ended);
+          if (!_closed) log?.call('warn', 'the SSE stream ended');
+        },
+        cancelOnError: true,
+      );
+      break;
+    }
+    try {
+      _endpoint = await endpoint.future;
+    } catch (_) {
+      unawaited(_sseStream?.cancel().catchError((Object _) {}));
+      rethrow;
+    }
+  }
+
+  void _failSse(Object error) {
+    final waiting = [..._waiting.values];
+    _waiting.clear();
+    for (final w in waiting) {
+      if (!w.isCompleted) w.completeError(error);
+    }
+  }
+
+  /// POST one message to the endpoint (answered 202); a request's response is read off the
+  /// stream. A 401 is answered once through [auth].
+  Future<Map<String, Object?>?> _postSse(
+    String encoded,
+    AbortSignal signal, {
+    Object? expectId,
+  }) async {
+    final endpoint = _endpoint;
+    if (endpoint == null) throw StateError('Not connected');
+    Completer<Map<String, Object?>>? waiter;
+    if (expectId != null) {
+      waiter = Completer<Map<String, Object?>>();
+      _waiting['$expectId'] = waiter;
+    }
+    try {
+      for (var attempt = 0; ; attempt++) {
+        final token = await auth?.accessToken();
+        final res = await _send(
+          'POST',
+          {
+            ...headers,
+            'content-type': 'application/json',
+            if (version.isNotEmpty) 'mcp-protocol-version': version,
+            if (token != null) 'authorization': 'Bearer $token',
+          },
+          encoded,
+          signal,
+          target: endpoint,
+        );
+        if (res.statusCode == 401) {
+          final challenge = McpAuthChallenge.parse(res.headers['www-authenticate']);
+          await _drain(res);
+          if (attempt == 0 && auth != null && await auth!.unauthorized(challenge)) continue;
+          throw McpUnauthorizedError(
+            'the MCP server requires an authorization${auth == null ? '' : ' - a person must sign in'}',
+          );
+        }
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          final text = await _readBounded(res.stream, 64 * 1024).catchError((_) => '');
+          throw McpHttpError(
+            res.statusCode,
+            'Error POSTing to endpoint (HTTP ${res.statusCode})${text.isNotEmpty ? ': ${text.length > 300 ? text.substring(0, 300) : text}' : ''}',
+          );
+        }
+        await _drain(res);
+        break;
+      }
+      if (waiter == null) return null;
+      final answer = await Future.any([
+        waiter.future,
+        signal.whenAborted.then<Map<String, Object?>>((_) => throw signal.reason ?? AbortError()),
+      ]);
+      return _resultOf(answer);
+    } finally {
+      if (expectId != null) _waiting.remove('$expectId');
+    }
+  }
+
   // ── the 2025 GET stream ──
 
   StreamSubscription<_Event>? _getStream;
@@ -642,7 +829,7 @@ class McpTransport {
   /// Open the server's notice stream (the 2025 revisions' GET), and open it again when it ends.
   /// A server that answers 405 offers none.
   void openNoticeStream() {
-    if (era != 'legacy' || _closed) return;
+    if (era != 'legacy' || _closed || sse) return;
     unawaited(_openGet());
   }
 
@@ -822,6 +1009,8 @@ class McpTransport {
     if (_closed) return;
     _closed = true;
     _getRetry?.cancel();
+    _failSse(StateError('the MCP connection is closed'));
+    unawaited(_sseStream?.cancel().catchError((Object _) {}));
     // Abort first (the requests' and streams' sockets go), then let the readers go without
     // waiting on them: a reader parked on a stream that never ends is not waited for.
     for (final c in [..._open]) {
@@ -829,7 +1018,7 @@ class McpTransport {
     }
     _open.clear();
     unawaited(_getStream?.cancel().catchError((Object _) {}));
-    if (era == 'legacy' && sessionId != null) {
+    if (era == 'legacy' && sessionId != null && !sse) {
       try {
         final token = await auth?.accessToken();
         final res = await _send(

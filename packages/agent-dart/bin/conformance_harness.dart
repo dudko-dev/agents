@@ -74,6 +74,7 @@ Future<Map<String, Object?>> _run(
             e.key: McpHttpServerConfig(
               url: asObject(e.value)!['url'] as String,
               protocol: asObject(e.value)!['protocol'] == 'modern' ? 'modern' : null,
+              transport: asObject(e.value)!['transport'] == 'sse' ? 'sse' : null,
             ),
         });
   for (final r in mcp?.results ?? const <McpServerResult>[]) {

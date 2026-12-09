@@ -1238,6 +1238,12 @@ export const startLocalMcpServer = async (
         .send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
         .catch(() => undefined)
     }
+    // The HTTP+SSE sessions: the notice goes down the session's one stream.
+    for (const transport of sseSessions.values()) {
+      void transport
+        .send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
+        .catch(() => undefined)
+    }
   }
 
   return {

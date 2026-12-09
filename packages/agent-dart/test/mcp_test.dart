@@ -215,6 +215,100 @@ void main() {
     });
   }
 
+  group('HTTP+SSE, the deprecated 2024-11-05 transport (transport: sse)', () {
+    late LocalMcp mcp;
+    setUpAll(() async {
+      mcp = await LocalMcp.start({'sse': true, 'requireAuth': true});
+      await mcp.send({'cmd': 'addToken', 'name': 'sse-token'});
+    });
+    tearDownAll(() => mcp.close());
+
+    test('the stream names the endpoint; tools mounted, called, notices read off it', () async {
+      final sseUrl = mcp.info['sseUrl'] as String;
+      final changed = Completer<String>();
+      final c = await connectMcpHttp(
+        {
+          'old': McpHttpServerConfig(
+            url: sseUrl,
+            transport: 'sse',
+            headers: {'Authorization': 'Bearer sse-token'},
+          ),
+        },
+        ConnectMcpOptions(
+          onToolsChanged: (s) {
+            if (!changed.isCompleted) changed.complete(s);
+          },
+        ),
+      );
+      addTearDown(c.close);
+      expect(c.results.single.connected, isTrue, reason: c.results.single.error);
+      expect(c.protocols.single.era, 'legacy');
+      expect(c.tools.keys, containsAll(['old__echo', 'old__secret']));
+      expect(c.tools['old__secret']!.readOnly, isTrue);
+      expect(await callTool(c, 'old__echo', {'text': 'sse'}), 'echo:sse');
+      // A tool list change arrives on the same stream (no GET stream of its own).
+      await mcp.send({'cmd': 'addTool', 'name': 'sse_extra'});
+      expect(await changed.future.timeout(const Duration(seconds: 10)), 'old');
+      await c.refreshServer('old');
+      // (The test server builds an SSE session's tool list once: the list read again is the same.)
+      expect(c.tools.keys, contains('old__echo'));
+      await mcp.send({'cmd': 'removeTool', 'name': 'sse_extra'});
+    });
+
+    test('without the header the stream is refused as an authorization', () async {
+      final c = await connectMcpHttp({
+        'old': McpHttpServerConfig(url: mcp.info['sseUrl'] as String, transport: 'sse'),
+      });
+      expect(c.results.single.connected, isFalse);
+      expect(c.results.single.needsAuthorization, isTrue);
+    });
+
+    test('guard: the 2025 revisions only; an unknown transport is a configuration error', () async {
+      expect(mcpHttpTransportOf(null, 'legacy', 's'), 'streamable-http');
+      expect(mcpHttpTransportOf('sse', 'legacy', 's'), 'sse');
+      expect(() => mcpHttpTransportOf('sse', 'auto', 's'), throwsArgumentError);
+      expect(() => mcpHttpTransportOf('sse', 'modern', 's'), throwsArgumentError);
+      expect(() => mcpHttpTransportOf('websocket', 'legacy', 's'), throwsArgumentError);
+      final c = await connectMcpHttp({
+        'old': McpHttpServerConfig(
+          url: mcp.info['sseUrl'] as String,
+          transport: 'sse',
+          protocol: 'auto',
+        ),
+      });
+      expect(c.results.single.connected, isFalse);
+      expect(c.results.single.error, contains('the 2025 revisions only'));
+    });
+  });
+
+  test('guard: an SSE endpoint on another origin is refused before anything is posted', () async {
+    var posts = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) async {
+      if (req.method == 'POST') {
+        posts += 1;
+        req.response.statusCode = 202;
+        await req.response.close();
+        return;
+      }
+      req.response.headers.set('content-type', 'text/event-stream');
+      req.response.bufferOutput = false;
+      req.response.write('event: endpoint\ndata: http://evil.example/messages?sessionId=1\n\n');
+      await req.response.flush();
+    });
+    final c = await connectMcpHttp({
+      'old': McpHttpServerConfig(
+        url: 'http://127.0.0.1:${server.port}/sse',
+        transport: 'sse',
+        connectTimeoutMs: 5000,
+      ),
+    });
+    expect(c.results.single.connected, isFalse);
+    expect(c.results.single.error, contains('does not match connection origin'));
+    expect(posts, 0);
+  });
+
   test('auto speaks 2025 to a 2025 server; modern refuses it with the hint', () async {
     final mcp = await LocalMcp.start({'protocol': 'legacy'});
     addTearDown(mcp.close);

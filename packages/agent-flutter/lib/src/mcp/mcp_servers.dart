@@ -33,6 +33,7 @@ class McpServerSpec {
     required this.name,
     required this.url,
     this.protocol = 'legacy',
+    this.transport = 'streamable-http',
     this.auth = McpAuthKind.none,
     this.enabled = true,
     this.toolPermissions = const {},
@@ -44,6 +45,10 @@ class McpServerSpec {
 
   /// `legacy` (the 2025 revisions), `auto` or `modern` (2026-07-28).
   final String protocol;
+
+  /// `streamable-http` or `sse` (the deprecated HTTP+SSE transport of 2024-11-05: the 2025
+  /// revisions only, so [protocol] must be `legacy`).
+  final String transport;
   final McpAuthKind auth;
   final bool enabled;
 
@@ -54,6 +59,7 @@ class McpServerSpec {
   McpServerSpec copyWith({
     String? url,
     String? protocol,
+    String? transport,
     McpAuthKind? auth,
     bool? enabled,
     Map<String, ToolPermission>? toolPermissions,
@@ -61,6 +67,7 @@ class McpServerSpec {
     name: name,
     url: url ?? this.url,
     protocol: protocol ?? this.protocol,
+    transport: transport ?? this.transport,
     auth: auth ?? this.auth,
     enabled: enabled ?? this.enabled,
     toolPermissions: toolPermissions ?? this.toolPermissions,
@@ -70,6 +77,7 @@ class McpServerSpec {
     'name': name,
     'url': url,
     'protocol': protocol,
+    if (transport != 'streamable-http') 'transport': transport,
     'auth': auth.name,
     'enabled': enabled,
     'toolPermissions': {for (final e in toolPermissions.entries) e.key: e.value.wire},
@@ -82,6 +90,7 @@ class McpServerSpec {
       name: raw['name'] as String,
       url: raw['url'] as String,
       protocol: mcpProtocolModes.contains(raw['protocol']) ? raw['protocol'] as String : 'legacy',
+      transport: raw['transport'] == 'sse' ? 'sse' : 'streamable-http',
       auth: McpAuthKind.values.firstWhere(
         (k) => k.name == raw['auth'],
         orElse: () => McpAuthKind.none,
@@ -457,6 +466,7 @@ class McpServers extends ChangeNotifier {
             headers: headers,
             authProvider: spec.auth == McpAuthKind.oauth ? _providerOf(spec) : null,
             protocol: spec.protocol,
+            transport: spec.transport,
             connectTimeoutMs: connectTimeoutMs,
           ),
         },

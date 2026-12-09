@@ -34,6 +34,9 @@ export interface ICoreMcpServer {
   protocol?: 'legacy' | 'modern'
   // The `instructions` of its initialize / server/discover result.
   instructions?: string
+  // 'sse': reached over the deprecated HTTP+SSE transport (2024-11-05; the 2025 revisions only),
+  // at its stream's URL. Absent: Streamable HTTP.
+  transport?: 'sse'
 }
 
 export interface ICoreScenario {

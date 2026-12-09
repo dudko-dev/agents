@@ -51,7 +51,11 @@ await harness({ core: 'web', version: version() }, async (scenario, emit) => {
         Object.fromEntries(
           Object.entries(servers).map(([name, s]) => [
             name,
-            { url: s.url, ...(s.protocol === 'modern' ? { protocol: 'modern' as const } : {}) },
+            {
+              url: s.url,
+              ...(s.protocol === 'modern' ? { protocol: 'modern' as const } : {}),
+              ...(s.transport === 'sse' ? { transport: 'sse' as const } : {}),
+            },
           ]),
         ),
       )

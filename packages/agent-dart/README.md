@@ -146,7 +146,11 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `Last-Event-ID` and a backoff) and 2026-07-28 (`protocol: 'auto' | 'modern'`: `server/discover`,
   no session, the revision, client info and capabilities in every request's `_meta`, the
   `Mcp-Method` / `Mcp-Name` headers, tool list changes over a `subscriptions/listen` stream kept
-  open with the browser core's backoff and final errors). Servers connect concurrently, each
+  open with the browser core's backoff and final errors) - and the deprecated HTTP+SSE transport
+  of 2024-11-05 (`transport: 'sse'`: the GET stream's `endpoint` event names where to POST, on
+  the stream's own origin only, and every answer and notice comes back on it; the 2025 revisions
+  only, so `protocol` absent or `'legacy'`, anything else a configuration error; the same headers
+  and OAuth). Servers connect concurrently, each
   under its own deadline (`connectTimeoutMs`, 30 s) - one that fails or hangs is reported in
   `results` and the others mount; `tools/list` is read page by page (at most 100 pages, a repeated
   cursor ends it); every tool is mounted as `server__tool` (sanitized, at most 64 characters, a
@@ -202,8 +206,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 ## Not yet (later stages)
 
-MCP skills, MCP Apps (sandboxed frames), the deprecated
-HTTP+SSE transport and enterprise-managed authorization (ID-JAG); a graph's `mcpServers`; skills
+MCP skills, MCP Apps (sandboxed frames) and enterprise-managed authorization (ID-JAG); a graph's `mcpServers`; skills
 a graph's `skills` and a node of kind `human` (the Orchestrator mode names
 none of them yet); `chooseMode` (the triage
 alone, for a host that runs the stages itself); media tools (images, speech, transcription) and attachments
@@ -248,7 +251,10 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   core uses (handshake, `tools/list`, `tools/call`, notices, a server's requests), and it bounds
   what the SDK does not: every message (a JSON body or one event's data) at 16 MiB
   (`mcpMaxMessageBytes`), every request at 60 s (`requestTimeoutMs`), every OAuth answer at 1 MiB.
-  Redirects are not followed (a bearer token stays with its server). The 2025 GET stream is opened
+  Redirects are not followed (a bearer token stays with its server). On HTTP+SSE a stream that
+  ends fails the calls waiting on it and is not opened again (the SDK's `EventSource` reconnects,
+  and gets a new session the old one's calls never hear from): `refreshServer` or a new connect
+  brings the server back. The 2025 GET stream is opened
   only when `onToolsChanged` is given (it carries nothing else this client reads).
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
 

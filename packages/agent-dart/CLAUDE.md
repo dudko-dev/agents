@@ -90,7 +90,8 @@ nodes, enqueue only from nodes that ran, what widens, the consent gate of an edi
 replay of edits and visits on resume, a node's tools, the snapshot's shape, the last pass, a
 failed visit - `test/orchestrator_shared_test.dart`, `test/orchestrator_agent_test.dart`) and MCP's
 (the tool keys and the 64-character limit, the page cap and the repeated cursor, the message size
-bound, the request deadline, `readOnlyHint` to the gate, the instructions' quoting, caps and
+bound, HTTP+SSE's endpoint on the stream's own origin and its 2025-only rule, the request
+deadline, `readOnlyHint` to the gate, the instructions' quoting, caps and
 stages; OAuth's state, PKCE, the token bound to its server, `iss`, https only, `cimd` / `dcr`, the
 refresh before the connect and on a 401 - `test/mcp_test.dart`; elicitation's form, answer, caps,
 time limit, helper refusal, link check, names-only events, no capability without a handler -
