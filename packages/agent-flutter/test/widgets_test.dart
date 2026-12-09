@@ -299,9 +299,10 @@ void main() {
     final saved = await tester.runAsync(store.list);
     expect(saved!.single.title, 'Where is my order 42? Please check the warehouse too.');
     expect(find.text('Where is my order 42? Please check the warehouse too.'), findsNWidgets(2));
-    // Opening it does not save it again (its place in the list stays).
+    // The chat in view is marked and not opened again (the web's row is disabled while active).
     await tester.tap(find.text('Where is my order 42? Please check the warehouse too.').first);
-    expect(c.calls.last, 'load:chat-1');
+    expect(c.calls.where((x) => x.startsWith('load:')), isEmpty);
+    expect(find.textContaining('2 messages'), findsOneWidget);
     expect(tester.takeException(), isNull);
     c.dispose();
     await tester.runAsync(db.close);

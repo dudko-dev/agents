@@ -21,6 +21,7 @@ import '../files/sandboxed_surface.dart';
 import '../l10n/labels.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'image_viewer.dart';
 import 'markdown_view.dart';
 import 'parts.dart';
 
@@ -58,6 +59,27 @@ class WorkspaceFiles extends ChangeNotifier {
   }
 
   Future<VirtualFile?> read(String path) => vfs.read(path);
+
+  /// The pictures among [paths] (the core's image types), read for the viewer, and where [path]
+  /// is among them.
+  Future<({List<ViewerImage> images, int index})> pictures(List<String> paths, String path) async {
+    final images = <ViewerImage>[];
+    var index = 0;
+    for (final p in paths) {
+      final f = await vfs.read(p);
+      if (f == null || fileKindOf(p, f.mimeType) != 'image') continue;
+      if (p == path) index = images.length;
+      images.add(ViewerImage(bytes: f.bytes, name: fileNameOf(p), mediaType: f.mimeType));
+    }
+    return (images: images, index: index);
+  }
+
+  /// Open [path] in the image viewer, with the other pictures of [paths] beside it.
+  Future<void> view(BuildContext context, String path, [List<String>? paths]) async {
+    final got = await pictures(paths ?? [path], path);
+    if (!context.mounted || got.images.isEmpty) return;
+    await showImageViewer(context, got.images, index: got.index);
+  }
 
   /// Hand a file to the person (a download).
   Future<void> download(String path) async {
@@ -319,7 +341,9 @@ class _FilePreviewState extends State<FilePreview> {
         image: true,
         label: name,
         child: GestureDetector(
-          onTap: widget.onOpenImage == null ? null : () => widget.onOpenImage!(widget.path),
+          onTap: () => widget.onOpenImage != null
+              ? widget.onOpenImage!(widget.path)
+              : unawaited(widget.files.view(context, widget.path)),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 360),
             child: Image.memory(f.bytes, fit: BoxFit.contain, gaplessPlayback: true),
@@ -599,7 +623,17 @@ class _FileChipsState extends State<FileChips> {
                   mediaType: widget.mediaTypes[p] ?? widget.files.info(p)?.mimeType,
                   gone: !widget.files.exists(p),
                   open: _open == p,
-                  onTap: () => setState(() => _open = _open == p ? null : p),
+                  onTap: () {
+                    final type = widget.mediaTypes[p] ?? widget.files.info(p)?.mimeType ?? '';
+                    // A picture opens in the viewer, with the other pictures of the answer.
+                    if (fileKindOf(p, type) == 'image') {
+                      final open = widget.onOpenImage;
+                      if (open != null) return open(p);
+                      unawaited(widget.files.view(context, p, widget.paths));
+                      return;
+                    }
+                    setState(() => _open = _open == p ? null : p);
+                  },
                 ),
             ],
           ),

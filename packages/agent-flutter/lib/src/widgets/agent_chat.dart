@@ -34,7 +34,20 @@ import 'messages.dart';
 import 'parts.dart';
 import 'prompts.dart';
 
-/// The saved chats (`ChatHistoryList`): newest first, the one in view marked, New chat, delete.
+/// The time of a saved chat as its row says it: the hour today, else the date (the web's
+/// `defaultTime`, written out: `HH:MM` / `YYYY-MM-DD`).
+String chatTimeOf(int ms, {DateTime? now}) {
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  final n = now ?? DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return d.year == n.year && d.month == n.month && d.day == n.day
+      ? '${two(d.hour)}:${two(d.minute)}'
+      : '${d.year}-${two(d.month)}-${two(d.day)}';
+}
+
+/// The saved chats (`ChatHistoryList`): a heading and New chat, then one row per chat (newest
+/// first) - its title, when it was last changed and its messages - the one in view marked,
+/// delete; [disabled] while a run goes.
 class ChatHistoryList extends StatelessWidget {
   const ChatHistoryList({
     super.key,
@@ -43,6 +56,11 @@ class ChatHistoryList extends StatelessWidget {
     required this.onSelect,
     required this.onNew,
     this.onDelete,
+    this.title,
+    this.disabled = false,
+    this.chatBuilder,
+    this.formatTime,
+    this.headerEnd,
   });
   final List<ChatRecord> chats;
   final String? activeId;
@@ -50,16 +68,53 @@ class ChatHistoryList extends StatelessWidget {
   final VoidCallback onNew;
   final ValueChanged<ChatRecord>? onDelete;
 
+  /// The heading (default `history`: "Chats").
+  final String? title;
+
+  /// No switching, new chat or delete (a run is going).
+  final bool disabled;
+
+  /// A row of your own; [fallback] is the default.
+  final Widget Function(BuildContext context, ChatRecord chat, bool active, Widget fallback)?
+  chatBuilder;
+
+  /// A row's time (default [chatTimeOf]).
+  final String Function(int ms)? formatTime;
+
+  /// At the end of the heading's row (`AgentChat` puts its close button there when narrow).
+  final Widget? headerEnd;
+
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
+    final time = formatTime ?? chatTimeOf;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.all(t.gap(8)),
-          child: ChatButton(label: l.t('newChat'), icon: Icons.add, onPressed: onNew),
+          padding: EdgeInsets.fromLTRB(t.gap(12), t.gap(8), t.gap(8), t.gap(4)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title ?? l.t('history'),
+                    style: t.text(weight: FontWeight.w700),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+              ChatButton(
+                key: const ValueKey('history-new'),
+                label: l.t('newChat'),
+                icon: Icons.add,
+                onPressed: disabled ? null : onNew,
+              ),
+              ?headerEnd,
+            ],
+          ),
         ),
         Expanded(
           child: chats.isEmpty
@@ -73,32 +128,42 @@ class ChatHistoryList extends StatelessWidget {
                   child: ListView(
                     children: [
                       for (final c in chats)
-                        Semantics(
-                          selected: c.id == activeId,
-                          child: ListTile(
-                            dense: true,
-                            minTileHeight: minTarget,
-                            selected: c.id == activeId,
-                            selectedTileColor: t.accent.withValues(alpha: 0.12),
-                            title: Text(
-                              c.title,
-                              style: t.text(size: t.fontSize * 0.92),
-                              overflow: TextOverflow.ellipsis,
+                        () {
+                          final active = c.id == activeId;
+                          final row = Semantics(
+                            key: ValueKey('history-${c.id}'),
+                            selected: active,
+                            child: ListTile(
+                              dense: true,
+                              minTileHeight: minTarget,
+                              selected: active,
+                              enabled: !disabled,
+                              selectedTileColor: t.accent.withValues(alpha: 0.12),
+                              title: Text(
+                                c.title,
+                                style: t.text(
+                                  size: t.fontSize * 0.92,
+                                  weight: active ? FontWeight.w600 : FontWeight.w400,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                '${time(c.updatedAt)} · ${l.n('messagesCount', c.messages.length)}',
+                                style: t.text(size: t.fontSize * 0.8, color: t.muted),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: disabled || active ? null : () => onSelect(c),
+                              trailing: onDelete == null
+                                  ? null
+                                  : ChatIconButton(
+                                      icon: Icons.delete_outline,
+                                      tooltip: '${l.t('deleteChat')}: ${c.title}',
+                                      onPressed: disabled ? null : () => onDelete!(c),
+                                    ),
                             ),
-                            subtitle: Text(
-                              l.n('messagesCount', c.messages.length),
-                              style: t.text(size: t.fontSize * 0.8, color: t.muted),
-                            ),
-                            onTap: () => onSelect(c),
-                            trailing: onDelete == null
-                                ? null
-                                : ChatIconButton(
-                                    icon: Icons.delete_outline,
-                                    tooltip: l.t('deleteChat'),
-                                    onPressed: () => onDelete!(c),
-                                  ),
-                          ),
-                        ),
+                          );
+                          return chatBuilder?.call(context, c, active, row) ?? row;
+                        }(),
                     ],
                   ),
                 ),
@@ -326,6 +391,7 @@ class _AgentChatState extends State<AgentChat> {
   bool _listed = false;
   ChatBinding? _binding;
   WorkspaceFiles? _workspace;
+  bool _compacting = false;
 
   void _makeWorkspace() {
     _workspace?.dispose();
@@ -563,6 +629,8 @@ class _AgentChatState extends State<AgentChat> {
                   onSelect: _select,
                   onNew: _newChat,
                   onDelete: (rec) => unawaited(_delete(rec)),
+                  // Switching while a run goes would leave it writing into another chat.
+                  disabled: s.isRunning,
                 ),
               )
             : null;
@@ -881,8 +949,22 @@ class _AgentChatState extends State<AgentChat> {
                     ),
                   if (widget.showContext != null)
                     ContextMeter(
+                      usage: s.usage,
                       usedTokens: s.usage.inputTokens,
-                      budgetTokens: widget.showContext!,
+                      budgetTokens: widget.showContext! > 0 ? widget.showContext! : null,
+                      budget: s.budget,
+                      compactions: s.compactions,
+                      compacting: _compacting,
+                      onCompact: s.isRunning || remote
+                          ? null
+                          : () {
+                              setState(() => _compacting = true);
+                              unawaited(
+                                widget.controller.compact().whenComplete(() {
+                                  if (mounted) setState(() => _compacting = false);
+                                }),
+                              );
+                            },
                     ),
                   ?composer,
                 ],
