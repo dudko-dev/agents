@@ -308,10 +308,20 @@ test('loopback: no server binds anything else, and nothing is left listening', a
 })
 
 test('loopback: a fixed port is used as given, and a taken one is an error', async () => {
-  const first = await startLocalMcpServer()
-  const port = Number(new URL(first.url).port)
-  await first.close()
-  const fixed = await startLocalMcpServer({ port })
+  // A port freed by `close` can be taken by another process before it is bound again (CI runs
+  // many suites side by side): only that race is retried, on a fresh port each time.
+  let fixed: Awaited<ReturnType<typeof startLocalMcpServer>> | undefined
+  let port = 0
+  for (let attempt = 0; !fixed; attempt++) {
+    const first = await startLocalMcpServer()
+    port = Number(new URL(first.url).port)
+    await first.close()
+    try {
+      fixed = await startLocalMcpServer({ port })
+    } catch (err) {
+      if (attempt >= 4 || !/EADDRINUSE/.test(String(err))) throw err
+    }
+  }
   try {
     assert.equal(fixed.url, `http://127.0.0.1:${port}/mcp`)
     await assert.rejects(() => startLocalMcpServer({ port }), /EADDRINUSE/)
