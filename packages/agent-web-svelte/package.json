@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent-web-svelte",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "private": false,
   "description": "Svelte bindings for @dudko.dev/agent-web, the in-browser LLM agent: the agent as a Svelte store ($agent) with its methods - run, stop, steer, consent, questions, saved chats - and derived stores, for Svelte 4 and Svelte 5. Headless and thin: the logic is @dudko.dev/agent-web-ui's controller; plain ESM, no Svelte compiler needed.",
   "type": "module",
