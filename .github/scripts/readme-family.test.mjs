@@ -3,7 +3,7 @@
 // link to its own docs page), and on the site (a docs page, the docs overview, the landing page).
 // A new package fails here until it is added to all of them.
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { PAGES } from '../../apps/site/scripts/sync-docs.mjs'
 
@@ -12,7 +12,9 @@ const root = new URL('../../', import.meta.url)
 const read = (path) => readFileSync(new URL(path, root), 'utf8')
 
 const published = readdirSync(new URL('packages/', root), { withFileTypes: true })
-  .filter((e) => e.isDirectory())
+  // A package of another language (packages/agent-dart: pubspec.yaml) has no package.json and is
+  // not an npm package.
+  .filter((e) => e.isDirectory() && existsSync(new URL(`packages/${e.name}/package.json`, root)))
   .map((e) => ({ dir: e.name, pkg: JSON.parse(read(`packages/${e.name}/package.json`)) }))
   .filter(({ pkg }) => !pkg.private)
   .map(({ dir, pkg }) => {
