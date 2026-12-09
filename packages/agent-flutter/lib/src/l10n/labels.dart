@@ -34,6 +34,23 @@ const Map<String, Object> flutterOnlyLabels = {
   'tokensThink': 'think',
   'tokensCached': 'cached',
   'error': 'Error',
+  // The graph canvas's node cards: agent-web-ui's PipelineLabels (English only there too).
+  'pipelineEntry': 'entry',
+  'pipelineDefaultModel': 'default model',
+  'pipelineVisits': '×{count}',
+  'pipelineAnyOutput': 'any',
+  'pipelineContains': 'contains',
+  'pipelineOtherwise': 'otherwise',
+  'pipelineActivityPlanning': 'planning…',
+  'pipelineActivityReplanning': 'checking the plan…',
+  'pipelineActivityAnswering': 'writing the answer…',
+  'pipelineActivityStep': '{index}/{total} {step}',
+  'pipelineActivityStepAt': '{index} {step}',
+  'pipelineActivityTool': 'tool: {name}',
+  'pipelineSkippedBy.maxNodeVisits': 'visit limit reached',
+  'pipelineSkippedBy.maxRuns': 'run limit reached',
+  'pipelineEdge': 'Connection from {from} to {to}',
+  'pipelineConnectsTo': 'Connects to: {names}.',
 };
 
 /// The language of the labels for a BCP 47 tag: the exact tag, its language and script, its

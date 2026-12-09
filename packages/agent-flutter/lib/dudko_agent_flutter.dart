@@ -2,6 +2,8 @@
 /// and an agent on a server, keys at rest, saved chats, and the chat's widgets.
 library;
 
+export 'src/canvas/geometry.dart';
+export 'src/canvas/labels.dart';
 export 'src/controller/controller.dart';
 export 'src/controller/local_controller.dart';
 export 'src/controller/queues.dart';
@@ -13,6 +15,8 @@ export 'src/state/questions.dart';
 export 'src/state/reducer.dart';
 export 'src/state/types.dart';
 export 'src/markdown/parse.dart';
+export 'src/pipeline/edit.dart';
+export 'src/pipeline/graph_layout.dart';
 export 'src/l10n/labels.dart';
 export 'src/store/chat_binding.dart';
 export 'src/store/chat_store.dart';
@@ -22,6 +26,8 @@ export 'src/widgets/agent_chat.dart';
 export 'src/widgets/composer.dart';
 export 'src/widgets/format.dart';
 export 'src/widgets/graph.dart';
+export 'src/widgets/graph_canvas.dart';
+export 'src/widgets/svg_path.dart';
 export 'src/widgets/markdown_view.dart';
 export 'src/widgets/messages.dart';
 export 'src/widgets/parts.dart';

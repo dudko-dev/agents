@@ -1,0 +1,1308 @@
+{
+ "goal": "Compare the best three note-taking apps for a small team.",
+ "events": [
+  {
+   "type": "run.start",
+   "goal": "Compare the best three note-taking apps for a small team.",
+   "runId": "run-owner"
+  },
+  {
+   "type": "orchestrator.graph",
+   "version": 1,
+   "graph": {
+    "thought": "Collect the candidates, pick and weigh them, score, review, then assemble.",
+    "nodes": [
+     {
+      "id": "collect",
+      "role": "Collect",
+      "instructions": "Collect the candidate products from the sources.",
+      "worker": "fast",
+      "tools": [
+       "web_search",
+       "web_fetch"
+      ]
+     },
+     {
+      "id": "pick",
+      "role": "Pick top 3",
+      "instructions": "Pick the three most promising candidates."
+     },
+     {
+      "id": "criteria",
+      "role": "Criteria",
+      "instructions": "Write the criteria the candidates are scored by."
+     },
+     {
+      "id": "score",
+      "role": "Score",
+      "instructions": "Score each picked candidate against the criteria.",
+      "worker": "strong"
+     },
+     {
+      "id": "review",
+      "role": "Review",
+      "instructions": "Review the scores: approve, or send them back.",
+      "kind": "review",
+      "routes": [
+       {
+        "label": "approve"
+       },
+       {
+        "label": "revise"
+       }
+      ]
+     },
+     {
+      "id": "assemble",
+      "role": "Assemble",
+      "instructions": "Assemble the final comparison from the approved scores."
+     }
+    ],
+    "entry": "collect",
+    "edges": [
+     {
+      "from": "collect",
+      "to": "pick"
+     },
+     {
+      "from": "collect",
+      "to": "criteria"
+     },
+     {
+      "from": "pick",
+      "to": "score"
+     },
+     {
+      "from": "criteria",
+      "to": "score"
+     },
+     {
+      "from": "score",
+      "to": "review"
+     },
+     {
+      "from": "review",
+      "to": "score",
+      "when": "route",
+      "label": "revise"
+     },
+     {
+      "from": "review",
+      "to": "assemble",
+      "when": "route",
+      "label": "approve"
+     }
+    ],
+    "maxNodeVisits": 3
+   },
+   "definition": {
+    "version": 1,
+    "name": "orchestrator",
+    "entry": "collect",
+    "nodes": [
+     {
+      "id": "collect",
+      "name": "Collect",
+      "instructions": "Collect the candidate products from the sources.",
+      "model": "fast",
+      "tools": [
+       "web_search",
+       "web_fetch"
+      ],
+      "settings": {
+       "orchestrator": {
+        "kind": "agent"
+       }
+      }
+     },
+     {
+      "id": "pick",
+      "name": "Pick top 3",
+      "instructions": "Pick the three most promising candidates.",
+      "settings": {
+       "orchestrator": {
+        "kind": "agent"
+       }
+      }
+     },
+     {
+      "id": "criteria",
+      "name": "Criteria",
+      "instructions": "Write the criteria the candidates are scored by.",
+      "settings": {
+       "orchestrator": {
+        "kind": "agent"
+       }
+      }
+     },
+     {
+      "id": "score",
+      "name": "Score",
+      "instructions": "Score each picked candidate against the criteria.",
+      "model": "strong",
+      "settings": {
+       "orchestrator": {
+        "kind": "agent"
+       }
+      }
+     },
+     {
+      "id": "review",
+      "name": "Review",
+      "instructions": "Review the scores: approve, or send them back.",
+      "routes": [
+       {
+        "label": "approve"
+       },
+       {
+        "label": "revise"
+       }
+      ],
+      "settings": {
+       "orchestrator": {
+        "kind": "review"
+       }
+      }
+     },
+     {
+      "id": "assemble",
+      "name": "Assemble",
+      "instructions": "Assemble the final comparison from the approved scores.",
+      "settings": {
+       "orchestrator": {
+        "kind": "agent"
+       }
+      }
+     }
+    ],
+    "edges": [
+     {
+      "id": "e1",
+      "from": "collect",
+      "to": "pick",
+      "when": {
+       "kind": "always"
+      }
+     },
+     {
+      "id": "e2",
+      "from": "collect",
+      "to": "criteria",
+      "when": {
+       "kind": "always"
+      }
+     },
+     {
+      "id": "e3",
+      "from": "pick",
+      "to": "score",
+      "when": {
+       "kind": "always"
+      }
+     },
+     {
+      "id": "e4",
+      "from": "criteria",
+      "to": "score",
+      "when": {
+       "kind": "always"
+      }
+     },
+     {
+      "id": "e5",
+      "from": "score",
+      "to": "review",
+      "when": {
+       "kind": "always"
+      }
+     },
+     {
+      "id": "e6",
+      "from": "review",
+      "to": "score",
+      "when": {
+       "kind": "route",
+       "label": "revise"
+      }
+     },
+     {
+      "id": "e7",
+      "from": "review",
+      "to": "assemble",
+      "when": {
+       "kind": "route",
+       "label": "approve"
+      }
+     }
+    ],
+    "limits": {
+     "maxNodeVisits": 3,
+     "maxRuns": 48,
+     "onLimit": "stop"
+    }
+   },
+   "thought": "Collect the candidates, pick and weigh them, score, review, then assemble.",
+   "maxEdits": 8
+  },
+  {
+   "type": "pipeline.started",
+   "pipeline": "orchestrator"
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "collect",
+   "visit": 1,
+   "from": []
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "collect",
+   "visit": 1,
+   "text": "Found 9 candidate apps with their prices and plans.",
+   "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "totalTokens": 160,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   }
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "collect",
+   "to": "pick",
+   "edgeId": "e1",
+   "visit": 1,
+   "fired": true
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "collect",
+   "to": "criteria",
+   "edgeId": "e2",
+   "visit": 1,
+   "fired": true
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "pick",
+   "visit": 1,
+   "from": [
+    "collect"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "pick",
+   "visit": 1,
+   "text": "Picked Notion, Obsidian and Bear.",
+   "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "totalTokens": 160,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   }
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "criteria",
+   "visit": 1,
+   "from": [
+    "collect"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "criteria",
+   "visit": 1,
+   "text": "Criteria: sharing, offline use, price per seat, search.",
+   "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "totalTokens": 160,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   }
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "pick",
+   "to": "score",
+   "edgeId": "e3",
+   "visit": 1,
+   "fired": true
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "criteria",
+   "to": "score",
+   "edgeId": "e4",
+   "visit": 1,
+   "fired": true
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "score",
+   "visit": 1,
+   "from": [
+    "pick",
+    "criteria"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "score",
+   "visit": 1,
+   "text": "Notion 8, Obsidian 7, Bear 6.",
+   "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "totalTokens": 160,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   }
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "score",
+   "to": "review",
+   "edgeId": "e5",
+   "visit": 1,
+   "fired": true
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "review",
+   "visit": 1,
+   "from": [
+    "score"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "review",
+   "visit": 1,
+   "text": "REVIEW 1: Offline use is scored from one source only.",
+   "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "totalTokens": 160,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   },
+   "route": "revise",
+   "reason": "Offline use is scored from one source only."
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "review",
+   "to": "score",
+   "edgeId": "e6",
+   "visit": 1,
+   "fired": true
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "review",
+   "to": "assemble",
+   "edgeId": "e7",
+   "visit": 1,
+   "fired": false
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "score",
+   "visit": 2,
+   "from": [
+    "review"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "score",
+   "visit": 2,
+   "text": "Notion 8, Obsidian 8, Bear 6 - offline use weighed again.",
+   "usage": {
+    "inputTokens": 240,
+    "outputTokens": 80,
+    "totalTokens": 320,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   }
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "score",
+   "to": "review",
+   "edgeId": "e5",
+   "visit": 2,
+   "fired": true
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "review",
+   "visit": 2,
+   "from": [
+    "score"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "review",
+   "visit": 2,
+   "text": "REVIEW 2: The price per seat is missing for Bear.",
+   "usage": {
+    "inputTokens": 240,
+    "outputTokens": 80,
+    "totalTokens": 320,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   },
+   "route": "revise",
+   "reason": "The price per seat is missing for Bear."
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "review",
+   "to": "score",
+   "edgeId": "e6",
+   "visit": 2,
+   "fired": true
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "review",
+   "to": "assemble",
+   "edgeId": "e7",
+   "visit": 2,
+   "fired": false
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "score",
+   "visit": 3,
+   "from": [
+    "review"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "score",
+   "visit": 3,
+   "text": "Notion 8, Obsidian 8, Bear 7 - with the price per seat.",
+   "usage": {
+    "inputTokens": 360,
+    "outputTokens": 120,
+    "totalTokens": 480,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   }
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "score",
+   "to": "review",
+   "edgeId": "e5",
+   "visit": 3,
+   "fired": true
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "review",
+   "visit": 3,
+   "from": [
+    "score"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "review",
+   "visit": 3,
+   "text": "REVIEW 3: The scores are sourced and complete.",
+   "usage": {
+    "inputTokens": 360,
+    "outputTokens": 120,
+    "totalTokens": 480,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   },
+   "route": "approve",
+   "reason": "The scores are sourced and complete."
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "review",
+   "to": "score",
+   "edgeId": "e6",
+   "visit": 3,
+   "fired": false
+  },
+  {
+   "type": "pipeline.edge",
+   "from": "review",
+   "to": "assemble",
+   "edgeId": "e7",
+   "visit": 3,
+   "fired": true
+  },
+  {
+   "type": "pipeline.node.started",
+   "nodeId": "assemble",
+   "visit": 1,
+   "from": [
+    "review"
+   ]
+  },
+  {
+   "type": "pipeline.node.finished",
+   "nodeId": "assemble",
+   "visit": 1,
+   "text": "Notion and Obsidian tie at 8; Bear follows at 7.",
+   "usage": {
+    "inputTokens": 120,
+    "outputTokens": 40,
+    "totalTokens": 160,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   }
+  },
+  {
+   "type": "pipeline.finished",
+   "runs": 10
+  },
+  {
+   "type": "final",
+   "text": "Notion and Obsidian tie at 8; Bear follows at 7."
+  }
+ ],
+ "graph": {
+  "versions": [
+   {
+    "version": 1,
+    "graph": {
+     "thought": "Collect the candidates, pick and weigh them, score, review, then assemble.",
+     "nodes": [
+      {
+       "id": "collect",
+       "role": "Collect",
+       "instructions": "Collect the candidate products from the sources.",
+       "worker": "fast",
+       "tools": [
+        "web_search",
+        "web_fetch"
+       ]
+      },
+      {
+       "id": "pick",
+       "role": "Pick top 3",
+       "instructions": "Pick the three most promising candidates."
+      },
+      {
+       "id": "criteria",
+       "role": "Criteria",
+       "instructions": "Write the criteria the candidates are scored by."
+      },
+      {
+       "id": "score",
+       "role": "Score",
+       "instructions": "Score each picked candidate against the criteria.",
+       "worker": "strong"
+      },
+      {
+       "id": "review",
+       "role": "Review",
+       "instructions": "Review the scores: approve, or send them back.",
+       "kind": "review",
+       "routes": [
+        {
+         "label": "approve"
+        },
+        {
+         "label": "revise"
+        }
+       ]
+      },
+      {
+       "id": "assemble",
+       "role": "Assemble",
+       "instructions": "Assemble the final comparison from the approved scores."
+      }
+     ],
+     "entry": "collect",
+     "edges": [
+      {
+       "from": "collect",
+       "to": "pick"
+      },
+      {
+       "from": "collect",
+       "to": "criteria"
+      },
+      {
+       "from": "pick",
+       "to": "score"
+      },
+      {
+       "from": "criteria",
+       "to": "score"
+      },
+      {
+       "from": "score",
+       "to": "review"
+      },
+      {
+       "from": "review",
+       "to": "score",
+       "when": "route",
+       "label": "revise"
+      },
+      {
+       "from": "review",
+       "to": "assemble",
+       "when": "route",
+       "label": "approve"
+      }
+     ],
+     "maxNodeVisits": 3
+    },
+    "definition": {
+     "version": 1,
+     "name": "orchestrator",
+     "entry": "collect",
+     "nodes": [
+      {
+       "id": "collect",
+       "name": "Collect",
+       "instructions": "Collect the candidate products from the sources.",
+       "model": "fast",
+       "tools": [
+        "web_search",
+        "web_fetch"
+       ],
+       "settings": {
+        "orchestrator": {
+         "kind": "agent"
+        }
+       }
+      },
+      {
+       "id": "pick",
+       "name": "Pick top 3",
+       "instructions": "Pick the three most promising candidates.",
+       "settings": {
+        "orchestrator": {
+         "kind": "agent"
+        }
+       }
+      },
+      {
+       "id": "criteria",
+       "name": "Criteria",
+       "instructions": "Write the criteria the candidates are scored by.",
+       "settings": {
+        "orchestrator": {
+         "kind": "agent"
+        }
+       }
+      },
+      {
+       "id": "score",
+       "name": "Score",
+       "instructions": "Score each picked candidate against the criteria.",
+       "model": "strong",
+       "settings": {
+        "orchestrator": {
+         "kind": "agent"
+        }
+       }
+      },
+      {
+       "id": "review",
+       "name": "Review",
+       "instructions": "Review the scores: approve, or send them back.",
+       "routes": [
+        {
+         "label": "approve"
+        },
+        {
+         "label": "revise"
+        }
+       ],
+       "settings": {
+        "orchestrator": {
+         "kind": "review"
+        }
+       }
+      },
+      {
+       "id": "assemble",
+       "name": "Assemble",
+       "instructions": "Assemble the final comparison from the approved scores.",
+       "settings": {
+        "orchestrator": {
+         "kind": "agent"
+        }
+       }
+      }
+     ],
+     "edges": [
+      {
+       "id": "e1",
+       "from": "collect",
+       "to": "pick",
+       "when": {
+        "kind": "always"
+       }
+      },
+      {
+       "id": "e2",
+       "from": "collect",
+       "to": "criteria",
+       "when": {
+        "kind": "always"
+       }
+      },
+      {
+       "id": "e3",
+       "from": "pick",
+       "to": "score",
+       "when": {
+        "kind": "always"
+       }
+      },
+      {
+       "id": "e4",
+       "from": "criteria",
+       "to": "score",
+       "when": {
+        "kind": "always"
+       }
+      },
+      {
+       "id": "e5",
+       "from": "score",
+       "to": "review",
+       "when": {
+        "kind": "always"
+       }
+      },
+      {
+       "id": "e6",
+       "from": "review",
+       "to": "score",
+       "when": {
+        "kind": "route",
+        "label": "revise"
+       }
+      },
+      {
+       "id": "e7",
+       "from": "review",
+       "to": "assemble",
+       "when": {
+        "kind": "route",
+        "label": "approve"
+       }
+      }
+     ],
+     "limits": {
+      "maxNodeVisits": 3,
+      "maxRuns": 48,
+      "onLimit": "stop"
+     }
+    },
+    "by": "planner"
+   }
+  ],
+  "edits": [],
+  "maxEdits": 8,
+  "run": {
+   "status": "done",
+   "nodes": {
+    "collect": {
+     "status": "done",
+     "visits": 1,
+     "from": [],
+     "outputs": [
+      {
+       "visit": 1,
+       "text": "Found 9 candidate apps with their prices and plans."
+      }
+     ],
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     }
+    },
+    "pick": {
+     "status": "done",
+     "visits": 1,
+     "from": [
+      "collect"
+     ],
+     "outputs": [
+      {
+       "visit": 1,
+       "text": "Picked Notion, Obsidian and Bear."
+      }
+     ],
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     }
+    },
+    "criteria": {
+     "status": "done",
+     "visits": 1,
+     "from": [
+      "collect"
+     ],
+     "outputs": [
+      {
+       "visit": 1,
+       "text": "Criteria: sharing, offline use, price per seat, search."
+      }
+     ],
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     }
+    },
+    "score": {
+     "status": "done",
+     "visits": 3,
+     "from": [
+      "review"
+     ],
+     "outputs": [
+      {
+       "visit": 1,
+       "text": "Notion 8, Obsidian 7, Bear 6."
+      },
+      {
+       "visit": 2,
+       "text": "Notion 8, Obsidian 8, Bear 6 - offline use weighed again."
+      },
+      {
+       "visit": 3,
+       "text": "Notion 8, Obsidian 8, Bear 7 - with the price per seat."
+      }
+     ],
+     "usage": {
+      "inputTokens": 720,
+      "outputTokens": 240,
+      "totalTokens": 960,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     }
+    },
+    "review": {
+     "status": "done",
+     "visits": 3,
+     "from": [
+      "score"
+     ],
+     "outputs": [
+      {
+       "visit": 1,
+       "text": "REVIEW 1: Offline use is scored from one source only.",
+       "route": "revise",
+       "reason": "Offline use is scored from one source only."
+      },
+      {
+       "visit": 2,
+       "text": "REVIEW 2: The price per seat is missing for Bear.",
+       "route": "revise",
+       "reason": "The price per seat is missing for Bear."
+      },
+      {
+       "visit": 3,
+       "text": "REVIEW 3: The scores are sourced and complete.",
+       "route": "approve",
+       "reason": "The scores are sourced and complete."
+      }
+     ],
+     "usage": {
+      "inputTokens": 720,
+      "outputTokens": 240,
+      "totalTokens": 960,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     }
+    },
+    "assemble": {
+     "status": "done",
+     "visits": 1,
+     "from": [
+      "review"
+     ],
+     "outputs": [
+      {
+       "visit": 1,
+       "text": "Notion and Obsidian tie at 8; Bear follows at 7."
+      }
+     ],
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     }
+    }
+   },
+   "edges": {
+    "e1": {
+     "from": "collect",
+     "to": "pick",
+     "fired": true,
+     "visit": 1,
+     "count": 1,
+     "live": false
+    },
+    "e2": {
+     "from": "collect",
+     "to": "criteria",
+     "fired": true,
+     "visit": 1,
+     "count": 1,
+     "live": false
+    },
+    "e3": {
+     "from": "pick",
+     "to": "score",
+     "fired": true,
+     "visit": 1,
+     "count": 1,
+     "live": false
+    },
+    "e4": {
+     "from": "criteria",
+     "to": "score",
+     "fired": true,
+     "visit": 1,
+     "count": 1,
+     "live": false
+    },
+    "e5": {
+     "from": "score",
+     "to": "review",
+     "fired": true,
+     "visit": 3,
+     "count": 3,
+     "live": false
+    },
+    "e6": {
+     "from": "review",
+     "to": "score",
+     "fired": false,
+     "visit": 3,
+     "count": 2,
+     "live": false
+    },
+    "e7": {
+     "from": "review",
+     "to": "assemble",
+     "fired": true,
+     "visit": 3,
+     "count": 1,
+     "live": false
+    }
+   },
+   "lastFired": [],
+   "visits": [
+    {
+     "nodeId": "collect",
+     "visit": 1,
+     "from": [],
+     "status": "done",
+     "startedAt": 1700000004000,
+     "text": "Found 9 candidate apps with their prices and plans.",
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000005000
+    },
+    {
+     "nodeId": "pick",
+     "visit": 1,
+     "from": [
+      "collect"
+     ],
+     "inputs": [
+      {
+       "nodeId": "collect",
+       "visit": 1
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000008000,
+     "text": "Picked Notion, Obsidian and Bear.",
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000009000
+    },
+    {
+     "nodeId": "criteria",
+     "visit": 1,
+     "from": [
+      "collect"
+     ],
+     "inputs": [
+      {
+       "nodeId": "collect",
+       "visit": 1
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000010000,
+     "text": "Criteria: sharing, offline use, price per seat, search.",
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000011000
+    },
+    {
+     "nodeId": "score",
+     "visit": 1,
+     "from": [
+      "pick",
+      "criteria"
+     ],
+     "inputs": [
+      {
+       "nodeId": "pick",
+       "visit": 1
+      },
+      {
+       "nodeId": "criteria",
+       "visit": 1
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000014000,
+     "text": "Notion 8, Obsidian 7, Bear 6.",
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000015000
+    },
+    {
+     "nodeId": "review",
+     "visit": 1,
+     "from": [
+      "score"
+     ],
+     "inputs": [
+      {
+       "nodeId": "score",
+       "visit": 1
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000017000,
+     "text": "REVIEW 1: Offline use is scored from one source only.",
+     "route": "revise",
+     "reason": "Offline use is scored from one source only.",
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000018000
+    },
+    {
+     "nodeId": "score",
+     "visit": 2,
+     "from": [
+      "review"
+     ],
+     "inputs": [
+      {
+       "nodeId": "review",
+       "visit": 1
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000021000,
+     "text": "Notion 8, Obsidian 8, Bear 6 - offline use weighed again.",
+     "usage": {
+      "inputTokens": 240,
+      "outputTokens": 80,
+      "totalTokens": 320,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000022000
+    },
+    {
+     "nodeId": "review",
+     "visit": 2,
+     "from": [
+      "score"
+     ],
+     "inputs": [
+      {
+       "nodeId": "score",
+       "visit": 2
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000024000,
+     "text": "REVIEW 2: The price per seat is missing for Bear.",
+     "route": "revise",
+     "reason": "The price per seat is missing for Bear.",
+     "usage": {
+      "inputTokens": 240,
+      "outputTokens": 80,
+      "totalTokens": 320,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000025000
+    },
+    {
+     "nodeId": "score",
+     "visit": 3,
+     "from": [
+      "review"
+     ],
+     "inputs": [
+      {
+       "nodeId": "review",
+       "visit": 2
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000028000,
+     "text": "Notion 8, Obsidian 8, Bear 7 - with the price per seat.",
+     "usage": {
+      "inputTokens": 360,
+      "outputTokens": 120,
+      "totalTokens": 480,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000029000
+    },
+    {
+     "nodeId": "review",
+     "visit": 3,
+     "from": [
+      "score"
+     ],
+     "inputs": [
+      {
+       "nodeId": "score",
+       "visit": 3
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000031000,
+     "text": "REVIEW 3: The scores are sourced and complete.",
+     "route": "approve",
+     "reason": "The scores are sourced and complete.",
+     "usage": {
+      "inputTokens": 360,
+      "outputTokens": 120,
+      "totalTokens": 480,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000032000
+    },
+    {
+     "nodeId": "assemble",
+     "visit": 1,
+     "from": [
+      "review"
+     ],
+     "inputs": [
+      {
+       "nodeId": "review",
+       "visit": 3
+      }
+     ],
+     "status": "done",
+     "startedAt": 1700000035000,
+     "text": "Notion and Obsidian tie at 8; Bear follows at 7.",
+     "usage": {
+      "inputTokens": 120,
+      "outputTokens": 40,
+      "totalTokens": 160,
+      "reasoningTokens": 0,
+      "cachedInputTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "endedAt": 1700000036000
+    }
+   ],
+   "text": "",
+   "usage": {
+    "inputTokens": 1920,
+    "outputTokens": 640,
+    "totalTokens": 2560,
+    "reasoningTokens": 0,
+    "cachedInputTokens": 0,
+    "cacheWriteTokens": 0
+   },
+   "runs": 10,
+   "input": "",
+   "name": "orchestrator"
+  }
+ }
+}
