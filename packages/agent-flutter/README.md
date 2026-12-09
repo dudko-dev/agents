@@ -128,10 +128,25 @@ chip - the run's agents at work, a menu of them with Stop for a running one), `S
 each with its status, model, tokens, tool calls and time, its tools, what it is doing or its
 answer; `controller.stopSubagent(id)` stops one and the run goes on), `AgentsChip`, `UsageBadge`, `ContextMeter`, `PlanStepsView`, `StatusDot`, `ChatHistoryList`, `AgentMarkdown`.
 
+**The graph of agents** (a run in the Orchestrator mode - `AgentConfig(mode: 'orchestrator')` on
+the device, or a server's): the answer's activity says its visits and agents ("5 visits · 3
+agents") with a row per visit in the order they ran (its status, route, error), each opening the
+graph at that visit; a "Graph of agents · v1" button under the answer and an entry in the agents
+chip's menu open it while the run goes or after. `GraphSheet` (over the chat, `showGraphSheet`,
+following the run) draws it read-only: the nodes in layers from the entry with their status and
+visits, the edges (the ones that fired in the accent), a node that never ran marked "Not run"; the
+versions of the graph (the planner's, then each edit - one picked draws it with what changed:
+added nodes marked, removed ones as ghosts) and the edits refused or waiting; a summary (nodes,
+connections, visits per node, runs, edits used, visits so far, the planner's thought). A node
+picked shows its visits (`GraphVisitsPanel`): its task, what each visit was handed (a reviewer's
+notes among them), its steps and tool calls, its answer as Markdown, the route and why, tokens and
+time, the error in full. `GraphCanvas` and `GraphVisitRows` are usable on their own; the state is
+the web UI's `graph` (`pipeline_state.dart` ports its `pipelineStateReducer`).
+
 **Every part can be hidden or replaced**: `showHeader`, `showStatus`, `showTotalUsage`,
 `showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showAgents`, `showContext`
 (a budget: the context meter), `transcript: TranscriptOptions(showActivity, showToolCalls,
-showUsage, showThoughts, showPlan, activityOpen)`; and builders that get the default as
+showUsage, showThoughts, showPlan, activityOpen, showGraph)`; and builders that get the default as
 `fallback`: `headerBuilder`, `messageBuilder`, `toolCallBuilder`, `approvalBuilder`,
 `questionBuilder`, `composerBuilder`, `emptyState`.
 
@@ -192,11 +207,11 @@ by default); this one is the Flutter package's own.
 ## Not yet
 
 The other chat parts of the React package: files and the workspace panel, generated media, MCP
-Apps and elicitation cards, voice, the image viewer, the model and thinking menus, slash commands,
-page context; the graph of agents of an Orchestrator run (the agents chip's "Graph of agents").
+Apps and elicitation cards, voice, the image viewer, the model and thinking menus, slash commands
+(with them the composer's `/orchestrate`, which runs one message as a graph of agents), page
+context; the graph sheet's "Open in Studio" / "Download JSON" and its canvas zoom.
 And in the core: MCP; skills and the agent's lessons; models on the device; voice; attachments to a local agent (the core takes
-text); other tabs / several windows on one conversation. (The Orchestrator mode itself runs in
-the Dart core - `AgentConfig(mode: 'orchestrator')` - its graph is drawn by the next stage.)
+text); other tabs / several windows on one conversation.
 
 ## Develop
 

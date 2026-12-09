@@ -1,0 +1,321 @@
+// The graph of agents (the Orchestrator mode) in the chat: the answer's activity (its visits and
+// agents, a row per visit that opens the sheet at it), the "Graph of agents" button, the agents
+// chip's graph entry, and the sheet - the nodes with their status, the versions, the summary, a
+// node's visits (what it was handed, what it did, its answer, its route and why, the error in
+// full, a node that never ran) - at 320 and 390 px with the tap-target, label and contrast
+// guidelines. The events are agent-protocol's reducer traces: what the browser core emitted.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers/fake_controller.dart';
+
+List<Json> traceEvents(String name) {
+  final file = File('../agent-protocol/conformance/reducer-traces/$name.json');
+  final trace = (jsonDecode(file.readAsStringSync()) as Map).cast<String, Object?>();
+  return [for (final e in trace['events'] as List) (e as Map).cast<String, Object?>()];
+}
+
+Future<void> pumpChat(WidgetTester tester, Widget chat, {Size size = const Size(390, 844)}) async {
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(body: SafeArea(child: chat)),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> guidelines(WidgetTester tester, {bool contrast = true}) async {
+  await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  // The transcript's own muted summary line is not this test's (widgets_test.dart's presets).
+  if (contrast) await expectLater(tester, meetsGuideline(textContrastGuideline));
+}
+
+void main() {
+  final review = traceEvents('orchestrator-review-loop');
+  final failed = traceEvents('orchestrator-node-failed');
+
+  test('the reducer folds a graph: versions, the run settled, per-visit steps, not-run nodes', () {
+    var s = createInitialAgentState();
+    for (final e in failed) {
+      s = agentStateReducer(s, EventAction(e, at: 1));
+    }
+    final graph = AgentUiState(s).messages.last.graph!;
+    expect(graph.versions.single.by, 'planner');
+    expect(graph.maxEdits, 8);
+    expect(graph.run.status, 'failed');
+    expect(graph.run.failedNode, 'fetch');
+    final visit = graph.run.visits.single;
+    expect(visit.status, 'failed');
+    expect(visit.error, contains('could not do its job'));
+    expect(visit.steps.single.blocked, isTrue);
+    expect(graph.run.nodeStatus('build'), 'idle');
+  });
+
+  test('a graph still running when its run stops is settled as stopped', () {
+    var s = createInitialAgentState();
+    final upTo = review.indexWhere((e) => e['type'] == 'subagent.start');
+    for (final e in review.take(upTo + 1)) {
+      s = agentStateReducer(s, EventAction(e, at: 1));
+    }
+    expect(AgentUiState(s).graph!.run.status, 'running');
+    s = agentStateReducer(s, const EventAction({'type': 'stopped'}, at: 2));
+    final run = AgentUiState(s).messages.last.graph!.run;
+    expect(run.status, 'stopped');
+    expect(run.visits.single.status, 'stopped');
+  });
+
+  test('an edit applied, refused and pending: versions with a diff, edits not applied', () {
+    var s = createInitialAgentState();
+    for (final e in review.take(review.indexWhere((e) => e['type'] == 'plan.created'))) {
+      s = agentStateReducer(s, EventAction(e, at: 1));
+    }
+    final first = AgentUiState(s).graph!.versions.single;
+    final def = Json.of(first.definition);
+    final next = {
+      ...def,
+      'nodes': [
+        ...objs(def, 'nodes'),
+        {'id': 'extra', 'name': 'Extra'},
+      ],
+    };
+    Json edit(String status, int version) => {
+      'type': 'orchestrator.edit',
+      'version': version,
+      'mode': 'edit',
+      'ops': const [],
+      'reason': 'why',
+      'trigger': 'failure',
+      'status': status,
+      if (status == 'applied') 'graph': first.graph,
+      if (status == 'applied') 'definition': next,
+      if (status != 'applied') 'issues': ['no'],
+    };
+    s = agentStateReducer(s, EventAction(edit('pending-approval', 1), at: 2));
+    expect(AgentUiState(s).graph!.edits.single.status, 'pending-approval');
+    s = agentStateReducer(s, EventAction(edit('applied', 2), at: 3));
+    var g = AgentUiState(s).graph!;
+    expect(g.versions.map((v) => v.version), [1, 2]);
+    expect(g.versions.last.diff, ['+ node extra']);
+    expect(g.edits, isEmpty);
+    // A replay announces an applied version again: kept once.
+    s = agentStateReducer(s, EventAction(edit('applied', 2), at: 4));
+    s = agentStateReducer(s, EventAction(edit('refused', 2), at: 5));
+    g = AgentUiState(s).graph!;
+    expect(g.versions.length, 2);
+    expect(g.edits.single.status, 'refused');
+  });
+
+  test("a visit's tool calls pair with their results; a resume's graph keeps its versions", () {
+    var s = createInitialAgentState();
+    final head = review.take(review.indexWhere((e) => e['type'] == 'subagent.start') + 1);
+    for (final e in head) {
+      s = agentStateReducer(s, EventAction(e, at: 1));
+    }
+    Json helper(Json inner) => {
+      'type': 'subagent.event',
+      'id': 'h',
+      'name': 'draft',
+      'event': inner,
+      'nodeId': 'draft',
+      'visit': 1,
+    };
+    for (final e in [
+      helper({
+        'type': 'step.tool-call',
+        'name': 'lookup',
+        'input': {'q': 1},
+      }),
+      helper({
+        'type': 'step.tool-call',
+        'name': 'lookup',
+        'input': {'q': 2},
+      }),
+      helper({'type': 'step.tool-result', 'name': 'lookup', 'output': 'one', 'ok': true}),
+    ]) {
+      s = agentStateReducer(s, EventAction(e, at: 2));
+    }
+    final tools = AgentUiState(s).graph!.run.visits.single.tools;
+    expect(
+      [for (final c in tools) '${c.input}:${c.output}:${c.ok}'],
+      ['{"q":1}:one:true', '{"q":2}:null:null'],
+    );
+    // A resume announces the graph again: the versions so far stay.
+    final before = AgentUiState(s).graph!.json;
+    s = agentStateReducer(
+      s,
+      EventAction(review.firstWhere((e) => e['type'] == 'orchestrator.graph'), at: 3),
+    );
+    expect(identical(AgentUiState(s).graph!.json, before), isTrue);
+  });
+
+  test('the layout: layers from the entry, a node no edge reaches at the end', () {
+    final layout = graphLayout({
+      'entry': 'a',
+      'nodes': [
+        {'id': 'a'},
+        {'id': 'b'},
+        {'id': 'c'},
+        {'id': 'ghost'},
+      ],
+      'edges': [
+        {'from': 'a', 'to': 'b'},
+        {'from': 'a', 'to': 'c'},
+        {'from': 'b', 'to': 'a'},
+      ],
+    });
+    final p = layout.positions;
+    expect(p['b']!.dy, p['c']!.dy);
+    expect(p['b']!.dy, greaterThan(p['a']!.dy));
+    expect(p['ghost']!.dy, greaterThan(p['b']!.dy));
+    expect(p['b']!.dx, lessThan(p['c']!.dx));
+  });
+
+  for (final width in [320.0, 390.0]) {
+    testWidgets('$width px: the activity, the sheet, a node\'s visits - no overflow, a11y', (
+      tester,
+    ) async {
+      final c = FakeController()..events(review);
+      final handle = tester.ensureSemantics();
+      await pumpChat(tester, AgentChat(controller: c), size: Size(width, 760));
+      expect(tester.takeException(), isNull);
+      // The answer: the builder's words; the activity says visits and agents.
+      expect(find.textContaining('BUILT: a page about otters'), findsWidgets);
+      expect(find.textContaining('5 visits · 3 agents'), findsOneWidget);
+      expect(find.byKey(const ValueKey('graph-open-msg-1')), findsOneWidget);
+      await guidelines(tester, contrast: false);
+      // The activity opens: a row per visit, in the order they ran.
+      await tester.tap(find.textContaining('5 visits · 3 agents'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const ValueKey('graph-row-review#2')), findsOneWidget);
+      expect(find.textContaining('Route: approve'), findsWidgets);
+      await guidelines(tester, contrast: false);
+      // A visit row opens the sheet at that visit.
+      await tester.ensureVisible(find.byKey(const ValueKey('graph-row-review#2')));
+      await tester.tap(find.byKey(const ValueKey('graph-row-review#2')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Graph of agents · v1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('graph-node-draft')), findsOneWidget);
+      expect(find.byKey(const ValueKey('graph-visit-review#2')), findsOneWidget);
+      // Its open visit: what it received, its answer, its route and why.
+      expect(find.text('What it received'), findsOneWidget);
+      expect(find.text('Its answer'), findsOneWidget);
+      expect(find.textContaining('Why'), findsWidgets);
+      expect(find.textContaining('last visit'), findsWidgets);
+      await guidelines(tester);
+      // Another node: picked on the canvas.
+      await tester.tap(find.byTooltip('Close').last);
+      await tester.pump();
+      expect(find.text('About this graph', skipOffstage: false), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('graph-node-build')));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('graph-visit-build#1')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await guidelines(tester);
+      handle.dispose();
+      c.dispose();
+    });
+  }
+
+  for (final preset in [null, ...chatPresetIds]) {
+    testWidgets('390 px, the sheet in ${preset ?? 'default'}, dark: readable, a11y', (
+      tester,
+    ) async {
+      final c = FakeController()..events(review);
+      final handle = tester.ensureSemantics();
+      await pumpChat(
+        tester,
+        AgentChat(controller: c, theme: 'dark', preset: preset),
+        size: const Size(390, 760),
+      );
+      await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await guidelines(tester);
+      await tester.tap(find.byKey(const ValueKey('graph-node-review')));
+      await tester.pump();
+      await guidelines(tester);
+      handle.dispose();
+      c.dispose();
+    });
+  }
+
+  testWidgets('a failed graph: the error in full, the node that never ran says so', (tester) async {
+    final c = FakeController()..events(failed);
+    final handle = tester.ensureSemantics();
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(390, 760));
+    await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
+    await tester.pumpAndSettle();
+    final build = find.byKey(const ValueKey('graph-node-build'));
+    expect(
+      find.descendant(of: find.byType(GraphCanvas), matching: find.text('Not run')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('graph-node-fetch')));
+    await tester.pump();
+    expect(find.text('Why it failed'), findsOneWidget);
+    expect(find.textContaining('the node could not do its job'), findsWidgets);
+    await tester.tap(find.byTooltip('Close').last);
+    await tester.pump();
+    await tester.tap(build);
+    await tester.pump();
+    expect(find.text('Not run'), findsWidgets);
+    await guidelines(tester);
+    handle.dispose();
+    c.dispose();
+  });
+
+  testWidgets('a wide sheet: the canvas beside the summary; the versions to pick', (tester) async {
+    final c = FakeController()..events(review);
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(1280, 800));
+    await tester.tap(find.byKey(const ValueKey('graph-open-msg-1')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('About this graph'), findsOneWidget);
+    expect(find.text('Visits so far'), findsOneWidget);
+    expect(find.text('5 / 48'), findsOneWidget);
+    expect(find.byKey(const ValueKey('graph-version-1')), findsOneWidget);
+    expect(find.textContaining('Planned · Done'), findsOneWidget);
+    c.dispose();
+  });
+
+  testWidgets("the agents chip's graph entry opens the run's graph", (tester) async {
+    final c = FakeController(status: 'running');
+    final upTo = review.indexWhere((e) => e['type'] == 'pipeline.node.finished');
+    c.events(review.take(upTo + 1).toList());
+    await pumpChat(tester, AgentChat(controller: c), size: const Size(390, 760));
+    await tester.tap(find.byTooltip('Agents of this run'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const ValueKey('agents-graph')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('agents-graph')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Graph of agents · v1'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // The sheet follows the run: the next visit arrives while it is open.
+    c.events(review.skip(upTo + 1).take(5).toList());
+    await tester.pump();
+    expect(find.byKey(const ValueKey('graph-node-review')), findsOneWidget);
+    c.dispose();
+  });
+
+  testWidgets('the labels in another language', (tester) async {
+    final c = FakeController()..events(review);
+    await pumpChat(
+      tester,
+      AgentChat(controller: c, locale: 'de'),
+      size: const Size(390, 760),
+    );
+    expect(find.textContaining('Graph of agents'), findsNothing);
+    expect(tester.takeException(), isNull);
+    c.dispose();
+  });
+}

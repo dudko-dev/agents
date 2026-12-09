@@ -10,6 +10,7 @@ import '../l10n/labels.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'graph.dart';
 import 'markdown_view.dart';
 import 'parts.dart';
 import 'steps.dart';
@@ -27,6 +28,7 @@ class TranscriptOptions {
     this.showThoughts = true,
     this.showPlan = true,
     this.activityOpen = false,
+    this.showGraph = true,
   });
   final bool showActivity;
   final bool showToolCalls;
@@ -36,6 +38,10 @@ class TranscriptOptions {
 
   /// Keep finished answers' activity expanded.
   final bool activityOpen;
+
+  /// A run in the Orchestrator mode: the "Graph of agents" button under its answer and its visit
+  /// rows opening the graph (nothing without `MessageList.onOpenGraph`).
+  final bool showGraph;
 }
 
 /// The transcript.
@@ -50,6 +56,7 @@ class MessageList extends StatefulWidget {
     this.onOpenLink,
     this.onOpenFile,
     this.footer,
+    this.onOpenGraph,
   });
   final AgentUiState state;
   final TranscriptOptions options;
@@ -61,6 +68,9 @@ class MessageList extends StatefulWidget {
 
   /// Drawn after the last message (the waiting cards).
   final Widget? footer;
+
+  /// Opens the graph of agents of an answer (the Orchestrator mode), at a visit when [focus].
+  final void Function(String messageId, GraphFocus? focus)? onOpenGraph;
 
   @override
   State<MessageList> createState() => _MessageListState();
@@ -139,6 +149,9 @@ class _MessageListState extends State<MessageList> {
                 toolCallBuilder: widget.toolCallBuilder,
                 onOpenLink: widget.onOpenLink,
                 onOpenFile: widget.onOpenFile,
+                onOpenGraph: widget.onOpenGraph == null || !widget.options.showGraph
+                    ? null
+                    : (focus) => widget.onOpenGraph!(m.id, focus),
               );
         final built = widget.messageBuilder?.call(context, m, fallback) ?? fallback;
         return Padding(
@@ -205,6 +218,7 @@ class _AssistantMessage extends StatefulWidget {
     this.toolCallBuilder,
     this.onOpenLink,
     this.onOpenFile,
+    this.onOpenGraph,
   });
   final ChatMessageView message;
   final TranscriptOptions options;
@@ -214,6 +228,7 @@ class _AssistantMessage extends StatefulWidget {
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
   final void Function(String href)? onOpenLink;
   final void Function(String path)? onOpenFile;
+  final void Function(GraphFocus? focus)? onOpenGraph;
 
   @override
   State<_AssistantMessage> createState() => _AssistantMessageState();
@@ -231,13 +246,23 @@ class _AssistantMessageState extends State<_AssistantMessage> {
     final steps = m.steps;
     final calls = steps.fold<int>(0, (n, s) => n + s.toolCalls.length);
     final open = _open ?? (m.pending || o.activityOpen);
+    // A graph's run: its visits and the agents (nodes) that ran - its steps are theirs.
+    final graph = m.graph;
+    final visits = graph?.run.visits ?? const <PipelineVisitView>[];
+    final graphCalls = visits.fold<int>(0, (n, v) => n + v.tools.length);
     final summary = [
-      if (steps.isNotEmpty) l.n('steps', steps.length),
-      if (calls > 0) l.n('toolCalls', calls),
+      if (graph != null) ...[
+        l.n('graphVisits', visits.length),
+        l.n('agents', {for (final v in visits) v.nodeId}.length),
+      ] else if (steps.isNotEmpty)
+        l.n('steps', steps.length),
+      if (calls + graphCalls > 0) l.n('toolCalls', calls + graphCalls),
     ].join(' · ');
     final hasActivity =
         o.showActivity &&
-        (steps.isNotEmpty || (o.showPlan && widget.plan != null && widget.plan!.steps.length > 1));
+        (steps.isNotEmpty ||
+            visits.isNotEmpty ||
+            (o.showPlan && widget.plan != null && widget.plan!.steps.length > 1));
     final content = m.content;
     final body = content.isNotEmpty
         ? AgentMarkdown(
@@ -284,6 +309,20 @@ class _AssistantMessageState extends State<_AssistantMessage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (graph != null && widget.onOpenGraph != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: t.gap(6)),
+                child: ChatButton(
+                  key: ValueKey('graph-open-${m.id}'),
+                  icon: Icons.smart_toy_outlined,
+                  label:
+                      '${l.t('graphOpen')} · ${l.t('graphVersion', {'count': graph.latest?.version ?? 1})}',
+                  onPressed: () => widget.onOpenGraph!(null),
+                ),
+              ),
+            ),
           if (hasActivity) ...[
             Semantics(
               button: true,
@@ -322,7 +361,11 @@ class _AssistantMessageState extends State<_AssistantMessage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (o.showPlan && widget.plan != null && widget.plan!.steps.length > 1)
+                    if (graph != null) GraphVisitRows(graph: graph, onOpen: widget.onOpenGraph),
+                    if (graph == null &&
+                        o.showPlan &&
+                        widget.plan != null &&
+                        widget.plan!.steps.length > 1)
                       PlanStepsView(
                         plan: widget.plan!,
                         thought: widget.planThought,
@@ -335,7 +378,7 @@ class _AssistantMessageState extends State<_AssistantMessage> {
                       showUsage: o.showUsage,
                       notes: m.notes,
                       approvals: m.approvals,
-                      subagents: m.subagents,
+                      subagents: graph != null ? const [] : m.subagents,
                       toolCallBuilder: widget.toolCallBuilder,
                     ),
                   ],

@@ -5,10 +5,12 @@
 // (`test/traces_test.dart` replays agent-protocol's client traces and compares).
 //
 // The state is the web UI's `AgentUiState` as JSON (`Json`); `AgentUiState` (types.dart) is the
-// typed view a widget reads. Not ported (no core here emits them yet): the Orchestrator mode's
-// graph (`orchestrator.*`, a pipeline's events) - such events leave the state as it was.
+// typed view a widget reads. The Orchestrator mode's graph (`orchestrator.*`, the engine's
+// `pipeline.*` events, a node's helper events) is folded by `pipeline_state.dart`'s port of the
+// web UI's `pipelineStateReducer` into `graph`.
 
 import 'json.dart';
+import 'pipeline_state.dart';
 import 'questions.dart';
 
 // ── actions ──────────────────────────────────────────────────────────────
@@ -818,7 +820,143 @@ Json _withoutSubmitted(Json state) {
 Json _keepSubmitted(Json state) =>
     obj(state, 'submitted') == null ? state : without(state, const ['submitted']);
 
+// The Orchestrator mode: the graph's versions and edits, and its run as the pipeline view folds it.
+// A node's agent speaks as a helper (`subagent.event` with `nodeId`): its inner event is the
+// pipeline view's, the envelope (and the helper's start / end) the transcript's as ever.
+Json? _applyGraphEvent(Json? graph, Json event, int? at) {
+  final type = event['type'];
+  if (type == 'orchestrator.graph') {
+    // Announced again on a resume: the versions so far stay.
+    if (graph != null && list(graph, 'versions').isNotEmpty) return graph;
+    return {
+      'versions': [
+        {
+          'version': event['version'],
+          'graph': event['graph'],
+          'definition': event['definition'],
+          'by': 'planner',
+        },
+      ],
+      'edits': const <Object?>[],
+      if (event['maxEdits'] is num) 'maxEdits': event['maxEdits'],
+      'run': pipelineStateReducer(createInitialPipelineState(), const PipelineRunStart('')),
+    };
+  }
+  if (graph == null) return null;
+  final run = obj(graph, 'run') ?? createInitialPipelineState();
+  if (type == 'orchestrator.edit') {
+    final status = event['status'];
+    final versions = objs(graph, 'versions');
+    final pending = [
+      for (final e in objs(graph, 'edits'))
+        if (e['status'] != 'pending-approval') e,
+    ];
+    if (status == 'applied' &&
+        event['mode'] == 'edit' &&
+        isTruthy(event['graph']) &&
+        isTruthy(event['definition'])) {
+      if (versions.any((v) => v['version'] == event['version'])) return graph;
+      final before = versions.lastOrNull;
+      final diff =
+          event['diff'] ??
+          (before != null
+              ? renderGraphVersionDiff(
+                  graphVersionDiff(
+                    obj(before, 'definition') ?? const {},
+                    obj(event, 'definition')!,
+                  ),
+                )
+              : const <String>[]);
+      return spread(graph, {
+        'versions': [
+          ...versions,
+          {
+            'version': event['version'],
+            'graph': event['graph'],
+            'definition': event['definition'],
+            'by': 'editor',
+            'reason': event['reason'],
+            'trigger': event['trigger'],
+            'ops': event['ops'],
+            'diff': diff,
+          },
+        ],
+        // The edit that waited is not waiting any more.
+        'edits': pending,
+      });
+    }
+    if (status == 'refused' || status == 'pending-approval') {
+      return spread(graph, {
+        'edits': [
+          ...pending,
+          {
+            'version': event['version'],
+            'status': status,
+            'reason': event['reason'],
+            'trigger': event['trigger'],
+            if (isTruthy(event['diff'])) 'diff': event['diff'],
+            if (isTruthy(event['issues'])) 'issues': event['issues'],
+            if (isTruthy(event['widens'])) 'widens': event['widens'],
+            if (isTruthy(event['tainted'])) 'tainted': true,
+          },
+        ],
+      });
+    }
+    return graph;
+  }
+  // The run is over, and its graph's run with it: a graph still "running" when its run ended is
+  // settled - failed at the visit that failed, stopped, or done. A view never shows a graph at
+  // work after its run.
+  if (run['status'] == 'running' &&
+      (type == 'final' || type == 'stopped' || (type == 'error' && event['phase'] == 'run'))) {
+    final failedVisit = objs(
+      run,
+      'visits',
+    ).reversed.where((v) => v['status'] == 'failed').firstOrNull;
+    final next = type == 'stopped'
+        ? pipelineStateReducer(
+            run,
+            PipelineEventAction({
+              'type': 'pipeline.finished',
+              'stoppedBy': 'aborted',
+              'runs': run['runs'],
+            }),
+          )
+        : failedVisit != null
+        ? pipelineStateReducer(
+            run,
+            PipelineRunError(
+              '${failedVisit['error'] ?? (type == 'error' ? event['error'] : '')}',
+              failedVisit['nodeId'] as String?,
+            ),
+          )
+        : type == 'error'
+        ? pipelineStateReducer(run, PipelineRunError('${event['error']}'))
+        : pipelineStateReducer(
+            run,
+            PipelineEventAction({'type': 'pipeline.finished', 'runs': run['runs']}),
+          );
+    return spread(graph, {'run': next});
+  }
+  Json? inner;
+  if (type is String && type.startsWith('pipeline.')) {
+    inner = event;
+  } else if (type == 'subagent.event' && event['nodeId'] != null) {
+    inner = spread(obj(event, 'event') ?? const {}, {
+      'nodeId': event['nodeId'],
+      'visit': val(event, 'visit'),
+    });
+  }
+  if (inner == null) return graph;
+  final next = pipelineStateReducer(run, PipelineEventAction(inner, at));
+  return identical(next, run) ? graph : spread(graph, {'run': next});
+}
+
 Json _applyEvent(Json state, Json event, _Ctx ctx) {
+  final graph = _applyGraphEvent(obj(state, 'graph'), event, ctx.at);
+  if (!identical(graph, obj(state, 'graph')) && graph != null) {
+    state = spread(state, {'graph': graph});
+  }
   final type = event['type'];
   if (type == 'orchestrator.graph' || type == 'orchestrator.edit') return state;
   final steps = _l(state, 'steps');

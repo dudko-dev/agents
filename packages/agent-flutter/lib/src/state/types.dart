@@ -229,6 +229,9 @@ class ChatMessageView extends JsonView {
   List<String> get skills => [for (final x in list(json, 'skills')) '$x'];
   bool get error => b('error');
   bool get stopped => b('stopped');
+
+  /// A run in the Orchestrator mode: its graph of agents.
+  GraphView? get graph => obj(json, 'graph') == null ? null : GraphView(obj(json, 'graph')!);
 }
 
 /// One compaction of the context.
@@ -287,4 +290,125 @@ class AgentUiState extends JsonView {
   ];
   List<Json> get events => objs(json, 'events');
   int get seq => i('seq');
+
+  /// The run's graph of agents (the Orchestrator mode), while it runs.
+  GraphView? get graph => obj(json, 'graph') == null ? null : GraphView(obj(json, 'graph')!);
+}
+
+// ── the graph of agents (the Orchestrator mode) ─────────────────────────────
+
+/// One version of a run's graph (`GraphVersionView`): the planner's, then each applied edit.
+class GraphVersionView extends JsonView {
+  const GraphVersionView(super.json);
+  int get version => i('version');
+  Json get graph => obj(json, 'graph') ?? const {};
+  Json get definition => obj(json, 'definition') ?? const {};
+
+  /// 'planner' | 'editor'
+  String get by => s('by') ?? 'planner';
+  String? get reason => s('reason');
+
+  /// 'failure' | 'review' | 'message' | 'wave'
+  String? get trigger => s('trigger');
+  List<String> get diff => [for (final x in list(json, 'diff')) '$x'];
+  List<Json> get nodes => objs(definition, 'nodes');
+  List<Json> get edges => objs(definition, 'edges');
+  Json? get limits => obj(definition, 'limits');
+}
+
+/// An edit that was not applied (`GraphEditView`): refused, or waiting for the person.
+class GraphEditView extends JsonView {
+  const GraphEditView(super.json);
+  int get version => i('version');
+
+  /// 'refused' | 'pending-approval'
+  String get status => s('status') ?? 'refused';
+  String get reason => s('reason') ?? '';
+  String get trigger => s('trigger') ?? 'failure';
+  List<String> get issues => [for (final x in list(json, 'issues')) '$x'];
+  List<String> get widens => [for (final x in list(json, 'widens')) '$x'];
+}
+
+/// A tool call of a node's visit (`PipelineToolCallView`): its input and result as clipped JSON.
+class PipelineToolCallView extends JsonView {
+  const PipelineToolCallView(super.json);
+  String get name => s('name') ?? '';
+  String get input => s('input') ?? '';
+  String? get output => s('output');
+  bool? get ok => json['ok'] is bool ? json['ok'] as bool : null;
+}
+
+/// One step of a visit's agent (`PipelineVisitStepView`).
+class PipelineVisitStepView extends JsonView {
+  const PipelineVisitStepView(super.json);
+  String get description => s('description') ?? '';
+  String? get summary => s('summary');
+  bool get blocked => b('blocked');
+}
+
+/// One node visit (`PipelineVisitView`): the run as a timeline.
+class PipelineVisitView extends JsonView {
+  const PipelineVisitView(super.json);
+  String get nodeId => s('nodeId') ?? '';
+  int get visit => i('visit');
+  List<String> get from => [for (final x in list(json, 'from')) '$x'];
+
+  /// The visits whose outputs it was handed (`visit` null: from outside the run).
+  List<({String nodeId, int? visit})> get inputs => json.containsKey('inputs')
+      ? [
+          for (final x in objs(json, 'inputs'))
+            (nodeId: str(x, 'nodeId') ?? '', visit: numOf(x, 'visit')?.toInt()),
+        ]
+      : [for (final id in from) (nodeId: id, visit: null)];
+
+  /// 'running' | 'done' | 'failed' | 'stopped'
+  String get status => s('status') ?? 'running';
+  String? get text => s('text');
+  String? get route => s('route');
+  String? get reason => s('reason');
+  String? get error => s('error');
+  UsageView? get usage => obj(json, 'usage') == null ? null : UsageView(obj(json, 'usage')!);
+  List<PipelineToolCallView> get tools => [
+    for (final x in objs(json, 'tools')) PipelineToolCallView(x),
+  ];
+  List<PipelineVisitStepView> get steps => [
+    for (final x in objs(json, 'steps')) PipelineVisitStepView(x),
+  ];
+  int? get startedAt => iOrNull('startedAt');
+  int? get endedAt => iOrNull('endedAt');
+}
+
+/// A graph's run as the pipeline view folds it (`PipelineUiState`).
+class PipelineRunView extends JsonView {
+  const PipelineRunView(super.json);
+
+  /// 'idle' | 'running' | 'done' | 'failed' | 'stopped'
+  String get status => s('status') ?? 'idle';
+  List<PipelineVisitView> get visits => [
+    for (final x in objs(json, 'visits')) PipelineVisitView(x),
+  ];
+
+  /// A node's status: 'idle' | 'waiting' | 'running' | 'done' | 'failed' | 'skipped'.
+  String nodeStatus(String id) => str(obj(obj(json, 'nodes'), id), 'status') ?? 'idle';
+
+  /// How many visits a node started.
+  int nodeVisits(String id) => numOf(obj(obj(json, 'nodes'), id), 'visits')?.toInt() ?? 0;
+
+  /// The decisions on the edges, by edge id: `{ from, to, fired, count, live }`.
+  Json get edges => obj(json, 'edges') ?? const {};
+  int get runs => i('runs');
+  String? get error => s('error');
+  String? get failedNode => s('failedNode');
+}
+
+/// The graph of agents of a run in the Orchestrator mode (`GraphView`).
+class GraphView extends JsonView {
+  const GraphView(super.json);
+  List<GraphVersionView> get versions => [
+    for (final x in objs(json, 'versions')) GraphVersionView(x),
+  ];
+  List<GraphEditView> get edits => [for (final x in objs(json, 'edits')) GraphEditView(x)];
+  int? get maxEdits => iOrNull('maxEdits');
+  PipelineRunView get run => PipelineRunView(obj(json, 'run') ?? const {});
+  GraphVersionView? get latest => versions.lastOrNull;
 }

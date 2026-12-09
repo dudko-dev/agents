@@ -19,6 +19,7 @@ import '../state/types.dart';
 import '../store/chat_store.dart';
 import '../theme/theme.dart';
 import 'composer.dart';
+import 'graph.dart';
 import 'messages.dart';
 import 'parts.dart';
 import 'prompts.dart';
@@ -469,6 +470,8 @@ class _AgentChatState extends State<AgentChat> {
       showAgents: widget.showAgents,
       subagents: s.subagents,
       onStopSubagent: (id) => c.stopSubagent(id),
+      graph: s.graph ?? _runMessage(s)?.graph,
+      onOpenGraph: () => _openGraph(context, s.runMessageId, null),
     );
     final composer = widget.showComposer
         ? (widget.composerBuilder?.call(context, s, composerFallback) ?? composerFallback)
@@ -488,6 +491,7 @@ class _AgentChatState extends State<AgentChat> {
             emptyState: widget.emptyState,
             onOpenLink: widget.onOpenLink,
             onOpenFile: widget.onOpenFile,
+            onOpenGraph: (id, focus) => _openGraph(context, id, focus),
           );
     Widget pane(Widget child) => t.isGlass
         ? ClipRect(
@@ -534,6 +538,30 @@ class _AgentChatState extends State<AgentChat> {
             ),
           ),
       ],
+    );
+  }
+
+  ChatMessageView? _runMessage(AgentSnapshot s) =>
+      s.messages.where((m) => m.id == s.runMessageId).firstOrNull;
+
+  /// The graph of an answer (or of the run going on) in a sheet over the chat, following the run.
+  void _openGraph(BuildContext context, String? messageId, GraphFocus? focus) {
+    final c = widget.controller;
+    GraphView? graphOf() {
+      final s = c.value;
+      final m = s.messages.where((x) => x.id == messageId).firstOrNull;
+      return m?.graph ?? (messageId == null || messageId == s.runMessageId ? s.graph : null);
+    }
+
+    if (graphOf() == null) return;
+    unawaited(
+      showGraphSheet(
+        context,
+        graphOf: graphOf,
+        listenable: c,
+        focus: focus,
+        onOpenLink: widget.onOpenLink,
+      ),
     );
   }
 

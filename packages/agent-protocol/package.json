@@ -12,6 +12,7 @@
     "serve:reference": "node --experimental-strip-types --disable-warning=ExperimentalWarning reference/serve.ts",
     "traces": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/client-traces.ts",
     "traces:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/client-traces.ts --check",
+    "traces:reducer": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/reducer-traces.ts",
     "format": "prettier --write \"src/**/*.ts\" \"reference/**/*.ts\" \"conformance/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\"",
     "format:check": "prettier --check \"src/**/*.ts\" \"reference/**/*.ts\" \"conformance/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\""
   },

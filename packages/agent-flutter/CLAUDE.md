@@ -20,7 +20,8 @@ avoided goes in the README.
 
 - `lib/src/state/` — `reducer.dart` (`agentStateReducer`, its actions, `subagentTree`, the
   selectors), `json.dart` (the JSON helpers: `undef`, `spread`, `jsStringify`, `jsonDiff`),
-  `questions.dart` (`withoutOwnWords`), `types.dart` (typed views).
+  `questions.dart` (`withoutOwnWords`), `types.dart` (typed views), `pipeline_state.dart` (the
+  port of the web UI's `pipelineStateReducer` and graph version diff: a graph's run in `graph`).
 - `lib/src/controller/` — `controller.dart` (`AgentController`, `AgentSnapshot`, answers),
   `remote_controller.dart` (agent-protocol: sessions, messages, answers, stop, SSE with
   `Last-Event-ID`, the restore hold, steering, questions, the protocol version), `sse.dart`,
@@ -36,15 +37,19 @@ avoided goes in the README.
 - `lib/src/widgets/` — `agent_chat.dart` (`AgentChat`, `ChatHistoryList`), `messages.dart`,
   `steps.dart`, `prompts.dart` (approval, mode switch, question), `composer.dart`, `parts.dart`
   (usage, context meter, plan, status, `ChatCard`, `ChatButton`), `subagents.dart`
-  (`SubagentTree`, `SubagentRow`, the composer's `AgentsChip`), `markdown_view.dart`,
-  `format.dart`.
+  (`SubagentTree`, `SubagentRow`, the composer's `AgentsChip`), `graph.dart` (the graph of agents:
+  `GraphSheet`, `GraphCanvas` - a layered read-only layout -, `GraphVisitsPanel`, `GraphVisitRows`,
+  `showGraphSheet`), `markdown_view.dart`, `format.dart`.
 - `tool/gen_ui_data.mjs` — writes the GENERATED files from agent-web-ui's `dist` (the catalogs,
   the tokens and presets, the plural samples, the Markdown cases of `tool/markdown_corpus.json`);
   `--check` fails when they are stale (`test/labels_test.dart` runs it). Never edit a `.g.dart`.
 - `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`,
   `SembastRunStore` - the core's run checkpoints, `LocalAgentController.resume`),
   `database_io.dart` / `database_web.dart`.
-- `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame), `reference_test.dart`
+- `test/` — `traces_test.dart` (agent-protocol's client traces, frame by frame),
+  `reducer_traces_test.dart` (its reducer traces: the browser core's Orchestrator events folded
+  here, the state compared at every checkpoint), `graph_test.dart` (the graph in the chat at 320 /
+  390 px with the guidelines, the sheet, the visits, the agents chip's entry), `reference_test.dart`
   (the gateway scenarios through the remote controller against `reference/serve.ts`, which it
   starts), `local_controller_test.dart` (the Dart core against `helpers/scripted_model.dart`, a port
   of agent-protocol's scripted model), `vault_test.dart`, `web/vault_web_test.dart` (Chrome),
@@ -74,6 +79,9 @@ own archive). Dart's formatter, page width 100; `flutter analyze --fatal-infos` 
   fixed upstream, a reducer change), this port follows main in the same pull request.
 - The reference test plays `conformance/scenarios/*.json` through the controller; a step the
   runner does not know fails it - a new scenario step is added to the runner here.
+- The reducer traces (`conformance/reducer-traces`) are the same rule for what a client of an
+  agent ON THE DEVICE folds: never edit one; agent-protocol regenerates them
+  (`traces:reducer`) when the browser core's events or the web reducer change.
 
 ## Widgets
 

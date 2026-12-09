@@ -61,7 +61,8 @@ package, six private apps and private examples (with their shared package):
   `.github/scripts/release-plan.mjs`): the swarm gateway's HTTP + SSE API and the cores' behaviour
   as a language-neutral, versioned contract (protocol `1`) for the Go / Rust / Flutter work -
   `spec/openapi.yaml`, `spec/events.schema.json`, gateway conformance scenarios with a runner for
-  ANY gateway, client traces (the web UI's state after each frame), core conformance scenarios with
+  ANY gateway, client traces (the web UI's state after each frame), reducer traces (a core's
+  Orchestrator events and the web reducer's state after them), core conformance scenarios with
   a runner for any core's harness (harnesses for both cores), and a reference backend
   (swarm-shared's handler on an in-memory platform). TypeScript run directly by Node, no build. A
   new gateway route, error code or event is documented there in the same pull request. Its own
