@@ -1,0 +1,251 @@
+// The chat's widgets: what a person sees and does - the transcript with its activity, the consent
+// card's buttons, the question's options, the composer (send, steer, stop), the labels in another
+// language, every part hideable and replaceable - at a phone's 320 px without an overflow, in
+// every preset, light and dark, with 44 px targets, labelled buttons and readable contrast.
+
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:sembast/sembast_memory.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/fake_controller.dart';
+
+Future<void> pumpChat(
+  WidgetTester tester,
+  Widget chat, {
+  Size size = const Size(390, 844),
+  Brightness brightness = Brightness.light,
+}) async {
+  tester.view.physicalSize = size * 2;
+  tester.view.devicePixelRatio = 2;
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(body: SafeArea(child: chat)),
+    ),
+  );
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('the transcript: the question, the answer as Markdown, its activity and usage', (
+    tester,
+  ) async {
+    final c = FakeController()..events(conversation());
+    final links = <String>[];
+    await pumpChat(tester, AgentChat(controller: c, title: 'Assistant', onOpenLink: links.add));
+    expect(find.text('Where is my order 42? Please check the warehouse too.'), findsOneWidget);
+    expect(find.text('Order 42'), findsOneWidget);
+    expect(find.textContaining('2 steps'), findsOneWidget);
+    expect(find.textContaining('1 tool call'), findsOneWidget);
+    // The activity opens: the plan, the steps, the call.
+    await tester.tap(find.textContaining('2 steps'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Look up the order'), findsWidgets);
+    expect(find.textContaining('lookup_order'), findsOneWidget);
+    expect(find.text('1/2'), findsOneWidget);
+    // The usage line.
+    expect(find.textContaining('↑ 12k'), findsWidgets);
+    c.dispose();
+  });
+
+  testWidgets('a link of the answer goes to the host; only http(s)', (tester) async {
+    final c = FakeController()..events(conversation());
+    final links = <String>[];
+    await pumpChat(tester, AgentChat(controller: c, onOpenLink: links.add));
+    final words = find.textContaining('the carrier', findRichText: true);
+    await tester.ensureVisible(words.first);
+    await tester.pump();
+    await tester.tapOnText(find.textRange.ofSubstring('the carrier').first);
+    expect(links, ['https://carrier.example/track/42']);
+    // A workspace file without a handler is its words, never opened.
+    await tester.tapOnText(find.textRange.ofSubstring('the note').first);
+    expect(links, ['https://carrier.example/track/42']);
+    c.dispose();
+  });
+
+  testWidgets('the consent card: allow once, always allow, deny', (tester) async {
+    final c = FakeController(status: 'running')..events(waitingForApproval());
+    await pumpChat(tester, AgentChat(controller: c));
+    expect(find.text('The assistant wants to run'), findsOneWidget);
+    expect(find.text('write_note'), findsWidgets);
+    await tester.tap(find.text('Allow once'));
+    expect(c.calls, contains('approve:p1:false'));
+    await tester.tap(find.text('Always allow'));
+    expect(c.calls, contains('approve:p1:true'));
+    await tester.tap(find.text('Deny'));
+    expect(c.calls, contains('deny:p1'));
+    c.dispose();
+  });
+
+  testWidgets('no "Always allow" for a rule, or when the host says so', (tester) async {
+    final c = FakeController(status: 'running')
+      ..events([
+        ...waitingForApproval().take(3),
+        {...waitingForApproval().last, 'rule': 'write_*'},
+      ]);
+    await pumpChat(tester, AgentChat(controller: c));
+    expect(find.text('Always allow'), findsNothing);
+    expect(find.text('Allow once'), findsOneWidget);
+    c.dispose();
+  });
+
+  testWidgets('a question: one option answers; Other takes words; Skip declines', (tester) async {
+    final c = FakeController(status: 'running')..ask([question()]);
+    await pumpChat(tester, AgentChat(controller: c));
+    expect(find.text('Which colour should the note be?'), findsOneWidget);
+    expect(find.textContaining('If you do not answer'), findsOneWidget);
+    await tester.tap(find.text('Red'));
+    expect(c.calls.last, 'answer:q1:{choice: [Red]}');
+    await tester.tap(find.text('Other…'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'Purple');
+    await tester.tap(find.text('Send').first);
+    expect(c.calls.last, 'answer:q1:{other: Purple}');
+    await tester.tap(find.text('Skip'));
+    expect(c.calls.last, 'answer:q1:{declined: true}');
+    c.dispose();
+  });
+
+  testWidgets('several picks: toggles, then Send, in the order offered', (tester) async {
+    final c = FakeController(status: 'running')..ask([question(multiple: true)]);
+    await pumpChat(tester, AgentChat(controller: c));
+    await tester.tap(find.text('Green'));
+    await tester.pump();
+    await tester.tap(find.textContaining('Blue'));
+    await tester.pump();
+    await tester.tap(find.text('Send'));
+    expect(c.calls.last, 'answer:q1:{choice: [Blue, Green]}');
+    c.dispose();
+  });
+
+  testWidgets('the composer: send when ready; steer and stop while it works', (tester) async {
+    final c = FakeController();
+    await pumpChat(tester, AgentChat(controller: c));
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    expect(c.calls, ['run:Hello']);
+    c.status('running');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'also this');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send to the assistant'));
+    expect(c.calls.last, 'send:also this');
+    await tester.tap(find.byTooltip('Stop'));
+    expect(c.calls.last, 'stop');
+    c.dispose();
+  });
+
+  testWidgets('the consent mode switches', (tester) async {
+    final c = FakeController();
+    await pumpChat(tester, AgentChat(controller: c));
+    await tester.tap(find.text('Ask'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read only').last);
+    await tester.pumpAndSettle();
+    expect(c.calls.last, 'mode:read-only');
+    c.dispose();
+  });
+
+  testWidgets('another language: Russian labels and plural forms', (tester) async {
+    final c = FakeController()..events(conversation());
+    await pumpChat(tester, AgentChat(controller: c, locale: 'ru'));
+    expect(find.textContaining('2 шага'), findsOneWidget);
+    expect(find.byTooltip('Отправить'), findsOneWidget);
+    c.dispose();
+  });
+
+  testWidgets('every part can be hidden or replaced', (tester) async {
+    final c = FakeController(status: 'running')..events(waitingForApproval());
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        title: 'T',
+        showHeader: false,
+        approvalBuilder: (context, approvals, fallback) => Text('mine: ${approvals.length}'),
+        composerBuilder: (context, s, fallback) => const Text('my composer'),
+        messageBuilder: (context, m, fallback) => m.isUser ? Text('U: ${m.content}') : fallback,
+      ),
+    );
+    expect(find.text('T'), findsNothing);
+    expect(find.text('mine: 1'), findsOneWidget);
+    expect(find.text('my composer'), findsOneWidget);
+    expect(find.text('U: Note: buy milk.'), findsOneWidget);
+    c.dispose();
+  });
+
+  testWidgets('the empty state and the label a host gives', (tester) async {
+    final c = FakeController();
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        labels: AgentLabels.english.withOverrides({'emptyState': 'Nothing yet'}),
+      ),
+    );
+    expect(find.text('Nothing yet'), findsOneWidget);
+    c.dispose();
+  });
+
+  for (final preset in [null, ...chatPresetIds]) {
+    for (final brightness in Brightness.values) {
+      testWidgets('320 px, ${preset ?? 'default'}, ${brightness.name}: no overflow, a11y', (
+        tester,
+      ) async {
+        final c = FakeController(status: 'running')
+          ..events([...conversation(), ...waitingForApproval()])
+          ..ask([question(multiple: true)]);
+        final handle = tester.ensureSemantics();
+        await pumpChat(
+          tester,
+          AgentChat(
+            controller: c,
+            title: 'A long assistant title that has to be cut',
+            preset: preset,
+          ),
+          size: const Size(320, 640),
+          brightness: brightness,
+        );
+        expect(tester.takeException(), isNull);
+        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        handle.dispose();
+        c.dispose();
+      });
+    }
+  }
+
+  testWidgets('a run that ends is saved; the saved chats are listed beside a wide chat', (
+    tester,
+  ) async {
+    final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
+    final store = ChatStore(db!);
+    final c = FakeController();
+    await pumpChat(
+      tester,
+      AgentChat(controller: c, history: store),
+      size: const Size(1280, 800),
+    );
+    await tester.runAsync(() async {
+      c.status('running');
+      c.events(conversation());
+      c.status('ready');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump();
+    final saved = await tester.runAsync(store.list);
+    expect(saved!.single.title, 'Where is my order 42? Please check the warehouse too.');
+    expect(find.text('Where is my order 42? Please check the warehouse too.'), findsNWidgets(2));
+    // Opening it does not save it again (its place in the list stays).
+    await tester.tap(find.text('Where is my order 42? Please check the warehouse too.').first);
+    expect(c.calls.last, 'load:chat-1');
+    expect(tester.takeException(), isNull);
+    c.dispose();
+    await tester.runAsync(db.close);
+  });
+}
