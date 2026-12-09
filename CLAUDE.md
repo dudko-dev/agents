@@ -84,7 +84,10 @@ package, six private apps and private examples (with their shared package):
   gateway scenarios played through the controller against the reference backend), keys at rest
   (the platform's secure storage; on the web the core's vault design - a non-extractable WebCrypto
   key in IndexedDB) bound to their provider and endpoint, saved chats and the core's memory on the
-  device (sembast), and the chat's widgets (`AgentChat` and its parts) with the ui package's labels
+  device (sembast), the person's MCP servers (`McpServers`: headers and OAuth tokens in the vault
+  bound to the server's address, the sign-in through the platform's browser - `flutter_web_auth_2`,
+  `web/auth.html` on the web -, a rule per tool, a server's questions as a card), and the chat's
+  widgets (`AgentChat` and its parts) with the ui package's labels
   in 33 languages, its tokens and seven presets and its Markdown cases GENERATED from the ui
   package's `dist` by `tool/gen_ui_data.mjs` (its `--check` is a test: a change to the ui package's
   locales, `styles.css` tokens, presets or Markdown parser makes the Flutter job red until the

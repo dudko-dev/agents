@@ -5,17 +5,34 @@
 //
 // Start-up options, for a link or a screenshot (the web's query string, or --dart-define
 // elsewhere): `backend` (connect to that server at once), `ask` (send this first message),
-// `preset`, `theme` (`auto` | `light` | `dark`), `lang`.
+// `preset`, `theme` (`auto` | `light` | `dark`), `lang`, `mcp` (`open`: the MCP servers screen at
+// once; an https or loopback address: add it as the server `demo`), `mcpTry` (with `mcp`: call that
+// tool of the server `demo` from the screen's "Try a tool" once it is connected).
 
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart';
 
 import 'connect.dart';
+import 'mcp_screen.dart';
+
+/// Where the MCP OAuth sign-in comes back: the web build's `auth.html` on this origin, an app
+/// scheme elsewhere (registered by the platform's flutter_web_auth_2 set-up).
+String _mcpRedirect() {
+  if (!kIsWeb) return 'dudkoagent://oauth';
+  final u = Uri.base.resolve('auth.html');
+  return Uri(
+    scheme: u.scheme,
+    host: u.host,
+    port: u.hasPort ? u.port : null,
+    path: u.path,
+  ).toString();
+}
 
 String? _option(String name) {
   final fromUrl = Uri.base.queryParameters[name];
@@ -26,6 +43,8 @@ String? _option(String name) {
     'preset' => const String.fromEnvironment('preset'),
     'theme' => const String.fromEnvironment('theme'),
     'lang' => const String.fromEnvironment('lang'),
+    'mcp' => const String.fromEnvironment('mcp'),
+    'mcpTry' => const String.fromEnvironment('mcpTry'),
     _ => '',
   };
   return defined.isEmpty ? null : defined;
@@ -51,6 +70,14 @@ class _DemoAppState extends State<DemoApp> {
   Database? _db;
   AgentController? _controller;
   String? _source;
+  // The person's MCP servers: their tools go to an agent on this device.
+  final McpServers _mcp = McpServers(
+    vault: defaultVault(namespace: 'dudko-agent-demo-mcp'),
+    redirectUrl: _mcpRedirect(),
+  );
+  AgentConfig? _base;
+  int _mcpVersion = -1;
+  final _navigator = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -59,12 +86,45 @@ class _DemoAppState extends State<DemoApp> {
   }
 
   Future<void> _open() async {
+    _mcp.addListener(_mcpChanged);
+    unawaited(_loadMcp());
     final db = await openAgentDatabase(name: 'dudko-agent-demo.db');
     if (!mounted) return;
     setState(() => _db = db);
+    if (_option('mcp') != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openMcp());
+    }
     final backend = _option('backend');
     if (backend != null) _connectRemote(backend, ask: _option('ask'));
   }
+
+  Future<void> _loadMcp() async {
+    await _mcp.load();
+    final add = _option('mcp');
+    if (add != null && add != 'open' && _mcp.server('demo') == null) {
+      await _mcp.add(McpServerSpec(name: 'demo', url: add, protocol: 'auto'));
+    }
+  }
+
+  // The servers' tools changed (connected, switched off, a rule): an agent on this device is
+  // built again with them, between runs.
+  void _mcpChanged() {
+    final base = _base;
+    final c = _controller;
+    if (base == null || c is! LocalAgentController || _mcp.version == _mcpVersion) return;
+    if (c.value.isRunning) return;
+    _mcpVersion = _mcp.version;
+    c.update(_mcp.applyTo(base));
+  }
+
+  void _openMcp() => _navigator.currentState?.push(
+    MaterialPageRoute<void>(
+      builder: (_) => McpScreen(
+        servers: _mcp,
+        tryAtStart: _option('mcpTry') == null ? null : 'demo__${_option('mcpTry')}',
+      ),
+    ),
+  );
 
   void _connectRemote(String url, {String? ask}) {
     final controller = RemoteAgentController(baseUrl: url);
@@ -77,7 +137,9 @@ class _DemoAppState extends State<DemoApp> {
   }
 
   void _connectLocal(AgentConfig config) {
-    final controller = LocalAgentController(config);
+    _base = config;
+    _mcpVersion = _mcp.version;
+    final controller = LocalAgentController(_mcp.applyTo(config));
     setState(() {
       _controller?.dispose();
       _controller = controller;
@@ -95,6 +157,7 @@ class _DemoAppState extends State<DemoApp> {
   @override
   void dispose() {
     _controller?.dispose();
+    _mcp.dispose();
     super.dispose();
   }
 
@@ -114,13 +177,19 @@ class _DemoAppState extends State<DemoApp> {
     final db = _db;
     final controller = _controller;
     return MaterialApp(
+      navigatorKey: _navigator,
       title: 'dudko_agent_flutter demo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorScheme: scheme, brightness: dark ? Brightness.dark : Brightness.light),
       home: db == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : controller == null
-          ? ConnectScreen(db: db, onLocal: _connectLocal, onRemote: (url) => _connectRemote(url))
+          ? ConnectScreen(
+              db: db,
+              onLocal: _connectLocal,
+              onRemote: (url) => _connectRemote(url),
+              onMcp: _openMcp,
+            )
           : Scaffold(
               backgroundColor: look.bg,
               appBar: AppBar(
@@ -150,6 +219,11 @@ class _DemoAppState extends State<DemoApp> {
                     onSelected: (v) => setState(() => _lang = v),
                   ),
                   IconButton(
+                    tooltip: 'MCP servers',
+                    icon: const Icon(Icons.hub_outlined),
+                    onPressed: _openMcp,
+                  ),
+                  IconButton(
                     tooltip: 'Disconnect',
                     icon: const Icon(Icons.logout),
                     onPressed: _disconnect,
@@ -168,6 +242,9 @@ class _DemoAppState extends State<DemoApp> {
                       ).showSnackBar(SnackBar(content: Text('Link copied: $href')));
                     },
                     controller: controller,
+                    // Their questions come here; an agent on a server has its own servers.
+                    mcp: _source == null ? _mcp : null,
+                    onOpenElicitationLink: openElicitationLink,
                     history: ChatStore(db),
                     historySource: _source,
                     preset: _preset,

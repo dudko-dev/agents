@@ -3,8 +3,8 @@
 // mcp_servers.ts '<options JSON>'`. Prints ONE JSON line (the URLs, the secret), then answers
 // one JSON command per stdin line with one JSON line: `state` (what the servers saw), `notify`
 // (a tool list change), `addTool` / `removeTool`, `set` (a switch: `advertised`, `faults`,
-// `listenFaults`, `structuredFaults`), `revokeTokens`, `dropListen`, `closeListen`. Loopback only,
-// like the servers themselves.
+// `listenFaults`, `structuredFaults`), `revokeTokens`, `addToken` (a bearer the MCP server takes),
+// `dropListen`, `closeListen`. Loopback only, like the servers themselves.
 import { createInterface } from 'node:readline'
 import { startLocalMcp } from '../../../test-servers/src/index.ts'
 
@@ -60,6 +60,9 @@ lines.on('line', (line) => {
       }
       case 'revokeTokens':
         mcp.validTokens.clear()
+        break
+      case 'addToken':
+        mcp.validTokens.add(cmd.name ?? '')
         break
       case 'dropListen':
         out = { dropped: mcp.dropListenStreams() }

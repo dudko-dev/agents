@@ -48,7 +48,8 @@ Dart port differs").
   `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
   (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),
   `oauth` (discovery, CIMD / DCR, PKCE, state, iss, refresh, `McpOAuthStorage` keyed by the
-  server), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
+  server), `elicitation` (a port of `mcp/elicitation.ts`: the form, the answer, the caps, the two
+  drivers), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
   cores' own test servers (`test/mcp_test.dart`, `test/helpers/mcp_servers.ts` - Node starts
   `packages/test-servers`).
 - `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
@@ -87,5 +88,7 @@ failed visit - `test/orchestrator_shared_test.dart`, `test/orchestrator_agent_te
 (the tool keys and the 64-character limit, the page cap and the repeated cursor, the message size
 bound, the request deadline, `readOnlyHint` to the gate, the instructions' quoting, caps and
 stages; OAuth's state, PKCE, the token bound to its server, `iss`, https only, `cimd` / `dcr`, the
-refresh before the connect and on a 401 - `test/mcp_test.dart`):
+refresh before the connect and on a 401 - `test/mcp_test.dart`; elicitation's form, answer, caps,
+time limit, helper refusal, link check, names-only events, no capability without a handler -
+`test/mcp_elicitation_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

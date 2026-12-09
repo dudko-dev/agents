@@ -1,0 +1,261 @@
+// The person's MCP servers (`McpServers`) against the REAL test servers (`packages/test-servers`,
+// started through the Dart core's helper): headers and OAuth tokens in the vault and BOUND to the
+// server's address, the OAuth round trip through a browser (here a stand-in that plays the
+// person), a rule per tool, a server switched off, removed (its secrets with it), and a server's
+// question waiting in the queue for the chat's card. A security boundary: each guard has a test
+// here and a mutation check.
+
+import 'dart:convert';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/mcp_servers.dart';
+
+const _redirect = 'dudkoagent://oauth/callback';
+
+void main() {
+  group('headers (guard: kept in the vault, bound to the address)', () {
+    late LocalMcp mcp;
+    setUpAll(() async => mcp = await LocalMcp.start({'requireAuth': true}));
+    tearDownAll(() => mcp.close());
+
+    test('sent to their server; never in the list; not to another address', () async {
+      await mcp.send({'cmd': 'addToken', 'name': 'host-token-1'});
+      final vault = MemoryVaultForTests();
+      final m = McpServers(vault: vault, redirectUrl: _redirect);
+      addTearDown(m.dispose);
+      await m.add(
+        McpServerSpec(name: 'docs', url: mcp.url, auth: McpAuthKind.headers),
+        headers: {'Authorization': 'Bearer host-token-1'},
+      );
+      expect(m.server('docs')!.status, McpServerStatus.connected, reason: m.server('docs')!.error);
+      expect(m.server('docs')!.hasHeaders, isTrue);
+      expect(m.tools.keys, containsAll(['docs__echo', 'docs__secret']));
+      // The secret is in the vault under the server's address, and nowhere else.
+      expect(vault.raw[mcpHeadersKey(mcp.url)], contains('host-token-1'));
+      expect(vault.raw['mcp-servers'], isNot(contains('host-token-1')));
+      // Another server at another address (another tenant) of the same host: not sent.
+      await m.add(
+        McpServerSpec(name: 'other', url: '${mcp.url}?tenant=c', auth: McpAuthKind.headers),
+      );
+      expect(m.server('other')!.status, McpServerStatus.needsAuthorization);
+      // A server without headers at the very same address: not sent either.
+      await m.add(McpServerSpec(name: 'plain', url: mcp.url));
+      expect(m.server('plain')!.status, McpServerStatus.needsAuthorization);
+      expect(m.server('docs')!.status, McpServerStatus.connected);
+      // The same name at another address (another tenant): the header does not follow.
+      await m.add(
+        McpServerSpec(name: 'docs', url: '${mcp.url}?tenant=b', auth: McpAuthKind.headers),
+      );
+      expect(m.server('docs')!.status, McpServerStatus.needsAuthorization);
+      expect(m.server('docs')!.hasHeaders, isFalse);
+      expect(vault.raw.keys.where((k) => k.startsWith('mcp-headers:')), isEmpty);
+    });
+
+    test('a header or a sign-in over plain http is refused (a loopback host aside)', () async {
+      final m = McpServers(vault: MemoryVaultForTests(), redirectUrl: _redirect);
+      addTearDown(m.dispose);
+      await expectLater(
+        m.add(
+          const McpServerSpec(name: 'x', url: 'http://mcp.example/mcp', auth: McpAuthKind.headers),
+          headers: {'Authorization': 'Bearer t'},
+        ),
+        throwsArgumentError,
+      );
+      await expectLater(
+        m.add(const McpServerSpec(name: 'y', url: 'https://u:p@mcp.example/mcp')),
+        throwsArgumentError,
+      );
+      await expectLater(
+        m.add(const McpServerSpec(name: 'bad name', url: 'https://a.example')),
+        throwsArgumentError,
+      );
+      expect(mcpServerUrlProblem('http://mcp.example/mcp', McpAuthKind.none), isNull);
+      expect(mcpServerUrlProblem('http://127.0.0.1:9/mcp', McpAuthKind.oauth), isNull);
+    });
+  });
+
+  group('OAuth (guard: the round trip, the tokens bound to the server)', () {
+    late LocalMcp mcp;
+    setUpAll(() async => mcp = await LocalMcp.start({'requireAuth': true}));
+    tearDownAll(() => mcp.close());
+
+    test(
+      'sign-in needed, the browser round trip, connected; tokens in the vault under its address',
+      () async {
+        final vault = MemoryVaultForTests();
+        final opened = <Uri>[];
+        final m = McpServers(
+          vault: vault,
+          redirectUrl: _redirect,
+          browser: (url, scheme) async {
+            opened.add(url);
+            expect(scheme, 'dudkoagent');
+            // The person signs in: the server sends them back with a code and the state.
+            return '$_redirect?code=c-1&state=${url.queryParameters['state']}';
+          },
+        );
+        addTearDown(m.dispose);
+        await m.add(McpServerSpec(name: 'crm', url: mcp.url, auth: McpAuthKind.oauth));
+        expect(m.server('crm')!.status, McpServerStatus.needsAuthorization);
+        expect(opened, isEmpty, reason: 'nothing is opened until the person asks');
+        await m.signIn('crm');
+        expect(opened.single.queryParameters['code_challenge_method'], 'S256');
+        expect(m.server('crm')!.status, McpServerStatus.connected);
+        final ns = mcpOAuthNamespace(mcp.url);
+        expect(vault.raw['$ns:tokens'], contains('access-'));
+        expect(vault.raw['mcp-servers'], isNot(contains('access-')));
+        // Removed: its tokens and registration go too.
+        await m.remove('crm');
+        expect(vault.raw.keys.where((k) => k.startsWith(ns)), isEmpty);
+        expect(m.tools, isEmpty);
+      },
+    );
+
+    test('a callback to another address, or with a forged state, is never exchanged', () async {
+      final before = ((await mcp.state())['grants'] as List).length;
+      final foreign = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: _redirect,
+        browser: (url, _) async =>
+            'https://evil.example/cb?code=c&state=${url.queryParameters['state']}',
+      );
+      addTearDown(foreign.dispose);
+      await foreign.add(McpServerSpec(name: 'a', url: mcp.url, auth: McpAuthKind.oauth));
+      await expectLater(foreign.signIn('a'), throwsStateError);
+      final forged = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: _redirect,
+        browser: (url, _) async => '$_redirect?code=c&state=forged',
+      );
+      addTearDown(forged.dispose);
+      await forged.add(McpServerSpec(name: 'b', url: mcp.url, auth: McpAuthKind.oauth));
+      await expectLater(forged.signIn('b'), throwsStateError);
+      expect(((await mcp.state())['grants'] as List).length, before);
+    });
+  });
+
+  group('tools, rules, a server switched off', () {
+    late LocalMcp mcp;
+    setUpAll(() async => mcp = await LocalMcp.start({'elicitationTools': true}));
+    tearDownAll(() => mcp.close());
+
+    test('a rule per tool reaches the consent gate; the host\'s own rules win', () async {
+      final m = McpServers(vault: MemoryVaultForTests(), redirectUrl: _redirect);
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'local', url: mcp.url));
+      final listed = m.server('local')!.tools;
+      expect(listed.firstWhere((t) => t.name == 'secret').readOnly, isTrue);
+      await m.setToolPermission('local', 'local__boom', ToolPermission.deny);
+      await m.setToolPermission('local', 'local__echo', ToolPermission.ask);
+      expect(m.toolRules, {'local__boom': ToolPermission.deny, 'local__echo': ToolPermission.ask});
+      final config = m.applyTo(
+        AgentConfig(
+          model: const ProviderModelSpec(providerType: 'openai', model: 'unused'),
+          tools: {'mine': defineTool(description: 'x', execute: (_, _) => 1)},
+          toolApproval: const ToolApprovalConfig(
+            mode: ToolApprovalMode.autopilot,
+            rules: {'local__echo': ToolPermission.allow},
+          ),
+        ),
+      );
+      expect(config.tools!.keys, containsAll(['mine', 'local__echo', 'local__boom']));
+      expect(config.toolApproval!.mode, ToolApprovalMode.autopilot);
+      expect(config.toolApproval!.rules, {
+        'local__boom': ToolPermission.deny,
+        'local__echo': ToolPermission.allow,
+      });
+      // Off: its tools leave the agent, its rules too.
+      await m.setEnabled('local', false);
+      expect(m.tools, isEmpty);
+      expect(m.toolRules, isEmpty);
+      expect(m.server('local')!.status, McpServerStatus.off);
+      // And they come back, with the list saved.
+      final again = McpServers(vault: m.vault, redirectUrl: _redirect);
+      addTearDown(again.dispose);
+      await again.load();
+      expect(again.server('local')!.status, McpServerStatus.off);
+      await again.setEnabled('local', true);
+      expect(again.tools.keys, contains('local__echo'));
+      expect(again.toolRules['local__boom'], ToolPermission.deny);
+    });
+
+    test('a server\'s question waits in the queue for the person; the answer goes back', () async {
+      final m = McpServers(vault: MemoryVaultForTests(), redirectUrl: _redirect);
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'local', url: mcp.url));
+      final call = m.tools['local__elicit_twice']!.execute!(
+        const <String, Object?>{},
+        ToolCallOptions(toolCallId: 't'),
+      );
+      Future<PendingElicitation> next() async {
+        for (var i = 0; i < 200; i++) {
+          if (m.pendingElicitations.isNotEmpty) return m.pendingElicitations.first;
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        throw StateError('no question came');
+      }
+
+      final first = await next();
+      expect(first.request.message, 'Who is it?');
+      expect(first.expiresAt, isNotNull);
+      expect(
+        m.answerElicitation(first.id, const McpElicitationResult.accept({'name': 'Ann'})),
+        isTrue,
+      );
+      expect(m.answerElicitation(first.id, const McpElicitationResult.decline()), isFalse);
+      final second = await next();
+      m.answerElicitation(second.id, const McpElicitationResult.accept({'color': 'red'}));
+      final out = jsonDecode(await call as String) as Map;
+      expect(out['action'], 'accept');
+      expect(m.pendingElicitations, isEmpty);
+    });
+
+    test('a question still waiting when the servers go is cancelled, its call given up', () async {
+      final m = McpServers(vault: MemoryVaultForTests(), redirectUrl: _redirect);
+      await m.add(McpServerSpec(name: 'local', url: mcp.url));
+      final call = Future.value(
+        m.tools['local__elicit_form']!.execute!(
+          const <String, Object?>{},
+          ToolCallOptions(toolCallId: 't'),
+        ),
+      );
+      for (var i = 0; i < 200 && m.pendingElicitations.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(m.pendingElicitations, hasLength(1));
+      m.dispose();
+      expect(m.pendingElicitations, isEmpty);
+      await expectLater(call.timeout(const Duration(seconds: 10)), throwsA(anything));
+    });
+  });
+
+  test('the elicitation queue: a question settles once; a stop cancels it', () async {
+    final changes = <int>[];
+    final q = ElicitationQueue(
+      timeoutMs: () => 1000,
+      now: () => 5,
+      onChange: (p) => changes.add(p.length),
+    );
+    const request = McpElicitationRequest(
+      id: 'q1',
+      server: 's',
+      tool: 't',
+      mode: 'form',
+      message: 'm',
+    );
+    final stop = AbortController();
+    final answer = q.handler(request, stop.signal);
+    expect(q.pending.single.expiresAt, 1005);
+    // The same id again is not a second question.
+    expect((await q.handler(request, stop.signal)).action, 'cancel');
+    stop.abort();
+    expect((await answer).action, 'cancel');
+    expect(q.answer('q1', const McpElicitationResult.accept()), isFalse);
+    expect(changes, [1, 0]);
+    q.dispose();
+    expect((await q.handler(request, AbortController().signal)).action, 'cancel');
+  });
+}

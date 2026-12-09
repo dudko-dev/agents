@@ -17,6 +17,7 @@ dependencies:
   dudko_agent_flutter:
     path: ../../packages/agent-flutter
   sembast: ^3.10.1
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_secure_storage: ^11.2.0
