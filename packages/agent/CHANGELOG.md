@@ -1,3 +1,11 @@
+# 1.6.0 / 2026-12-09
+
+### :tada: Enhancements
+- Orchestrator: a review loop ends in its builder - on a reviewer's last visit (or with its way back closed) the route back becomes its way on, with the reason recorded (`lastPassRoute`), and the reviewer is told to approve and list what is open; the planner makes one node per item when the request names the count (parallel work, not one node in turn); the answer after a failed graph names the node, its visit, why, and the nodes that never ran (#389)
+
+### :bug: Fixes
+- Orchestrator: a visit fails only on a one-sentence `[BLOCKER]` - an answer cut by the output cap, or a `[BLOCKER]` after an answer of substance, is handed on with a note; a failed visit that ends the run at a pause emits `pipeline.node.failed` (#389)
+
 # 1.5.0 / 2026-12-08
 
 ### :tada: Enhancements
