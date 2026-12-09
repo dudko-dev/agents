@@ -1,0 +1,825 @@
+openapi: 3.1.0
+info:
+  title: Agent gateway (the swarm's HTTP + SSE API)
+  version: '1'
+  summary: The seam between an agent backend and its chat clients.
+  description: |
+    The API every agent backend of this project serves to its clients, as it IS today: the swarm
+    gateway (`examples/swarm-shared`'s `createGatewayHandler`, served by the swarm on Temporal,
+    Cloudflare, Google Cloud, AWS and the support Worker), and what the web UI's
+    `createRemoteAgentController` (`@dudko.dev/agent-web-ui`, `<dd-agent-chat backend>`) speaks.
+
+    A SESSION is a conversation. A message starts a TURN (messages that arrive while a turn runs
+    queue behind it and become the next turn together, or - with `steer: true` - go INTO the
+    running turn). A turn is one run of the agent; it may PARK on items a person (or an outside
+    system) must answer - a tool call to approve, a question, a tool result from outside - and goes
+    on as the SAME turn once every item is answered. Everything a turn does is on the session's
+    event stream (`GET /sessions/{sessionId}/events`, Server-Sent Events): the gateway's markers
+    `turn.started` / `turn.ended` around the agent's own events, each frame with a cursor the
+    client resumes from. The event payloads are `events.schema.json`.
+
+    Wire rules that hold for every route:
+    - Bodies are JSON (`content-type: application/json`), at most `maxBodyBytes` (64 KiB by
+      default); an empty body is "no body". Answers are JSON with `cache-control: no-store` and
+      `x-content-type-options: nosniff`, or an event stream.
+    - Every error is `{ "error": { "code": "<snake_case>", "message": "<text for a person>" } }`
+      with the status of its code (see ErrorCode). A 5xx never names a backend's error text; a 503
+      carries `retry-after`. A platform's own admission check (`admit`: a captcha, a budget) adds
+      codes of its own - a client treats an unknown code by its status.
+    - Ids in a path are `[A-Za-z0-9_-]{1,64}`; anything else is a 404 `not_found`.
+    - CORS: an `Origin` the operator listed gets `access-control-allow-origin` (exact; `*` only
+      without credentials); `OPTIONS` on any path answers the preflight (204).
+  license:
+    name: MIT
+  x-protocol-version: '1'
+servers:
+  - url: http://127.0.0.1:4000
+    description: A local gateway (the reference backend, `reference/serve.ts`).
+tags:
+  - name: sessions
+  - name: stream
+  - name: children
+  - name: health
+security:
+  - operatorBearer: []
+  - visitorBearer: []
+  - visitorCookie: []
+  - {}
+paths:
+  /healthz:
+    get:
+      tags: [health]
+      operationId: healthz
+      summary: Liveness (no auth).
+      security: []
+      responses:
+        '200':
+          description: Up.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /readyz:
+    get:
+      tags: [health]
+      operationId: readyz
+      summary: Readiness (no auth) - one word per check, never a backend's error text.
+      security: []
+      responses:
+        '200':
+          description: Ready.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ready' }
+        '503':
+          description: Not ready.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ready' }
+  /sessions:
+    post:
+      tags: [sessions]
+      operationId: createSession
+      summary: Start a session, optionally with its first message.
+      description: |
+        The session id is the gateway's (a UUID), or - for a visitor token bound to one session
+        (GatewayAuth `visitor`) - the token's, once. The first message, when given, starts turn 1.
+        `steer` is refused here: a new session has no running turn.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateSessionRequest' }
+      responses:
+        '201':
+          description: Started.
+          headers:
+            location:
+              description: '`/sessions/{sessionId}`'
+              schema: { type: string }
+            set-cookie:
+              description: A new anonymous visitor's cookie (GatewayAuth `visitor` with `anonymous`).
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreateSessionResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [sessions]
+      operationId: getSession
+      summary: The session's state.
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionView' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [sessions]
+      operationId: postMessage
+      summary: A message to the session.
+      description: |
+        Without `steer`: queued; it starts the next turn when nothing runs (queued messages become
+        ONE turn, their texts joined). A repeated `id` is dropped (a retried POST is harmless).
+        A full queue drops the message (counted in the state's `dropped`) - still a 202.
+
+        `steer: true`: offered to the turn that RUNS now - its run gets it at its next boundary
+        (`message.queued` / `message.delivered` naming `messageId` on the stream, the id in
+        `turn.ended.steered`); what the run did not take becomes an ordinary queued message when
+        the turn ends (dropped when it was stopped). The 202's `steer` says what the session
+        decided when the backend can tell (`false`: no turn ran, it is an ordinary message); a
+        backend that only signals answers `steer: true`, what was asked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageRequest' }
+      responses:
+        '202':
+          description: Taken.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/answers/{requestId}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags: [sessions]
+      operationId: postAnswer
+      summary: The answer to an item a parked turn (or a child of it) waits for.
+      description: |
+        `requestId` is the item's id: the `id` of `tool.approval-requested` (kind `approval`),
+        of `user.question-asked` (kind `tool`, `toolName: ask_user`), or of a `tool` item of
+        `run.parked`; the state's `parked.requests[].requestId` lists them. The body is checked
+        by the item's KIND (ApprovalAnswer or ToolAnswer). The turn goes on once EVERY item it
+        waits for is answered. An item of a child (a subagent's / a pipeline node's own park)
+        goes to that child (`child` in the 202). Items a subagent or a pipeline answers take no
+        client answer (409). A visitor answers only the kinds its operator allows (403).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnswerRequest' }
+      responses:
+        '202':
+          description: Taken.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnswerResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/stop:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    post:
+      tags: [sessions]
+      operationId: stop
+      summary: Stop the running (or parked) turn; `end` also ends the session.
+      description: |
+        The running turn is aborted (it ends `stopped`), a parked one ends `stopped`, and the
+        messages queued behind it are DROPPED (a client keeps them to offer again). `end: true`
+        ends the session once nothing runs: its state and new messages answer 409
+        `session_ended` from then on; its stream still replays.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StopRequest' }
+      responses:
+        '202':
+          description: Taken.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StopResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/events:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/After'
+      - $ref: '#/components/parameters/LastEventId'
+      - $ref: '#/components/parameters/AccessToken'
+    get:
+      tags: [stream]
+      operationId: sessionEvents
+      summary: The session's event stream (SSE) - replay from a cursor, then live.
+      description: |
+        Server-Sent Events. The stream first sends `retry: 2000` (the reconnect delay in ms),
+        then every stored frame AFTER the cursor (`Last-Event-ID` wins over `?after=`; neither:
+        from the start), in cursor order, then new frames as they are stored. Each frame is
+
+            id: <turn>:<attempt>:<seq>
+            data: {"cursor":"<the same>","turn":<turn>,"event":{...}}
+
+        (one `data:` line; the JSON is `events.schema.json#/$defs/Frame`). An idle stream sends a
+        comment (`: keep-alive`) every `keepAliveMs` (15 s by default). The cursor orders a
+        session: by turn, then attempt (0 = the turn's `turn.started`, 2147483647 = its
+        `turn.ended`, the agent's attempts between - a parked turn's next attempt, a retried
+        one), then seq. A client resumes with the last `id:` it saw and gets nothing at or before
+        it. Delivery is at-least-once WITHIN a turn: a later attempt may emit a step or the answer
+        again (same `step.id`) - it replaces the earlier copy. The stream never ends by itself;
+        the server closes it on shutdown (the client reconnects). Opening counts against the
+        gateway's `maxConnections` (503 `too_many_streams`).
+      responses:
+        '200':
+          description: The stream.
+          headers:
+            cache-control:
+              schema: { type: string, const: 'no-store, no-transform' }
+            x-accel-buffering:
+              schema: { type: string, const: 'no' }
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: SSE frames; each `data:` is events.schema.json#/$defs/Frame.
+              x-sse-frame: { $ref: 'events.schema.json#/$defs/Frame' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/subagents:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [children]
+      operationId: listSubagents
+      summary: The session's static subagent calls (a child each).
+      responses:
+        '200':
+          description: The calls (none on a platform without static subagents).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubagentList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/subagents/{requestId}/events:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/After'
+      - $ref: '#/components/parameters/LastEventId'
+      - $ref: '#/components/parameters/AccessToken'
+    get:
+      tags: [children]
+      operationId: subagentEvents
+      summary: One subagent child's own stream (the same framing; empty until its run begins).
+      responses:
+        '200': { $ref: '#/components/responses/EventStream' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/pipelines:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      tags: [children]
+      operationId: listPipelines
+      summary: The session's pipeline calls.
+      responses:
+        '200':
+          description: The calls (none on a platform without pipelines).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PipelineList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/pipelines/{requestId}/events:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/After'
+      - $ref: '#/components/parameters/LastEventId'
+      - $ref: '#/components/parameters/AccessToken'
+    get:
+      tags: [children]
+      operationId: pipelineEvents
+      summary: A pipeline call's own stream (the engine's pipeline.* events).
+      responses:
+        '200': { $ref: '#/components/responses/EventStream' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /sessions/{sessionId}/pipelines/{requestId}/nodes/{nodeId}/{visit}/events:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+      - $ref: '#/components/parameters/RequestId'
+      - name: nodeId
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Id' }
+      - name: visit
+        in: path
+        required: true
+        description: The node visit's number, 1 and up.
+        schema: { type: string, pattern: '^[1-9][0-9]{0,2}$' }
+      - $ref: '#/components/parameters/After'
+      - $ref: '#/components/parameters/LastEventId'
+      - $ref: '#/components/parameters/AccessToken'
+    get:
+      tags: [children]
+      operationId: pipelineNodeEvents
+      summary: One node visit's own stream (a pipeline call's, or an orchestrated turn's graph - `graph-<turn>`).
+      responses:
+        '200': { $ref: '#/components/responses/EventStream' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/Internal' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    operatorBearer:
+      type: http
+      scheme: bearer
+      description: |
+        GatewayAuth `bearer`: one of the operator's shared tokens (several while one rotates),
+        compared in constant time; reaches every session. (GatewayAuth `none` checks nothing - a
+        local try.)
+    visitorBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: 'v1.<base64url claims>.<base64url HMAC-SHA256>'
+      description: |
+        GatewayAuth `visitor`: a website's signed visitor token (`v1.`; claims: the user, an
+        optional session it is bound to, its expiry). A visitor reaches only the sessions it
+        started; anyone else's answers exactly as a missing one (404). On a stream route only,
+        the token may come as `?access_token=` - only one bound to a session and expiring within
+        300 seconds (QUERY_TOKEN_MAX_SECONDS: a URL lands in logs). An operator token is also taken here.
+    visitorCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-swarm-visitor
+      description: |
+        GatewayAuth `visitor` with `anonymous`: a signed cookie (`v1a.`) names an anonymous
+        visitor; `POST /sessions` without one sets a new one (`set-cookie`), renewed past half
+        its life. Taken only from a listed origin (403 `origin_not_allowed` otherwise). The name
+        is the operator's (default `__Host-swarm-visitor`; `__Host-` unless waived).
+  parameters:
+    SessionId:
+      name: sessionId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    RequestId:
+      name: requestId
+      in: path
+      required: true
+      description: A parked item's id (an answer), or a child call's item id (its stream).
+      schema: { $ref: '#/components/schemas/Id' }
+    After:
+      name: after
+      in: query
+      required: false
+      description: Resume after this cursor (ignored when Last-Event-ID is sent). Empty = the start.
+      schema: { $ref: 'events.schema.json#/$defs/Cursor' }
+    LastEventId:
+      name: last-event-id
+      in: header
+      required: false
+      description: What a reconnecting EventSource sends - the last `id:` it saw. Wins over `after`.
+      schema: { $ref: 'events.schema.json#/$defs/Cursor' }
+    AccessToken:
+      name: access_token
+      in: query
+      required: false
+      description: A session-bound, short-lived visitor token (for an EventSource, which sends no header).
+      schema: { type: string }
+  responses:
+    EventStream:
+      description: An event stream, framed as the session's.
+      content:
+        text/event-stream:
+          schema: { type: string }
+          x-sse-frame: { $ref: 'events.schema.json#/$defs/Frame' }
+    BadRequest:
+      description: |
+        The request is not usable: `invalid_json`, `invalid_body`, `invalid_message`, `invalid_id`,
+        `invalid_steer`, `steer_not_here`, `steer_not_allowed`, `invalid_context`,
+        `invalid_answer`, `invalid_cursor`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: '`unauthorized`: no valid credential (`www-authenticate: Bearer`).'
+      headers:
+        www-authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: '`origin_not_allowed` (the visitor cookie from an unlisted origin), `answer_not_allowed` (a kind a visitor may not answer); a platform''s admission adds its own (e.g. a captcha).'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: '`not_found`: no such route, session (or not the visitor''s - the same answer), stream, or item that anything waits for.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    MethodNotAllowed:
+      description: '`method_not_allowed` (with `allow`).'
+      headers:
+        allow:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: '`session_ended`, `session_exists` (a session-bound token''s session is there already), `already_answered`, `answered_by_subagent`, `answered_by_pipeline`.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooLarge:
+      description: '`body_too_large` (over maxBodyBytes; the connection is closed), `message_too_long` (over messageMaxChars).'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    UnsupportedMediaType:
+      description: '`unsupported_media_type`: a body that is not application/json.'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    TooManyRequests:
+      description: '`rate_limited` (the visitors'' buckets), with `retry-after` in seconds.'
+      headers:
+        retry-after:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Internal:
+      description: '`internal`: says nothing more (the log has it).'
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unavailable:
+      description: '`unavailable` (the backend cannot be reached; `retry-after: 2`) or `too_many_streams` (`retry-after: 5`).'
+      headers:
+        retry-after:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    Id:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,64}$'
+    ErrorCode:
+      description: |
+        snake_case. The gateway's: not_found, method_not_allowed, unauthorized,
+        origin_not_allowed, invalid_json, invalid_body, invalid_message, invalid_id,
+        invalid_steer, steer_not_here, steer_not_allowed, invalid_context, invalid_answer,
+        invalid_cursor, answer_not_allowed, session_ended, session_exists, already_answered,
+        answered_by_subagent, answered_by_pipeline, body_too_large, message_too_long,
+        unsupported_media_type, rate_limited, internal, unavailable, too_many_streams. A platform's
+        admission may add more (the support Worker: turnstile_required, turnstile_failed,
+        daily_limit, session_limit, too_large, text_only).
+      type: string
+      pattern: '^[a-z][a-z0-9_]*$'
+    Error:
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          additionalProperties: false
+          properties:
+            code: { $ref: '#/components/schemas/ErrorCode' }
+            message: { type: string }
+    Health:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { const: ok }
+    Ready:
+      type: object
+      required: [status, checks]
+      additionalProperties: false
+      properties:
+        status: { enum: [ready, not ready] }
+        checks:
+          type: object
+          additionalProperties: { enum: [ok, down] }
+    PageContext:
+      description: |
+        What the person was looking at (untrusted): only the operator's `contextKeys` are kept
+        (none configured = ignored), cleaned and capped as the core does. Not an object = 400
+        `invalid_context`.
+      type: object
+      additionalProperties:
+        type: [string, number, boolean]
+    CreateSessionRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          minLength: 1
+          description: The first message (non-blank, at most messageMaxChars).
+        id:
+          $ref: '#/components/schemas/Id'
+          description: The first message's id (default a UUID).
+        context: { $ref: '#/components/schemas/PageContext' }
+        steer:
+          const: false
+          description: Refused when true (`steer_not_here`).
+    CreateSessionResponse:
+      type: object
+      required: [sessionId]
+      additionalProperties: false
+      properties:
+        sessionId: { type: string, minLength: 1 }
+        messageId: { $ref: '#/components/schemas/Id' }
+    MessageRequest:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1 }
+        id: { $ref: '#/components/schemas/Id' }
+        steer: { type: boolean }
+        context: { $ref: '#/components/schemas/PageContext' }
+    MessageResponse:
+      type: object
+      required: [messageId]
+      additionalProperties: false
+      properties:
+        messageId: { $ref: '#/components/schemas/Id' }
+        steer:
+          type: boolean
+          description: Only when the message asked to steer - false when it became an ordinary message.
+    ApprovalAnswer:
+      description: For an `approval` item. `remember` is refused (every call is decided on its own).
+      type: object
+      required: [approved]
+      additionalProperties: false
+      properties:
+        approved: { type: boolean }
+        reason: { type: string, maxLength: 2000 }
+    ToolOutputAnswer:
+      description: |
+        For a `tool` item: the tool's result (plain JSON, at most 1 000 000 characters as JSON,
+        nested at most 64 deep). An ask_user question: `{ "choice": [label, ...] }`,
+        `{ "other": text }` or `{ "declined": true }`.
+      type: object
+      required: [output]
+      additionalProperties: false
+      properties:
+        output: {}
+    ToolErrorAnswer:
+      description: For a `tool` item - the call failed.
+      type: object
+      required: [error]
+      additionalProperties: false
+      properties:
+        error: { type: string, minLength: 1, maxLength: 4000 }
+    AnswerRequest:
+      oneOf:
+        - $ref: '#/components/schemas/ApprovalAnswer'
+        - $ref: '#/components/schemas/ToolOutputAnswer'
+        - $ref: '#/components/schemas/ToolErrorAnswer'
+    AnswerResponse:
+      type: object
+      required: [requestId, kind]
+      additionalProperties: false
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        kind: { $ref: '#/components/schemas/ParkedKind' }
+        child:
+          description: The child the answer went to (an item of a child's own park).
+          type: object
+          required: [itemId, workflowId]
+          properties:
+            itemId: { type: string }
+            workflowId: { type: string }
+            nodeId: { type: string }
+            visit: { type: integer }
+    StopRequest:
+      type: object
+      properties:
+        end: { type: boolean }
+    StopResponse:
+      type: object
+      required: [stopping]
+      additionalProperties: false
+      properties:
+        stopping: { const: true }
+        ending: { const: true }
+    ParkedKind:
+      enum: [approval, tool]
+    ParkedRequest:
+      description: |
+        An item the parked turn waits for. `question`: the core's item without `id` / `kind` -
+        an approval's `request` (toolName, input, readOnly, step, ...), or a deferred call's
+        `toolName`, `input`, `note` (ask_user: `toolName: ask_user`).
+      type: object
+      required: [requestId, kind, question]
+      properties:
+        requestId: { $ref: '#/components/schemas/Id' }
+        kind: { $ref: '#/components/schemas/ParkedKind' }
+        question: {}
+        subagent: { $ref: '#/components/schemas/ChildCall' }
+        pipeline: { $ref: '#/components/schemas/ChildCall' }
+    ChildCall:
+      type: object
+      required: [name, task]
+      properties:
+        name: { type: string }
+        task: { type: string }
+        profile: { type: string }
+    ChildWaiting:
+      type: object
+      required: [itemId, kind, name, workflowId, runId, requests, since, events]
+      properties:
+        itemId: { type: string }
+        kind: { enum: [subagent, pipeline] }
+        name: { type: string }
+        workflowId: { type: string }
+        nodeId: { type: string }
+        visit: { type: integer }
+        runId: { type: string }
+        requests:
+          type: array
+          items: { $ref: '#/components/schemas/ParkedRequest' }
+        since: { type: number }
+        events: { type: string }
+    Usage:
+      type: object
+      required: [inputTokens, outputTokens, totalTokens]
+      properties:
+        inputTokens: { type: number }
+        outputTokens: { type: number }
+        totalTokens: { type: number }
+    ConversationTurn:
+      type: object
+      required: [role, content]
+      properties:
+        role: { enum: [user, assistant] }
+        content: { type: string }
+    TurnRecord:
+      type: object
+      required: [turn, status, messageIds, startedAt]
+      properties:
+        turn: { type: integer, minimum: 1 }
+        status: { enum: [completed, stopped, failed, parked] }
+        messageIds:
+          type: array
+          items: { $ref: '#/components/schemas/Id' }
+        startedAt: { type: number }
+        endedAt: { type: number }
+        runId: { type: string }
+        attempt: { type: integer }
+        text: { type: string }
+        error: { type: string }
+        usage: { $ref: '#/components/schemas/Usage' }
+        steered:
+          type: array
+          items: { $ref: '#/components/schemas/Id' }
+    QueuedMessage:
+      type: object
+      required: [id, at]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        at: { type: number }
+    SessionView:
+      description: The session's state (swarm-shared's `view`). Times are the gateway's clock, ms.
+      type: object
+      required: [sessionId, status, turn, queued, dropped, history, turns]
+      properties:
+        sessionId: { type: string }
+        status: { enum: [idle, running, stopping, parked, ended] }
+        turn:
+          type: integer
+          minimum: 0
+          description: Turns started so far (the running or last one's number).
+        running:
+          type: object
+          required: [turn, messageIds, startedAt]
+          properties:
+            turn: { type: integer }
+            messageIds:
+              type: array
+              items: { $ref: '#/components/schemas/Id' }
+            startedAt: { type: number }
+        queued:
+          type: array
+          items: { $ref: '#/components/schemas/QueuedMessage' }
+        steering:
+          description: Steered messages offered to the running turn, not settled yet.
+          type: array
+          items: { $ref: '#/components/schemas/QueuedMessage' }
+        dropped:
+          type: integer
+          minimum: 0
+          description: Messages dropped because the queue was full.
+        parked:
+          type: object
+          required: [turn, runId, requests, answered]
+          properties:
+            turn: { type: integer }
+            runId: { type: string }
+            requests:
+              type: array
+              items: { $ref: '#/components/schemas/ParkedRequest' }
+            answered:
+              type: array
+              items: { type: string }
+            waiting:
+              type: array
+              items: { $ref: '#/components/schemas/ChildWaiting' }
+        subagentsStarted: { type: integer }
+        pipelinesStarted: { type: integer }
+        history:
+          description: The conversation the next turn is given (capped; oldest first).
+          type: array
+          items: { $ref: '#/components/schemas/ConversationTurn' }
+        turns:
+          description: The last turns' records (at most 20).
+          type: array
+          items: { $ref: '#/components/schemas/TurnRecord' }
+    ChildView:
+      type: object
+      required: [itemId, turn, runId, state, events]
+      properties:
+        itemId: { type: string }
+        turn: { type: integer }
+        runId: { type: string }
+        state: { enum: [pending, answered, cancelled] }
+        workflowId: { type: string }
+        name: { type: string }
+        task: { type: string }
+        profile: { type: string }
+        events: { type: string }
+    SubagentList:
+      type: object
+      required: [subagents]
+      additionalProperties: false
+      properties:
+        subagents:
+          type: array
+          items: { $ref: '#/components/schemas/ChildView' }
+    PipelineList:
+      type: object
+      required: [pipelines]
+      additionalProperties: false
+      properties:
+        pipelines:
+          type: array
+          items: { $ref: '#/components/schemas/ChildView' }

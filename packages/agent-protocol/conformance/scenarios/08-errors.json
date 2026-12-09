@@ -1,0 +1,147 @@
+{
+  "protocolVersion": "1",
+  "name": "errors",
+  "description": "The routes without a model: health, a session started without a message, its listings, and the error answers - each `{ error: { code, message } }` with its status - for an unknown route, a wrong method, bodies that are not JSON or not an object, bad fields, a bad cursor, an unknown session and an item nothing waits for.",
+  "stream": false,
+  "model": { "rules": [], "fallback": { "text": "No model call is expected here." } },
+  "steps": [
+    { "do": "request", "method": "GET", "path": "/healthz", "expect": { "status": 200, "body": { "status": "ok" } } },
+    {
+      "do": "request",
+      "method": "GET",
+      "path": "/readyz",
+      "expect": { "status": 200, "body": { "status": "ready", "checks": { "$type": "object" } } }
+    },
+    {
+      "do": "request",
+      "method": "GET",
+      "path": "/no/such/route",
+      "expect": { "status": 404, "body": { "error": { "code": "not_found", "message": { "$type": "string" } } } }
+    },
+    {
+      "do": "request",
+      "method": "DELETE",
+      "path": "/sessions",
+      "expect": { "status": 405, "body": { "error": { "code": "method_not_allowed" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions",
+      "headers": { "content-type": "application/json" },
+      "raw": "{not json",
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_json" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions",
+      "headers": { "content-type": "text/plain" },
+      "raw": "{}",
+      "expect": { "status": 415, "body": { "error": { "code": "unsupported_media_type" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions",
+      "body": ["not", "an", "object"],
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_body" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions",
+      "body": { "message": "   " },
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_message" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions",
+      "body": { "message": "hi", "id": "not a valid id!" },
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_id" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions",
+      "body": { "message": "hi", "steer": true },
+      "expect": { "status": 400, "body": { "error": { "code": "steer_not_here" } } }
+    },
+    {
+      "do": "create",
+      "expect": { "status": 201, "body": { "sessionId": { "$type": "string" }, "messageId": { "$absent": true } } }
+    },
+    {
+      "do": "get",
+      "path": "/sessions/{sessionId}",
+      "expect": {
+        "status": 200,
+        "body": { "sessionId": { "$var": "sessionId" }, "status": "idle", "turn": 0, "queued": [], "turns": [] }
+      }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions/{sessionId}/messages",
+      "body": { "text": "hi", "steer": "yes" },
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_steer" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions/{sessionId}/messages",
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_body" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions/{sessionId}/answers/nothing-waits",
+      "body": { "approved": true },
+      "expect": { "status": 404, "body": { "error": { "code": "not_found" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions/{sessionId}/stop",
+      "body": { "end": "yes" },
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_body" } } }
+    },
+    {
+      "do": "request",
+      "method": "GET",
+      "path": "/sessions/{sessionId}/events?after=not-a-cursor",
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_cursor" } } }
+    },
+    {
+      "do": "request",
+      "method": "GET",
+      "path": "/sessions/{sessionId}/subagents",
+      "expect": { "status": 200, "body": { "subagents": [] } }
+    },
+    {
+      "do": "request",
+      "method": "GET",
+      "path": "/sessions/{sessionId}/pipelines",
+      "expect": { "status": 200, "body": { "pipelines": [] } }
+    },
+    {
+      "do": "request",
+      "method": "GET",
+      "path": "/sessions/no-such-session-0",
+      "expect": { "status": 404, "body": { "error": { "code": "not_found" } } }
+    },
+    {
+      "do": "request",
+      "method": "GET",
+      "path": "/sessions/no-such-session-0/events",
+      "expect": { "status": 404, "body": { "error": { "code": "not_found" } } }
+    },
+    {
+      "do": "request",
+      "method": "GET",
+      "path": "/sessions/not%20an%20id",
+      "expect": { "status": 404, "body": { "error": { "code": "not_found" } } }
+    }
+  ]
+}

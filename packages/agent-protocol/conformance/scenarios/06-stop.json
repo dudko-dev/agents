@@ -1,0 +1,46 @@
+{
+  "protocolVersion": "1",
+  "name": "stop",
+  "description": "Stop while the turn's model call is still open: the turn ends as `stopped` with no answer, the session is idle and takes messages again; then a stop with `end: true` ends the session - its state and a new message answer 409 `session_ended`, its stream still replays.",
+  "model": {
+    "rules": [{ "when": { "structured": true }, "reply": { "json": { "mode": "finish", "reason": "done" } } }],
+    "fallback": { "text": "This answer comes too late.", "hold": true }
+  },
+  "steps": [
+    { "do": "create", "message": { "text": "Take your time.", "id": "m-stop-1" } },
+    { "do": "waitForModel", "requests": 1 },
+    { "do": "poll", "path": "/sessions/{sessionId}", "until": { "status": "running" } },
+    { "do": "stop", "body": {}, "expect": { "status": 202, "body": { "stopping": true, "ending": { "$absent": true } } } },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1, "status": "stopped" } },
+    { "do": "releaseModel" },
+    {
+      "do": "poll",
+      "path": "/sessions/{sessionId}",
+      "until": { "status": "idle", "turns": { "$contains": { "turn": 1, "status": "stopped" } } }
+    },
+    {
+      "do": "stop",
+      "body": { "end": true },
+      "expect": { "status": 202, "body": { "stopping": true, "ending": true } }
+    },
+    {
+      "do": "poll",
+      "path": "/sessions/{sessionId}",
+      "status": 409,
+      "until": { "error": { "code": "session_ended" } }
+    },
+    {
+      "do": "message",
+      "text": "Are you there?",
+      "id": "m-stop-2",
+      "expect": { "status": 409, "body": { "error": { "code": "session_ended" } } }
+    }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-stop-1"] },
+      { "type": "turn.ended", "turn": 1, "status": "stopped", "text": { "$absent": true } }
+    ],
+    "absent": [{ "type": "final" }, { "type": "turn.started", "turn": 2 }]
+  }
+}

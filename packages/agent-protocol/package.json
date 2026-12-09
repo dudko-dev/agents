@@ -1,0 +1,42 @@
+{
+  "name": "@dudko.dev/agent-protocol",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The swarm gateway's HTTP + SSE API as a language-neutral, versioned contract: an OpenAPI 3.1 document, the event stream's JSON Schema, a Node reference backend, conformance scenarios with a runner for any gateway, and client traces for any client. Not published yet.",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-concurrency=1 --test-timeout=180000 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "conformance": "node --experimental-strip-types --disable-warning=ExperimentalWarning conformance/server-runner.ts",
+    "serve:reference": "node --experimental-strip-types --disable-warning=ExperimentalWarning reference/serve.ts",
+    "traces": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/client-traces.ts",
+    "traces:check": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/client-traces.ts --check",
+    "format": "prettier --write \"src/**/*.ts\" \"reference/**/*.ts\" \"conformance/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"reference/**/*.ts\" \"conformance/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\""
+  },
+  "nx": {
+    "targets": {
+      "test": {
+        "dependsOn": [
+          "^build"
+        ]
+      }
+    }
+  },
+  "devDependencies": {
+    "@dudko.dev/agent": "workspace:*",
+    "@dudko.dev/agent-web": "workspace:*",
+    "@dudko.dev/agent-web-ui": "workspace:*",
+    "@types/node": "^22.9.0",
+    "ai": "^7.1.1",
+    "ajv": "^8.20.0",
+    "prettier": "^3.10.2",
+    "swarm-shared": "workspace:*",
+    "typescript": "^6.0.3",
+    "yaml": "^2.9.1"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}

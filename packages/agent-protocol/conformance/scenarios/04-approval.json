@@ -1,0 +1,66 @@
+{
+  "protocolVersion": "1",
+  "name": "approval",
+  "description": "The model calls `write_note`, which needs a person's approval: the turn parks on an `approval` item whose id is the request's, the client approves it, the tool runs and the same turn ends. A malformed answer and a second answer are refused.",
+  "model": {
+    "rules": [
+      { "when": { "structured": true }, "reply": { "json": { "mode": "finish", "reason": "done" } } },
+      { "when": { "toolResults": 0 }, "reply": { "toolCalls": [{ "name": "write_note", "args": { "text": "buy milk" } }] } }
+    ],
+    "fallback": { "text": "The note is saved." }
+  },
+  "steps": [
+    { "do": "create", "message": { "text": "Note: buy milk.", "id": "m-approval-1" } },
+    {
+      "do": "waitFor",
+      "event": { "type": "tool.approval-requested", "name": "write_note", "input": { "text": "buy milk" } },
+      "capture": { "approvalId": "id" }
+    },
+    {
+      "do": "poll",
+      "path": "/sessions/{sessionId}",
+      "until": {
+        "status": "parked",
+        "parked": {
+          "turn": 1,
+          "requests": { "$contains": { "requestId": { "$var": "approvalId" }, "kind": "approval" } },
+          "answered": []
+        }
+      }
+    },
+    {
+      "do": "answer",
+      "requestId": { "$var": "approvalId" },
+      "body": { "approved": "yes" },
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_answer" } } }
+    },
+    {
+      "do": "answer",
+      "requestId": "no-such-item",
+      "body": { "approved": true },
+      "expect": { "status": 404, "body": { "error": { "code": "not_found" } } }
+    },
+    {
+      "do": "answer",
+      "requestId": { "$var": "approvalId" },
+      "body": { "approved": true },
+      "expect": { "status": 202, "body": { "requestId": { "$var": "approvalId" }, "kind": "approval" } }
+    },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1 } },
+    {
+      "do": "answer",
+      "requestId": { "$var": "approvalId" },
+      "body": { "approved": false },
+      "expect": { "status": 409, "body": { "error": { "code": "already_answered" } } }
+    }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-approval-1"] },
+      { "type": "tool.approval-requested", "id": { "$var": "approvalId" }, "name": "write_note" },
+      { "type": "tool.approval-resolved", "id": { "$var": "approvalId" }, "approved": true },
+      { "type": "step.tool-result", "name": "write_note", "ok": true, "output": { "saved": true } },
+      { "type": "turn.ended", "turn": 1, "status": "completed", "text": "The note is saved." }
+    ]
+  }
+}

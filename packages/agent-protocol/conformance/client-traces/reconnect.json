@@ -1,0 +1,3258 @@
+{
+ "protocolVersion": "1",
+ "scenario": "reconnect",
+ "description": "The client drops the stream in the middle of a turn and comes back with `Last-Event-ID`: the stream goes on strictly after that cursor (nothing twice, nothing lost). Then it drops it between turns, a second turn runs with nobody listening, and it comes back with `?after=<cursor>`. Every frame is an `id:` cursor `<turn>:<attempt>:<seq>`, turn 1's before turn 2's, and a replay from the start is the same stream.",
+ "input": "First question.",
+ "initial": {
+  "status": "running",
+  "planThought": "",
+  "steps": [],
+  "finalText": "",
+  "finalReasoning": "",
+  "totalUsage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "approvals": [],
+  "subagents": [],
+  "queued": [],
+  "notes": [],
+  "undelivered": [],
+  "skills": [],
+  "learned": [],
+  "learnedNow": [],
+  "fetches": [],
+  "discoveredTools": [],
+  "compactions": [],
+  "usage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "stopped": false,
+  "messages": [
+   {
+    "id": "msg-0",
+    "role": "user",
+    "content": "First question.",
+    "pending": false
+   },
+   {
+    "id": "msg-1",
+    "role": "assistant",
+    "content": "",
+    "pending": true
+   }
+  ],
+  "seq": 2,
+  "submitted": {
+   "userId": "msg-0",
+   "assistantId": "msg-1"
+  },
+  "isRunning": true,
+  "isReady": false,
+  "pendingApprovals": [],
+  "pendingQuestions": [],
+  "approvalMode": "ask-writes",
+  "sessionId": "SESSION",
+  "restoring": false
+ },
+ "steps": [
+  {
+   "frame": {
+    "id": "1:0:0",
+    "data": "{\"cursor\":\"1:0:0\",\"turn\":1,\"event\":{\"messageIds\":[\"m-reconnect-1\"],\"input\":\"First question.\",\"type\":\"turn.started\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:1",
+    "data": "{\"cursor\":\"1:1:1\",\"turn\":1,\"event\":{\"type\":\"plan.created\",\"plan\":{\"thought\":\"Planning is off: one step carries out the request.\",\"steps\":[{\"id\":\"direct\",\"description\":\"First question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":1,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:2",
+    "data": "{\"cursor\":\"1:1:2\",\"turn\":1,\"event\":{\"type\":\"step.start\",\"step\":{\"id\":\"direct\",\"description\":\"First question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"index\":1,\"total\":1,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":2,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:3",
+    "data": "{\"cursor\":\"1:1:3\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"First question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"First\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":3,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "First",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "First",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:4",
+    "data": "{\"cursor\":\"1:1:4\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"First question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\" answ\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "First answ",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answ",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "First answ",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:5",
+    "data": "{\"cursor\":\"1:1:5\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"First question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"er.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "First answer.",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "First answer.",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:6",
+    "data": "{\"cursor\":\"1:1:6\",\"turn\":1,\"event\":{\"type\":\"usage\",\"phase\":\"execute\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":6,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "First answer.",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "First answer.",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:7",
+    "data": "{\"cursor\":\"1:1:7\",\"turn\":1,\"event\":{\"type\":\"step.complete\",\"step\":{\"id\":\"direct\",\"description\":\"First question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"result\":{\"step\":{\"id\":\"direct\",\"description\":\"First question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"summary\":\"First answer.\",\"toolCalls\":[],\"durationMs\":0,\"blocked\":false},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":7,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "First answer.",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "First answer."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "First answer.",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:8",
+    "data": "{\"cursor\":\"1:1:8\",\"turn\":1,\"event\":{\"type\":\"replan.decision\",\"mode\":\"finish\",\"reason\":\"last planned step reached\",\"cause\":\"last-step\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":8,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "First answer.",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "First answer."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "First answer.",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:9",
+    "data": "{\"cursor\":\"1:1:9\",\"turn\":1,\"event\":{\"type\":\"final\",\"text\":\"First answer.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":9,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "done",
+      "blocked": false,
+      "summary": "First answer."
+     }
+    ],
+    "finalText": "First answer.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2147483647:0",
+    "data": "{\"cursor\":\"1:2147483647:0\",\"turn\":1,\"event\":{\"status\":\"completed\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"attempt\":1,\"text\":\"First answer.\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"type\":\"turn.ended\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "ready",
+    "goal": "First question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "First question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "done",
+      "blocked": false,
+      "summary": "First answer."
+     }
+    ],
+    "finalText": "First answer.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     }
+    ],
+    "seq": 4,
+    "isRunning": false,
+    "isReady": true,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:0:0",
+    "data": "{\"cursor\":\"2:0:0\",\"turn\":2,\"event\":{\"messageIds\":[\"m-reconnect-2\"],\"input\":\"Second question.\",\"type\":\"turn.started\",\"turn\":2}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:1",
+    "data": "{\"cursor\":\"2:1:1\",\"turn\":2,\"event\":{\"type\":\"plan.created\",\"plan\":{\"thought\":\"Planning is off: one step carries out the request.\",\"steps\":[{\"id\":\"direct\",\"description\":\"Second question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":1,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:2",
+    "data": "{\"cursor\":\"2:1:2\",\"turn\":2,\"event\":{\"type\":\"step.start\",\"step\":{\"id\":\"direct\",\"description\":\"Second question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"index\":1,\"total\":1,\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":2,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:3",
+    "data": "{\"cursor\":\"2:1:3\",\"turn\":2,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Second question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"Secon\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":3,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Secon",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "Secon",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Secon",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:4",
+    "data": "{\"cursor\":\"2:1:4\",\"turn\":2,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Second question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"d ans\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":4,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Second ans",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "Second ans",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Second ans",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:5",
+    "data": "{\"cursor\":\"2:1:5\",\"turn\":2,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Second question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"wer.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":5,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Second answer.",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "Second answer.",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Second answer.",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:6",
+    "data": "{\"cursor\":\"2:1:6\",\"turn\":2,\"event\":{\"type\":\"usage\",\"phase\":\"execute\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":6,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Second answer.",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "Second answer.",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Second answer.",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:7",
+    "data": "{\"cursor\":\"2:1:7\",\"turn\":2,\"event\":{\"type\":\"step.complete\",\"step\":{\"id\":\"direct\",\"description\":\"Second question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"result\":{\"step\":{\"id\":\"direct\",\"description\":\"Second question.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"summary\":\"Second answer.\",\"toolCalls\":[],\"durationMs\":0,\"blocked\":false},\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":7,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Second answer.",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Second answer."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "Second answer.",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Second answer.",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Second answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:8",
+    "data": "{\"cursor\":\"2:1:8\",\"turn\":2,\"event\":{\"type\":\"replan.decision\",\"mode\":\"finish\",\"reason\":\"last planned step reached\",\"cause\":\"last-step\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":8,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Second answer.",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Second answer."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "Second answer.",
+      "pending": true,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Second answer.",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Second answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:1:9",
+    "data": "{\"cursor\":\"2:1:9\",\"turn\":2,\"event\":{\"type\":\"final\",\"text\":\"Second answer.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"seq\":9,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "done",
+      "blocked": false,
+      "summary": "Second answer."
+     }
+    ],
+    "finalText": "Second answer.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "Second answer.",
+      "pending": false,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "Second answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     }
+    ],
+    "seq": 6,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "2:2147483647:0",
+    "data": "{\"cursor\":\"2:2147483647:0\",\"turn\":2,\"event\":{\"status\":\"completed\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-2\",\"attempt\":1,\"text\":\"Second answer.\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"type\":\"turn.ended\",\"turn\":2}}"
+   },
+   "state": {
+    "status": "ready",
+    "goal": "Second question.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Second question.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "done",
+      "blocked": false,
+      "summary": "Second answer."
+     }
+    ],
+    "finalText": "Second answer.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000012000,
+    "runMessageId": "msg-5",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 10,
+     "outputTokens": 5,
+     "totalTokens": 15,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "last planned step reached"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "First question.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "First answer.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "First question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "First answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     },
+     {
+      "id": "msg-4",
+      "role": "user",
+      "content": "Second question.",
+      "pending": false,
+      "startedAt": 1700000012000
+     },
+     {
+      "id": "msg-5",
+      "role": "assistant",
+      "content": "Second answer.",
+      "pending": false,
+      "startedAt": 1700000012000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Second question.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "done",
+        "blocked": false,
+        "summary": "Second answer."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 10,
+       "outputTokens": 5,
+       "totalTokens": 15,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "durationMs": 9000
+     }
+    ],
+    "seq": 6,
+    "isRunning": false,
+    "isReady": true,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  }
+ ]
+}

@@ -1,0 +1,77 @@
+{
+  "protocolVersion": "1",
+  "name": "question",
+  "description": "The model asks the person a closed question (`ask_user`): the turn parks on a `tool` item whose id is the question's, the client answers it with `{ output: { choice: [label] } }`, the same turn goes on and ends. A second answer to the same item is refused.",
+  "model": {
+    "rules": [
+      { "when": { "structured": true }, "reply": { "json": { "mode": "finish", "reason": "done" } } },
+      {
+        "when": { "toolResults": 0 },
+        "reply": {
+          "toolCalls": [
+            {
+              "name": "ask_user",
+              "args": { "question": "Which colour?", "options": [{ "label": "Red" }, { "label": "Blue" }] }
+            }
+          ]
+        }
+      }
+    ],
+    "fallback": { "text": "Blue it is." }
+  },
+  "steps": [
+    { "do": "create", "message": { "text": "Pick a colour with me.", "id": "m-question-1" } },
+    {
+      "do": "waitFor",
+      "event": { "type": "user.question-asked", "question": "Which colour?" },
+      "capture": { "questionId": "id" }
+    },
+    {
+      "do": "poll",
+      "path": "/sessions/{sessionId}",
+      "until": {
+        "status": "parked",
+        "parked": { "turn": 1, "requests": { "$contains": { "requestId": { "$var": "questionId" }, "kind": "tool" } } }
+      }
+    },
+    {
+      "do": "answer",
+      "requestId": { "$var": "questionId" },
+      "body": { "choice": ["Blue"] },
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_answer" } } }
+    },
+    {
+      "do": "answer",
+      "requestId": { "$var": "questionId" },
+      "body": { "output": { "choice": ["Blue"] } },
+      "expect": { "status": 202, "body": { "requestId": { "$var": "questionId" }, "kind": "tool" } }
+    },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1 } },
+    {
+      "do": "answer",
+      "requestId": { "$var": "questionId" },
+      "body": { "output": { "choice": ["Red"] } },
+      "expect": { "status": 409, "body": { "error": { "code": "already_answered" } } }
+    },
+    {
+      "do": "get",
+      "path": "/sessions/{sessionId}",
+      "expect": { "status": 200, "body": { "status": "idle", "parked": { "$absent": true } } }
+    }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-question-1"] },
+      {
+        "type": "user.question-asked",
+        "id": { "$var": "questionId" },
+        "question": "Which colour?",
+        "options": [{ "label": "Red" }, { "label": "Blue" }]
+      },
+      { "type": "user.question-answered", "id": { "$var": "questionId" }, "action": "choice", "choice": ["Blue"] },
+      { "type": "final", "text": "Blue it is." },
+      { "type": "turn.ended", "turn": 1, "status": "completed", "text": "Blue it is." }
+    ],
+    "absent": [{ "type": "turn.ended", "status": { "$oneOf": ["failed", "stopped"] } }]
+  }
+}

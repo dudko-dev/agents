@@ -1,0 +1,45 @@
+{
+  "protocolVersion": "1",
+  "name": "reconnect",
+  "description": "The client drops the stream in the middle of a turn and comes back with `Last-Event-ID`: the stream goes on strictly after that cursor (nothing twice, nothing lost). Then it drops it between turns, a second turn runs with nobody listening, and it comes back with `?after=<cursor>`. Every frame is an `id:` cursor `<turn>:<attempt>:<seq>`, turn 1's before turn 2's, and a replay from the start is the same stream.",
+  "model": {
+    "rules": [
+      { "when": { "structured": true }, "reply": { "json": { "mode": "finish", "reason": "done" } } },
+      { "when": { "userIncludes": "Second question" }, "reply": { "text": "Second answer." } }
+    ],
+    "fallback": { "text": "First answer.", "hold": true }
+  },
+  "steps": [
+    { "do": "create", "message": { "text": "First question.", "id": "m-reconnect-1" } },
+    { "do": "waitFor", "event": { "type": "turn.started", "turn": 1 } },
+    { "do": "waitForModel", "requests": 1 },
+    { "do": "disconnect" },
+    { "do": "releaseModel" },
+    { "do": "reconnect", "using": "last-event-id" },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1, "status": "completed" } },
+    { "do": "disconnect" },
+    {
+      "do": "message",
+      "text": "Second question.",
+      "id": "m-reconnect-2",
+      "expect": { "status": 202, "body": { "messageId": "m-reconnect-2", "steer": { "$absent": true } } }
+    },
+    {
+      "do": "poll",
+      "path": "/sessions/{sessionId}",
+      "until": { "status": "idle", "turn": 2, "turns": { "$contains": { "turn": 2, "status": "completed" } } }
+    },
+    { "do": "reconnect", "using": "after" },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 2 } }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-reconnect-1"] },
+      { "type": "final", "text": "First answer." },
+      { "type": "turn.ended", "turn": 1, "status": "completed", "text": "First answer." },
+      { "type": "turn.started", "turn": 2, "messageIds": ["m-reconnect-2"], "input": "Second question." },
+      { "type": "final", "text": "Second answer." },
+      { "type": "turn.ended", "turn": 2, "status": "completed", "text": "Second answer." }
+    ]
+  }
+}

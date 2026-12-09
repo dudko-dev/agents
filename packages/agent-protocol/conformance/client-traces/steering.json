@@ -1,0 +1,2592 @@
+{
+ "protocolVersion": "1",
+ "scenario": "steering",
+ "description": "While the turn's first model call is still open, the client sends a message with `steer: true`: the gateway takes it into the RUNNING turn (`steer: true` in the 202), the turn's run announces it (`message.queued`, then `message.delivered`, both naming the message), and the turn ends with it among its `steered` messages - no second turn.",
+ "input": "Look up the first thing.",
+ "initial": {
+  "status": "running",
+  "planThought": "",
+  "steps": [],
+  "finalText": "",
+  "finalReasoning": "",
+  "totalUsage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "approvals": [],
+  "subagents": [],
+  "queued": [],
+  "notes": [],
+  "undelivered": [],
+  "skills": [],
+  "learned": [],
+  "learnedNow": [],
+  "fetches": [],
+  "discoveredTools": [],
+  "compactions": [],
+  "usage": {
+   "inputTokens": 0,
+   "outputTokens": 0,
+   "totalTokens": 0,
+   "reasoningTokens": 0,
+   "cachedInputTokens": 0,
+   "cacheWriteTokens": 0
+  },
+  "stopped": false,
+  "messages": [
+   {
+    "id": "msg-0",
+    "role": "user",
+    "content": "Look up the first thing.",
+    "pending": false
+   },
+   {
+    "id": "msg-1",
+    "role": "assistant",
+    "content": "",
+    "pending": true
+   }
+  ],
+  "seq": 2,
+  "submitted": {
+   "userId": "msg-0",
+   "assistantId": "msg-1"
+  },
+  "isRunning": true,
+  "isReady": false,
+  "pendingApprovals": [],
+  "pendingQuestions": [],
+  "approvalMode": "ask-writes",
+  "sessionId": "SESSION",
+  "restoring": false
+ },
+ "steps": [
+  {
+   "frame": {
+    "id": "1:0:0",
+    "data": "{\"cursor\":\"1:0:0\",\"turn\":1,\"event\":{\"messageIds\":[\"m-steer-1\"],\"input\":\"Look up the first thing.\",\"type\":\"turn.started\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:1",
+    "data": "{\"cursor\":\"1:1:1\",\"turn\":1,\"event\":{\"type\":\"plan.created\",\"plan\":{\"thought\":\"Planning is off: one step carries out the request.\",\"steps\":[{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true}]},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":1,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:2",
+    "data": "{\"cursor\":\"1:1:2\",\"turn\":1,\"event\":{\"type\":\"step.start\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"index\":1,\"total\":1,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":2,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:3",
+    "data": "{\"cursor\":\"1:1:3\",\"turn\":1,\"event\":{\"type\":\"message.queued\",\"id\":\"msg-1\",\"text\":\"Also check the second thing.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":3,\"attempt\":1,\"messageId\":\"m-steer-2\"}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing."
+     }
+    ],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:4",
+    "data": "{\"cursor\":\"1:1:4\",\"turn\":1,\"event\":{\"type\":\"step.tool-call\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"lookup\",\"input\":{\"query\":\"first thing\"},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":4,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "status": "calling",
+        "inputTokens": 6,
+        "startedAt": 1700000005000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing."
+     }
+    ],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "status": "calling",
+          "inputTokens": 6,
+          "startedAt": 1700000005000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:5",
+    "data": "{\"cursor\":\"1:1:5\",\"turn\":1,\"event\":{\"type\":\"step.tool-result\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"name\":\"lookup\",\"output\":{\"result\":\"found: first thing\"},\"ok\":true,\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":5,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "status": "done",
+        "inputTokens": 6,
+        "startedAt": 1700000005000,
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "outputTokens": 8,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing."
+     }
+    ],
+    "notes": [],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "status": "done",
+          "inputTokens": 6,
+          "startedAt": 1700000005000,
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "outputTokens": 8,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": []
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:6",
+    "data": "{\"cursor\":\"1:1:6\",\"turn\":1,\"event\":{\"type\":\"message.delivered\",\"id\":\"msg-1\",\"text\":\"Also check the second thing.\",\"at\":\"round\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":6,\"attempt\":1,\"messageId\":\"m-steer-2\"}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "status": "done",
+        "inputTokens": 6,
+        "startedAt": 1700000005000,
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "outputTokens": 8,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "status": "done",
+          "inputTokens": 6,
+          "startedAt": 1700000005000,
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "outputTokens": 8,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ]
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:7",
+    "data": "{\"cursor\":\"1:1:7\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"Done, and I to\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":7,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Done, and I to",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "status": "done",
+        "inputTokens": 6,
+        "startedAt": 1700000005000,
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "outputTokens": 8,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I to",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Done, and I to",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "status": "done",
+          "inputTokens": 6,
+          "startedAt": 1700000005000,
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "outputTokens": 8,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ]
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:8",
+    "data": "{\"cursor\":\"1:1:8\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"ok your note i\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":8,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Done, and I took your note i",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "status": "done",
+        "inputTokens": 6,
+        "startedAt": 1700000005000,
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "outputTokens": 8,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I took your note i",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Done, and I took your note i",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "status": "done",
+          "inputTokens": 6,
+          "startedAt": 1700000005000,
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "outputTokens": 8,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ]
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:9",
+    "data": "{\"cursor\":\"1:1:9\",\"turn\":1,\"event\":{\"type\":\"step.text-delta\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"delta\":\"nto account.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":9,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Done, and I took your note into account.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "status": "done",
+        "inputTokens": 6,
+        "startedAt": 1700000005000,
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "outputTokens": 8,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 0,
+     "outputTokens": 0,
+     "totalTokens": 0,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I took your note into account.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Done, and I took your note into account.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "status": "done",
+          "inputTokens": 6,
+          "startedAt": 1700000005000,
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "outputTokens": 8,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 0,
+       "outputTokens": 0,
+       "totalTokens": 0,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ]
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:10",
+    "data": "{\"cursor\":\"1:1:10\",\"turn\":1,\"event\":{\"type\":\"usage\",\"phase\":\"execute\",\"usage\":{\"inputTokens\":20,\"outputTokens\":10,\"totalTokens\":30,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":10,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Done, and I took your note into account.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "status": "done",
+        "inputTokens": 6,
+        "startedAt": 1700000005000,
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "outputTokens": 8,
+        "durationMs": 1000
+       }
+      ],
+      "status": "running",
+      "blocked": false,
+      "asAnswer": true
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I took your note into account.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Done, and I took your note into account.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "status": "done",
+          "inputTokens": 6,
+          "startedAt": 1700000005000,
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "outputTokens": 8,
+          "durationMs": 1000
+         }
+        ],
+        "status": "running",
+        "blocked": false,
+        "asAnswer": true
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ]
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:11",
+    "data": "{\"cursor\":\"1:1:11\",\"turn\":1,\"event\":{\"type\":\"step.complete\",\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"result\":{\"step\":{\"id\":\"direct\",\"description\":\"Look up the first thing.\",\"expectedOutcome\":\"The complete answer to the user's request.\",\"requiresTools\":true,\"direct\":true},\"summary\":\"Done, and I took your note into account.\",\"toolCalls\":[{\"name\":\"lookup\",\"input\":{\"query\":\"first thing\"},\"output\":{\"result\":\"found: first thing\"},\"ok\":true}],\"durationMs\":0,\"blocked\":false},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":11,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Done, and I took your note into account.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 6,
+        "outputTokens": 8,
+        "startedAt": 1700000005000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Done, and I took your note into account."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 20,
+     "outputTokens": 10,
+     "totalTokens": 30,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I took your note into account.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Done, and I took your note into account.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 6,
+          "outputTokens": 8,
+          "startedAt": 1700000005000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Done, and I took your note into account."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 20,
+       "outputTokens": 10,
+       "totalTokens": 30,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ]
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:12",
+    "data": "{\"cursor\":\"1:1:12\",\"turn\":1,\"event\":{\"type\":\"usage\",\"phase\":\"replan\",\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":12,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Done, and I took your note into account.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 6,
+        "outputTokens": 8,
+        "startedAt": 1700000005000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Done, and I took your note into account."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 30,
+     "outputTokens": 15,
+     "totalTokens": 45,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 30,
+     "outputTokens": 15,
+     "totalTokens": 45,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I took your note into account.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Done, and I took your note into account.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 6,
+          "outputTokens": 8,
+          "startedAt": 1700000005000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Done, and I took your note into account."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 30,
+       "outputTokens": 15,
+       "totalTokens": 45,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ]
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:13",
+    "data": "{\"cursor\":\"1:1:13\",\"turn\":1,\"event\":{\"type\":\"replan.decision\",\"mode\":\"finish\",\"reason\":\"done\",\"cause\":\"user-message\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":13,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "Done, and I took your note into account.",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 6,
+        "outputTokens": 8,
+        "startedAt": 1700000005000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "asAnswer": true,
+      "summary": "Done, and I took your note into account."
+     }
+    ],
+    "finalText": "",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 30,
+     "outputTokens": 15,
+     "totalTokens": 45,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 30,
+     "outputTokens": 15,
+     "totalTokens": 45,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I took your note into account.",
+      "pending": true,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "Done, and I took your note into account.",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 6,
+          "outputTokens": 8,
+          "startedAt": 1700000005000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "asAnswer": true,
+        "summary": "Done, and I took your note into account."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 30,
+       "outputTokens": 15,
+       "totalTokens": 45,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ]
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:1:14",
+    "data": "{\"cursor\":\"1:1:14\",\"turn\":1,\"event\":{\"type\":\"final\",\"text\":\"Done, and I took your note into account.\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"seq\":14,\"attempt\":1}}"
+   },
+   "state": {
+    "status": "running",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 6,
+        "outputTokens": 8,
+        "startedAt": 1700000005000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "summary": "Done, and I took your note into account."
+     }
+    ],
+    "finalText": "Done, and I took your note into account.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 30,
+     "outputTokens": 15,
+     "totalTokens": 45,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 30,
+     "outputTokens": 15,
+     "totalTokens": 45,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I took your note into account.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 6,
+          "outputTokens": 8,
+          "startedAt": 1700000005000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "summary": "Done, and I took your note into account."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 30,
+       "outputTokens": 15,
+       "totalTokens": 45,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ],
+      "durationMs": 14000
+     }
+    ],
+    "seq": 4,
+    "isRunning": true,
+    "isReady": false,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  },
+  {
+   "frame": {
+    "id": "1:2147483647:0",
+    "data": "{\"cursor\":\"1:2147483647:0\",\"turn\":1,\"event\":{\"status\":\"completed\",\"runId\":\"run-00000000-0000-4000-8000-000000000001-1\",\"attempt\":1,\"text\":\"Done, and I took your note into account.\",\"usage\":{\"inputTokens\":30,\"outputTokens\":15,\"totalTokens\":45,\"reasoningTokens\":0,\"cachedInputTokens\":0,\"cacheWriteTokens\":0},\"steered\":[\"m-steer-2\"],\"type\":\"turn.ended\",\"turn\":1}}"
+   },
+   "state": {
+    "status": "ready",
+    "goal": "Look up the first thing.",
+    "plan": {
+     "thought": "Planning is off: one step carries out the request.",
+     "steps": [
+      {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      }
+     ]
+    },
+    "planThought": "",
+    "steps": [
+     {
+      "id": "direct",
+      "index": 1,
+      "total": 1,
+      "step": {
+       "id": "direct",
+       "description": "Look up the first thing.",
+       "expectedOutcome": "The complete answer to the user's request.",
+       "requiresTools": true,
+       "direct": true
+      },
+      "text": "",
+      "reasoning": "",
+      "toolCalls": [
+       {
+        "name": "lookup",
+        "input": {
+         "query": "first thing"
+        },
+        "output": {
+         "result": "found: first thing"
+        },
+        "ok": true,
+        "status": "done",
+        "inputTokens": 6,
+        "outputTokens": 8,
+        "startedAt": 1700000005000,
+        "durationMs": 1000
+       }
+      ],
+      "status": "done",
+      "blocked": false,
+      "summary": "Done, and I took your note into account."
+     }
+    ],
+    "finalText": "Done, and I took your note into account.",
+    "finalReasoning": "",
+    "totalUsage": {
+     "inputTokens": 30,
+     "outputTokens": 15,
+     "totalTokens": 45,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "runStartedAt": 1700000001000,
+    "runMessageId": "msg-3",
+    "approvals": [],
+    "subagents": [],
+    "queued": [],
+    "notes": [
+     {
+      "id": "msg-1",
+      "text": "Also check the second thing.",
+      "at": "round",
+      "stepId": "direct"
+     }
+    ],
+    "undelivered": [],
+    "skills": [],
+    "learned": [],
+    "learnedNow": [],
+    "fetches": [],
+    "discoveredTools": [],
+    "compactions": [],
+    "usage": {
+     "inputTokens": 30,
+     "outputTokens": 15,
+     "totalTokens": 45,
+     "reasoningTokens": 0,
+     "cachedInputTokens": 0,
+     "cacheWriteTokens": 0
+    },
+    "replan": {
+     "mode": "finish",
+     "reason": "done"
+    },
+    "stopped": false,
+    "messages": [
+     {
+      "id": "msg-2",
+      "role": "user",
+      "content": "Look up the first thing.",
+      "pending": false,
+      "startedAt": 1700000001000
+     },
+     {
+      "id": "msg-3",
+      "role": "assistant",
+      "content": "Done, and I took your note into account.",
+      "pending": false,
+      "startedAt": 1700000001000,
+      "steps": [
+       {
+        "id": "direct",
+        "index": 1,
+        "total": 1,
+        "step": {
+         "id": "direct",
+         "description": "Look up the first thing.",
+         "expectedOutcome": "The complete answer to the user's request.",
+         "requiresTools": true,
+         "direct": true
+        },
+        "text": "",
+        "reasoning": "",
+        "toolCalls": [
+         {
+          "name": "lookup",
+          "input": {
+           "query": "first thing"
+          },
+          "output": {
+           "result": "found: first thing"
+          },
+          "ok": true,
+          "status": "done",
+          "inputTokens": 6,
+          "outputTokens": 8,
+          "startedAt": 1700000005000,
+          "durationMs": 1000
+         }
+        ],
+        "status": "done",
+        "blocked": false,
+        "summary": "Done, and I took your note into account."
+       }
+      ],
+      "subagents": [],
+      "usage": {
+       "inputTokens": 30,
+       "outputTokens": 15,
+       "totalTokens": 45,
+       "reasoningTokens": 0,
+       "cachedInputTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "skills": [],
+      "notes": [
+       {
+        "id": "msg-1",
+        "text": "Also check the second thing.",
+        "at": "round",
+        "stepId": "direct"
+       }
+      ],
+      "durationMs": 14000
+     }
+    ],
+    "seq": 4,
+    "isRunning": false,
+    "isReady": true,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "approvalMode": "ask-writes",
+    "sessionId": "SESSION",
+    "restoring": false
+   }
+  }
+ ]
+}
