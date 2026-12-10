@@ -15,10 +15,14 @@ concurrency:
 permissions:
   contents: read
 
+# Pinned to 24.04, not ubuntu-latest: on the 26.04 image some runners have no Ubuntu archive in
+# apt's sources, and `playwright install --with-deps` failed with "Unable to locate package
+# fonts-…" (exit 100) before any test ran. Move to a newer image on purpose, once Playwright's
+# dependencies install there.
 jobs:
   checks:
     name: Checks (Node ${{ matrix.node-version }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -45,7 +49,7 @@ jobs:
   # whenever anything else changed, they all run.
   changes:
     name: What changed
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -78,7 +82,7 @@ jobs:
     name: Browser (demo ${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -111,7 +115,7 @@ jobs:
     name: Browser (element)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -142,7 +146,7 @@ jobs:
     name: Browser (chrome extension)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -171,7 +175,7 @@ jobs:
     name: VS Code extension
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -208,7 +212,7 @@ jobs:
     name: Browser (site)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -236,7 +240,7 @@ jobs:
     name: Browser (studio)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       WRANGLER_SEND_METRICS: 'false'
@@ -265,7 +269,7 @@ jobs:
     name: Browser (angular)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -291,7 +295,7 @@ jobs:
     name: Browser (svelte)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -317,7 +321,7 @@ jobs:
     name: Browser (app ${{ matrix.shard }}/5)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -349,7 +353,7 @@ jobs:
     name: Browser (app under the site's headers ${{ matrix.shard }}/5)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -385,7 +389,7 @@ jobs:
     name: Dart core
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -412,7 +416,7 @@ jobs:
     name: Flutter
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
       FLUTTER_VERSION: 3.50.2
