@@ -236,6 +236,7 @@ const pl: Catalog = {
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto u wszystkich dostawców',
   'chat.autoAcrossShort': 'Auto · wszyscy',
+  'chat.thinkingFallback': 'Domyślnie ({level} niedostępne dla tych modeli)',
   'chat.fitDone':
     'Przełączono na {model} (okno ~{window} tokenów): wcześniejszą rozmowę streścił {by}, żeby się zmieściła.',
   'chat.fitTooLong':

@@ -237,6 +237,7 @@ const pt: Catalog = {
   'chat.auto': 'Automático',
   'chat.autoAcross': 'Automático entre fornecedores',
   'chat.autoAcrossShort': 'Automático · todos',
+  'chat.thinkingFallback': 'Predefinição ({level} não disponível para estes modelos)',
   'chat.fitDone':
     'Mudado para {model} (janela de ~{window} tokens): a conversa anterior foi resumida por {by} para caber.',
   'chat.fitTooLong':

@@ -393,6 +393,52 @@ test('a setting changed mid-run keeps the run going and applies to the next one'
   expect(calls.every((c) => c.thinkingLevel === 'high')).toBe(true)
 })
 
+test('the chat’s thinking chip and the panel’s Thinking are one setting, all seven levels', async ({
+  page,
+}) => {
+  const calls = await mockGemini(page, (c) =>
+    c.stage === 'planner'
+      ? plan('Say hi')
+      : c.stage === 'executor'
+        ? { text: 'Hi.' }
+        : { text: 'Hi there.' },
+  )
+  await openWithKey(page)
+  const chip = page.locator('.awr-popwrap--model .awr-tchip--btn').first()
+  const level = (name: string) => page.getByRole('menuitemradio', { name, exact: true })
+  const select = page.locator('.agentset').getByLabel('Thinking')
+  await chip.click()
+  for (const name of ['Default', 'No thinking', 'Low', 'Medium', 'High', 'Extra high', 'Max'])
+    await expect(level(name)).toBeVisible()
+  await expect(level('Default')).toHaveAttribute('aria-checked', 'true')
+  // The chip sets the panel's value…
+  await level('Max').click()
+  await expect(chip.locator('.awr-tchip__sub')).toHaveText('Max')
+  await page.locator('.agentset__title').click()
+  await expect(select).toHaveValue('max')
+  await expect(select.locator('option')).toHaveText([
+    'default',
+    'none',
+    'low',
+    'medium',
+    'high',
+    'xhigh',
+    'max',
+  ])
+  // …and the panel the chip's.
+  await select.selectOption('medium')
+  await expect(chip.locator('.awr-tchip__sub')).toHaveText('Medium')
+  await chip.click()
+  await expect(level('Medium')).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
+  // The next run asks for it.
+  calls.splice(0)
+  await send(page, 'hello')
+  await expect(page.locator('.awr-msg--assistant .awr-msg__bubble')).toHaveText('Hi there.')
+  expect(calls.length).toBe(3)
+  expect(calls.every((c) => c.thinkingLevel === 'medium')).toBe(true)
+})
+
 test('cloud providers: Kimi and a typed OpenRouter model are called with the user’s key', async ({
   page,
 }) => {
@@ -441,7 +487,9 @@ test('cloud providers: Kimi and a typed OpenRouter model are called with the use
   expect(seen[0].model).toBe('zai-org/glm-5.3')
 })
 
-test('no replanner, no final answer: the step’s reply is the answer — no synthesizer call', async ({ page }) => {
+test('no replanner, no final answer: the step’s reply is the answer — no synthesizer call', async ({
+  page,
+}) => {
   const calls = await mockGemini(page, (c) =>
     c.stage === 'planner' ? plan('Say hi') : { text: 'Hi from the step.' },
   )

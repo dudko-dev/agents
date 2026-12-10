@@ -14,6 +14,7 @@ import {
   parseHosts,
   SEARCH_CREDENTIAL,
   skillsOfView,
+  THINKING_CHOICES,
   TIER_AUTO,
   type DemoSettings,
   type ThinkingChoice,
@@ -490,11 +491,11 @@ export const AgentSettingsPanel = ({
               value={settings.thinking}
               onChange={(e) => update({ thinking: e.target.value as ThinkingChoice })}
             >
-              <option value="off">default</option>
-              <option value="none">none</option>
-              <option value="low">low</option>
-              <option value="medium">medium</option>
-              <option value="high">high</option>
+              {THINKING_CHOICES.map((c) => (
+                <option key={c} value={c}>
+                  {c === 'off' ? 'default' : c}
+                </option>
+              ))}
             </select>
           </label>
           <label className="settings__field">

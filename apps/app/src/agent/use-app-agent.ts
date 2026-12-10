@@ -86,6 +86,8 @@ import { createImageRouter, imageModelsNow } from './image-tool.ts'
 import { createTranscribeRouter } from './transcribe-tool.ts'
 import { voiceAndSearchNow } from '../capabilities/now.ts'
 import { semanticChoice } from '../knowledge/progress.ts'
+import { controllerThinking, modelLevelsAbove } from './thinking-levels.ts'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
 export const SANDBOX_LIMITS = {
@@ -229,6 +231,14 @@ export const useAppAgent = (options: {
    * empty: the config as it always was.
    */
   tuning?: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
+  /**
+   * The chat's thinking level for the next run (`thinking-levels.ts`' `chatThinkingOf`: already
+   * one the roles' models are offered). 'auto' / absent: nothing is sent - each model's fine
+   * setting or its provider's default, the config as it always was. Any other level is the run's
+   * (`RunOptions.thinking`) for every role and helper, and the models' own fine thinking is left
+   * out of the config (the core would keep a stage's `stageThinking` over the run's level).
+   */
+  thinking?: ThinkingChoice
   /**
    * Helpers the model starts itself (Settings → Models, `settings.subagents`): the core's
    * `spawn_subagent` with the app's limits (`helpers.ts`' `dynamicSubagents`) - never in a run
@@ -621,6 +631,8 @@ export const useAppAgent = (options: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ready],
   )
+  // The chip on a level: the models' own fine thinking stays out of the config (`tuneConfig`).
+  const chatThinking = (options.thinking ?? 'auto') !== 'auto'
   const tuneKey = JSON.stringify([
     options.tuning?.models ?? null,
     options.tuning?.prefs ?? null,
@@ -798,14 +810,20 @@ export const useAppAgent = (options: {
         prefs: options.tuning?.prefs,
         window: facts?.window,
         ...(ready?.summariser ? { summariser: ready.summariser } : {}),
+        chatThinking,
+        levelsAbove: modelLevelsAbove,
       }),
     // `tuneKey` stands for the tuning, the picks' windows and tool ways.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [base, tuneKey, ready],
+    [base, tuneKey, ready, chatThinking],
   )
   const config = tuned.config
 
+  // The chat's level is the app's (`settings.thinking`): the controller offers that one level
+  // only, so it always holds it - 'auto' sends nothing, any other is the next run's
+  // `RunOptions.thinking`. Changed without a rebuild (the run reads it when it starts).
   const agent = useAgent(config, {
+    ...controllerThinking(options.thinking ?? 'auto'),
     onEvent: ledger.observe,
     deps: [
       ready?.key ?? '',
@@ -815,6 +833,9 @@ export const useAppAgent = (options: {
       decisionKey,
       options.ownServer ?? '',
       tuneKey,
+      // The models' own thinking in the config (the chip on a level leaves it out): a new agent
+      // only when it changes - none at all for a person with no fine thinking set.
+      JSON.stringify(config.stageThinking ?? null),
       options.subagents ? 'spawn' : '',
     ],
   })

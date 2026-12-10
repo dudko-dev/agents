@@ -62,6 +62,9 @@ import { ScanReadings } from '../files/scan-reading.ts'
 import type { Workspace, WriteFailure } from '../files/workspace.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { HelperProfile } from '../agent/helpers.ts'
+import type { ChatThinking } from '../agent/thinking-levels.ts'
+import { thinkingWordOf } from '../i18n/agent-labels.ts'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import { TIERS, type Tier } from '../models/families.ts'
 import { QUICK, menuRows, parseQuickId, quickModelId } from '../models/quick.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
@@ -746,6 +749,8 @@ export const ChatScreen = ({
   onElicitationAnswer,
   mcpApps,
   onTune,
+  thinking,
+  onThinking,
   ratio,
 }: {
   /** Dictation, voice messages and read aloud (Settings: Voice). */
@@ -805,6 +810,13 @@ export const ChatScreen = ({
   mcpApps: McpAppsConnectionLike | undefined
   /** One model's fine settings (a run error that names the window or the cap, the picker's row). */
   onTune: (provider: ProviderId, model: string, focus?: TuneFocus) => void
+  /**
+   * The thinking chip (`agent/thinking-levels.ts`' `chatThinkingOf`): the levels the run's roles
+   * are offered (none: no chip), the run's level, and a stored level they are not offered.
+   */
+  thinking: ChatThinking
+  /** A level picked in the chip (or by `/think`): saved, for every next run. */
+  onThinking: (level: ThinkingChoice) => void
   /** The share of the window a conversation may fill (Advanced). */
   ratio: number
 }) => {
@@ -1012,6 +1024,25 @@ export const ChatScreen = ({
       ratio,
     ],
   )
+  // The thinking chip's levels in the chat package's words: 'auto' is its "Default", 'off' its
+  // "No thinking"; a fallback says which stored level is not offered here.
+  const thinkingChip = useMemo(() => {
+    if (thinking.offered.length < 2) return undefined
+    const word = thinkingWordOf(labels)
+    return {
+      value: thinking.level,
+      options: thinking.offered.map((id) => ({
+        id,
+        label:
+          id === 'auto' && thinking.fellBack
+            ? t('chat.thinkingFallback', { level: word(thinking.fellBack) })
+            : word(id),
+      })),
+      onChange: (value: string) => {
+        if (thinking.offered.includes(value as ThinkingChoice)) onThinking(value as ThinkingChoice)
+      },
+    }
+  }, [thinking, labels, t, onThinking])
   // What will answer: the one chosen model, Auto across providers, or Auto.
   const several = connected.length > 1
   // What a failed run's sentence names (the model that plans and answers, its window and server).
@@ -1260,6 +1291,11 @@ export const ChatScreen = ({
             run: (args) => void controller.run(args.trim(), { mode: 'orchestrator' }),
           },
         ],
+        // The thinking of every role of the next run (`settings.thinking`), in the model chip's
+        // menu: only the levels the run's models are offered, none when no model of the run can
+        // think (a chat on this device). The words are the chat package's (`thinkingLevels`);
+        // a stored level these models are not offered reads "Default (… not offered here)".
+        ...(thinkingChip ? { thinking: thinkingChip } : {}),
         model: {
           // What will answer: the one chosen model, Auto across providers, or Auto (the three roles).
           label: !picks

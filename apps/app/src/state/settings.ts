@@ -6,6 +6,7 @@ import {
   type VoiceApi,
 } from '../voice-clone/own.ts'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
 import type { RoleModel, RoleModels } from '../models/roles.ts'
@@ -33,6 +34,7 @@ import {
 import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
 import {
   parseAgentPrefs,
+  parseChatThinking,
   parseModelTunings,
   tuningOf,
   type AgentPrefs,
@@ -316,6 +318,13 @@ export interface AppSettings {
    * loop's limits, the token budget. Added without a version: absent = Auto.
    */
   agentPrefs?: AgentPrefs
+  /**
+   * The chat's thinking level (the composer's chip, `agent/thinking-levels.ts`): for every role of
+   * the next run, over each model's fine setting. Added without a version: absent = 'auto' - each
+   * model's fine setting or its provider's default, exactly what the app did before. A level the
+   * run's models do not offer is not sent (that run is on 'auto').
+   */
+  thinking?: Exclude<ThinkingChoice, 'auto'>
 }
 
 /** `settings.decisionRole`. */
@@ -617,6 +626,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : {}),
     ...(modelTuning ? { modelTuning } : {}),
     ...(agentPrefs ? { agentPrefs } : {}),
+    ...(parseChatThinking(value.thinking) ? { thinking: parseChatThinking(value.thinking) } : {}),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,

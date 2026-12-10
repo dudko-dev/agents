@@ -1,4 +1,5 @@
 import type { AgentLabelsOverride } from '@dudko.dev/agent-web-react'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
 import { labels as english } from '@dudko.dev/agent-web-ui/locales/en'
 import type { Locale } from './detect.ts'
@@ -22,3 +23,15 @@ export const agentLabelsOf = (t: Translate, chat: AgentLabelsOverride): AgentLab
   ...chat,
   emptyState: t('chat.emptyTitle'),
 })
+
+/**
+ * The words of the thinking levels as the chat chip shows them (the package's `thinkingLevels`,
+ * its English for any it lacks): 'auto' reads as its "Default", 'off' as its "No thinking".
+ */
+export const thinkingWordOf =
+  (chat: AgentLabelsOverride) =>
+  (level: ThinkingChoice): string => {
+    const words = { ...english.thinkingLevels, ...chat.thinkingLevels }
+    const word = level === 'auto' ? words.off : level === 'off' ? words.none : words[level]
+    return word ?? level
+  }

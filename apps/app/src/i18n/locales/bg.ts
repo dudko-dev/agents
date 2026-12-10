@@ -231,6 +231,7 @@ const bg: Catalog = {
   'chat.auto': 'Авто',
   'chat.autoAcross': 'Авто сред всички доставчици',
   'chat.autoAcrossShort': 'Авто · всички',
+  'chat.thinkingFallback': 'По подразбиране ({level} не е налично за тези модели)',
   'chat.fitDone':
     'Превключено към {model} (прозорец ~{window} токена): по-ранният разговор беше обобщен от {by}, за да се побере.',
   'chat.fitTooLong':

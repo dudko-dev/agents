@@ -234,6 +234,7 @@ const fi: Catalog = {
   'chat.auto': 'Automaattinen',
   'chat.autoAcross': 'Automaattinen kaikista tarjoajista',
   'chat.autoAcrossShort': 'Automaattinen · kaikki',
+  'chat.thinkingFallback': 'Oletus ({level} ei käytettävissä näille malleille)',
   'chat.fitDone':
     'Vaihdettu malliin {model} (ikkuna ~{window} tokenia): {by} tiivisti aiemman keskustelun, jotta se mahtuu.',
   'chat.fitTooLong':

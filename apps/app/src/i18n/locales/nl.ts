@@ -231,6 +231,7 @@ const nl: Catalog = {
   'chat.auto': 'Automatisch',
   'chat.autoAcross': 'Automatisch over alle aanbieders',
   'chat.autoAcrossShort': 'Automatisch · alle',
+  'chat.thinkingFallback': 'Standaard ({level} niet beschikbaar voor deze modellen)',
   'chat.fitDone':
     'Overgeschakeld naar {model} (venster ~{window} tokens): het eerdere gesprek is door {by} samengevat zodat het past.',
   'chat.fitTooLong':

@@ -237,6 +237,7 @@ const be: Catalog = {
   'chat.auto': 'Аўта',
   'chat.autoAcross': 'Аўта сярод усіх пастаўшчыкоў',
   'chat.autoAcrossShort': 'Аўта · усе',
+  'chat.thinkingFallback': 'Па змаўчанні ({level} недаступна для гэтых мадэляў)',
   'chat.fitDone':
     'Пераключана на {model} (акно ~{window} токенаў): ранейшую размову сціснула {by}, каб яна змясцілася.',
   'chat.fitTooLong':

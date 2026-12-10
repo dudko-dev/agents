@@ -234,6 +234,7 @@ const ru: Catalog = {
   'chat.auto': 'Авто',
   'chat.autoAcross': 'Авто по всем провайдерам',
   'chat.autoAcrossShort': 'Авто · все',
+  'chat.thinkingFallback': 'По умолчанию ({level} недоступно для этих моделей)',
   'chat.fitDone':
     'Переключено на {model} (окно ~{window} токенов): ранний разговор сжат моделью {by}, чтобы поместиться.',
   'chat.fitTooLong':

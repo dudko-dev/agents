@@ -237,6 +237,7 @@ const uk: Catalog = {
   'chat.auto': 'Авто',
   'chat.autoAcross': 'Авто серед усіх постачальників',
   'chat.autoAcrossShort': 'Авто · усі',
+  'chat.thinkingFallback': 'За замовчуванням ({level} недоступно для цих моделей)',
   'chat.fitDone':
     'Перемкнено на {model} (вікно ~{window} токенів): ранішу розмову стиснула модель {by}, щоб вона вмістилася.',
   'chat.fitTooLong':

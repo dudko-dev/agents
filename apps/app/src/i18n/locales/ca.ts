@@ -239,6 +239,7 @@ const ca: Catalog = {
   'chat.auto': 'Automàtic',
   'chat.autoAcross': 'Automàtic entre proveïdors',
   'chat.autoAcrossShort': 'Automàtic · tots',
+  'chat.thinkingFallback': 'Per defecte ({level} no disponible per a aquests models)',
   'chat.fitDone':
     "S'ha canviat a {model} (finestra de ~{window} tokens): {by} ha resumit la conversa anterior perquè hi càpiga.",
   'chat.fitTooLong':

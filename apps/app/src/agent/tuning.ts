@@ -1,4 +1,5 @@
 import type { BrowserAgentConfig, ThinkingSetting, ThinkingStage } from '@dudko.dev/agent-web'
+import type { ThinkingChoice as ChatThinkingLevel } from '@dudko.dev/agent-web-ui'
 import type { LanguageModel } from 'ai'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import { isProviderId, isServerProvider, kindOf } from '../providers/types.ts'
@@ -20,9 +21,33 @@ import type { RoleModel } from '../models/roles.ts'
  * Pure, and free of the core at run time: the settings (in the first script) parse with it.
  */
 
-/** Thinking of a model: off, a level, or an exact budget (Anthropic and Gemini take one). */
-export type ThinkingChoice = 'off' | 'low' | 'medium' | 'high' | { budget: number }
-export const THINKING_LEVELS = ['off', 'low', 'medium', 'high'] as const
+/**
+ * Thinking of a model: off, a level, or an exact budget (Anthropic and Gemini take one). `xhigh` /
+ * `max` only where its provider takes them (`agent/thinking-levels.ts`, the one rule).
+ */
+export type ThinkingChoice =
+  'off' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | { budget: number }
+export const THINKING_LEVELS = ['off', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+
+/**
+ * Every level the chat's thinking chip may offer, in menu order (the ui package's
+ * `THINKING_CHOICES`); which of them it does offer is `thinking-levels.ts`' rule.
+ */
+export const CHAT_THINKING: readonly ChatThinkingLevel[] = [
+  'auto',
+  'off',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+]
+
+/** A stored chat level (`settings.thinking`), checked: anything else is absent (= 'auto'). */
+export const parseChatThinking = (v: unknown): Exclude<ChatThinkingLevel, 'auto'> | undefined =>
+  typeof v === 'string' && v !== 'auto' && (CHAT_THINKING as readonly string[]).includes(v)
+    ? (v as Exclude<ChatThinkingLevel, 'auto'>)
+    : undefined
 
 /** How a model is asked for tools: its own function calls, or the core's prompted JSON. */
 export const TOOL_WAYS = ['native', 'prompted'] as const
@@ -330,6 +355,17 @@ export const tuneConfig = (
     window: number | undefined
     /** The summariser's model, built (when `prefs.summariser` is one that can be used). */
     summariser?: LanguageModel
+    /**
+     * The chat's thinking chip is on a level (`settings.thinking`, not 'auto'): it is the run's
+     * (`RunOptions.thinking`) for every role, so no model's own thinking is set here - the core
+     * keeps a stage's `stageThinking` entry over the run's level.
+     */
+    chatThinking?: boolean
+    /**
+     * The levels above high a model takes (`thinking-levels.ts`' `modelLevelsAbove`): a fine
+     * setting of `xhigh` / `max` its model does not take is sent as `high`. Absent: as stored.
+     */
+    levelsAbove?: (provider: ProviderId, id: string) => readonly string[]
   },
 ): { config: BrowserAgentConfig; notes: TuningNote[] } => {
   const { picks, tunings, prefs, window } = input
@@ -347,8 +383,14 @@ export const tuneConfig = (
         cap = used
         perCall[stage] = cap
       }
-      if (t.thinking !== undefined && canThink(provider)) {
+      if (t.thinking !== undefined && canThink(provider) && !input.chatThinking) {
         let choice = t.thinking
+        if (
+          (choice === 'xhigh' || choice === 'max') &&
+          input.levelsAbove &&
+          !input.levelsAbove(provider, model.id).includes(choice)
+        )
+          choice = 'high'
         if (typeof choice === 'object') {
           const room = Math.min(cap ?? Infinity, window ? Math.floor(window / 2) : Infinity)
           if (choice.budget >= room) {

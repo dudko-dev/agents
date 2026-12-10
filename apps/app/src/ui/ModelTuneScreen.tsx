@@ -15,8 +15,10 @@ import {
   type ThinkingChoice,
 } from '../agent/tuning.ts'
 import { TuneNumber, TuneSelect } from './settings/TuneFields.tsx'
+import { modelLevelsAbove } from '../agent/thinking-levels.ts'
+import { thinkingWordOf } from '../i18n/agent-labels.ts'
 
-type ThinkingOption = 'off' | 'low' | 'medium' | 'high' | 'budget'
+type ThinkingOption = 'off' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'budget'
 
 /**
  * One model's fine settings (`nav.ts`' `tune`): its context window, its thinking, the output cap
@@ -42,7 +44,9 @@ const ModelTuneScreen = ({
   focus?: TuneFocus
   onTune: (patch: Partial<Record<keyof ModelTuning, unknown>> | 'reset') => void
 }) => {
-  const { t, locale } = useI18n()
+  const { t, locale, labels } = useI18n()
+  // Extra high / Max only where the provider takes them for this model (the chip's rule).
+  const above = modelLevelsAbove(provider, modelId)
   const tokens = (n: number) => formatTokens(locale, n)
   const listed: ModelInfo = model ?? { id: modelId, label: modelId, tools: true }
   const tuned = tuneModel(provider, listed, tuning)
@@ -135,6 +139,10 @@ const ModelTuneScreen = ({
                 { value: 'low', label: t('tune.optLow') },
                 { value: 'medium', label: t('tune.optMedium') },
                 { value: 'high', label: t('tune.optHigh') },
+                // A level stored before is kept in the list while it is chosen.
+                ...(['xhigh', 'max'] as const)
+                  .filter((l) => above.includes(l) || tuning.thinking === l)
+                  .map((l) => ({ value: l, label: thinkingWordOf(labels)(l) })),
                 { value: 'budget', label: t('tune.optBudget') },
               ]}
               onChange={setThinking}

@@ -111,6 +111,13 @@ const googleTranscribes = (m: ModelInfo): boolean =>
   /^gemini-[\w.-]*transcribe/.test(m.id) && !/live/.test(m.id)
 const googleSpeaks = (m: ModelInfo): boolean => /^gemini-[\w.-]*-tts\b/.test(m.id)
 
+/**
+ * The Gemini models that take thinking level `xhigh`: `@ai-sdk/google`'s own rule
+ * (`googleModelCapabilities`' `reasoning.efforts`; `tests/thinking-levels.test.ts` holds this to
+ * it for every model the SDK lists).
+ */
+export const GOOGLE_XHIGH = /(^|[/.])gemini-4-(?:hydrogen|neon)(?:-|$)/i
+
 export const google: ProviderDef = {
   id: 'google',
   label: 'Google AI',
@@ -126,6 +133,8 @@ export const google: ProviderDef = {
   },
   classify: (m) => googleClass(m.id),
   isChat: (m) => m.tools && !FAMILY_DATA.google.nonChat.test(m.id),
+  // Extra high only on the models `@ai-sdk/google` lists with it (`GOOGLE_XHIGH`); no Max.
+  thinkingAbove: (id) => (GOOGLE_XHIGH.test(id) ? ['xhigh'] : []),
   isUnavailable: googleUnavailable,
   // Google Search through Gemini grounding: the core's built-in provider (`search.provider:
   // 'google'`), a separate generateContent call with the query only. No `api` here.

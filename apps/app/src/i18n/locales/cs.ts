@@ -236,6 +236,7 @@ const cs: Catalog = {
   'chat.auto': 'Automaticky',
   'chat.autoAcross': 'Automaticky napříč poskytovateli',
   'chat.autoAcrossShort': 'Automaticky · všichni',
+  'chat.thinkingFallback': 'Výchozí ({level} není pro tyto modely k dispozici)',
   'chat.fitDone':
     'Přepnuto na {model} (okno ~{window} tokenů): dřívější konverzaci shrnul {by}, aby se vešla.',
   'chat.fitTooLong':

@@ -230,6 +230,7 @@ const da: Catalog = {
   'chat.auto': 'Automatisk',
   'chat.autoAcross': 'Automatisk på tværs af udbydere',
   'chat.autoAcrossShort': 'Automatisk · alle',
+  'chat.thinkingFallback': 'Standard ({level} er ikke tilgængelig for disse modeller)',
   'chat.fitDone':
     'Skiftet til {model} (vindue ~{window} tokens): den tidligere samtale blev opsummeret af {by}, så den passer.',
   'chat.fitTooLong':

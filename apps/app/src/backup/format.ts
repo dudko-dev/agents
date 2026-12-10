@@ -391,6 +391,9 @@ export const SettingsSchema = z.looseObject({
   memory: z.boolean().optional(),
   // Added without a version: helper agents (Settings → Models); absent = on.
   subagents: z.boolean().optional(),
+  // Added without a version: the chat's thinking level (the composer's chip); absent = 'auto'.
+  // Read through `parseSettings` (`parseChatThinking`): an unknown level is absent.
+  thinking: z.string().max(16).optional(),
 })
 
 const modelId = label(200).min(1)

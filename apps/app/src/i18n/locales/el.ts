@@ -234,6 +234,7 @@ const el: Catalog = {
   'chat.auto': 'Αυτόματα',
   'chat.autoAcross': 'Αυτόματα από όλους τους παρόχους',
   'chat.autoAcrossShort': 'Αυτόματα · όλοι',
+  'chat.thinkingFallback': 'Προεπιλογή ({level} μη διαθέσιμο για αυτά τα μοντέλα)',
   'chat.fitDone':
     'Έγινε αλλαγή σε {model} (παράθυρο ~{window} tokens): η προηγούμενη συνομιλία συνοψίστηκε από το {by} για να χωρέσει.',
   'chat.fitTooLong':

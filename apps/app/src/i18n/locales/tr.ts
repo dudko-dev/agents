@@ -231,6 +231,7 @@ const tr: Catalog = {
   'chat.auto': 'Otomatik',
   'chat.autoAcross': 'Tüm sağlayıcılarda otomatik',
   'chat.autoAcrossShort': 'Otomatik · tümü',
+  'chat.thinkingFallback': 'Varsayılan ({level} bu modeller için kullanılamıyor)',
   'chat.fitDone':
     '{model} modeline geçildi (pencere ~{window} token): önceki konuşma sığması için {by} tarafından özetlendi.',
   'chat.fitTooLong':

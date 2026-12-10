@@ -31,6 +31,8 @@ export interface GeminiCall {
   key: string
   /** A grounded search (the core's Google provider): the request carries `google_search`. */
   search: boolean
+  /** The call's `generationConfig.thinkingConfig` (what a thinking level became), if any. */
+  thinking?: { thinkingLevel?: string; thinkingBudget?: number; includeThoughts?: boolean }
   /** Everything of the request as text - its URL, every header, the body: what a leak would be in. */
   raw: string
 }
@@ -80,6 +82,7 @@ type Body = {
   generationConfig?: {
     responseModalities?: string[]
     speechConfig?: { voiceConfig?: { prebuiltVoiceConfig?: { voiceName?: string } } }
+    thinkingConfig?: GeminiCall['thinking']
   }
 }
 
@@ -347,6 +350,9 @@ export const mockGemini = async (
         .map((p) => ({ mimeType: p.inlineData?.mimeType ?? '', data: p.inlineData?.data ?? '' })),
       key: req.headers()['x-goog-api-key'] ?? '',
       search: (body.tools ?? []).some((t) => t.google_search !== undefined),
+      ...(body.generationConfig?.thinkingConfig
+        ? { thinking: body.generationConfig.thinkingConfig }
+        : {}),
       raw: rawOf(req),
     }
     calls.push(call)
@@ -640,6 +646,19 @@ export const sidewaysScroll = (page: Page) =>
   page.evaluate(() =>
     Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
   )
+
+/**
+ * The model chip's own words. The chip's second line is the thinking level (`.awr-tchip__sub`,
+ * "Default" on Auto), so a check of what will ANSWER reads the label alone.
+ */
+export const chipLabel = (page: Page) => page.locator('.awr-popwrap--model .awr-tchip__label')
+
+/** A thinking level's row in the model chip's menu (its first section), in English. */
+export const THINKING_ROW = /^(Default.*|No thinking|Low|Medium|High|Extra high|Max)$/
+
+/** The model rows of the model chip's menu (the thinking levels above them left out). */
+export const modelRows = (page: Page) =>
+  page.getByRole('menu').getByRole('menuitemradio').filter({ hasNotText: THINKING_ROW })
 
 // ── OpenAI-compatible providers: DeepSeek, Qwen (Model Studio), Kimi ─────────
 

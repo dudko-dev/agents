@@ -234,6 +234,7 @@ const sr: Catalog = {
   'chat.auto': 'Аутоматски',
   'chat.autoAcross': 'Аутоматски код свих добављача',
   'chat.autoAcrossShort': 'Аутоматски · сви',
+  'chat.thinkingFallback': 'Подразумевано ({level} није доступно за ове моделе)',
   'chat.fitDone':
     'Пребачено на {model} (прозор ~{window} токена): ранији разговор је сажео {by} да би стао.',
   'chat.fitTooLong':

@@ -229,6 +229,7 @@ const ht: Catalog = {
   'chat.auto': 'Otomatik',
   'chat.autoAcross': 'Otomatik nan tout founisè yo',
   'chat.autoAcrossShort': 'Otomatik · tout',
+  'chat.thinkingFallback': 'Pa defo ({level} pa disponib pou modèl sa yo)',
   'chat.fitDone':
     'Chanje pou {model} (fenèt ~{window} token): {by} rezime konvèsasyon anvan an pou l ka anfòm.',
   'chat.fitTooLong':

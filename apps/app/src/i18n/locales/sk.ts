@@ -237,6 +237,7 @@ const sk: Catalog = {
   'chat.auto': 'Automaticky',
   'chat.autoAcross': 'Automaticky naprieč poskytovateľmi',
   'chat.autoAcrossShort': 'Automaticky · všetci',
+  'chat.thinkingFallback': 'Predvolené ({level} nie je pre tieto modely k dispozícii)',
   'chat.fitDone':
     'Prepnuté na {model} (okno ~{window} tokenov): skoršiu konverzáciu zhrnul {by}, aby sa zmestila.',
   'chat.fitTooLong':

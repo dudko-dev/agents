@@ -1069,6 +1069,26 @@ settings version 4 - and `settings.autoAcross`); a chat started earlier uses the
 A model the key cannot use goes the usual way ("not available to this key"); a chosen model that
 left the listing, or whose provider was disconnected, falls back to Auto.
 
+### How hard it thinks
+
+The same menu starts with the thinking level, shown under the model on the chip. **Default**
+changes nothing: each model thinks as its fine settings say (below), or as its provider does by
+default. Any other level - **No thinking**, **Low**, **Medium**, **High**, and where the models
+take them **Extra high** and **Max** - is used by every role of every chat until you pick Default
+again; the models' own thinking settings wait meanwhile.
+
+Only levels that mean something for the models in use are offered:
+
+- the levels up to High whenever one of the roles can think; none at all - and no thinking row -
+  when none can (a model on this device);
+- **Extra high** and **Max** with Anthropic and OpenAI; with Google only on the models Google
+  lists with an extra-high level (Gemini 4 Hydrogen and Neon), and never Max; a server of your own
+  or another provider does not get them.
+
+A level you picked that the models you switch to do not offer is not sent: the run thinks as
+with Default, and the chip says so ("Default (Max not available for these models)"). Your choice
+is kept, and comes back when you return to models that take it.
+
 ## Models of several providers
 
 Every role - Smart (plans and writes the answer), Balanced (does the steps), Fast (light steps) -
@@ -1285,7 +1305,7 @@ field focused).
 | Field | Auto | Bounds |
 | --- | --- | --- |
 | Context window (tokens) | what the provider lists ("from the provider"); for one of your servers that lists none, 4,096 ("assumed") - set the window it was started with; a model on this device: the window it is loaded with, not set here | 2,048 - 10,000,000; a cloud model is never given more than its listed window (a larger one is said and the listed one used) |
-| Thinking | nothing asked - the model's own default (Claude 5, GPT-5, Gemini 2.5+ and the like think by default); Off, Low, Medium, High or a token budget (Anthropic and Gemini take an exact one; others think at High) - thinking is paid for as output. Not offered for a model on this device | a budget 1,024 - 128,000; one that leaves no room under the output cap is dropped for High, and said |
+| Thinking | nothing asked - the model's own default (Claude 5, GPT-5, Gemini 2.5+ and the like think by default); Off, Low, Medium, High, Extra high and Max where the model takes them (as in the model menu; kept from a model that did, it is sent as High), or a token budget (Anthropic and Gemini take an exact one; others think at High) - thinking is paid for as output. Used while the model menu's thinking level is Default. Not offered for a model on this device | a budget 1,024 - 128,000; one that leaves no room under the output cap is dropped for High, and said |
 | Output cap of one call | a share of the window (about 3,000 for an answer and 1,200 for a step at 128k), none while the model thinks | 256 - 1,000,000; above the run's window the window is used, and said |
 | Tool calls | what the provider (or your server's form) says: natively, or through instructions | - |
 

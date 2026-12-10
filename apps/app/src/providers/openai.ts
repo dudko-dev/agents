@@ -67,6 +67,9 @@ export const openai: ProviderDef = {
   classify: (m) => openaiClass(m.id),
   isChat: (m) => m.tools && !FAMILY_DATA.openai.nonChat.test(m.id),
   // `{ error: { message, type, param, code } }`.
+  // Extra high and Max (the SDK's `reasoning`, OpenAI's `reasoning_effort`): a model without one
+  // gets the nearest it has, with a warning (Max is its highest, Extra high on GPT-5.2).
+  thinkingAbove: () => ['xhigh', 'max'],
   isUnavailable: ({ statusCode, body }) => {
     const error = errorObjectOf(body)
     const code = typeof error?.code === 'string' ? error.code : ''

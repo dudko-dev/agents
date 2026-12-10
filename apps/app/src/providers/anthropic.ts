@@ -63,6 +63,9 @@ export const anthropic: ProviderDef = {
     },
   },
   // `{ type: 'error', error: { type, message } }`.
+  // Extra high and Max (the SDK's `reasoning`, Anthropic's `effort`): a model without one gets
+  // the nearest it has, with a warning (`agent/thinking-levels.ts`).
+  thinkingAbove: () => ['xhigh', 'max'],
   isUnavailable: ({ statusCode, body }) => {
     const type = errorObjectOf(body)?.type
     return (

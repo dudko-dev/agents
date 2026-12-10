@@ -5,8 +5,23 @@ import { BUILTIN_SKILLS, SKILL_TABS } from './skills'
 
 export type View = 'notes' | 'mcp' | 'chess'
 
-/** 'off' leaves the provider default (a local Qwen3 thinks); 'none' turns it off. */
-export type ThinkingChoice = 'off' | 'none' | 'low' | 'medium' | 'high'
+/**
+ * 'off' leaves the provider default (a local Qwen3 thinks); 'none' turns it off; 'xhigh' / 'max'
+ * are the AI SDK's top levels (a model without one gets the nearest it has, with a warning).
+ * The same ids as the composer's thinking chip: the panel's select and the chip are one setting.
+ */
+export type ThinkingChoice = 'off' | 'none' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
+/** Every level, in menu order: the panel's select and the chat's chip offer all seven. */
+export const THINKING_CHOICES: readonly ThinkingChoice[] = [
+  'off',
+  'none',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+]
 export type AnalystMode = 'off' | 'worker' | 'in-process'
 
 /** Everything the "Agent settings" panel controls, shared by every tab. */

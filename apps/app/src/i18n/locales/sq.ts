@@ -230,6 +230,7 @@ const sq: Catalog = {
   'chat.auto': 'Automatik',
   'chat.autoAcross': 'Automatik nga të gjithë ofruesit',
   'chat.autoAcrossShort': 'Automatik · të gjithë',
+  'chat.thinkingFallback': 'E parazgjedhur ({level} nuk ofrohet për këto modele)',
   'chat.fitDone':
     'U kalua te {model} (dritare ~{window} tokenë): biseda e mëparshme u përmblodh nga {by} që të hyjë.',
   'chat.fitTooLong':

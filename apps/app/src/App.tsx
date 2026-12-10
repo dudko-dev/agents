@@ -6,6 +6,7 @@ import type { DecisionRole } from './state/settings.ts'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import { useI18n } from './i18n/react.tsx'
 import { applyAppearance } from './ui/appearance.ts'
 import type { Tier } from './models/families.ts'
@@ -237,6 +238,11 @@ export const App = ({
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
   const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
   const setSubagents = useCallback((subagents: boolean) => update({ subagents }), [update])
+  // The chat's thinking chip: 'auto' is stored as nothing (a record without it is 'auto').
+  const setThinking = useCallback(
+    (level: ThinkingChoice) => update({ thinking: level === 'auto' ? undefined : level }),
+    [update],
+  )
   // Off: no search tools - and the index is no longer kept on this device (it can be built again).
   // Search by meaning goes with it: on again, it is asked for again (it sends the person's text).
   const setLocalSearch = useCallback(
@@ -1075,6 +1081,8 @@ export const App = ({
           onApprovalMode={setApprovalMode}
           tuning={tuningProps}
           onTune={openTune}
+          thinking={settings.thinking}
+          onThinking={setThinking}
           onSettings={() => open({ name: 'settings' })}
           onSearchSettings={() => {
             setSettingsTab('search')
