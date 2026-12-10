@@ -109,8 +109,13 @@ against its production build.
   `use-remote-agent` (`useRemoteAgent`: the ui package's `createRemoteAgentController` + React -
   an agent on a server; `useControllerStore` in `use-agent.ts` is what both hooks share: the
   controller made in a mount effect, made again when its deps change - for the remote one the base
-  URL and a session it is NOT already on: the id it started, handed back by the host, makes no new
-  controller - read through `useSyncExternalStore`, methods of a stable identity;
+  URL and a CHANGE of the `sessionId` prop to a session it is NOT already on: the id it started,
+  handed back by the host, makes no new controller, and neither does a render with the host's old
+  prop before it handed that id back (a re-render on the snapshot: the stale prop - none, after
+  New chat - made a controller without a session on a chat opened on a kept one: the empty state,
+  then the new session's replay; `tests/remote-agent.test.ts`, the element's
+  `e2e/remote-redraw.spec.ts`, the site's `e2e/support-chat.spec.ts`) - read through
+  `useSyncExternalStore`, methods of a stable identity;
   `<RemoteAgentProvider>` in `context.tsx`; `tests/remote-agent.test.ts`),
   `use-mcp-servers` (several servers), `use-chat-history`, `use-virtual-files`,
   `use-speech-to-text`, `use-audio-recorder`, `use-read-aloud`, `use-speech-voices` (voice, below).

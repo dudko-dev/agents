@@ -165,6 +165,8 @@ const fake = async (
   page: Page | BrowserContext,
   gw: ReturnType<typeof gateway> = gateway(),
   net: Net = { turnstile: [], backend: [], elsewhere: [], corsRefused: [] },
+  /** How long POST /sessions takes (the real Worker checks Turnstile and classifies: seconds). */
+  sessionDelayMs = 0,
 ): Promise<Net> => {
   const origin = new URL(test.info().project.use.baseURL!).origin
   await page.addInitScript(() => {
@@ -205,6 +207,8 @@ const fake = async (
         return route.fulfill({ status: 204 })
       }
       net.backend.push(req)
+      if (sessionDelayMs && req.method() === 'POST' && new URL(req.url()).pathname === '/sessions')
+        await new Promise((r) => setTimeout(r, sessionDelayMs))
       const body = (req.postDataJSON() ?? {}) as Record<string, unknown>
       const out = gw.answer(
         req.method(),
@@ -794,5 +798,76 @@ test('the visitor`s message is never taken out or drawn again: a first message, 
   await newChat(page).click()
   await expect(page.locator('#support-panel dd-agent-chat textarea')).toBeVisible()
   await turn('A new question')
+  expect(await stored(page)).toEqual({ local: 'session-2', tab: null })
+})
+
+// As a visitor meets it on agent.dudko.dev: a page opened on the conversation kept from before
+// (`session-persist="browser"`), "New chat" (the check again, the message box swapped out and in),
+// a message - whose session the Worker opens seconds later (Turnstile, the classifier). Recorded
+// from the New chat click at every DOM change of the chat's shadow root and every frame: once the
+// message shows it stays, in one node, and the empty state never comes back. The chat made a new
+// controller for "no session" when the session the message started reached it before the element
+// handed it back (the empty state), then one for that session (its replay: the message back).
+test('opened on a kept session, New chat, a message: never the empty state, never drawn again', async ({
+  page,
+}) => {
+  await fake(page, gateway(), undefined, 2000)
+  await page.goto('/')
+  await fab(page).click()
+  await ask(page, 'An earlier question')
+  await expect(transcript(page).getByText('You said: An earlier question')).toBeVisible()
+  // Another page of the site: the panel opened again on the kept session.
+  await page.goto('/support/')
+  await fab(page).click()
+  await expect(transcript(page).getByText('You said: An earlier question')).toBeVisible()
+  expect(await stored(page)).toEqual({ local: 'session-1', tab: null })
+
+  const needle = 'A new question'
+  await page.evaluate((needle) => {
+    const el = document.querySelector('#support-panel dd-agent-chat')!
+    const root: ParentNode = el.shadowRoot ?? el
+    const rec = ((window as unknown as { shown: unknown }).shown = {
+      counts: [] as number[],
+      gone: 0,
+      empty: 0,
+      nodes: new Set<Element>(),
+    })
+    const look = () => {
+      const found = [...root.querySelectorAll('.awr-msg--user')].filter((m) =>
+        (m.textContent ?? '').includes(needle),
+      )
+      for (const m of found) rec.nodes.add(m)
+      if (rec.counts.at(-1) !== found.length) rec.counts.push(found.length)
+      if (rec.nodes.size > 0 && found.length === 0) rec.gone += 1
+      if (rec.nodes.size > 0 && root.querySelector('.awr-messages__empty')) rec.empty += 1
+    }
+    new MutationObserver(look).observe(el.shadowRoot ?? el, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+    })
+    const frame = () => {
+      look()
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }, needle)
+  await newChat(page).click()
+  await expect(transcript(page).getByText('You said: An earlier question')).toHaveCount(0)
+  await expect(page.locator('#support-panel dd-agent-chat textarea')).toBeVisible()
+  await ask(page, needle)
+  await expect(transcript(page).getByText(`You said: ${needle}`)).toBeVisible({ timeout: 20_000 })
+  await page.waitForTimeout(1500)
+  const shown = await page.evaluate(() => {
+    const r = (
+      window as unknown as {
+        shown: { counts: number[]; gone: number; empty: number; nodes: Set<Element> }
+      }
+    ).shown
+    return { counts: r.counts, gone: r.gone, empty: r.empty, nodes: r.nodes.size }
+  })
+  expect(shown.gone, `the message left the transcript: ${JSON.stringify(shown.counts)}`).toBe(0)
+  expect(shown.empty, 'the empty state came back after the message showed').toBe(0)
+  expect(shown.nodes, 'the message was drawn again (another node)').toBe(1)
   expect(await stored(page)).toEqual({ local: 'session-2', tab: null })
 })

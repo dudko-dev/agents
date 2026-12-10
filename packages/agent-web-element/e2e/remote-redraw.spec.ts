@@ -54,12 +54,19 @@ const openRemote = (page: Page, name: string, persist: 'tab' | 'browser') =>
 /** The recorder, as page code: from now, or (an init script) from the page's start. */
 const RECORDER = (needle: string) => {
   const w = window as unknown as {
-    shown?: { needle: string; counts: number[]; gone: number; nodes: Set<Element> }
+    shown?: {
+      needle: string
+      counts: number[]
+      gone: number
+      empty: number
+      nodes: Set<Element>
+    }
   }
   const rec = (w.shown = {
     needle,
     counts: [] as number[],
     gone: 0,
+    empty: 0,
     nodes: new Set<Element>(),
   })
   const observed = new Set<Node>()
@@ -80,6 +87,8 @@ const RECORDER = (needle: string) => {
     if (rec.counts.at(-1) !== found.length) rec.counts.push(found.length)
     // Shown once: from then on it stays.
     if (rec.nodes.size > 0 && found.length === 0) rec.gone += 1
+    // …and the empty state never comes back meanwhile.
+    if (rec.nodes.size > 0 && root.querySelector('.awr-messages__empty')) rec.empty += 1
   }
   const frame = () => {
     look()
@@ -97,11 +106,14 @@ const watchFromStart = (page: Page, needle: string) => page.addInitScript(RECORD
 const expectNeverRedrawn = async (page: Page) => {
   const shown = await page.evaluate(() => {
     const r = (
-      window as unknown as { shown: { counts: number[]; gone: number; nodes: Set<Element> } }
+      window as unknown as {
+        shown: { counts: number[]; gone: number; empty: number; nodes: Set<Element> }
+      }
     ).shown
-    return { counts: r.counts, gone: r.gone, nodes: r.nodes.size }
+    return { counts: r.counts, gone: r.gone, empty: r.empty, nodes: r.nodes.size }
   })
   expect(shown.gone, `the message left the transcript: ${JSON.stringify(shown.counts)}`).toBe(0)
+  expect(shown.empty, 'the empty state came back after the message showed').toBe(0)
   expect(shown.nodes, 'the message was drawn again (another node)').toBe(1)
   expect(shown.counts.filter((n) => n > 1)).toEqual([])
 }
@@ -141,6 +153,35 @@ for (const persist of ['tab', 'browser'] as const) {
     await watchFromStart(page, 'привет')
     await page.reload()
     await answered(page, 'привет')
+    await page.waitForTimeout(500)
+    await expectNeverRedrawn(page)
+  })
+}
+
+// agent.dudko.dev's support chat as a visitor opens it: the page loaded on the session kept from
+// before, "New chat", a message. The chat's controller re-rendered on the session the message
+// started before the element handed it back, with the element's last `session` (none, since New
+// chat): it took that for "no session" - a new controller, the EMPTY STATE - and a moment later
+// for the new session - another controller, whose replay brought the message back seconds later.
+for (const persist of ['tab', 'browser'] as const) {
+  test(`session-persist="${persist}": opened on a kept session, New chat, a message - never the empty state, never drawn again`, async ({
+    page,
+  }) => {
+    await openRemote(page, `kept-${persist}.html`, persist)
+    const chat = page.locator('#chat')
+    await send(chat, 'from an earlier visit')
+    await answered(page, 'from an earlier visit')
+    // A later page of the site: the chat opens on the kept session (its transcript replayed).
+    await page.reload()
+    await answered(page, 'from an earlier visit')
+    await page.evaluate(() =>
+      (document.getElementById('chat') as never as { reset(): void }).reset(),
+    )
+    await expect(chat.getByText('You said: from an earlier visit')).toHaveCount(0)
+
+    await watch(page, 'a new question')
+    await send(chat, 'a new question')
+    await answered(page, 'a new question')
     await page.waitForTimeout(500)
     await expectNeverRedrawn(page)
   })
