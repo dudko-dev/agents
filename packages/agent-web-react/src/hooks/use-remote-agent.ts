@@ -12,9 +12,10 @@ export type { RemoteAgentHeaders, RemoteAgentOptions } from '@dudko.dev/agent-we
 /**
  * `useRemoteAgent`'s options: `@dudko.dev/agent-web-ui/controller`'s `RemoteAgentOptions`
  * (`baseUrl`, `sessionId`, `headers`, `credentials`, `fetch`, `onSessionId`, `onEvent`,
- * `maxEvents`, `reconnect`). A new `baseUrl` or `sessionId` makes a new controller (the stream of
- * the new session is opened); the functions are read when they are called, so a new one each
- * render changes nothing.
+ * `maxEvents`, `reconnect`). A new `baseUrl`, or a new `sessionId` the controller is not already
+ * on, makes a new controller (the stream of the new session is opened); the session the controller
+ * started, handed back, does not - nor a render before the host has handed it back. The functions
+ * are read when they are called, so a new one each render changes nothing.
  */
 export type UseRemoteAgentOptions = RemoteAgentOptions
 
@@ -37,15 +38,25 @@ export const useRemoteAgent = (options: UseRemoteAgentOptions): UseAgentReturn =
   const latest = useRef(options)
   latest.current = options
   const [initial] = useState(() => createInitialRemoteSnapshot(options))
-  // The session the controller was made for. A `sessionId` the controller is already on (the one
-  // it started and told through `onSessionId`, handed back by the host) is no new session.
+  // A new controller only when the HOST changes `sessionId` - a new value of the prop - to a
+  // session the controller is not on. The prop is the host's last word: between a session the
+  // controller started (a first message, after "New chat" too) and the host handing it back, this
+  // hook re-renders on the snapshot with the OLD prop (none, after New chat). Compared with the
+  // controller, that stale prop read as "leave the session": a chat opened on a kept session got
+  // a controller without one (the empty state), then one for the new session once the host caught
+  // up (its replay brought the message back seconds later). The id the controller started, handed
+  // back, is no new session either. `asked` counts the controllers asked for, so going back to the
+  // session the first one was made for is a change too.
   const made = useRef<AgentController | undefined>(undefined)
+  const prop = useRef(options.sessionId)
   const session = useRef(options.sessionId)
-  if (
-    options.sessionId !== session.current &&
-    (options.sessionId ?? '') !== made.current?.getSnapshot().sessionId
-  ) {
-    session.current = options.sessionId
+  const asked = useRef(0)
+  if (options.sessionId !== prop.current) {
+    prop.current = options.sessionId
+    if ((options.sessionId ?? '') !== (made.current?.getSnapshot().sessionId ?? '')) {
+      session.current = options.sessionId
+      asked.current += 1
+    }
   }
   const { controller, snapshot, actions } = useControllerStore(
     () => {
@@ -65,7 +76,7 @@ export const useRemoteAgent = (options: UseRemoteAgentOptions): UseAgentReturn =
       }))
     },
     initial,
-    [options.baseUrl, session.current],
+    [options.baseUrl, asked.current],
   )
   return { ...snapshot, ...actions, agent: controller?.agent }
 }

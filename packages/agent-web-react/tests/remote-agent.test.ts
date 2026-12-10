@@ -85,6 +85,67 @@ test('useRemoteAgent: the session it started, handed back as sessionId, makes no
   await hook.unmount()
 })
 
+// agent.dudko.dev's support chat: a page opened on a KEPT session (`session-storage`), "New chat",
+// a message. The session the message started reaches the controller's snapshot before the host
+// hands it back as `sessionId` - the hook re-renders on the snapshot with the host's last prop
+// (none, since New chat). That stale prop is no request for another session: the controller is
+// kept, and the message never leaves the transcript (the empty state, then the session's replay
+// seconds later, made it vanish and come back).
+test('useRemoteAgent: after New chat on a kept session, the session the next message starts makes no new controller', async () => {
+  const gw = createScriptedGateway({ script: true })
+  // A conversation of an earlier visit, kept by the host.
+  const kept = gw.createSession()
+  gw.push(kept, { turn: 1, attempt: 0, seq: 0 }, { type: 'turn.started', input: 'earlier' })
+  gw.push(kept, { turn: 1, attempt: 1, seq: 1 }, { type: 'final', text: 'an earlier answer' })
+  gw.push(
+    kept,
+    { turn: 1, attempt: 2147483647, seq: 0 },
+    { type: 'turn.ended', status: 'completed', text: 'an earlier answer' },
+  )
+  let session: string | undefined = kept
+  const shown: string[][] = []
+  const hook = renderHook(
+    (props: { sessionId?: string }) => {
+      const agent = useRemoteAgent({
+        baseUrl: BASE,
+        fetch: gw.fetch,
+        sessionId: props.sessionId,
+        onSessionId: (id) => (session = id),
+      })
+      shown.push(agent.messages.map((m) => m.content))
+      return agent
+    },
+    { sessionId: kept },
+  )
+  await hook.settle(() => hook.result.current.messages.length === 2, 'the kept session replayed')
+  const streams = () => gw.requests.filter((r) => r.path.endsWith('/events')).length
+  const before = streams()
+  // New chat: the host forgets the session and renders without one.
+  hook.result.current.reset()
+  await hook.settle()
+  assert.equal(session, undefined)
+  await hook.commit({})
+  await hook.settle()
+  shown.length = 0
+  const done = hook.result.current.run('a new question')
+  await hook.settle(() => hook.result.current.sessionId !== '', 'the new session')
+  const started = hook.result.current.sessionId
+  assert.equal(session, started)
+  // The host hands it back, a render later.
+  await hook.commit({ sessionId: session })
+  await done
+  await hook.settle(() => !hook.result.current.isRunning, 'the answer')
+  assert.deepEqual(
+    hook.result.current.messages.map((m) => m.content),
+    ['a new question', 'You said: a new question'],
+  )
+  assert.equal(hook.result.current.sessionId, started)
+  const empty = shown.findIndex((m) => m.length === 0)
+  assert.equal(empty, -1, `the transcript went empty: ${JSON.stringify(shown)}`)
+  assert.equal(streams(), before + 1, 'one stream for the new session: the same controller')
+  await hook.unmount()
+})
+
 const controller = (over: Record<string, unknown> = {}) =>
   ({
     ...createInitialAgentState(),
