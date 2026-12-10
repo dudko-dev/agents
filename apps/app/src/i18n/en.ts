@@ -485,6 +485,9 @@ export const en = {
   'set.remove': 'Remove the key',
   'set.removeConfirm': 'Remove the key for {provider} from this device?',
   'set.models': 'Models',
+  'set.subagents': 'Helper agents',
+  'set.subagentsLead':
+    "The assistant may start helpers for parts of a task. They run on the same models, spend this chat's budget and ask before changes, just as the assistant does.",
   'set.data': 'Your data',
   'set.dataText':
     'Keys, chats and settings stay in this browser. Your messages go only to the providers whose models answer in the chat, each with its own key.',

@@ -472,6 +472,9 @@ const it: Catalog = {
   'set.remove': 'Rimuovi la chiave',
   'set.removeConfirm': 'Rimuovere la chiave di {provider} da questo dispositivo?',
   'set.models': 'Modelli',
+  'set.subagents': 'Agenti di supporto',
+  'set.subagentsLead':
+    "L'assistente può avviare degli aiutanti per parti di un compito. Usano gli stessi modelli, consumano il budget di questa chat e chiedono prima di apportare modifiche, come l'assistente.",
   'set.data': 'I tuoi dati',
   'set.dataText':
     'Chiavi, chat e impostazioni restano in questo browser. I tuoi messaggi vanno solo ai fornitori i cui modelli rispondono nella chat, ciascuno con la propria chiave.',

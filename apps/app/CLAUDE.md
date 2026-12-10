@@ -1572,7 +1572,16 @@ its own.
   as host tools and asked at the RUN's gate; `HELPER_LIMITS`; `limitPerRun`: at most `perRun`
   delegations per run, by the run's id - a privilege boundary: every guard has a test in
   `tests/helpers.test.ts` and a mutation check; a helper's model shown in its row by
-  `ChatScreen`'s `renderSubagent`), `use-unavailable` (the models a run could not use - not
+  `ChatScreen`'s `renderSubagent`; DYNAMIC helpers - the core's `subagents.dynamic`,
+  `spawn_subagent`, the model starts them in any chat, one provider too: `dynamicSubagents`
+  with `DYNAMIC_HELPER_LIMITS` (maxDepth 1, maxChildren 4, maxConcurrent 2, `defaultTools`
+  'read-only', the rest the core's defaults), spread into `use-app-agent`'s config only with
+  `settings.subagents` (Settings → Models "Helper agents", no version: absent = on) and a window
+  above `COMPACT_WINDOW`; never in `helperConfig`; `spawn_subagent` NOT in `CONSENT_RULES` (the
+  core routes a helper's calls through the run's gate); `limitPerRun` refuses `ask_model` from
+  inside one (`NO_HELPER_IN_HELPER`: its run id would count afresh). Their rows are the React
+  package's default (`renderSubagent` falls back: no profile). `tests/dynamic-subagents.test.ts`
+  (+ mutation checks), `e2e/dynamic-subagents.spec.ts`), `use-unavailable` (the models a run could not use - not
   available, no balance, the key refused (`models/watch.ts` `onRefused`) - per provider, model and
   role (or helper profile), said in the chat with a button to Models; and the web searches that
   did not run, each provider, model and reason once, with a button to Settings → Web search;

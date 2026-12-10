@@ -236,6 +236,7 @@ export const App = ({
   const [settingsTab, setSettingsTab] = useState<SettingsTab>(openMcp ? 'mcp' : 'providers')
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
   const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
+  const setSubagents = useCallback((subagents: boolean) => update({ subagents }), [update])
   // Off: no search tools - and the index is no longer kept on this device (it can be built again).
   // Search by meaning goes with it: on again, it is asked for again (it sends the person's text).
   const setLocalSearch = useCallback(
@@ -997,6 +998,8 @@ export const App = ({
           approvalMode={settings.approvalMode}
           memory={settings.memory}
           onMemory={setMemory}
+          subagents={settings.subagents}
+          onSubagents={setSubagents}
           localSearch={settings.localSearch}
           onLocalSearch={setLocalSearch}
           semantic={semanticSettings}
@@ -1066,6 +1069,7 @@ export const App = ({
           }}
           skillsOff={settings.skillsOff}
           memory={settings.memory}
+          subagents={settings.subagents}
           localSearch={settings.localSearch}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}

@@ -81,6 +81,8 @@ export default function ChatRoute(props: {
   skillsOff: string[]
   /** Memory (Settings → Memory): the assistant keeps its notes and its lessons between chats. */
   memory: boolean
+  /** Helper agents (Settings → Models): the model may start helpers itself (`spawn_subagent`). */
+  subagents: boolean
   /** Search my files and chats (Settings → Memory): the local index and its three tools. */
   localSearch: boolean
   approvalMode: ToolApprovalMode
@@ -172,6 +174,7 @@ export default function ChatRoute(props: {
     voiceOn: props.voiceOn,
     approvalMode: props.approvalMode,
     tuning: props.tuning,
+    subagents: props.subagents,
     pictures: props.pictures,
     locale,
     languageName: LOCALE_META[locale].name,

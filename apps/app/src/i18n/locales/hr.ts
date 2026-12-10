@@ -469,6 +469,9 @@ const hr: Catalog = {
   'set.remove': 'Ukloni ključ',
   'set.removeConfirm': 'Ukloniti ključ za {provider} s ovog uređaja?',
   'set.models': 'Modeli',
+  'set.subagents': 'Pomoćni agenti',
+  'set.subagentsLead':
+    'Asistent može pokretati pomoćnike za dijelove zadatka. Rade na istim modelima, troše proračun ovog razgovora i pitaju prije promjena, kao i sam asistent.',
   'set.data': 'Vaši podaci',
   'set.dataText':
     'Ključevi, razgovori i postavke ostaju u ovom pregledniku. Poruke idu samo pružateljima čiji modeli odgovaraju u razgovoru, svakome s njegovim vlastitim ključem.',

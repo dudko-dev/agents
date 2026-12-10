@@ -472,6 +472,9 @@ const ro: Catalog = {
   'set.remove': 'Eliminați cheia',
   'set.removeConfirm': 'Eliminați cheia pentru {provider} de pe acest dispozitiv?',
   'set.models': 'Modele',
+  'set.subagents': 'Agenți ajutători',
+  'set.subagentsLead':
+    'Asistentul poate porni ajutoare pentru părți ale unei sarcini. Ele rulează pe aceleași modele, consumă bugetul acestei conversații și cer permisiunea înainte de modificări, la fel ca asistentul.',
   'set.data': 'Datele dumneavoastră',
   'set.dataText':
     'Cheile, conversațiile și setările rămân în acest browser. Mesajele ajung doar la furnizorii ale căror modele răspund în conversație, fiecare cu propria cheie.',

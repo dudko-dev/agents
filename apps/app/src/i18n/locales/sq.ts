@@ -464,6 +464,9 @@ const sq: Catalog = {
   'set.remove': 'Hiq çelësin',
   'set.removeConfirm': 'Të hiqet çelësi për {provider} nga kjo pajisje?',
   'set.models': 'Modelet',
+  'set.subagents': 'Agjentë ndihmës',
+  'set.subagentsLead':
+    'Asistenti mund të nisë ndihmës për pjesë të një detyre. Ata punojnë me të njëjtat modele, shpenzojnë buxhetin e kësaj bisede dhe pyesin para ndryshimeve, ashtu si asistenti.',
   'set.data': 'Të dhënat tuaja',
   'set.dataText':
     'Çelësat, bisedat dhe cilësimet mbeten në këtë shfletues. Mesazhet tuaja shkojnë vetëm te ofruesit, modelet e të cilëve përgjigjen në bisedë, secili me çelësin e vet.',

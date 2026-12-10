@@ -693,6 +693,8 @@ export const SettingsScreen = ({
   approvalMode,
   memory,
   onMemory,
+  subagents,
+  onSubagents,
   localSearch,
   onLocalSearch,
   semantic,
@@ -743,6 +745,9 @@ export const SettingsScreen = ({
   /** Memory: on or off (what is kept is the memory store's). */
   memory: boolean
   onMemory: (on: boolean) => void
+  /** Helper agents (Models): the model may start helpers of its own - on or off. */
+  subagents: boolean
+  onSubagents: (on: boolean) => void
   /** Search my files and chats (under the memory): on or off. */
   localSearch: boolean
   onLocalSearch: (on: boolean) => void
@@ -851,6 +856,15 @@ export const SettingsScreen = ({
               </ul>
             )}
             {decision && <DecisionRole {...decision} />}
+            {connected.length > 0 && (
+              <section className="card tier" data-testid="subagents-setting">
+                <div className="across__row">
+                  <h3 className="across__name tier__name">{t('set.subagents')}</h3>
+                  <Switch checked={subagents} label={t('set.subagents')} onChange={onSubagents} />
+                </div>
+                <p className="tier__reason">{t('set.subagentsLead')}</p>
+              </section>
+            )}
             {connected.length > 0 && advanced && (
               <Suspense fallback={null}>
                 <AgentAdvanced {...advanced} />
