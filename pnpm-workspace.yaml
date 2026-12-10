@@ -18,6 +18,7 @@ verifyDepsBeforeRun: false
 # 11.0.6-11.0.9 (GHSA-3924-r96c-gp9w, through nx 24.1.1, which pins 11.0.8 - dev only) and ws
 # (memory exhaustion by pongs, through wrangler's miniflare - local dev only).
 overrides:
+  css-what@<8.1.0: ^8.1.0
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
   '@vscode/vsce>minimatch': ^11.0.10
   minimatch@>=11.0.6 <11.0.10: ^11.0.10
