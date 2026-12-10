@@ -102,6 +102,34 @@ test('remote: thinking - each message carries the person’s level (off = none, 
   assert.equal(chat.setThinking('high'), false)
 })
 
+test('remote: setThinkingLevels - a live chat offers other levels: the same session, a level no longer offered becomes auto, nothing posted until the next message', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat } = make(gw, { thinking: 'high', thinkingLevels: ['auto', 'low', 'high'] })
+  await chat.run('hello')
+  const requests = gw.requests.length
+  let told = 0
+  chat.subscribe(() => (told += 1))
+  chat.setThinkingLevels(['auto', 'off', 'high'])
+  assert.equal(chat.getSnapshot().thinking, 'high', 'still offered: kept')
+  assert.deepEqual(chat.getSnapshot().thinkingLevels, ['auto', 'off', 'high'])
+  assert.equal(told, 1)
+  chat.setThinkingLevels(['auto', 'low'])
+  assert.equal(chat.getSnapshot().thinking, 'auto')
+  assert.deepEqual(chat.getSnapshot().thinkingLevels, ['auto', 'low'])
+  assert.equal(gw.requests.length, requests, 'nothing sent')
+  assert.equal(chat.getSnapshot().sessionId, 'session-1')
+  assert.equal(chat.setThinking('high'), false, 'refused now')
+  assert.equal(chat.setThinking('low'), true)
+  await chat.run('again')
+  const posts = gw.requests.filter((r) => r.method === 'POST')
+  assert.equal(posts.at(-1)!.path, '/sessions/session-1/messages', 'the same session')
+  assert.equal((posts.at(-1)!.body as { thinking?: string }).thinking, 'low')
+  chat.dispose()
+  const frozen = chat.getSnapshot()
+  chat.setThinkingLevels(['off'])
+  assert.equal(chat.getSnapshot(), frozen, 'nothing after dispose')
+})
+
 test('remote: a session given is replayed from its stream - the transcript comes back, nothing is posted', async () => {
   const gw = createScriptedGateway({ script: true })
   const first = make(gw).chat

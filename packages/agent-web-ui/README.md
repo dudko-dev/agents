@@ -192,7 +192,7 @@ The contract:
   unsubscribe (React's `useSyncExternalStore` contract).
 - The methods: `run`, `stop`, `send`, `stopSubagent`, `sendRemote`, `stopRemote`,
   `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
-  `answerQuestion`, `setApprovalMode`, `setThinking`, `approveAppToolCall`, `sampleForApp`, `compact`,
+  `answerQuestion`, `setApprovalMode`, `setThinking`, `setThinkingLevels`, `approveAppToolCall`, `sampleForApp`, `compact`,
   `forgetSkill`, and the `agent` getter (the built agent, once ready). They are what `useAgent`
   returns, with the same meaning: see the React package's README.
 - `update(config, { options?, rebuild? })` takes a new config: by default it builds a new agent
@@ -223,6 +223,14 @@ one below) take it the same way:
 - `setThinking(level)` sets the level of the NEXT run (a run under way keeps its own) and answers
   `true`; a level not offered is refused (`false`, nothing changed). The snapshot says
   `thinking` and `thinkingLevels`.
+- `setThinkingLevels(levels)` offers other levels on a LIVE chat - the person switched the model
+  or the provider: the snapshot's `thinkingLevels` become these (the option's rule: menu order,
+  unknown names dropped, none = all) and, when the current level is no longer among them, it
+  becomes `'auto'` (or the first level offered, without `'auto'`). Only the snapshot changes:
+  nothing is sent until the next message, no agent is rebuilt, no session is opened again - a view
+  built on it keeps the person's unsent draft. A new `thinkingLevels` in `update`'s `options` does
+  the same (only when the levels differ from the options' before, so a `setThinkingLevels` stays
+  until the host's option changes).
 - A local controller passes it as `agent.run(goal, { thinking })` (the core's per-run thinking:
   a stage with its own `stageThinking` entry keeps it, helpers inherit it); the remote one sends
   it as the message's `thinking` (`POST /sessions`, `/messages`, a steer), which the gateway
@@ -235,7 +243,8 @@ new id, an OpenAI-compatible server) gets the level as it is, and the server may
 error. When the host knows the model, pass its levels as `thinkingLevels`.
 
 The pure helpers, for a front end of its own: `THINKING_CHOICES`, `isThinkingChoice(v)`,
-`thinkingLevelsOf(levels?)` (the offered list, cleaned), `initialThinkingOf(thinking, levels)`,
+`thinkingLevelsOf(levels?)` (the offered list, cleaned), `sameThinkingLevels(a, b)` (two lists
+that offer the same levels), `initialThinkingOf(thinking, levels)`,
 `thinkingRunLevelOf(choice)` (`'auto'` → `undefined`, `'off'` → `'none'`, the rest as they are)
 and `createThinkingChoice({ thinking, thinkingLevels })` (`set`, `offer`, `runLevel`); types
 `ThinkingChoice`, `ThinkingRunLevel`. The chat's labels: `thinking` (the chip's name without a

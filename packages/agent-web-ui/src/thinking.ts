@@ -39,6 +39,17 @@ export const thinkingLevelsOf = (levels?: readonly unknown[]): ThinkingChoice[] 
 }
 
 /**
+ * Whether two `thinkingLevels` values offer the same levels (after {@link thinkingLevelsOf}): what
+ * a binding compares before it calls `setThinkingLevels` for a new value of its option.
+ */
+export const sameThinkingLevels = (a?: readonly unknown[], b?: readonly unknown[]): boolean => {
+  if (a === b) return true
+  const x = thinkingLevelsOf(a)
+  const y = thinkingLevelsOf(b)
+  return x.length === y.length && x.every((l, i) => l === y[i])
+}
+
+/**
  * The level a chat starts with: the host's `thinking` when it is offered; else `'auto'` when that
  * is offered; else the first offered level.
  */
@@ -57,8 +68,9 @@ export const thinkingRunLevelOf = (choice: ThinkingChoice): ThinkingRunLevel | u
 
 /**
  * The thinking part of a controller: the level the person picked and the levels offered. `set`
- * refuses (false) a level that is not offered; `offer` takes new levels and falls back to the
- * initial rule when the current one is no longer among them. `changed` is called after a change.
+ * refuses (false) a level that is not offered; `offer` takes new levels (`setThinkingLevels`, a new
+ * `thinkingLevels` option) and falls back to the initial rule - `'auto'` when offered, else the
+ * first level - when the current one is no longer among them. `changed` is called after a change.
  */
 export const createThinkingChoice = (
   initial: { thinking?: unknown; thinkingLevels?: readonly unknown[] },

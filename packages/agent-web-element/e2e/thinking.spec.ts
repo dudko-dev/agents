@@ -123,3 +123,52 @@ test('backend: each message carries the level picked; off is the core’s none, 
   expect(posts()[2]).toMatchObject({ text: 'third' })
   expect(posts()[2]).not.toHaveProperty('thinking')
 })
+
+// A live chat offered other levels (a model or a provider changed): nothing remounted, the draft
+// stays, a level no longer offered becomes 'auto', nothing is sent.
+for (const how of ['property', 'attribute'] as const)
+  for (const where of ['local', 'backend'] as const)
+    test(`${where}: new thinking levels on a live chat (${how}) - the draft stays, the chip offers the new ones`, async ({
+      page,
+    }) => {
+      if (where === 'local') await mockGemini(page, answers('Done.'))
+      await openPage(page, site, `thinking-live-${where}-${how}.html`, {
+        body: '<dd-agent-chat id="chat" thinking="high" thinking-levels="auto off high"></dd-agent-chat>',
+        ...(where === 'backend' ? { configure: [] } : {}),
+        setup: `const el = document.getElementById('chat')
+  el.options = { showThinking: true }${where === 'backend' ? "\n  el.backend = '/agent'" : ''}`,
+      })
+      const chat = page.locator('#chat')
+      const box = chat.getByRole('textbox')
+      await expect(chip(page)).toContainText('High')
+      await box.fill('a draft not sent yet')
+      // The node the person types in: the same one after the change (no remount).
+      await box.evaluate((node) => {
+        ;(window as never as { box: unknown }).box = node
+      })
+      await page.evaluate((how) => {
+        const el = document.getElementById('chat') as never as HTMLElement & {
+          thinkingLevels: string[]
+        }
+        if (how === 'property') el.thinkingLevels = ['auto', 'low', 'medium']
+        else el.setAttribute('thinking-levels', 'auto low medium')
+      }, how)
+      await expect(chip(page)).toContainText('Default')
+      await expect(box).toHaveValue('a draft not sent yet')
+      expect(await box.evaluate((node) => (window as never as { box: unknown }).box === node)).toBe(
+        true,
+      )
+      expect(
+        await page.evaluate(
+          () =>
+            (document.getElementById('chat') as never as { thinkingLevels: string[] })
+              .thinkingLevels,
+        ),
+      ).toEqual(['auto', 'low', 'medium'])
+      await chip(page).click()
+      await expect(chat.getByRole('menuitemradio')).toHaveText(['Default', 'Low', 'Medium'])
+      await page.keyboard.press('Escape')
+      await expect(box).toHaveValue('a draft not sent yet')
+      expect(await thinkingEvents(page)).toEqual([])
+      if (where === 'backend') expect(gw.requests.filter((r) => r.method === 'POST')).toEqual([])
+    })

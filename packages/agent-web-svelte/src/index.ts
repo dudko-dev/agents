@@ -69,6 +69,11 @@ export interface AgentStore extends Readable<AgentControllerSnapshot>, AgentCont
    */
   readonly thinking: Readable<ThinkingChoice>
   /**
+   * The levels offered (the `thinkingLevels` option; default all). `setThinkingLevels` offers
+   * others on the live chat: a level no longer offered becomes `'auto'`, nothing is rebuilt.
+   */
+  readonly thinkingLevels: Readable<ThinkingChoice[]>
+  /**
    * A store of one part of the snapshot: `run` is called only when `pick`'s result changes
    * (`Object.is`; an array is the same when its items are).
    */
@@ -166,6 +171,16 @@ export const createAgent = (
       if (!controller) set(createInitialAgentSnapshot(latestConfig, latestOptions))
       return true
     },
+    // Kept in the options too, with the level they leave: a controller made again starts with them.
+    setThinkingLevels: (levels) => {
+      if (store.destroyed) return
+      const controller = live()
+      latestOptions = { ...latestOptions, thinkingLevels: [...levels] }
+      if (controller) {
+        controller.setThinkingLevels(levels)
+        latestOptions = { ...latestOptions, thinking: controller.getSnapshot().thinking }
+      } else set(createInitialAgentSnapshot(latestConfig, latestOptions))
+    },
   }
 
   const update: AgentStore['update'] = (nextConfig, nextOptions) => {
@@ -188,6 +203,7 @@ export const createAgent = (
     pendingQuestions: select((s) => s.pendingQuestions),
     status: select((s) => s.status),
     thinking: select((s) => s.thinking),
+    thinkingLevels: select((s) => s.thinkingLevels),
     select,
     update,
     destroy: store.destroy,

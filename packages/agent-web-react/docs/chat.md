@@ -291,6 +291,11 @@ return <AgentChat controller={agent} showThinking />
 - Offer a model only its own levels (`thinkingLevels`): the AI SDK maps a level a model lacks to
   the nearest one it has, with a warning, but a model it does not know (a new id, an
   OpenAI-compatible server) gets the level as it is and may refuse it.
+- When the person switches the model or the provider, pass its levels as a new `thinkingLevels`
+  (or call `setThinkingLevels(levels)`): the LIVE chat offers them - `useAgent` and
+  `useRemoteAgent` keep their controller, the session and the composer's draft; a level no longer
+  offered becomes `'auto'`, and nothing is sent until the next message. Never remount the chat
+  (a `key`) for it: that loses what the person was typing.
 - No chip with fewer than two levels offered. The labels: `thinking` (the chip's name when there
   is no model chip) and `thinkingLevels` (`off` is shown for `'auto'`, `none` for `'off'`, then
   `low`, `medium`, `high`, `xhigh`, `max`), in all 33 languages - override them through `labels`.

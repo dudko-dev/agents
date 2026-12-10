@@ -107,7 +107,10 @@ export interface RemoteAgentOptions {
    * `'none'`), nothing for `'auto'` (the server's config decides). Changed by `setThinking`.
    */
   thinking?: ThinkingChoice
-  /** The levels offered (default all of `THINKING_CHOICES`); `setThinking` refuses the rest. */
+  /**
+   * The levels offered (default all of `THINKING_CHOICES`); `setThinking` refuses the rest.
+   * Changed live by `setThinkingLevels`: no new controller, the session and its stream kept.
+   */
   thinkingLevels?: readonly ThinkingChoice[]
 }
 
@@ -1060,6 +1063,10 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     answerQuestion,
     setApprovalMode: () => {},
     setThinking: (level) => !disposed && thinking.set(level),
+    // Only the snapshot changes: the level is POSTed with the next message, as `setThinking`'s.
+    setThinkingLevels: (levels) => {
+      if (!disposed) thinking.offer({ thinkingLevels: levels })
+    },
     approveAppToolCall: notAvailable('An app’s tool call'),
     sampleForApp: notAvailable('An app’s sampling'),
     compact: async () => undefined,

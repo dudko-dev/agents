@@ -176,7 +176,9 @@ directive or service, or inside `runInInjectionContext(injector, …)`. Elsewher
 flight; `false` when none), `approve(id, { remember? })`, `deny(id, reason?)`,
 `answerQuestion(id, answer)` (`{ choice: [label] }`, `{ other: text }`, `{ declined: true }`),
 `setApprovalMode(mode)`, `setThinking(level)` (the next run's thinking level; `false` for a level
-not offered, and on the server), `reset()`, `reload()`, `loadChat({ sessionId, messages?, totalUsage? })`,
+not offered, and on the server), `setThinkingLevels(levels)` (other levels offered on the live chat
+when the model or provider changes: nothing rebuilt, a level no longer offered becomes `'auto'`;
+nothing on the server), `reset()`, `reload()`, `loadChat({ sessionId, messages?, totalUsage? })`,
 `compact()`, `stopSubagent(id)`, `forgetSkill(name)`, `sendUndelivered()`,
 `discardUndelivered()`, `sendRemote(text)`, `stopRemote()`, `approveAppToolCall(call, signal?)`,
 `sampleForApp(request, approve, signal?)`. Each is documented on `AgentControllerActions` in

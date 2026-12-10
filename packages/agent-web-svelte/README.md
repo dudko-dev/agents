@@ -266,6 +266,7 @@ The controller's, unchanged. They are plain functions: destructure them, pass th
 | `answerQuestion(id, answer)` | answer one of `pendingQuestions`: `{ choice: [label] }`, `{ other: text }` or `{ declined: true }` |
 | `setApprovalMode(mode)` | switch the consent policy live |
 | `setThinking(level)` | the thinking level of the NEXT run; `false` for a level not offered. A controller made again (`update`) keeps it. Offer a model only its own levels: the ui package's [Thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking) |
+| `setThinkingLevels(levels)` | other levels offered on the live chat (a model or provider switched): nothing rebuilt, a level no longer offered becomes `'auto'`; kept, so a controller made again starts with them. `thinkingLevels` is its derived store |
 | `reset()` | clear the conversation and the agent's memory of it |
 | `reload()` | rebuild the agent now (a new API key) |
 | `loadChat({ sessionId, messages?, totalUsage? })` | switch to a saved conversation |

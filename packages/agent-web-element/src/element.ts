@@ -638,8 +638,10 @@ export class AgentChatElement extends Base {
 
   /**
    * The thinking levels the chat offers (default all: `auto`, `off`, `low`, `medium`, `high`);
-   * the `thinking-levels` attribute is the same list separated by blanks. Read when the chat is
-   * made (with `backend`, only then).
+   * the `thinking-levels` attribute is the same list separated by blanks. Set either on a LIVE
+   * chat (a model or provider changed) and the chat offers the new levels at once - nothing is
+   * remounted or rebuilt, the person's draft and the conversation stay, local and `backend` alike;
+   * a level no longer offered becomes `'auto'` (nothing sent until the next message).
    */
   get thinkingLevels(): ThinkingChoice[] {
     return (
@@ -652,6 +654,7 @@ export class AgentChatElement extends Base {
   }
   set thinkingLevels(value: readonly ThinkingChoice[] | undefined) {
     this.#thinkingLevels = Array.isArray(value) ? parseThinkingLevels(value.join(' ')) : undefined
+    this.#offerThinkingLevels()
     this.#update()
   }
 
@@ -745,6 +748,8 @@ export class AgentChatElement extends Base {
       const level = parseThinking(after)
       if (level) this.#controller?.setThinking(level)
     }
+    if (name === 'thinking-levels' && this.#thinkingLevels === undefined)
+      this.#offerThinkingLevels()
     if (name === 'chat') {
       // A value that is no chat id is ignored; any other change of the attribute names the chat
       // again (over the one shown since).
@@ -1137,6 +1142,14 @@ export class AgentChatElement extends Base {
         },
       }),
     )
+  }
+
+  // New levels on the live chat, at once (the getter reads them back); the render that follows
+  // hands the same levels to the chat's hook, which then changes nothing. None given: the
+  // `agentOptions`' (as the chat is made with), else every level.
+  #offerThinkingLevels(): void {
+    const levels = this.#thinkingInputs().thinkingLevels ?? this.#agentOptions?.thinkingLevels
+    this.#controller?.setThinkingLevels?.(levels ?? [])
   }
 
   // The thinking the chat is made with: the properties over the attributes.

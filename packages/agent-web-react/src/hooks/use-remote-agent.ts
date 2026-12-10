@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { sameThinkingLevels } from '@dudko.dev/agent-web-ui'
 import {
   createInitialRemoteSnapshot,
   createRemoteAgentController,
@@ -12,7 +13,9 @@ export type { RemoteAgentHeaders, RemoteAgentOptions } from '@dudko.dev/agent-we
 /**
  * `useRemoteAgent`'s options: `@dudko.dev/agent-web-ui/controller`'s `RemoteAgentOptions`
  * (`baseUrl`, `sessionId`, `headers`, `credentials`, `fetch`, `onSessionId`, `onEvent`,
- * `maxEvents`, `reconnect`). A new `baseUrl`, or a new `sessionId` the controller is not already
+ * `maxEvents`, `reconnect`, `thinking`, `thinkingLevels`). A new `thinkingLevels` is offered on the
+ * live chat (the controller's `setThinkingLevels`: the session, its stream and the composer's
+ * draft stay; a level no longer offered becomes `'auto'`). A new `baseUrl`, or a new `sessionId` the controller is not already
  * on, makes a new controller (the stream of the new session is opened); the session the controller
  * started, handed back, does not - nor a render before the host has handed it back. The functions
  * are read when they are called, so a new one each render changes nothing.
@@ -60,12 +63,13 @@ export const useRemoteAgent = (options: UseRemoteAgentOptions): UseAgentReturn =
   }
   const { controller, snapshot, actions } = useControllerStore(
     () => {
-      // The person's thinking level outlives a switch of session (a new controller).
-      const kept = made.current?.getSnapshot().thinking
+      // The person's thinking level - and the levels offered now - outlive a switch of session (a
+      // new controller).
+      const kept = made.current?.getSnapshot()
       const o = {
         ...latest.current,
         sessionId: session.current,
-        ...(kept ? { thinking: kept } : {}),
+        ...(kept ? { thinking: kept.thinking, thinkingLevels: kept.thinkingLevels } : {}),
       }
       return (made.current = createRemoteAgentController({
         ...o,
@@ -84,5 +88,12 @@ export const useRemoteAgent = (options: UseRemoteAgentOptions): UseAgentReturn =
     initial,
     [options.baseUrl, asked.current],
   )
+  // A new `thinkingLevels` (by value): offered on the live controller, never a new one.
+  const levels = useRef(options.thinkingLevels)
+  useEffect(() => {
+    if (sameThinkingLevels(levels.current, options.thinkingLevels)) return
+    levels.current = options.thinkingLevels
+    actions.setThinkingLevels(options.thinkingLevels ?? [])
+  })
   return { ...snapshot, ...actions, agent: controller?.agent }
 }

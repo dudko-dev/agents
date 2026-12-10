@@ -63,7 +63,11 @@ export interface UseAgentReturn extends AgentControllerActions {
    * agent's config decides; the default -, `'off'`, `'low'`, `'medium'`, `'high'`.
    */
   thinking: ComputedRef<ThinkingChoice>
-  /** The levels offered (the `thinkingLevels` option; default all). */
+  /**
+   * The levels offered (the `thinkingLevels` option; default all). `setThinkingLevels` - or a new
+   * `thinkingLevels` in `options` - offers others on the live chat: a level no longer offered
+   * becomes `'auto'`, nothing is rebuilt.
+   */
   thinkingLevels: ComputedRef<ThinkingChoice[]>
   /** The built agent, once ready (`undefined` before, while rebuilding, after a failure). */
   agent: Readonly<ShallowRef<Agent | undefined>>
@@ -187,6 +191,18 @@ export const useAgent = (
       if (!state.value.thinkingLevels.includes(level)) return false
       early.push((made) => made.setThinking(level))
       return true
+    },
+    // Before the controller: shown at once, and handed to it once it is made.
+    setThinkingLevels: (levels) => {
+      if (disposed) return
+      if (controller) return controller.setThinkingLevels(levels)
+      const now = state.value
+      state.value = createInitialAgentSnapshot(configOf(), {
+        ...optionsOf(),
+        thinking: now.thinking,
+        thinkingLevels: levels,
+      })
+      early.push((made) => made.setThinkingLevels(levels))
     },
   }
 

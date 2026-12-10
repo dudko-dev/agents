@@ -300,8 +300,10 @@ change it with the code.
   `thinkingLevelsFor(provider)` - `xhigh` / `max` only where the provider's AI SDK package lists
   them, none for an OpenAI-compatible server. The chip's change (`dd-agent-thinking-change`) is
   written back as a `set-pref` (the panel's `Thinking` select too); a setup state moves the chip.
-  An agent on a server reads its levels only when the element is made: a provider whose levels
-  differ makes the chat again on its session (`followThinking`). The remote controller sends the
+  A provider whose levels differ sets them on the LIVE element (`followThinking`:
+  `chat.thinkingLevels`, then the level): never a new element - that lost the person's unsent
+  draft (and happened once at startup, when the setup state arrived); a level the new provider
+  lacks becomes Auto. `e2e/webview.spec.ts` (the Thinking chip) holds the draft and the element. The remote controller sends the
   level as each message's `thinking` (`off` = `none`, nothing for `auto`); the gateway checks
   it strictly (`turnThinkingOf`: the protocol's levels, anything else 400 `invalid_thinking` -
   the webview is not trusted), a turn takes the latest of its messages' (a steer never changes
