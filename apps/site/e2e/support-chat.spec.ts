@@ -729,3 +729,70 @@ test('phone 390 px: after the bot opened a page, the panel is open there, no sid
     await page.screenshot({ path: `${process.env.RENDERS_DIR}/opened-phone.png` })
   }
 })
+
+// The visitor's message never leaves the transcript, and is never drawn again, from the moment it
+// shows until its answer is in - a new chat's first message (the session starts with it, the
+// kept id written, `dd-agent-session` and the message box set again), after a conversation and
+// "New chat", and the next message. Recorded at every DOM change of the chat's shadow root and
+// every frame: on agent.dudko.dev the message vanished and came back seconds after the send (the
+// turn's start replaced it with a copy under new ids).
+test('the visitor`s message is never taken out or drawn again: a first message, after New chat, the next one', async ({
+  page,
+}) => {
+  await fake(page)
+  await page.goto('/')
+  await fab(page).click()
+  await expect(page.locator('#support-panel dd-agent-chat textarea')).toBeVisible()
+  const watch = (needle: string) =>
+    page.evaluate((needle) => {
+      const el = document.querySelector('#support-panel dd-agent-chat')!
+      const root: ParentNode = el.shadowRoot ?? el
+      const rec = ((window as unknown as { shown: unknown }).shown = {
+        counts: [] as number[],
+        gone: 0,
+        nodes: new Set<Element>(),
+      })
+      const look = () => {
+        const found = [...root.querySelectorAll('.awr-msg--user')].filter((m) =>
+          (m.textContent ?? '').includes(needle),
+        )
+        for (const m of found) rec.nodes.add(m)
+        if (rec.counts.at(-1) !== found.length) rec.counts.push(found.length)
+        if (rec.nodes.size > 0 && found.length === 0) rec.gone += 1
+      }
+      new MutationObserver(look).observe(el.shadowRoot ?? el, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+      })
+      const frame = () => {
+        look()
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    }, needle)
+  const expectNeverRedrawn = async () => {
+    const shown = await page.evaluate(() => {
+      const r = (
+        window as unknown as { shown: { counts: number[]; gone: number; nodes: Set<Element> } }
+      ).shown
+      return { counts: r.counts, gone: r.gone, nodes: r.nodes.size }
+    })
+    expect(shown.gone, `the message left the transcript: ${JSON.stringify(shown.counts)}`).toBe(0)
+    expect(shown.nodes, 'the message was drawn again (another node)').toBe(1)
+  }
+  const turn = async (text: string) => {
+    await watch(text)
+    await ask(page, text)
+    await expect(transcript(page).getByText(`You said: ${text}`)).toBeVisible()
+    // The stream's frames after the answer (the turn's end, a reconnect) included.
+    await page.waitForTimeout(1500)
+    await expectNeverRedrawn()
+  }
+  await turn('привет')
+  await turn('And the React package?')
+  await newChat(page).click()
+  await expect(page.locator('#support-panel dd-agent-chat textarea')).toBeVisible()
+  await turn('A new question')
+  expect(await stored(page)).toEqual({ local: 'session-2', tab: null })
+})

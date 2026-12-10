@@ -1051,11 +1051,39 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       // Start a new run: clear the previous run's view but keep the transcript,
       // then push the user turn and a pending assistant turn to stream into (in place of the
       // turn shown when it was sent).
-      const base = resetRun(ctx.remote ? state : withoutSubmitted(state))
-      const userId = `msg-${base.seq}`
-      const assistantId = `msg-${base.seq + 1}`
+      // The turn shown at submit IS this run's turn: its two messages keep their ids (and their
+      // place), so the person's message is never taken out of the transcript and drawn again -
+      // for an agent on a server the run starts seconds after the send, and the message the person
+      // was looking at was replaced by a copy (the transcript's node removed and made again).
+      const own = !ctx.remote ? state.submitted : undefined
+      const kept =
+        own &&
+        state.messages.some((m) => m.id === own.userId) &&
+        state.messages.some((m) => m.id === own.assistantId)
+          ? own
+          : undefined
+      const base = resetRun(ctx.remote || kept ? state : withoutSubmitted(state))
+      const userId = kept ? kept.userId : `msg-${base.seq}`
+      const assistantId = kept ? kept.assistantId : `msg-${base.seq + 1}`
       // When the turn began: what places it among another tab's turns when both save the chat.
       const began = ctx.at !== undefined ? { startedAt: ctx.at } : {}
+      const user: ChatMessage = {
+        id: userId,
+        role: 'user',
+        content: event.goal,
+        pending: false,
+        ...(ctx.remote ? { remote: true as const } : {}),
+        ...began,
+        ...(ctx.attachments?.length ? { attachments: ctx.attachments } : {}),
+      }
+      const assistant: ChatMessage = {
+        id: assistantId,
+        role: 'assistant',
+        content: '',
+        pending: true,
+        ...(ctx.remote ? { remote: true as const } : {}),
+        ...began,
+      }
       return {
         ...base,
         // Another tab's run keeps the view of it; a run of this tab's ends it (and any wait).
@@ -1065,27 +1093,19 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         goal: event.goal,
         runStartedAt: ctx.at,
         runMessageId: assistantId,
-        messages: [
-          ...base.messages,
-          {
-            id: userId,
-            role: 'user',
-            content: event.goal,
-            pending: false,
-            ...(ctx.remote ? { remote: true as const } : {}),
-            ...began,
-            ...(ctx.attachments?.length ? { attachments: ctx.attachments } : {}),
-          },
-          {
-            id: assistantId,
-            role: 'assistant',
-            content: '',
-            pending: true,
-            ...(ctx.remote ? { remote: true as const } : {}),
-            ...began,
-          },
-        ],
-        seq: base.seq + 2,
+        messages: kept
+          ? base.messages.map((m) =>
+              m.id === userId
+                ? {
+                    ...user,
+                    ...(!user.attachments && m.attachments ? { attachments: m.attachments } : {}),
+                  }
+                : m.id === assistantId
+                  ? assistant
+                  : m,
+            )
+          : [...base.messages, user, assistant],
+        seq: kept ? base.seq : base.seq + 2,
       }
     }
 

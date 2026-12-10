@@ -2024,3 +2024,59 @@ test('a direct step`s words are shown as the answer while they arrive, not in it
   assert.equal(planned.messages.at(-1)?.content, '')
   assert.equal(planned.steps[0].asAnswer, undefined)
 })
+
+test('guard: run.start takes over the turn shown at submit - the same message ids, place and seq (never a copy that replaces it)', () => {
+  let s = createInitialAgentState()
+  s = event(s, { type: 'run.start', goal: 'earlier' })
+  s = event(s, { type: 'final', text: 'Done.' })
+  s = agentStateReducer(s, { type: 'submitted', goal: 'привет' })
+  const shown = s.messages.slice(-2).map((m) => m.id)
+  const seq = s.seq
+  s = agentStateReducer(s, {
+    type: 'event',
+    event: { type: 'run.start', goal: 'привет' },
+    at: 1700000000000,
+  })
+  assert.deepEqual(
+    s.messages.slice(-2).map((m) => m.id),
+    shown,
+  )
+  assert.equal(s.messages.length, 4)
+  assert.equal(s.seq, seq, 'no new ids were made')
+  assert.equal(s.runMessageId, shown[1])
+  assert.equal(s.submitted, undefined)
+  const [user, answer] = s.messages.slice(-2)
+  assert.equal(user!.content, 'привет')
+  assert.equal(user!.startedAt, 1700000000000)
+  assert.equal(answer!.pending, true)
+  // The run's answer goes into the message drawn at the send.
+  s = event(s, { type: 'final', text: 'Привет!' })
+  assert.equal(s.messages.at(-1)?.id, shown[1])
+  assert.equal(s.messages.at(-1)?.content, 'Привет!')
+  // The label shown at the send is replaced by the run's goal in the same message; attachments
+  // given at the send stay when the start names none.
+  let a = agentStateReducer(createInitialAgentState(), {
+    type: 'submitted',
+    goal: 'look',
+    attachments: [{ name: 'a.png', mediaType: 'image/png', size: 1 }],
+  })
+  a = event(a, { type: 'run.start', goal: 'look at this' })
+  assert.deepEqual(
+    a.messages.map((m) => m.id),
+    ['msg-0', 'msg-1'],
+  )
+  assert.equal(a.messages[0]!.content, 'look at this')
+  assert.equal(a.messages[0]!.attachments?.[0]?.name, 'a.png')
+  // Without a turn shown at submit (a run started elsewhere): new messages, as before.
+  let b = event(createInitialAgentState(), { type: 'run.start', goal: 'x' })
+  assert.deepEqual(
+    b.messages.map((m) => m.id),
+    ['msg-0', 'msg-1'],
+  )
+  b = event(b, { type: 'stopped' })
+  b = event(b, { type: 'run.start', goal: 'y' })
+  assert.deepEqual(
+    b.messages.map((m) => m.id),
+    ['msg-0', 'msg-1', 'msg-2', 'msg-3'],
+  )
+})

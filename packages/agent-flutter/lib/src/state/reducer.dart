@@ -962,39 +962,59 @@ Json _applyEvent(Json state, Json event, _Ctx ctx) {
   final steps = _l(state, 'steps');
   switch (type) {
     case 'run.start':
-      final base = _resetRun(ctx.remote ? state : _withoutSubmitted(state));
+      // The turn shown at submit IS this run's turn: its two messages keep their ids and their
+      // place (the web reducer's rule: the person's message is never drawn again at the start).
+      final own = ctx.remote ? null : obj(state, 'submitted');
+      final shownIds = {for (final m in _l(state, 'messages')) m['id']};
+      final kept =
+          own != null && shownIds.contains(own['userId']) && shownIds.contains(own['assistantId'])
+          ? own
+          : null;
+      final base = _resetRun(ctx.remote || kept != null ? state : _withoutSubmitted(state));
       final seq = _seq(base);
-      final userId = 'msg-$seq';
-      final assistantId = 'msg-${seq + 1}';
+      final userId = kept != null ? kept['userId'] : 'msg-$seq';
+      final assistantId = kept != null ? kept['assistantId'] : 'msg-${seq + 1}';
       final began = ctx.at != null ? {'startedAt': ctx.at} : const <String, Object?>{};
+      final hasAttachments = ctx.attachments != null && ctx.attachments!.isNotEmpty;
+      final Json user = {
+        'id': userId,
+        'role': 'user',
+        'content': event['goal'],
+        'pending': false,
+        if (ctx.remote) 'remote': true,
+        ...began,
+        if (hasAttachments) 'attachments': ctx.attachments,
+      };
+      final Json assistant = {
+        'id': assistantId,
+        'role': 'assistant',
+        'content': '',
+        'pending': true,
+        if (ctx.remote) 'remote': true,
+        ...began,
+      };
       return spread(base, {
         if (ctx.remote && isTruthy(state['remote'])) 'remote': state['remote'],
         if (ctx.remote && isTruthy(state['submitted'])) 'submitted': state['submitted'],
         'goal': val(event, 'goal'),
         'runStartedAt': ctx.at ?? undef,
         'runMessageId': assistantId,
-        'messages': [
-          ..._l(base, 'messages'),
-          {
-            'id': userId,
-            'role': 'user',
-            'content': event['goal'],
-            'pending': false,
-            if (ctx.remote) 'remote': true,
-            ...began,
-            if (ctx.attachments != null && ctx.attachments!.isNotEmpty)
-              'attachments': ctx.attachments,
-          },
-          {
-            'id': assistantId,
-            'role': 'assistant',
-            'content': '',
-            'pending': true,
-            if (ctx.remote) 'remote': true,
-            ...began,
-          },
-        ],
-        'seq': seq + 2,
+        'messages': kept != null
+            ? [
+                for (final m in _l(base, 'messages'))
+                  if (m['id'] == userId)
+                    {
+                      ...user,
+                      if (!hasAttachments && m['attachments'] != null)
+                        'attachments': m['attachments'],
+                    }
+                  else if (m['id'] == assistantId)
+                    assistant
+                  else
+                    m,
+              ]
+            : [..._l(base, 'messages'), user, assistant],
+        'seq': kept != null ? seq : seq + 2,
       });
 
     case 'model.load':

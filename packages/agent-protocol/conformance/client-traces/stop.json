@@ -86,7 +86,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -109,14 +109,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Take your time.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -134,7 +134,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -177,7 +177,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -200,14 +200,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Take your time.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -225,7 +225,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -286,7 +286,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -309,14 +309,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Take your time.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -352,7 +352,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -413,7 +413,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -437,14 +437,14 @@
     "stopped": false,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Take your time.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": true,
@@ -480,7 +480,7 @@
       "skills": []
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": true,
     "isReady": false,
     "pendingApprovals": [],
@@ -541,7 +541,7 @@
      "cacheWriteTokens": 0
     },
     "runStartedAt": 1700000001000,
-    "runMessageId": "msg-3",
+    "runMessageId": "msg-1",
     "approvals": [],
     "subagents": [],
     "queued": [],
@@ -564,14 +564,14 @@
     "stopped": true,
     "messages": [
      {
-      "id": "msg-2",
+      "id": "msg-0",
       "role": "user",
       "content": "Take your time.",
       "pending": false,
       "startedAt": 1700000001000
      },
      {
-      "id": "msg-3",
+      "id": "msg-1",
       "role": "assistant",
       "content": "",
       "pending": false,
@@ -609,7 +609,7 @@
       "stopped": true
      }
     ],
-    "seq": 4,
+    "seq": 2,
     "isRunning": false,
     "isReady": true,
     "pendingApprovals": [],

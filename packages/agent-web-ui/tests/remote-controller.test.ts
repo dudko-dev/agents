@@ -600,3 +600,47 @@ test('remote: the SSE parser takes frames split anywhere, CRLF, comments and ret
   assert.equal(remoteEventScope({ type: 'final' }), 'final')
   assert.equal(remoteEventScope({ type: 'tool.approval-requested', step: { id: 's' } }), undefined)
 })
+
+test('remote: guard - the person`s message keeps its identity from the send to the answer, in EVERY snapshot (a new chat, the next turn, after a reset)', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat } = make(gw)
+  // Every snapshot a view is told of: the person's message must be in each from the moment it
+  // shows, with the same id (a view keys its node by it: another id is the node drawn again).
+  const seen: string[][] = []
+  let watching = ''
+  const idsOf = (text: string) =>
+    chat
+      .getSnapshot()
+      .messages.filter((m) => m.role === 'user' && m.content === text)
+      .map((m) => m.id)
+  chat.subscribe(() => {
+    if (!watching) return
+    const ids = idsOf(watching)
+    // From the moment it is shown (the turn's "running" comes a moment before it).
+    if (ids.length > 0 || seen.length > 0) seen.push(ids)
+  })
+  const turn = async (text: string) => {
+    watching = text
+    seen.length = 0
+    const done = chat.run(text)
+    const first = idsOf(text)
+    assert.equal(first.length, 1, `${text}: shown at the send`)
+    await done
+    assert.ok(seen.length > 3, `${text}: the turn was told piece by piece`)
+    for (const ids of seen)
+      assert.deepEqual(ids, first, `${text}: the message was replaced or gone`)
+    // The answer is the message drawn at the send too.
+    const snap = chat.getSnapshot()
+    const at = snap.messages.findIndex((m) => m.id === first[0])
+    assert.equal(snap.messages[at + 1]?.content, `You said: ${text}`)
+    watching = ''
+  }
+  // A new chat's first message (the session starts with it), then the next turn.
+  await turn('привет')
+  await turn('again')
+  // "New chat", and its first message.
+  chat.reset()
+  await turn('a fresh start')
+  assert.equal(gw.requests.filter((r) => r.path === '/sessions').length, 2)
+  chat.dispose()
+})
