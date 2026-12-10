@@ -1,3 +1,8 @@
+# 1.7.0 / 2026-12-10
+
+### :tada: Enhancements
+- `setThinkingLevels` (on `@dudko.dev/agent-web-ui` 1.11.0) (#437)
+
 # 1.6.0 / 2026-12-10
 
 ### :tada: Enhancements
