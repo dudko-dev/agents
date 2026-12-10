@@ -47,7 +47,9 @@ Dart port differs").
 - `lib/src/mcp/` — MCP over Streamable HTTP (the browser core's `mcp/`): `shared` (a port of
   `mcp/shared.ts`, word for word: instructions, structured results, protocol modes), `transport`
   (the wire of both revisions, the bounds), `listen` (the `subscriptions/listen` supervisor),
-  `skills` (a port of `mcp/skills.ts`: the entry rules, names, caps, files, by URI, consent,
+  `sse_reconnect` (a port of `mcp/sse-reconnect.ts`: a dropped HTTP+SSE stream opened again - the
+  backoff, the state, the three failures and their sentences; `connect.dart` wires it,
+  `test/mcp_sse_reconnect_test.dart`), `skills` (a port of `mcp/skills.ts`: the entry rules, names, caps, files, by URI, consent,
   directories, snapshots, `McpSkillCatalog`), `skills_client` (the MCP SDK's `SkillsClient`: list,
   get, the verified read, directory reads, the frontmatter reader); the core's `skills.dart` holds
   the MCP skills' place in the catalog (`createMcpSkills`, `acquireMcpSkill` - the consent),

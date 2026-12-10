@@ -34,10 +34,44 @@
 starlight-theme-select {
   display: none;
 }
-/* Wide reference tables (events, config) scroll inside the page instead of pushing it wider. */
+/* Tables, every one of them: a table wider than the column scrolls inside its own box (never the
+   page), and says so with a scrollbar that stays drawn (an overlay scrollbar - a phone, macOS -
+   shows only while it moves, and a cut-off column looked like the end of the table); the chat's
+   `.awr-md__table` does the same. Its cells keep words whole: Starlight gives a list item
+   `overflow-wrap: anywhere`, which a table inside one inherited - every word could break after
+   any letter, so the table's columns shrank to one letter and their text ran down the page
+   (e2e/docs-tables.spec.ts). Words wrap at spaces (and at a hyphen or a slash, where the browser
+   may); a column is never narrower than a short word, and a table that cannot fit then scrolls. */
 .sl-markdown-content table {
   display: block;
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sl-color-gray-4) transparent;
+  padding-bottom: 2px;
+}
+.sl-markdown-content table::-webkit-scrollbar {
+  height: 8px;
+}
+.sl-markdown-content table::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--sl-color-gray-4);
+}
+.sl-markdown-content table::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sl-markdown-content :is(th, td) {
+  min-width: 8rem;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: manual;
+}
+/* Inline code in a cell breaks only where its text has a break (a space, a hyphen, a slash):
+   never inside an identifier. */
+.sl-markdown-content :is(th, td) code {
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 /* Previous / next at the foot of a page: two quiet cards side by side at every width (Starlight

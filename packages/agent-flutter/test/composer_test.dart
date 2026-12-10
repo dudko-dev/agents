@@ -340,6 +340,19 @@ void main() {
       expect(find.textContaining('a.png'), findsOneWidget);
     });
 
+    testWidgets('a text-only composer has no "+" whatever its attachments say', (tester) async {
+      await pumpChat(
+        tester,
+        AgentComposer(
+          running: false,
+          onSend: (_, _) => null,
+          textOnly: true,
+          attachmentOptions: const ComposerAttachmentOptions(),
+        ),
+      );
+      expect(find.byTooltip('Attach files'), findsNothing);
+    });
+
     testWidgets('an agent on a server takes text only: no "+"', (tester) async {
       final c = FakeController();
       await pumpChat(tester, AgentChat(controller: c, textOnly: true));

@@ -145,7 +145,8 @@ void main() {
     final mcp = await LocalMcp.start({'appTools': true});
     addTearDown(mcp.close);
     final vault = MemoryVaultForTests();
-    final m = McpServers(vault: vault, redirectUrl: _redirect);
+    // A platform that shows apps (this test may run on Linux, which does not).
+    final m = McpServers(vault: vault, redirectUrl: _redirect, appsSupported: true);
     addTearDown(m.dispose);
     await m.add(McpServerSpec(name: 'travel', url: mcp.url));
     expect(m.appsOf('travel'), isNull);

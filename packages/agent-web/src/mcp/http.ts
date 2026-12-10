@@ -4,6 +4,7 @@ import {
   SdkError,
   SdkErrorCode,
   SSEClientTransport,
+  SseError,
   StreamableHTTPClientTransport,
   UnauthorizedError,
   type CallToolResult,
@@ -44,6 +45,12 @@ import {
   type McpElicitationSession,
 } from './elicitation.js'
 import { createMcpListenSupervisor, type McpListenSupervisor } from './listen.js'
+import {
+  createMcpSseReconnector,
+  mcpSseReconnectionOf,
+  McpSseUnavailableError,
+  type McpSseReconnector,
+} from './sse-reconnect.js'
 import {
   createMcpSkillCatalog,
   markMcpSkills,
@@ -102,7 +109,14 @@ export interface McpHttpServerConfig {
   authProvider?: OAuthClientProvider
   /** Custom fetch for every request: proxying, instrumentation, retries. */
   fetch?: FetchLike
-  /** Overrides for the SSE reconnect backoff. Merged over the defaults below. */
+  /**
+   * The reconnect backoff, merged over the defaults (1 s, x1.5, at most 30 s, 5 attempts): for
+   * Streamable HTTP the SDK's resumption of the server's GET stream; for `transport: 'sse'` a
+   * dropped stream opened again - a NEW session (the handshake and the listing again), the
+   * mounted names kept, `onToolsChanged` when the listing differs, calls in flight failed (never
+   * sent again), calls made meanwhile waiting at most the connect deadline, and after the last
+   * attempt every call failed until the host connects the server again.
+   */
   reconnection?: Partial<StreamableHTTPReconnectionOptions>
   /** Give up on this server after this many ms of connect + listing (overrides the option). */
   connectTimeoutMs?: number
@@ -870,6 +884,7 @@ const openConnection = async (
   opts: ConnectMcpOptions,
   log: NonNullable<ConnectMcpOptions['onLog']>,
   elicitation: McpElicitationSession | undefined,
+  onDrop?: (client: Client, why: string) => void,
 ): Promise<ServerConnect> => {
   let client: Client | undefined
   let listener: McpListenSupervisor | undefined
@@ -893,6 +908,7 @@ const openConnection = async (
       if (timedOut) l.stop()
     },
     elicitation,
+    onDrop,
   )
   // A handshake that completes after the deadline must not leave a live session behind.
   attempt.then(
@@ -1003,6 +1019,7 @@ const connectAndList = async (
   onClient: (client: Client) => void,
   onListener: (listener: McpListenSupervisor) => void,
   elicitation: McpElicitationSession | undefined,
+  onDrop?: (client: Client, why: string) => void,
 ): Promise<ServerConnect> => {
   // Read first: a `protocol` that is none of the three names is a
   // configuration error, said before anything is sent.
@@ -1061,7 +1078,19 @@ const connectAndList = async (
   // probe that was BLOCKED is remembered: a page's SDK reads it as "a 2025
   // server" too, and only this callback saw the difference.
   let probing = mode !== 'legacy'
+  // HTTP+SSE: once connected, an error of the GET stream is the stream gone - and the session
+  // with it (`sse-reconnect.ts`). The connector is told first (it counts the drop), then the
+  // transport is closed: the SDK's EventSource would otherwise open a stream of its own, a new
+  // session nobody initialized, and every request in flight would wait for an answer that
+  // cannot come. Closing fails them at once.
+  let connected = false
   transport.onerror = (err) => {
+    if (connected && httpTransport === 'sse' && SseError.isInstance(err)) {
+      connected = false
+      onDrop?.(client, err.message)
+      void transport.close().catch(() => {})
+      return
+    }
     if (!probing) {
       log('warn', `[mcp] ${name}: transport error - ${err.message}`)
       return
@@ -1142,6 +1171,7 @@ const connectAndList = async (
   onClient(client)
   await client.connect(transport)
   probing = false
+  connected = true
   const era = client.getProtocolEra() ?? 'legacy'
   const version = client.getNegotiatedProtocolVersion() ?? ''
   if (mode !== 'legacy') {
@@ -1320,6 +1350,68 @@ export const connectMcpHttp = async (
   }
   const appResources = new Map<string, Map<string, Promise<McpAppResource>>>()
   let appEventSeq = 0
+  // HTTP+SSE (`transport: 'sse'`): per connected server, what opens a dropped stream again
+  // (`./sse-reconnect`), and the listing its tools were mounted from - a reconnection that lists
+  // something else is announced as a list change.
+  const reconnectors = new Map<string, McpSseReconnector>()
+  const mountedListings = new Map<string, string>()
+  let closed = false
+  const waitMsOf = (name: string): number =>
+    servers[name]?.connectTimeoutMs ?? opts.connectTimeoutMs ?? 30_000
+  // A drop of the current client's stream; a stale client's (a connect that failed, one already
+  // replaced) is nobody's business.
+  const onSseDrop =
+    (name: string) =>
+    (client: Client, why: string): void => {
+      if (closed || clients.get(name) !== client) return
+      reconnectors.get(name)?.dropped(why)
+    }
+  const reconnectSse = async (name: string): Promise<void> => {
+    const cfg = servers[name]
+    const next = await openConnection(
+      name,
+      cfg,
+      opts,
+      log,
+      elicitationSessionOf(name),
+      onSseDrop(name),
+    )
+    if (!next.client || !next.listed) throw new Error(next.error ?? 'the connect failed')
+    if (closed || reconnectors.get(name)?.state() !== 'reconnecting') {
+      // Closed (or given up on) while this attempt was on its way: nobody will use it.
+      await next.client.close().catch(() => {})
+      throw new Error('the connection is closed')
+    }
+    clients.set(name, next.client)
+    // The mounted names stay as they are; a listing that differs is announced the way a
+    // `notifications/tools/list_changed` is, and the host's `refreshServer` mounts it.
+    if (JSON.stringify(next.listed) !== mountedListings.get(name)) {
+      log('info', `[mcp] ${name}: the reconnected server lists other tools; announced as a change`)
+      try {
+        opts.onToolsChanged?.(name)
+      } catch (err) {
+        log(
+          'warn',
+          `[mcp] ${name}: the tool list change callback failed - ${err instanceof Error ? err.message : String(err)}`,
+        )
+      }
+    }
+  }
+  /**
+   * The client a request of `name` goes through: for a server over HTTP+SSE, once it is not
+   * reconnecting (bounded by the connect deadline; `McpSseUnavailableError` when it is down or
+   * does not come back in time).
+   */
+  const readyClient = async (
+    name: string,
+    fallback: Client,
+    signal: AbortSignal | undefined,
+  ): Promise<Client> => {
+    const reconnector = reconnectors.get(name)
+    if (!reconnector) return fallback
+    await reconnector.ready(waitMsOf(name), signal)
+    return clients.get(name) ?? fallback
+  }
 
   /**
    * One `tools/call` to a server, for the model or for an app: through the elicitation session
@@ -1336,6 +1428,10 @@ export const connectMcpHttp = async (
     options: ToolCallOptions | undefined,
   ): Promise<CallToolResult> => {
     const elicitation = elicitationSessionOf(name)
+    const reconnector = reconnectors.get(name)
+    client = await readyClient(name, client, options?.abortSignal ?? options?.agentRun?.signal)
+    // HTTP+SSE: a drop while this call is in flight fails it - never sent again.
+    const drops = reconnector?.drops()
     try {
       if (elicitation) {
         // The server may ask the user something during this call
@@ -1401,6 +1497,9 @@ export const connectMcpHttp = async (
         options?.abortSignal ? { signal: options.abortSignal } : undefined,
       )
     } catch (err) {
+      if (reconnector && reconnector.drops() !== drops) {
+        throw new McpSseUnavailableError(name, 'dropped', { tool: toolName })
+      }
       // 2026-07-28: the server answered `input_required` (it wants the
       // user asked something, or the call sent again with a state). Not
       // supported here, and the call is not repeated.
@@ -1412,6 +1511,7 @@ export const connectMcpHttp = async (
   }
 
   const mountTools = (name: string, client: Client, listed: McpToolDescriptor[]): void => {
+    mountedListings.set(name, JSON.stringify(listed))
     const prefix = `${sanitizeName(name)}__`
     // Drop this server's existing entries first, mutating in place so external
     // references (an agent's live ToolSet) stay valid. We delete the keys this
@@ -1693,7 +1793,7 @@ export const connectMcpHttp = async (
 
   const connects = await Promise.all(
     Object.entries(servers).map(([name, cfg]) =>
-      openConnection(name, cfg, opts, log, elicitationSessionOf(name)),
+      openConnection(name, cfg, opts, log, elicitationSessionOf(name), onSseDrop(name)),
     ),
   )
 
@@ -1720,6 +1820,17 @@ export const connectMcpHttp = async (
     if (server.protocol) protocols.push({ server: server.name, ...server.protocol })
     if (server.skills) skillCatalogs.set(server.name, server.skills)
     mountTools(server.name, server.client, server.listed)
+    if (servers[server.name]?.transport === 'sse') {
+      reconnectors.set(
+        server.name,
+        createMcpSseReconnector({
+          server: server.name,
+          options: mcpSseReconnectionOf(servers[server.name].reconnection),
+          reconnect: () => reconnectSse(server.name),
+          log,
+        }),
+      )
+    }
     results.push({ name: server.name, connected: true })
   }
 
@@ -1837,15 +1948,18 @@ export const connectMcpHttp = async (
     instructions,
     protocols,
     refreshServer: async (name: string) => {
-      const client = clients.get(name)
-      if (!client) throw new Error(`MCP server "${name}" is not connected`)
+      const held = clients.get(name)
+      if (!held) throw new Error(`MCP server "${name}" is not connected`)
+      const client = await readyClient(name, held, undefined)
       // Its skills too (`skills: true`): a change of them reaches here the way a tool change does.
       await skillCatalogs.get(name)?.refresh()
       mountTools(name, client, await listAllTools(client, () => warnTruncated(log, name)))
     },
     close: async () => {
-      // The listen streams first: a pending retry or an attempt in flight must not
-      // outlive (or be logged against) a client that is going away.
+      closed = true
+      // The listen streams and the HTTP+SSE reconnections first: a pending retry or an attempt
+      // in flight must not outlive (or be logged against) a client that is going away.
+      for (const reconnector of reconnectors.values()) reconnector.stop()
       for (const listener of listeners.values()) listener.stop()
       listeners.clear()
       appResources.clear()

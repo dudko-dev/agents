@@ -25,6 +25,7 @@ import type {
   McpElicitationSchema,
 } from './mcp-elicitation.ts'
 import type { McpHttpTransport, McpProtocolMode } from './mcp-shared.ts'
+import type { McpSseReconnectionOptions } from './mcp-sse-reconnect.ts'
 import type { McpSkillConsent, McpSkillConsentView, McpSkillsSetting } from './mcp-skills.ts'
 import type { IRunLease, RunLeaseLostReason } from './run-lease.ts'
 import type { ISharedLimits, ModelCallStage } from './shared-limits.ts'
@@ -389,9 +390,8 @@ export interface IToolCatalogEntry {
   readOnly?: boolean
 }
 
-// Remote MCP server reached over StreamableHTTP. (Legacy HTTP+SSE servers -
-// the 2024-11-05 transport with a separate /sse endpoint - are NOT supported;
-// point this at a StreamableHTTP endpoint.)
+// Remote MCP server reached over StreamableHTTP, or the deprecated HTTP+SSE transport
+// (`transport: 'sse'`).
 export interface IMcpHttpServerConfig {
   url: string
   // The HTTP transport: 'streamable-http' (default) or 'sse', the deprecated HTTP+SSE transport
@@ -418,6 +418,14 @@ export interface IMcpHttpServerConfig {
   // is reported as failed and closed; the others still mount. Overrides the
   // top-level mcpConnectTimeoutMs. Default 30_000; 0 disables.
   connectTimeoutMs?: number
+  // The reconnect backoff, merged over the defaults (1 s, x1.5, at most 30 s, 5 attempts): for
+  // Streamable HTTP the SDK's resumption of the server's GET stream; for `transport: 'sse'` a
+  // dropped stream opened again - a NEW session (the handshake and the listing again), the
+  // mounted names kept, the tools-changed callback when the listing differs, calls in flight
+  // failed (never sent again), calls made meanwhile waiting at most the connect deadline, and
+  // after the last attempt every call failed until the agent reconnects. The browser sibling's
+  // name and fields. See the README, "MCP over HTTP+SSE".
+  reconnection?: Partial<McpSseReconnectionOptions>
   // Which revisions of the protocol this connection may use. Default 'legacy': the 2025
   // revisions (the `initialize` handshake), exactly what was sent before this option existed.
   // 'auto' asks the server first (`server/discover`) and speaks 2026-07-28 to one that offers it,

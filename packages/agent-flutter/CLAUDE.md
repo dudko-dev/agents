@@ -29,6 +29,13 @@ avoided goes in the README.
 - `lib/src/vault/` — `vault.dart` (`SecretVault`, `ProviderCredentialStore`), `vault_io.dart`
   (flutter_secure_storage), `vault_web.dart` (WebCrypto + IndexedDB), picked by a conditional
   export (`vault_platform.dart`).
+- `lib/src/mcp/enterprise_key*.dart` — the ID-JAG client signing key (`openMcpEnterpriseKey`,
+  `McpEnterpriseKey`, an `EnterpriseAssertionSigner`): `enterprise_key_web.dart` a non-extractable
+  WebCrypto ECDSA P-256 key in IndexedDB, `enterprise_key_io.dart` the private JWK in the vault, read
+  per signature and never kept; picked by `enterprise_key_platform.dart`. A security boundary:
+  `test/enterprise_key_test.dart`, `test/web/enterprise_key_web_test.dart` (Chrome), each guard
+  mutation-checked (extractable, the JWK stored beside the key, kept in memory, `d` in the public
+  JWK).
 - `lib/src/l10n/` — `labels.dart` (`AgentLabels`, `AgentLabelsScope`, `agentLabelLocaleOf`),
   `plural.dart` (the 33 languages' integer plural rules), `catalogs/*.g.dart` (GENERATED).
 - `lib/src/theme/` — `theme.dart` (`AgentChatTheme`: the token cascade, CSS colour / shadow / font
@@ -76,7 +83,9 @@ avoided goes in the README.
   `test/generated/files_cases.json`, `test/files_logic_test.dart` runs the port on it, the
   generator's `--check`, and a test for each guard (mutation-checked). Widgets: `widgets/files.dart`
   (`WorkspaceFiles`, `FilesPanel`, `FileChips`, `NamedFileChips`, `FilePreview`, `SourceView`,
-  `SandboxedFrame`); `composer/save_attachments.dart`; `SembastVfsStore` in `store/chat_store.dart`.
+  `SandboxedFrame`), `widgets/image_viewer.dart` (`ImageViewer`, `showImageViewer`;
+  `test/viewer_test.dart` with the context meter and the saved chats' list);
+  `composer/save_attachments.dart`; `SembastVfsStore` in `store/chat_store.dart`.
   `test/files_test.dart` (the chat with a workspace, a fake surface, 320 / 390 px).
 - `lib/src/store/chat_binding.dart` — `ChatBinding`, `isChatId`, `ChatChangeCause`: a port of
   agent-web-ui's `chat-binding.ts` (`AgentChat`'s `chatId` / `onChatChange`); a change to one is

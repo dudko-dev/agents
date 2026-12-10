@@ -229,6 +229,8 @@ void main() {
     'attachments are saved in the workspace before the message goes, named to the model',
     (tester) async {
       final vfs = VirtualFileSystem();
+      // A file of that name is there already: never written over.
+      await tester.runAsync(() => vfs.write('/attachments/notes.md', 'old'));
       final c = FakeController();
       await pumpChat(
         tester,
@@ -258,8 +260,10 @@ void main() {
       });
       await tester.pump();
       final goal = c.calls.firstWhere((x) => x.startsWith('run:'));
-      expect(goal, contains('### notes.md (also saved as /attachments/notes.md)'));
-      final saved = await tester.runAsync(() => vfs.read('/attachments/notes.md'));
+      expect(goal, contains('### notes.md (also saved as /attachments/notes-2.md)'));
+      final old = await tester.runAsync(() => vfs.read('/attachments/notes.md'));
+      expect(old!.content, 'old');
+      final saved = await tester.runAsync(() => vfs.read('/attachments/notes-2.md'));
       expect(saved!.content, '# N');
     },
   );
@@ -276,6 +280,8 @@ void main() {
         files: vfs,
         attachmentOptions: ComposerAttachmentOptions(
           pick: () async => [
+            // The first fits and is written; the second does not: the first is deleted again.
+            PickedFile(name: 'a.txt', mediaType: 'text/plain', bytes: Uint8List.fromList([97])),
             PickedFile(
               name: 'big.txt',
               mediaType: 'text/plain',

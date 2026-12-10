@@ -74,6 +74,11 @@ const Map<String, Object> flutterOnlyLabels = {
   'modelPin': 'Pin {name}',
   'modelUnpin': 'Unpin {name}',
   'modelNoMatch': 'No model matches “{query}”.',
+  // The context meter's notes (the React meter's English).
+  'contextTokenLimit': '{kind} token limit reached ({used}/{cap}) - the agent stopped early.',
+  'contextToolCallLimit': 'Tool-call limit reached ({used}/{cap}) - the agent stopped early.',
+  // The image viewer's share button (the platform's share sheet).
+  'imageShare': 'Share {name}',
   // The sandboxed frame where the platform has no web engine (Linux, Windows).
   'htmlNoFrameHere':
       'This device cannot draw the page in an isolated frame: it is shown as its source.',

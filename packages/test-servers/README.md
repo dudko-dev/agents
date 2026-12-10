@@ -305,6 +305,17 @@ that is already open is not touched:
 | `'unavailable'` | answers 503 with a plain-text body |
 | `'silent'` | answers nothing: the request is held until the client gives it up (`mcp.heldListens()` counts them) |
 
+**MCP server** — `mcp.sseFaults` (with `sse`), the deprecated HTTP+SSE transport. On that
+transport the stream IS the session: a stream that is cut takes its session with it, and a client
+that comes back opens a new one. `mcp.dropSseStreams()` cuts every open stream now (abruptly, no
+event; returns how many there were) and `mcp.sseStreams()` says how many are open - wait for it
+instead of sleeping:
+
+| Field | The HTTP+SSE transport then |
+| --- | --- |
+| `dropOnCall: '<tool>'` | takes the next `tools/call` of that tool (202) and does NOT run it: its session's stream is cut instead, with no answer - a call in flight when the network drops. One shot: the field clears itself, so a client that comes back finds the tool working. `mcp.calls` never shows the cut call. |
+| `refuse: true` | answers every new `GET /sse` with 503 while it is set (open streams are not touched): a server that does not come back |
+
 **MCP server** — `mcp.appFaults` (with `appTools`), both eras:
 
 | Field | `resources/read` of the app then |

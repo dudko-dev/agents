@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/labels.dart';
+import '../state/json.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
@@ -167,17 +168,33 @@ class UsageBadge extends StatelessWidget {
   }
 }
 
-/// Tokens in the context against a budget, with Compact (`ContextMeter`).
+/// Where the run's tokens went (`ContextMeter`, the web's): input, output, thinking, prompt-cache
+/// hits with their rate; a bar against a budget; the limit that stopped the run; the last
+/// compaction; a Compact button. Nothing spent, nothing compacted and no budget: nothing drawn.
 class ContextMeter extends StatelessWidget {
   const ContextMeter({
     super.key,
-    required this.usedTokens,
-    required this.budgetTokens,
+    this.usage,
+    this.usedTokens,
+    this.budgetTokens,
+    this.budget,
+    this.compactions = const [],
     this.onCompact,
     this.compacting = false,
   });
-  final int usedTokens;
-  final int budgetTokens;
+
+  /// The run's tokens by kind (the breakdown row).
+  final UsageView? usage;
+
+  /// The tokens the bar counts (default: the usage's total).
+  final int? usedTokens;
+
+  /// A budget to draw the bar against (`limits.maxTotalTokens`, a context window).
+  final int? budgetTokens;
+
+  /// The limit that stopped the run (the state's `budget`).
+  final Json? budget;
+  final List<CompactionView> compactions;
   final VoidCallback? onCompact;
   final bool compacting;
 
@@ -185,41 +202,110 @@ class ContextMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
-    final share = budgetTokens <= 0 ? 0.0 : (usedTokens / budgetTokens).clamp(0.0, 1.0);
-    final text = l.t('contextMeter', {
-      'used': formatTokens(usedTokens),
-      'budget': formatTokens(budgetTokens),
-    });
-    return Row(
+    final u = usage;
+    final used = usedTokens ?? u?.totalTokens ?? 0;
+    final budgetTokens = this.budgetTokens;
+    if (used == 0 && budget == null && compactions.isEmpty && budgetTokens == null) {
+      return const SizedBox.shrink();
+    }
+    final small = t.text(size: t.fontSize * 0.82, color: t.muted);
+    final cached = u?.cachedInputTokens ?? 0;
+    final hitRate = (u?.inputTokens ?? 0) > 0 ? ((cached / u!.inputTokens) * 100).round() : 0;
+    final share = budgetTokens == null || budgetTokens <= 0
+        ? null
+        : (used / budgetTokens).clamp(0.0, 1.0);
+    final last = compactions.isEmpty ? null : compactions.last;
+    final b = budget;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Semantics(
-            label: text,
-            value: '${(share * 100).round()}%',
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: share,
-                minHeight: 6,
-                backgroundColor: t.subtle,
-                color: share > 0.85 ? t.warn : t.accent,
+        Row(
+          children: [
+            if (u != null)
+              Expanded(
+                child: Text(
+                  [
+                    '${l.t('tokensIn')} ${formatTokens(u.inputTokens)}',
+                    '${l.t('tokensOut')} ${formatTokens(u.outputTokens)}',
+                    if (u.reasoningTokens > 0)
+                      '${l.t('tokensThink')} ${formatTokens(u.reasoningTokens)}',
+                    '${l.t('tokensCached')} ${formatTokens(cached)}${hitRate > 0 ? ' ($hitRate%)' : ''}',
+                  ].join(' · '),
+                  key: const ValueKey('context-breakdown'),
+                  style: small,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              )
+            else
+              const Spacer(),
+            if (onCompact != null)
+              ChatIconButton(
+                key: const ValueKey('context-compact'),
+                icon: compacting ? Icons.hourglass_top : Icons.compress,
+                tooltip: l.t('cmd.compact'),
+                onPressed: compacting ? null : onCompact,
               ),
+          ],
+        ),
+        if (share != null)
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  label: l.t('contextMeter', {
+                    'used': formatTokens(used),
+                    'budget': formatTokens(budgetTokens!),
+                  }),
+                  value: '${(share * 100).round()}%',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: share,
+                      minHeight: 6,
+                      backgroundColor: t.subtle,
+                      color: share >= 1 ? t.danger : (share > 0.85 ? t.warn : t.accent),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: t.gap(8)),
+              Flexible(
+                child: Text(
+                  l.t('contextMeter', {
+                    'used': formatTokens(used),
+                    'budget': formatTokens(budgetTokens),
+                  }),
+                  style: small,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        if (b != null)
+          Padding(
+            padding: EdgeInsets.only(top: t.gap(4)),
+            child: Text(
+              l.t(b['kind'] == 'tool-calls' ? 'contextToolCallLimit' : 'contextTokenLimit', {
+                'kind': '${b['kind'] ?? ''}',
+                'used': '${b['tokens'] ?? ''}',
+                'cap': '${b['cap'] ?? ''}',
+              }),
+              key: const ValueKey('context-budget'),
+              style: small.copyWith(color: t.warn),
             ),
           ),
-        ),
-        SizedBox(width: t.gap(8)),
-        Flexible(
-          child: Text(
-            text,
-            style: t.text(size: t.fontSize * 0.82, color: t.muted),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-        if (onCompact != null)
-          ChatIconButton(
-            icon: Icons.compress,
-            tooltip: l.t('cmd.compact'),
-            onPressed: compacting ? null : onCompact,
+        if (last != null)
+          Padding(
+            padding: EdgeInsets.only(top: t.gap(4)),
+            child: Text(
+              l.t('compacted', {
+                'before': formatTokens(last.beforeTokens),
+                'after': formatTokens(last.afterTokens),
+              }),
+              key: const ValueKey('context-compacted'),
+              style: small,
+            ),
           ),
       ],
     );

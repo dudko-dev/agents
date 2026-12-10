@@ -21,6 +21,15 @@ export {
   type McpServerInstructions,
   type McpServerProtocol,
 } from './mcp-shared.ts'
+// HTTP+SSE: a dropped stream opened again (`reconnection` on a server); a call that failed for it
+// throws McpSseUnavailableError (`reason`: 'dropped' | 'reconnecting' | 'down').
+export {
+  MCP_SSE_RECONNECTION_DEFAULTS,
+  McpSseUnavailableError,
+  mcpSseReconnectDelay,
+  type McpSseReconnectionOptions,
+  type McpSseUnavailableReason,
+} from './mcp-sse-reconnect.ts'
 // MCP skills (`skills: true` on a server, experimental): the extension's id, the caps, the rules.
 export {
   MCP_SKILLS_EXTENSION,

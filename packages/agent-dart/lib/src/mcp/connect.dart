@@ -8,6 +8,7 @@
 // every stream and session.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
@@ -25,6 +26,7 @@ import 'oauth.dart';
 import 'shared.dart';
 import 'skills.dart';
 import 'skills_client.dart';
+import 'sse_reconnect.dart';
 import 'transport.dart';
 
 /// One server of [connectMcpHttp].
@@ -40,6 +42,7 @@ class McpHttpServerConfig {
     this.transport,
     this.skills,
     this.apps,
+    this.reconnection,
   });
 
   final String url;
@@ -85,6 +88,14 @@ class McpHttpServerConfig {
   /// servers' are shown (nothing declared, no app read, no `mcp.app` event, a tool for its app only
   /// not mounted); `true` turns them on for this server alone. Left out, the connection's decides.
   final bool? apps;
+
+  /// The reconnect backoff, over the defaults (1 s, x1.5, at most 30 s, 5 attempts): for
+  /// Streamable HTTP the resumption of the server's GET stream; for `transport: 'sse'` a dropped
+  /// stream opened again - a NEW session (the handshake and the listing again), the mounted names
+  /// kept, `onToolsChanged` when the listing differs, calls in flight failed (never sent again),
+  /// calls made meanwhile waiting at most the connect deadline, and after the last attempt every
+  /// call failed ([McpSseUnavailableError]) until the host connects the server again.
+  final McpReconnectionOptions? reconnection;
 }
 
 /// A mounted tool, for a catalogue.
@@ -444,6 +455,21 @@ Future<ConnectedMcp> connectMcpHttp(
   String serverIdOf(String name) => serverIds.putIfAbsent(name, _newServerId);
   var appEventSeq = 0;
 
+  // HTTP+SSE (`transport: 'sse'`): per connected server, what opens a dropped stream again
+  // (`sse_reconnect.dart`), and the listing its tools were mounted from - a reconnection that lists
+  // something else is announced as a list change.
+  final reconnectors = <String, McpSseReconnector>{};
+  final mountedListings = <String, String>{};
+  var closed = false;
+  int waitMsOf(String name) => servers[name]?.connectTimeoutMs ?? opts.connectTimeoutMs ?? 30000;
+  // A drop of the current transport's stream; a stale one's (a connect that failed, one already
+  // replaced) is nobody's business. The connector is told first (it counts the drop), then the
+  // transport is closed.
+  void onSseDrop(String name, McpTransport t, String why) {
+    if (!closed && identical(transports[name], t)) reconnectors[name]?.dropped(why);
+    unawaited(t.close().catchError((_) {}));
+  }
+
   Future<_ServerConnect> open(String name, McpHttpServerConfig cfg) async {
     final out = _ServerConnect(name);
     McpTransport? transport;
@@ -544,7 +570,9 @@ Future<ConnectedMcp> connectMcpHttp(
         requestTimeoutMs: cfg.requestTimeoutMs ?? mcpDefaultRequestTimeoutMs,
         log: (level, message) => log(level, '[mcp] $name: $message'),
         sse: httpTransport == 'sse',
+        reconnection: mcpSseReconnectionOf(cfg.reconnection),
       );
+      t.onSseDropped = (why) => onSseDrop(name, t, why);
       transport = t;
       if (timedOut) unawaited(t.close());
       final session = sessionOf(name);
@@ -673,6 +701,14 @@ Future<ConnectedMcp> connectMcpHttp(
     final run = options?.agentRun is ToolRunContext ? options!.agentRun as ToolRunContext : null;
     final signal = options?.abortSignal ?? run?.signal;
     final session = sessionOf(server);
+    // HTTP+SSE: wait while the server reconnects; a drop while this call is in flight fails it -
+    // never sent again.
+    final reconnector = reconnectors[server];
+    if (reconnector != null) {
+      await reconnector.ready(waitMsOf(server), signal);
+      transport = transports[server] ?? transport;
+    }
+    final drops = reconnector?.drops;
     try {
       if (session != null) {
         // The server may ask the user something during this call; the session answers it and
@@ -716,10 +752,16 @@ Future<ConnectedMcp> connectMcpHttp(
       }, signal: signal);
     } on McpInputRequiredError {
       throw StateError(mcpInputRequiredMessage(toolName));
+    } catch (_) {
+      if (reconnector != null && reconnector.drops != drops) {
+        throw McpSseUnavailableError(server, 'dropped', tool: toolName);
+      }
+      rethrow;
     }
   }
 
   void mount(String name, McpTransport transport, List<Map<String, Object?>> descriptors) {
+    mountedListings[name] = jsonEncode(descriptors);
     final prefix = '${_sanitize(name)}__';
     for (final k in mountedKeys[name] ?? const <String>[]) {
       tools.remove(k);
@@ -974,6 +1016,40 @@ Future<ConnectedMcp> connectMcpHttp(
     }
     if (s.protocol != null) protocols.add(s.protocol!);
     mount(s.name, t, s.listed!);
+    if (t.sse) {
+      final name = s.name;
+      reconnectors[name] = McpSseReconnector(
+        server: name,
+        options: t.reconnection,
+        log: log,
+        reconnect: () async {
+          final next = await open(name, servers[name]!);
+          final nt = next.transport;
+          if (nt == null || next.listed == null) {
+            throw StateError(next.error ?? 'the connect failed');
+          }
+          if (closed || reconnectors[name]?.state != 'reconnecting') {
+            // Closed (or given up on) while this attempt was on its way: nobody will use it.
+            await nt.close().catchError((_) {});
+            throw StateError('the connection is closed');
+          }
+          transports[name] = nt;
+          // The mounted names stay as they are; a listing that differs is announced the way a
+          // `notifications/tools/list_changed` is, and `refreshServer` mounts it.
+          if (jsonEncode(next.listed) != mountedListings[name]) {
+            log(
+              'info',
+              '[mcp] $name: the reconnected server lists other tools; announced as a change',
+            );
+            try {
+              opts.onToolsChanged?.call(name);
+            } catch (e) {
+              log('warn', '[mcp] $name: the tool list change callback failed - $e');
+            }
+          }
+        },
+      );
+    }
     results.add(McpServerResult(name: s.name, connected: true));
   }
 
@@ -1079,6 +1155,7 @@ Future<ConnectedMcp> connectMcpHttp(
     instructions: instructions,
     protocols: protocols,
     refresh: (name) async {
+      await reconnectors[name]?.ready(waitMsOf(name));
       final t = transports[name];
       if (t == null || t.closed) throw StateError('MCP server "$name" is not connected');
       mount(name, t, await listAllTools(t, () => _warnTruncated(log, name)));
@@ -1086,6 +1163,10 @@ Future<ConnectedMcp> connectMcpHttp(
       await skillCatalogs[name]?.refresh();
     },
     close: () async {
+      closed = true;
+      for (final r in reconnectors.values) {
+        r.stop();
+      }
       for (final l in listeners.values) {
         l.stop();
       }
