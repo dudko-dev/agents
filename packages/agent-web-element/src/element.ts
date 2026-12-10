@@ -646,7 +646,8 @@ export class AgentChatElement extends Base {
       (this.#controller?.thinkingLevels as ThinkingChoice[] | undefined) ??
       this.#thinkingLevels ??
       parseThinkingLevels(this.getAttribute('thinking-levels')) ??
-      parseThinkingLevels('auto off low medium high')!
+      // None given: every level (the ui package's default offer).
+      parseThinkingLevels('auto off low medium high xhigh max')!
     )
   }
   set thinkingLevels(value: readonly ThinkingChoice[] | undefined) {

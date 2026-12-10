@@ -102,7 +102,15 @@ export const mountSupportChat = (root: HTMLElement): void => {
     showTotalUsage: false,
     showActivity: false,
     showStatus: false,
+    // A public chat has NO thinking setting: no chip, and (below) no level a visitor - or a script
+    // on the page - could pick. The Worker takes a `thinking` off a message as well
+    // (examples/support-cloudflare's guards); this keeps the page from ever sending one.
+    showThinking: false,
   }
+  // One level only, 'auto' (= nothing sent): the chip needs two, `/think` exists only with the
+  // chip, and `thinking = 'high'` set later is refused - every message goes without a level.
+  chat.thinkingLevels = ['auto']
+  chat.thinking = 'auto'
   const composer = {
     showTimer: false,
     showAgents: false,
