@@ -276,7 +276,7 @@ class McpServers extends ChangeNotifier {
     McpSystemBrowser? systemBrowser,
     this.loopbackTimeout = const Duration(minutes: 5),
     bool? appsSupported,
-  }) : loopbackSignIn = loopbackSignIn ?? mcpLoopbackSignInPlatform(),
+  }) : loopbackSignIn = loopbackSignIn ?? false,
        systemBrowser = systemBrowser ?? launchSystemBrowser,
        _appsSupported = appsSupported,
        browser = browser ?? flutterWebAuthBrowser,

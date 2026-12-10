@@ -124,6 +124,3 @@ class McpLoopbackRedirect {
     await _server.close(force: true);
   }
 }
-
-/// Whether this platform signs in through the loopback redirect (a desktop).
-bool mcpLoopbackSignInPlatform() => Platform.isLinux || Platform.isWindows || Platform.isMacOS;

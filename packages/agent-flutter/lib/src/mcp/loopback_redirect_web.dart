@@ -19,6 +19,3 @@ class McpLoopbackRedirect {
   Future<Uri> get answer => throw UnsupportedError('no loopback listener on the web');
   Future<void> close() async {}
 }
-
-/// The web never signs in through a loopback redirect.
-bool mcpLoopbackSignInPlatform() => false;
