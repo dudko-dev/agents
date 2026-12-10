@@ -74,7 +74,8 @@
         "dudkoAgent.codeIndex.baseUrl",
         "dudkoAgent.mcp.servers",
         "dudkoAgent.skills.folders",
-        "dudkoAgent.webSearch.enabled"
+        "dudkoAgent.webSearch.enabled",
+        "dudkoAgent.subagents"
       ]
     },
     "virtualWorkspaces": {
@@ -427,7 +428,7 @@
         }
       },
       {
-        "title": "Tools: MCP servers, your skills, web search",
+        "title": "Tools: MCP servers, your skills, web search, helpers",
         "order": 5,
         "properties": {
           "dudkoAgent.mcp.servers": {
@@ -506,6 +507,13 @@
             "scope": "application",
             "order": 3,
             "markdownDescription": "Let the agent search the web through the chat's provider's own search (Anthropic, OpenAI, Google, xAI) with your key. Off by default. User setting only."
+          },
+          "dudkoAgent.subagents": {
+            "type": "boolean",
+            "default": true,
+            "scope": "application",
+            "order": 4,
+            "markdownDescription": "Let the agent start helpers for parts of a task (`spawn_subagent`): each works on its own part and reports back. A helper only has less than the agent: some of its tools (only the reading ones unless the agent names others), the same models and the same questions - every change, command and push it would make is asked on the same card, which says which helper asks. In Restricted Mode, in read-only mode and in `/review` a helper reads only. At most 6 helpers a turn, 2 at once. User setting only."
           }
         }
       },

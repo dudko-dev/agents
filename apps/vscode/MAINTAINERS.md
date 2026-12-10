@@ -195,6 +195,17 @@ per call (`git-tools.test.ts` too); the editor context: the host's values for th
 sent. The gateway's `answers` (`gateway.test.ts`): shape, unknown id, answered once, a stop ends
 the wait, one question per id at a time.
 
+Helpers (`subagents.test.ts`) - the limits pinned (`DYNAMIC_SUBAGENTS`); the switch off (and
+absent): no `spawn_subagent` offered, no `subagents` in the config; a helper given no tools gets
+only the reading ones in `ask-writes`, and starts no helper (depth 1); in Restricted Mode and in
+`read-only` a helper named a write tool is refused and one named none reads only, nothing asked or
+written; in a `/review` a helper named a write / command tool is refused; a helper's edit opened in
+the diff and asked on the card that names the helper (`subagent` = its row), nothing written until
+approved; a helper's rejected edit never made; a helper's push asked on the card (a project's
+`allow` not passed on) and then confirmed in the modal; a project's deny rule denies a helper's
+write without asking or showing it. The chat draws a helper (`subagents` in the snapshot, its
+task, its answer back to the agent).
+
 Git (`git-tools.test.ts`) - status and diff without the deny list's files; a diff section left out
 if any of its paths may not be shown, text before the first section never shown; a repository
 above the folder shows nothing outside it, and is the one a folder inside it uses; blame / diff /
