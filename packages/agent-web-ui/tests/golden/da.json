@@ -955,5 +955,14 @@
  "agents([1234])": "⟦da: 1234⟧ agenter",
  "agents([1234567])": "⟦da: 1234567⟧ agenter",
  "agentsTitle": "Agenter i denne kørsel",
- "agentsNone": "Ingen agenter i denne kørsel endnu"
+ "agentsNone": "Ingen agenter i denne kørsel endnu",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Angiv tænkning: Ab «1» x",
+ "thinking": "Tænkning",
+ "thinkingLevels.off": "Standard",
+ "thinkingLevels.none": "Ingen tænkning",
+ "thinkingLevels.low": "Lav",
+ "thinkingLevels.medium": "Middel",
+ "thinkingLevels.high": "Høj",
+ "thinkingLevels.xhigh": "Ekstra høj",
+ "thinkingLevels.max": "Maks"
 }

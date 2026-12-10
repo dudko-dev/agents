@@ -520,3 +520,39 @@ test('vue: provideAgent / injectAgent - one agent for a subtree; injectAgent wit
   lonely.unmount()
   await nextTick()
 })
+
+test('vue: thinking - the level as a ref, set in setup or later, the NEXT run carries it, a level not offered is refused', async () => {
+  const { model, calls } = scriptedModel((info): Reply => {
+    switch (stageOf(info)) {
+      case 'planner':
+        return { text: JSON.stringify({ thought: 'Say it.', steps: [{ description: 'Say' }] }) }
+      case 'replanner':
+        return { text: JSON.stringify({ decision: 'finish', reason: 'done' }) }
+      default:
+        return { text: 'ok' }
+    }
+  })
+  const { agent: a, unmount } = mountAgent(
+    [base(model), { thinking: 'low', thinkingLevels: ['auto', 'off', 'low', 'high'] }],
+    (early) => {
+      // In setup, before the controller: the host's level, and a pick that waits for it.
+      assert.equal(early.thinking.value, 'low')
+      assert.deepEqual(early.thinkingLevels.value, ['auto', 'off', 'low', 'high'])
+      assert.equal(early.setThinking('medium'), false, 'not offered')
+      assert.equal(early.setThinking('high'), true)
+    },
+  )
+  await ready(a)
+  assert.equal(a.thinking.value, 'high')
+  await a.run('one')
+  assert.ok(calls.length > 0 && calls.every((c) => c.reasoning === 'high'), 'the run thought hard')
+  const before = calls.length
+  assert.equal(a.setThinking('auto'), true)
+  assert.equal(a.thinking.value, 'auto')
+  await a.run('two')
+  assert.ok(
+    calls.slice(before).every((c) => c.reasoning === undefined),
+    'auto sends nothing',
+  )
+  unmount()
+})

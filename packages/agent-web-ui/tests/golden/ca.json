@@ -955,5 +955,14 @@
  "agents([1234])": "⟦ca: 1234⟧ agents",
  "agents([1234567])": "⟦ca: 1234567⟧ agents",
  "agentsTitle": "Agents d’aquesta execució",
- "agentsNone": "Encara no hi ha agents en aquesta execució"
+ "agentsNone": "Encara no hi ha agents en aquesta execució",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Defineix el raonament: Ab «1» x",
+ "thinking": "Raonament",
+ "thinkingLevels.off": "Per defecte",
+ "thinkingLevels.none": "Sense raonament",
+ "thinkingLevels.low": "Baix",
+ "thinkingLevels.medium": "Mitjà",
+ "thinkingLevels.high": "Alt",
+ "thinkingLevels.xhigh": "Molt alt",
+ "thinkingLevels.max": "Màxim"
 }

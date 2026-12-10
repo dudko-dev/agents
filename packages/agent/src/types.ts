@@ -112,7 +112,7 @@ export interface IEscalationConfig {
 // knob. 'none' explicitly disables thinking; 'provider-default' sends the
 // provider's default level.
 export type ThinkingLevel =
-  'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh'
+  'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 export interface IThinkingConfig {
   // Default 'medium'.
@@ -1288,6 +1288,13 @@ export interface IAgentRunOptions {
   // This run in another mode than config.mode ('plan' | 'orchestrator' | 'auto'). Ignored on
   // resume: a run resumes in the mode it started in.
   mode?: AgentMode
+  // This run's thinking (reasoning effort), in place of config.thinking: a level ('none', 'low',
+  // 'medium', 'high', ...), true, an object, or false for the provider's own default. A stage
+  // with its own config.stageThinking entry keeps it; the other stages follow this value. The
+  // helpers the run starts (subagents.dynamic, the Orchestrator mode's nodes) think as the run
+  // does; a subagent the host defined keeps its own config. Undefined (the default): the config
+  // decides. Applies on resume too (it is not part of the snapshot).
+  thinking?: ThinkingSetting
 }
 
 // The answer to a parked 'tool' item: the result the tool would have returned, or its failure.

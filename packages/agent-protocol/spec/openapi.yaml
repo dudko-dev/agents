@@ -507,7 +507,7 @@ components:
       description: |
         The request is not usable: `invalid_json`, `invalid_body`, `invalid_message`, `invalid_id`,
         `invalid_steer`, `steer_not_here`, `steer_not_allowed`, `invalid_context`,
-        `invalid_answer`, `invalid_cursor`.
+        `invalid_thinking`, `invalid_answer`, `invalid_cursor`.
       headers:
         agent-protocol-version: { $ref: '#/components/headers/ProtocolVersion' }
       content:
@@ -599,8 +599,8 @@ components:
       description: |
         snake_case. The gateway's: not_found, method_not_allowed, unauthorized,
         origin_not_allowed, invalid_json, invalid_body, invalid_message, invalid_id,
-        invalid_steer, steer_not_here, steer_not_allowed, invalid_context, invalid_answer,
-        invalid_cursor, answer_not_allowed, session_ended, session_exists, already_answered,
+        invalid_steer, steer_not_here, steer_not_allowed, invalid_context, invalid_thinking,
+        invalid_answer, invalid_cursor, answer_not_allowed, session_ended, session_exists, already_answered,
         answered_by_subagent, answered_by_pipeline, body_too_large, message_too_long,
         unsupported_media_type, rate_limited, internal, unavailable, too_many_streams. A platform's
         admission may add more (the support Worker: turnstile_required, turnstile_failed,
@@ -642,6 +642,16 @@ components:
       type: object
       additionalProperties:
         type: [string, number, boolean]
+    Thinking:
+      description: |
+        The thinking (reasoning effort) the turn this message starts runs with - the cores'
+        `RunOptions.thinking` level. Absent: the agent's config decides (a client's "auto").
+        `none` turns it off for the turn. Queued messages that become one turn: the LATEST
+        message's value wins; a parked turn goes on with the value it started with. Anything else
+        (another string, `null`, a number, an object) = 400 `invalid_thinking`. A steered message's
+        value does not change the turn that already runs.
+      type: string
+      enum: [none, minimal, low, medium, high, xhigh, max]
     CreateSessionRequest:
       type: object
       properties:
@@ -653,6 +663,7 @@ components:
           $ref: '#/components/schemas/Id'
           description: The first message's id (default a UUID).
         context: { $ref: '#/components/schemas/PageContext' }
+        thinking: { $ref: '#/components/schemas/Thinking' }
         steer:
           const: false
           description: Refused when true (`steer_not_here`).
@@ -671,6 +682,7 @@ components:
         id: { $ref: '#/components/schemas/Id' }
         steer: { type: boolean }
         context: { $ref: '#/components/schemas/PageContext' }
+        thinking: { $ref: '#/components/schemas/Thinking' }
     MessageResponse:
       type: object
       required: [messageId]

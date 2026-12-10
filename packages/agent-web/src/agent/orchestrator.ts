@@ -481,6 +481,8 @@ export const runAgentNode = async (
     ...(budget.maxToolCalls !== undefined ? { maxToolCalls: budget.maxToolCalls } : {}),
     planning: settings.nodePlanning,
     synthesize: 'auto',
+    // The run's thinking (`RunOptions.thinking`), when it set one, in place of the config's.
+    ...(scope.thinking !== undefined ? { thinking: scope.thinking } : {}),
   }
   const id = newId()
   let calls = 0

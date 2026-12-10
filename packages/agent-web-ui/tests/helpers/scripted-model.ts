@@ -15,6 +15,8 @@ export interface CallInfo {
   /** The tool results already in the conversation (where the tool loop is). */
   results: string[]
   tools: string[]
+  /** The call's portable thinking level (`reasoning`), when the run asked for one. */
+  reasoning?: string
 }
 
 type Part = { type: string; text?: string; output?: { value?: unknown } }
@@ -46,6 +48,7 @@ const infoOf = (options: Record<string, unknown>): CallInfo => {
         typeof p.output?.value === 'string' ? p.output.value : JSON.stringify(p.output?.value),
       ),
     tools: ((options.tools ?? []) as { name: string }[]).map((t) => t.name),
+    ...(typeof options.reasoning === 'string' ? { reasoning: options.reasoning } : {}),
   }
 }
 

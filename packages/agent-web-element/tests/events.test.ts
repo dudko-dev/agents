@@ -23,6 +23,7 @@ test('names: dd-agent-*, as documented', () => {
     session: 'dd-agent-session',
     chatChange: 'dd-agent-chat-change',
     toolResult: 'dd-agent-tool-result',
+    thinkingChange: 'dd-agent-thinking-change',
   })
   assert.deepEqual(EVENT_INIT, { bubbles: true, composed: true, cancelable: false })
 })

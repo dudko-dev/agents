@@ -99,6 +99,7 @@ const TEXT_KEYS = [
   'htmlFrameName',
   'commandNeedsText',
   'commandUseExample',
+  'commandDescriptions.think',
 ]
 
 export const SAMPLES: Record<string, Args[]> = {

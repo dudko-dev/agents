@@ -242,6 +242,25 @@ test('spawn: the helper runs the loop on the task and its answer is the tool res
   }
 })
 
+test("thinking: a helper thinks as the run that started it (RunOptions.thinking), else the config's", async () => {
+  const actors = {
+    root: { exec: callsThen(spawn({ task: '[[A]] Look it up' })) },
+    A: { final: 'found' },
+  }
+  const r = await rig(actors, { thinking: 'low' })
+  await r.go({ thinking: 'high' })
+  assert.deepEqual(
+    r.by('root', 'executor').map((c) => c.options.reasoning),
+    ['high', 'high'],
+  )
+  assert.ok(r.by('A').length > 0)
+  for (const c of r.by('A')) assert.equal(c.options.reasoning, 'high', stageOf(c))
+  // Without an override the helper has the config's, as before.
+  const plain = await rig(actors, { thinking: 'low' })
+  await plain.go()
+  for (const c of plain.by('A')) assert.equal(c.options.reasoning, 'low', stageOf(c))
+})
+
 test("usage: a helper's tokens are charged to the parent run and to agent.usage, once", async () => {
   const r = await rig({ root: { exec: callsThen(spawn({ task: '[[A]] think' })) } })
   const result = await r.go()

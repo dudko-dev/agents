@@ -54,6 +54,12 @@ import {
 import type { AgentUiState, ApprovalView, ChatAttachment, ChatMessage } from './types.js'
 import { agentCoreIfLoaded, loadAgentCore, type AgentCoreModule } from './core-later.js'
 import { errMessage, followOtherTabs, remoteAnswerOf } from './util.js'
+import {
+  createThinkingChoice,
+  initialThinkingOf,
+  thinkingLevelsOf,
+  type ThinkingChoice,
+} from './thinking.js'
 
 // ── options ──────────────────────────────────────────────────────────────
 
@@ -112,6 +118,20 @@ export interface AgentControllerOptions {
    * React package's docs/chat.md, "Page context". Untrusted data for the agent, never policy.
    */
   pageContext?: PageContextOptions
+  /**
+   * The thinking (reasoning effort) the chat starts with, for the NEXT run: `'auto'` (the default,
+   * `undefined` too) sends nothing - the config's `thinking` decides; `'off'` turns thinking off
+   * for the run (the core's `'none'`); `'low'` / `'medium'` / `'high'`. Changed by `setThinking`;
+   * a run gets it as `RunOptions.thinking` (a stage with its own `stageThinking` entry keeps it).
+   * A level not in `thinkingLevels` starts as `'auto'` (or the first level offered).
+   */
+  thinking?: ThinkingChoice
+  /**
+   * The levels the chat offers (the composer's thinking chip, `setThinking`): any of
+   * `THINKING_CHOICES` (`'auto'`, `'off'`, `'low'`, `'medium'`, `'high'` - all by default), shown
+   * in that order. `setThinking` refuses a level not offered.
+   */
+  thinkingLevels?: readonly ThinkingChoice[]
 }
 
 export interface ApproveOptions {
@@ -191,6 +211,13 @@ export interface AgentControllerSnapshot extends AgentUiState {
   pendingQuestions: PendingQuestion[]
   /** The consent policy in effect. */
   approvalMode: ToolApprovalMode
+  /**
+   * The thinking the NEXT run asks for (`setThinking`; `'auto'`: nothing - the agent's config
+   * decides). A run already going keeps what it started with.
+   */
+  thinking: ThinkingChoice
+  /** The thinking levels offered (`thinkingLevels`), in menu order. */
+  thinkingLevels: ThinkingChoice[]
   /**
    * A conversation is being read back (an agent on a server: the session's stream replaying what
    * was said): its transcript is on the way, so a view shows a placeholder - not the empty state.
@@ -276,6 +303,12 @@ export interface AgentControllerActions {
   /** Switch the consent policy live — the "autopilot" toggle. */
   setApprovalMode: (mode: ToolApprovalMode) => void
   /**
+   * The thinking of the NEXT run (and every one after it, until changed): one of
+   * `thinkingLevels`. `false` - nothing changed - for a level not offered. A run going now keeps
+   * its own.
+   */
+  setThinking: (level: ThinkingChoice) => boolean
+  /**
    * Ask the agent's consent gate about a tool call an MCP App wants to make (the core's
    * `Agent.approveAppToolCall`: the same rules and modes as the model's calls - 'autopilot' asks
    * nothing -, "always allow" kept apart from the model's and for the page's life, not the
@@ -351,7 +384,13 @@ const pageAppToolGrants = new Set<string>()
 
 const snapshotOf = (
   state: AgentUiState,
-  extra: { sessionId: string; pendingQuestions: PendingQuestion[]; approvalMode: ToolApprovalMode },
+  extra: {
+    sessionId: string
+    pendingQuestions: PendingQuestion[]
+    approvalMode: ToolApprovalMode
+    thinking: ThinkingChoice
+    thinkingLevels: ThinkingChoice[]
+  },
 ): AgentControllerSnapshot => {
   // Another tab's run of this conversation counts as running here: the composer steers it, Stop
   // stops it, and nothing else starts the session meanwhile.
@@ -366,6 +405,8 @@ const snapshotOf = (
     pendingApprovals: pendingApprovalsOf(state),
     pendingQuestions: extra.pendingQuestions,
     approvalMode: extra.approvalMode,
+    thinking: extra.thinking,
+    thinkingLevels: extra.thinkingLevels,
     sessionId: extra.sessionId,
   })
 }
@@ -374,12 +415,19 @@ const snapshotOf = (
  * What a controller's snapshot is before anything happened: what a view renders before it has a
  * controller (React's first render, which must not create one; a server render).
  */
-export const createInitialAgentSnapshot = (config: BrowserAgentConfig): AgentControllerSnapshot =>
-  snapshotOf(createInitialAgentState(), {
+export const createInitialAgentSnapshot = (
+  config: BrowserAgentConfig,
+  options: Pick<AgentControllerOptions, 'thinking' | 'thinkingLevels'> = {},
+): AgentControllerSnapshot => {
+  const thinkingLevels = thinkingLevelsOf(options.thinkingLevels)
+  return snapshotOf(createInitialAgentState(), {
     sessionId: config.sessionId ?? 'default',
     pendingQuestions: [],
     approvalMode: modeOf(config),
+    thinking: initialThinkingOf(options.thinking, thinkingLevels),
+    thinkingLevels,
   })
+}
 
 // ── the controller ───────────────────────────────────────────────────────
 
@@ -414,6 +462,10 @@ export const createAgentController = (
   let approvalMode: ToolApprovalMode = modeOf(initialConfig)
   let snapshot: AgentControllerSnapshot | undefined
   const listeners = new Set<() => void>()
+  // The thinking of the next run (`setThinking`), told as a change of the snapshot.
+  const thinking = createThinkingChoice(initialOptions, () => {
+    if (!disposed) changed()
+  })
 
   const changed = (): void => {
     snapshot = undefined
@@ -665,6 +717,8 @@ export const createAgentController = (
         ...(runOptions?.images?.length ? { images: runOptions.images } : {}),
         ...(runOptions?.files?.length ? { files: runOptions.files } : {}),
         ...(runOptions?.mode ? { mode: runOptions.mode } : {}),
+        // The person's pick for this run (`setThinking`); 'auto' sends nothing.
+        ...(thinking.runLevel() ? { thinking: thinking.runLevel() } : {}),
         onEvent: (event) => {
           const start = event.type === 'run.start'
           // From here the session is this run's: whatever the run before it still sends is late.
@@ -914,7 +968,11 @@ export const createAgentController = (
     if (disposed) return
     const autoStartBefore = options.autoStart
     config = next
-    if (how.options) options = how.options
+    if (how.options) {
+      options = how.options
+      // Other levels offered: the current one stays when it is still among them.
+      thinking.offer(options)
+    }
     // In the order `useAgent`'s effects ran: the mode, the build, the other tabs.
     const nextMode = modeOf(next)
     if (nextMode !== configMode) {
@@ -950,7 +1008,13 @@ export const createAgentController = (
 
   return {
     getSnapshot: () =>
-      (snapshot ??= snapshotOf(state, { sessionId, pendingQuestions, approvalMode })),
+      (snapshot ??= snapshotOf(state, {
+        sessionId,
+        pendingQuestions,
+        approvalMode,
+        thinking: thinking.current,
+        thinkingLevels: thinking.levels,
+      })),
     subscribe: (listener) => {
       if (disposed) return () => {}
       listeners.add(listener)
@@ -983,12 +1047,16 @@ export const createAgentController = (
     deny,
     answerQuestion,
     setApprovalMode,
+    setThinking: (level) => !disposed && thinking.set(level),
     approveAppToolCall,
     sampleForApp,
     compact,
     loadChat,
   }
 }
+
+// The thinking levels a chat offers (pure helpers, for bindings that import this entry only).
+export * from './thinking.js'
 
 // The agent on a server (the swarm's gateway): the same snapshot and methods, no agent here.
 export * from './remote-controller.js'

@@ -955,5 +955,14 @@
  "agents([1234])": "⟦sv: 1234⟧ agenter",
  "agents([1234567])": "⟦sv: 1234567⟧ agenter",
  "agentsTitle": "Agenter i den här körningen",
- "agentsNone": "Inga agenter i den här körningen ännu"
+ "agentsNone": "Inga agenter i den här körningen ännu",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Ställ in tänkande: Ab «1» x",
+ "thinking": "Tänkande",
+ "thinkingLevels.off": "Standard",
+ "thinkingLevels.none": "Inget tänkande",
+ "thinkingLevels.low": "Låg",
+ "thinkingLevels.medium": "Medel",
+ "thinkingLevels.high": "Hög",
+ "thinkingLevels.xhigh": "Extra hög",
+ "thinkingLevels.max": "Max"
 }

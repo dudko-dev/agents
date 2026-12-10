@@ -1,0 +1,26 @@
+{
+  "protocolVersion": "1",
+  "name": "thinking",
+  "description": "A message's `thinking` is the reasoning effort of the turn it starts: the turn's model calls carry it (`reasoning_effort`). A turn without one runs on the agent's config.",
+  "model": {
+    "rules": [
+      { "when": { "structured": true }, "reply": { "json": { "mode": "finish", "reason": "done" } } },
+      { "when": { "reasoningEffort": "high" }, "reply": { "text": "Thought hard." } }
+    ],
+    "fallback": { "text": "Thought at another level." }
+  },
+  "steps": [
+    {
+      "do": "create",
+      "message": { "text": "Think hard about it.", "id": "m-think-1", "thinking": "high" },
+      "expect": { "status": 201, "body": { "sessionId": { "$type": "string" }, "messageId": "m-think-1" } }
+    },
+    { "do": "waitFor", "event": { "type": "turn.ended", "turn": 1 } }
+  ],
+  "expect": {
+    "events": [
+      { "type": "turn.started", "turn": 1, "messageIds": ["m-think-1"] },
+      { "type": "turn.ended", "turn": 1, "status": "completed", "text": "Thought hard." }
+    ]
+  }
+}

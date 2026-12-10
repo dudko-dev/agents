@@ -425,6 +425,40 @@ test('a message carries the page the visitor is on: its path and title, nothing 
   expect(String(body.context?.title)).toContain('Providers')
 })
 
+test('guard: no thinking setting - no chip, no /think, no level sent even when a script sets one', async ({
+  page,
+}) => {
+  const net = await fake(page)
+  await page.goto('/')
+  await fab(page).click()
+  const chat = page.locator('#support-panel dd-agent-chat')
+  const box = chat.locator('textarea')
+  await expect(box).toBeVisible()
+  // A script on the page (or a later change to the page) tries to pick a level: refused.
+  await chat.evaluate((el) => {
+    const c = el as HTMLElement & { thinking: string }
+    c.thinking = 'high'
+    el.setAttribute('thinking', 'max')
+  })
+  expect(await chat.evaluate((el) => (el as HTMLElement & { thinking: string }).thinking)).toBe(
+    'auto',
+  )
+  // No chip in the composer, and "/" offers no /think.
+  await expect(chat.locator('.awr-tchip--btn')).toHaveCount(0)
+  await expect(chat.locator('.awr-tchip__sub')).toHaveCount(0)
+  await box.fill('/')
+  await expect(chat.getByText('/think')).toHaveCount(0)
+  await box.fill('How do I install the Node agent?')
+  await box.press('Enter')
+  await expect
+    .poll(() => net.backend.filter((r) => r.method() === 'POST').length)
+    .toBeGreaterThan(0)
+  for (const r of net.backend.filter((q) => q.method() === 'POST')) {
+    const body = JSON.parse(r.postData() ?? '{}') as Record<string, unknown>
+    expect(Object.keys(body)).not.toContain('thinking')
+  }
+})
+
 test('a challenge Cloudflare asks: shown instead of the chat until the visitor answers', async ({
   page,
 }) => {

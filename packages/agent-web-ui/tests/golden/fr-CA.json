@@ -955,5 +955,14 @@
  "agents([1234])": "⟦fr-CA: 1234⟧ agents",
  "agents([1234567])": "⟦fr-CA: 1234567⟧ agents",
  "agentsTitle": "Agents de cette exécution",
- "agentsNone": "Pas encore d’agents dans cette exécution"
+ "agentsNone": "Pas encore d’agents dans cette exécution",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Régler la réflexion : Ab «1» x",
+ "thinking": "Réflexion",
+ "thinkingLevels.off": "Par défaut",
+ "thinkingLevels.none": "Sans réflexion",
+ "thinkingLevels.low": "Faible",
+ "thinkingLevels.medium": "Moyenne",
+ "thinkingLevels.high": "Élevée",
+ "thinkingLevels.xhigh": "Très élevée",
+ "thinkingLevels.max": "Maximale"
 }

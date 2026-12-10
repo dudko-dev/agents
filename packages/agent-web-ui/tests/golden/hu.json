@@ -955,5 +955,14 @@
  "agents([1234])": "⟦hu: 1234⟧ ágens",
  "agents([1234567])": "⟦hu: 1234567⟧ ágens",
  "agentsTitle": "A futtatás ágensei",
- "agentsNone": "Ebben a futtatásban még nincs ágens"
+ "agentsNone": "Ebben a futtatásban még nincs ágens",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Gondolkodás beállítása: Ab «1» x",
+ "thinking": "Gondolkodás",
+ "thinkingLevels.off": "Alapértelmezett",
+ "thinkingLevels.none": "Nincs gondolkodás",
+ "thinkingLevels.low": "Alacsony",
+ "thinkingLevels.medium": "Közepes",
+ "thinkingLevels.high": "Magas",
+ "thinkingLevels.xhigh": "Nagyon magas",
+ "thinkingLevels.max": "Maximális"
 }

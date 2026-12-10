@@ -29,7 +29,12 @@ import {
   type PipelineNodeThinking,
 } from '@dudko.dev/agent-web-ui/pipeline-format'
 import { TrashIcon } from './icons.js'
-import { usePipelineLabels, type PipelineLabels, type PipelineLabelsOverride } from './labels.js'
+import {
+  defaultPipelineLabels,
+  usePipelineLabels,
+  type PipelineLabels,
+  type PipelineLabelsOverride,
+} from './labels.js'
 
 /** Something a node may name: a model, a skill, a group of tools, an MCP server. */
 export interface PipelineOption {
@@ -569,7 +574,7 @@ const AgentFields = ({
             <option value="">{L.runnerDefault}</option>
             {PIPELINE_NODE_THINKING.map((t) => (
               <option key={t} value={t}>
-                {L.thinkingLevels[t]}
+                {L.thinkingLevels[t] ?? defaultPipelineLabels.thinkingLevels[t] ?? t}
               </option>
             ))}
           </select>

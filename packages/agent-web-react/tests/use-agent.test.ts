@@ -119,3 +119,45 @@ test('useAgent: a call made before the hook’s effects ran (a child’s mount e
   assert.equal(hook.result.current.approvalMode, 'read-only')
   await hook.unmount()
 })
+
+test('useAgent: thinking - the hook carries the level, setThinking applies it to the NEXT run, a level not offered is refused, a call before the effects reaches it', async () => {
+  const { model, calls } = answering('ok')
+  const hook = renderHook(
+    () =>
+      useAgent(
+        { model, toolMode: 'native' },
+        { thinking: 'low', thinkingLevels: ['auto', 'off', 'low', 'high'] },
+      ),
+    undefined,
+  )
+  // Before the effects: the initial snapshot already has the host's level, and a pick waits.
+  await hook.commit()
+  assert.equal(hook.result.current.thinking, 'low')
+  assert.deepEqual(hook.result.current.thinkingLevels, ['auto', 'off', 'low', 'high'])
+  assert.equal(hook.result.current.setThinking('medium'), false, 'not offered')
+  assert.equal(hook.result.current.setThinking('high'), true)
+  await hook.settle(() => hook.result.current.status === 'ready', 'the agent')
+  assert.equal(hook.result.current.thinking, 'high')
+  await hook.result.current.run('one')
+  await hook.settle()
+  assert.ok(calls.length > 0 && calls.every((c) => c.reasoning === 'high'), 'the run thought hard')
+  const before = calls.length
+  assert.equal(hook.result.current.setThinking('off'), true)
+  await hook.settle(() => hook.result.current.thinking === 'off', 'the new level')
+  await hook.result.current.run('two')
+  await hook.settle()
+  assert.ok(
+    calls.slice(before).every((c) => c.reasoning === 'none'),
+    "off is the core's none",
+  )
+  const third = calls.length
+  hook.result.current.setThinking('auto')
+  await hook.settle(() => hook.result.current.thinking === 'auto', 'auto')
+  await hook.result.current.run('three')
+  await hook.settle()
+  assert.ok(
+    calls.slice(third).every((c) => c.reasoning === undefined),
+    'auto sends nothing',
+  )
+  await hook.unmount()
+})

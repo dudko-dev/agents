@@ -955,5 +955,14 @@
  "agents([1234])": "⟦uk: 1234⟧ агенти",
  "agents([1234567])": "⟦uk: 1234567⟧ агентів",
  "agentsTitle": "Агенти цього запуску",
- "agentsNone": "У цьому запуску ще немає агентів"
+ "agentsNone": "У цьому запуску ще немає агентів",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Задати міркування: Ab «1» x",
+ "thinking": "Міркування",
+ "thinkingLevels.off": "Типово",
+ "thinkingLevels.none": "Без міркувань",
+ "thinkingLevels.low": "Низький",
+ "thinkingLevels.medium": "Середній",
+ "thinkingLevels.high": "Високий",
+ "thinkingLevels.xhigh": "Дуже високий",
+ "thinkingLevels.max": "Максимум"
 }

@@ -403,7 +403,7 @@ test('guard: settings.agent out of range, of the wrong kind or unknown is refuse
     ],
     [{ maxSteps: 0 }, '/maxSteps', 'range'],
     [{ maxSteps: '8' }, '/maxSteps', 'range'],
-    [{ thinking: 'max' }, '/thinking', 'enum'],
+    [{ thinking: 'extreme' }, '/thinking', 'enum'],
     [{ temperature: 3 }, '/temperature', 'range'],
     [{ planning: 'off' }, '/planning', 'type'],
     [{ planning: 0 }, '/planning', 'type'],
@@ -429,6 +429,8 @@ test('nodeAgentSettingsOf keeps only the valid fields; withNodeAgentSettings rep
     thinking: 'high',
   })
   assert.deepEqual(nodeAgentSettingsOf(undefined), {})
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { thinking: 'xhigh' } }), { thinking: 'xhigh' })
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { thinking: 'max' } }), { thinking: 'max' })
   assert.deepEqual(nodeAgentSettingsOf({ agent: { planning: 'no' } }), {})
   assert.deepEqual(nodeAgentSettingsOf({ agent: { planning: true } }), { planning: true })
   assert.deepEqual(nodeAgentSettingsOf({ agent: { synthesize: 1 } }), {})

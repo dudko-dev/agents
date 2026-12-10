@@ -955,5 +955,14 @@
  "agents([1234])": "⟦cs: 1234⟧ agentů",
  "agents([1234567])": "⟦cs: 1234567⟧ agentů",
  "agentsTitle": "Agenti tohoto běhu",
- "agentsNone": "V tomto běhu zatím nejsou žádní agenti"
+ "agentsNone": "V tomto běhu zatím nejsou žádní agenti",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Nastavit přemýšlení: Ab «1» x",
+ "thinking": "Přemýšlení",
+ "thinkingLevels.off": "Výchozí",
+ "thinkingLevels.none": "Bez přemýšlení",
+ "thinkingLevels.low": "Nízké",
+ "thinkingLevels.medium": "Střední",
+ "thinkingLevels.high": "Vysoké",
+ "thinkingLevels.xhigh": "Velmi vysoké",
+ "thinkingLevels.max": "Maximum"
 }

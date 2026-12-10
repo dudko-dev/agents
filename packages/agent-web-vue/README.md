@@ -158,6 +158,8 @@ State - all read-only, all reactive:
 | `pendingApprovals` | `ComputedRef<ApprovalView[]>`                 | Tool calls waiting for consent (`id`, `name`, `input`, `readOnly`, …).                                                                                                                                                                                               |
 | `pendingQuestions` | `ComputedRef<PendingQuestion[]>`              | The model's questions (`ask_user`, with `askUser` on): `id`, `question`, `options`, `multiple`, `allowOther`, `expiresAt`.                                                                                                                                         |
 | `approvalMode`     | `ComputedRef<ToolApprovalMode>`               | The consent policy in effect.                                                                                                                                                                                                                                        |
+| `thinking`         | `ComputedRef<ThinkingChoice>`                 | The thinking level the next run asks for: `'auto'` (default: nothing sent), `'off'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'` (the options `thinking` / `thinkingLevels`). |
+| `thinkingLevels`   | `ComputedRef<ThinkingChoice[]>`               | The levels offered, in menu order. |
 | `agent`            | `Readonly<ShallowRef<Agent \| undefined>>`     | The built core agent, once ready.                                                                                                                                                                                                                                    |
 
 **How it is reactive.** The controller keeps one frozen snapshot and makes a new one on every
@@ -176,6 +178,7 @@ Methods - plain functions, the same for the component's life (destructure them f
 | `approve(id, { remember? })` / `deny(id, reason?)`          | Answer a consent request; `remember` allows the tool for the rest of the agent's life.                                                             |
 | `answerQuestion(id, answer)`                                | `{ choice: [label] }`, `{ other: text }` (with `allowOther`) or `{ declined: true }`; `false` when no such question waits.                          |
 | `setApprovalMode(mode)`                                     | Switch the consent policy live.                                                                                                                    |
+| `setThinking(level)`                                        | The thinking level of the NEXT run; `false` for a level not offered. Offer a model only its own levels (`thinkingLevels`): see the ui package's [Thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking). |
 | `reset()` / `reload()`                                      | Clear the conversation (and the agent's memory of it) / build the agent again (after a new key).                                                   |
 | `loadChat({ sessionId, messages?, totalUsage? })`           | Switch to another conversation.                                                                                                                    |
 | `sendUndelivered()` / `discardUndelivered()`                | What a stopped run never showed the agent: send it now, or drop it.                                                                                |
@@ -190,7 +193,7 @@ Each is documented in full on the controller's types (`AgentControllerActions`, 
 - **Created** in `onBeforeMount` inside a component, at once inside an `effectScope`. Until then -
   in `setup`, during a server render - the state is `createInitialAgentSnapshot(config)` (status
   `'idle'`), and the calls that change the view or the agent to come (`loadChat`, `reset`,
-  `reload`, `setApprovalMode`, `discardUndelivered`) wait for it and reach it in order; `run`
+  `reload`, `setApprovalMode`, `setThinking`, `discardUndelivered`) wait for it and reach it in order; `run`
   resolves `undefined`.
 - **Disposed** in `onScopeDispose`: the component unmounting, or `scope.stop()`. The run is
   aborted, its consent requests denied and questions declined, the other-tab channels closed;

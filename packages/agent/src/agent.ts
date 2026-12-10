@@ -1,7 +1,7 @@
 import type { LanguageModel, ToolSet } from 'ai'
 import { resolveDecisionModel } from './decision-provider.ts'
 import { createApprovalController, isReadOnlyTool } from './approval.ts'
-import { compactionMaxTokens, noteStageModels } from './call-options.ts'
+import { compactionMaxTokens, noteStageModels, withRunThinking } from './call-options.ts'
 import { compactHistory, resolveCompaction } from './compaction.ts'
 import type { IAgentInternalContext, IExecutorTiers } from './internal.ts'
 import { runContext } from './context.ts'
@@ -828,7 +828,14 @@ export const createAgent = async (
       }
       activeRuns++
       try {
-        return await runAgentLoop(ctx, options)
+        // The run's thinking (options.thinking) in place of the config's: the run sees a view
+        // of the config, the agent keeps its own.
+        return await runAgentLoop(
+          options.thinking === undefined
+            ? ctx
+            : { ...ctx, config: withRunThinking(ctx.config, options.thinking) },
+          options,
+        )
       } finally {
         activeRuns--
         // Drain deferred tool refreshes once we go quiescent. Fire-and-forget:

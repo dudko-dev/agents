@@ -378,6 +378,8 @@ test('AGENT_THINKING: levels, off, and a numeric budget', () => {
   setMinimalOpenAi()
   process.env.AGENT_THINKING = 'xhigh'
   assert.equal(loadConfig().thinking, 'xhigh')
+  process.env.AGENT_THINKING = 'max'
+  assert.equal(loadConfig().thinking, 'max')
 })
 
 test('loadConfig parses token limits, the tool-call cap and the approval mode', () => {

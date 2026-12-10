@@ -5,6 +5,10 @@
 // message over SUPPORT_AGENT_MESSAGE_MAX_CHARS (413), control characters (400). The swarm's gateway
 // checks the length again (VISITOR_MESSAGE_MAX_CHARS) and reads the body itself: what passes here
 // is handed on as the same text.
+// A `thinking` field (the reasoning effort a chat's thinking menu asks for) is TAKEN OFF, never
+// handed on: a visitor does not choose how hard - how expensively - the model thinks; the turn
+// runs with the agent's own configured thinking. Stripped rather than refused, so a chat that
+// sends a level still works here.
 import { HttpError } from 'swarm-shared'
 
 export const BODY_MAX_BYTES = 8192
@@ -13,8 +17,8 @@ const CONTEXT_FIELDS: ReadonlySet<string> = new Set(['path', 'title'])
 export const CONTEXT_VALUE_MAX = 300
 
 const FIELDS: Record<'create' | 'message', { text: string; allowed: ReadonlySet<string> }> = {
-  create: { text: 'message', allowed: new Set(['message', 'id', 'context']) },
-  message: { text: 'text', allowed: new Set(['text', 'id', 'context']) },
+  create: { text: 'message', allowed: new Set(['message', 'id', 'context', 'thinking']) },
+  message: { text: 'text', allowed: new Set(['text', 'id', 'context', 'thinking']) },
 }
 
 // data:<type>/<subtype>[;...], or data:;base64, / data:, - a file in a URL.
@@ -116,5 +120,11 @@ export const checkWrite = async (
   }
   const headers = new Headers(request.headers)
   headers.delete('content-length')
+  // The visitor's thinking level is dropped here (above): the rest is the same body.
+  if ('thinking' in fields) {
+    const rest = { ...fields }
+    delete rest.thinking
+    return new Request(request.url, { method: 'POST', headers, body: JSON.stringify(rest) })
+  }
   return new Request(request.url, { method: 'POST', headers, body: raw })
 }

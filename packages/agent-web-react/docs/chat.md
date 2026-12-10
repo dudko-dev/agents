@@ -138,6 +138,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `showToolCards` | `true` | the [tool cards](#tool-cards-a-call-drawn-in-the-answer) a host draws in an answer (needs `renderToolCard`) |
 | `showStatus` | `true` | the status dot in the header |
 | `showContext` | `false` | context meter above the composer (`number` = budget bar) |
+| `showThinking` | `false` | the [thinking chip](#the-thinking-chip): the person picks the next run's thinking level from the agent's `thinkingLevels`; `composer.thinking` wins when given |
 | `showQuestions` | `true` | a question the agent's model puts to the person (`ask_user`, with `askUser` on), where the consent cards are; see [below](#questions-from-the-agent-ask_user) |
 | `showElicitation` | `true` | a question an MCP server puts to the user, beside the consent cards (needs `elicitations` and `onElicitationAnswer`; see [below](#questions-from-mcp-servers-elicitation)) |
 | `textOnly` | `false` | a text-only chat: the composer's `textOnly` (no "+", no paste or drop of files and images on the panel either, no mic, no voice message); `composer.textOnly` wins when given |
@@ -270,6 +271,32 @@ Edge, Safari) unless you give `speech.createRecognizer`. In Chrome the audio is 
 Google's service, in Safari by Apple's - a third party your user did not pick; the mic button
 only appears where the API (or your recognizer) exists. See [voice](#voice-dictation-voice-messages-read-aloud)
 for a recognizer on your own model, voice messages and reading answers aloud.
+
+### The thinking chip
+
+`showThinking` (off by default, like the model chip and the context meter: it changes what the
+agent is asked, so a page turns it on) draws a chip from the agent's own state - `useAgent` /
+`useRemoteAgent` keep the level in `thinking`, the levels offered in `thinkingLevels`, and
+`setThinking` changes it for the NEXT run (a run under way keeps its own):
+
+```tsx
+const agent = useAgent(config, { thinkingLevels: ['auto', 'off', 'low', 'high'] })
+return <AgentChat controller={agent} showThinking />
+```
+
+- `'auto'` (the default) sends nothing: the agent's config decides, so a page that shows no chip
+  and sets no level sends what it sent before. `'off'` is the core's `'none'`; the others go to
+  the run as they are (`agent.run(goal, { thinking })` in the page, the message's `thinking` on a
+  server).
+- Offer a model only its own levels (`thinkingLevels`): the AI SDK maps a level a model lacks to
+  the nearest one it has, with a warning, but a model it does not know (a new id, an
+  OpenAI-compatible server) gets the level as it is and may refuse it.
+- No chip with fewer than two levels offered. The labels: `thinking` (the chip's name when there
+  is no model chip) and `thinkingLevels` (`off` is shown for `'auto'`, `none` for `'off'`, then
+  `low`, `medium`, `high`, `xhigh`, `max`), in all 33 languages - override them through `labels`.
+- `composer.thinking` (`{ value, options?, onChange }`) still draws a chip of your own and wins
+  over `showThinking`: a host that keeps the level itself keeps doing so. `/think <level>` sets it
+  as any chip would.
 
 ## Voice: dictation, voice messages, read aloud
 

@@ -30,6 +30,7 @@ import {
   type AgentControllerSnapshot,
 } from '@dudko.dev/agent-web-ui/controller'
 import { createPageContextCollector } from '@dudko.dev/agent-web-ui/controller'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui/controller'
 
 // What `pageContextCollector` answers before there is a controller: it shares nothing.
 const noPageContext = createPageContextCollector(() => undefined)
@@ -70,6 +71,13 @@ export interface InjectedAgent extends AgentControllerActions {
   pendingQuestions: Signal<AgentControllerSnapshot['pendingQuestions']>
   /** The consent policy in effect: `setApprovalMode(mode)`. */
   approvalMode: Signal<ToolApprovalMode>
+  /**
+   * The thinking level for the NEXT run: `setThinking(level)`. `'auto'` (nothing sent: the
+   * agent's config decides; the default), `'off'`, `'low'`, `'medium'`, `'high'`.
+   */
+  thinking: Signal<ThinkingChoice>
+  /** The levels offered (the `thinkingLevels` option; default all). */
+  thinkingLevels: Signal<ThinkingChoice[]>
   /** The built agent, once ready (`undefined` while building, after a failure, on the server). */
   agent: Signal<Agent | undefined>
   /**
@@ -102,6 +110,7 @@ const inertActions = (): AgentControllerActions => {
     deny: () => {},
     answerQuestion: () => false,
     setApprovalMode: () => {},
+    setThinking: () => false,
     approveAppToolCall: notReady,
     sampleForApp: notReady,
     compact: async () => undefined,
@@ -128,6 +137,7 @@ const actionsOf = (c: AgentController): AgentControllerActions => ({
   deny: c.deny,
   answerQuestion: c.answerQuestion,
   setApprovalMode: c.setApprovalMode,
+  setThinking: c.setThinking,
   approveAppToolCall: c.approveAppToolCall,
   sampleForApp: c.sampleForApp,
   compact: c.compact,
@@ -167,7 +177,7 @@ export const injectAgent = (
     const controller = browser ? createAgentController(first, controllerOptions) : undefined
 
     const snapshot = signal<AgentControllerSnapshot>(
-      controller ? controller.getSnapshot() : createInitialAgentSnapshot(first),
+      controller ? controller.getSnapshot() : createInitialAgentSnapshot(first, controllerOptions),
     )
     if (controller) {
       // `set` skips a value equal to the current one (`Object.is`): the controller hands back the
@@ -204,6 +214,8 @@ export const injectAgent = (
       pendingApprovals: computed(() => state().pendingApprovals),
       pendingQuestions: computed(() => state().pendingQuestions),
       approvalMode: computed(() => state().approvalMode),
+      thinking: computed(() => state().thinking),
+      thinkingLevels: computed(() => state().thinkingLevels),
       // The agent arrives (and is replaced) with a new snapshot: `status` goes to 'ready'.
       agent: computed(() => (state(), controller?.agent)),
       ...(controller ? actionsOf(controller) : inertActions()),

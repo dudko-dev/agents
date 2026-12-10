@@ -513,3 +513,35 @@ test('the injection context: required, or an injector given', () => {
 test('teardown: the application', () => {
   app.destroy()
 })
+
+test(`angular ${ANGULAR_MAJOR}: thinking - signals, setThinking for the NEXT run, a level not offered is refused; inert on the server`, async () => {
+  const p = plain('ok')
+  const browser = appInjector('browser')
+  const { agent, injector } = mount(
+    base(p.model),
+    { thinking: 'high', thinkingLevels: ['auto', 'off', 'high'] },
+    browser,
+  )
+  assert.equal(agent.thinking(), 'high')
+  assert.deepEqual(agent.thinkingLevels(), ['auto', 'off', 'high'])
+  await ready(agent)
+  await agent.run('one')
+  assert.ok(p.calls.length > 0 && p.calls.every((c) => c.reasoning === 'high'))
+  assert.equal(agent.setThinking('low'), false, 'not offered')
+  assert.equal(agent.setThinking('auto'), true)
+  assert.equal(agent.thinking(), 'auto')
+  const before = p.calls.length
+  await agent.run('two')
+  assert.ok(
+    p.calls.slice(before).every((c) => c.reasoning === undefined),
+    'auto sends nothing',
+  )
+  injector.destroy()
+
+  const server = mount(base(p.model), { thinking: 'off' }, appInjector('server'))
+  assert.equal(server.agent.controller, undefined)
+  assert.equal(server.agent.thinking(), 'off', 'the initial snapshot has the host level')
+  assert.equal(server.agent.setThinking('high'), false)
+  server.injector.destroy()
+  browser.destroy()
+})

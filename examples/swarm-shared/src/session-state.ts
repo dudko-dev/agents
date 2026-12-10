@@ -30,6 +30,7 @@ import type {
   ITurnInput,
   ITurnRecord,
   IUserMessage,
+  TurnThinking,
   PipelineOutcome,
   SubagentOutcome,
   TurnResult,
@@ -70,6 +71,8 @@ export interface IParked {
   steered?: IUserMessage[]
   // The parked attempt's slot in the turn's order (the subagent markers go there).
   turnAttempt?: number
+  // The turn's thinking (ITurnInput.thinking): the resumed run thinks as the parked one did.
+  thinking?: TurnThinking
   // The requests a child workflow (a subagent or a pipeline) was started for, in start order;
   // and how many markers came after the starts (the children that ended, waited, went on - one
   // counter, so those markers stay in order; named for the first of them).
@@ -95,6 +98,8 @@ export interface ISessionState {
     startedAt: number
     input: string
     steered?: IUserMessage[]
+    // The turn's thinking (ITurnInput.thinking), kept for a park.
+    thinking?: TurnThinking
   }
   // A stop arrived while the turn ran: the turn is being cancelled.
   stopping: boolean
@@ -793,12 +798,14 @@ export const takeTurn = (state: ISessionState, now: number): ITurnInput | undefi
       startedAt: parked.startedAt,
       input: parked.input,
       ...(parked.steered?.length ? { steered: parked.steered } : {}),
+      ...(parked.thinking ? { thinking: parked.thinking } : {}),
     }
     state.stopping = false
     return {
       sessionId: state.sessionId,
       turn: parked.turn,
       input: parked.input,
+      ...(parked.thinking ? { thinking: parked.thinking } : {}),
       history: [...state.history],
       messageIds: parked.messageIds,
       answers,
@@ -816,13 +823,16 @@ export const takeTurn = (state: ISessionState, now: number): ITurnInput | undefi
   const messageIds = batch.map((m) => m.id)
   // Only the latest context is shown: what the person looks at now.
   const context = [...batch].reverse().find((m) => m.context)?.context
-  state.running = { turn, messageIds, startedAt: now, input }
+  // The thinking the person picked last, for the whole turn.
+  const thinking = [...batch].reverse().find((m) => m.thinking)?.thinking
+  state.running = { turn, messageIds, startedAt: now, input, ...(thinking ? { thinking } : {}) }
   state.stopping = false
   return {
     sessionId: state.sessionId,
     turn,
     input,
     ...(context ? { context } : {}),
+    ...(thinking ? { thinking } : {}),
     history: [...state.history],
     messageIds,
     subagents: subagentBudget(state),
@@ -890,6 +900,7 @@ export const finishTurn = (
       startedAt,
       ...(outcome.turnAttempt !== undefined ? { turnAttempt: outcome.turnAttempt } : {}),
       ...(steered.length ? { steered } : {}),
+      ...(input.thinking ? { thinking: input.thinking } : {}),
       children: [],
       ended: 0,
     }

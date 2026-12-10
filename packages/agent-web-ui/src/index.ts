@@ -19,6 +19,7 @@ export * from './dom-root.js'
 export * from './file-kinds.js'
 export * from './image-resize.js'
 export * from './page-context.js'
+export * from './thinking.js'
 export * from './format.js'
 
 export * from './motion.js'

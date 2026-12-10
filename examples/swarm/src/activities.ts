@@ -93,6 +93,7 @@ import {
   type PipelineNodeOutcome,
   type SubagentOutcome,
   type TurnResult,
+  type TurnThinking,
 } from 'swarm-shared'
 import type { IEventStore } from './db/events.ts'
 import type { IGraphStore } from './db/graphs.ts'
@@ -321,6 +322,9 @@ interface IRunOne {
   history: IConversationTurn[]
   // The page context of the turn's messages (agent.run({ context })): the session's turn only.
   context?: Record<string, string | number | boolean>
+  // The thinking the person picked for the turn (agent.run({ thinking })), a resumed one's too:
+  // the session's turn only.
+  thinking?: TurnThinking
   answers?: Record<string, IAnswer>
   started: Record<string, unknown>
   subagents?: IChildBudget
@@ -563,6 +567,7 @@ export const createActivities = (deps: IActivityDeps) => {
             ? {
                 input: '',
                 resumeFromRunId: intent.runId,
+                ...(o.thinking ? { thinking: o.thinking } : {}),
                 ...(answerIds.length ? { answers: coreAnswersOf(o.answers!) } : {}),
                 signal: stop.signal,
                 onEvent,
@@ -573,6 +578,7 @@ export const createActivities = (deps: IActivityDeps) => {
                 input: o.input,
                 history: o.history,
                 ...(o.context ? { context: o.context } : {}),
+                ...(o.thinking ? { thinking: o.thinking } : {}),
                 signal: stop.signal,
                 onEvent,
                 ...(control ? { control } : {}),
@@ -647,6 +653,7 @@ export const createActivities = (deps: IActivityDeps) => {
       history: input.history,
       ...(input.answers ? { answers: input.answers } : {}),
       ...(input.context ? { context: input.context } : {}),
+      ...(input.thinking ? { thinking: input.thinking } : {}),
       started: {
         messageIds: input.messageIds,
         input: input.input,

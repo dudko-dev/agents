@@ -104,7 +104,9 @@ export interface PipelineLabels {
   fieldThinking: string
   /** One line under the Thinking field: what the levels do. */
   thinkingHint: string
-  thinkingLevels: Record<'off' | 'low' | 'medium' | 'high', string>
+  /** `xhigh` / `max` optional: a host's complete labels written before them still type. */
+  thinkingLevels: Record<'off' | 'low' | 'medium' | 'high', string> &
+    Partial<Record<'xhigh' | 'max', string>>
   fieldTemperature: string
   /** The node's planner (`settings.agent.planning`): the field, its note and its two choices. */
   fieldPlanning: string
@@ -310,7 +312,14 @@ export const defaultPipelineLabels: PipelineLabels = {
   fieldThinking: 'Thinking',
   thinkingHint:
     'How much the model reasons before it answers, on a model that can: more is slower and costs more. Off turns it off.',
-  thinkingLevels: { off: 'Off', low: 'Low', medium: 'Medium', high: 'High' },
+  thinkingLevels: {
+    off: 'Off',
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+    xhigh: 'Extra high',
+    max: 'Max',
+  },
   fieldTemperature: 'Temperature',
   fieldPlanning: 'Planning',
   planningHint:

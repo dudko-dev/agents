@@ -635,6 +635,7 @@ const runAgentLoopInner = async (
     escalations: resumed?.escalations ?? 0,
     ...(resumed?.subagentsSpawned ? { subagentsSpawned: resumed.subagentsSpawned } : {}),
     ...(ctx.spawn ? { spawn: ctx.spawn } : {}),
+    ...(options.thinking !== undefined ? { thinking: options.thinking } : {}),
     // The way to the person (config.askUser), on the run the host started only - a helper's run
     // asks through it (askUserChannelOf). A subagent the host defined is given its caller's.
     ...(ctx.askUser && !ctx.spawn

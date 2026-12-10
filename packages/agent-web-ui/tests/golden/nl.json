@@ -955,5 +955,14 @@
  "agents([1234])": "⟦nl: 1234⟧ agents",
  "agents([1234567])": "⟦nl: 1234567⟧ agents",
  "agentsTitle": "Agents van deze run",
- "agentsNone": "Nog geen agents in deze run"
+ "agentsNone": "Nog geen agents in deze run",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Denken instellen: Ab «1» x",
+ "thinking": "Denken",
+ "thinkingLevels.off": "Standaard",
+ "thinkingLevels.none": "Niet denken",
+ "thinkingLevels.low": "Laag",
+ "thinkingLevels.medium": "Gemiddeld",
+ "thinkingLevels.high": "Hoog",
+ "thinkingLevels.xhigh": "Extra hoog",
+ "thinkingLevels.max": "Maximaal"
 }

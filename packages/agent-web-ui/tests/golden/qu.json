@@ -955,5 +955,14 @@
  "agents([1234])": "⟦qu: 1234⟧ agentekuna",
  "agents([1234567])": "⟦qu: 1234567⟧ agentekuna",
  "agentsTitle": "Kay purichiypa agentenkuna",
- "agentsNone": "Kay purichiypiqa manaraq agentekuna kanchu"
+ "agentsNone": "Kay purichiypiqa manaraq agentekuna kanchu",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Yuyaychakuyta churay: Ab «1» x",
+ "thinking": "Yuyaychakuy",
+ "thinkingLevels.off": "Kikinmanta",
+ "thinkingLevels.none": "Mana yuyaychakuspa",
+ "thinkingLevels.low": "Pisi",
+ "thinkingLevels.medium": "Chawpi",
+ "thinkingLevels.high": "Hatun",
+ "thinkingLevels.xhigh": "Ancha hatun",
+ "thinkingLevels.max": "Aswan hatun"
 }

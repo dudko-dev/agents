@@ -36,11 +36,13 @@ implements the same features with the same field and event names.
 ```ts
 createAgent({
   model,
-  thinking: 'high', // true | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'none'
+  thinking: 'high', // true | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'none'
   stageThinking: { executor: 'low', synthesizer: false }, // per stage; wins over `thinking`
 })
 // exact budget for providers that take one (Anthropic, Gemini):
 createAgent({ model, thinking: { level: 'high', budgetTokens: 8_000, includeThoughts: true } })
+// one run at another level (a chat's thinking menu):
+await agent.run('Prove it', { thinking: 'max' })
 ```
 
 - The level is the AI SDK's portable `reasoning` setting; each provider maps it
@@ -57,6 +59,20 @@ createAgent({ model, thinking: { level: 'high', budgetTokens: 8_000, includeThou
   off, any other level leaves it on; models without thinking ignore it.
 - `false` / unset sends nothing — the provider default applies (a local Qwen3
   thinks by default).
+- **A level the model does not have** is not an error: the AI SDK maps it to
+  the nearest level the model supports (the nearest lower one first, then the
+  nearest higher) and reports a `compatibility` warning; when none fits it sends
+  nothing and reports `unsupported`. It never throws. The map is the SDK's
+  knowledge of the model, though: a model it does not know (a new id, an
+  OpenAI-compatible server) gets the level as it is, and that server may refuse
+  it (OpenAI's API answers 400 to an effort the model lacks). A chat that offers
+  levels should offer a model only its own (`thinkingLevels` of the ui
+  package's controllers, `<dd-agent-chat thinking-levels>`).
+- **Per run**: `agent.run(input, { thinking })` replaces the top-level
+  `thinking` for that run only (`false` = the provider's default). A stage
+  with its own `stageThinking` entry keeps it; helpers (`ask_model`, dynamic
+  subagents) inherit the run's level. The next run without it is back to the
+  config's.
 - In a pipeline, a node's route call (`pickPipelineRoute`, the choice of its next route) is
   the `replanner` stage: a node agent's `thinking` (or `stageThinking.replanner`) applies to it
   too, as in the Node agent.

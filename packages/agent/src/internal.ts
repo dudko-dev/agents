@@ -16,6 +16,7 @@ import type {
   IToolCatalogEntry,
   IUsage,
   ModelTier,
+  ThinkingSetting,
 } from './types.ts'
 
 // The effective (resolved) tool selection strategy of a run.
@@ -51,6 +52,9 @@ export interface ISpawnScope {
 export interface IRunState {
   // Live usage accumulator of the run (the object the result returns).
   usage: IUsage
+  // The run's own thinking (IAgentRunOptions.thinking), when it set one: the helpers it starts
+  // think as it does.
+  thinking?: ThinkingSetting
   // Tool calls made so far (maxToolCalls).
   toolCalls: number
   strategy: EffectiveToolStrategy

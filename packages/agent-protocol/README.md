@@ -39,8 +39,8 @@ the SAME turn once every item is answered.
 
 | Route | What |
 | --- | --- |
-| `POST /sessions` `{ message?, id?, context? }` | 201 `{ sessionId, messageId? }` - start a session (with its first message) |
-| `POST /sessions/{id}/messages` `{ text, id?, steer?, context? }` | 202 `{ messageId, steer? }` - queue a message, or steer the running turn |
+| `POST /sessions` `{ message?, id?, context?, thinking? }` | 201 `{ sessionId, messageId? }` - start a session (with its first message) |
+| `POST /sessions/{id}/messages` `{ text, id?, steer?, context?, thinking? }` | 202 `{ messageId, steer? }` - queue a message, or steer the running turn; `thinking` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; absent = the agent's config) is the reasoning effort of the turn it starts - the latest of a turn's messages wins, a parked turn keeps it, anything else is 400 `invalid_thinking` |
 | `POST /sessions/{id}/answers/{requestId}` | 202 `{ requestId, kind, child?, held? }` - answer a parked item: `{ approved, reason? }` for `approval`, `{ output }` / `{ error }` for `tool` (an `ask_user` question: `{ output: { choice: [label] } }`); answerable the moment its event is on the stream (`held`: taken before the park was recorded) |
 | `POST /sessions/{id}/stop` `{ end? }` | 202 `{ stopping: true, ending? }` - stop the turn (and drop the queue); `end` ends the session |
 | `GET /sessions/{id}` | the session's state (status, queue, parked items, history, turn records) |
@@ -135,6 +135,7 @@ the start is the same stream). It prints pass / fail per scenario and exits 1 on
 | `stop` | stop while the model call is open: `turn.ended` `stopped`, no answer; `end: true` ends the session (409 `session_ended`) |
 | `reconnect` | drop mid-turn, resume with `Last-Event-ID`; drop between turns, resume with `?after=` |
 | `errors` | health, a session without a message, the listings, and the error answers |
+| `thinking` | a message's `thinking` reaches the turn's model calls (`reasoning_effort`) |
 | `early-answer` | the question answered the moment its event is on the stream (no poll): 202, never a 404; the same turn goes on; the state's `protocolVersion` |
 
 A scenario is JSON (`src/conformance.ts` has its types; `src/matchers.ts` the matchers: subset

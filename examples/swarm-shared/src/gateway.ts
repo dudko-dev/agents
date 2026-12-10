@@ -59,7 +59,7 @@ import {
   pipelineStreamOf,
   subagentStreamOf,
 } from './session-ids.ts'
-import type { IAnswer, IUserMessage } from './session-types.ts'
+import type { IAnswer, IUserMessage, TurnThinking } from './session-types.ts'
 import {
   ANONYMOUS_TAG,
   cookieValue,
@@ -239,7 +239,36 @@ export const messageOf = (
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
     throw new HttpError(400, 'invalid_id', `"id" must match ${ID_PATTERN}`)
   }
-  return { id, text, at: now }
+  const thinking = thinkingOf(body)
+  return { id, text, at: now, ...(thinking ? { thinking } : {}) }
+}
+
+// The thinking levels a message may ask for (`"thinking"`): the cores' `RunOptions.thinking`.
+export const TURN_THINKING_LEVELS: readonly TurnThinking[] = [
+  'none',
+  'minimal',
+  'low',
+  'medium',
+  'high',
+  'xhigh',
+  'max',
+]
+
+// A message's `thinking` (POST /sessions, POST /sessions/:id/messages): absent (the agent's
+// config decides) or one of TURN_THINKING_LEVELS; anything else is a 400, never ignored.
+export const thinkingOf = (body: Record<string, unknown>): TurnThinking | undefined => {
+  const thinking = body.thinking
+  if (thinking === undefined) {
+    return undefined
+  }
+  if (typeof thinking !== 'string' || !TURN_THINKING_LEVELS.includes(thinking as TurnThinking)) {
+    throw new HttpError(
+      400,
+      'invalid_thinking',
+      `"thinking" must be one of ${TURN_THINKING_LEVELS.join(', ')}`,
+    )
+  }
+  return thinking as TurnThinking
 }
 
 // A message's `steer` (POST /sessions/:id/messages): absent or a boolean.

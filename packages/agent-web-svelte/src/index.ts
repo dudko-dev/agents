@@ -4,7 +4,12 @@
 // stores; everything the agent does is the controller's. No `.svelte` file, no rune, no import of
 // `svelte` at run time: plain ESM that Svelte 4 and Svelte 5 read through the store contract.
 import type { Agent, BrowserAgentConfig } from '@dudko.dev/agent-web'
-import type { ApprovalView, ChatMessage, PendingQuestion } from '@dudko.dev/agent-web-ui'
+import type {
+  ApprovalView,
+  ChatMessage,
+  PendingQuestion,
+  ThinkingChoice,
+} from '@dudko.dev/agent-web-ui'
 import {
   createAgentController,
   createInitialAgentSnapshot,
@@ -59,6 +64,11 @@ export interface AgentStore extends Readable<AgentControllerSnapshot>, AgentCont
   /** `idle` | `initializing` | `ready` | `running` | `error`. */
   readonly status: Readable<AgentControllerSnapshot['status']>
   /**
+   * The thinking level for the NEXT run (`setThinking`): `'auto'` (nothing sent: the agent's
+   * config decides; the default), `'off'`, `'low'`, `'medium'`, `'high'`.
+   */
+  readonly thinking: Readable<ThinkingChoice>
+  /**
    * A store of one part of the snapshot: `run` is called only when `pick`'s result changes
    * (`Object.is`; an array is the same when its items are).
    */
@@ -110,7 +120,7 @@ export const createAgent = (
   let latestOptions = options
   const store = controllerStore<AgentControllerSnapshot, AgentController>(
     () => createAgentController(latestConfig, latestOptions),
-    () => createInitialAgentSnapshot(latestConfig),
+    () => createInitialAgentSnapshot(latestConfig, latestOptions),
   )
   const { select, set, later } = store
   const live = store.live
@@ -144,6 +154,18 @@ export const createAgent = (
       needed().sampleForApp(request, approve, signal),
     compact: async () => live()?.compact(),
     loadChat: (chat) => later((made) => made.loadChat(chat)),
+    // Kept in the options too: a controller made again (a new first subscriber) starts with it.
+    setThinking: (level) => {
+      if (store.destroyed) return false
+      const controller = live()
+      const taken = controller
+        ? controller.setThinking(level)
+        : createInitialAgentSnapshot(latestConfig, latestOptions).thinkingLevels.includes(level)
+      if (!taken) return false
+      latestOptions = { ...latestOptions, thinking: level }
+      if (!controller) set(createInitialAgentSnapshot(latestConfig, latestOptions))
+      return true
+    },
   }
 
   const update: AgentStore['update'] = (nextConfig, nextOptions) => {
@@ -153,7 +175,7 @@ export const createAgent = (
     if (nextOptions) latestOptions = nextOptions
     const controller = live()
     if (controller) controller.update(nextConfig, { options: latestOptions, rebuild })
-    else if (rebuild) set(createInitialAgentSnapshot(nextConfig))
+    else if (rebuild || nextOptions) set(createInitialAgentSnapshot(nextConfig, latestOptions))
   }
 
   return {
@@ -165,6 +187,7 @@ export const createAgent = (
     pendingApprovals: select((s) => s.pendingApprovals),
     pendingQuestions: select((s) => s.pendingQuestions),
     status: select((s) => s.status),
+    thinking: select((s) => s.thinking),
     select,
     update,
     destroy: store.destroy,

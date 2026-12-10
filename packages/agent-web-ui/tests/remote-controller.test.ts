@@ -81,6 +81,27 @@ test('remote: the first message starts a session; the turn streams into the snap
   chat.dispose()
 })
 
+test('remote: thinking - each message carries the person’s level (off = none, auto = nothing); a level not offered is refused', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const { chat } = make(gw, { thinking: 'high', thinkingLevels: ['auto', 'off', 'high'] })
+  assert.equal(chat.getSnapshot().thinking, 'high')
+  assert.deepEqual(chat.getSnapshot().thinkingLevels, ['auto', 'off', 'high'])
+  await chat.run('hello')
+  assert.equal((gw.requests[0]!.body as { thinking?: string }).thinking, 'high')
+  assert.equal(chat.setThinking('off'), true)
+  assert.equal(chat.getSnapshot().thinking, 'off')
+  await chat.run('again')
+  const posts = () => gw.requests.filter((r) => r.method === 'POST')
+  assert.equal((posts().at(-1)!.body as { thinking?: string }).thinking, 'none')
+  assert.equal(chat.setThinking('auto'), true)
+  await chat.run('once more')
+  assert.equal('thinking' in (posts().at(-1)!.body as object), false, "'auto' sends nothing")
+  assert.equal(chat.setThinking('low'), false, 'not offered')
+  assert.equal(chat.getSnapshot().thinking, 'auto')
+  chat.dispose()
+  assert.equal(chat.setThinking('high'), false)
+})
+
 test('remote: a session given is replayed from its stream - the transcript comes back, nothing is posted', async () => {
   const gw = createScriptedGateway({ script: true })
   const first = make(gw).chat

@@ -20,7 +20,7 @@ export type {
 /**
  * The controller's options (`@dudko.dev/agent-web-ui/controller`'s `AgentControllerOptions`:
  * `onEvent`, `autoStart`, `maxEvents`, `appToolGrants`, `approvals`, `questions`, `followUp`,
- * `watch`), plus `deps`. Each is read where it is used, so a new value takes effect without a
+ * `watch`, `thinking`, `thinkingLevels`), plus `deps`. Each is read where it is used, so a new value takes effect without a
  * rebuild (`autoStart` rebuilds).
  */
 // What `pageContextCollector` answers before there is a controller: it shares nothing.
@@ -41,7 +41,8 @@ export interface UseAgentOptions extends AgentControllerOptions {
 
 /**
  * What `useAgent` returns: the controller's snapshot (the `AgentUiState`, `isRunning`, `isReady`,
- * `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`), its methods (each stable
+ * `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `thinking`,
+ * `thinkingLevels`), its methods (each stable
  * for the component's life) and the built `agent`. Documented field by field on
  * `AgentControllerSnapshot` / `AgentControllerActions`.
  */
@@ -82,7 +83,7 @@ export const useAgent = (
   configRef.current = config
   const optionsRef = useRef(options)
   optionsRef.current = options
-  const [initial] = useState(() => createInitialAgentSnapshot(config))
+  const [initial] = useState(() => createInitialAgentSnapshot(config, options))
   const { controller, snapshot, actions } = useControllerStore(
     () => createAgentController(configRef.current, optionsRef.current),
     initial,
@@ -199,6 +200,15 @@ export const useControllerStore = (
       },
       compact: async () => c()?.compact(),
       loadChat: (chat) => later((made) => made.loadChat(chat)),
+      // Before there is a controller: taken when the level is one the chat offers, and given to
+      // the controller once it is made.
+      setThinking: (level) => {
+        const made = c()
+        if (made) return made.setThinking(level)
+        if (!initial.thinkingLevels.includes(level)) return false
+        early.current.push((m) => m.setThinking(level))
+        return true
+      },
     }
   })
 

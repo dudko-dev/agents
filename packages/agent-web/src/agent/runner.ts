@@ -11,7 +11,14 @@ import {
 import type { LanguageModel, ToolSet } from 'ai'
 import { resolveCaching } from '../caching.js'
 import type { BrowserAgentConfig } from '../config.js'
-import { noteStageModels, resolveBudgets, resolveConfig, stageOutputCap } from '../config.js'
+import type { ThinkingSetting } from '../thinking.js'
+import {
+  noteStageModels,
+  resolveBudgets,
+  resolveConfig,
+  stageOutputCap,
+  withRunThinking,
+} from '../config.js'
 import type { AgentEvent, AgentEventHandler, UsagePhase } from '../events.js'
 import { checkLimits, type LimitBreach } from '../limits.js'
 import {
@@ -294,6 +301,15 @@ export interface RunOptions {
    * resume: a run resumes in the mode it started in.
    */
   mode?: AgentMode
+  /**
+   * This run's thinking (reasoning effort), in place of `config.thinking`: a level (`'none'`,
+   * `'low'`, `'medium'`, `'high'`, ...), `true`, an object, or `false` for the provider's own
+   * default. A stage with its own `config.stageThinking` entry keeps it; the other stages follow
+   * this value. The helpers the run starts (`subagents.dynamic`, the Orchestrator mode's nodes)
+   * think as the run does; a subagent the host defined keeps its own config. Undefined (the
+   * default): the config decides. Applies on resume too (it is not part of the checkpoint).
+   */
+  thinking?: ThinkingSetting
 }
 
 export interface RunResult {
@@ -1324,6 +1340,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             toolCalls: () => counter.calls,
             countCall,
             stepWrites: () => stepWrites,
+            ...(opts.thinking !== undefined ? { thinking: opts.thinking } : {}),
           })
         : undefined
     const builtins: ToolSet = {}
@@ -1548,7 +1565,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
 
     const ctx: AgentContext = {
       config: cfg,
-      raw: config,
+      // The run's thinking (`RunOptions.thinking`) in place of the config's.
+      raw: withRunThinking(config, opts.thinking),
       plannerModel,
       executorModel,
       ...(tiers ? { tiers } : {}),

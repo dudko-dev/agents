@@ -955,5 +955,14 @@
  "agents([1234])": "⟦ro: 1234⟧ de agenți",
  "agents([1234567])": "⟦ro: 1234567⟧ de agenți",
  "agentsTitle": "Agenții acestei rulări",
- "agentsNone": "Încă nu sunt agenți în această rulare"
+ "agentsNone": "Încă nu sunt agenți în această rulare",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Setează gândirea: Ab «1» x",
+ "thinking": "Gândire",
+ "thinkingLevels.off": "Implicit",
+ "thinkingLevels.none": "Fără gândire",
+ "thinkingLevels.low": "Scăzut",
+ "thinkingLevels.medium": "Mediu",
+ "thinkingLevels.high": "Ridicat",
+ "thinkingLevels.xhigh": "Foarte ridicat",
+ "thinkingLevels.max": "Maxim"
 }

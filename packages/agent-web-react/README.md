@@ -258,6 +258,7 @@ See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
 | `pendingApprovals`, `approve(id, { remember })`, `deny(id)` | tool consent (a request made by a helper the model started carries `subagent: { id, depth, name?, role? }`). A request the core stops waiting for - no decision within `toolApproval.timeoutMs` (default five minutes), the run stopped - is settled by the core and leaves the list; a late `approve` does nothing |
 | `pendingQuestions`, `answerQuestion(id, answer)` | the model's questions to the person (the core's `ask_user`, with `askUser` on in the config - see [Questions from the agent](#questions-from-the-agent--ask_user)): the ones waiting in THIS tab, oldest first (`PendingQuestion`: the core's request - `id`, `question`, `options`, `multiple`, `allowOther`, `step?`, `subagent?` - plus `expiresAt`). `answerQuestion` takes `{ choice: [label] }`, `{ other: text }` or `{ declined: true }` and returns false when the question is no longer waiting. How each ended is `questions` (`QuestionView[]`; never what was typed) |
 | `approvalMode` / `setApprovalMode(mode)` | the autopilot switch, live |
+| `thinking` / `thinkingLevels` / `setThinking(level)` | the thinking level the NEXT run asks for (`'auto'` - the default, nothing sent: the config decides -, `'off'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'`), the levels offered, and the setter (`false` for a level not offered). `<AgentChat showThinking>` draws the chip from them - see [docs/chat.md](docs/chat.md#the-thinking-chip) |
 | `approveAppToolCall(call, signal)` / `sampleForApp(request, approve, signal)` | for MCP Apps: an app's tool call (`AppToolCall`: the core's request plus `frame`, the asking frame's id, put on the request's `app`) through the agent's consent gate (its mode and rules, as for the model - autopilot asks nothing; a `'deny'` rule and Read-only decided before "Always allow", which is kept per app and connection for the page's life, `appToolGrants`); an app's `sampling/createMessage` answered by the agent's model (the core's `Agent.sampleForApp`: checked, rate-limited, put to `approve`, no tools, none of the chat; its tokens count in `totalUsage` only, the answer goes to the caller only) - `<AgentChat>` wires both |
 | `compact()` | summarise the stored transcript now |
 | `sessionId` / `loadChat(chat)` | the memory session; switch conversations |
@@ -280,7 +281,8 @@ reload forgets it; kept per app and per connection of its server, so a server ad
 another one under the same name starts with none, and a `'deny'` rule or Read-only still
 refuses), `watch` (follow the
 conversation's run in another tab of the site - default true; needs a `memory` the tabs share,
-`IndexedDBStore`). The queue behind `approve` /
+`IndexedDBStore`), `thinking` / `thinkingLevels` (the first run's level and the levels offered -
+the ui package's [thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking)). The queue behind `approve` /
 `deny` is exported for a host that builds the core's agent itself: `createApprovalQueue()` gives
 `handler` (pass it as `toolApproval.onRequest`; a request whose `signal` aborts leaves the queue),
 `approve(id, { remember })`, `deny(id, reason)`, `settleAll(decision)` and `pending()`.

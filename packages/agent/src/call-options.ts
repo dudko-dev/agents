@@ -8,7 +8,7 @@ import {
   resolveThinking,
   stageThinkingSetting,
 } from './thinking.ts'
-import type { AgentStage, IAgentConfig, IUsage, ThinkingLevel } from './types.ts'
+import type { AgentStage, IAgentConfig, IUsage, ThinkingLevel, ThinkingSetting } from './types.ts'
 import { normalizeUsage, usageOfError, type ISdkUsageLike } from './utils.ts'
 
 type CallProviderOptions = Record<string, Record<string, JSONValue>>
@@ -51,11 +51,33 @@ export interface IOutputCap {
 // config: the model is known to reason by default (`noteStageModels`, at createAgent), or a call
 // was SEEN to reason (its usage reported reasoning tokens). Gemini 2.5+, GPT-5, Claude 5 and
 // others think by default, so "a stage that thinks" cannot be read from the config alone.
+// A run's view of its agent's config (withRunThinking) shares what the agent learnt about its
+// stages: keyed by the config the host gave, never by the view.
 const reasoningStages = new WeakMap<object, Set<AgentStage>>()
+const runViews = new WeakMap<object, IAgentConfig>()
+const stagesKey = (config: IAgentConfig): object => runViews.get(config) ?? config
+
+// The config a run sees when IAgentRunOptions.thinking overrides the config's - the same rule as
+// the browser sibling's: the run's value in place of the top-level `thinking` (`false` = the
+// provider's default), stageThinking's own entries kept - a stage with its own entry is the
+// host's decision, the run changes the rest. Returns `config` itself when the run sets nothing.
+export const withRunThinking = (
+  config: IAgentConfig,
+  thinking: ThinkingSetting | undefined,
+): IAgentConfig => {
+  if (thinking === undefined) {
+    return config
+  }
+  const { thinking: _top, ...rest } = config
+  void _top
+  const view: IAgentConfig = thinking === false ? rest : { ...rest, thinking }
+  runViews.set(view, runViews.get(config) ?? config)
+  return view
+}
 
 // True once a call of `stage` reported reasoning tokens (see observeReasoning).
 export const stageReasons = (config: IAgentConfig, stage: AgentStage): boolean =>
-  reasoningStages.get(config)?.has(stage) === true
+  reasoningStages.get(stagesKey(config))?.has(stage) === true
 
 /**
  * Tell the caps which models the agent's stages run on, before the first call: a stage whose
@@ -75,9 +97,9 @@ export const noteStageModels = (
       continue
     }
     if (list.some(reasonsByDefault)) {
-      const seen = reasoningStages.get(config) ?? new Set<AgentStage>()
+      const seen = reasoningStages.get(stagesKey(config)) ?? new Set<AgentStage>()
       seen.add(stage)
-      reasoningStages.set(config, seen)
+      reasoningStages.set(stagesKey(config), seen)
     }
   }
 }
@@ -100,9 +122,9 @@ export const observeReasoning = (
     return false
   }
   const cap = stageOutputCap(config, stage)
-  const seen = reasoningStages.get(config) ?? new Set<AgentStage>()
+  const seen = reasoningStages.get(stagesKey(config)) ?? new Set<AgentStage>()
   seen.add(stage)
-  reasoningStages.set(config, seen)
+  reasoningStages.set(stagesKey(config), seen)
   return finishReason === 'length' && cap.derived && cap.tokens !== undefined
 }
 

@@ -54,6 +54,7 @@ const THINKING_LEVELS: readonly ThinkingLevel[] = [
   'medium',
   'high',
   'xhigh',
+  'max',
 ]
 const APPROVAL_MODES: readonly ToolApprovalMode[] = [
   'autopilot',

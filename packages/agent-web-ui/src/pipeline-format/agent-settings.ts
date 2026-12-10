@@ -9,7 +9,9 @@
 //   writes goes into one tool call, so this bounds the largest file it can write at once.
 // - `maxSteps`: model rounds (tool calls and their results) within one step of its plan (the
 //   core's `maxStepsPerTask`).
-// - `thinking`: `off` | `low` | `medium` | `high` (the core's `thinking`; `off` = its 'none').
+// - `thinking`: `off` | `low` | `medium` | `high` | `xhigh` | `max` (the core's `thinking`; `off` =
+//   its 'none'). `xhigh` and `max` were added within schema version 1: a widened enum, every
+//   document valid before is valid still (an executor older than them refuses them as `enum`).
 // - `temperature`: 0-2.
 // - `planning`: `false` = the node's agent runs without a planner (the cores' `planning: false`):
 //   one step that is the whole task, with every tool the node has - one model call fewer, for a
@@ -20,7 +22,7 @@
 // Absent = the runner's defaults. A value of the wrong kind or out of range is refused by the
 // format's validator and left out by `nodeAgentSettingsOf`.
 
-export type PipelineNodeThinking = 'off' | 'low' | 'medium' | 'high'
+export type PipelineNodeThinking = 'off' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 export interface PipelineNodeAgentSettings {
   maxOutputTokens?: number
@@ -43,6 +45,8 @@ export const PIPELINE_NODE_THINKING: readonly PipelineNodeThinking[] = [
   'low',
   'medium',
   'high',
+  'xhigh',
+  'max',
 ]
 
 const KEYS = [

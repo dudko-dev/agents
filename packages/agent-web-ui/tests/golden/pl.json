@@ -955,5 +955,14 @@
  "agents([1234])": "⟦pl: 1234⟧ agenty",
  "agents([1234567])": "⟦pl: 1234567⟧ agentów",
  "agentsTitle": "Agenci tego uruchomienia",
- "agentsNone": "W tym uruchomieniu nie ma jeszcze agentów"
+ "agentsNone": "W tym uruchomieniu nie ma jeszcze agentów",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Ustaw myślenie: Ab «1» x",
+ "thinking": "Myślenie",
+ "thinkingLevels.off": "Domyślnie",
+ "thinkingLevels.none": "Bez myślenia",
+ "thinkingLevels.low": "Niskie",
+ "thinkingLevels.medium": "Średnie",
+ "thinkingLevels.high": "Wysokie",
+ "thinkingLevels.xhigh": "Bardzo wysokie",
+ "thinkingLevels.max": "Maksymalne"
 }

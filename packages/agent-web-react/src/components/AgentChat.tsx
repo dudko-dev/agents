@@ -1,4 +1,4 @@
-import type { PageContextOptions } from '@dudko.dev/agent-web-ui'
+import type { AgentLabels, PageContextOptions, ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -32,8 +32,17 @@ import type { McpAppSandboxOptions } from '@dudko.dev/agent-web-ui/mcp-app'
 import type { AppView, ChatMessage, GraphView } from '@dudko.dev/agent-web-ui'
 import { AppRequestPrompt } from './AppRequestPrompt.js'
 import { McpAppFrame, McpAppLine } from './McpAppFrame.js'
-import { AgentLabelsProvider, useLabels, type AgentLabelsOverride } from '../labels.js'
-import { AgentComposer, type AgentComposerProps } from './AgentComposer.js'
+import {
+  AgentLabelsProvider,
+  defaultLabels,
+  useLabels,
+  type AgentLabelsOverride,
+} from '../labels.js'
+import {
+  AgentComposer,
+  type AgentComposerProps,
+  type ComposerThinkingChip,
+} from './AgentComposer.js'
 import { ChatHistoryList, type ChatHistoryListProps } from './ChatHistoryList.js'
 import { ContextMeter } from './ContextMeter.js'
 import { ElicitationPrompt, type ElicitationPromptProps } from './ElicitationPrompt.js'
@@ -241,6 +250,15 @@ export interface AgentChatProps {
   defaultFilesOpen?: boolean
   /** Below this width (px) side panels overlay the chat instead of sitting beside it (default 760). */
   narrowWidth?: number
+  /**
+   * The thinking chip in the composer (default false - opt-in, like the model chip and the
+   * context meter: it changes what the agent is asked). On, it is drawn from the agent's own
+   * `thinking` / `thinkingLevels` (`useAgent(config, { thinking, thinkingLevels })`) and switches
+   * with `setThinking`, for the NEXT run; it needs two levels or more. Its words are the labels'
+   * `thinking` / `thinkingLevels` ('auto' reads `thinkingLevels.off`, 'off' `thinkingLevels.none`).
+   * `composer.thinking`, when given, replaces it whatever this says (a host's own chip).
+   */
+  showThinking?: boolean
   /** Composer options (model / thinking chips, commands, convertFile, speech…), or `false` to hide it. */
   composer?: Partial<Omit<AgentComposerProps, 'controller'>> | false
   /**
@@ -514,6 +532,31 @@ export const AgentChat = (props: AgentChatProps) => (
   </AgentLabelsProvider>
 )
 
+// The composer's thinking chip from the agent's own level (`thinking` / `thinkingLevels` /
+// `setThinking`); none for a controller that has no levels (a host's own) or offers one only.
+// 'auto' reads as the labels' "Default", 'off' as "No thinking".
+const thinkingChipOf = (
+  agent: Partial<Pick<UseAgentReturn, 'thinking' | 'thinkingLevels' | 'setThinking'>>,
+  L: AgentLabels,
+): ComposerThinkingChip | undefined => {
+  const levels = agent.thinkingLevels
+  const set = agent.setThinking
+  if (!levels || levels.length < 2 || !set || !agent.thinking) return undefined
+  const label = (id: ThinkingChoice): string =>
+    id === 'auto'
+      ? L.thinkingLevels.off
+      : id === 'off'
+        ? L.thinkingLevels.none
+        : (L.thinkingLevels[id] ?? defaultLabels.thinkingLevels[id] ?? id)
+  return {
+    value: agent.thinking,
+    options: levels.map((id) => ({ id, label: label(id) })),
+    onChange: (value) => {
+      set(value as ThinkingChoice)
+    },
+  }
+}
+
 const NO_LABELS: AgentLabelsOverride = {}
 
 const AgentChatInner = ({
@@ -563,6 +606,7 @@ const AgentChatInner = ({
   defaultFilesOpen = false,
   narrowWidth = 760,
   composer,
+  showThinking = false,
   renderContent,
   renderMessage,
   renderAttachment,
@@ -615,6 +659,7 @@ const AgentChatInner = ({
     )
   }
   const L = useLabels()
+  const thinkingChip = thinkingChipOf(agent, L)
   const graphButtons = Boolean(renderGraph) && showGraph
   const graphShown: { graph: GraphView; message?: ChatMessage } | undefined = !graphOf
     ? undefined
@@ -1292,6 +1337,7 @@ const AgentChatInner = ({
               {...(textOnly ? { textOnly } : {})}
               {...(pageContext ? { pageContext } : {})}
               {...(showPageContext ? {} : { showPageContext })}
+              {...(showThinking && thinkingChip ? { thinking: thinkingChip } : {})}
               {...composer}
             />
           )}

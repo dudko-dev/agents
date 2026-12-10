@@ -23,6 +23,7 @@ const LEVELS: ReadonlySet<string> = new Set<ThinkingLevel>([
   'medium',
   'high',
   'xhigh',
+  'max',
 ])
 
 export const isThinkingLevel = (v: unknown): v is ThinkingLevel =>
