@@ -2,6 +2,16 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## 1.4.0 / 2026-12-10
+
+- **How hard it thinks**: a chip in the composer - Default, Off, Low, Medium, High, and Extra high /
+  Max where the models take them; Default keeps each model's own setting; a level the current
+  models lack falls back to Default and says so (#435).
+- **Helper agents**: the assistant can start helpers on its own (`spawn_subagent`) - same models,
+  this chat's budget, the same consent cards; a switch in Settings → Models (#429).
+- After New chat, the first message no longer leaves an empty chat until the answer (#425).
+- On the cores 1.8.0 and agent-web-ui 1.10.0.
+
 ## 1.3.2 / 2026-12-10
 
 - On agent-web-react 1.8.3 (#425).
