@@ -1,3 +1,8 @@
+# 1.7.0 / 2026-12-10
+
+### :tada: Enhancements
+- MCP over HTTP+SSE (`transport: 'sse'`): a dropped stream reconnects by itself with the `reconnection` backoff (1 s, x1.5, at most 30 s, 5 retries) - a new stream is a new session, re-initialized and listed again with the mounted names kept (`onToolsChanged` when the listing differs); calls in flight when it dropped fail with `McpSseUnavailableError` (`dropped`) and are never sent again, calls made while it reconnects wait up to the connect deadline (`reconnecting`), after the retries every call fails with `down`; a manual reconnect still works (#418)
+
 # 1.6.0 / 2026-12-09
 
 ### :tada: Enhancements

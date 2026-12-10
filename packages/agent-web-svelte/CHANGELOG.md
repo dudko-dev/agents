@@ -1,3 +1,8 @@
+# 1.5.2 / 2026-12-10
+
+### :bug: Fixes
+- On `@dudko.dev/agent-web-ui` 1.9.2: a sent message no longer vanishes and comes back when its turn starts on a server (#422)
+
 # 1.5.1 / 2026-12-09
 
 ### :bug: Fixes

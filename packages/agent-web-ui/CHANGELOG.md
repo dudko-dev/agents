@@ -1,3 +1,8 @@
+# 1.9.2 / 2026-12-10
+
+### :bug: Fixes
+- The person's message is never drawn again when its turn starts: `run.start` takes over the turn shown at the send (the same ids and place) instead of appending a copy - with an agent on a server the message vanished for the seconds until `turn.started` and came back (#422)
+
 # 1.9.1 / 2026-12-09
 
 ### :bug: Fixes
