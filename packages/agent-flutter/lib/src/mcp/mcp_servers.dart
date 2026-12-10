@@ -22,6 +22,7 @@ import 'package:http/http.dart' as http;
 
 import '../vault/vault.dart';
 import 'elicitation_form.dart';
+import 'mcp_app_host.dart' show McpAppHost;
 
 /// How a server is reached: no authorization, headers from the vault, OAuth (a person signs in),
 /// or enterprise-managed authorization (ID-JAG through the organization's identity provider: no
@@ -257,7 +258,9 @@ class McpServers extends ChangeNotifier {
     this.connectTimeoutMs,
     this.onLog,
     this.enterpriseProvider,
-  }) : browser = browser ?? flutterWebAuthBrowser,
+    bool? appsSupported,
+  }) : _appsSupported = appsSupported,
+       browser = browser ?? flutterWebAuthBrowser,
        callbackUrlScheme = callbackUrlScheme ?? Uri.parse(redirectUrl).scheme {
     _questions = ElicitationQueue(
       timeoutMs: () => elicitationTimeoutOf(elicitation),
@@ -313,6 +316,12 @@ class McpServers extends ChangeNotifier {
 
   /// Bumped on every change: a host rebuilds its agent when it moves.
   int get version => _version;
+
+  final bool? _appsSupported;
+
+  /// Whether MCP Apps can be shown here: the constructor's `appsSupported`, else
+  /// [McpAppHost.supported]. Where they cannot, a server's apps are never declared to it.
+  bool get appsSupported => _appsSupported ?? McpAppHost.supported;
 
   /// The MCP Apps side of a connected, enabled server whose apps are on (`McpAppHost.connectionOf`).
   McpAppsConnection? appsOf(String server) {
@@ -549,6 +558,15 @@ class McpServers extends ChangeNotifier {
           throw StateError('this app has no enterprise sign-in (an identity provider) set up');
         }
       }
+      // MCP Apps only where they can be shown: elsewhere the extension is not declared (the
+      // server's text results; its tools for an app alone not offered).
+      final appsOn = spec.apps && appsSupported;
+      if (spec.apps && !appsOn) {
+        _log(
+          'info',
+          '[mcp] ${spec.name}: MCP Apps cannot be shown on this platform; the extension is not declared to it',
+        );
+      }
       c = await connectMcpHttp(
         {
           spec.name: McpHttpServerConfig(
@@ -561,11 +579,11 @@ class McpServers extends ChangeNotifier {
                 ? (spec.skillsDynamic ? const McpSkillsOptions(dynamic: true) : true)
                 : null,
             connectTimeoutMs: connectTimeoutMs,
-            apps: spec.apps,
+            apps: appsOn,
           ),
         },
         ConnectMcpOptions(
-          apps: spec.apps,
+          apps: appsOn,
           clientName: clientName,
           onLog: _log,
           httpClient: httpClient,

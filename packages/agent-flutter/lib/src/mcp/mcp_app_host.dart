@@ -9,6 +9,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:flutter/foundation.dart';
 
 import 'mcp_app.dart';
+import 'mcp_app_surface.dart' show mcpAppSurfaceSupported;
 
 /// A file an app asks to save, as the prompt shows it (the bytes stay with the host).
 class AppDownloadView {
@@ -123,6 +124,17 @@ McpAppRpcError _refused(String message) => McpAppRpcError(mcpAppRefused, message
 /// The host of MCP Apps for a chat. [connectionOf] gives the apps' side of a server's connection
 /// (`McpServers.appsOf`); [approve] is the agent's consent gate for an app's tool calls.
 class McpAppHost extends ChangeNotifier {
+  /// Whether this platform can show an MCP App (the web, Android, iOS, macOS; not Linux or
+  /// Windows, which have no embedded web view). Where it cannot, the MCP Apps extension
+  /// (`io.modelcontextprotocol/ui`) is NOT declared to a server (`McpServers`, both protocol
+  /// revisions): by the extension's own negotiation the server then answers with its text results,
+  /// and no tool meant for an app alone is offered. The seam a host (or a test) sets: [supportedOverride].
+  static bool get supported => supportedOverride ?? mcpAppSurfaceSupported();
+
+  /// Overrides [supported] (null: the platform decides). For tests and for a host with a surface
+  /// of its own.
+  static bool? supportedOverride;
+
   McpAppHost({
     required this.connectionOf,
     this.approve,
