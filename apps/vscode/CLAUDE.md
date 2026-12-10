@@ -293,6 +293,22 @@ change it with the code.
   modal, `CommandStore` as for the agent), the conventions' rules bind it. Off: no `subagents` in
   the config at all. Each guard has a test and a mutation check; the gateway passes `subagent.*`
   through untouched (the chat draws the rows and the "N agents" chip).
+- **Thinking** (`src/thinking.ts`, `gateway.ts`, the runner's `runTurn`, `webview/main.ts`;
+  `tests/thinking.test.ts`): `dudkoAgent.thinking` (auto | off | low | medium | high | xhigh |
+  max, default auto; application scope, user setting, in `restrictedConfigurations`) is the
+  level of the element's Thinking chip (`options.showThinking`), whose levels are
+  `thinkingLevelsFor(provider)` - `xhigh` / `max` only where the provider's AI SDK package lists
+  them, none for an OpenAI-compatible server. The chip's change (`dd-agent-thinking-change`) is
+  written back as a `set-pref` (the panel's `Thinking` select too); a setup state moves the chip.
+  An agent on a server reads its levels only when the element is made: a provider whose levels
+  differ makes the chat again on its session (`followThinking`). The remote controller sends the
+  level as each message's `thinking` (`off` = `none`, nothing for `auto`); the gateway checks
+  it strictly (`turnThinkingOf`: the protocol's levels, anything else 400 `invalid_thinking` -
+  the webview is not trusted), a turn takes the latest of its messages' (a steer never changes
+  the running turn), and the runner passes it to `agent.run({ thinking })` - dropped
+  (`runThinkingFor`) when above `high` and the chat's provider lacks it. `auto` passes nothing:
+  the requests are what they were without the setting. A level grants nothing: `/review` and
+  Restricted Mode keep their tools. Each guard has a test and a mutation check.
 - **Web search** (`src/web-search.ts`): off by default (`dudkoAgent.webSearch.enabled`, user
   setting); the core's `search.engine` running the chat provider's own server-side search tool
   with its key; no search for a provider without one.

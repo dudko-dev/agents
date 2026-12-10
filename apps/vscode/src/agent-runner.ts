@@ -36,6 +36,7 @@ import {
   reviewGoal,
   reviewRequestOf,
 } from './review.ts'
+import { runThinkingFor } from './thinking.ts'
 import { createCodeTools, type CodeHost, type ReviewHost } from './tools/code-tools.ts'
 import { createSemanticTools, type SemanticSearch } from './tools/semantic-tools.ts'
 import { exactlyAllowed, matchesCommandPattern } from './tools/command-policy.ts'
@@ -712,7 +713,16 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
   }
 
   return {
-    runTurn: async ({ input: said, history, signal, emit, context, waitForAnswer, setSteer }) => {
+    runTurn: async ({
+      input: said,
+      history,
+      signal,
+      emit,
+      context,
+      thinking,
+      waitForAnswer,
+      setSteer,
+    }) => {
       // `/review`: this turn only, on the review's own agent (read-only, its tools only).
       const review = reviewRequestOf(said)
       const input = review ? reviewGoal(review.args) : said
@@ -721,6 +731,8 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
         throw err
       })
       const shared = allowedContext(context, options.editorContext?.() ?? {})
+      // A level above high the chat's provider lacks: dropped (the turn runs as at auto).
+      const level = runThinkingFor(thinking, options.settings().model.provider)
       const scope: TurnScope = { waitForAnswer, seen: new Set(), reviews: new Set() }
       // What the person types while the turn runs goes INTO it (the chat sends it with `steer`),
       // its editor context checked as the turn's own.
@@ -738,6 +750,10 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
             onEvent: (event) => emit(event as never),
             control,
             ...(shared ? { context: shared } : {}),
+            // The chat's thinking for THIS turn (checked by the gateway): the core's per-run
+            // level. None asked ("auto"): nothing passed - the config's, exactly as before. It
+            // changes how hard the model thinks, never which tools or rules the turn has.
+            ...(level ? { thinking: level } : {}),
           }),
         )
         .finally(async () => {

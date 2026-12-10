@@ -3,10 +3,12 @@
 // handler - nothing listens on a port. One agent in this process, sessions in memory: a session
 // is a conversation (its turns and their events), a turn is one `agent.run`.
 //
-//   POST /sessions                         { message?, id? } -> 201 { sessionId, messageId? }
-//   POST /sessions/:id/messages            { text, id?, steer? } -> 202 { messageId, steer? }:
+//   POST /sessions                         { message?, id?, thinking? } -> 201 { sessionId, messageId? }
+//   POST /sessions/:id/messages            { text, id?, steer?, thinking? } -> 202 { messageId, steer? }:
 //                                          `steer: true` while a turn runs = INTO that turn (its
-//                                          RunControl), named on the stream by `messageId`
+//                                          RunControl), named on the stream by `messageId`;
+//                                          `thinking`: the level the turn runs with (one of
+//                                          `TURN_THINKING_LEVELS`, else 400 `invalid_thinking`)
 //   POST /sessions/:id/answers/:requestId  { approved, reason? } -> 202: the person's decision on
 //                                          a tool call the running turn waits for (an approval);
 //                                          404 when nothing waits for that id, 409 when answered
@@ -21,6 +23,8 @@
 // A turn is framed by the swarm's markers: `turn.started` (cursor `<turn>:0:0`, `input`,
 // `messageIds`) and `turn.ended` (cursor `<turn>:2147483647:0`, `status`: completed | stopped |
 // failed, `text`, `usage`, `error`), the agent's events between them (`<turn>:<attempt>:<n>`).
+
+import { TURN_THINKING_LEVELS, turnThinkingOf, type TurnThinking } from './thinking.ts'
 
 /** One turn of a conversation, as the agent's `history` takes it. */
 export interface ConversationTurn {
@@ -41,6 +45,11 @@ export interface TurnInput {
   emit: (event: { type: string; attempt?: number; [key: string]: unknown }) => void
   /** The page context the last message of the turn came with (unchecked: the runner checks it). */
   context?: unknown
+  /**
+   * The thinking the turn runs with (`agent.run({ thinking })`): the LATEST of its messages' that
+   * asked for one, checked. Absent: none asked - the agent's config decides (the chat's "auto").
+   */
+  thinking?: TurnThinking
   /**
    * The runner hands the gateway what sends a message INTO this turn (the core's
    * `RunControl.send`): a message posted with `steer: true` while the turn runs goes there. Not
@@ -141,7 +150,7 @@ interface Session {
   log: Entry[]
   turn: number
   running?: Running | undefined
-  queue: { id: string; text: string; context?: unknown }[]
+  queue: { id: string; text: string; context?: unknown; thinking?: TurnThinking }[]
   /** The approvals the running turn waits on, by request id; ids answered in this turn. */
   waiting: Map<string, (answer: ApprovalAnswer) => void>
   answered: Set<string>
@@ -165,6 +174,11 @@ const json = (status: number, body: unknown): Response =>
   })
 const problem = (status: number, code: string, message: string): Response =>
   json(status, { error: { code, message } })
+
+// A message's `thinking` that is not one of the levels: refused, never ignored - the webview is
+// not trusted, and a level the gateway let through unchecked would reach the provider's request.
+const invalidThinking = (): Response =>
+  problem(400, 'invalid_thinking', `"thinking" must be one of ${TURN_THINKING_LEVELS.join(', ')}`)
 
 const cursorText = (c: Cursor): string => `${c.turn}:${c.attempt}:${c.seq}`
 const isAfter = (a: Cursor, b: Cursor): boolean =>
@@ -267,6 +281,8 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     const messages = s.queue.splice(0)
     const input = messages.map((m) => m.text).join('\n\n')
     const context = messages.at(-1)?.context
+    // The person's latest pick wins for the whole turn (the protocol's rule).
+    const thinking = [...messages].reverse().find((m) => m.thinking)?.thinking
     s.turn += 1
     const turn = s.turn
     const controller = new AbortController()
@@ -355,6 +371,7 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
             if (s.running === running) running.steer = send
           },
           ...(context !== undefined ? { context } : {}),
+          ...(thinking ? { thinking } : {}),
         }),
       )
       .then(
@@ -415,6 +432,7 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     text: unknown,
     rawId: unknown,
     context?: unknown,
+    thinking?: TurnThinking,
   ): Response | { id: string } => {
     if (s.ended) return problem(409, 'session_ended', 'the session has ended')
     if (typeof text !== 'string' || !text.trim()) {
@@ -427,18 +445,27 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
       return problem(429, 'queue_full', 'too many messages are waiting')
     }
     const id = typeof rawId === 'string' && ID.test(rawId) ? rawId : newId()
-    s.queue.push({ id, text, ...(context !== undefined ? { context } : {}) })
+    s.queue.push({
+      id,
+      text,
+      ...(context !== undefined ? { context } : {}),
+      ...(thinking ? { thinking } : {}),
+    })
     queueMicrotask(() => startNext(s))
     return { id }
   }
 
   // `steer: true`: into the turn that runs now, when its runner gave a way in (`setSteer`); else
   // (nothing runs, the run takes no more) an ordinary message - `steer: false` says so.
-  const steerInto = (s: Session, body: Record<string, unknown>): Response => {
+  const steerInto = (
+    s: Session,
+    body: Record<string, unknown>,
+    thinking: TurnThinking | undefined,
+  ): Response => {
     const running = s.running
     const text = body.text
     if (!running?.steer || s.ended) {
-      const queued = enqueue(s, text, body.id, body.context)
+      const queued = enqueue(s, text, body.id, body.context, thinking)
       return queued instanceof Response ? queued : json(202, { messageId: queued.id, steer: false })
     }
     if (typeof text !== 'string' || !text.trim()) {
@@ -463,7 +490,7 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     }
     if (!taken) {
       running.awaiting.pop()
-      const queued = enqueue(s, text, id, body.context)
+      const queued = enqueue(s, text, id, body.context, thinking)
       return queued instanceof Response ? queued : json(202, { messageId: queued.id, steer: false })
     }
     running.sent.push(message)
@@ -565,12 +592,14 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     }
 
     if (request.method === 'POST' && path === '/sessions') {
+      const asked = turnThinkingOf(body)
+      if (!asked) return invalidThinking()
       forgetOldest()
       const id = newId()
       const s = newSession(id)
       sessions.set(id, s)
       if (body.message !== undefined) {
-        const queued = enqueue(s, body.message, body.id, body.context)
+        const queued = enqueue(s, body.message, body.id, body.context, asked.thinking)
         if (queued instanceof Response) {
           sessions.delete(id)
           return queued
@@ -587,8 +616,12 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
       if (body.steer !== undefined && typeof body.steer !== 'boolean') {
         return problem(400, 'invalid_steer', '"steer" must be a boolean')
       }
-      if (body.steer === true) return steerInto(s, body)
-      const queued = enqueue(s, body.text, body.id, body.context)
+      // A steered message's thinking does not change the turn that runs (the protocol's rule);
+      // when it becomes a turn of its own, it is that turn's.
+      const asked = turnThinkingOf(body)
+      if (!asked) return invalidThinking()
+      if (body.steer === true) return steerInto(s, body, asked.thinking)
+      const queued = enqueue(s, body.text, body.id, body.context, asked.thinking)
       return queued instanceof Response ? queued : json(202, { messageId: queued.id })
     }
     if (request.method === 'POST' && what === 'answers' && m[3]) {

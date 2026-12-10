@@ -412,7 +412,8 @@ test('the quick start: no key → the setup card; a key pasted → the model pic
   await page.setViewportSize({ width: 400, height: 640 })
 
   // The quick model switch under the message box: the main model by name; its menu the
-  // provider's models under its name and "All models…".
+  // provider's models under its name and "All models…" - after the Thinking levels of that
+  // provider (`dudkoAgent.thinking`, unset here: Default).
   const quick = chat.getByRole('button', { name: 'Claude Sonnet 9' })
   await expect(quick).toBeVisible()
   await expect(quick).toHaveAttribute('aria-haspopup', 'menu')
@@ -420,6 +421,13 @@ test('the quick start: no key → the setup card; a key pasted → the model pic
   const quickMenu = chat.getByRole('menu')
   await expect(quickMenu.getByRole('group', { name: 'Anthropic' })).toBeVisible()
   await expect(quickMenu.getByRole('menuitemradio')).toHaveText([
+    'Default',
+    'No thinking',
+    'Low',
+    'Medium',
+    'High',
+    'Extra high',
+    'Max',
     'Claude Sonnet 9',
     'Claude Opus 9',
     'Claude Haiku 9',

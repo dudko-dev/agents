@@ -206,6 +206,19 @@ approved; a helper's rejected edit never made; a helper's push asked on the card
 write without asking or showing it. The chat draws a helper (`subagents` in the snapshot, its
 task, its answer back to the agent).
 
+Thinking (`thinking.test.ts`) - the gateway refuses a `thinking` that is not one of the protocol's
+levels (`auto`, `off`, another case, a non-string) with 400 `invalid_thinking` on `POST /sessions`,
+`/messages` and a steer, and no turn runs; `auto` sends nothing - no `thinking` in the message,
+no `reasoning` and no thinking provider option on any model call, the calls the same as a turn
+with no level at all; `dudkoAgent.thinking` is application-scoped AND in
+`restrictedConfigurations` (a cloned repository cannot raise the cost), and the chat writes only
+its own values (`set-pref`); a `/review` turn at `max` offers only the review's tools and
+Restricted Mode at `max` no write tool - the same sets as at `auto`; the chip's levels per provider
+(`xhigh` / `max` only where the SDK lists them, none for an OpenAI-compatible server) and the
+runner dropping a level above `high` the chat's provider lacks. The chip in the webview
+(`e2e/webview.spec.ts`): shown at the setting's level, a pick sent as the message's `thinking`
+and written to the setting, Default sends none, a change in Settings moves it.
+
 Git (`git-tools.test.ts`) - status and diff without the deny list's files; a diff section left out
 if any of its paths may not be shown, text before the first section never shown; a repository
 above the folder shows nothing outside it, and is the one a folder inside it uses; blame / diff /
