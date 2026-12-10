@@ -1,3 +1,9 @@
+# 1.8.0 / 2026-12-10
+
+### :tada: Enhancements
+- `run(input, { thinking })`: a run's own thinking level, in place of the config's top-level `thinking` for that run (a stage with its own `stageThinking` entry keeps it; helpers and dynamic subagents inherit the run's level) (#432)
+- `'max'` is a thinking level (`ThinkingLevel`, `AGENT_THINKING=max` in the CLI), the AI SDK's highest portable level; a model without it gets the nearest the SDK maps (#432)
+
 # 1.7.0 / 2026-12-10
 
 ### :tada: Enhancements

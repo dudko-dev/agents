@@ -1,3 +1,8 @@
+# 1.9.0 / 2026-12-10
+
+### :tada: Enhancements
+- Thinking levels: `thinking` / `thinkingLevels` properties and `thinking` / `thinking-levels` attributes, `options.showThinking` (off by default), the `dd-agent-thinking-change` event - local and `backend` mode (#432)
+
 # 1.8.3 / 2026-12-10
 
 ### :bug: Fixes
