@@ -2,6 +2,12 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## 1.3.1 / 2026-12-10
+
+- A sent message no longer vanishes for a moment when its turn starts (#422); muted text at 4.5:1 in
+  the light theme; on the cores 1.7.0 (an MCP server over HTTP+SSE reconnects after a drop, #418)
+  and agent-web-ui 1.9.2.
+
 ## 1.3.0 / 2026-12-09
 
 - **The graph of agents** (`/orchestrate <task>`): the command waits for its task and offers a
