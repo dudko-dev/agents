@@ -1,3 +1,8 @@
+# 1.6.0 / 2026-12-10
+
+### :tada: Enhancements
+- `useAgent`: `thinking` and `thinkingLevels` refs and `setThinking` (on `@dudko.dev/agent-web-ui` 1.10.0) (#432)
+
 # 1.5.2 / 2026-12-10
 
 ### :bug: Fixes

@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent-web-element",
-  "version": "1.8.3",
+  "version": "1.9.0",
   "private": false,
   "description": "The chat of @dudko.dev/agent-web-react as a standard web component: <dd-agent-chat> brings the in-browser LLM agent's chat - streamed Markdown answers, tool calls, consent prompts, saved chats, files, MCP Apps, 33 languages - to a site on Vue, Angular, Svelte, Solid, Astro or plain HTML with one tag. React is inside; your page needs none.",
   "type": "module",

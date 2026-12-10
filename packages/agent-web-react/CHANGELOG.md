@@ -1,3 +1,9 @@
+# 1.9.0 / 2026-12-10
+
+### :tada: Enhancements
+- `AgentChat`'s thinking chip from the agent itself: `showThinking` (off by default - optional, like the model chip), `useAgent` / `useRemoteAgent` return `thinking`, `thinkingLevels`, `setThinking`; `composer.thinking` still wins (#432)
+- The pipeline inspector's Thinking is the first field of the Agent group, with a hint, and offers Extra high and Max (#430, #432)
+
 # 1.8.3 / 2026-12-10
 
 ### :bug: Fixes

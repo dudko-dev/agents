@@ -1,3 +1,10 @@
+# 1.8.0 / 2026-12-10
+
+### :tada: Enhancements
+- `run(input, { thinking })`: a run's own thinking level, in place of the config's top-level `thinking` for that run (a stage with its own `stageThinking` entry keeps it; helpers and dynamic subagents inherit the run's level) (#432)
+- `'max'` is a thinking level (`ThinkingLevel`), the AI SDK's highest portable level (#432)
+- A pipeline node's route call thinks at the node's level, as the Node core already did (#430)
+
 # 1.7.0 / 2026-12-10
 
 ### :tada: Enhancements

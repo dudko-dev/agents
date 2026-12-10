@@ -1,3 +1,10 @@
+# 1.10.0 / 2026-12-10
+
+### :tada: Enhancements
+- Thinking levels in the controllers: `thinking` / `thinkingLevels` options, `setThinking(level)` (a level not offered is refused) and `thinking` / `thinkingLevels` in the snapshot, local and remote (a per-message `thinking` to the gateway); default `'auto'` sends nothing; levels auto, off, low, medium, high, xhigh, max - they take effect with `@dudko.dev/agent-web` 1.8.0 (#432)
+- Labels `thinking`, `thinkingLevels.xhigh` / `.max` and `/think`'s description in 33 languages (#432)
+- Pipeline format: a node's `settings.agent.thinking` takes `xhigh` and `max` (schemaVersion 1, additive); the pipeline labels' `thinkingHint` (#430, #432)
+
 # 1.9.2 / 2026-12-10
 
 ### :bug: Fixes
