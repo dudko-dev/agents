@@ -19,7 +19,15 @@ const setThinking = async (page: Page, level: string) => {
   const inspector = page.locator('.awr-pipeline__inspector')
   const field = inspector.getByLabel('Thinking', { exact: true })
   await expect(field).toBeVisible()
-  await expect(field.locator('option')).toHaveText(['default', 'Off', 'Low', 'Medium', 'High'])
+  await expect(field.locator('option')).toHaveText([
+    'default',
+    'Off',
+    'Low',
+    'Medium',
+    'High',
+    'Extra high',
+    'Max',
+  ])
   await expect(field).toHaveAccessibleDescription(/How much the model reasons/)
   await field.selectOption(level)
   await expect(field).toHaveValue(level)
