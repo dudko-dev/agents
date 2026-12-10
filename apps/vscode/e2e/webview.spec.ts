@@ -240,6 +240,85 @@ test('the editor context: the "Sharing" chip shows it; an approval is answered i
   await runner.dispose()
 })
 
+test('a helper the agent starts is drawn as its row; its edit is asked on the same card', async ({
+  page,
+}) => {
+  session = undefined
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  const file = path.join(root, 'src', 'main.ts')
+  await writeFile(file, 'export const a = 1\n')
+  const TASK = 'HELPER-TASK: set a to 2 in src/main.ts'
+  const { model } = scriptedModel((call) => {
+    const helper = call.user.includes('HELPER-TASK')
+    if (call.stage === 'planner') {
+      return {
+        text: planJson([
+          helper
+            ? { id: 'h1', description: 'Edit main.ts', tools: ['edit_file'] }
+            : { id: 's1', description: 'Delegate the edit', tools: ['spawn_subagent'] },
+        ]),
+      }
+    }
+    if (call.stage === 'replanner') return { text: JSON.stringify({ mode: 'finish', reason: '.' }) }
+    if (call.stage === 'synthesizer') return { text: helper ? 'Helper edited it.' : 'Delegated.' }
+    if (helper) {
+      return call.toolResults.length === 0
+        ? {
+            toolCalls: [
+              {
+                name: 'edit_file',
+                input: { path: 'src/main.ts', content: 'export const a = 2\n' },
+              },
+            ],
+          }
+        : { text: 'ok' }
+    }
+    return call.toolResults.length === 0
+      ? { toolCalls: [{ name: 'spawn_subagent', input: { task: TASK, tools: ['edit_file'] } }] }
+      : { text: 'ok' }
+  })
+  const runner = createAgentRunner({
+    settings: () => ({
+      model: { provider: 'anthropic', id: 'x', baseUrl: '' },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 2,
+    }),
+    key: async () => undefined,
+    host: fsHost([{ name: 'project', path: root }]),
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    subagents: () => true,
+    write: {
+      readText: (abs) => readFile(abs, 'utf8'),
+      apply: async (c) => {
+        if (c.kind === 'edit') await writeFile(c.target.absolute, c.after)
+      },
+    },
+    review: async (): Promise<Review> => ({ finalText: () => undefined, close: async () => {} }),
+  })
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  await openView(page, gateway)
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  await box.fill('Set a to 2')
+  await box.press('Enter')
+  // The helper's edit waits on the chat's card; its row is drawn with its task.
+  const allow = chat.getByRole('button', { name: 'Allow once' })
+  await expect(allow).toBeVisible()
+  const row = chat.locator('.awr-subagent--dynamic').first()
+  await expect(row).toBeAttached()
+  await expect(row.locator('.awr-subagent__task')).toContainText('HELPER-TASK')
+  expect(await readFile(file, 'utf8')).toBe('export const a = 1\n')
+  await allow.click()
+  await expect(chat.getByText('Delegated.')).toBeVisible()
+  expect(await readFile(file, 'utf8')).toBe('export const a = 2\n')
+  gateway.close()
+  await runner.dispose()
+})
+
 test('no mode picker; `/review` is offered, runs one read-only turn on its own tools, then the chat is the chat again', async ({
   page,
 }) => {
