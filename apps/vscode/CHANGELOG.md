@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 / 2026-12-10
+
+- The chat is no longer rebuilt when the provider changes: an unsent message stays, the thinking chip shows the new provider's levels (#437).
+
 ## 1.3.0 / 2026-12-10
 
 - **Thinking levels**: `dudkoAgent.thinking` (user settings only) and a chip in the chat - Default,

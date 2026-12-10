@@ -1,3 +1,8 @@
+# 1.10.0 / 2026-12-10
+
+### :tada: Enhancements
+- Setting `thinkingLevels` / `thinking-levels` on a live element applies at once - no remount, the draft kept - in local and `backend` mode (#437)
+
 # 1.9.0 / 2026-12-10
 
 ### :tada: Enhancements

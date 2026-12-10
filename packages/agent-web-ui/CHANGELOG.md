@@ -1,3 +1,8 @@
+# 1.11.0 / 2026-12-10
+
+### :tada: Enhancements
+- `setThinkingLevels(levels)` on both controllers (and `AgentControllerActions`): a live chat changes the levels it offers without being rebuilt - a level no longer offered becomes `'auto'` (else the first offered), nothing sent until the next message; `sameThinkingLevels`; `update(config, { options })` re-applies levels only when they changed (#437)
+
 # 1.10.0 / 2026-12-10
 
 ### :tada: Enhancements

@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent-web-vue",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": false,
   "description": "Vue 3 bindings for @dudko.dev/agent-web, the in-browser LLM agent: useAgent() - the agent as reactive Vue state (the transcript, tool calls, consent requests, questions, status) plus run / stop / approve / deny and the rest, its lifecycle tied to the component or effect scope. Headless and thin: a wrapper of @dudko.dev/agent-web-ui's controller, no components.",
   "type": "module",

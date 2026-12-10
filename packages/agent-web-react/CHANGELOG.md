@@ -1,3 +1,8 @@
+# 1.10.0 / 2026-12-10
+
+### :tada: Enhancements
+- `useAgent` / `useRemoteAgent` expose `setThinkingLevels`; `useRemoteAgent` follows a changed `thinkingLevels` option on the live controller - the stream, the session and the composer's draft kept (#437)
+
 # 1.9.0 / 2026-12-10
 
 ### :tada: Enhancements
