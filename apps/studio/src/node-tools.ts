@@ -107,6 +107,10 @@ export const configureNode = (
       timeoutMs: 0,
     },
   }
+  // A node that names its thinking means every call of it: per-stage entries of the base config
+  // (`stageThinking`, which win over `thinking` in the core) would quietly override it. The
+  // executor does the same (`examples/pipelines/src/agent-settings.ts`).
+  if (agent.thinking !== undefined) delete out.stageThinking
   if (out.tools && ctx.foreignOutputs?.size) {
     out.tools = guardConcurrentWrites(out.tools, ctx.foreignOutputs)
   }

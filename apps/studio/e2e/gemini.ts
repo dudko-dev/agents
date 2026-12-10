@@ -19,6 +19,8 @@ export interface GeminiCall {
   functionResponses: { name: string; response: unknown }[]
   /** An image model's call (responseModalities has IMAGE): answered with TINY_PNG. */
   image: boolean
+  /** What the call asked of the model's reasoning (`generationConfig.thinkingConfig`), if anything. */
+  thinking?: { thinkingLevel?: string; thinkingBudget?: number; includeThoughts?: boolean }
 }
 
 export type GeminiReply = (
@@ -35,7 +37,7 @@ type Body = {
   systemInstruction?: { parts?: Part[] }
   contents?: { role: string; parts?: Part[] }[]
   tools?: { functionDeclarations?: { name: string }[] }[]
-  generationConfig?: { responseModalities?: string[] }
+  generationConfig?: { responseModalities?: string[]; thinkingConfig?: GeminiCall['thinking'] }
 }
 
 const stageOf = (system: string): GeminiCall['stage'] => {
@@ -71,6 +73,9 @@ export const mockGemini = async (
       model: /\/models\/([^:/?]+)/.exec(req.url())?.[1] ?? '',
       tools: (body.tools ?? []).flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)),
       image: (body.generationConfig?.responseModalities ?? []).includes('IMAGE'),
+      ...(body.generationConfig?.thinkingConfig
+        ? { thinking: body.generationConfig.thinkingConfig }
+        : {}),
       functionResponses: (body.contents ?? []).flatMap((c) =>
         (c.parts ?? []).flatMap((p) => (p.functionResponse ? [p.functionResponse] : [])),
       ),

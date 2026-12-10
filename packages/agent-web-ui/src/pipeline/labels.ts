@@ -102,6 +102,8 @@ export interface PipelineLabels {
   fieldMaxSteps: string
   maxStepsHint: string
   fieldThinking: string
+  /** One line under the Thinking field: what the levels do. */
+  thinkingHint: string
   thinkingLevels: Record<'off' | 'low' | 'medium' | 'high', string>
   fieldTemperature: string
   /** The node's planner (`settings.agent.planning`): the field, its note and its two choices. */
@@ -306,6 +308,8 @@ export const defaultPipelineLabels: PipelineLabels = {
   fieldMaxSteps: 'Model rounds per plan step',
   maxStepsHint: 'Tool calls and their results within one step of its plan.',
   fieldThinking: 'Thinking',
+  thinkingHint:
+    'How much the model reasons before it answers, on a model that can: more is slower and costs more. Off turns it off.',
   thinkingLevels: { off: 'Off', low: 'Low', medium: 'Medium', high: 'High' },
   fieldTemperature: 'Temperature',
   fieldPlanning: 'Planning',

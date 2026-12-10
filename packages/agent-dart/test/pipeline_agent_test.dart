@@ -98,6 +98,29 @@ void main() {
     expect(r.usage['totalTokens'], greaterThan(0));
   });
 
+  test("the node's thinking reaches its route call (the replanner stage)", () async {
+    server = await startLocalOpenAI((req) {
+      if (systemOf(req).contains('You are the Router')) {
+        return ScriptedReply(text: jsonEncode({'route': 'approved'}));
+      }
+      return const ScriptedReply(text: 'ok');
+    });
+    Future<Object?> effortOf(AgentConfig config) async {
+      server.requests.clear();
+      await createPipeline(review, resolveNode: (_) => config).run(input: 'x');
+      final route = server.requests.firstWhere((q) => systemOf(q).contains('You are the Router'));
+      return route.containsKey('reasoning_effort') ? route['reasoning_effort'] : 'absent';
+    }
+
+    expect(await effortOf(base().copyWith(thinking: 'low')), 'low');
+    expect(await effortOf(base()), 'absent');
+    // A stage entry for the replanner wins over the top level, as for every stage.
+    expect(
+      await effortOf(base().copyWith(thinking: 'high', stageThinking: {'replanner': 'minimal'})),
+      'minimal',
+    );
+  });
+
   test("the node's decision model decides the route when it is confident", () async {
     server = await startLocalOpenAI((req) => const ScriptedReply(text: 'ok'));
     final asked = <DecisionQuestion>[];

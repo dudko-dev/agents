@@ -53,7 +53,8 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler; a node ma
   the resolvers, the engine check), `src/tools.ts` (the native tools a node may name),
   `src/format-zod.ts` (the format as zod; `tests/format.test.ts` holds it to the ui module),
   `src/secrets.ts` (the secrets store and a node's secret MCP headers),
-  `src/agent-settings.ts` (a node's `settings.agent` over its agent config - the same fields and
+  `src/agent-settings.ts` (a node's `settings.agent` over its agent config - a node's `thinking`
+  replaces the worker's `stageThinking`; the same fields and
   default cap as Studio's `node-tools.ts`: change both; `tests/agent-settings.test.ts`).
 - Stage 2: `src/triggers.ts` (`TriggersCore`: the triggers, their fires, the hooks' rate buckets,
   `due` - a slot handed out once), `src/cron.ts` (the five-field grammar, UTC, the shortest

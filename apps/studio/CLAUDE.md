@@ -51,7 +51,13 @@ not write a file that a node which can run at the same time declares (`concurren
 `guardConcurrentWrites` in `node-tools.ts`: parallel translators overwrote each other's files on a
 real model). A node's
   step has `NODE_STEP_TIMEOUT_MS` (10 minutes), not the core's 120 s: a page written in one call ran
-  past it and was lost. Node tools
+  past it and was lost. A node's **Thinking** (`settings.agent.thinking`, the inspector's first
+  Agent field, hint `thinkingHint`) is applied by `agentSettingsConfig` here and by
+  `examples/pipelines/src/agent-settings.ts` on an executor - the same rules (`off` = 'none', no
+  default cap for a node that thinks, a base `stageThinking` dropped when the node names one):
+  change both; `e2e/thinking.spec.ts` reads the provider request in both modes (Gemini's
+  `thinkingConfig` here, the executor's `reasoning_effort` echoed by the `thinker` node in
+  `e2e/global-setup.ts`). Node tools
   beyond files (`src/node-tools.ts`, `configureNode`): `images` -> the core's `media` (generate_image
   into `settings.imageFolder`), `search` -> the core's `search` (Gemini grounding, the Google key's
   vault ref), and **`deploy`, the human step** (`src/deploy.ts`): `toolApproval.rules.deploy = 'ask'`

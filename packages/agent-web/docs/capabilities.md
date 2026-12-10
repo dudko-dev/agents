@@ -57,6 +57,9 @@ createAgent({ model, thinking: { level: 'high', budgetTokens: 8_000, includeThou
   off, any other level leaves it on; models without thinking ignore it.
 - `false` / unset sends nothing — the provider default applies (a local Qwen3
   thinks by default).
+- In a pipeline, a node's route call (`pickPipelineRoute`, the choice of its next route) is
+  the `replanner` stage: a node agent's `thinking` (or `stageThinking.replanner`) applies to it
+  too, as in the Node agent.
 - Thoughts stream as `step.reasoning-delta` (executor) and
   `final.reasoning-delta` (synthesizer); thinking tokens are reported in
   `usage.reasoningTokens`.
