@@ -15,14 +15,14 @@ concurrency:
 permissions:
   contents: read
 
-# Pinned to 24.04, not ubuntu-latest: on the 26.04 image some runners have no Ubuntu archive in
+# The browser jobs are pinned to 24.04, not ubuntu-latest: on the 26.04 image some runners have no Ubuntu archive in
 # apt's sources, and `playwright install --with-deps` failed with "Unable to locate package
 # fonts-…" (exit 100) before any test ran. Move to a newer image on purpose, once Playwright's
 # dependencies install there.
 jobs:
   checks:
     name: Checks (Node ${{ matrix.node-version }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -49,7 +49,7 @@ jobs:
   # whenever anything else changed, they all run.
   changes:
     name: What changed
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
@@ -389,7 +389,7 @@ jobs:
     name: Dart core
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -416,7 +416,7 @@ jobs:
     name: Flutter
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
       FLUTTER_VERSION: 3.50.2
