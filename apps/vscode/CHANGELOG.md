@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 / 2026-12-10
+
+- **Thinking levels**: `dudkoAgent.thinking` (user settings only) and a chip in the chat - Default,
+  Off, Low, Medium, High, and Extra high / Max where the provider takes them (#434).
+- **Helper agents**: the agent can start helpers (`spawn_subagent`, `dudkoAgent.subagents`, on by
+  default) - read-only unless given tools, every edit, command and push asked as before (#431).
+- On the Node core 1.8.0 and agent-web-ui 1.10.0.
+
 ## 1.2.2 / 2026-12-10
 
 - The chat: after New chat, the first message no longer leaves an empty chat until the answer comes (#425).
