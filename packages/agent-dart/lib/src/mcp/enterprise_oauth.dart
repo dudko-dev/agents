@@ -68,6 +68,15 @@ const enterpriseAssertionAlgorithms = [
   'PS512',
 ];
 
+/// A key that signs a `private_key_jwt` client assertion WITHOUT handing its private part over -
+/// the port's counterpart of the browser core's non-extractable `CryptoKey`: a WebCrypto key in
+/// IndexedDB, a key read from the platform's secure storage at signing time, a hardware keystore.
+/// [sign] answers the JWS signature (for ES*, the fixed-size `r || s`) of [input] under
+/// [algorithm]; it throws for an algorithm it cannot sign with. Pass it as `privateKey`.
+abstract interface class EnterpriseAssertionSigner {
+  Future<List<int>> sign(String algorithm, List<int> input);
+}
+
 /// The enterprise identity provider (`EnterpriseIdpOptions`).
 class EnterpriseIdpOptions {
   const EnterpriseIdpOptions({
@@ -100,8 +109,9 @@ class EnterpriseIdpOptions {
   /// `client_secret_basic` (the default with a secret), `client_secret_post` or `private_key_jwt`.
   final String? clientAuthMethod;
 
-  /// The key for `private_key_jwt`, as a private JWK. Never stored, logged or put in an error.
-  final Map<String, Object?>? privateKey;
+  /// The key for `private_key_jwt`: a private JWK (`Map`) - never stored, logged or put in an
+  /// error - or an [EnterpriseAssertionSigner], whose private part this package never sees.
+  final Object? privateKey;
 
   /// `kid` header of the assertion.
   final String? keyId;
@@ -218,9 +228,10 @@ String _redact(String message, Iterable<String?> secrets) {
   return out;
 }
 
-/// The strings of a key that must never be seen: a JWK's private members.
-List<String> _keySecrets(Map<String, Object?>? key) => [
-  if (key != null)
+/// The strings of a key that must never be seen: a JWK's private members. A signer has none to
+/// read.
+List<String> _keySecrets(Object? key) => [
+  if (key is Map)
     for (final m in const ['d', 'p', 'q', 'dp', 'dq', 'qi', 'k'])
       if (key[m] is String && (key[m] as String).isNotEmpty) key[m] as String,
 ];
@@ -270,6 +281,59 @@ String createClientAssertion({
   List<int> signature;
   try {
     signature = jwsSign(algorithm, privateKey, utf8.encode(input));
+  } catch (_) {
+    throw StateError(
+      'Enterprise MCP authorization: could not sign the client assertion with $algorithm; check that privateKey is a private key for that algorithm',
+    );
+  }
+  return '$input.${_b64(signature)}';
+}
+
+/// [createClientAssertion] with either kind of key: a private JWK, or an
+/// [EnterpriseAssertionSigner] asked for the signature (the same claims, header and failure).
+Future<String> signClientAssertion({
+  required String clientId,
+  required String audience,
+  required Object privateKey,
+  required String algorithm,
+  String? keyId,
+  String? type,
+  DateTime Function()? now,
+}) async {
+  if (privateKey is Map) {
+    return createClientAssertion(
+      clientId: clientId,
+      audience: audience,
+      privateKey: privateKey.cast<String, Object?>(),
+      algorithm: algorithm,
+      keyId: keyId,
+      type: type,
+      now: now,
+    );
+  }
+  if (privateKey is! EnterpriseAssertionSigner) {
+    throw StateError(
+      'Enterprise MCP authorization: privateKey must be a private JWK or an EnterpriseAssertionSigner',
+    );
+  }
+  final at = (now ?? DateTime.now)().millisecondsSinceEpoch ~/ 1000;
+  final header = {
+    'alg': algorithm,
+    'typ': type == 'JWT' ? 'JWT' : 'client-authentication+jwt',
+    'kid': ?(keyId != null && keyId.isNotEmpty ? keyId : null),
+  };
+  final payload = {
+    'iss': clientId,
+    'sub': clientId,
+    'aud': audience,
+    'jti': _uuid(),
+    'iat': at,
+    'exp': at + _clientAssertionLifetimeSeconds,
+  };
+  final input = '${_b64Json(header)}.${_b64Json(payload)}';
+  List<int> signature;
+  try {
+    signature = await privateKey.sign(algorithm, utf8.encode(input));
   } catch (_) {
     throw StateError(
       'Enterprise MCP authorization: could not sign the client assertion with $algorithm; check that privateKey is a private key for that algorithm',
@@ -460,7 +524,7 @@ class McpEnterpriseOAuthProvider implements McpAuthProvider {
     required FutureOr<String> Function() getIdToken,
     String? clientSecret,
     String? clientAuthMethod,
-    Map<String, Object?>? privateKey,
+    Object? privateKey,
     String? keyId,
     String? algorithm,
     String? assertionAudience,
@@ -503,7 +567,7 @@ class McpEnterpriseOAuthProvider implements McpAuthProvider {
   final FutureOr<String> Function() _getIdToken;
   final String? _clientSecret;
   final String? _clientAuthMethod;
-  final Map<String, Object?>? _privateKey;
+  final Object? _privateKey;
   final String? _keyId;
   final String? _algorithm;
   final String? _assertionAudience;
@@ -565,6 +629,9 @@ class McpEnterpriseOAuthProvider implements McpAuthProvider {
         'clientSecret needs expectedIssuer: without the issuer of the authorization server, the MCP server decides who receives the secret',
       );
     }
+    if (_privateKey != null && _privateKey is! Map && _privateKey is! EnterpriseAssertionSigner) {
+      _configError('privateKey must be a private JWK or an EnterpriseAssertionSigner');
+    }
     if (method == 'private_key_jwt') {
       if (_privateKey == null || !enterpriseAssertionAlgorithms.contains(_algorithm)) {
         _configError(
@@ -594,6 +661,11 @@ class McpEnterpriseOAuthProvider implements McpAuthProvider {
       );
     }
     _checkAssertionShape('idp.', idp.clientAuthMethod, idp.assertionAudience, idp.assertionType);
+    if (idp.privateKey != null &&
+        idp.privateKey is! Map &&
+        idp.privateKey is! EnterpriseAssertionSigner) {
+      _configError('idp.privateKey must be a private JWK or an EnterpriseAssertionSigner');
+    }
     if (idp.clientAuthMethod == 'private_key_jwt') {
       if (idp.privateKey == null || !enterpriseAssertionAlgorithms.contains(idp.algorithm)) {
         _configError(
@@ -761,7 +833,7 @@ class McpEnterpriseOAuthProvider implements McpAuthProvider {
     String? clientAssertion;
     if (idp.clientAuthMethod == 'private_key_jwt') {
       try {
-        clientAssertion = createClientAssertion(
+        clientAssertion = await signClientAssertion(
           clientId: idp.clientId,
           audience: idp.assertionAudience == 'token-endpoint' ? idp.tokenEndpoint : idp.issuer!,
           privateKey: idp.privateKey!,
@@ -827,7 +899,7 @@ class McpEnterpriseOAuthProvider implements McpAuthProvider {
       }
       String assertion;
       try {
-        assertion = createClientAssertion(
+        assertion = await signClientAssertion(
           clientId: _clientId,
           audience: audience,
           privateKey: _privateKey!,

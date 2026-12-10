@@ -106,3 +106,29 @@ Uint8List jwsSign(String algorithm, Map<String, Object?> jwk, List<int> input) {
   }
   throw ArgumentError('unknown algorithm');
 }
+
+String _b64Int(BigInt n, int length) => base64Url.encode(_fixed(n, length)).replaceAll('=', '');
+
+/// A new P-256 key pair for ES256 as a private JWK (`kty`, `crv`, `x`, `y`, `d`), from a secure
+/// random source: what a host keeps in its secure storage and hands to [jwsSign] at signing time.
+Map<String, Object?> generateEs256PrivateJwk() {
+  final generator = ECKeyGenerator()
+    ..init(ParametersWithRandom(ECKeyGeneratorParameters(ECCurve_secp256r1()), _random()));
+  final pair = generator.generateKeyPair();
+  final private = pair.privateKey;
+  final public = pair.publicKey;
+  return {
+    'kty': 'EC',
+    'crv': 'P-256',
+    'x': _b64Int(public.Q!.x!.toBigInteger()!, 32),
+    'y': _b64Int(public.Q!.y!.toBigInteger()!, 32),
+    'd': _b64Int(private.d!, 32),
+  };
+}
+
+/// The public half of a JWK: its private members (`d`, `p`, `q`, `dp`, `dq`, `qi`, `k`, `oth`)
+/// left out.
+Map<String, Object?> publicJwkOf(Map<String, Object?> jwk) => {
+  for (final e in jwk.entries)
+    if (!const {'d', 'p', 'q', 'dp', 'dq', 'qi', 'k', 'oth'}.contains(e.key)) e.key: e.value,
+};

@@ -324,10 +324,11 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   server down until it is connected again (`down`). `reconnection` also sets the 2025 GET stream's
   backoff. The 2025 GET stream is opened
   only when `onToolsChanged` is given (it carries nothing else this client reads).
-- **Enterprise-managed authorization's key** is a private JWK the host hands over: the browser core
-  can also take a non-extractable WebCrypto `CryptoKey` (page script uses it, never reads it); Dart
-  has no such key store, so the key is in the app's memory (keep it in the platform's secure
-  storage). The flow is written out (the browser core leans on the MCP SDK's `auth()` for
+- **Enterprise-managed authorization's key** is a private JWK, or - the browser core's
+  non-extractable WebCrypto `CryptoKey` - an `EnterpriseAssertionSigner` (`privateKey` takes
+  either): an object that signs and never hands the key over (a platform keystore, a vault read at
+  signing time; `dudko_agent_flutter`'s `openMcpEnterpriseKey` is one, WebCrypto on the web).
+  `generateEs256PrivateJwk` / `publicJwkOf` make a key for such a store. The flow is written out (the browser core leans on the MCP SDK's `auth()` for
   discovery and the grant): the same requests, the same checks.
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
 
