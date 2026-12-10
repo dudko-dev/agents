@@ -18,6 +18,14 @@ export type {
   McpServerInstructions,
   McpServerProtocol,
 } from './shared.js'
+// HTTP+SSE: a dropped stream opened again (`McpHttpServerConfig.reconnection`); a call that failed
+// for it throws `McpSseUnavailableError` (`reason`: 'dropped' | 'reconnecting' | 'down').
+export {
+  MCP_SSE_RECONNECTION_DEFAULTS,
+  McpSseUnavailableError,
+  mcpSseReconnectDelay,
+} from './sse-reconnect.js'
+export type { McpSseReconnectionOptions, McpSseUnavailableReason } from './sse-reconnect.js'
 export {
   MCP_ELICITATION_MAX_PER_RUN,
   MCP_ELICITATION_MAX_PER_TOOL_CALL,

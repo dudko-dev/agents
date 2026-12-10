@@ -250,6 +250,22 @@ export interface ILocalMcpServer {
   closeListenStreams: () => Promise<number>
   /** `subscriptions/listen` requests that `listenFaults.answer = 'silent'` holds right now. */
   heldListens: () => number
+  /**
+   * Mutable (with `sse`): make the HTTP+SSE transport misbehave. `dropOnCall: '<tool>'`: the next
+   * `tools/call` of that tool is taken (202) and NOT run - its stream is cut instead, abruptly,
+   * with no answer: a call in flight when the network drops (the switch clears itself, so a
+   * client that comes back finds the tool working). `refuse: true`: every new `GET /sse` is
+   * answered 503 while it is set - a server that does not come back.
+   */
+  sseFaults: { dropOnCall?: string; refuse?: boolean }
+  /**
+   * End every open HTTP+SSE stream abruptly (with `sse`): the connection is cut, no event sent,
+   * the session gone with it - what a client sees when the network or a proxy drops it. Returns
+   * how many there were.
+   */
+  dropSseStreams: () => number
+  /** The HTTP+SSE streams open right now (with `sse`): wait for a client to come back with it. */
+  sseStreams: () => number
   /** Mutable: make the elicitation tools misbehave (with `elicitationTools`). */
   elicitationFaults: IElicitationFaults
   /** Mutable: make the app resource misbehave (with `appTools`). */
@@ -866,7 +882,21 @@ export const startLocalMcpServer = async (
 
   // ── the deprecated HTTP+SSE transport (2024-11-05), with `sse: true` ──────
   const sseSessions = new Map<string, SSEServerTransport>()
+  // The stream of each session, to cut it (`sseFaults`, `dropSseStreams`).
+  const sseResponses = new Map<string, ServerResponse>()
+  const sseFaults: { dropOnCall?: string; refuse?: boolean } = {}
+  const dropSse = (sessionId: string): boolean => {
+    const res = sseResponses.get(sessionId)
+    if (!res) return false
+    sseResponses.delete(sessionId)
+    res.destroy()
+    return true
+  }
   const serveSse = async (res: ServerResponse): Promise<void> => {
+    if (sseFaults.refuse) {
+      json(res, 503, { error: 'unavailable' })
+      return
+    }
     const transport = new SSEServerTransport('/messages', res)
     const gone = new Promise<void>((resolve) => {
       res.on('close', resolve)
@@ -877,8 +907,10 @@ export const startLocalMcpServer = async (
       gone,
     )
     sseSessions.set(transport.sessionId, transport)
+    sseResponses.set(transport.sessionId, res)
     res.on('close', () => {
       sseSessions.delete(transport.sessionId)
+      sseResponses.delete(transport.sessionId)
       void server.close()
     })
     await server.connect(transport)
@@ -892,6 +924,20 @@ export const startLocalMcpServer = async (
     const transport = sessionId ? sseSessions.get(sessionId) : undefined
     if (!transport) {
       json(res, 404, { error: 'unknown session' })
+      return
+    }
+    // `sseFaults.dropOnCall`: the call is taken and never run; its session's stream is cut.
+    if (
+      sseFaults.dropOnCall !== undefined &&
+      isObject(message) &&
+      message.method === 'tools/call' &&
+      isObject(message.params) &&
+      message.params.name === sseFaults.dropOnCall
+    ) {
+      sseFaults.dropOnCall = undefined
+      res.writeHead(202)
+      res.end()
+      dropSse(sessionId!)
       return
     }
     if (isObject(message) && message.method === 'initialize' && isObject(message.params)) {
@@ -1259,6 +1305,13 @@ export const startLocalMcpServer = async (
     structuredFaults,
     protocolFaults,
     listenFaults,
+    sseFaults,
+    dropSseStreams: () => {
+      let n = 0
+      for (const id of [...sseResponses.keys()]) if (dropSse(id)) n += 1
+      return n
+    },
+    sseStreams: () => sseResponses.size,
     dropListenStreams: () => {
       const open = [...listenStreams]
       for (const res of open) {

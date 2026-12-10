@@ -1016,6 +1016,23 @@ value, or another `transport`, fails that server with the reason, and the others
 page reaches such a server only if it answers CORS for both the stream and the messages' endpoint.
 The Node sibling's name and rules.
 
+On this transport the stream IS the session, so a stream that drops (the network, a proxy, a
+server restart) takes the session with it. The connector opens a new one by itself, with the
+backoff Streamable HTTP's `reconnection` describes - the same option and defaults:
+`initialReconnectionDelay` 1 000 ms, `reconnectionDelayGrowFactor` 1.5, `maxReconnectionDelay`
+30 000 ms, `maxRetries` 5. A new stream is a new session: the handshake (`initialize`) and the
+listing run again, and the mounted tool names stay as they are; when the new listing differs
+from the one the tools were mounted from, the tools-changed callback fires as it does for
+`notifications/tools/list_changed` (the refresh is yours, as ever). A call that was in flight when
+the stream dropped fails with `McpSseUnavailableError` (`reason: 'dropped'`) and is **never sent
+again** - a tool call is not idempotent, and whether the server ran it is unknown. A call made
+while the connector reconnects waits for it, at most the server's connect deadline
+(`connectTimeoutMs`, 30 s by default), and then fails (`'reconnecting'`). After `maxRetries` failed
+attempts the server is given up on: an `error` line in the log, and every call fails (`'down'`)
+until you connect it again (a new connection works as it always did). Each drop and each failed
+attempt is a `warn` line in the log, the reconnection an `info` one; nothing is tried after
+`close()`.
+
 ### The protocol revision: `protocol`
 
 `McpHttpServerConfig.protocol` is `'legacy'` (default), `'auto'` or `'modern'`; any other value

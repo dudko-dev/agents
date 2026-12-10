@@ -419,6 +419,12 @@
     `listenFaults` / `dropListenStreams` / `closeListenStreams` on virtual time, and a child
     process, `tests/fixtures/mcp-listen-exit.ts`, proves close leaves no timer). Every rule needs
     a mutation check. No setting, by design (the browser's `docs/design.md` says why).
+  - `mcp-sse-reconnect.ts` (pure, no imports): `transport: 'sse'` - a dropped HTTP+SSE stream
+    opened again (a new session; the names kept; a call in flight failed and never sent again;
+    calls made meanwhile wait at most the connect deadline; `down` after `reconnection.maxRetries`).
+    A COPY of the browser sibling's `src/mcp/sse-reconnect.ts`, byte for byte - change both and the
+    Dart port (`tests/mcp-sse-reconnect.test.ts` compares them, tests every rule on fakes and the
+    wiring against the test server's `sseFaults`). Every rule has a mutation check.
   - `mcp-skills.ts` (pure, no imports; `skills: true` on a server, EXPERIMENTAL - the MCP Skills
     extension `io.modelcontextprotocol/skills`, Beta, written against 2026-07-28): the rules on a
     server's entries (`mcpSkillEntryRefusal`: URI last segment = frontmatter name, the naming

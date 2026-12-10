@@ -1,0 +1,46 @@
+{
+  "protocolVersion": "1",
+  "name": "mcp-legacy-sse-drop",
+  "description": "Planning off, one MCP server on the deprecated HTTP+SSE transport whose stream the runner's server cuts when the first call arrives (`sseFaults.dropOnCall`: the call taken and never run). The call in flight fails (`ok: false`) and is never sent again; the core opens a new stream by itself (a new session: initialize again, the tools listed again) and the model's next call, under the same mounted name, reaches the new session and is answered.",
+  "agent": {
+    "planning": false,
+    "synthesize": false,
+    "maxIterations": 4,
+    "maxStepsPerTask": 6
+  },
+  "mcp": {
+    "servers": {
+      "old": { "transport": "sse", "sseFaults": { "dropOnCall": "echo" } }
+    }
+  },
+  "goal": "Echo d.",
+  "model": {
+    "rules": [
+      {
+        "when": { "stage": "replanner" },
+        "reply": { "json": { "mode": "finish", "decision": "finish", "reason": "done" } }
+      },
+      {
+        "when": { "stage": "executor", "toolResults": 0 },
+        "reply": { "toolCalls": [{ "name": "old__echo", "args": { "text": "lost" } }] }
+      },
+      {
+        "when": { "stage": "executor", "toolResults": 1 },
+        "reply": { "toolCalls": [{ "name": "old__echo", "args": { "text": "d" } }] }
+      }
+    ],
+    "fallback": { "text": "The server said echo:d." }
+  },
+  "expect": {
+    "events": [
+      { "type": "step.tool-call", "name": "old__echo", "input": { "text": "lost" } },
+      { "type": "step.tool-result", "name": "old__echo", "ok": false },
+      { "type": "step.tool-call", "name": "old__echo", "input": { "text": "d" } },
+      { "type": "step.tool-result", "name": "old__echo", "ok": true, "output": "echo:d" },
+      { "type": "final", "text": "The server said echo:d." }
+    ],
+    "absent": [{ "type": "step.tool-result", "name": "old__echo", "output": "echo:lost" }],
+    "result": { "text": "The server said echo:d.", "steps": 1 },
+    "stages": ["executor", "executor", "executor"]
+  }
+}

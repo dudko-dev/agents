@@ -12,12 +12,12 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 
 import '../abort.dart';
 import 'shared.dart';
+import 'sse_reconnect.dart';
 
 /// The SDK's request deadline (`DEFAULT_REQUEST_TIMEOUT_MSEC`).
 const mcpDefaultRequestTimeoutMs = 60000;
@@ -245,6 +245,7 @@ class McpTransport {
     this.maxMessageBytes = mcpMaxMessageBytes,
     this.log,
     this.sse = false,
+    this.reconnection = mcpSseReconnectionDefaults,
   });
 
   final Uri url;
@@ -261,6 +262,14 @@ class McpTransport {
   /// event names where to POST (the same origin only); every answer and notice arrives on that
   /// stream. The 2025 revisions only.
   final bool sse;
+
+  /// The backoff of the 2025 GET stream (the SDK's `reconnectionOptions`); for [sse] the
+  /// connector's (`sse_reconnect.dart`), not this transport's.
+  final McpSseReconnection reconnection;
+
+  /// HTTP+SSE: the stream dropped after the session was up (its reason). Called BEFORE the
+  /// requests waiting on it fail, so the connector counts the drop first. Not after [close].
+  void Function(String why)? onSseDropped;
 
   McpNotificationHandler? onNotification;
   McpServerRequestHandler? onRequest;
@@ -726,12 +735,20 @@ class McpTransport {
           if (notices.isNotEmpty) unawaited(_dispatch(notices, null));
         },
         onError: (Object e) {
-          if (!endpoint.isCompleted) endpoint.completeError(e);
+          if (!endpoint.isCompleted) {
+            endpoint.completeError(e);
+          } else if (!_closed) {
+            onSseDropped?.call('$e');
+          }
           _failSse(e);
         },
         onDone: () {
           final ended = StateError('the MCP server ended the SSE stream');
-          if (!endpoint.isCompleted) endpoint.completeError(ended);
+          if (!endpoint.isCompleted) {
+            endpoint.completeError(ended);
+          } else if (!_closed) {
+            onSseDropped?.call('the server ended the stream');
+          }
           _failSse(ended);
           if (!_closed) log?.call('warn', 'the SSE stream ended');
         },
@@ -820,7 +837,8 @@ class McpTransport {
   var _getAttempts = 0;
   String? _lastEventId;
 
-  /// The SDK's reconnection backoff, as the browser core sets it.
+  /// The SDK's reconnection backoff, as the browser core sets it (the defaults of
+  /// [reconnection]).
   static const getInitialDelayMs = 1000;
   static const getMaxDelayMs = 30000;
   static const getGrowFactor = 1.5;
@@ -895,16 +913,11 @@ class McpTransport {
 
   void _scheduleGet(String why) {
     if (_closed) return;
-    if (_getAttempts >= getMaxRetries) {
+    if (_getAttempts >= reconnection.maxRetries) {
       log?.call('warn', '$why; gave up after $_getAttempts attempts');
       return;
     }
-    final delay =
-        _retryHint ??
-        math.min(
-          getMaxDelayMs,
-          (getInitialDelayMs * math.pow(getGrowFactor, _getAttempts)).round(),
-        );
+    final delay = _retryHint ?? mcpSseReconnectDelay(reconnection, _getAttempts);
     _getAttempts += 1;
     log?.call('info', '$why; reconnecting in $delay ms');
     _getRetry = Timer(Duration(milliseconds: delay), () => unawaited(_openGet()));

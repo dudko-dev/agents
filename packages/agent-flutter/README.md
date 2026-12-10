@@ -368,6 +368,21 @@ connects what is on.
   (the core's provider: the guards of the browser core), the access token in the vault under the
   server's address and deleted with it; a provider made for another address is refused. Without
   `enterpriseProvider` the form does not offer the kind and such a server does not connect.
+  The client's signing key (`private_key_jwt`) is never a JWK the app holds: `openMcpEnterpriseKey(keyId:
+  'corp')` makes an ES256 key the first time (or imports one, `importJwk:`, the first time only)
+  and answers an `McpEnterpriseKey` - an `EnterpriseAssertionSigner` the core's provider takes as
+  `privateKey` (`algorithm: 'ES256'`, `keyId: key.keyId`); register `await key.publicJwk()` with
+  the IdP / the authorization server. Where the key lives:
+
+  | Platform | The private key |
+  | --- | --- |
+  | Web | a WebCrypto ECDSA P-256 `CryptoKey`, made or imported NON-EXTRACTABLE, in IndexedDB (`<namespace>-mcp-keys`) - the vault's design: script, this package included, can only sign with it (`crypto.subtle.sign`), never read it |
+  | Android, iOS, macOS, Windows, Linux | the private JWK in the app's secure vault (flutter_secure_storage: Keystore-backed encryption, the Keychain, DPAPI, libsecret) under `mcp-enterprise-key:<keyId>`, read for each signature and let go with it - never in a field, sembast, a log or an error |
+
+  No maintained permissive package offers hardware-backed, non-exportable P-256 signing (Android
+  Keystore / Secure Enclave) at the reach this package asks of a dependency (checked 2026-12: the
+  closest, MIT-licensed `biometric_signature`, has some 39 000 downloads a month), so mobile keeps
+  the vault. An app that has its own keystore passes any `EnterpriseAssertionSigner` instead.
 - **A server's skills** (`McpServerSpec(skills: true)`, 2026-07-28 only - `protocol` `auto` or
   `modern`; `skillsDynamic` also takes its generated skills): they join the agent's catalog as
   `<server>/<skill>` through `applyTo` (the core's MCP skills: verified, under a third-party
@@ -386,7 +401,13 @@ connects what is on.
   proxy's window and origin, a second handshake stopping the app. On the web an `<iframe>` in the
   page (`pageOrigin` is the page's own); on Android, iOS and macOS a WebView (`webview_flutter`)
   whose page is given `pageOrigin` - an origin the sandbox page's allowed hosts must list - and
-  holds the same `<iframe>` and a relay to Dart. The app's JSON-RPC is agent-web-ui's bridge, ported
+  holds the same `<iframe>` and a relay to Dart. On Linux and Windows (no embedded web view) the
+  extension is not even declared to the server (`McpAppHost.supported`, which a host may override
+  with `McpAppHost.supportedOverride`, or `McpServers(appsSupported:)`): by the extension's own
+  negotiation the server answers with its text results, and its tools for an app alone are not
+  offered (the server's apps are handled as declined: no app of it is read, no `mcp.app` event, so
+  no frame or "cannot be shown here" plaque is drawn for it).
+  The app's JSON-RPC is agent-web-ui's bridge, ported
   (`McpAppBridge`: the allow-list, the checks, three in flight); its tool calls go through the
   agent's consent gate (the card says the app asks; Approve / Always allow are `ArmedButton`s);
   links, messages, files and sampling requests are cards above the message box
@@ -421,7 +442,7 @@ no general `resources/*` or `prompts/*` API (only what skills and apps read), so
 | Streamable HTTP, the 2025 revisions (`initialize`, `Mcp-Session-Id`, the GET stream of notices) | yes | yes | `agent-dart/test/mcp_test.dart` (a legacy server) |
 | Streamable HTTP, 2026-07-28 (`server/discover`, `Mcp-Method` / `Mcp-Name`, `subscriptions/listen` reopened with backoff) | yes | yes | `mcp_test.dart` (a modern server), core scenario `16-mcp-tool-call` |
 | `protocol: legacy / auto / modern` (decided once; `auto` falls back, `modern` refuses a 2025 server) | yes | yes (the add form) | `mcp_test.dart` "auto speaks 2025…", `mcp_servers_test.dart` |
-| HTTP+SSE, the deprecated 2024-11-05 transport (`transport: 'sse'`, the 2025 revisions only; the endpoint on the stream's own origin) | yes | yes (the add form's Transport) | `mcp_test.dart` "HTTP+SSE…", `mcp_servers_test.dart` "HTTP+SSE…", core scenario `mcp-legacy-sse` |
+| HTTP+SSE, the deprecated 2024-11-05 transport (`transport: 'sse'`, the 2025 revisions only; the endpoint on the stream's own origin); a dropped stream opened again by the core (a new session, the names kept, a call in flight failed and never sent again, `reconnection`'s backoff, then down) | yes | yes (the add form's Transport) | `mcp_test.dart` "HTTP+SSE…", `mcp_sse_reconnect_test.dart`, `mcp_servers_test.dart` "HTTP+SSE…", core scenarios `mcp-legacy-sse`, `mcp-legacy-sse-drop` |
 | Per-server connect deadline, one failing server never holds the others | yes | yes | `mcp_test.dart` "one failing server…" |
 | Message size and request deadline bounds (16 MiB, 60 s) | yes (the port's own; the SDK has none) | yes | `mcp_test.dart` "bounds" |
 | CORS diagnosis (`diagnoseMcpCors`) | n/a off the web | no (the web build reports the browser's failure as is) | - |

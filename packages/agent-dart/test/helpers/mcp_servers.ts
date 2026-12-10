@@ -4,7 +4,7 @@
 // one JSON command per stdin line with one JSON line: `state` (what the servers saw), `notify`
 // (a tool list change), `addTool` / `removeTool`, `set` (a switch: `advertised`, `faults`,
 // `listenFaults`, `structuredFaults`), `revokeTokens`, `addToken` (a bearer the MCP server takes),
-// `dropListen`, `closeListen`. Loopback only, like the servers themselves.
+// `dropListen`, `closeListen`, `dropSse` (cut every HTTP+SSE stream; `set` `sseFaults` too). Loopback only, like the servers themselves.
 import { createInterface } from 'node:readline'
 import { startLocalMcp } from '../../../test-servers/src/index.ts'
 
@@ -26,6 +26,7 @@ const state = () => ({
   skillReads: mcp.skillReads,
   skillGets: mcp.skillGets,
   skillDirectoryReads: mcp.skillDirectoryReads,
+  sseStreams: mcp.sseStreams(),
 })
 
 process.stdout.write(
@@ -77,6 +78,9 @@ lines.on('line', (line) => {
         break
       case 'dropListen':
         out = { dropped: mcp.dropListenStreams() }
+        break
+      case 'dropSse':
+        out = { dropped: mcp.dropSseStreams() }
         break
       case 'closeListen':
         out = { closed: await mcp.closeListenStreams() }

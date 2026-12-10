@@ -14,6 +14,8 @@ import 'mcp_app_surface.dart';
 
 McpAppSurface? createPlatformSurface() => _IframeSurface();
 
+bool platformSurfaceSupported() => true;
+
 String? platformPageOrigin() {
   final origin = web.window.location.origin;
   return origin.isEmpty || origin == 'null' ? null : origin;

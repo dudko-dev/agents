@@ -37,6 +37,10 @@ export interface ICoreMcpServer {
   // 'sse': reached over the deprecated HTTP+SSE transport (2024-11-05; the 2025 revisions only),
   // at its stream's URL. Absent: Streamable HTTP.
   transport?: 'sse'
+  // With `transport: 'sse'`: the test server's `sseFaults` from the start - `dropOnCall: '<tool>'`
+  // cuts the stream when that tool's first call arrives (the call taken and never run), so the
+  // core must reconnect by itself (a new session) and fail the call in flight.
+  sseFaults?: { dropOnCall?: string }
   // 'enterprise': behind enterprise-managed authorization (ID-JAG) - the runner starts the test
   // enterprise IdP and an authorization server that takes only the jwt-bearer grant with the
   // server, and the harness connects through its core's enterprise provider (`enterprise` in
