@@ -9,6 +9,7 @@ import { BRIDGE_BASE_URL, hostMessageOf, type WebviewMessage } from '../protocol
 import { testRunView } from '../test-run.ts'
 import { createSetupUi } from './setup-ui.ts'
 import { createChatsUi } from './chats-ui.ts'
+import { isThinkingSetting, thinkingLevelsFor, thinkingSettingOf } from '../thinking.ts'
 import { applyVscodeTheme } from './theme.ts'
 
 interface VsCodeApi {
@@ -29,6 +30,9 @@ interface ChatElement extends HTMLElement {
   composer?: unknown
   renderToolCard?: (call: { name: string; status: string; output?: unknown }) => Node | undefined
   run?: (goal: string) => Promise<unknown>
+  options?: unknown
+  thinking?: string
+  thinkingLevels?: string[]
 }
 
 const vscode = acquireVsCodeApi()
@@ -51,6 +55,7 @@ const themeOf = (body: HTMLElement): 'light' | 'dark' =>
 let chat: ChatElement | undefined
 /** A new conversation: the chat's own reset (a new session with the next message). */
 const newConversation = (): void => {
+  chatSession = undefined
   if (!chat) return
   if (typeof chat.reset === 'function') chat.reset()
   else chat.session = undefined
@@ -125,15 +130,36 @@ const composerOf = () => {
   }
 }
 
+/**
+ * The Thinking chip: the levels the chat's provider has (`thinkingLevelsFor`), at the level of
+ * `dudkoAgent.thinking` - or Auto when that provider lacks it (nothing sent). Set from the host's
+ * setup state, so a change in Settings (or ⚙) moves the chip; the chip's own change is written
+ * back to the setting (`set-pref`, the person's user settings), so the pick sticks.
+ */
+const thinkingOf = () => {
+  const state = setup.state()
+  const levels = thinkingLevelsFor(state?.main?.provider)
+  const wanted = thinkingSettingOf(state?.prefs.thinking)
+  return { levels, level: levels.includes(wanted) ? wanted : 'auto' }
+}
+/** The levels the chat element was made with (an agent on a server reads them only then). */
+let madeLevels = ''
+/** The level the chip shows now (the setting's, as last applied or picked). */
+let shownLevel = ''
+
 /** The editor's context the host sent last (empty: nothing is shared). */
 let editorContext: Record<string, string> = {}
 const sharing = () => ({ extra: () => editorContext })
 
-const mount = (lang: string, sessionId: string | undefined): void => {
-  if (chat) return
+/** The chat's language and session (a chat made again keeps both). */
+let chatLang = 'en'
+let chatSession: string | undefined
+
+/** One `<dd-agent-chat>` on the gateway through the bridge, on the session given. */
+const makeChat = (sessionId: string | undefined): ChatElement => {
   const el = document.createElement('dd-agent-chat') as ChatElement
   el.id = 'chat'
-  el.lang = lang
+  el.lang = chatLang
   el.setAttribute('theme', themeOf(document.body))
   el.emptyState =
     'Ask about this project, or ask for a change: every change is shown in a diff and asked here first.'
@@ -143,33 +169,80 @@ const mount = (lang: string, sessionId: string | undefined): void => {
   // settings, all off by default): the chat's "Sharing" chip shows it before a message goes.
   el.pageContext = sharing()
   el.composer = composerOf()
+  // The Thinking chip under the message box (the element's own, off unless asked for): the
+  // levels before the level (a level not offered is ignored), both before `backend`.
+  el.options = { showThinking: true }
+  const t = thinkingOf()
+  el.thinkingLevels = t.levels
+  el.thinking = t.level
+  madeLevels = JSON.stringify(t.levels)
+  shownLevel = t.level
+  el.addEventListener('dd-agent-thinking-change', (event) => {
+    const level = (event as CustomEvent<{ thinking?: unknown }>).detail?.thinking
+    if (!isThinkingSetting(level)) return
+    // The setting holds it next: the setup state that says so finds the chip already there.
+    shownLevel = level
+    vscode.postMessage({ type: 'set-pref', key: 'thinking', value: level })
+  })
   el.renderToolCard = (call) =>
     call.name === 'run_tests' && call.status === 'done' ? testRunCard(call.output) : undefined
   if (sessionId) el.session = sessionId
   el.addEventListener('dd-agent-session', (event) => {
     const id = (event as CustomEvent<{ sessionId?: string }>).detail?.sessionId
+    chatSession = id
     vscode.postMessage({ type: 'session', sessionId: id ?? null })
     chats.setCurrent(id)
   })
-  chats.setCurrent(sessionId)
   el.backend = BRIDGE_BASE_URL
-  document.getElementById('root')!.append(header(), setup.panel, chats.panel, setup.card, el)
-  applyVscodeTheme(el)
-  // Not set up yet (no key, no model): the setup card in the chat's place, never a message
-  // telling the person to run a command.
-  const show = (ready: boolean) => {
-    el.hidden = !ready
-    setup.card.hidden = ready
+  return el
+}
+
+/** Not set up yet (no key, no model): the setup card in the chat's place. */
+const showChat = (ready: boolean): void => {
+  if (chat) chat.hidden = !ready
+  setup.card.hidden = ready
+}
+
+/**
+ * The chip follows the setup. A new level: set on the chat. New LEVELS (the chat's provider
+ * changed): the chat made again on its session - an agent on a server takes its levels only when
+ * it is made; the transcript comes back from the gateway, as when the view is shown again.
+ */
+const followThinking = (): void => {
+  if (!chat) return
+  const t = thinkingOf()
+  if (JSON.stringify(t.levels) !== madeLevels) {
+    const old = chat
+    chat = makeChat(chatSession)
+    old.replaceWith(chat)
+    applyVscodeTheme(chat)
+    showChat(setup.state()?.ready ?? true)
+    return
   }
-  setup.onChange(show)
-  // The quick model switch follows the host's setup (⚙ → Models changes it too).
+  if (t.level === shownLevel) return
+  shownLevel = t.level
+  chat.thinking = t.level
+}
+
+const mount = (lang: string, sessionId: string | undefined): void => {
+  if (chat) return
+  chatLang = lang
+  chatSession = sessionId
+  chat = makeChat(sessionId)
+  chats.setCurrent(sessionId)
+  document.getElementById('root')!.append(header(), setup.panel, chats.panel, setup.card, chat)
+  applyVscodeTheme(chat)
+  // Never a message telling the person to run a command: the card.
+  setup.onChange(showChat)
+  // The quick model switch follows the host's setup (⚙ → Models changes it too), and so does the
+  // Thinking chip (the setting, and the levels of the chat's provider).
   setup.onChange(() => {
+    followThinking()
     const next = JSON.stringify(setup.quickModel() ?? null)
     if (next === shownQuick || !chat) return
     chat.composer = composerOf()
   })
-  show(setup.state()?.ready ?? true)
-  chat = el
+  showChat(setup.state()?.ready ?? true)
   new MutationObserver(() => {
     chat?.setAttribute('theme', themeOf(document.body))
   }).observe(document.body, { attributes: true, attributeFilter: ['class'] })
@@ -193,6 +266,7 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
   } else if (message.type === 'chats') {
     chats.receive(message)
   } else if (message.type === 'open-chat') {
+    chatSession = message.sessionId
     if (chat) chat.session = message.sessionId
     chats.setCurrent(message.sessionId)
   } else if (

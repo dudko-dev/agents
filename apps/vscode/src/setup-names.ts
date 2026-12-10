@@ -3,6 +3,8 @@
 // (`webview/setup-ui.ts`), the host checks messages against it (`protocol.ts`) and writes them
 // (`setup.ts`). What each switch does is the setting of the same name (package.json).
 
+import { THINKING_LABELS, THINKING_SETTING_VALUES } from './thinking.ts'
+
 export const PROVIDERS = [
   'anthropic',
   'openai',
@@ -87,6 +89,18 @@ export const PREF_GROUPS: readonly PrefGroup[] = [
         label: 'Changes and commands',
         values: ['ask-writes', 'read-only'],
         valueLabels: ['Ask me each time', 'Read only'],
+      },
+    ],
+  },
+  {
+    title: 'Thinking',
+    hint: 'How hard the model thinks before it answers. More costs more tokens and time. The Thinking chip under the message box changes it too.',
+    prefs: [
+      {
+        key: 'thinking',
+        label: 'Thinking',
+        values: THINKING_SETTING_VALUES,
+        valueLabels: THINKING_LABELS,
       },
     ],
   },

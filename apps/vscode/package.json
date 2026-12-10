@@ -75,7 +75,8 @@
         "dudkoAgent.mcp.servers",
         "dudkoAgent.skills.folders",
         "dudkoAgent.webSearch.enabled",
-        "dudkoAgent.subagents"
+        "dudkoAgent.subagents",
+        "dudkoAgent.thinking"
       ]
     },
     "virtualWorkspaces": {
@@ -269,6 +270,31 @@
             "maximum": 2000000,
             "markdownDescription": "The model's context window, in tokens: the conversation and the steps are compacted to fit it. `0`: 128 000. Set it for a local model - Ollama gives a model a few thousand tokens unless told more (`OLLAMA_CONTEXT_LENGTH`), and this must be what the server gives, not what the model could take. At least 4096.",
             "order": 5
+          },
+          "dudkoAgent.thinking": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "off",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
+            "enumDescriptions": [
+              "Nothing asked: the model thinks as its provider decides",
+              "Ask the model not to think",
+              "A little thinking",
+              "Some thinking",
+              "A lot of thinking",
+              "More than high (Anthropic, OpenAI, Google, xAI)",
+              "The most (Anthropic, OpenAI, DeepSeek)"
+            ],
+            "default": "auto",
+            "scope": "application",
+            "markdownDescription": "How hard the model thinks before it answers (its reasoning effort). The chat's **Thinking** chip under the message box changes it too. More thinking takes longer and costs more tokens. A level the chat's provider does not have is offered nowhere and works as `auto`. User setting only.",
+            "order": 6
           }
         }
       },

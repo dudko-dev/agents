@@ -15,6 +15,9 @@ export interface ScriptedCall {
   toolResults: { name: string; output: unknown }[]
   /** The tools offered on this call. */
   tools: string[]
+  /** The call's portable reasoning level and provider options, as the SDK passed them. */
+  reasoning?: unknown
+  providerOptions?: unknown
 }
 
 export type ScriptedReply =
@@ -60,7 +63,15 @@ const callOf = (options: Record<string, unknown>): ScriptedCall => {
     }
   }
   const tools = ((options.tools ?? []) as { name?: string }[]).map((t) => String(t.name))
-  return { stage: stageOf(system), system, user, toolResults, tools }
+  return {
+    stage: stageOf(system),
+    system,
+    user,
+    toolResults,
+    tools,
+    ...(options.reasoning !== undefined ? { reasoning: options.reasoning } : {}),
+    ...(options.providerOptions !== undefined ? { providerOptions: options.providerOptions } : {}),
+  }
 }
 
 const usage = {

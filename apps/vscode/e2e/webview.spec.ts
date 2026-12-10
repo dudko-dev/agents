@@ -11,6 +11,8 @@ import { createLocalGateway } from '../src/gateway.ts'
 import { BRIDGE_BASE_URL, type HostMessage } from '../src/protocol.ts'
 import { runProcess, shellOf } from '../src/tools/process.ts'
 import { createViewChannel, webviewHtml } from '../src/view-channel.ts'
+import { createKeyStore } from '../src/keys.ts'
+import { createSetup } from '../src/setup.ts'
 import { fsHost, tempDir } from '../tests/helpers/fs-host.ts'
 import { readFileScript, scriptedModel } from '../tests/helpers/scripted-model.ts'
 
@@ -529,6 +531,122 @@ test('a test run: its card wraps the line at spaces; the result under the answer
   await expect(card).toContainText('Failed - 1 failed · 4 passed')
   await expect(card).toContainText('src/retry.test.ts:9')
   expect(await card.locator('b').count()).toBe(0)
+  gateway.close()
+  await runner.dispose()
+})
+
+test('the Thinking chip: the setting’s level, the provider’s levels; a pick goes to the gateway as the message’s `thinking` and into the setting; a change in Settings moves it', async ({
+  page,
+}) => {
+  session = undefined
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  await writeFile(path.join(root, 'src', 'main.ts'), 'export const greeting = "hi"\n')
+  // The person's settings, in memory: a model of Anthropic's, its key saved, thinking `high`.
+  const settings = new Map<string, unknown>([
+    ['model.provider', 'anthropic'],
+    ['model.id', 'claude-test'],
+    ['thinking', 'high'],
+  ])
+  const secrets = new Map<string, string>()
+  const keys = createKeyStore({
+    get: async (k) => secrets.get(k),
+    store: async (k, v) => void secrets.set(k, v),
+    delete: async (k) => void secrets.delete(k),
+  })
+  await keys.set('anthropic', 'sk-ant-test-key')
+  const setup = createSetup({
+    read: (k) => settings.get(k),
+    write: async (k, v) => {
+      if (v === undefined) settings.delete(k)
+      else settings.set(k, v)
+    },
+    keys,
+    list: async () => [{ id: 'claude-test', label: 'Claude Test' }],
+    changed: () => {},
+  })
+  const { model } = scriptedModel(readFileScript('src/main.ts'))
+  const runner = createAgentRunner({
+    settings: () => ({
+      model: { provider: 'anthropic', id: 'claude-test', baseUrl: '' },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 4,
+    }),
+    key: (p) => keys.get(p),
+    host: fsHost([{ name: 'project', path: root }]),
+    modelOverride: () => model,
+  })
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  // What the chat POSTs to the gateway as its messages.
+  const messages: Record<string, unknown>[] = []
+  const handler = async (request: Request) => {
+    const route = new URL(request.url).pathname
+    if (request.method === 'POST' && /^\/sessions(\/[^/]+\/messages)?$/.test(route)) {
+      messages.push(JSON.parse(await request.clone().text()) as Record<string, unknown>)
+    }
+    return gateway.handle(request)
+  }
+  let chain = Promise.resolve()
+  const channel = createViewChannel({
+    handler,
+    post: (m: HostMessage) => {
+      chain = chain.then(() =>
+        page.evaluate((msg) => window.postMessage(msg, '*'), m).catch(() => {}),
+      )
+    },
+    lang: () => 'en',
+    session: () => session,
+    setSession: (id) => void (session = id),
+    onCommand: () => {},
+    setup,
+  })
+  await page.exposeFunction('toHost', (raw: unknown) => channel.receive(raw))
+  await page.goto(`${origin}/view.html`)
+
+  const chat = page.locator('dd-agent-chat')
+  const chip = chat.locator('.awr-popwrap--model .awr-tchip--btn')
+  const answers = chat.getByText(/The file starts with: export const greeting/)
+  // The chip is there, at the setting's level, with Anthropic's levels (Extra high, Max too).
+  await expect(chip).toBeVisible()
+  await expect(chip).toContainText('High')
+  await chip.click()
+  for (const level of ['Default', 'No thinking', 'Low', 'Medium', 'High', 'Extra high', 'Max']) {
+    await expect(chat.getByRole('menuitemradio', { name: level, exact: true })).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
+
+  const box = chat.getByRole('textbox')
+  await box.fill('What does src/main.ts export?')
+  await box.press('Enter')
+  await expect(answers).toHaveCount(1)
+  expect(messages[0]).toMatchObject({ message: 'What does src/main.ts export?', thinking: 'high' })
+
+  // A pick in the chip: the next message carries it, and the setting keeps it.
+  await chip.click()
+  await chat.getByRole('menuitemradio', { name: 'Max', exact: true }).click()
+  await expect(chip).toContainText('Max')
+  await expect.poll(() => settings.get('thinking')).toBe('max')
+  await box.fill('And again?')
+  await box.press('Enter')
+  await expect.poll(() => messages.length).toBe(2)
+  expect(messages[1]).toMatchObject({ text: 'And again?', thinking: 'max' })
+  await expect(answers).toHaveCount(2)
+
+  // Default (auto): nothing sent.
+  await chip.click()
+  await chat.getByRole('menuitemradio', { name: 'Default', exact: true }).click()
+  await expect.poll(() => settings.get('thinking')).toBe('auto')
+  await box.fill('Third?')
+  await box.press('Enter')
+  await expect.poll(() => messages.length).toBe(3)
+  expect(messages[2]).not.toHaveProperty('thinking')
+  await expect(answers).toHaveCount(3)
+
+  // Changed in Settings: the chip follows.
+  settings.set('thinking', 'low')
+  channel.refreshSetup()
+  await expect(chip).toContainText('Low')
   gateway.close()
   await runner.dispose()
 })

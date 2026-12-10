@@ -77,8 +77,12 @@ contribute to from 1.104 on).
 
 Then: the **model chip under the message box** names the model in use; its menu lists the models
 of each provider you connected and **All models…**, and a pick switches the model for the chat.
+The same menu sets how hard the model **thinks** before it answers: **Default** (nothing asked:
+the model does what its provider does by default), **No thinking**, **Low**, **Medium**, **High** -
+and **Extra high** / **Max** where the provider has them. Your pick is kept
+(`dudkoAgent.thinking`) and goes with every message until you change it.
 **⚙** in the chat's header opens its settings - **Models** (the same choice, and a model of their
-own for the planner or the answer), **Keys** (connected ✓, Replace, Remove), what the agent may do, what it shares with a
+own for the planner or the answer), **Keys** (connected ✓, Replace, Remove), what the agent may do, how hard it thinks, what it shares with a
 message, which of the project's instructions it reads. Everything else is in VS Code's settings,
 grouped (Model, Approvals and commands, Sharing, Project instructions, Files, Code index,
 Advanced) - every one has a working default.
@@ -188,6 +192,7 @@ How well a given local model plans and calls tools is the model's: try a bigger 
 | `dudkoAgent.model.baseUrl` | | A base URL: required for `openai-compatible`; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.openaiCompatible.baseUrl` | | Your OpenAI-compatible server's address (Ollama, LM Studio, llama.cpp, vLLM), written by the chat's setup card and kept while another provider is the chat's, so a role can run there; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.model.contextWindow` | `0` (128 000) | The context window in tokens (at least 4096), for every role: the conversation and the steps are compacted to fit it, the output caps are shares of it. Set it for a local model - what the SERVER gives the model (Ollama: `OLLAMA_CONTEXT_LENGTH`), the smallest of the roles' |
+| `dudkoAgent.thinking` | `auto` | How hard the model thinks before it answers (its reasoning effort): `auto` asks nothing (the model's own default), `off`, `low`, `medium`, `high`, `xhigh`, `max`. The chip under the message box changes it. More thinking takes longer and costs more tokens. `xhigh` is offered for Anthropic, OpenAI, Google and xAI, `max` for Anthropic, OpenAI and DeepSeek; a level the chat's provider does not have (an OpenAI-compatible server has neither) works as `auto`. It changes nothing of what the agent may do. **User setting only** |
 | `dudkoAgent.statusBar` | `true` | **Agent** in the status bar: it opens the chat |
 | `dudkoAgent.editorButton` | `true` | The Agent button in an editor's title bar (top right of a file): it opens the chat |
 | `dudkoAgent.planner.provider` / `.id` / `.baseUrl` | (the model's) | The planner's model (Advanced; or ⚙ → Models) |
