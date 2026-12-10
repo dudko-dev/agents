@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import test from 'node:test'
 import {
@@ -6,6 +7,7 @@ import {
   JWT_BEARER_GRANT,
   listen,
   closeServer,
+  redirectMatches,
   startLocalAuthorizationServer,
   startLocalIdp,
   type IEnterpriseGrantOptions,
@@ -466,4 +468,113 @@ test('enterprise authorization server: a client ID metadata document names the k
     await idp.close()
     await closeServer(site)
   }
+})
+
+// `/authorize`: no page - it answers with the redirect a person's yes gives. A registered redirect
+// URI only (a loopback IP literal on any port, RFC 8252 section 7.3); the code bound to its client,
+// its exact redirect URI and its PKCE challenge, good once.
+test('authorization server: /authorize redirects a registered client; the code is bound and single-use', async () => {
+  const as = await startLocalAuthorizationServer({ issParameter: true })
+  try {
+    const reg = (await (
+      await fetch(`${as.issuer}/register`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ redirect_uris: ['http://127.0.0.1/callback'] }),
+      })
+    ).json()) as { client_id: string }
+    const verifier = 'v'.repeat(50)
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+    const authorize = (params: Record<string, string>) =>
+      fetch(`${as.issuer}/authorize?${new URLSearchParams(params)}`, { redirect: 'manual' })
+    const good = {
+      response_type: 'code',
+      client_id: reg.client_id,
+      redirect_uri: 'http://127.0.0.1:54321/callback',
+      state: 'st-1',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+    }
+    const res = await authorize(good)
+    assert.equal(res.status, 302)
+    const back = new URL(res.headers.get('location')!)
+    assert.equal(`${back.origin}${back.pathname}`, 'http://127.0.0.1:54321/callback')
+    assert.equal(back.searchParams.get('state'), 'st-1')
+    assert.equal(back.searchParams.get('iss'), as.issuer)
+    const code = back.searchParams.get('code')!
+    assert.match(code, /^authz-/)
+    // The exchange: another redirect URI, or another verifier, is refused - and the code burns.
+    const exchange = (extra: Record<string, string>) =>
+      postForm(`${as.issuer}/token`, {
+        grant_type: 'authorization_code',
+        client_id: reg.client_id,
+        code,
+        redirect_uri: good.redirect_uri,
+        code_verifier: verifier,
+        ...extra,
+      })
+    assert.equal((await exchange({ redirect_uri: 'http://127.0.0.1:1/callback' })).status, 400)
+    const fresh = new URL((await authorize(good)).headers.get('location')!).searchParams.get(
+      'code',
+    )!
+    const ok = await postForm(`${as.issuer}/token`, {
+      grant_type: 'authorization_code',
+      client_id: reg.client_id,
+      code: fresh,
+      redirect_uri: good.redirect_uri,
+      code_verifier: verifier,
+    })
+    assert.equal(ok.status, 200)
+    const again = await postForm(`${as.issuer}/token`, {
+      grant_type: 'authorization_code',
+      client_id: reg.client_id,
+      code: fresh,
+      redirect_uri: good.redirect_uri,
+      code_verifier: verifier,
+    })
+    assert.equal(again.status, 400)
+    const third = new URL((await authorize(good)).headers.get('location')!).searchParams.get(
+      'code',
+    )!
+    const wrongVerifier = await postForm(`${as.issuer}/token`, {
+      grant_type: 'authorization_code',
+      client_id: reg.client_id,
+      code: third,
+      redirect_uri: good.redirect_uri,
+      code_verifier: 'w'.repeat(50),
+    })
+    assert.equal(wrongVerifier.status, 400)
+    // Refused at /authorize, never redirected: an unknown client, a redirect not registered, no PKCE.
+    const refused = async (params: Record<string, string>, error: string) => {
+      const r = await authorize(params)
+      assert.equal(r.status, 400)
+      assert.equal(((await r.json()) as { error: string }).error, error)
+    }
+    await refused({ ...good, client_id: 'nobody' }, 'invalid_client')
+    await refused(
+      { ...good, redirect_uri: 'http://localhost:54321/callback' },
+      'invalid_redirect_uri',
+    )
+    await refused({ ...good, redirect_uri: 'http://127.0.0.1:54321/other' }, 'invalid_redirect_uri')
+    await refused(
+      { ...good, redirect_uri: 'https://evil.example/callback' },
+      'invalid_redirect_uri',
+    )
+    await refused({ ...good, code_challenge_method: 'plain' }, 'invalid_request')
+    assert.ok(as.authorizeRequests.length >= 8)
+  } finally {
+    await as.close()
+  }
+})
+
+test('authorization server: redirectMatches - exact, or a loopback IP literal on another port', () => {
+  assert.ok(redirectMatches('dudkoagent://oauth', 'dudkoagent://oauth'))
+  assert.ok(redirectMatches('http://127.0.0.1/callback', 'http://127.0.0.1:5000/callback'))
+  assert.ok(redirectMatches('http://[::1]:1/cb', 'http://[::1]:2/cb'))
+  assert.ok(!redirectMatches('http://127.0.0.1/callback', 'http://127.0.0.1:5000/callback/x'))
+  assert.ok(!redirectMatches('http://127.0.0.1/callback', 'http://[::1]:5000/callback'))
+  assert.ok(!redirectMatches('http://localhost/callback', 'http://localhost:5000/callback'))
+  assert.ok(!redirectMatches('https://127.0.0.1/cb', 'http://127.0.0.1:5000/cb'))
+  assert.ok(!redirectMatches('https://app.example/cb', 'https://app.example:444/cb'))
+  assert.ok(!redirectMatches('http://127.0.0.1/cb', 'http://127.0.0.1:5000/cb?x=1'))
 })

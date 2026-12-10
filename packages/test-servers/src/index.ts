@@ -39,7 +39,9 @@ export {
   type ILocalIdpOptions,
 } from './idp-server.ts'
 export {
+  redirectMatches,
   startLocalAuthorizationServer,
+  type IAuthorizeRequest,
   type IEnterpriseGrantOptions,
   type ILocalAuthorizationServer,
   type ILocalAuthorizationServerOptions,

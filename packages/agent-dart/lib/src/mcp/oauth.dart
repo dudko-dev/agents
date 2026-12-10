@@ -218,6 +218,25 @@ class McpOAuthProvider implements McpAuthProvider {
 
   String get redirectUrl => _redirectUrl;
 
+  /// The port of a LOOPBACK redirect for the flow under way (RFC 8252 section 7.3: a native app
+  /// listens on `http://127.0.0.1:<any port>/...` for the answer, and the authorization server
+  /// allows any port there). [redirectUrl] - what is registered (DCR, the client document) - stays
+  /// without it; the authorization request and the code exchange carry [redirectUri]. Only for an
+  /// http loopback [redirectUrl].
+  int? redirectPort;
+
+  /// The `redirect_uri` of the authorization request and of the code exchange: [redirectUrl], with
+  /// [redirectPort] when one is set.
+  String get redirectUri {
+    final port = redirectPort;
+    if (port == null) return _redirectUrl;
+    final u = Uri.parse(_redirectUrl);
+    if (u.scheme != 'http' || !_isLoopback(u) || port < 1 || port > 65535) {
+      throw StateError('redirectPort is for an http loopback redirectUrl only');
+    }
+    return u.replace(port: port).toString();
+  }
+
   /// The client ID metadata document (CIMD) - never with `registration: 'dcr'`.
   String? get clientMetadataUrl => registration == 'dcr' ? null : _clientMetadataUrl;
 
@@ -668,7 +687,7 @@ Future<String> mcpAuth(
       'grant_type': 'authorization_code',
       'code': authorizationCode,
       'code_verifier': await provider.codeVerifier(),
-      'redirect_uri': provider.redirectUrl,
+      'redirect_uri': provider.redirectUri,
     });
     return 'AUTHORIZED';
   }
@@ -712,7 +731,7 @@ Future<String> mcpAuth(
       'client_id': clientId,
       'code_challenge': challenge,
       'code_challenge_method': 'S256',
-      'redirect_uri': provider.redirectUrl,
+      'redirect_uri': provider.redirectUri,
       'state': state,
       'scope': ?wanted,
       'resource': ?resource,

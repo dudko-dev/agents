@@ -348,11 +348,20 @@ connects what is on.
   `remove` deletes them.
 - **OAuth** is the Dart core's (PKCE, the client by metadata document or dynamic registration, the
   state and the issuer checked, refresh): `signIn(name)` opens the authorization page in the
-  platform's browser through `flutter_web_auth_2` (a system sheet on Android / iOS, a window on
-  desktop, a popup on the web) and reads only an address on the app's own `redirectUrl` when it
-  comes back - a custom scheme (`dudkoagent://oauth`) on a device; on the web a page of the app's
-  own origin (`web/auth.html`, below) that posts the address back to the app. Nothing is opened
-  until the person taps Sign in.
+  platform's browser through `flutter_web_auth_2` (a system sheet on Android / iOS, a popup on the
+  web) and reads only an address on the app's own `redirectUrl` when it comes back - a custom
+  scheme (`dudkoagent://oauth`) on a device; on the web a page of the app's own origin
+  (`web/auth.html`, below) that posts the address back to the app. The same on every platform, desktops
+  included (the owner's choice: one sign-in everywhere). Opt-in, `McpServers(loopbackSignIn: true)`
+  on a desktop is RFC 8252's native-app flow instead: the page opens in
+  the SYSTEM browser (`url_launcher`, no web view in the app) and the answer comes back to a
+  listener of the app's on `http://127.0.0.1:<a port the system picks>/callback` - bound to
+  127.0.0.1 only, taking ONE `GET /callback` whose `state` is the request's own (anything else a
+  400, the listener still waiting), closed after that answer or `loopbackTimeout` (5 minutes), and
+  answering the browser with a short "you can close this tab" page. The redirect registered (DCR,
+  or an app's client document) is `http://127.0.0.1/callback` without a port: the authorization
+  server must take any port there (section 7.3). Nothing is opened until the person taps Sign
+  in.
 - **A server's questions** (elicitation) wait in a queue (`pendingElicitations`,
   `answerElicitation`) for the card: `AgentChat(mcp: servers, onOpenElicitationLink: ...)` shows
   `ElicitationPrompt` above the message box - the server's words as plain text under a caption
@@ -424,9 +433,10 @@ connects what is on.
   Remove, and the form that adds one (a header's value straight to the vault).
 
 The web build needs `web/auth.html` (the demo has one) and the server's CORS to allow the app's
-origin (with `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` for 2026-07-28). On Linux and
-Windows `flutter_web_auth_2` signs in in a web view (`desktop_webview_window`: on Linux
-`libwebkit2gtk-4.1-dev` to build).
+origin (with `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` for 2026-07-28). A desktop signs
+in through `flutter_web_auth_2`'s desktop web view (`desktop_webview_window`, Apache-2.0) like
+every other platform - `libwebkit2gtk-4.1-dev` is needed to build for Linux - unless the app opts
+into the loopback flow above.
 ### MCP: what the web has and where Flutter is
 
 Every MCP feature of the browser core (`@dudko.dev/agent-web/mcp`), the React package

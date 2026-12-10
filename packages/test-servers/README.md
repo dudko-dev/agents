@@ -372,7 +372,15 @@ instead of sleeping:
 | `protocol` | MCP server | `'legacy'` (default), `'modern'` or `'dual'`: see above. |
 | `cacheHint: { ttlMs, cacheScope }` | MCP server | The cache fields of the modern `server/discover` and `tools/list` results. |
 
-There is no `/authorize` page: a test that needs the interactive flow plays the redirect itself.
+`/authorize` has no page: it answers at once with the redirect a person's yes would give (`302` to
+the redirect URI with `code`, `state`, and `iss` with `issParameter`), so a test plays the browser
+with an HTTP client that follows it - or plays the redirect itself, as before. It is strict where
+OAuth is: the client must be one it registered (DCR), the redirect URI one that client registered -
+a loopback IP literal over http (`127.0.0.1`, `[::1]`; never `localhost`) on ANY port, RFC 8252
+section 7.3 (`redirectMatches`) -, `response_type=code` and an S256 `code_challenge`; anything else
+is a 400 with the OAuth error and no redirect (`authorizeRequests` records every request and how it
+was answered). A code it issued (`authz-…`) is bound to its client, its exact redirect URI and its
+challenge, and is good ONCE; a code a test makes up itself is taken as before.
 
 ## CORS
 
