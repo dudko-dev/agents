@@ -43,6 +43,7 @@ export interface ICoreRunOptions {
 interface ILocalMcpServerLike {
   url: string
   sseUrl?: string
+  sseFaults?: Record<string, unknown>
   close: () => Promise<void>
 }
 const TEST_SERVERS: string = '@dudko.dev/test-servers'
@@ -222,6 +223,7 @@ export const runCoreScenario = async (
       })
       started.push(mcp)
       if (server.transport === 'sse' && !mcp.sseUrl) throw new Error('no HTTP+SSE endpoint')
+      if (server.sseFaults) Object.assign(mcp.sseFaults ?? {}, server.sseFaults)
       mcpServers[name] =
         server.transport === 'sse'
           ? { url: mcp.sseUrl!, protocol: 'legacy', transport: 'sse' }

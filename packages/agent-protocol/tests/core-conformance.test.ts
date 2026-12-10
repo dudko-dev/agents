@@ -39,6 +39,7 @@ test('the core scenarios are well formed', () => {
     'tool-search',
     'mcp-tool-call',
     'mcp-legacy-sse',
+    'mcp-legacy-sse-drop',
     'mcp-enterprise',
     'mcp-skill-read',
     'learned-lesson',

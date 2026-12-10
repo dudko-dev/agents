@@ -55,6 +55,7 @@ export 'src/mcp/oauth.dart';
 export 'src/mcp/shared.dart';
 export 'src/mcp/skills.dart';
 export 'src/mcp/skills_client.dart';
+export 'src/mcp/sse_reconnect.dart';
 export 'src/mcp/transport.dart'
     show
         McpTransport,

@@ -315,9 +315,14 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   what the SDK does not: every message (a JSON body or one event's data) at 16 MiB
   (`mcpMaxMessageBytes`), every request at 60 s (`requestTimeoutMs`), every OAuth answer at 1 MiB.
   Redirects are not followed (a bearer token stays with its server). On HTTP+SSE a stream that
-  ends fails the calls waiting on it and is not opened again (the SDK's `EventSource` reconnects,
-  and gets a new session the old one's calls never hear from): `refreshServer` or a new connect
-  brings the server back. The 2025 GET stream is opened
+  drops is opened again by the connector (`sse_reconnect.dart`, the TypeScript cores'
+  `sse-reconnect.ts`: the same names, rules and sentences) - a NEW session, the handshake and the
+  listing again, the mounted names kept, `onToolsChanged` when the listing differs, a call in
+  flight failed with `McpSseUnavailableError` (`dropped`, never sent again), a call made meanwhile
+  waiting at most the connect deadline (`reconnecting`), and after `reconnection.maxRetries`
+  attempts (`McpReconnectionOptions`, Streamable HTTP's backoff: 1 s, x1.5, at most 30 s, 5) the
+  server down until it is connected again (`down`). `reconnection` also sets the 2025 GET stream's
+  backoff. The 2025 GET stream is opened
   only when `onToolsChanged` is given (it carries nothing else this client reads).
 - **Enterprise-managed authorization's key** is a private JWK the host hands over: the browser core
   can also take a non-extractable WebCrypto `CryptoKey` (page script uses it, never reads it); Dart

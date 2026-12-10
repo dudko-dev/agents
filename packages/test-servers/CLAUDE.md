@@ -60,7 +60,8 @@ published**, never a runtime dependency of anything.
   declared once (`plainTools`) and registered with both SDKs. Probe faults (`protocolFaults`), the
   request log, the tool-list-change trigger and what ends or refuses a `subscriptions/listen`
   stream (`dropListenStreams`, `closeListenStreams` - a fresh handler on the same bus -,
-  `listenFaults`) live here.
+  `listenFaults`) live here, and the HTTP+SSE switches (`sseFaults`: `dropOnCall`, `refuse`;
+  `dropSseStreams`, `sseStreams`).
 - `src/mcp-app.ts` — the MCP Apps "travel" app (`travelAppHtml`: the extension's JSON-RPC by
   hand, and the hostile probes the React e2e reads - in both of its frames: the opaque one and a
   sandbox page of the app's own origin, which the `parent-*` probes and the two "frame" buttons use
