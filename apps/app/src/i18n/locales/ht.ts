@@ -454,6 +454,9 @@ const ht: Catalog = {
   'set.remove': 'Retire kle a',
   'set.removeConfirm': 'Retire kle {provider} sou aparèy sa a?',
   'set.models': 'Modèl yo',
+  'set.subagents': 'Ajan asistan',
+  'set.subagentsLead':
+    'Asistan an ka lanse asistan pou kèk pati nan yon travay. Yo mache sou menm modèl yo, yo depanse bidjè chat sa a epi yo mande anvan yo fè chanjman, menm jan ak asistan an.',
   'set.data': 'Done ou yo',
   'set.dataText':
     'Kle yo, chat yo ak paramèt yo rete nan navigatè sa a. Mesaj ou yo ale sèlman bay founisè ki gen modèl ki reponn nan chat la, chak ak pwòp kle li.',

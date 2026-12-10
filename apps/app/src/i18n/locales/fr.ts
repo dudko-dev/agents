@@ -478,6 +478,9 @@ const fr: Catalog = {
   'set.remove': 'Supprimer la clé',
   'set.removeConfirm': 'Supprimer la clé de {provider} de cet appareil ?',
   'set.models': 'Modèles',
+  'set.subagents': 'Agents auxiliaires',
+  'set.subagentsLead':
+    "L'assistant peut lancer des auxiliaires pour certaines parties d'une tâche. Ils utilisent les mêmes modèles, consomment le budget de cette discussion et demandent avant toute modification, comme l'assistant.",
   'set.data': 'Vos données',
   'set.dataText':
     'Les clés, les discussions et les réglages restent dans ce navigateur. Vos messages ne vont qu’aux fournisseurs dont les modèles répondent dans la discussion, chacun avec sa propre clé.',

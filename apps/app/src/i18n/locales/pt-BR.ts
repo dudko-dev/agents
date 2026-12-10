@@ -473,6 +473,9 @@ const ptBR: Catalog = {
   'set.remove': 'Remover a chave',
   'set.removeConfirm': 'Remover a chave de {provider} deste dispositivo?',
   'set.models': 'Modelos',
+  'set.subagents': 'Agentes auxiliares',
+  'set.subagentsLead':
+    'O assistente pode iniciar ajudantes para partes de uma tarefa. Eles usam os mesmos modelos, gastam o orçamento deste chat e pedem permissão antes de fazer alterações, assim como o assistente.',
   'set.data': 'Seus dados',
   'set.dataText':
     'Chaves, chats e configurações ficam neste navegador. Suas mensagens só vão para os provedores cujos modelos respondem no chat, cada um com a própria chave.',

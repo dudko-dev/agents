@@ -459,6 +459,9 @@ const da: Catalog = {
   'set.remove': 'Fjern nøglen',
   'set.removeConfirm': 'Fjern nøglen til {provider} fra denne enhed?',
   'set.models': 'Modeller',
+  'set.subagents': 'Hjælpeagenter',
+  'set.subagentsLead':
+    'Assistenten kan starte hjælpere til dele af en opgave. De kører på de samme modeller, bruger denne chats budget og spørger før ændringer, ligesom assistenten.',
   'set.data': 'Dine data',
   'set.dataText':
     'Nøgler, chats og indstillinger bliver i denne browser. Dine beskeder går kun til de udbydere, hvis modeller svarer i chatten, hver med sin egen nøgle.',

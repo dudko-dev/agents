@@ -475,6 +475,9 @@ const qu: Catalog = {
   'set.remove': 'Llaveta qichuy',
   'set.removeConfirm': '¿{provider} llaveta kay aparatomanta qichunki?',
   'set.models': 'Modelokuna',
+  'set.subagents': 'Yanapaq agentekuna',
+  'set.subagentsLead':
+    'Yanapaqqa huk llamkaypa partenkunapaq yanapaqkunata qallarichinman. Kikin modelokunapi llamkanku, kay rimanakuypa qullqinta tukunku, hinallataq manaraq imatapas tikrachispa tapunku, yanapaq hina.',
   'set.data': 'Willakuyniykikuna',
   'set.dataText':
     'Llavekuna, chatkuna, kamachinakunapas kay navegadorpi qhipakunku. Willakuyniykikunaqa chatpi kutichiq modelokunayuq quqkunamanllam rinku, sapakama kikin llavenwan.',

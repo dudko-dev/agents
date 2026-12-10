@@ -1177,6 +1177,26 @@ offered: `run_js` (the core's sandbox is the assistant's own), pictures (a helpe
 as text - the core's subagent tool has no way to pass an image - so there is no "vision"
 helper), and questions to you.
 
+## Helper agents
+
+With any number of providers - one is enough - the assistant can also start helpers of its own
+for parts of a task: two independent questions looked into side by side, or a long read whose
+conclusion is all the answer needs. A helper runs on the same models as the assistant, gets only
+the task it is given (none of the conversation), and its answer comes back to the assistant. The
+chat shows each one under the step - its role, its task, its tokens and its time - and you can stop
+one while it works.
+
+Kept small for a browser tab: at most 4 helpers per answer and 2 at once, each with at most half
+of what is left of the answer's limits and 5 minutes; a helper cannot start helpers (nor ask
+another provider's model). Without being given more, a helper only reads (your files, the
+results of tools that change nothing); whatever it would change goes through the same consent as
+the assistant's own calls - under "Ask before changes" you are asked first. Starting a helper is
+itself not a change. Their tokens count in the answer's usage.
+
+Turn it off in **Settings → Models → Helper agents** (on by default). Not offered with a model on
+this device or another model with a small context window: a helper's task and answer would not
+fit beside the conversation.
+
 ## Orchestrator mode
 
 For work that has PARTS - research first, then pieces that can be done side by side, a critic who

@@ -465,6 +465,9 @@ const fi: Catalog = {
   'set.remove': 'Poista avain',
   'set.removeConfirm': 'Poistetaanko tarjoajan {provider} avain tältä laitteelta?',
   'set.models': 'Mallit',
+  'set.subagents': 'Apuagentit',
+  'set.subagentsLead':
+    'Avustaja voi käynnistää apulaisia tehtävän osiin. Ne toimivat samoilla malleilla, käyttävät tämän keskustelun budjettia ja kysyvät ennen muutoksia, kuten avustaja itse.',
   'set.data': 'Tietosi',
   'set.dataText':
     'Avaimet, keskustelut ja asetukset pysyvät tässä selaimessa. Viestisi menevät vain niille tarjoajille, joiden mallit vastaavat keskustelussa, kullekin sen omalla avaimella.',

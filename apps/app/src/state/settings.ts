@@ -244,6 +244,13 @@ export interface AppSettings {
    */
   memory: boolean
   /**
+   * Helper agents (Settings → Models): the model may start helpers of its own for parts of a task
+   * (the core's `spawn_subagent`, `agent/helpers.ts`' `dynamicSubagents`) - on the same models,
+   * from this chat's budget, through the same consent. ON unless the person turns it off. Added
+   * without a version: a record without it reads as on.
+   */
+  subagents: boolean
+  /**
    * Search over the person's files and chats (Settings → Memory, "Search my files and chats"):
    * `search_files` / `search_chats` over an index kept on this device only (`knowledge/`). ON
    * unless turned off - it is local and free; off, no tool and no index (it is deleted). Added
@@ -351,6 +358,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceApi: 'vllm',
   deviceVoices: [],
   memory: true,
+  subagents: true,
   localSearch: true,
   semanticSearch: false,
   semanticEngine: 'provider',
@@ -551,6 +559,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     webSearch: value.webSearch === true,
     // Off only when it was turned off: anything else (absent, a string) is on.
     memory: value.memory !== false,
+    subagents: value.subagents !== false,
     localSearch: value.localSearch !== false,
     // On only when it was turned on (it sends the person's text and costs money).
     semanticSearch: value.semanticSearch === true,

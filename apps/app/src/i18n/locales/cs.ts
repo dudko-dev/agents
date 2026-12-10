@@ -467,6 +467,9 @@ const cs: Catalog = {
   'set.remove': 'Odebrat klíč',
   'set.removeConfirm': 'Odebrat klíč pro {provider} z tohoto zařízení?',
   'set.models': 'Modely',
+  'set.subagents': 'Pomocní agenti',
+  'set.subagentsLead':
+    'Asistent může spouštět pomocníky pro části úkolu. Běží na stejných modelech, čerpají rozpočet tohoto chatu a před změnami se ptají stejně jako asistent.',
   'set.data': 'Vaše data',
   'set.dataText':
     'Klíče, chaty a nastavení zůstávají v tomto prohlížeči. Zprávy jdou jen poskytovatelům, jejichž modely odpovídají v chatu, každému s jeho vlastním klíčem.',

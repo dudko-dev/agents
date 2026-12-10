@@ -389,6 +389,8 @@ export const SettingsSchema = z.looseObject({
   autoAcross: z.boolean().optional(),
   skillsOff: z.array(z.string().max(64)).max(200).optional(),
   memory: z.boolean().optional(),
+  // Added without a version: helper agents (Settings → Models); absent = on.
+  subagents: z.boolean().optional(),
 })
 
 const modelId = label(200).min(1)

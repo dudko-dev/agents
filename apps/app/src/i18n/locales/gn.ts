@@ -461,6 +461,9 @@ const gn: Catalog = {
   'set.remove': 'Enohẽ clave',
   'set.removeConfirm': '¿Renohẽtapa {provider} clave ko aparato-gui?',
   'set.models': 'Modelokuéra',
+  'set.subagents': 'Agente pytyvõhára',
+  'set.subagentsLead':
+    "Pytyvõhára ikatu omoñepyrũ ambue pytyvõhára peteĩ tembiapo pehẽnguépe. Omba'apo umi modelo peteĩchaguápe, oipuru ko chat viru ha oporandu oñemoambue mboyve, pytyvõhára ojapoháicha.",
   'set.data': 'Ne marandu',
   'set.dataText':
     'Umi clave, chat ha ñemboheko opyta ko navegador-pe. Ne marandu oho umi me’ẽhára imodelo ombohováivape chat-pe añoite, peteĩteĩ ijehegua clave ndive.',

@@ -1,7 +1,8 @@
-import type { BrowserAgentConfig } from '@dudko.dev/agent-web'
+import type { BrowserAgentConfig, IDynamicSubagentsConfig } from '@dudko.dev/agent-web'
 import { toolRunContextOf } from '@dudko.dev/agent-web'
 import type { Tool } from 'ai'
 import { DEFAULT_WINDOW } from '../models/families.ts'
+import { COMPACT_WINDOW } from './instructions.ts'
 import { acrossPicks, providerPicks, type ProviderListing } from '../models/rank.ts'
 import {
   isServerProvider,
@@ -175,6 +176,46 @@ export const helperConfig = (
   clientName: 'agent.dudko.dev/app',
 })
 
+/**
+ * Helpers the MODEL starts itself (the core's `subagents.dynamic`: its `spawn_subagent` tool), in
+ * an ordinary chat, with any number of providers - Settings → Models, "Helper agents"
+ * (`settings.subagents`, on unless turned off). A helper runs on the run's own models, with a
+ * share of what is left of the run's budget, its tools a subset of the run's (read-only unless the
+ * model names more), every call through the run's consent gate (the core's). Conservative for a
+ * browser tab - every helper shares the page's thread and the person's keys:
+ * - `maxDepth` 1: a helper never starts one of its own (nor `ask_model`: `limitPerRun` refuses it).
+ * - `maxChildren` 4: as many as `ask_model` may start per answer (`HELPER_LIMITS.perRun`) - a
+ *   chat answer, not a batch job; the core's 8 is for a server.
+ * - `maxConcurrent` 2: as `ask_model`'s; two streams at once on one key stay under the providers'
+ *   per-minute limits of a free tier, and the tab stays responsive.
+ * - `defaultTools` 'read-only': a helper the model gives no tools reads, never writes.
+ * - `budgetShare`, `minTokens`, `timeoutMs`: the core's defaults (half of what is left, 2,000
+ *   tokens, five minutes) - nothing here asks for other numbers.
+ */
+export const DYNAMIC_HELPER_LIMITS = {
+  maxDepth: 1,
+  maxChildren: 4,
+  maxConcurrent: 2,
+  defaultTools: 'read-only',
+} as const satisfies IDynamicSubagentsConfig
+
+/**
+ * The run's `subagents`: dynamic helpers when the person has them on (`settings.subagents`) and
+ * the run's window is larger than `COMPACT_WINDOW` - a small window (a model on this device, a
+ * small server's) gets the compact instruction, and a helper's task, its prompt and its answer
+ * would not fit beside it. Otherwise nothing: no `spawn_subagent`, no HELPERS section.
+ */
+export const dynamicSubagents = (
+  on: boolean,
+  window: number | undefined,
+): Pick<BrowserAgentConfig, 'subagents'> =>
+  on && !(window !== undefined && window <= COMPACT_WINDOW)
+    ? { subagents: { dynamic: { ...DYNAMIC_HELPER_LIMITS } } }
+    : {}
+
+/** The refusal of `ask_model` inside a helper the model started: helpers do not nest. */
+export const NO_HELPER_IN_HELPER = `${HELPER_TOOL}: a helper cannot ask another model - answer with what you have, and the assistant that started you can ask one.`
+
 /** The refusal past the per-answer cap: a tool error the agent reads and goes on without. */
 export const helpersUsedUp = (max: number): string =>
   `${HELPER_TOOL}: ${max} helpers were already asked in this answer - that is the limit. Carry on with what you have.`
@@ -182,7 +223,9 @@ export const helpersUsedUp = (max: number): string =>
 /**
  * The subagent tool, with at most `max` delegations per run (the core bounds how many run AT
  * ONCE, not how many a run starts). Counted per run by the run's id (`toolRunContextOf`); a call
- * past the cap throws before anything starts. The tool is otherwise as given.
+ * past the cap throws before anything starts. A call from inside a helper the model started
+ * (`subagents.dynamic`: the context's `subagent`) is refused too - that helper's run has an id of
+ * its own, so it would count afresh, and helpers do not nest. The tool is otherwise as given.
  */
 export const limitPerRun = <T extends Tool>(tool: T, max: number): T => {
   const execute = (tool as { execute?: (input: unknown, options: unknown) => unknown }).execute
@@ -192,7 +235,9 @@ export const limitPerRun = <T extends Tool>(tool: T, max: number): T => {
   const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(tool)) as T
   Object.defineProperty(copy, 'execute', {
     value: async (input: unknown, options: unknown) => {
-      const run = toolRunContextOf(options)?.runId ?? ''
+      const context = toolRunContextOf(options)
+      if (context?.subagent) throw new Error(NO_HELPER_IN_HELPER)
+      const run = context?.runId ?? ''
       const used = counts.get(run) ?? 0
       if (used >= max) throw new Error(helpersUsedUp(max))
       counts.delete(run)

@@ -468,6 +468,9 @@ const nl: Catalog = {
   'set.remove': 'Sleutel verwijderen',
   'set.removeConfirm': 'De sleutel voor {provider} van dit apparaat verwijderen?',
   'set.models': 'Modellen',
+  'set.subagents': 'Hulpagenten',
+  'set.subagentsLead':
+    'De assistent kan helpers starten voor delen van een taak. Ze draaien op dezelfde modellen, gebruiken het budget van deze chat en vragen eerst toestemming voor wijzigingen, net als de assistent.',
   'set.data': 'Je gegevens',
   'set.dataText':
     'Sleutels, chats en instellingen blijven in deze browser. Je berichten gaan alleen naar de aanbieders van wie de modellen in de chat antwoorden, elk met hun eigen sleutel.',
