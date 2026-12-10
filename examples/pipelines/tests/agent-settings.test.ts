@@ -57,6 +57,23 @@ test("the node's settings win: cap (0 = none), steps, thinking", () => {
   assert.deepEqual(capped.limits?.perCall, { executor: 900, synthesizer: 900 })
 })
 
+test("a node's thinking replaces the worker's per-stage thinking; unset keeps it", () => {
+  const worker = {
+    ...base,
+    thinking: 'medium',
+    stageThinking: { planner: false, synthesizer: 'high' },
+  } as IAgentConfig
+  const set = withNodeAgentSettings(worker, { agent: { thinking: 'low' } })
+  assert.equal(set.thinking, 'low')
+  assert.equal('stageThinking' in set, false, 'no stage entry overrides the node')
+  const off = withNodeAgentSettings(worker, { agent: { thinking: 'off' } })
+  assert.equal(off.thinking, 'none')
+  assert.equal('stageThinking' in off, false)
+  const unset = withNodeAgentSettings(worker, { agent: { maxSteps: 2 } })
+  assert.equal(unset.thinking, 'medium')
+  assert.deepEqual(unset.stageThinking, { planner: false, synthesizer: 'high' })
+})
+
 test('invalid values are read as unset; temperature is named as not applied', () => {
   const c = withNodeAgentSettings(base, {
     agent: { maxOutputTokens: -1, maxSteps: 'many', thinking: 'max', temperature: 1 },

@@ -553,6 +553,28 @@ const AgentFields = ({
     <fieldset className="awr-pfield awr-pfield--agent">
       <legend className="awr-pfield__label">{L.fieldAgent}</legend>
       <p className="awr-pfield__hint">{L.agentHint}</p>
+      {/* First in the group: the setting a person looks for most (the model's reasoning). */}
+      <Field label={L.fieldThinking} hint={L.thinkingHint}>
+        {(id, describedBy) => (
+          <select
+            id={id}
+            className="awr-pinput"
+            value={value.thinking ?? ''}
+            disabled={readOnly}
+            aria-describedby={describedBy}
+            onChange={(e) =>
+              set({ thinking: (e.target.value || undefined) as PipelineNodeThinking | undefined })
+            }
+          >
+            <option value="">{L.runnerDefault}</option>
+            {PIPELINE_NODE_THINKING.map((t) => (
+              <option key={t} value={t}>
+                {L.thinkingLevels[t]}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
       <Field label={L.fieldMaxOutput} hint={L.maxOutputHint}>
         {(id, describedBy) => (
           <input
@@ -600,26 +622,6 @@ const AgentFields = ({
               })
             }}
           />
-        )}
-      </Field>
-      <Field label={L.fieldThinking}>
-        {(id) => (
-          <select
-            id={id}
-            className="awr-pinput"
-            value={value.thinking ?? ''}
-            disabled={readOnly}
-            onChange={(e) =>
-              set({ thinking: (e.target.value || undefined) as PipelineNodeThinking | undefined })
-            }
-          >
-            <option value="">{L.runnerDefault}</option>
-            {PIPELINE_NODE_THINKING.map((t) => (
-              <option key={t} value={t}>
-                {L.thinkingLevels[t]}
-              </option>
-            ))}
-          </select>
         )}
       </Field>
       <Field label={L.fieldTemperature}>

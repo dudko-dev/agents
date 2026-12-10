@@ -120,6 +120,19 @@ test("agent settings: a node's settings.agent wins, the defaults fit a page, a m
       .thinking,
     'high',
   )
+  // The node's thinking is every call of it: a base config's per-stage entries do not override
+  // it; a node that names none keeps them.
+  const staged = { ...base, thinking: 'medium', stageThinking: { planner: false } }
+  const named = configureNode(
+    staged as never,
+    { settings: { agent: { thinking: 'low' } } },
+    { onApproval },
+  )
+  assert.equal(named.thinking, 'low')
+  assert.equal('stageThinking' in named, false)
+  const unnamed = configureNode(staged as never, {}, { onApproval })
+  assert.equal(unnamed.thinking, 'medium')
+  assert.deepEqual(unnamed.stageThinking, { planner: false })
   // A value the format refuses is not applied: the default instead.
   const bad = configureNode(
     base as never,

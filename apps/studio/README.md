@@ -96,6 +96,11 @@ The Studio opens straight into work - no executor, no account:
   rounds a step - room for a whole page in one write
   and for a write, a check and a fix; a model on this device keeps the core's own (its window is a
   few thousand tokens), and so does the cap of a node set to think (reasoning counts against it).
+  **Thinking** is the first field of the group: how much the node's model reasons before it
+  answers - **Off**, **Low**, **Medium** or **High** (the core's `thinking`), or left at the
+  default (the provider's own). It applies to every model call of that node - its plan, its
+  steps, its answer and its route call - in this browser and on your executor alike, and a model
+  that cannot reason ignores it. Other nodes are not affected.
   Thinking **off** turns it off (the core's `none`), not just "unset". A step whose output still hits the cap is not taken as done: the core
   marks it blocked and replans, and the node may write a long file in parts (`fs_write` with
   `append`). A step of a node has **10 minutes** (`NODE_STEP_TIMEOUT_MS`, the core's

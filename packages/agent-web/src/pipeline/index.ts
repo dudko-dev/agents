@@ -21,6 +21,7 @@ import { generate, generateStructured } from '../llm/generate.js'
 import { normalizeUsage, usageOfError } from '../llm/util.js'
 import type { ModelInput } from '../providers/types.js'
 import type { Skill } from '../skills.js'
+import { resolveThinking, thinkingFor } from '../thinking.js'
 import type { AgentToolSet } from '../tools/types.js'
 import {
   matchPipelineRoute,
@@ -264,12 +265,17 @@ const pickRoute = async (
   const cfg = resolveConfig(config)
   const labels = (node.routes ?? []).map((r) => r.label)
   const window = cfg.compaction.contextWindowTokens
+  // The node's thinking governs its route call too (the replanner stage, as in the Node core's
+  // `stageCallOptions`): a node set to `off` must not reason here either.
+  const thinking = resolveThinking(thinkingFor('replanner', config.thinking, config.stageThinking))
   // Built per call: a route call seen to reason has no default cap the next time.
   const call = () => {
     const cap = stageOutputCap(config, 'replanner', window).tokens
     return {
       system: PIPELINE_ROUTER_SYSTEM,
       prompt: renderPipelineRoutePrompt(node, text, input),
+      ...(thinking.reasoning ? { reasoning: thinking.reasoning } : {}),
+      ...(thinking.providerOptions ? { providerOptions: thinking.providerOptions } : {}),
       // No cap: the host turned it off, or the stage thinks.
       ...(cap ? { maxOutputTokens: cap } : {}),
       temperature: cfg.temperature,

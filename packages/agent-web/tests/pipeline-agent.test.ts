@@ -439,6 +439,30 @@ test('pickPipelineRoute: a confident decision model answers first; an unsure one
   assert.equal(handed.usage.decisionCalls, 1, 'both are counted')
 })
 
+// A node's thinking (a pipeline editor's per-node setting) governs its route call too - the
+// replanner stage, as the Node core's `stageCallOptions` does: 'none' turns the reasoning off there.
+test("pickPipelineRoute: the node's thinking reaches the route call (the replanner stage)", async () => {
+  for (const [thinking, expected] of [
+    ['low', 'low'],
+    ['none', 'none'],
+    [undefined, undefined],
+  ] as const) {
+    const extra = thinking === undefined ? {} : { thinking }
+    const { m, config, agent } = await nodeAgent(JSON.stringify({ route: 'approve' }), extra)
+    await pickPipelineRoute(reviewer, 'Fine.', { agent, config })
+    const call = m.calls.find(isRouter)
+    assert.ok(call, 'a route call')
+    assert.equal(call.options.reasoning, expected, `thinking ${thinking}`)
+  }
+  // A stage entry for the replanner wins over the top level, as for every stage.
+  const { m, config, agent } = await nodeAgent(JSON.stringify({ route: 'approve' }), {
+    thinking: 'high',
+    stageThinking: { replanner: 'minimal' },
+  })
+  await pickPipelineRoute(reviewer, 'Fine.', { agent, config })
+  assert.equal(m.calls.find(isRouter)?.options.reasoning, 'minimal')
+})
+
 test('runPipelineGraph + pickPipelineRoute: a host runs the nodes itself and routes like createPipeline', async () => {
   const { m, config, agent } = await nodeAgent(JSON.stringify({ route: 'approve' }))
   const ran: string[] = []

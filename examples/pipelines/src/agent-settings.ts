@@ -6,7 +6,8 @@
 // - `maxOutputTokens` -> `limits.perCall.executor` / `.synthesizer` (0 = no cap of ours);
 // - `maxSteps` -> `maxStepsPerTask`;
 // - `thinking` -> `thinking` (`off` = the core's 'none'; a node that thinks gets no default cap:
-//   reasoning counts against it). It also governs the node's route call (the replanner stage).
+//   reasoning counts against it). It also governs the node's route call (the replanner stage),
+//   and it replaces the worker's `stageThinking` (per-stage entries would win over it).
 // - `planning` -> `planning` (`false`: no planner call, one step that is the whole task).
 // - `synthesize` -> `synthesize` (`false`: no synthesizer call, the steps' own words are the
 //   node's output).
@@ -36,8 +37,11 @@ export const withNodeAgentSettings = (
   const thinks = a.thinking !== undefined && a.thinking !== 'off'
   const cap = (own: number | undefined) =>
     a.maxOutputTokens ?? own ?? (thinks ? undefined : NODE_OUTPUT_CAP)
+  // A node that names its thinking means every call of it: the worker's per-stage entries
+  // (`stageThinking`, which win over `thinking` in the core) would quietly override it.
+  const { stageThinking, ...rest } = config
   return {
-    ...config,
+    ...(a.thinking ? rest : { ...rest, ...(stageThinking ? { stageThinking } : {}) }),
     limits: {
       ...config.limits,
       perCall: {

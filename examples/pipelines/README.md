@@ -131,7 +131,8 @@ validator, the JSON Schema and the converters. In short:
   16,000 - a node writes a whole file in one tool call - except for a node that thinks, which keeps
   the agent's own rule, since reasoning counts against the cap), `maxSteps` is the agent's
   `maxStepsPerTask` (unset: `AGENT_MAX_STEPS_PER_TASK`), `thinking` its thinking (`off` = none,
-  unset = the provider's default; it also applies to the node's route call), `planning` the agent's `planning`
+  unset = the provider's default; it also applies to the node's route call, and a node that sets
+  it is not overridden by a `stageThinking` of the worker's own config), `planning` the agent's `planning`
   (`false`: no planner call, one step that is the whole task; unset: the worker's), `synthesize` its `synthesize` (`false`: no synthesizer call, the steps' own
   words are the node's output). `temperature` is
   **not applied** here (the Node agent has no temperature setting; the provider's default is
