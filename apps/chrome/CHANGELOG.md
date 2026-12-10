@@ -2,6 +2,10 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## 1.3.2 / 2026-12-10
+
+- On agent-web-react 1.8.3 (#425).
+
 ## 1.3.1 / 2026-12-10
 
 - A sent message no longer vanishes for a moment when its turn starts (#422); muted text at 4.5:1 in

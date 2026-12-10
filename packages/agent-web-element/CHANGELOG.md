@@ -1,3 +1,8 @@
+# 1.8.3 / 2026-12-10
+
+### :bug: Fixes
+- The chat inside is `@dudko.dev/agent-web-react` 1.8.3: on a page that opened on a kept session (`session-storage`), New chat and the first message no longer show the empty state until the answer (#425)
+
 # 1.8.2 / 2026-12-10
 
 ### :bug: Fixes

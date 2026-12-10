@@ -2,7 +2,7 @@
   "name": "dudko-agent",
   "displayName": "Agent by dudko.dev",
   "description": "An agent inside VS Code that works on your project with you: bring your own key, any provider, a transparent plan; every change shown in a diff and every command asked first.",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "publisher": "dudko-dev",
   "icon": "media/icon.png",
   "galleryBanner": {
