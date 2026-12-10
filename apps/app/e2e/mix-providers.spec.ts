@@ -2,10 +2,12 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import {
   DEEPSEEK_API,
+  chipLabel,
   connectGoogle,
   fixture,
   mockChatApi,
   mockGemini,
+  modelRows,
   plan,
   sidewaysScroll,
   type ChatCall,
@@ -76,7 +78,7 @@ test('the planner on Google, the steps on DeepSeek: each provider gets its calls
   await page.goto('./')
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await expect(chip(page)).toHaveText('Google AI · Auto')
+  await expect(chipLabel(page)).toHaveText('Google AI · Auto')
   await send(page, 'Capital of France?')
   await expect(answer(page)).toHaveText('Paris.')
   expect(gemini.calls.flatMap((c) => c.tools)).not.toContain('ask_model')
@@ -104,7 +106,7 @@ test('the planner on Google, the steps on DeepSeek: each provider gets its calls
   await expect(role(page, 'medium').locator('.tier__reason')).toContainText('your choice')
   expect(await sidewaysScroll(page)).toBe(0)
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await expect(chip(page)).toHaveText('Auto across providers')
+  await expect(chipLabel(page)).toHaveText('Auto across providers')
 
   const g0 = gemini.calls.length
   const g0raw = gemini.raw.length
@@ -141,7 +143,8 @@ test('the composer menu: Auto, Auto across providers, each provider in its secti
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await chip(page).click()
   const menu = page.getByRole('menu')
-  const rows = menu.getByRole('menuitemradio')
+  // The model rows (the thinking levels above them are `thinking.spec.ts`'s).
+  const rows = modelRows(page)
   // A long catalogue: the search first (`ui/ModelPicker.tsx`), then Auto.
   await expect(rows.nth(0)).toHaveText('Search all models…')
   await expect(rows.nth(1)).toHaveText(/^Auto/)
@@ -149,29 +152,32 @@ test('the composer menu: Auto, Auto across providers, each provider in its secti
   await expect(rows.nth(2)).toHaveText(/^Auto across providers/)
   await expect(rows.nth(2)).toHaveAttribute('aria-checked', 'true')
   await expect(rows.nth(2)).toContainText('DeepSeek: DeepSeek-V4.1-Flash')
-  // The checked row has the focus; each provider's models under its own heading.
-  await expect(rows.nth(2)).toBeFocused()
+  // The first checked row has the focus (the thinking level's, Default); each provider's models
+  // under its own heading.
+  const all = menu.getByRole('menuitemradio')
+  await expect(all.first()).toHaveText('Default')
+  await expect(all.first()).toBeFocused()
   const google = menu.getByRole('group', { name: 'Google AI' })
   const deepseek = menu.getByRole('group', { name: 'DeepSeek' })
   await expect(google.getByRole('menuitemradio').first()).toHaveText(/^Gemini 4 Carbon/)
   await expect(deepseek.getByRole('menuitemradio', { name: /^DeepSeek-V4-Pro/ })).toBeVisible()
   // Down, through the sections, to DeepSeek's first model; Enter picks it.
-  const names = await rows.allTextContents()
+  const names = await all.allTextContents()
   const target = names.findIndex((n) => n.startsWith('DeepSeek-'))
-  for (let i = 2; i < target; i++) await page.keyboard.press('ArrowDown')
-  await expect(rows.nth(target)).toBeFocused()
+  for (let i = 0; i < target; i++) await page.keyboard.press('ArrowDown')
+  await expect(all.nth(target)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(menu).toHaveCount(0)
-  await expect(chip(page)).toHaveText(/^DeepSeek · DeepSeek-/)
+  await expect(chipLabel(page)).toHaveText(/^DeepSeek · DeepSeek-/)
   // Plain Auto: the chat provider's own three, the switch off.
   await chip(page).click()
   await rows.nth(1).click()
-  await expect(chip(page)).toHaveText('Google AI · Auto')
+  await expect(chipLabel(page)).toHaveText('Google AI · Auto')
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).autoAcross),
   ).toBe(false)
   await page.reload()
-  await expect(chip(page)).toHaveText('Google AI · Auto')
+  await expect(chipLabel(page)).toHaveText('Google AI · Auto')
   // A phone: inside the screen, no sideways scroll.
   await page.setViewportSize({ width: 390, height: 740 })
   await chip(page).click()
@@ -211,7 +217,7 @@ test('a provider disconnected: its role falls back to Auto, Settings says so, an
     'Gemini 4 Neon',
   )
   await page.getByRole('button', { name: 'Back to the chat' }).click()
-  await expect(chip(page)).toHaveText('Google AI · Auto')
+  await expect(chipLabel(page)).toHaveText('Google AI · Auto')
   const before = deepseek.requests.length
   const g0 = gemini.calls.length
   await send(page, 'Capital of France?')

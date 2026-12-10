@@ -2,6 +2,8 @@ import '../zod-config.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { TuneFocus } from '../nav.ts'
 import { thresholdRatioOf, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
+import { chatThinkingOf } from '../agent/thinking-levels.ts'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
@@ -87,6 +89,9 @@ export default function ChatRoute(props: {
   localSearch: boolean
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
+  /** The chat's thinking level (`settings.thinking`; absent: 'auto'), and where a pick goes. */
+  thinking: ThinkingChoice | undefined
+  onThinking: (level: ThinkingChoice) => void
   /** The fine settings: each model's (`settings.modelTuning`) and the agent's (`agentPrefs`). */
   tuning: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
   /** One model's fine settings, a field focused (a run error, the picker's row). */
@@ -146,6 +151,12 @@ export default function ChatRoute(props: {
   // The person's MCP servers: the connector is loaded only when there is one to connect (one
   // added in another tab counts).
   const { state: mcp, manager: mcpManager } = useMcp(useHasServers())
+  // The thinking chip: the levels the run's roles are offered, and the level the run is given (a
+  // stored one they are not offered: 'auto', and the chip says so).
+  const thinking = useMemo(
+    () => chatThinkingOf(props.picks, props.thinking),
+    [props.picks, props.thinking],
+  )
   const {
     agent,
     files,
@@ -174,6 +185,7 @@ export default function ChatRoute(props: {
     voiceOn: props.voiceOn,
     approvalMode: props.approvalMode,
     tuning: props.tuning,
+    thinking: thinking.level,
     subagents: props.subagents,
     pictures: props.pictures,
     locale,
@@ -409,6 +421,8 @@ export default function ChatRoute(props: {
         listings={props.listings}
         helpers={helpers}
         onTune={props.onTune}
+        thinking={thinking}
+        onThinking={props.onThinking}
         ratio={thresholdRatioOf(props.tuning.prefs)}
         chatModel={props.chatModel}
         onChatModel={props.onChatModel}

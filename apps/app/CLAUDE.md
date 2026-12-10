@@ -1618,6 +1618,26 @@ its own.
   "Context window" of its form moved there (`state/vault.ts`' `moveServerWindow`; a backup with it
   still reads - `LOCAL_WINDOW_FIELD`). Under an answer `run-window` says the run's window and
   whether it compacted. `e2e/fine-settings.spec.ts` (`FINE_RENDERS=<dir>`).
+- `src/agent/thinking-levels.ts` — THE CHAT'S THINKING LEVEL (the composer's thinking chip, the
+  ui package's `ThinkingChoice`), and the ONE rule of which levels are offered, for the chip and the
+  fine settings alike: `chatThinkingLevels(picks)` - nothing when no role `canThink` (no chip at
+  all); else auto, off, low, medium, high, plus xhigh / max where ANY role's model takes them
+  (`modelLevelsAbove` → `ProviderDef.thinkingAbove(modelId)`: Anthropic and OpenAI both, Google
+  xhigh only on the ids `GOOGLE_XHIGH` matches - held to the SDK's `googleModelCapabilities` by the
+  test -, every other provider and the person's servers none). `chatThinkingOf` falls a stored level
+  the run's models do not offer back to 'auto' for the run (`fellBack`: the chip's Default row says
+  `chat.thinkingFallback`); the stored value is kept and an unsupported level is never sent. The
+  value is GLOBAL, `settings.thinking` (added without a version; absent = 'auto'; `parseChatThinking`
+  in `tuning.ts` reads it - not this module, which would pull the provider registry into the first
+  script; the backup's `SettingsSchema` takes it). 'auto' is exactly the config before (the same
+  object, no reasoning option). Another level goes to `useAgent` as `controllerThinking(level)` (the
+  controller's per-run `thinking`, `thinkingLevels: [level]`), and `tuneConfig({ chatThinking:
+  true })` sets no `stageThinking`, so it overrides every role; a fine xhigh / max the model does not
+  take is sent as high (`levelsAbove`). Guards: `tests/thinking-levels.test.ts` (a real core with a
+  mock model reading `options.reasoning`; mutation checks in the PR), `e2e/thinking.spec.ts`
+  (Default sends no `thinkingConfig`, High on every call, the fallback), `e2e/quick-model.spec.ts`
+  (the chip with a level, 1280 to 320 px). The thinking rows come first in the model menu; specs
+  read the chip and the model rows through `chipLabel` / `modelRows` / `THINKING_ROW` (`e2e/providers.ts`).
 - `src/tools/sql/` — `run_sql` / `sql_tables`: `guard` (text checks, a first line: ATTACH /
   DETACH, `load_extension`, the size-cap PRAGMAs however quoted, `VACUUM INTO`, length), `engine`
   (the bounds that hold: `max_page_count`, temp storage in memory, `SQLITE_LIMIT_LENGTH`,

@@ -232,6 +232,7 @@ const gn: Catalog = {
   'chat.auto': 'Ijeheguiete',
   'chat.autoAcross': 'Ijeheguiete opaite me’ẽhára ndive',
   'chat.autoAcrossShort': 'Ijeheguiete · opaite',
+  'chat.thinkingFallback': 'Ojepuruva’ekue ({level} ndaipóri ko’ã modelo-pe g̃uarã)',
   'chat.fitDone':
     'Oñemoambue {model}-pe (ovetã ~{window} token): {by} ombohapemi ñemongeta yma guare oike hag̃ua.',
   'chat.fitTooLong':

@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test'
 import {
   atRest,
+  chipLabel,
   connectGoogle,
   mockAnthropic,
   mockGemini,
+  modelRows,
   plan,
   sidewaysScroll,
   type GeminiCall,
@@ -50,7 +52,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   const { calls } = await mockGemini(page, reply)
   await start(page)
   // The chip says what will answer.
-  await expect(chip(page)).toHaveText('Google AI · Auto')
+  await expect(chipLabel(page)).toHaveText('Google AI · Auto')
   await send(page, 'first')
   await expect(answer(page)).toHaveText('Answered: first')
   const auto = modelsOf(calls, 0)
@@ -69,7 +71,8 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   await expect(item(page, /^Gemini 4 Hydrogen/)).toContainText('Fast')
   // Then the newest of the rest - Gemini's listing has no dates and names its oldest first: never
   // 2.5 Flash, 2.5 Pro or a "-latest" alias before them.
-  await expect(page.getByRole('menuitemradio')).toHaveText([
+  // The model rows (the thinking levels are above them, `thinking.spec.ts`).
+  await expect(modelRows(page)).toHaveText([
     // A long catalogue (Google's): the search first.
     'Search all models…',
     /^Auto/,
@@ -86,7 +89,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   // One provider connected: no provider rows in the menu.
   await expect(item(page, 'Google AI')).toHaveCount(0)
   await item(page, /^Gemini 4 Hydrogen/).click()
-  await expect(chip(page)).toHaveText('Google AI · Gemini 4 Hydrogen')
+  await expect(chipLabel(page)).toHaveText('Google AI · Gemini 4 Hydrogen')
 
   let from = calls.length
   await send(page, 'second')
@@ -100,7 +103,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
 
   // A reload keeps the choice; Settings says the tiers are bypassed.
   await page.reload()
-  await expect(chip(page)).toHaveText('Google AI · Gemini 4 Hydrogen')
+  await expect(chipLabel(page)).toHaveText('Google AI · Gemini 4 Hydrogen')
   await chip(page).click()
   await expect(item(page, /^Gemini 4 Hydrogen/)).toHaveAttribute('aria-checked', 'true')
   await expect(item(page, /^Auto/)).toHaveAttribute('aria-checked', 'false')
@@ -115,7 +118,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   // Back to Auto: the tiers again.
   await chip(page).click()
   await item(page, /^Auto/).click()
-  await expect(chip(page)).toHaveText('Google AI · Auto')
+  await expect(chipLabel(page)).toHaveText('Google AI · Auto')
   from = calls.length
   await send(page, 'third')
   await expect(answer(page)).toHaveText('Answered: third')
@@ -144,20 +147,20 @@ test('two providers: a model of either from its section; the choice is one, for 
   await page.getByLabel('API key').fill('sk-ant-test')
   await page.getByRole('button', { name: 'Connect' }).click()
   await page.getByRole('button', { name: 'Start chatting' }).click()
-  await expect(chip(page)).toHaveText('Google AI · Gemini 3.8 Flash')
+  await expect(chipLabel(page)).toHaveText('Google AI · Gemini 3.8 Flash')
   await chip(page).click()
   // No provider rows: Auto, Auto across providers, then each provider's models in its section.
   await expect(item(page, /^Google AI/)).toHaveCount(0)
   const anthropic = page.getByRole('menu').getByRole('group', { name: 'Anthropic' })
   await anthropic.getByRole('menuitemradio', { name: /^Claude Opus 5\.5/ }).click()
-  await expect(chip(page)).toHaveText('Anthropic · Claude Opus 5.5')
+  await expect(chipLabel(page)).toHaveText('Anthropic · Claude Opus 5.5')
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).chatModel),
   ).toEqual({ provider: 'anthropic', id: 'claude-opus-5-5' })
   await chip(page).click()
   await expect(item(page, /^Claude Opus 5\.5/)).toHaveAttribute('aria-checked', 'true')
   await item(page, /^Auto across providers/).click()
-  await expect(chip(page)).toHaveText('Auto across providers')
+  await expect(chipLabel(page)).toHaveText('Auto across providers')
   // Google's section across providers: Gemini 4 in its roles, then the newest - the owner's menu
   // showed 2.5 Flash, 2.5 Pro and "Flash Latest" there (2026-11-30).
   await chip(page).click()
@@ -187,15 +190,19 @@ test('the menu by keyboard, and on a phone: reachable, inside the screen, rows t
 }) => {
   await mockGemini(page, reply)
   await start(page)
-  // Keyboard: the chip opens with Enter and the checked row (Auto) has the focus; the arrows
-  // move (the rows are in the tab order too); Enter chooses.
+  // Keyboard: the chip opens with Enter and the first checked row has the focus - the thinking
+  // level's (Default), the menu's first section; the arrows move through the thinking levels,
+  // the search and Auto to the models (the rows are in the tab order too); Enter chooses.
   await chip(page).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menu')).toBeVisible()
-  await expect(item(page, /^Auto/)).toBeFocused()
-  await page.keyboard.press('ArrowDown')
+  await expect(item(page, 'Default')).toBeFocused()
+  const rows = await page.getByRole('menuitemradio').allTextContents()
+  const carbon = rows.findIndex((r) => r.startsWith('Gemini 4 Carbon'))
+  for (let i = 0; i < carbon; i++) await page.keyboard.press('ArrowDown')
+  await expect(item(page, /^Gemini 4 Carbon/)).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(chip(page)).toHaveText('Google AI · Gemini 4 Carbon')
+  await expect(chipLabel(page)).toHaveText('Google AI · Gemini 4 Carbon')
   await expect(page.getByRole('menu')).toHaveCount(0)
 
   for (const width of [390, 320]) {
@@ -252,6 +259,38 @@ test("on a phone the header keeps the app's name and the model chip says the mod
     else await expect(label, `${width}px`).toHaveText(/^(Google AI · Auto|Auto)$/)
     if (width === 320) await expect(label, `${width}px`).toHaveText('Auto')
     await expect(chip(page)).toHaveAttribute('title', /Google AI · Auto/)
+    expect(await sidewaysScroll(page), `${width}px`).toBe(0)
+  }
+})
+
+test('the thinking level on the chip: the composer row never scrolls sideways, on a phone either', async ({
+  page,
+}) => {
+  await mockGemini(page, reply)
+  await start(page)
+  // The longest level the run's models are offered, as the chip's second line.
+  await chip(page).click()
+  await item(page, 'Extra high').click()
+  const sub = page.locator('.awr-popwrap--model .awr-tchip__sub')
+  await expect(sub).toHaveText('Extra high')
+  await expect(chip(page)).toHaveAttribute('title', 'Google AI · Auto · Extra high')
+  const overflows = (selector: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+  for (const width of [1280, 430, 390, 360, 320]) {
+    await page.setViewportSize({ width, height: 640 })
+    await expect
+      .poll(() => overflows('.awr-toolbar'), `${width}px: the composer row scrolls`)
+      .toBe(false)
+    await expect
+      .poll(() => overflows('.awr-popwrap--model .awr-tchip__label'), `${width}px: the chip is cut`)
+      .toBe(false)
+    // The chip stays inside the screen.
+    const box = (await chip(page).boundingBox())!
+    expect(box.x, `${width}px left`).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width, `${width}px right`).toBeLessThanOrEqual(width + 1)
     expect(await sidewaysScroll(page), `${width}px`).toBe(0)
   }
 })

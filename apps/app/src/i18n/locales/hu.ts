@@ -232,6 +232,7 @@ const hu: Catalog = {
   'chat.auto': 'Automatikus',
   'chat.autoAcross': 'Automatikus, minden szolgáltatóból',
   'chat.autoAcrossShort': 'Automatikus · mind',
+  'chat.thinkingFallback': 'Alapértelmezett ({level} nem érhető el ezekhez a modellekhez)',
   'chat.fitDone':
     'Átváltva erre: {model} (ablak ~{window} token): a korábbi beszélgetést a(z) {by} foglalta össze, hogy elférjen.',
   'chat.fitTooLong':

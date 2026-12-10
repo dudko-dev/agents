@@ -616,7 +616,9 @@ test('a key connected or removed in one tab: the other tab’s providers, roles 
   await expect(roles.locator('[data-tier="cheap"] .tier__provider')).toHaveText('DeepSeek')
   await backToChat(b)
   const chip = b.locator('.awr-popwrap--model .awr-tchip--btn')
-  await expect(chip).toHaveText('Auto across providers')
+  // The chip's label (its second line is the thinking level).
+  const label = b.locator('.awr-popwrap--model .awr-tchip__label')
+  await expect(label).toHaveText('Auto across providers')
   await chip.click()
   await expect(b.getByRole('menu').getByRole('group', { name: 'DeepSeek' })).toBeVisible()
   await b.keyboard.press('Escape')
@@ -632,7 +634,7 @@ test('a key connected or removed in one tab: the other tab’s providers, roles 
   await expect(
     a.locator('[data-provider="deepseek"]').getByRole('button', { name: 'Connect' }),
   ).toBeVisible()
-  await expect(chip).toHaveText('Google AI · Auto')
+  await expect(label).toHaveText('Google AI · Auto')
   await chip.click()
   await expect(b.getByRole('menu').getByRole('group', { name: 'DeepSeek' })).toHaveCount(0)
   await b.keyboard.press('Escape')

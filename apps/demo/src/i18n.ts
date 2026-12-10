@@ -235,6 +235,8 @@ export const ES_LABELS: AgentLabels = {
     low: 'Bajo',
     medium: 'Medio',
     high: 'Alto',
+    xhigh: 'Muy alto',
+    max: 'Máximo',
   },
 
   filesEmpty:
@@ -866,6 +868,8 @@ export const DE_LABELS: AgentLabels = {
     low: 'Niedrig',
     medium: 'Mittel',
     high: 'Hoch',
+    xhigh: 'Sehr hoch',
+    max: 'Maximum',
   },
 
   filesEmpty: 'Noch keine Dateien. Anhänge und vom Agenten geschriebene Dateien erscheinen hier.',

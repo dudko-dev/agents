@@ -236,6 +236,7 @@ const qu: Catalog = {
   'chat.auto': 'Kikillanmanta',
   'chat.autoAcross': 'Kikillanmanta tukuy quqkunapi',
   'chat.autoAcrossShort': 'Kikillanmanta · tukuy',
+  'chat.thinkingFallback': 'Ñawpaqmanta ({level} mana kay modelokunapaq kanchu)',
   'chat.fitDone':
     '{model}-man tikrasqa (ventana ~{window} token): ñawpaq rimanakuytaqa {by} pisiyachirqan yaykunanpaq.',
   'chat.fitTooLong':

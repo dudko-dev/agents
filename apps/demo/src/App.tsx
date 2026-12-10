@@ -11,6 +11,7 @@ import {
   createBrowserSpeaker,
   createFileTools,
   createSubagentTool,
+  defaultLabels,
   useAgent,
   type AgentChatProps,
   type AgentToolSet,
@@ -36,6 +37,7 @@ import markUrl from './mark.svg'
 import {
   enabledSkillsFor,
   SEARCH_CREDENTIAL,
+  THINKING_CHOICES,
   useDemoSettings,
   useSettingsConfig,
   type AnalystMode,
@@ -437,6 +439,11 @@ export const App = () => {
   // Everything below is a prop of <AgentChat> — the "Chat UI" settings flip them.
   // English is the library's own labels; the other languages are complete sets (i18n.ts).
   const labels = settings.lang === 'en' ? undefined : LABELS[settings.lang]
+  // The thinking levels' words in the chat's language (the library's English underneath).
+  const thinkingWords: Record<string, string | undefined> = {
+    ...defaultLabels.thinkingLevels,
+    ...labels?.thinkingLevels,
+  }
   // Read aloud with the device's own voices (free, nothing leaves the page).
   const speak = useMemo(() => createBrowserSpeaker(), [])
   const chatCommon: Partial<AgentChatProps> = {
@@ -483,9 +490,15 @@ export const App = () => {
       value: modelId,
       onSelect: setModelId,
     },
+    // All seven levels (the demo shows everything), in the chat's words; the same setting as
+    // the panel's Thinking select. 'off' is the provider's default, 'none' no thinking.
     thinking: {
       value: settings.thinking,
-      onChange: (thinking) => update({ thinking: thinking as ThinkingChoice }),
+      options: THINKING_CHOICES.map((id) => ({ id, label: thinkingWords[id] ?? id })),
+      onChange: (thinking) => {
+        if ((THINKING_CHOICES as readonly string[]).includes(thinking))
+          update({ thinking: thinking as ThinkingChoice })
+      },
     },
     // PDFs the model can't read become Markdown in the browser.
     convertFile: pdfToMarkdown,

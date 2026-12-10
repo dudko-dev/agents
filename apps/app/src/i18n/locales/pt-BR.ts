@@ -237,6 +237,7 @@ const ptBR: Catalog = {
   'chat.auto': 'Automático',
   'chat.autoAcross': 'Automático entre provedores',
   'chat.autoAcrossShort': 'Automático · todos',
+  'chat.thinkingFallback': 'Padrão ({level} não disponível para estes modelos)',
   'chat.fitDone':
     'Trocado para {model} (janela de ~{window} tokens): a conversa anterior foi resumida por {by} para caber.',
   'chat.fitTooLong':

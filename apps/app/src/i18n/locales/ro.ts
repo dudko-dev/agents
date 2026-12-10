@@ -237,6 +237,7 @@ const ro: Catalog = {
   'chat.auto': 'Automat',
   'chat.autoAcross': 'Automat, de la toți furnizorii',
   'chat.autoAcrossShort': 'Automat · toți',
+  'chat.thinkingFallback': 'Implicit ({level} nu este disponibil pentru aceste modele)',
   'chat.fitDone':
     'S-a trecut la {model} (fereastră ~{window} tokeni): conversația anterioară a fost rezumată de {by} ca să încapă.',
   'chat.fitTooLong':

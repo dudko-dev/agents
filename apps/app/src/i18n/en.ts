@@ -248,6 +248,7 @@ export const en = {
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto across providers',
   'chat.autoAcrossShort': 'Auto · all',
+  'chat.thinkingFallback': 'Default ({level} not available for these models)',
   'chat.fitDone':
     'Switched to {model} (window ~{window} tokens): the earlier conversation was summarised by {by} to fit.',
   'chat.fitTooLong':

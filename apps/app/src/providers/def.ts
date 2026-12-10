@@ -78,6 +78,13 @@ export interface ProviderDef {
    */
   explain?: (statusCode: number, word: string | undefined) => ProviderErrorCode | undefined
   /**
+   * The thinking levels above high a model of this provider takes (the AI SDK's portable
+   * `reasoning`: `xhigh`, `max`), for the chat's thinking chip and the fine settings
+   * (`agent/thinking-levels.ts`). Absent: none offered - a provider whose listing says nothing
+   * of it, where the SDK would pass a level the model may refuse.
+   */
+  thinkingAbove?: (modelId: string) => readonly ('xhigh' | 'max')[]
+  /**
    * Image generation, for a provider whose AI SDK package has an image model (with
    * `capabilities.imageGeneration`). Absent: the provider makes no images here, and the app says so.
    */

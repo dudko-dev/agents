@@ -233,6 +233,7 @@ const sv: Catalog = {
   'chat.auto': 'Automatiskt',
   'chat.autoAcross': 'Automatiskt över alla leverantörer',
   'chat.autoAcrossShort': 'Automatiskt · alla',
+  'chat.thinkingFallback': 'Standard ({level} är inte tillgängligt för dessa modeller)',
   'chat.fitDone':
     'Bytte till {model} (fönster ~{window} token): den tidigare konversationen sammanfattades av {by} så att den får plats.',
   'chat.fitTooLong':

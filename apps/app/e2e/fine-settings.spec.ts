@@ -113,6 +113,11 @@ test("a model's fine settings and the agent's: in the requests, compaction at th
   )
   await field('tune-window').getByRole('textbox').fill('100000')
   await field('tune-window').getByRole('button', { name: 'Save' }).click()
+  // A server of the person's own says nothing of Extra high or Max: neither is offered.
+  const levels = await field('tune-thinking').locator('option').allTextContents()
+  expect(levels).toContain('High')
+  expect(levels).not.toContain('Extra high')
+  expect(levels).not.toContain('Max')
   await field('tune-thinking').getByRole('combobox').selectOption('high')
   // A cap above the window is clamped, and said.
   await field('tune-cap').getByRole('textbox').fill('200000')

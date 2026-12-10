@@ -232,6 +232,7 @@ const nb: Catalog = {
   'chat.auto': 'Automatisk',
   'chat.autoAcross': 'Automatisk på tvers av leverandører',
   'chat.autoAcrossShort': 'Automatisk · alle',
+  'chat.thinkingFallback': 'Standard ({level} er ikke tilgjengelig for disse modellene)',
   'chat.fitDone':
     'Byttet til {model} (vindu ~{window} tokens): den tidligere samtalen ble oppsummert av {by} så den får plass.',
   'chat.fitTooLong':

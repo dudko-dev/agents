@@ -234,6 +234,7 @@ const hr: Catalog = {
   'chat.auto': 'Automatski',
   'chat.autoAcross': 'Automatski kod svih pružatelja',
   'chat.autoAcrossShort': 'Automatski · svi',
+  'chat.thinkingFallback': 'Zadano ({level} nije dostupno za ove modele)',
   'chat.fitDone':
     'Prebačeno na {model} (prozor ~{window} tokena): raniji razgovor sažeo je {by} da stane.',
   'chat.fitTooLong':

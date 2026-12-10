@@ -240,6 +240,7 @@ const fr: Catalog = {
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto, tous fournisseurs confondus',
   'chat.autoAcrossShort': 'Auto · tous',
+  'chat.thinkingFallback': 'Par défaut ({level} non disponible pour ces modèles)',
   'chat.fitDone':
     'Passage à {model} (fenêtre de ~{window} jetons) : la conversation précédente a été résumée par {by} pour tenir.',
   'chat.fitTooLong':
