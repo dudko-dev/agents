@@ -43,6 +43,7 @@ import { buildKey, buildModels, slotKey, type ModelSlot } from './build.ts'
 import { FittingStore, overheadTokens } from './fit-history.ts'
 import { helpersPerRunOf, tuneConfig, type AgentPrefs, type ModelTunings } from './tuning.ts'
 import {
+  dynamicSubagents,
   helperDescription,
   HELPER_LIMITS,
   HELPER_TOOL,
@@ -228,6 +229,12 @@ export const useAppAgent = (options: {
    * empty: the config as it always was.
    */
   tuning?: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
+  /**
+   * Helpers the model starts itself (Settings → Models, `settings.subagents`): the core's
+   * `spawn_subagent` with the app's limits (`helpers.ts`' `dynamicSubagents`) - never in a run
+   * whose window is compact. Absent: off (the app passes the setting, on by default).
+   */
+  subagents?: boolean
 }) => {
   const { picks, image, transcription, listings, versions } = options
   // The model the person chose to write the summaries (Advanced), built like the roles'.
@@ -721,6 +728,10 @@ export const useAppAgent = (options: {
       // The lessons go with the notes: memory on (the deferred `extras`, like the notes) - never
       // for a helper (`helperConfig` has no `learning`).
       ...(extras.facts && !compact ? { learning } : {}),
+      // Helpers the model starts itself (`spawn_subagent`): with the setting on and a window that
+      // is not compact; their calls pass this run's gate (the core's), and the tool itself is not
+      // a write - NOT in CONSENT_RULES. `ask_model`'s helpers never get it (`helperConfig`).
+      ...dynamicSubagents(Boolean(options.subagents), facts?.window),
       memory,
       // Every step fits the smallest window of the three models (the core's rule for tiers).
       compaction: { auto: true, contextWindowTokens: facts?.window },
@@ -770,6 +781,8 @@ export const useAppAgent = (options: {
       memoryTools,
       learning,
       compact,
+      facts?.window,
+      options.subagents,
       knowledgeTools,
       hosted,
       options.ownServer,
@@ -802,6 +815,7 @@ export const useAppAgent = (options: {
       decisionKey,
       options.ownServer ?? '',
       tuneKey,
+      options.subagents ? 'spawn' : '',
     ],
   })
   session.current = agent.sessionId

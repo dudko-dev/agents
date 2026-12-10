@@ -468,6 +468,9 @@ const hu: Catalog = {
   'set.remove': 'Kulcs eltávolítása',
   'set.removeConfirm': 'Eltávolítja a(z) {provider} kulcsát erről az eszközről?',
   'set.models': 'Modellek',
+  'set.subagents': 'Segédügynökök',
+  'set.subagentsLead':
+    'Az asszisztens segítőket indíthat egy feladat részeire. Ugyanazokon a modelleken futnak, ennek a csevegésnek a keretéből költenek, és változtatás előtt rákérdeznek, ahogy az asszisztens is.',
   'set.data': 'Az Ön adatai',
   'set.dataText':
     'A kulcsok, a csevegések és a beállítások ebben a böngészőben maradnak. Az üzenetek csak azokhoz a szolgáltatókhoz jutnak el, amelyek modelljei a csevegésben válaszolnak, mindegyikhez a saját kulcsával.',

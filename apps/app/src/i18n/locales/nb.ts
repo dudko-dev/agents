@@ -461,6 +461,9 @@ const nb: Catalog = {
   'set.remove': 'Fjern nøkkelen',
   'set.removeConfirm': 'Fjerne nøkkelen for {provider} fra denne enheten?',
   'set.models': 'Modeller',
+  'set.subagents': 'Hjelpeagenter',
+  'set.subagentsLead':
+    'Assistenten kan starte hjelpere for deler av en oppgave. De kjører på de samme modellene, bruker budsjettet til denne chatten og spør før endringer, akkurat som assistenten.',
   'set.data': 'Dine data',
   'set.dataText':
     'Nøkler, chatter og innstillinger blir i denne nettleseren. Meldingene dine går bare til leverandørene som har modeller som svarer i chatten, hver med sin egen nøkkel.',

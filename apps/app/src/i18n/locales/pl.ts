@@ -471,6 +471,9 @@ const pl: Catalog = {
   'set.remove': 'Usuń klucz',
   'set.removeConfirm': 'Usunąć klucz {provider} z tego urządzenia?',
   'set.models': 'Modele',
+  'set.subagents': 'Agenci pomocniczy',
+  'set.subagentsLead':
+    'Asystent może uruchamiać pomocników do części zadania. Działają na tych samych modelach, zużywają budżet tego czatu i pytają przed zmianami, tak jak sam asystent.',
   'set.data': 'Twoje dane',
   'set.dataText':
     'Klucze, czaty i ustawienia zostają w tej przeglądarce. Wiadomości trafiają wyłącznie do dostawców, których modele odpowiadają w czacie, każdy z własnym kluczem.',

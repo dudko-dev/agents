@@ -17,6 +17,7 @@ import '../events.dart';
 import '../llm/generate.dart';
 import '../llm/model.dart';
 import '../loop_types.dart';
+import '../thinking.dart';
 import '../tools/tool.dart';
 import 'engine.dart';
 
@@ -113,11 +114,16 @@ Future<PipelineRouteResult> _pickRoute(
 ) async {
   final cfg = resolveConfig(config);
   final window = cfg.compaction.contextWindowTokens;
+  // The node's thinking governs its route call too (the replanner stage, as the Node core's
+  // `stageCallOptions` and the browser core's route call): a node set to `none` reasons here neither.
+  final thinking = resolveThinking(thinkingFor('replanner', config.thinking, config.stageThinking));
   GenerateOptions call() {
     final cap = stageOutputCap(config, 'replanner', window).tokens;
     return GenerateOptions(
       system: pipelineRouterSystem,
       prompt: renderPipelineRoutePrompt(node, text, input),
+      reasoning: thinking.reasoning,
+      providerOptions: thinking.providerOptions,
       maxOutputTokens: cap != null && cap > 0 ? cap : null,
       temperature: cfg.temperature,
       abortSignal: signal,

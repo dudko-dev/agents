@@ -469,6 +469,9 @@ const sk: Catalog = {
   'set.remove': 'Odstrániť kľúč',
   'set.removeConfirm': 'Odstrániť kľúč pre {provider} z tohto zariadenia?',
   'set.models': 'Modely',
+  'set.subagents': 'Pomocní agenti',
+  'set.subagentsLead':
+    'Asistent môže spúšťať pomocníkov pre časti úlohy. Bežia na rovnakých modeloch, míňajú rozpočet tohto chatu a pred zmenami sa pýtajú rovnako ako asistent.',
   'set.data': 'Vaše údaje',
   'set.dataText':
     'Kľúče, chaty a nastavenia zostávajú v tomto prehliadači. Správy idú len poskytovateľom, ktorých modely odpovedajú v chate, každému s jeho vlastným kľúčom.',

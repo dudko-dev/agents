@@ -456,6 +456,9 @@ const tr: Catalog = {
   'set.remove': 'Anahtarı kaldır',
   'set.removeConfirm': '{provider} anahtarı bu cihazdan kaldırılsın mı?',
   'set.models': 'Modeller',
+  'set.subagents': 'Yardımcı ajanlar',
+  'set.subagentsLead':
+    'Asistan, bir görevin bölümleri için yardımcılar başlatabilir. Aynı modellerde çalışırlar, bu sohbetin bütçesini harcarlar ve değişiklik yapmadan önce sorarlar; tıpkı asistan gibi.',
   'set.data': 'Verileriniz',
   'set.dataText':
     'Anahtarlar, sohbetler ve ayarlar bu tarayıcıda kalır. Mesajlarınız yalnızca modelleri sohbette yanıt veren sağlayıcılara, her birine kendi anahtarıyla gider.',

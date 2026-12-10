@@ -283,6 +283,16 @@ change it with the code.
 - **Chats** (`src/chat-history.ts`, `gateway.ts`'s `restore` / `onTurnEnded`): kept in the
   workspace state (never the workspace's files), bounded; a restored chat is replayed as
   `turn.started` / `turn.ended` frames and its turns are the next turn's history.
+- **Security boundary: helpers** (`agent-runner.ts`'s `DYNAMIC_SUBAGENTS`, `agentConfig`'s
+  `subagents`; `tests/subagents.test.ts`): `dudkoAgent.subagents` (on by default, application
+  scope, user setting) mounts the core's `spawn_subagent` with tight limits (one level, 6 a turn, 2
+  at once, `defaultTools: 'read-only'`). A helper is a nested run over THIS agent's tool objects,
+  gate and models - never a config of its own: whatever the trust, the approval mode and `/review`
+  leave out of `tools` it cannot have (a name it lacks is refused), its writes / commands / pushes
+  reach `createApprovalHandler` inside the turn's `turnScope` (the card carries `subagent`; diff,
+  modal, `CommandStore` as for the agent), the conventions' rules bind it. Off: no `subagents` in
+  the config at all. Each guard has a test and a mutation check; the gateway passes `subagent.*`
+  through untouched (the chat draws the rows and the "N agents" chip).
 - **Web search** (`src/web-search.ts`): off by default (`dudkoAgent.webSearch.enabled`, user
   setting); the core's `search.engine` running the chat provider's own server-side search tool
   with its key; no search for a provider without one.

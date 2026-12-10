@@ -73,6 +73,9 @@ await agent.run('Prove it', { thinking: 'max' })
   with its own `stageThinking` entry keeps it; helpers (`ask_model`, dynamic
   subagents) inherit the run's level. The next run without it is back to the
   config's.
+- In a pipeline, a node's route call (`pickPipelineRoute`, the choice of its next route) is
+  the `replanner` stage: a node agent's `thinking` (or `stageThinking.replanner`) applies to it
+  too, as in the Node agent.
 - Thoughts stream as `step.reasoning-delta` (executor) and
   `final.reasoning-delta` (synthesizer); thinking tokens are reported in
   `usage.reasoningTokens`.

@@ -24,6 +24,12 @@ export default async function globalSetup() {
       }
       // `wait` is slow: a cancel lands while it runs.
       if (node === 'wait' && stage === 'executor') return { text: 'late', delayMs: 30_000 }
+      // `thinker` says what its answering call asked of the model's reasoning (the node's
+      // Thinking, set in the Studio's inspector): the OpenAI-compatible `reasoning_effort`.
+      if (node === 'thinker') {
+        const effort = (req as { reasoning_effort?: string }).reasoning_effort ?? 'unset'
+        return nodeReply(req, { answer: `thinker says ok (reasoning: ${effort})` })
+      }
       return nodeReply(req, { answer: `${node} says ok`, route: 'approve' })
     },
     {

@@ -17,6 +17,7 @@ import {
   type AgentModel,
   type IAgent,
   type IAgentConfig,
+  type IDynamicSubagentsConfig,
   type ISkill,
   type IMcpServerConfig,
   type IToolApprovalConfig,
@@ -83,6 +84,24 @@ import {
 } from './tools/write-tools.ts'
 
 export type ApprovalMode = 'ask-writes' | 'read-only'
+
+/**
+ * Helpers the model starts itself (`spawn_subagent`, the core's `subagents.dynamic`), when
+ * `dudkoAgent.subagents` is on. A helper is a nested run over THIS agent's tool objects, gate and
+ * models: it only ever has less - a subset of the tools mounted here (none that writes or runs in
+ * Restricted Mode, read-only mode or a `/review`), each write / command / push asked on the same
+ * card (the request says which helper), the same narrowing rules. The limits are tighter than the
+ * core's defaults because a person watches this chat and answers its cards: one level (a helper
+ * starts no helper), six helpers a turn, two at once - so at most two helpers' cards wait at a
+ * time -, and a helper given no tools by name gets only the reading ones. Budget share, minimum
+ * tokens and the time limit (which stops while a card waits) are the core's.
+ */
+export const DYNAMIC_SUBAGENTS: IDynamicSubagentsConfig = {
+  maxDepth: 1,
+  maxChildren: 6,
+  maxConcurrent: 2,
+  defaultTools: 'read-only',
+}
 
 /** The least time one model call (the executor: one step) may take before it is cut. */
 export const LLM_TIMEOUT_MS = 300_000
@@ -208,6 +227,8 @@ export interface AgentRunnerOptions {
   searchOverride?: () => SearchEngine | undefined
   /** `dudkoAgent.decisionModel` and `dudkoAgent.decisionThreshold`, as read. */
   decision?: () => { model: unknown; threshold: unknown }
+  /** `dudkoAgent.subagents`: the model may start helpers (`DYNAMIC_SUBAGENTS`). Default: off. */
+  subagents?: () => boolean
 }
 
 export interface AgentRunner {
@@ -274,6 +295,8 @@ export interface BuildContext extends Pick<
   commandStore?: CommandStore
   /** The model's context window (`contextWindowOf`): compaction is judged against it. */
   contextWindow?: number
+  /** Helpers the model starts (`DYNAMIC_SUBAGENTS`): only narrower than this agent. */
+  subagents?: boolean
 }
 
 const refusalOf = (err: unknown): string =>
@@ -558,6 +581,8 @@ export const agentConfig = (
     systemPrompt,
     toolApproval,
     ...(conventions?.skills.length ? { skills: conventions.skills } : {}),
+    // `spawn_subagent`: a helper gets a subset of `tools` above and this `toolApproval` - never more.
+    ...(options.subagents === true ? { subagents: { dynamic: DYNAMIC_SUBAGENTS } } : {}),
     pageContext: { maxChars: 6000 },
     // A small local model's window (Ollama's default is a few thousand tokens): the history and
     // the steps are compacted to fit it, and the output caps are shares of it.
@@ -652,6 +677,8 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
         mode,
         ...(review ? { reviewTurn: true } : {}),
         conventions,
+        // The setting, read at build (a change to it builds a new agent).
+        subagents: options.subagents?.() === true,
         ...(mcpServers ? { mcpServers } : {}),
         ...(search ? { search } : {}),
         reviews,

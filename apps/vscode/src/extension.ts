@@ -301,6 +301,8 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   const runner = createAgentRunner({
     loadMcpServers: () => mcp.servers(),
     webSearch: () => config().get<boolean>('webSearch.enabled') === true,
+    // On unless the person turned it off (a helper only ever has less than the chat's agent).
+    subagents: () => config().get<boolean>('subagents') !== false,
     decision: () => ({
       model: config().get<string>('decisionModel'),
       threshold: config().get<number>('decisionThreshold'),

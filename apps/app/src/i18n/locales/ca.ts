@@ -474,6 +474,9 @@ const ca: Catalog = {
   'set.remove': 'Elimina la clau',
   'set.removeConfirm': 'Vols eliminar la clau de {provider} d’aquest dispositiu?',
   'set.models': 'Models',
+  'set.subagents': 'Agents ajudants',
+  'set.subagentsLead':
+    "L'assistent pot engegar ajudants per a parts d'una tasca. Funcionen amb els mateixos models, gasten el pressupost d'aquest xat i demanen permís abans dels canvis, igual que l'assistent.",
   'set.data': 'Les teves dades',
   'set.dataText':
     'Les claus, els xats i la configuració es queden en aquest navegador. Els teus missatges només van als proveïdors els models dels quals responen al xat, cadascun amb la seva pròpia clau.',

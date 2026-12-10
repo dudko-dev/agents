@@ -102,6 +102,8 @@ export interface PipelineLabels {
   fieldMaxSteps: string
   maxStepsHint: string
   fieldThinking: string
+  /** One line under the Thinking field: what the levels do. */
+  thinkingHint: string
   /** `xhigh` / `max` optional: a host's complete labels written before them still type. */
   thinkingLevels: Record<'off' | 'low' | 'medium' | 'high', string> &
     Partial<Record<'xhigh' | 'max', string>>
@@ -308,6 +310,8 @@ export const defaultPipelineLabels: PipelineLabels = {
   fieldMaxSteps: 'Model rounds per plan step',
   maxStepsHint: 'Tool calls and their results within one step of its plan.',
   fieldThinking: 'Thinking',
+  thinkingHint:
+    'How much the model reasons before it answers, on a model that can: more is slower and costs more. Off turns it off.',
   thinkingLevels: {
     off: 'Off',
     low: 'Low',

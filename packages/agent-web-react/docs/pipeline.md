@@ -464,7 +464,7 @@ language; _(map)_ keys are objects, merged key by key.
   `fieldSkills`, `fieldTools`, `fieldMcp`, `noOptions`, `fieldRoutes`, `routesHint`, `routeLabel`,
   `routeDescription`, `addRoute`, `removeRoute` _(fn: label)_, `fieldJoin`, `joinAll`, `joinAny`,
   `fieldAgent`, `agentHint`, `fieldMaxOutput`, `maxOutputHint`, `fieldMaxSteps`, `maxStepsHint`,
-  `fieldThinking`, `thinkingLevels` _(map by level)_, `fieldTemperature`, `fieldPlanning`,
+  `fieldThinking`, `thinkingHint`, `thinkingLevels` _(map by level)_, `fieldTemperature`, `fieldPlanning`,
   `planningHint`, `planningOn`, `planningOff`, `fieldSynthesize`, `synthesizeHint`, `synthesizeOn`,
   `synthesizeOff`, `runnerDefault`,
   `isEntry`, `makeEntry`, `deleteNode`, `edgeEnds` _(fn: from, to)_, `fieldCondition`,

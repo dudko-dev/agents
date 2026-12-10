@@ -475,6 +475,9 @@ const de: Catalog = {
   'set.remove': 'Schlüssel entfernen',
   'set.removeConfirm': 'Den Schlüssel für {provider} von diesem Gerät entfernen?',
   'set.models': 'Modelle',
+  'set.subagents': 'Hilfsagenten',
+  'set.subagentsLead':
+    'Der Assistent kann für Teile einer Aufgabe Helfer starten. Sie laufen auf denselben Modellen, verbrauchen das Budget dieses Chats und fragen vor Änderungen nach – wie der Assistent selbst.',
   'set.data': 'Ihre Daten',
   'set.dataText':
     'Schlüssel, Chats und Einstellungen bleiben in diesem Browser. Ihre Nachrichten gehen nur an die Anbieter, deren Modelle im Chat antworten, jeweils mit deren eigenem Schlüssel.',

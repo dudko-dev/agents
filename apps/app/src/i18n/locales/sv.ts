@@ -466,6 +466,9 @@ const sv: Catalog = {
   'set.remove': 'Ta bort nyckeln',
   'set.removeConfirm': 'Ta bort nyckeln för {provider} från den här enheten?',
   'set.models': 'Modeller',
+  'set.subagents': 'Hjälpagenter',
+  'set.subagentsLead':
+    'Assistenten kan starta hjälpare för delar av en uppgift. De körs på samma modeller, använder den här chattens budget och frågar före ändringar, precis som assistenten.',
   'set.data': 'Dina data',
   'set.dataText':
     'Nycklar, chattar och inställningar stannar i den här webbläsaren. Dina meddelanden går bara till de leverantörer vars modeller svarar i chatten, var och en med sin egen nyckel.',
