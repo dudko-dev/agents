@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 / 2026-12-10
+
+- The chat: a sent message no longer vanishes for a moment when its turn starts (#422); the bundled
+  cores 1.7.0: an MCP server over HTTP+SSE reconnects after a drop (#418).
+
 ## 1.2.0 / 2026-12-09
 
 - The bundled cores 1.6.0: in the orchestrator mode a review loop ends in its builder, one node per
