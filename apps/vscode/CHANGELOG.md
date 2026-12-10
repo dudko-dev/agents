@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2 / 2026-12-10
+
+- The chat: after New chat, the first message no longer leaves an empty chat until the answer comes (#425).
+
 ## 1.2.1 / 2026-12-10
 
 - The chat: a sent message no longer vanishes for a moment when its turn starts (#422); the bundled

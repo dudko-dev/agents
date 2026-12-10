@@ -1,3 +1,8 @@
+# 1.8.3 / 2026-12-10
+
+### :bug: Fixes
+- A chat on a server that opened on a kept session no longer empties after New chat and the first message: `useRemoteAgent` makes a new controller only when the `sessionId` prop CHANGES to a session it is not on - a render that repeated the host's old prop (before it handed the new session back) made a controller with no session (the empty state), then another on the new one (the message back seconds later) (#425)
+
 # 1.8.2 / 2026-12-10
 
 ### :bug: Fixes
