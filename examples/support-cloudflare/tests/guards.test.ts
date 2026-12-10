@@ -202,6 +202,34 @@ test('guard: a message that asks to steer the running turn is refused (it would 
   await refused(checkWrite(req('{"message":"hi","steer":true}'), 'create', 2000), 415, 'text_only')
 })
 
+test("guard: a visitor's thinking level is taken off - create, message - and the rest handed on", async () => {
+  const c = await checkWrite(req('{"message":"hi","id":"m1","thinking":"max"}'), 'create', 2000)
+  assert.deepEqual(JSON.parse(await c.text()), { message: 'hi', id: 'm1' })
+  const m = await checkWrite(
+    req('{"text":"hi","thinking":"high"}', 'application/json', '/sessions/s/messages'),
+    'message',
+    2000,
+  )
+  assert.deepEqual(JSON.parse(await m.text()), { text: 'hi' })
+  // Any value, valid or not, goes the same way: nothing of it reaches the gateway.
+  const odd = await checkWrite(req('{"thinking":{"level":"max"}}'), 'create', 2000)
+  assert.deepEqual(JSON.parse(await odd.text()), {})
+  // A steer with a level is still refused, for the steer.
+  await refused(
+    checkWrite(
+      req(
+        '{"text":"hi","steer":true,"thinking":"max"}',
+        'application/json',
+        '/sessions/s/messages',
+      ),
+      'message',
+      2000,
+    ),
+    415,
+    'text_only',
+  )
+})
+
 test('guard: the Worker hands the swarm steer: false (the gateway refuses it too, behind this check)', () => {
   // index.ts needs the Worker's bindings to load: its options are pinned in its source (as
   // page-context.test.ts pins the context's); swarm-cloudflare's tests/worker.test.ts drives the
