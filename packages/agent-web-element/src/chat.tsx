@@ -7,7 +7,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { AgentEvent, BrowserAgentConfig, RunResult } from '@dudko.dev/agent-web'
-import type { AgentLabelsOverride, ChatMessage, ToolCallView } from '@dudko.dev/agent-web-ui'
+import type {
+  AgentLabelsOverride,
+  ChatMessage,
+  ThinkingChoice,
+  ToolCallView,
+} from '@dudko.dev/agent-web-ui'
 import {
   AgentChat,
   AgentProvider,
@@ -64,6 +69,12 @@ export interface ElementChatProps {
   /** Bumped by the element for a NEW `config` object: the agent is rebuilt then, and only then. */
   configVersion: number
   agentOptions?: ElementAgentOptions
+  /**
+   * The thinking level the chat starts with and the levels it offers (the `thinking` /
+   * `thinking-levels` attributes or properties); over `agentOptions`' own.
+   */
+  thinking?: ThinkingChoice
+  thinkingLevels?: ThinkingChoice[]
   labels?: AgentLabelsOverride
   /** `<AgentChat>`'s data props (`props.ts`'s `chatPropsOf`). */
   chatProps: Record<string, unknown>
@@ -127,6 +138,7 @@ export const ElementChat = (props: ElementChatProps) => {
         {...(props.agentOptions?.maxEvents !== undefined
           ? { maxEvents: props.agentOptions.maxEvents }
           : {})}
+        {...thinkingOptionsOf(props)}
         onSessionId={remote.onSessionId}
         onEvent={onEvent}
       >
@@ -137,6 +149,7 @@ export const ElementChat = (props: ElementChatProps) => {
   return (
     <AgentProvider
       {...props.agentOptions}
+      {...thinkingOptionsOf(props)}
       config={props.config!}
       deps={[props.configVersion]}
       onEvent={onEvent}
@@ -144,6 +157,18 @@ export const ElementChat = (props: ElementChatProps) => {
       <ElementChatInner {...props} />
     </AgentProvider>
   )
+}
+
+// The thinking options the chat is made with: the element's own over `agentOptions`'.
+const thinkingOptionsOf = (
+  props: ElementChatProps,
+): { thinking?: ThinkingChoice; thinkingLevels?: readonly ThinkingChoice[] } => {
+  const thinking = props.thinking ?? props.agentOptions?.thinking
+  const thinkingLevels = props.thinkingLevels ?? props.agentOptions?.thinkingLevels
+  return {
+    ...(thinking ? { thinking } : {}),
+    ...(thinkingLevels ? { thinkingLevels } : {}),
+  }
 }
 
 const ElementChatInner = ({
@@ -208,9 +233,26 @@ const ElementChatInner = ({
     },
     [send],
   )
+  // The person's pick (the chip, `/think`): told to the page. The page's own (`el.thinking`)
+  // goes through `forPage` below, untold.
+  const setThinking = agent.setThinking
+  const wrappedSetThinking = useCallback(
+    (level: ThinkingChoice): boolean => {
+      const before = agent.thinking
+      const taken = setThinking(level)
+      if (taken && level !== before)
+        emitRef.current(AGENT_EVENTS.thinkingChange, { thinking: level })
+      return taken
+    },
+    [setThinking, agent.thinking],
+  )
   const controller = useMemo<UseAgentReturn>(
-    () => ({ ...agent, run: wrappedRun, send: wrappedSend }),
-    [agent, wrappedRun, wrappedSend],
+    () => ({ ...agent, run: wrappedRun, send: wrappedSend, setThinking: wrappedSetThinking }),
+    [agent, wrappedRun, wrappedSend, wrappedSetThinking],
+  )
+  const forPage = useMemo<UseAgentReturn>(
+    () => ({ ...controller, setThinking }),
+    [controller, setThinking],
   )
 
   // A run the element did not start: its end is told when it stops running, without a result.
@@ -251,8 +293,8 @@ const ElementChatInner = ({
 
   // The element reads the controller for `el.run()`, `el.agent`, `el.status`.
   useEffect(() => {
-    onController(controller)
-  }, [controller, onController])
+    onController(forPage)
+  }, [forPage, onController])
   useEffect(() => () => onController(undefined), [onController])
 
   const slot = (name: SlotName): ReactNode =>

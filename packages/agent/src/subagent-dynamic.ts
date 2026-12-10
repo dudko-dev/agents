@@ -170,6 +170,9 @@ export const createDynamicSubagentTool = (deps: IDynamicSubagentDeps): Tool => {
           maxIterations: budget.maxIterations,
           limits: { ...resolveLimits(parentConfig), ...budget.limits },
           ...(budget.maxToolCalls !== undefined ? { maxToolCalls: budget.maxToolCalls } : {}),
+          // The run's thinking (IAgentRunOptions.thinking), when it set one, in place of the
+          // config's.
+          ...(state.thinking !== undefined ? { thinking: state.thinking } : {}),
         }
         const control = store.control ?? scope.control
         const childScope: ISpawnScope = {

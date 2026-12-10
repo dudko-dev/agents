@@ -194,7 +194,7 @@ export const HOST_SCRIPT = `<script type="module">
   import { MemoryCredentialStore, VirtualFileSystem } from '@dudko.dev/agent-web'
   window.events = []
   const NAMES = ['dd-agent-ready', 'dd-agent-message', 'dd-agent-run-start', 'dd-agent-run-end',
-    'dd-agent-error', 'dd-agent-approval-requested', 'dd-agent-session']
+    'dd-agent-error', 'dd-agent-approval-requested', 'dd-agent-session', 'dd-agent-thinking-change']
   const safe = (detail) => {
     const out = {}
     for (const [k, v] of Object.entries(detail ?? {})) {

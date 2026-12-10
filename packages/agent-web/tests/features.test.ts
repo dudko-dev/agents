@@ -51,6 +51,8 @@ test('resolveThinking maps settings to a reasoning level and provider options', 
     reasoning: 'none',
     providerOptions: { 'web-llm': webllm(false) },
   })
+  assert.equal(resolveThinking('max').reasoning, 'max')
+  assert.equal(resolveThinking({ level: 'xhigh' }).reasoning, 'xhigh')
   const on = resolveThinking(true)
   assert.equal(on.reasoning, 'medium')
   assert.deepEqual(on.providerOptions?.google, { thinkingConfig: { includeThoughts: true } })
@@ -309,6 +311,41 @@ test('thinking: the level and provider options reach the model, thoughts stream,
   assert.ok((result.usage.reasoningTokens ?? 0) >= 6)
   assert.ok((result.usage.cachedInputTokens ?? 0) >= 8)
   assert.equal(result.final, 'Added the note.')
+})
+
+test('thinking per run: RunOptions.thinking replaces config.thinking, a stage entry is kept, the next run is the config again', async () => {
+  const { model, calls } = scriptedModel((info) =>
+    stageOf(info) === 'planner' ? { text: plan(['Do it']) } : { text: 'ok' },
+  )
+  const agent = await createAgent({
+    model,
+    thinking: 'low',
+    stageThinking: { synthesizer: 'medium' },
+  })
+  const reasoning = (stage: string) =>
+    calls.filter((c) => stageOf(c) === stage).map((c) => c.options.reasoning)
+  await agent.run('do it now please', { thinking: 'high' })
+  assert.deepEqual(reasoning('planner'), ['high'])
+  assert.deepEqual(reasoning('executor'), ['high'])
+  // The stage's own entry is the host's decision: the run does not change it.
+  assert.deepEqual(reasoning('synthesizer'), ['medium'])
+  calls.length = 0
+  // 'none' turns it off for one run; WebLLM's switch goes with it.
+  await agent.run('do it now please', { thinking: 'none' })
+  assert.deepEqual(reasoning('executor'), ['none'])
+  const off = calls.find((c) => stageOf(c) === 'executor')!
+  assert.deepEqual((off.options.providerOptions as Record<string, unknown>)['web-llm'], {
+    extra_body: { enable_thinking: false },
+  })
+  calls.length = 0
+  // false: the provider's own default - nothing about thinking is sent.
+  await agent.run('do it now please', { thinking: false })
+  assert.deepEqual(reasoning('executor'), [undefined])
+  calls.length = 0
+  // No override: the config again (a run's value is never remembered).
+  await agent.run('do it now please')
+  assert.deepEqual(reasoning('planner'), ['low'])
+  assert.deepEqual(reasoning('executor'), ['low'])
 })
 
 test('prompt caching: a cacheable system message + an OpenAI cache key; off → plain string', async () => {

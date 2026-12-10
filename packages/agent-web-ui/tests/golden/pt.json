@@ -955,5 +955,14 @@
  "agents([1234])": "⟦pt: 1234⟧ agentes",
  "agents([1234567])": "⟦pt: 1234567⟧ agentes",
  "agentsTitle": "Agentes desta execução",
- "agentsNone": "Ainda não há agentes nesta execução"
+ "agentsNone": "Ainda não há agentes nesta execução",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Definir o raciocínio: Ab «1» x",
+ "thinking": "Raciocínio",
+ "thinkingLevels.off": "Predefinido",
+ "thinkingLevels.none": "Sem raciocínio",
+ "thinkingLevels.low": "Baixo",
+ "thinkingLevels.medium": "Médio",
+ "thinkingLevels.high": "Alto",
+ "thinkingLevels.xhigh": "Muito alto",
+ "thinkingLevels.max": "Máximo"
 }

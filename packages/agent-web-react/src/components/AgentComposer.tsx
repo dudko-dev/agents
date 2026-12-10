@@ -2114,7 +2114,7 @@ export const AgentComposer = ({
               title={[model?.label, thinkingLabel].filter(Boolean).join(' · ')}
             >
               <span className="awr-tchip__label" ref={chipLabelRef}>
-                {(chipShort && model?.shortLabel) || model?.label || L.model}
+                {model ? (chipShort && model.shortLabel) || model.label : L.thinking}
               </span>
               {thinkingLabel && !compactBar && (
                 <span className="awr-tchip__sub">{thinkingLabel}</span>

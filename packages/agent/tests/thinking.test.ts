@@ -57,6 +57,12 @@ test('resolveThinking: includeThoughts false without a budget sends only the lev
   })
 })
 
+test("resolveThinking: 'max' and 'xhigh' reach the SDK's portable level as they are", () => {
+  assert.equal(resolveThinking('max').reasoning, 'max')
+  assert.equal(resolveThinking({ level: 'max' }).reasoning, 'max')
+  assert.equal(resolveThinking('xhigh').reasoning, 'xhigh')
+})
+
 test('stageThinkingSetting: a stage entry (even false) wins over the top level', () => {
   const config = { thinking: 'high' as const, stageThinking: { executor: false as const } }
   assert.equal(stageThinkingSetting(config, 'planner'), 'high')

@@ -218,6 +218,25 @@ const notes = () => {
 
 // ── spawn, and the answer back ───────────────────────────────────────────
 
+test("thinking: a helper thinks as the run that started it (options.thinking), else the config's", async () => {
+  const actors = {
+    root: { exec: callsThen(spawn({ task: '[[A]] Look it up' })) },
+    A: { final: 'found' },
+  }
+  const effort = (r: IChatRequest) =>
+    (r as unknown as { reasoning_effort?: string }).reasoning_effort
+  await withAgent(play(actors), { thinking: 'low' }, async (h) => {
+    await go(h, { thinking: 'high' })
+    assert.ok(h.by('A').length > 0)
+    for (const r of h.by('A')) assert.equal(effort(r), 'high', stageOf(r))
+    for (const r of h.by('root')) assert.equal(effort(r), 'high', stageOf(r))
+  })
+  await withAgent(play(actors), { thinking: 'low' }, async (h) => {
+    await go(h)
+    for (const r of h.by('A')) assert.equal(effort(r), 'low', stageOf(r))
+  })
+})
+
 test('spawn: the helper runs the loop on the task and its answer is the tool result', async () => {
   const { tools, log } = notes()
   await withAgent(

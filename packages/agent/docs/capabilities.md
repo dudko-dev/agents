@@ -349,12 +349,16 @@ const agent = await createAgent({
 | --- | --- |
 | `false` / unset | nothing — the provider's default |
 | `true` | `{ level: 'medium' }` |
-| `'provider-default' \| 'minimal' \| 'low' \| 'medium' \| 'high' \| 'xhigh'` | the AI SDK's portable `reasoning` option, mapped onto each provider's own knob |
+| `'provider-default' \| 'minimal' \| 'low' \| 'medium' \| 'high' \| 'xhigh' \| 'max'` | the AI SDK's portable `reasoning` option, mapped onto each provider's own knob |
 | `'none'` | `reasoning: 'none'` — explicitly off |
 | `{ budgetTokens }` | an exact budget: Anthropic `thinking.budgetTokens`, Google `thinkingConfig.thinkingBudget` |
 | `includeThoughts` (default `true`) | asks Google (`includeThoughts`) and OpenAI (`reasoningSummary: 'auto'`) to return their thoughts |
 
 `resolveThinking(setting)` is exported (pure) if you want to see exactly what a setting becomes. Provider-specific options always win over the portable level inside the SDK.
+
+**A level the model does not have** is not an error. The AI SDK maps it to the nearest level the model supports (the nearest lower one first, then the nearest higher) and reports a `compatibility` warning; when none fits it sends nothing and reports `unsupported`. It never throws. That map is the SDK's knowledge of the model, though: a model it does not know (a new id, an OpenAI-compatible server) gets the level as it is, and the server may refuse it (OpenAI's API answers 400 to an effort the model lacks). A client that lets a person pick a level should offer each model only its own levels.
+
+**One run at another level**: `agent.run({ input, thinking: 'max' })` replaces the top-level `thinking` for that run only (`false` = the provider's default, whatever the config says). A stage with its own `stageThinking` entry keeps it; helpers (`ask_model`, dynamic subagents) inherit the run's level; the next run without it is back to the config's. The swarm's gateway passes a message's `thinking` this way.
 
 The executor streams thoughts as `step.reasoning-delta` and the synthesizer as `final.reasoning-delta`. The planner and replanner use structured output, which has no reasoning stream. Compaction calls never think. Usage reports `reasoningTokens` (part of `outputTokens`).
 

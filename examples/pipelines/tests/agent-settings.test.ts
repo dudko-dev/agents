@@ -39,6 +39,8 @@ test("the node's settings win: cap (0 = none), steps, thinking", () => {
   assert.equal(c.maxStepsPerTask, 3)
   assert.equal(c.thinking, 'high')
   assert.equal(withNodeAgentSettings(base, { agent: { thinking: 'off' } }).thinking, 'none')
+  assert.equal(withNodeAgentSettings(base, { agent: { thinking: 'max' } }).thinking, 'max')
+  assert.equal(withNodeAgentSettings(base, { agent: { thinking: 'xhigh' } }).thinking, 'xhigh')
   // Planning: the node's own word, either way; unset or not a boolean leaves the worker's.
   assert.equal('planning' in c, false)
   assert.equal(withNodeAgentSettings(base, { agent: { planning: false } }).planning, false)
@@ -59,7 +61,7 @@ test("the node's settings win: cap (0 = none), steps, thinking", () => {
 
 test('invalid values are read as unset; temperature is named as not applied', () => {
   const c = withNodeAgentSettings(base, {
-    agent: { maxOutputTokens: -1, maxSteps: 'many', thinking: 'max', temperature: 1 },
+    agent: { maxOutputTokens: -1, maxSteps: 'many', thinking: 'extreme', temperature: 1 },
   })
   assert.equal(c.maxStepsPerTask, 8)
   assert.equal(c.thinking, undefined)

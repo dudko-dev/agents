@@ -955,5 +955,14 @@
  "agents([1234])": "⟦sq: 1234⟧ agjentë",
  "agents([1234567])": "⟦sq: 1234567⟧ agjentë",
  "agentsTitle": "Agjentët e këtij ekzekutimi",
- "agentsNone": "Ende nuk ka agjentë në këtë ekzekutim"
+ "agentsNone": "Ende nuk ka agjentë në këtë ekzekutim",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Cakto të menduarit: Ab «1» x",
+ "thinking": "Të menduarit",
+ "thinkingLevels.off": "Parazgjedhje",
+ "thinkingLevels.none": "Pa të menduar",
+ "thinkingLevels.low": "I ulët",
+ "thinkingLevels.medium": "Mesatar",
+ "thinkingLevels.high": "I lartë",
+ "thinkingLevels.xhigh": "Shumë i lartë",
+ "thinkingLevels.max": "Maksimal"
 }

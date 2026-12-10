@@ -374,6 +374,30 @@ test('limits: maxToolCalls fails calls past the cap and reports kind "tool-calls
   })
 })
 
+test('thinking per run: options.thinking replaces config.thinking, a stage entry is kept, the next run is the config again', async () => {
+  const script: Script = (req): IScriptedReply =>
+    stageOf(req) === 'planner' ? { text: planJson([{ id: 's1' }]) } : { text: 'Done.' }
+  await withLlm(script, async ({ llm, open }) => {
+    const agent = await open(
+      config(llm.baseURL, { thinking: 'low', stageThinking: { synthesizer: 'medium' } }),
+    )
+    const effort = (stage: Stage) =>
+      llm.requests
+        .filter((r) => stageOf(r) === stage)
+        .map((r) => (r as unknown as { reasoning_effort?: string }).reasoning_effort)
+    await agent.run({ input: 'Think about it', thinking: 'high' })
+    assert.deepEqual(effort('planner'), ['high'])
+    assert.deepEqual(effort('executor'), ['high'])
+    assert.deepEqual(effort('synthesizer'), ['medium'], "the stage's own entry is kept")
+    llm.requests.length = 0
+    await agent.run({ input: 'Think about it', thinking: false })
+    assert.deepEqual(effort('executor'), [undefined], "false: the provider's default")
+    llm.requests.length = 0
+    await agent.run({ input: 'Think about it' })
+    assert.deepEqual(effort('executor'), ['low'], 'no override: the config again')
+  })
+})
+
 test('thinking: reasoning reaches the wire, thoughts stream, usage details accumulate', async () => {
   const usage = { prompt: 100, completion: 20, cached: 60, reasoning: 8 }
   const script: Script = (req): IScriptedReply => {

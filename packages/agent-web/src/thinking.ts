@@ -13,7 +13,7 @@
  */
 
 export type ThinkingLevel =
-  'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh'
+  'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 export interface ThinkingConfig {
   /** Portable effort level (default 'medium'). */

@@ -490,3 +490,36 @@ test('store: the methods are plain functions (destructured, passed as handlers)'
   off()
   agent.destroy()
 })
+
+test('store: thinking - a derived store, setThinking before and after the controller, the NEXT run carries it, a new controller keeps it', async () => {
+  const p = plain('ok')
+  const agent = createAgent(base(p.model), { thinkingLevels: ['auto', 'off', 'high'] })
+  assert.equal(get(agent.thinking), 'auto', 'nothing asked by default')
+  // No subscriber yet: taken when offered, refused when not.
+  assert.equal(agent.setThinking('low'), false)
+  assert.equal(agent.setThinking('high'), true)
+  assert.equal(get(agent.thinking), 'high')
+  const view = mount(agent)
+  await until(() => view.last().isReady, 'the agent')
+  assert.equal(view.last().thinking, 'high')
+  await agent.run('one')
+  assert.ok(p.calls.length > 0 && p.calls.every((c) => c.reasoning === 'high'))
+  const before = p.calls.length
+  assert.equal(agent.setThinking('off'), true)
+  assert.equal(get(agent.thinking), 'off')
+  await agent.run('two')
+  assert.ok(
+    p.calls.slice(before).every((c) => c.reasoning === 'none'),
+    "off is the core's none",
+  )
+  // The last subscriber leaves and a new one comes: the new controller starts with the pick.
+  view.off()
+  await microtasks()
+  const back = mount(agent)
+  assert.equal(back.last().thinking, 'off')
+  await until(() => back.last().isReady, 'the agent again')
+  assert.equal(back.last().thinking, 'off')
+  back.off()
+  agent.destroy()
+  assert.equal(agent.setThinking('high'), false, 'destroyed')
+})

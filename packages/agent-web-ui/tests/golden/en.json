@@ -955,5 +955,14 @@
  "agents([1234])": "⟦en: 1234⟧ agents",
  "agents([1234567])": "⟦en: 1234567⟧ agents",
  "agentsTitle": "Agents of this run",
- "agentsNone": "No agents in this run yet"
+ "agentsNone": "No agents in this run yet",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Set thinking: Ab «1» x",
+ "thinking": "Thinking",
+ "thinkingLevels.off": "Default",
+ "thinkingLevels.none": "No thinking",
+ "thinkingLevels.low": "Low",
+ "thinkingLevels.medium": "Medium",
+ "thinkingLevels.high": "High",
+ "thinkingLevels.xhigh": "Extra high",
+ "thinkingLevels.max": "Max"
 }

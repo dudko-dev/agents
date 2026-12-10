@@ -60,7 +60,13 @@ export const useRemoteAgent = (options: UseRemoteAgentOptions): UseAgentReturn =
   }
   const { controller, snapshot, actions } = useControllerStore(
     () => {
-      const o = { ...latest.current, sessionId: session.current }
+      // The person's thinking level outlives a switch of session (a new controller).
+      const kept = made.current?.getSnapshot().thinking
+      const o = {
+        ...latest.current,
+        sessionId: session.current,
+        ...(kept ? { thinking: kept } : {}),
+      }
       return (made.current = createRemoteAgentController({
         ...o,
         headers:

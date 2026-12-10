@@ -9,9 +9,12 @@ import {
   chatPresetIdOf,
   chatPresetLook,
   chatPresetOf,
+  isThinkingChoice,
+  thinkingLevelsOf,
   type AgentMotion,
   type AgentSkin,
   type ChatPresetId,
+  type ThinkingChoice,
 } from '@dudko.dev/agent-web-ui'
 
 export type ElementTheme = 'auto' | 'light' | 'dark'
@@ -39,6 +42,30 @@ export const parseSwitch = (value: string | null | undefined): boolean | undefin
   if (v === '' || v === 'true' || v === 'on' || v === 'yes' || v === '1') return true
   if (v === 'false' || v === 'off' || v === 'no' || v === '0') return false
   return undefined
+}
+
+/**
+ * The `thinking` attribute: one of the chat's levels (`auto`, `off`, `low`, `medium`, `high`;
+ * any case, blanks around it), else `undefined`.
+ */
+export const parseThinking = (value: string | null | undefined): ThinkingChoice | undefined => {
+  const v = value?.trim().toLowerCase()
+  return isThinkingChoice(v) ? v : undefined
+}
+
+/**
+ * The `thinking-levels` attribute: the levels the chat offers, separated by blanks or commas
+ * (`"auto low high"`); unknown names left out. Absent, or none known: `undefined` (all of them).
+ */
+export const parseThinkingLevels = (
+  value: string | null | undefined,
+): ThinkingChoice[] | undefined => {
+  if (value === null || value === undefined) return undefined
+  const known = value
+    .toLowerCase()
+    .split(/[\s,]+/)
+    .filter(isThinkingChoice)
+  return known.length ? thinkingLevelsOf(known) : undefined
 }
 
 /** The collectors the `page-context` attribute may switch on (each `true`; finer settings: the property). */
@@ -134,6 +161,7 @@ export const CHAT_OPTION_KEYS = [
   'showQuestions',
   'showSkillPreview',
   'showPageContext',
+  'showThinking',
   'showOtherTabs',
   'defaultHistoryOpen',
   'defaultFilesOpen',

@@ -955,5 +955,14 @@
  "agents([1234])": "⟦gn: 1234⟧ agente kuéra",
  "agents([1234567])": "⟦gn: 1234567⟧ agente kuéra",
  "agentsTitle": "Ko jeguata agente kuéra",
- "agentsNone": "Ndaipóri gueteri agente ko jeguatápe"
+ "agentsNone": "Ndaipóri gueteri agente ko jeguatápe",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Emoĩ jepy’amongeta: Ab «1» x",
+ "thinking": "Jepy’amongeta",
+ "thinkingLevels.off": "Ojeporúva meme",
+ "thinkingLevels.none": "Jepy’amongeta’ỹre",
+ "thinkingLevels.low": "Michĩ",
+ "thinkingLevels.medium": "Mbytegua",
+ "thinkingLevels.high": "Yvate",
+ "thinkingLevels.xhigh": "Yvate eterei",
+ "thinkingLevels.max": "Tuichaitéva"
 }

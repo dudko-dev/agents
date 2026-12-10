@@ -185,13 +185,14 @@ The contract:
 - `createAgentController(config, options?)` builds the agent at once (unless `autoStart: false`, or
   the config has no `model` yet) and starts following other tabs. Make one when the view appears.
 - `getSnapshot()` is everything the view draws: the `AgentUiState`, `status`, `isReady`,
-  `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`. It is frozen,
+  `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `thinking`,
+  `thinkingLevels`. It is frozen,
   the same object while nothing changes and a new one after every change.
 - `subscribe(listener)` calls `listener` after every change - never at once - and returns the
   unsubscribe (React's `useSyncExternalStore` contract).
 - The methods: `run`, `stop`, `send`, `stopSubagent`, `sendRemote`, `stopRemote`,
   `sendUndelivered`, `discardUndelivered`, `reset`, `reload`, `loadChat`, `approve`, `deny`,
-  `answerQuestion`, `setApprovalMode`, `approveAppToolCall`, `sampleForApp`, `compact`,
+  `answerQuestion`, `setApprovalMode`, `setThinking`, `approveAppToolCall`, `sampleForApp`, `compact`,
   `forgetSkill`, and the `agent` getter (the built agent, once ready). They are what `useAgent`
   returns, with the same meaning: see the React package's README.
 - `update(config, { options?, rebuild? })` takes a new config: by default it builds a new agent
@@ -204,9 +205,42 @@ The contract:
   snapshot stays as it was and every method is then a no-op. Call it when the view goes away.
 
 Options (`AgentControllerOptions`): `onEvent`, `autoStart`, `maxEvents`, `appToolGrants`,
-`approvals`, `questions`, `followUp`, `watch` - the options of `useAgent` without `deps`.
-`createInitialAgentSnapshot(config)` is the snapshot before any controller exists (a first
-render that must not make one, a server render).
+`approvals`, `questions`, `followUp`, `watch`, `thinking`, `thinkingLevels` - the options of
+`useAgent` without `deps`. `createInitialAgentSnapshot(config, options?)` is the snapshot before
+any controller exists (a first render that must not make one, a server render).
+
+### Thinking
+
+A person may pick how hard the model thinks, per run. Both controllers (this one and the remote
+one below) take it the same way:
+
+- `thinking` (option): the level the first run uses - `'auto'` (the default: nothing is sent,
+  the agent's own config decides - a host that does nothing changes no request), `'off'` (the
+  core's `'none'`: explicitly no thinking), `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'`.
+- `thinkingLevels` (option): the levels offered (default all seven, `THINKING_CHOICES`), shown in
+  that order whatever the order given; unknown names are dropped (none left = all). A `thinking`
+  not offered starts as `'auto'` when that is offered, else as the first level offered.
+- `setThinking(level)` sets the level of the NEXT run (a run under way keeps its own) and answers
+  `true`; a level not offered is refused (`false`, nothing changed). The snapshot says
+  `thinking` and `thinkingLevels`.
+- A local controller passes it as `agent.run(goal, { thinking })` (the core's per-run thinking:
+  a stage with its own `stageThinking` entry keeps it, helpers inherit it); the remote one sends
+  it as the message's `thinking` (`POST /sessions`, `/messages`, a steer), which the gateway
+  validates and passes to the server's `agent.run`.
+
+**Offer a model only its own levels.** A level the model does not have is not an error in the AI
+SDK: it maps it to the nearest level the model supports and warns (`compatibility`), or sends
+nothing when none fits. That map is the SDK's knowledge of the model: a model it does not know (a
+new id, an OpenAI-compatible server) gets the level as it is, and the server may refuse it with an
+error. When the host knows the model, pass its levels as `thinkingLevels`.
+
+The pure helpers, for a front end of its own: `THINKING_CHOICES`, `isThinkingChoice(v)`,
+`thinkingLevelsOf(levels?)` (the offered list, cleaned), `initialThinkingOf(thinking, levels)`,
+`thinkingRunLevelOf(choice)` (`'auto'` → `undefined`, `'off'` → `'none'`, the rest as they are)
+and `createThinkingChoice({ thinking, thinkingLevels })` (`set`, `offer`, `runLevel`); types
+`ThinkingChoice`, `ThinkingRunLevel`. The chat's labels: `thinking` (the chip's name without a
+model chip) and `thinkingLevels` (`off` - shown for `'auto'` -, `none` - shown for `'off'` -,
+`low`, `medium`, `high`, `xhigh`, `max`), in all 33 languages.
 
 A custom UI in plain JS:
 
@@ -266,6 +300,7 @@ The options (`RemoteAgentOptions`):
 | `onEvent` | Every event folded, the swarm's `turn.started` / `turn.ended` markers as they came (a `tool.approval-resolved` that only says the turn parked is not told) |
 | `maxEvents` | The raw event log kept in the snapshot (default 200; 0 = unbounded) |
 | `reconnect` | `{ minMs, maxMs }`: the stream's reconnect backoff (default 1 s, doubled up to 30 s) |
+| `thinking` / `thinkingLevels` | The thinking level of the next turn and the levels offered (see [Thinking](#thinking)); `'auto'` sends nothing |
 
 - `run(text)` - the first message `POST /sessions`, the next ones `POST /sessions/:id/messages`
   (each with an id: a retried POST is harmless); shown at once, its turn takes its place. Resolves
@@ -371,7 +406,8 @@ const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // 
   it (Pipeline Studio applies them in the page): `maxOutputTokens` (the output cap of one model
   call of its steps and its answer - a file it writes goes into one call, so this bounds the largest
   file it writes at once; `0` = no cap), `maxSteps` (model rounds within one step of its plan),
-  `thinking` (`off` | `low` | `medium` | `high`), `temperature` (0-2), `planning` (`false` = the node's agent runs
+  `thinking` (`off` | `low` | `medium` | `high` | `xhigh` | `max`; `xhigh` and `max` came later
+  within schema version 1, so an older executor refuses them), `temperature` (0-2), `planning` (`false` = the node's agent runs
   without a planner - the cores' `planning: false`: one step that is the whole task; `true` = a
   plan first), `synthesize` (`false` = no separate final answer - the cores' `synthesize: false`:
   what the node's steps said is its output). Absent = the runner's

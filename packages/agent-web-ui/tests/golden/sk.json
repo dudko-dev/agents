@@ -955,5 +955,14 @@
  "agents([1234])": "⟦sk: 1234⟧ agentov",
  "agents([1234567])": "⟦sk: 1234567⟧ agentov",
  "agentsTitle": "Agenti tohto behu",
- "agentsNone": "V tomto behu zatiaľ nie sú žiadni agenti"
+ "agentsNone": "V tomto behu zatiaľ nie sú žiadni agenti",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Nastaviť premýšľanie: Ab «1» x",
+ "thinking": "Premýšľanie",
+ "thinkingLevels.off": "Predvolené",
+ "thinkingLevels.none": "Bez premýšľania",
+ "thinkingLevels.low": "Nízke",
+ "thinkingLevels.medium": "Stredné",
+ "thinkingLevels.high": "Vysoké",
+ "thinkingLevels.xhigh": "Veľmi vysoké",
+ "thinkingLevels.max": "Maximum"
 }

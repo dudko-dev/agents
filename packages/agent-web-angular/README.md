@@ -167,13 +167,16 @@ directive or service, or inside `runInInjectionContext(injector, …)`. Elsewher
 | `pendingApprovals` | `Signal<ApprovalView[]>` | Tool calls waiting for consent: `{ id, name, input, readOnly, … }`. |
 | `pendingQuestions` | `Signal<PendingQuestion[]>` | The model's questions: `{ id, question, options, multiple, allowOther, expiresAt? }`. |
 | `approvalMode` | `Signal<ToolApprovalMode>` | The consent policy in effect. |
+| `thinking` | `Signal<ThinkingChoice>` | The thinking level the next run asks for: `'auto'` (default: nothing sent), `'off'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'` (the options `thinking` / `thinkingLevels`). |
+| `thinkingLevels` | `Signal<ThinkingChoice[]>` | The levels offered, in menu order. |
 | `agent` | `Signal<Agent \| undefined>` | The built agent, once ready. |
 
 **Methods** - the controller's own functions (they keep their identity; pass them around freely):
 `run(goal, { label?, images?, files?, attachments? })`, `stop()`, `send(text)` (steer the run in
 flight; `false` when none), `approve(id, { remember? })`, `deny(id, reason?)`,
 `answerQuestion(id, answer)` (`{ choice: [label] }`, `{ other: text }`, `{ declined: true }`),
-`setApprovalMode(mode)`, `reset()`, `reload()`, `loadChat({ sessionId, messages?, totalUsage? })`,
+`setApprovalMode(mode)`, `setThinking(level)` (the next run's thinking level; `false` for a level
+not offered, and on the server), `reset()`, `reload()`, `loadChat({ sessionId, messages?, totalUsage? })`,
 `compact()`, `stopSubagent(id)`, `forgetSkill(name)`, `sendUndelivered()`,
 `discardUndelivered()`, `sendRemote(text)`, `stopRemote()`, `approveAppToolCall(call, signal?)`,
 `sampleForApp(request, approve, signal?)`. Each is documented on `AgentControllerActions` in

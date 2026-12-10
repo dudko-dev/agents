@@ -247,6 +247,67 @@ test('controller: run(goal, { mode }) reaches the core - an Orchestrator run fol
   c.dispose()
 })
 
+test('controller: thinking - the person’s level reaches the NEXT run (off = none, auto = nothing); a level not offered is refused', async () => {
+  const model = plain('ok')
+  const c = createAgentController(base(model.model, { thinking: 'medium' }), {
+    thinkingLevels: ['auto', 'off', 'high'],
+  })
+  await ready(c)
+  const s0 = c.getSnapshot()
+  assert.equal(s0.thinking, 'auto')
+  assert.deepEqual(s0.thinkingLevels, ['auto', 'off', 'high'])
+  const reasoning = () => model.calls.map((i) => i.reasoning)
+  // 'auto': the config's thinking decides.
+  await c.run('one')
+  assert.ok(reasoning().length > 0 && reasoning().every((r) => r === 'medium'), 'the config')
+  let told = 0
+  c.subscribe(() => (told += 1))
+  assert.equal(c.setThinking('high'), true)
+  assert.equal(c.getSnapshot().thinking, 'high')
+  assert.equal(told, 1, 'a change of the snapshot')
+  assert.equal(c.setThinking('high'), true)
+  assert.equal(told, 1, 'the same level changes nothing')
+  model.calls.length = 0
+  await c.run('two')
+  assert.ok(
+    reasoning().every((r) => r === 'high'),
+    'the run asked for high',
+  )
+  assert.equal(c.setThinking('off'), true)
+  model.calls.length = 0
+  await c.run('three')
+  assert.ok(
+    reasoning().every((r) => r === 'none'),
+    "'off' is the core's 'none'",
+  )
+  // Not offered (and not a level at all): refused, nothing changes.
+  const before = c.getSnapshot()
+  assert.equal(c.setThinking('low'), false)
+  assert.equal(c.setThinking('max' as never), false)
+  assert.equal(c.getSnapshot(), before)
+  // Other levels offered: the current one stays while it is among them, else the start rule.
+  c.update(c.agent ? base(model.model, { thinking: 'medium' }) : base(model.model), {
+    options: { thinkingLevels: ['auto', 'low'] },
+    rebuild: false,
+  })
+  assert.equal(c.getSnapshot().thinking, 'auto')
+  assert.deepEqual(c.getSnapshot().thinkingLevels, ['auto', 'low'])
+  c.dispose()
+  assert.equal(c.setThinking('low'), false, 'nothing after dispose')
+})
+
+test('controller: thinking - the initial level is the option when offered; the initial snapshot says it', () => {
+  const c = createAgentController(base(plain('ok').model), { thinking: 'low', autoStart: false })
+  assert.equal(c.getSnapshot().thinking, 'low')
+  c.dispose()
+  const s = createInitialAgentSnapshot({} as BrowserAgentConfig, {
+    thinking: 'high',
+    thinkingLevels: ['off', 'high'],
+  })
+  assert.deepEqual([s.thinking, s.thinkingLevels], ['high', ['off', 'high']])
+  assert.equal(createInitialAgentSnapshot({} as BrowserAgentConfig).thinking, 'auto')
+})
+
 test('controller: snapshots are immutable, the same object while nothing changes, a new one on every change', async () => {
   const c = createAgentController(base(plain('ok').model))
   await ready(c)

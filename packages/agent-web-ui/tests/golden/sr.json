@@ -955,5 +955,14 @@
  "agents([1234])": "⟦sr: 1234⟧ агента",
  "agents([1234567])": "⟦sr: 1234567⟧ агената",
  "agentsTitle": "Агенти овог покретања",
- "agentsNone": "У овом покретању још нема агената"
+ "agentsNone": "У овом покретању још нема агената",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Подеси размишљање: Ab «1» x",
+ "thinking": "Размишљање",
+ "thinkingLevels.off": "Подразумевано",
+ "thinkingLevels.none": "Без размишљања",
+ "thinkingLevels.low": "Ниско",
+ "thinkingLevels.medium": "Средње",
+ "thinkingLevels.high": "Високо",
+ "thinkingLevels.xhigh": "Веома високо",
+ "thinkingLevels.max": "Максимално"
 }

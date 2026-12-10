@@ -152,7 +152,7 @@ const view = pipelineIssueView(def, validation)
 The inspector's **Agent** group edits the node's `settings.agent` (the format's
 [agent settings](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#the-pipeline-definition-format)):
 the output cap of one model call (`maxOutputTokens`, 0 = no cap), the model rounds per step of its
-plan (`maxSteps`), `thinking`, `temperature` and **Planning** (`planning`: "No plan: one step"
+plan (`maxSteps`), `thinking` (Off, Low, Medium, High, Extra high, Max), `temperature` and **Planning** (`planning`: "No plan: one step"
 runs the node without a planner - the core's `planning: false` - one model call fewer for a node
 whose work is a single step) and **Final answer** (`synthesize`: "None: the steps' own words" - the
 core's `synthesize: false` - makes what the steps said the node's output). Empty fields are the runner's defaults; the editor

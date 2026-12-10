@@ -955,5 +955,14 @@
  "agents([1234])": "⟦bg: 1234⟧ агента",
  "agents([1234567])": "⟦bg: 1234567⟧ агента",
  "agentsTitle": "Агенти на това изпълнение",
- "agentsNone": "Все още няма агенти в това изпълнение"
+ "agentsNone": "Все още няма агенти в това изпълнение",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Задай мислене: Ab «1» x",
+ "thinking": "Мислене",
+ "thinkingLevels.off": "По подразбиране",
+ "thinkingLevels.none": "Без мислене",
+ "thinkingLevels.low": "Ниско",
+ "thinkingLevels.medium": "Средно",
+ "thinkingLevels.high": "Високо",
+ "thinkingLevels.xhigh": "Много високо",
+ "thinkingLevels.max": "Максимум"
 }

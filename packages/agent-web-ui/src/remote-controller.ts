@@ -27,6 +27,12 @@ import { agentStateReducer, createInitialAgentState, type AgentAction } from './
 import type { AgentUiState } from './types.js'
 import { errMessage } from './util.js'
 import {
+  createThinkingChoice,
+  initialThinkingOf,
+  thinkingLevelsOf,
+  type ThinkingChoice,
+} from './thinking.js'
+import {
   createPageContextCollector,
   withoutAskOnSend,
   type PageContext,
@@ -95,6 +101,14 @@ export interface RemoteAgentOptions {
    * keys its operator allows (`contextKeys`) and checks them; see `page-context.ts`.
    */
   pageContext?: PageContextOptions
+  /**
+   * The thinking the chat starts with, for the NEXT turn - as the local controller's
+   * (`AgentControllerOptions.thinking`): POSTed with each message as `thinking` (`'off'` as
+   * `'none'`), nothing for `'auto'` (the server's config decides). Changed by `setThinking`.
+   */
+  thinking?: ThinkingChoice
+  /** The levels offered (default all of `THINKING_CHOICES`); `setThinking` refuses the rest. */
+  thinkingLevels?: readonly ThinkingChoice[]
 }
 
 /**
@@ -279,14 +293,17 @@ export const REPLAY_HOLD_MS = 1200
 
 /** The snapshot of a remote controller before anything happened (what a view shows first). */
 export const createInitialRemoteSnapshot = (
-  options: Pick<RemoteAgentOptions, 'sessionId'> = {},
-): AgentControllerSnapshot =>
-  snapshotOf(
+  options: Pick<RemoteAgentOptions, 'sessionId' | 'thinking' | 'thinkingLevels'> = {},
+): AgentControllerSnapshot => {
+  const levels = thinkingLevelsOf(options.thinkingLevels)
+  return snapshotOf(
     { ...createInitialAgentState(), status: 'ready' },
     options.sessionId ?? '',
     new Set(),
+    { current: initialThinkingOf(options.thinking, levels), levels },
     Boolean(options.sessionId?.trim()),
   )
+}
 
 /** The model's questions the person may answer here: asked, not answered, not answered here yet. */
 const pendingQuestionsOf = (
@@ -307,6 +324,7 @@ const snapshotOf = (
   state: AgentUiState,
   sessionId: string,
   answering: ReadonlySet<string>,
+  thinking: { current: ThinkingChoice; levels: ThinkingChoice[] },
   restoring = false,
 ): AgentControllerSnapshot =>
   Object.freeze({
@@ -321,6 +339,8 @@ const snapshotOf = (
     pendingQuestions: pendingQuestionsOf(state, answering),
     // The server's policy decides; a view hides the switch for a remote agent.
     approvalMode: 'ask-writes' as const,
+    thinking: thinking.current,
+    thinkingLevels: thinking.levels,
     sessionId,
     restoring,
   })
@@ -367,6 +387,11 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   let state: AgentUiState = { ...createInitialAgentState(), status: 'ready' }
   let snapshot: AgentControllerSnapshot | undefined
   const listeners = new Set<() => void>()
+  // The thinking of the next turn (`setThinking`): the view is told at once, even while a session
+  // is read back (it is the person's own pick, not the stream's).
+  const thinking = createThinkingChoice(options, () => {
+    if (!disposed) notify()
+  })
   // Approvals answered here, until the stream says they were decided (or the POST failed).
   const answering = new Set<string>()
   // A session given (`sessionId`, `loadChat`) is read back from its stream: until the replay has
@@ -801,10 +826,19 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     return ended
   }
 
+  // The message's `thinking` (agent-protocol): the person's pick, nothing for 'auto'.
+  const thinkingField = (): { thinking?: string } => {
+    const level = thinking.runLevel()
+    return level ? { thinking: level } : {}
+  }
+
   // A message to the session: the first starts one; a session that has ended starts a new one.
   const sendMessage = async (id: string, text: string, context?: PageContext): Promise<void> => {
     const sid = sessionId
-    const withContext = context && Object.keys(context).length ? { context } : {}
+    const withContext = {
+      ...(context && Object.keys(context).length ? { context } : {}),
+      ...thinkingField(),
+    }
     if (sid) {
       try {
         await post(`/sessions/${encodeURIComponent(sid)}/messages`, { text, id, ...withContext })
@@ -846,6 +880,8 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       text: clean,
       id,
       ...(context && Object.keys(context).length ? { context } : {}),
+      // A turn that runs keeps its own; a message that becomes the next turn takes it.
+      ...thinkingField(),
     }
     const path = `/sessions/${encodeURIComponent(sessionId)}/messages`
     // INTO the running turn (as the local controller's `send` steers its run): the gateway takes
@@ -971,7 +1007,13 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
 
   return {
     getSnapshot: () =>
-      (snapshot ??= snapshotOf(restoring ? held : state, sessionId ?? '', answering, restoring)),
+      (snapshot ??= snapshotOf(
+        restoring ? held : state,
+        sessionId ?? '',
+        answering,
+        thinking,
+        restoring,
+      )),
     subscribe: (listener) => {
       if (disposed) return () => {}
       listeners.add(listener)
@@ -1017,6 +1059,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     deny,
     answerQuestion,
     setApprovalMode: () => {},
+    setThinking: (level) => !disposed && thinking.set(level),
     approveAppToolCall: notAvailable('An app’s tool call'),
     sampleForApp: notAvailable('An app’s sampling'),
     compact: async () => undefined,

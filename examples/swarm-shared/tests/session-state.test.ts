@@ -266,6 +266,26 @@ test('parking: the turn waits for every answer, then goes on as the same turn', 
   assert.equal(takeTurn(s, 6)?.input, 'b')
 })
 
+test("thinking: a turn runs with its messages' latest; a parked turn goes on with it; none = absent", () => {
+  const s = initialState('s', options())
+  acceptMessage(s, { ...msg('a'), thinking: 'low' })
+  acceptMessage(s, { ...msg('b'), thinking: 'high' })
+  acceptMessage(s, msg('c'))
+  const t = takeTurn(s, 0)!
+  assert.equal(t.thinking, 'high', 'the latest the person picked')
+  const requests = [{ requestId: 'q1', kind: 'approval' as const, question: { toolName: 'x' } }]
+  finishTurn(s, t, { status: 'parked', runId: 'r1', attempt: 1, requests }, 1)
+  acceptMessage(s, msg('d'))
+  acceptAnswer(s, { requestId: 'q1', value: { approved: true }, at: 2 })
+  const resumed = takeTurn(s, 3)!
+  assert.equal(resumed.turn, 1)
+  assert.equal(resumed.thinking, 'high', 'the resumed run thinks as the parked one did')
+  finishTurn(s, resumed, { status: 'completed', runId: 'r1', attempt: 2, text: 'ok', usage }, 4)
+  const next = takeTurn(s, 5)!
+  assert.equal(next.input, 'd')
+  assert.equal('thinking' in next, false, 'a turn without one says nothing: the config decides')
+})
+
 test('stop while parked: the parked turn ends as stopped', () => {
   const s = initialState('s', options())
   acceptMessage(s, msg('a'))

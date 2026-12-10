@@ -955,5 +955,14 @@
  "agents([1234])": "⟦ht: 1234⟧ ajan",
  "agents([1234567])": "⟦ht: 1234567⟧ ajan",
  "agentsTitle": "Ajan egzekisyon sa a",
- "agentsNone": "Poko gen ajan nan egzekisyon sa a"
+ "agentsNone": "Poko gen ajan nan egzekisyon sa a",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Chwazi refleksyon: Ab «1» x",
+ "thinking": "Refleksyon",
+ "thinkingLevels.off": "Pa defo",
+ "thinkingLevels.none": "San refleksyon",
+ "thinkingLevels.low": "Ba",
+ "thinkingLevels.medium": "Mwayen",
+ "thinkingLevels.high": "Wo",
+ "thinkingLevels.xhigh": "Trè wo",
+ "thinkingLevels.max": "Maksimòm"
 }

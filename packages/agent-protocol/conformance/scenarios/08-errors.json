@@ -91,6 +91,20 @@
       "do": "request",
       "method": "POST",
       "path": "/sessions/{sessionId}/messages",
+      "body": { "text": "hi", "thinking": "very hard" },
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_thinking" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions",
+      "body": { "message": "hi", "thinking": "off" },
+      "expect": { "status": 400, "body": { "error": { "code": "invalid_thinking" } } }
+    },
+    {
+      "do": "request",
+      "method": "POST",
+      "path": "/sessions/{sessionId}/messages",
       "expect": { "status": 400, "body": { "error": { "code": "invalid_body" } } }
     },
     {

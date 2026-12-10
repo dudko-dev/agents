@@ -15,6 +15,7 @@ import { jsonSchema, tool } from 'ai'
 import type { RunControlPort } from '../agent/control.js'
 import { addUsage, emptyUsage, type IUsage } from '../agent/loop-types.js'
 import type { BrowserAgentConfig } from '../config.js'
+import type { ThinkingSetting } from '../thinking.js'
 import type { AgentEvent } from '../events.js'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from '../learning.js'
 import type { StageInput } from '../providers/types.js'
@@ -108,12 +109,16 @@ export interface SpawnRun {
   countCall: () => void
   /** The writes of the step in flight, while it may be escalated (see `tiers.ts`). */
   stepWrites: () => IStepWrites | undefined
+  /** The run's own thinking (`RunOptions.thinking`): its helpers think as it does. */
+  thinking?: ThinkingSetting
 }
 
 export const createSpawnRun = (
   settings: IResolvedDynamicSubagents | undefined,
   seed: SpawnSeed | undefined,
-  run: Pick<SpawnRun, 'usage' | 'toolCalls' | 'countCall' | 'stepWrites'> & { spawned?: number },
+  run: Pick<SpawnRun, 'usage' | 'toolCalls' | 'countCall' | 'stepWrites' | 'thinking'> & {
+    spawned?: number
+  },
 ): SpawnRun => ({
   ...(seed ? { id: seed.subagent.id } : {}),
   depth: seed?.subagent.depth ?? 0,
@@ -124,6 +129,7 @@ export const createSpawnRun = (
   toolCalls: run.toolCalls,
   countCall: run.countCall,
   stepWrites: run.stepWrites,
+  ...(run.thinking !== undefined ? { thinking: run.thinking } : {}),
 })
 
 /** The slice of an agent a helper runs through. */
@@ -291,6 +297,8 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
           maxIterations: budget.maxIterations,
           limits: { ...deps.config.limits, ...budget.limits },
           ...(budget.maxToolCalls !== undefined ? { maxToolCalls: budget.maxToolCalls } : {}),
+          // The run's thinking (`RunOptions.thinking`), when it set one, in place of the config's.
+          ...(scope.thinking !== undefined ? { thinking: scope.thinking } : {}),
         }
         seeds.set(config, {
           approval: deps.approval(),

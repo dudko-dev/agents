@@ -169,6 +169,17 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       ask: t('cmd.ask'),
       askAll: t('cmd.askAll'),
       readOnly: t('cmd.readOnly'),
+      think: (levels) => t('cmd.think', { levels }),
+    },
+    thinking: t('thinking'),
+    thinkingLevels: {
+      off: t('thinking.off'),
+      none: t('thinking.none'),
+      low: t('thinking.low'),
+      medium: t('thinking.medium'),
+      high: t('thinking.high'),
+      xhigh: t('thinking.xhigh'),
+      max: t('thinking.max'),
     },
     // ── a fact of the memory saved, changed or forgotten (the card in the answer) ──
     memorySaved: t('memorySaved'),

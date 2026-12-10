@@ -955,5 +955,14 @@
  "agents([1234])": "⟦el: 1234⟧ πράκτορες",
  "agents([1234567])": "⟦el: 1234567⟧ πράκτορες",
  "agentsTitle": "Πράκτορες αυτής της εκτέλεσης",
- "agentsNone": "Δεν υπάρχουν ακόμη πράκτορες σε αυτή την εκτέλεση"
+ "agentsNone": "Δεν υπάρχουν ακόμη πράκτορες σε αυτή την εκτέλεση",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Ορισμός σκέψης: Ab «1» x",
+ "thinking": "Σκέψη",
+ "thinkingLevels.off": "Προεπιλογή",
+ "thinkingLevels.none": "Χωρίς σκέψη",
+ "thinkingLevels.low": "Χαμηλή",
+ "thinkingLevels.medium": "Μεσαία",
+ "thinkingLevels.high": "Υψηλή",
+ "thinkingLevels.xhigh": "Πολύ υψηλή",
+ "thinkingLevels.max": "Μέγιστη"
 }

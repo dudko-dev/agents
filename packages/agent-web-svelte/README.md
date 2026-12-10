@@ -229,6 +229,7 @@ the unsubscribe - so `$agent`, `get(agent)` and `derived(agent, …)` work as wi
 | `pendingQuestions` | the model's questions waiting for the person |
 | `approvalMode` | the consent policy in effect |
 | `sessionId` | the memory session runs use |
+| `thinking` / `thinkingLevels` | the thinking level the next run asks for (`'auto'` - the default, nothing sent -, `'off'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'`) and the levels offered (the options `thinking` / `thinkingLevels`) |
 
 Each value is a new frozen object when something changed, and the same object while nothing did.
 A subscriber is called on every change and never when nothing changed.
@@ -245,6 +246,7 @@ On the store, each called only when its own value changes:
 | `agent.pendingApprovals` | `ApprovalView[]` |
 | `agent.pendingQuestions` | `PendingQuestion[]` |
 | `agent.status` | `'idle' \| 'initializing' \| 'ready' \| 'running' \| 'error'` |
+| `agent.thinking` | `ThinkingChoice` |
 | `agent.select(pick)` | any part: `const plan = agent.select((s) => s.plan)` |
 
 A store must be a top-level name for `$`: `const { messages } = agent`, then `$messages`. Equal
@@ -263,6 +265,7 @@ The controller's, unchanged. They are plain functions: destructure them, pass th
 | `approve(id, { remember? })` / `deny(id, reason?)` | answer one of `pendingApprovals` |
 | `answerQuestion(id, answer)` | answer one of `pendingQuestions`: `{ choice: [label] }`, `{ other: text }` or `{ declined: true }` |
 | `setApprovalMode(mode)` | switch the consent policy live |
+| `setThinking(level)` | the thinking level of the NEXT run; `false` for a level not offered. A controller made again (`update`) keeps it. Offer a model only its own levels: the ui package's [Thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking) |
 | `reset()` | clear the conversation and the agent's memory of it |
 | `reload()` | rebuild the agent now (a new API key) |
 | `loadChat({ sessionId, messages?, totalUsage? })` | switch to a saved conversation |

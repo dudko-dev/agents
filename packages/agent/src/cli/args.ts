@@ -51,7 +51,7 @@ Optional env vars (see env.example for the full list):
                               their own tools, review loops) and an editor may change it while it runs;
                               auto: decided per request; plan (default): the step plan
   AGENT_ORCHESTRATOR          JSON settings of that mode, e.g. {"maxNodes":8,"maxEdits":4,"reviseOn":["failure"]}
-  AGENT_THINKING              off | minimal | low | medium | high | xhigh | <budget tokens>
+  AGENT_THINKING              off | minimal | low | medium | high | xhigh | max | <budget tokens>
   AGENT_MAX_INPUT_TOKENS      per-run caps; crossing one jumps to the final answer
   AGENT_MAX_OUTPUT_TOKENS
   AGENT_MAX_REASONING_TOKENS

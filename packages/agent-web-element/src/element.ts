@@ -24,6 +24,7 @@ import {
   type ChatMessage,
   type ChatPresetId,
   type PageContextOptions,
+  type ThinkingChoice,
   type ToolCallView,
 } from '@dudko.dev/agent-web-ui'
 import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
@@ -51,6 +52,8 @@ import {
   parseSwitch,
   parseText,
   parseTheme,
+  parseThinking,
+  parseThinkingLevels,
   sessionOfStorageChange,
   type ElementTheme,
   type SessionPersist,
@@ -77,6 +80,8 @@ export {
   parseSwitch,
   parseText,
   parseTheme,
+  parseThinking,
+  parseThinkingLevels,
   pickOptions,
   sessionOfStorageChange,
   type ElementInputs,
@@ -145,6 +150,8 @@ export const OBSERVED_ATTRIBUTES = [
   'chat',
   'text-only',
   'page-context',
+  'thinking',
+  'thinking-levels',
 ] as const
 
 /** A tool call drawn by the page: a DOM node, a string (drawn as TEXT, never as HTML), or nothing. */
@@ -219,6 +226,8 @@ export class AgentChatElement extends Base {
   // The `storage` listener while connected (another tab's change of the kept session).
   #storageListener: ((event: StorageEvent) => void) | undefined
   #textOnly: boolean | undefined
+  #thinking: ThinkingChoice | undefined
+  #thinkingLevels: ThinkingChoice[] | undefined
   #pageContext: PageContextOptions | undefined
 
   // The labels of `lang`: loaded on demand; `undefined` while none is needed or loading.
@@ -597,6 +606,54 @@ export class AgentChatElement extends Base {
     this.#update()
   }
 
+  /**
+   * The thinking level for the NEXT run: `'auto'` (nothing sent: the agent's config decides - the
+   * default), `'off'`, `'low'`, `'medium'` or `'high'`. Reads the chat's level (the person may
+   * have changed it: `dd-agent-thinking-change`); set it, or the `thinking` attribute, to change
+   * it - a level the chat does not offer (`thinkingLevels`) is ignored. Local and `backend` alike
+   * (there it is each message's `thinking`). The chip that lets the person change it is
+   * `options.showThinking` (off by default).
+   */
+  get thinking(): ThinkingChoice {
+    return (
+      (this.#controller?.thinking as ThinkingChoice | undefined) ??
+      this.#thinking ??
+      parseThinking(this.getAttribute('thinking')) ??
+      'auto'
+    )
+  }
+  set thinking(value: ThinkingChoice | undefined) {
+    const level = parseThinking(value)
+    if (value !== undefined && value !== null && !level) {
+      this.#warnOnce(
+        `thinking:${String(value)}`,
+        `<${this.localName}>: thinking "${String(value)}" is unknown`,
+      )
+      return
+    }
+    this.#thinking = level
+    if (level) this.#controller?.setThinking(level)
+    this.#update()
+  }
+
+  /**
+   * The thinking levels the chat offers (default all: `auto`, `off`, `low`, `medium`, `high`);
+   * the `thinking-levels` attribute is the same list separated by blanks. Read when the chat is
+   * made (with `backend`, only then).
+   */
+  get thinkingLevels(): ThinkingChoice[] {
+    return (
+      (this.#controller?.thinkingLevels as ThinkingChoice[] | undefined) ??
+      this.#thinkingLevels ??
+      parseThinkingLevels(this.getAttribute('thinking-levels')) ??
+      parseThinkingLevels('auto off low medium high')!
+    )
+  }
+  set thinkingLevels(value: readonly ThinkingChoice[] | undefined) {
+    this.#thinkingLevels = Array.isArray(value) ? parseThinkingLevels(value.join(' ')) : undefined
+    this.#update()
+  }
+
   // ── What the page can read and call ─────────────────────────────────────────────────────────
 
   /** The core's `Agent`, once built (`undefined` before, and after the element is removed). */
@@ -683,6 +740,10 @@ export class AgentChatElement extends Base {
   attributeChangedCallback(name: string, before: string | null, after: string | null): void {
     if (before === after) return
     if (name === 'lang') this.#loadLang()
+    if (name === 'thinking' && this.#thinking === undefined) {
+      const level = parseThinking(after)
+      if (level) this.#controller?.setThinking(level)
+    }
     if (name === 'chat') {
       // A value that is no chat id is ignored; any other change of the attribute names the chat
       // again (over the one shown since).
@@ -1062,6 +1123,7 @@ export class AgentChatElement extends Base {
             }),
         configVersion: this.#configVersion,
         agentOptions: this.#agentOptions,
+        ...this.#thinkingInputs(),
         labels,
         chatProps: props,
         emptyState: this.#emptyState,
@@ -1074,6 +1136,17 @@ export class AgentChatElement extends Base {
         },
       }),
     )
+  }
+
+  // The thinking the chat is made with: the properties over the attributes.
+  #thinkingInputs(): { thinking?: ThinkingChoice; thinkingLevels?: ThinkingChoice[] } {
+    const thinking = this.#thinking ?? parseThinking(this.getAttribute('thinking'))
+    const thinkingLevels =
+      this.#thinkingLevels ?? parseThinkingLevels(this.getAttribute('thinking-levels'))
+    return {
+      ...(thinking ? { thinking } : {}),
+      ...(thinkingLevels ? { thinkingLevels } : {}),
+    }
   }
 
   #warnOnce(key: string, message: string, err?: unknown): void {

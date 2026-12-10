@@ -29,8 +29,20 @@ export interface IHttpExpect {
 }
 
 export type ScenarioStep =
-  | { do: 'create'; message?: { text: string; id?: string }; body?: unknown; expect?: IHttpExpect }
-  | { do: 'message'; text: string; id?: string; steer?: boolean; expect?: IHttpExpect }
+  | {
+      do: 'create'
+      message?: { text: string; id?: string; thinking?: string }
+      body?: unknown
+      expect?: IHttpExpect
+    }
+  | {
+      do: 'message'
+      text: string
+      id?: string
+      steer?: boolean
+      thinking?: string
+      expect?: IHttpExpect
+    }
   | { do: 'answer'; requestId: unknown; body: unknown; expect?: IHttpExpect }
   | { do: 'stop'; body?: unknown; expect?: IHttpExpect }
   | { do: 'get'; path: string; expect?: IHttpExpect; capture?: Record<string, string> }
@@ -385,6 +397,7 @@ export const runScenario = async (
                 ? {
                     message: step.message.text,
                     ...(step.message.id ? { id: step.message.id } : {}),
+                    ...(step.message.thinking ? { thinking: step.message.thinking } : {}),
                   }
                 : undefined
           const r = await call(
@@ -411,6 +424,7 @@ export const runScenario = async (
                 text: step.text,
                 ...(step.id ? { id: step.id } : {}),
                 ...(step.steer !== undefined ? { steer: step.steer } : {}),
+                ...(step.thinking !== undefined ? { thinking: step.thinking } : {}),
               },
             },
             step.expect ?? { status: 202 },

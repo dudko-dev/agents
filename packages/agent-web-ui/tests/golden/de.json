@@ -955,5 +955,14 @@
  "agents([1234])": "⟦de: 1234⟧ Agenten",
  "agents([1234567])": "⟦de: 1234567⟧ Agenten",
  "agentsTitle": "Agenten dieses Laufs",
- "agentsNone": "Noch keine Agenten in diesem Lauf"
+ "agentsNone": "Noch keine Agenten in diesem Lauf",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Denken einstellen: Ab «1» x",
+ "thinking": "Denken",
+ "thinkingLevels.off": "Standard",
+ "thinkingLevels.none": "Kein Denken",
+ "thinkingLevels.low": "Niedrig",
+ "thinkingLevels.medium": "Mittel",
+ "thinkingLevels.high": "Hoch",
+ "thinkingLevels.xhigh": "Sehr hoch",
+ "thinkingLevels.max": "Maximum"
 }

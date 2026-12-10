@@ -589,6 +589,39 @@ test('bodies are typed, JSON and objects; messages and ids are checked', async (
   assert.equal((await post('/sessions/s1/stop', '', auth)).status, 202)
 })
 
+test('thinking: a known level reaches the backend with the message; anything else is a 400 that passes nothing on', async () => {
+  calls.length = 0
+  const created = await post(
+    '/sessions',
+    JSON.stringify({ message: 'hi', id: 't-1', thinking: 'high' }),
+  )
+  assert.equal(created.status, 201)
+  assert.deepEqual(calls.at(-1)?.args[1], { id: 't-1', text: 'hi', at: 42, thinking: 'high' })
+  for (const thinking of ['none', 'minimal', 'low', 'medium', 'xhigh']) {
+    const sent = await post(
+      '/sessions/s1/messages',
+      JSON.stringify({ text: 'x', id: 't-2', thinking }),
+    )
+    assert.equal(sent.status, 202)
+    assert.deepEqual(calls.at(-1), {
+      name: 'message',
+      args: ['s1', { id: 't-2', text: 'x', at: 42, thinking }],
+    })
+  }
+  const before = calls.length
+  for (const thinking of ['off', 'auto', 'HIGH', 'provider-default', true, 1, null, {}]) {
+    assert.deepEqual(
+      await code(await post('/sessions/s1/messages', JSON.stringify({ text: 'x', thinking }))),
+      [400, 'invalid_thinking'],
+    )
+    assert.deepEqual(
+      await code(await post('/sessions', JSON.stringify({ message: 'x', thinking }))),
+      [400, 'invalid_thinking'],
+    )
+  }
+  assert.equal(calls.length, before)
+})
+
 test('create, message, answer, stop reach the backend', async () => {
   calls.length = 0
   const created = await post('/sessions')

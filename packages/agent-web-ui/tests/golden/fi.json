@@ -955,5 +955,14 @@
  "agents([1234])": "⟦fi: 1234⟧ agenttia",
  "agents([1234567])": "⟦fi: 1234567⟧ agenttia",
  "agentsTitle": "Tämän ajon agentit",
- "agentsNone": "Tässä ajossa ei ole vielä agentteja"
+ "agentsNone": "Tässä ajossa ei ole vielä agentteja",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Aseta ajattelu: Ab «1» x",
+ "thinking": "Ajattelu",
+ "thinkingLevels.off": "Oletus",
+ "thinkingLevels.none": "Ei ajattelua",
+ "thinkingLevels.low": "Matala",
+ "thinkingLevels.medium": "Keskitaso",
+ "thinkingLevels.high": "Korkea",
+ "thinkingLevels.xhigh": "Erittäin korkea",
+ "thinkingLevels.max": "Maksimi"
 }

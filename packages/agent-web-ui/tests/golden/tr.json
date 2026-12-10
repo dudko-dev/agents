@@ -955,5 +955,14 @@
  "agents([1234])": "⟦tr: 1234⟧ ajan",
  "agents([1234567])": "⟦tr: 1234567⟧ ajan",
  "agentsTitle": "Bu çalıştırmanın ajanları",
- "agentsNone": "Bu çalıştırmada henüz ajan yok"
+ "agentsNone": "Bu çalıştırmada henüz ajan yok",
+ "commandDescriptions.think([\"Ab «1» x\"])": "Düşünmeyi ayarla: Ab «1» x",
+ "thinking": "Düşünme",
+ "thinkingLevels.off": "Varsayılan",
+ "thinkingLevels.none": "Düşünme yok",
+ "thinkingLevels.low": "Düşük",
+ "thinkingLevels.medium": "Orta",
+ "thinkingLevels.high": "Yüksek",
+ "thinkingLevels.xhigh": "Çok yüksek",
+ "thinkingLevels.max": "Maksimum"
 }

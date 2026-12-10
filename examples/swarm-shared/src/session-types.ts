@@ -9,12 +9,20 @@ import type {
   PipelineRevisionView,
 } from '@dudko.dev/agent/pipeline-engine'
 
+// The thinking (reasoning effort) a message may ask its turn to run with: the cores' levels
+// (`RunOptions.thinking`). Checked by the gateway (`thinkingOf`); absent = the agent's config.
+export type TurnThinking = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
+
 // A message the user sent. `id` makes a retried POST harmless (the workflow drops a repeat);
 // `at` is the gateway's clock, for display only.
 export interface IUserMessage {
   id: string
   text: string
   at: number
+  // The thinking the person picked for the turn (POST /sessions and /sessions/:id/messages
+  // `"thinking"`): already checked by the gateway. A turn runs with the LATEST of its messages'
+  // (agent.run({ thinking })); absent without one - the agent's config decides.
+  thinking?: TurnThinking
   // What the person was looking at as they sent it (the page context): already checked by the
   // gateway - the operator's `contextKeys`, the core's caps and cleaning, the platform's own check.
   // Absent without one. A turn passes the LATEST of its messages' to agent.run({ context }).
@@ -108,6 +116,9 @@ export interface ITurnInput {
   // The latest page context of the turn's messages (agent.run({ context })); absent without one,
   // and on a resumed park (the core keeps the snapshot's).
   context?: Record<string, string | number | boolean>
+  // The latest thinking of the turn's messages (agent.run({ thinking })), a resumed park's too
+  // (the core does not keep it in the snapshot); absent without one.
+  thinking?: TurnThinking
   answers?: Record<string, IAnswer>
   subagents?: IChildBudget
   pipelines?: IChildBudget

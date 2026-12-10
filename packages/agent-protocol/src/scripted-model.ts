@@ -43,6 +43,9 @@ export interface IModelWhen {
   offersTool?: string
   // Some user message of the conversation contains this text.
   userIncludes?: string
+  // The request's `reasoning_effort` (the thinking the run asked for: a turn's `thinking`);
+  // `null` = the request carries none.
+  reasoningEffort?: string | null
 }
 
 export interface IModelReply {
@@ -72,6 +75,7 @@ export interface IChatRequest {
   messages?: { role: string; content: unknown; tool_call_id?: string }[]
   tools?: { function?: { name?: string } }[]
   response_format?: { type?: string }
+  reasoning_effort?: string
 }
 
 const textOf = (content: unknown): string =>
@@ -90,6 +94,12 @@ export const matchesWhen = (req: IChatRequest, when: IModelWhen | undefined): bo
   if (
     when.offersTool !== undefined &&
     !(req.tools ?? []).some((t) => t.function?.name === when.offersTool)
+  ) {
+    return false
+  }
+  if (
+    when.reasoningEffort !== undefined &&
+    (req.reasoning_effort ?? null) !== when.reasoningEffort
   ) {
     return false
   }

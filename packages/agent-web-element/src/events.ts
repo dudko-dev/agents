@@ -4,6 +4,7 @@
  * on any ancestor (inside a shadow root of the page's own too) hears it.
  */
 import type { AgentEvent, RunResult } from '@dudko.dev/agent-web'
+import type { ThinkingChoice } from '@dudko.dev/agent-web-ui'
 
 /** The event names, as constants (`el.addEventListener(AGENT_EVENTS.runEnd, …)`). */
 export const AGENT_EVENTS = {
@@ -39,6 +40,11 @@ export const AGENT_EVENTS = {
    * one another tab started on it). For a host that acts on what a tool returned.
    */
   toolResult: 'dd-agent-tool-result',
+  /**
+   * The PERSON changed the thinking level for the next run (the chat's thinking chip, or
+   * `/think`). Not told for what the page set (`thinking`).
+   */
+  thinkingChange: 'dd-agent-thinking-change',
 } as const
 
 export type AgentEventName = (typeof AGENT_EVENTS)[keyof typeof AGENT_EVENTS]
@@ -56,6 +62,11 @@ export interface ChatChangeDetail {
    * `saved`, `latest`, `not-here`, `other` (replace the current entry).
    */
   cause: 'pick' | 'new' | 'delete' | 'saved' | 'latest' | 'not-here' | 'other'
+}
+
+export interface ThinkingChangeDetail {
+  /** The level picked: `'auto'` (the agent's config), `'off'`, `'low'`, `'medium'` or `'high'`. */
+  thinking: ThinkingChoice
 }
 
 export interface SessionDetail {
@@ -149,6 +160,7 @@ export interface AgentElementEventMap {
   'dd-agent-tool-result': CustomEvent<ToolResultDetail>
   'dd-agent-session': CustomEvent<SessionDetail>
   'dd-agent-chat-change': CustomEvent<ChatChangeDetail>
+  'dd-agent-thinking-change': CustomEvent<ThinkingChangeDetail>
 }
 
 /** Options every event is made with: it bubbles, crosses shadow roots, and cannot be cancelled. */

@@ -11,6 +11,8 @@ import {
   parseLang,
   parsePageContextAttribute,
   parseSwitch,
+  parseThinking,
+  parseThinkingLevels,
   parseText,
   parseTheme,
   pickOptions,
@@ -27,6 +29,18 @@ test('parseTheme: the three names only, any case, blanks ignored', () => {
   assert.equal(parseTheme('auto'), 'auto')
   for (const bad of ['', 'neon', 'dark;color:red', null, undefined, 1, {}])
     assert.equal(parseTheme(bad), undefined, String(bad))
+})
+
+test('parseThinking / parseThinkingLevels: the chat’s levels only, any case; the list in menu order', () => {
+  assert.equal(parseThinking(' HIGH '), 'high')
+  assert.equal(parseThinking('auto'), 'auto')
+  for (const v of ['none', 'minimal', 'very', '', null, undefined])
+    assert.equal(parseThinking(v as string), undefined, String(v))
+  assert.deepEqual(parseThinkingLevels('high, auto  off bogus'), ['auto', 'off', 'high'])
+  assert.equal(parseThinkingLevels('bogus'), undefined)
+  assert.equal(parseThinkingLevels(null), undefined)
+  // The chip is opt-in, like the other options the page sets.
+  assert.ok(CHAT_OPTION_KEYS.includes('showThinking'))
 })
 
 test('parseSwitch: yes / no words, else undefined', () => {

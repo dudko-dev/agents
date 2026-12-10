@@ -311,7 +311,7 @@ export interface BrowserAgentConfig {
   limits?: TokenLimits
   temperature?: number
 
-  /** Thinking for every stage: true, a level ('low'…'xhigh'), or { level, budgetTokens }. */
+  /** Thinking for every stage: true, a level ('low'…'max'), or { level, budgetTokens }. */
   thinking?: ThinkingSetting
   /** Per-stage thinking; a stage entry wins over `thinking`. */
   stageThinking?: Partial<Record<ThinkingStage, ThinkingSetting>>
@@ -436,11 +436,33 @@ export interface OutputCap {
 // config: the model is known to reason by default (`noteStageModels`, at createAgent), or a call
 // was SEEN to reason (its usage reported reasoning tokens). Gemini 2.5+, GPT-5, Claude 5 and
 // others think by default, so "a stage that thinks" cannot be read from the config alone.
+// A run's view of its agent's config (`withRunThinking`) shares what the agent learnt about its
+// stages: keyed by the config the host gave, never by the view.
 const reasoningStages = new WeakMap<object, Set<ThinkingStage>>()
+const runViews = new WeakMap<object, BrowserAgentConfig>()
+const stagesKey = (c: BrowserAgentConfig): object => runViews.get(c) ?? c
+
+/**
+ * The config a run sees when `RunOptions.thinking` overrides the config's: the run's value in
+ * place of the top-level `thinking` (`false` = the provider's default), `stageThinking`'s own
+ * entries kept - a stage with its own entry is the host's decision, the run changes the rest.
+ * Returns `c` itself when the run sets nothing. Internal.
+ */
+export const withRunThinking = (
+  c: BrowserAgentConfig,
+  thinking: ThinkingSetting | undefined,
+): BrowserAgentConfig => {
+  if (thinking === undefined) return c
+  const { thinking: _top, ...rest } = c
+  void _top
+  const view: BrowserAgentConfig = thinking === false ? rest : { ...rest, thinking }
+  runViews.set(view, runViews.get(c) ?? c)
+  return view
+}
 
 /** True once a call of `stage` reported reasoning tokens (see `observeReasoning`). */
 export const stageReasons = (c: BrowserAgentConfig, stage: ThinkingStage): boolean =>
-  reasoningStages.get(c)?.has(stage) === true
+  reasoningStages.get(stagesKey(c))?.has(stage) === true
 
 /**
  * Tell the caps which models the agent's stages run on, before the first call - the same rule as
@@ -461,9 +483,9 @@ export const noteStageModels = (
       continue
     }
     if (list.some(reasonsByDefault)) {
-      const seen = reasoningStages.get(c) ?? new Set<ThinkingStage>()
+      const seen = reasoningStages.get(stagesKey(c)) ?? new Set<ThinkingStage>()
       seen.add(stage)
-      reasoningStages.set(c, seen)
+      reasoningStages.set(stagesKey(c), seen)
     }
   }
 }
@@ -485,9 +507,9 @@ export const observeReasoning = (
 ): boolean => {
   if (!(typeof reasoningTokens === 'number' && reasoningTokens > 0)) return false
   const cap = stageOutputCap(c, stage, contextWindowTokens)
-  const seen = reasoningStages.get(c) ?? new Set<ThinkingStage>()
+  const seen = reasoningStages.get(stagesKey(c)) ?? new Set<ThinkingStage>()
   seen.add(stage)
-  reasoningStages.set(c, seen)
+  reasoningStages.set(stagesKey(c), seen)
   return finishReason === 'length' && cap.derived && cap.tokens !== undefined
 }
 

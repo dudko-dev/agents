@@ -102,7 +102,9 @@ export interface PipelineLabels {
   fieldMaxSteps: string
   maxStepsHint: string
   fieldThinking: string
-  thinkingLevels: Record<'off' | 'low' | 'medium' | 'high', string>
+  /** `xhigh` / `max` optional: a host's complete labels written before them still type. */
+  thinkingLevels: Record<'off' | 'low' | 'medium' | 'high', string> &
+    Partial<Record<'xhigh' | 'max', string>>
   fieldTemperature: string
   /** The node's planner (`settings.agent.planning`): the field, its note and its two choices. */
   fieldPlanning: string
@@ -306,7 +308,14 @@ export const defaultPipelineLabels: PipelineLabels = {
   fieldMaxSteps: 'Model rounds per plan step',
   maxStepsHint: 'Tool calls and their results within one step of its plan.',
   fieldThinking: 'Thinking',
-  thinkingLevels: { off: 'Off', low: 'Low', medium: 'Medium', high: 'High' },
+  thinkingLevels: {
+    off: 'Off',
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+    xhigh: 'Extra high',
+    max: 'Max',
+  },
   fieldTemperature: 'Temperature',
   fieldPlanning: 'Planning',
   planningHint:

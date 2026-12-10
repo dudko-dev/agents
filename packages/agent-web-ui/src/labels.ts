@@ -193,7 +193,19 @@ export interface AgentLabels {
     think: (levels: string) => string
   }
   /** `off` = the provider's default; `none` = thinking switched off. */
-  thinkingLevels: { off: string; none: string; low: string; medium: string; high: string }
+  thinkingLevels: {
+    off: string
+    none: string
+    low: string
+    medium: string
+    high: string
+    /**
+     * Optional, so that a host's complete labels written before these levels existed still type;
+     * absent, the chat says the English default.
+     */
+    xhigh?: string
+    max?: string
+  }
 
   // ── files panel ────────────────────────────────────────────────────────────
   filesEmpty: string
@@ -939,6 +951,8 @@ export const defaultLabels: AgentLabels = {
     low: 'Low',
     medium: 'Medium',
     high: 'High',
+    xhigh: 'Extra high',
+    max: 'Max',
   },
 
   filesEmpty: 'No files yet. Attachments and files the agent writes appear here.',

@@ -19,7 +19,7 @@ import {
   type ShallowRef,
 } from 'vue'
 import type { Agent, BrowserAgentConfig, ToolApprovalMode } from '@dudko.dev/agent-web'
-import type { ApprovalView, ChatMessage } from '@dudko.dev/agent-web-ui'
+import type { ApprovalView, ChatMessage, ThinkingChoice } from '@dudko.dev/agent-web-ui'
 import {
   createAgentController,
   createInitialAgentSnapshot,
@@ -58,6 +58,13 @@ export interface UseAgentReturn extends AgentControllerActions {
   pendingQuestions: ComputedRef<AgentControllerSnapshot['pendingQuestions']>
   /** The consent policy in effect (`setApprovalMode` changes it). */
   approvalMode: ComputedRef<ToolApprovalMode>
+  /**
+   * The thinking level for the NEXT run (`setThinking` changes it): `'auto'` - nothing sent, the
+   * agent's config decides; the default -, `'off'`, `'low'`, `'medium'`, `'high'`.
+   */
+  thinking: ComputedRef<ThinkingChoice>
+  /** The levels offered (the `thinkingLevels` option; default all). */
+  thinkingLevels: ComputedRef<ThinkingChoice[]>
   /** The built agent, once ready (`undefined` before, while rebuilding, after a failure). */
   agent: Readonly<ShallowRef<Agent | undefined>>
 }
@@ -91,7 +98,9 @@ export const useAgent = (
   const configOf = (): BrowserAgentConfig => toRaw(toValue(config))
   const optionsOf = (): UseAgentOptions => toRaw(toValue(options)) ?? {}
 
-  const state = shallowRef<AgentControllerSnapshot>(createInitialAgentSnapshot(configOf()))
+  const state = shallowRef<AgentControllerSnapshot>(
+    createInitialAgentSnapshot(configOf(), optionsOf()),
+  )
   const agent = shallowRef<Agent | undefined>(undefined)
   let controller: AgentController | undefined
   let disposed = false
@@ -119,7 +128,7 @@ export const useAgent = (
     configOf,
     (next) => {
       if (controller) controller.update(next)
-      else state.value = createInitialAgentSnapshot(next)
+      else state.value = createInitialAgentSnapshot(next, optionsOf())
     },
     { flush: 'sync' },
   )
@@ -171,6 +180,14 @@ export const useAgent = (
       (c() ?? notReady()).sampleForApp(request, approve, signal),
     compact: async () => c()?.compact(),
     loadChat: (chat) => later((made) => made.loadChat(chat)),
+    // Before the controller: taken when the level is offered, and handed to it once it is made.
+    setThinking: (level) => {
+      if (disposed) return false
+      if (controller) return controller.setThinking(level)
+      if (!state.value.thinkingLevels.includes(level)) return false
+      early.push((made) => made.setThinking(level))
+      return true
+    },
   }
 
   return {
@@ -182,6 +199,8 @@ export const useAgent = (
     pendingApprovals: computed(() => state.value.pendingApprovals),
     pendingQuestions: computed(() => state.value.pendingQuestions),
     approvalMode: computed(() => state.value.approvalMode),
+    thinking: computed(() => state.value.thinking),
+    thinkingLevels: computed(() => state.value.thinkingLevels),
     agent: shallowReadonly(agent) as Readonly<ShallowRef<Agent | undefined>>,
     ...actions,
   }
