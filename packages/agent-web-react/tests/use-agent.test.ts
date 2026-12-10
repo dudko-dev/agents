@@ -120,6 +120,34 @@ test('useAgent: a call made before the hook’s effects ran (a child’s mount e
   await hook.unmount()
 })
 
+test('useAgent: a new thinkingLevels option is offered on the live controller (no rebuild); setThinkingLevels does the same and stays until the option changes', async () => {
+  const { model } = answering('ok')
+  const config = { model, toolMode: 'native' as const }
+  const hook = renderHook(
+    (props: { levels: ('auto' | 'off' | 'low' | 'high')[] }) =>
+      useAgent(config, { thinking: 'high', thinkingLevels: props.levels }),
+    { levels: ['auto', 'low', 'high'] },
+  )
+  await hook.settle(() => hook.result.current.status === 'ready', 'the agent')
+  const agent = hook.result.current.agent
+  assert.ok(agent)
+  assert.equal(hook.result.current.thinking, 'high')
+  await hook.commit({ levels: ['auto', 'off'] })
+  await hook.settle(() => hook.result.current.thinkingLevels.length === 2, 'the new levels')
+  assert.deepEqual(hook.result.current.thinkingLevels, ['auto', 'off'])
+  assert.equal(hook.result.current.thinking, 'auto', "'high' is no longer offered")
+  assert.equal(hook.result.current.agent, agent, 'the same agent')
+  hook.result.current.setThinkingLevels(['low', 'high'])
+  await hook.settle(() => hook.result.current.thinking === 'low', 'the first level offered')
+  assert.deepEqual(hook.result.current.thinkingLevels, ['low', 'high'])
+  // A render with the same option keeps it.
+  await hook.commit({ levels: ['auto', 'off'] })
+  await hook.settle()
+  assert.deepEqual(hook.result.current.thinkingLevels, ['low', 'high'])
+  assert.equal(hook.result.current.agent, agent, 'the same agent')
+  await hook.unmount()
+})
+
 test('useAgent: thinking - the hook carries the level, setThinking applies it to the NEXT run, a level not offered is refused, a call before the effects reaches it', async () => {
   const { model, calls } = answering('ok')
   const hook = renderHook(

@@ -55,7 +55,6 @@ const themeOf = (body: HTMLElement): 'light' | 'dark' =>
 let chat: ChatElement | undefined
 /** A new conversation: the chat's own reset (a new session with the next message). */
 const newConversation = (): void => {
-  chatSession = undefined
   if (!chat) return
   if (typeof chat.reset === 'function') chat.reset()
   else chat.session = undefined
@@ -142,8 +141,8 @@ const thinkingOf = () => {
   const wanted = thinkingSettingOf(state?.prefs.thinking)
   return { levels, level: levels.includes(wanted) ? wanted : 'auto' }
 }
-/** The levels the chat element was made with (an agent on a server reads them only then). */
-let madeLevels = ''
+/** The levels the chat offers now (set on the live element when the chat's provider changes). */
+let shownLevels = ''
 /** The level the chip shows now (the setting's, as last applied or picked). */
 let shownLevel = ''
 
@@ -151,9 +150,8 @@ let shownLevel = ''
 let editorContext: Record<string, string> = {}
 const sharing = () => ({ extra: () => editorContext })
 
-/** The chat's language and session (a chat made again keeps both). */
+/** The chat's language. */
 let chatLang = 'en'
-let chatSession: string | undefined
 
 /** One `<dd-agent-chat>` on the gateway through the bridge, on the session given. */
 const makeChat = (sessionId: string | undefined): ChatElement => {
@@ -175,7 +173,7 @@ const makeChat = (sessionId: string | undefined): ChatElement => {
   const t = thinkingOf()
   el.thinkingLevels = t.levels
   el.thinking = t.level
-  madeLevels = JSON.stringify(t.levels)
+  shownLevels = JSON.stringify(t.levels)
   shownLevel = t.level
   el.addEventListener('dd-agent-thinking-change', (event) => {
     const level = (event as CustomEvent<{ thinking?: unknown }>).detail?.thinking
@@ -189,7 +187,6 @@ const makeChat = (sessionId: string | undefined): ChatElement => {
   if (sessionId) el.session = sessionId
   el.addEventListener('dd-agent-session', (event) => {
     const id = (event as CustomEvent<{ sessionId?: string }>).detail?.sessionId
-    chatSession = id
     vscode.postMessage({ type: 'session', sessionId: id ?? null })
     chats.setCurrent(id)
   })
@@ -204,22 +201,19 @@ const showChat = (ready: boolean): void => {
 }
 
 /**
- * The chip follows the setup. A new level: set on the chat. New LEVELS (the chat's provider
- * changed): the chat made again on its session - an agent on a server takes its levels only when
- * it is made; the transcript comes back from the gateway, as when the view is shown again.
+ * The chip follows the setup. New LEVELS (the chat's provider changed): set on the LIVE chat - the
+ * element offers them at once, nothing remounted (the draft, the transcript and the session stay);
+ * a level no longer offered becomes Auto there. Then a new level: set on the chat.
  */
 const followThinking = (): void => {
   if (!chat) return
   const t = thinkingOf()
-  if (JSON.stringify(t.levels) !== madeLevels) {
-    const old = chat
-    chat = makeChat(chatSession)
-    old.replaceWith(chat)
-    applyVscodeTheme(chat)
-    showChat(setup.state()?.ready ?? true)
-    return
+  const levels = JSON.stringify(t.levels)
+  if (levels !== shownLevels) {
+    shownLevels = levels
+    chat.thinkingLevels = t.levels
   }
-  if (t.level === shownLevel) return
+  if (t.level === shownLevel && chat.thinking === t.level) return
   shownLevel = t.level
   chat.thinking = t.level
 }
@@ -227,7 +221,6 @@ const followThinking = (): void => {
 const mount = (lang: string, sessionId: string | undefined): void => {
   if (chat) return
   chatLang = lang
-  chatSession = sessionId
   chat = makeChat(sessionId)
   chats.setCurrent(sessionId)
   document.getElementById('root')!.append(header(), setup.panel, chats.panel, setup.card, chat)
@@ -266,7 +259,6 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
   } else if (message.type === 'chats') {
     chats.receive(message)
   } else if (message.type === 'open-chat') {
-    chatSession = message.sessionId
     if (chat) chat.session = message.sessionId
     chats.setCurrent(message.sessionId)
   } else if (

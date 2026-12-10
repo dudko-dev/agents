@@ -5,6 +5,7 @@ import {
   createThinkingChoice,
   initialThinkingOf,
   isThinkingChoice,
+  sameThinkingLevels,
   THINKING_CHOICES,
   thinkingLevelsOf,
   thinkingRunLevelOf,
@@ -64,4 +65,13 @@ test('thinking: guard - createThinkingChoice refuses a level not offered and tel
   t.set('off')
   t.offer({ thinkingLevels: ['low', 'high'] })
   assert.deepEqual([t.current, t.levels], ['low', ['low', 'high']])
+})
+
+test('thinking: sameThinkingLevels - compared after the menu rule (order, unknown entries, none = all)', () => {
+  assert.equal(sameThinkingLevels(['high', 'auto'], ['auto', 'high']), true)
+  assert.equal(sameThinkingLevels(undefined, [...THINKING_CHOICES]), true)
+  assert.equal(sameThinkingLevels(undefined, []), true)
+  assert.equal(sameThinkingLevels(['auto', 'nope'], ['auto']), true)
+  assert.equal(sameThinkingLevels(['auto', 'low'], ['auto', 'high']), false)
+  assert.equal(sameThinkingLevels(['auto'], undefined), false)
 })

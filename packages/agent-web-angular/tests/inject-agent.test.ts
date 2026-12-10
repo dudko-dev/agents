@@ -536,12 +536,21 @@ test(`angular ${ANGULAR_MAJOR}: thinking - signals, setThinking for the NEXT run
     p.calls.slice(before).every((c) => c.reasoning === undefined),
     'auto sends nothing',
   )
+  // Other levels on the live chat: the same agent; a level no longer offered becomes 'auto'.
+  const built = agent.agent()
+  assert.equal(agent.setThinking('high'), true)
+  agent.setThinkingLevels(['auto', 'off'])
+  assert.deepEqual(agent.thinkingLevels(), ['auto', 'off'])
+  assert.equal(agent.thinking(), 'auto')
+  assert.equal(agent.agent(), built, 'nothing rebuilt')
   injector.destroy()
 
   const server = mount(base(p.model), { thinking: 'off' }, appInjector('server'))
   assert.equal(server.agent.controller, undefined)
   assert.equal(server.agent.thinking(), 'off', 'the initial snapshot has the host level')
   assert.equal(server.agent.setThinking('high'), false)
+  server.agent.setThinkingLevels(['auto'])
+  assert.equal(server.agent.thinking(), 'off', 'inert on the server')
   server.injector.destroy()
   browser.destroy()
 })

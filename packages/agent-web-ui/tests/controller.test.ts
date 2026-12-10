@@ -296,6 +296,80 @@ test('controller: thinking - the person’s level reaches the NEXT run (off = no
   assert.equal(c.setThinking('low'), false, 'nothing after dispose')
 })
 
+test('controller: setThinkingLevels - a live chat offers other levels: no rebuild, a level no longer offered becomes auto, nothing sent until the next run', async () => {
+  const model = plain('ok')
+  const c = createAgentController(base(model.model), { thinkingLevels: ['auto', 'low', 'high'] })
+  await ready(c)
+  const agent = c.agent
+  assert.ok(agent)
+  assert.equal(c.setThinking('high'), true)
+  let told = 0
+  c.subscribe(() => (told += 1))
+  // Still offered: kept.
+  c.setThinkingLevels(['auto', 'off', 'high'])
+  assert.deepEqual(c.getSnapshot().thinkingLevels, ['auto', 'off', 'high'])
+  assert.equal(c.getSnapshot().thinking, 'high')
+  assert.equal(told, 1)
+  // The same levels again (another order, an unknown entry): nothing changes.
+  const same = c.getSnapshot()
+  c.setThinkingLevels(['high', 'off', 'auto', 'bogus' as never])
+  assert.equal(c.getSnapshot(), same)
+  assert.equal(told, 1)
+  // No longer offered: 'auto'. Nothing was run, the agent is the same one.
+  model.calls.length = 0
+  c.setThinkingLevels(['auto', 'low'])
+  assert.equal(c.getSnapshot().thinking, 'auto')
+  assert.deepEqual(c.getSnapshot().thinkingLevels, ['auto', 'low'])
+  assert.equal(model.calls.length, 0, 'nothing sent')
+  assert.equal(c.agent, agent, 'no rebuild')
+  assert.equal(c.setThinking('high'), false, 'the old level is refused now')
+  // Without 'auto' among them: the first level offered.
+  c.setThinkingLevels(['medium', 'high'])
+  assert.equal(c.getSnapshot().thinking, 'medium')
+  // An update whose options carry the SAME levels as before does not undo it.
+  c.update(base(model.model), {
+    options: { thinkingLevels: ['auto', 'low', 'high'] },
+    rebuild: false,
+  })
+  assert.deepEqual(c.getSnapshot().thinkingLevels, ['medium', 'high'])
+  // A new value of the option is followed.
+  c.update(base(model.model), { options: { thinkingLevels: ['auto', 'off'] }, rebuild: false })
+  assert.deepEqual(c.getSnapshot().thinkingLevels, ['auto', 'off'])
+  assert.equal(c.getSnapshot().thinking, 'auto')
+  // The next run carries the level offered now.
+  assert.equal(c.setThinking('off'), true)
+  await c.run('go')
+  assert.ok(model.calls.length > 0 && model.calls.every((i) => i.reasoning === 'none'))
+  c.dispose()
+  const frozen = c.getSnapshot()
+  c.setThinkingLevels(['low'])
+  assert.equal(c.getSnapshot(), frozen, 'nothing after dispose')
+})
+
+test('controller: one level offered at a time (the app: `{ thinking, thinkingLevels: [thinking] }`) - a new level through update is taken live, no rebuild', async () => {
+  const model = plain('ok')
+  const c = createAgentController(base(model.model), { thinking: 'low', thinkingLevels: ['low'] })
+  await ready(c)
+  const agent = c.agent
+  assert.equal(c.getSnapshot().thinking, 'low')
+  c.update(base(model.model), {
+    options: { thinking: 'high', thinkingLevels: ['high'] },
+    rebuild: false,
+  })
+  assert.equal(c.getSnapshot().thinking, 'high')
+  assert.deepEqual(c.getSnapshot().thinkingLevels, ['high'])
+  assert.equal(c.agent, agent, 'no rebuild')
+  c.update(base(model.model), {
+    options: { thinking: 'auto', thinkingLevels: ['auto'] },
+    rebuild: false,
+  })
+  assert.equal(c.getSnapshot().thinking, 'auto')
+  model.calls.length = 0
+  await c.run('go')
+  assert.ok(model.calls.length > 0 && model.calls.every((i) => i.reasoning === undefined))
+  c.dispose()
+})
+
 test('controller: thinking - the initial level is the option when offered; the initial snapshot says it', () => {
   const c = createAgentController(base(plain('ok').model), { thinking: 'low', autoStart: false })
   assert.equal(c.getSnapshot().thinking, 'low')

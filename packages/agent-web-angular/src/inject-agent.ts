@@ -76,7 +76,10 @@ export interface InjectedAgent extends AgentControllerActions {
    * agent's config decides; the default), `'off'`, `'low'`, `'medium'`, `'high'`.
    */
   thinking: Signal<ThinkingChoice>
-  /** The levels offered (the `thinkingLevels` option; default all). */
+  /**
+   * The levels offered (the `thinkingLevels` option; default all): `setThinkingLevels(levels)`
+   * offers others on the live chat (a level no longer offered becomes `'auto'`; nothing rebuilt).
+   */
   thinkingLevels: Signal<ThinkingChoice[]>
   /** The built agent, once ready (`undefined` while building, after a failure, on the server). */
   agent: Signal<Agent | undefined>
@@ -111,6 +114,7 @@ const inertActions = (): AgentControllerActions => {
     answerQuestion: () => false,
     setApprovalMode: () => {},
     setThinking: () => false,
+    setThinkingLevels: () => {},
     approveAppToolCall: notReady,
     sampleForApp: notReady,
     compact: async () => undefined,
@@ -138,6 +142,7 @@ const actionsOf = (c: AgentController): AgentControllerActions => ({
   answerQuestion: c.answerQuestion,
   setApprovalMode: c.setApprovalMode,
   setThinking: c.setThinking,
+  setThinkingLevels: c.setThinkingLevels,
   approveAppToolCall: c.approveAppToolCall,
   sampleForApp: c.sampleForApp,
   compact: c.compact,

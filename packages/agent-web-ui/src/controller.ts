@@ -58,6 +58,7 @@ import {
   createThinkingChoice,
   initialThinkingOf,
   thinkingLevelsOf,
+  sameThinkingLevels as sameLevels,
   type ThinkingChoice,
 } from './thinking.js'
 
@@ -129,7 +130,8 @@ export interface AgentControllerOptions {
   /**
    * The levels the chat offers (the composer's thinking chip, `setThinking`): any of
    * `THINKING_CHOICES` (`'auto'`, `'off'`, `'low'`, `'medium'`, `'high'` - all by default), shown
-   * in that order. `setThinking` refuses a level not offered.
+   * in that order. `setThinking` refuses a level not offered. Changed live by
+   * `setThinkingLevels` (or a new value through `update`'s `options`): no new controller.
    */
   thinkingLevels?: readonly ThinkingChoice[]
 }
@@ -308,6 +310,14 @@ export interface AgentControllerActions {
    * its own.
    */
   setThinking: (level: ThinkingChoice) => boolean
+  /**
+   * Offer other thinking levels on a LIVE chat (a model or a provider changed): the snapshot's
+   * `thinkingLevels` become these (the rule of the `thinkingLevels` option: in menu order, unknown
+   * entries left out, none = all). When the current `thinking` is no longer offered it becomes
+   * `'auto'` (or the first level offered, without `'auto'`) - the snapshot only: nothing is sent
+   * until the next message. Nothing else changes: no new agent, no new session, a draft kept.
+   */
+  setThinkingLevels: (levels: readonly ThinkingChoice[]) => void
   /**
    * Ask the agent's consent gate about a tool call an MCP App wants to make (the core's
    * `Agent.approveAppToolCall`: the same rules and modes as the model's calls - 'autopilot' asks
@@ -969,9 +979,11 @@ export const createAgentController = (
     const autoStartBefore = options.autoStart
     config = next
     if (how.options) {
+      const before = options
       options = how.options
-      // Other levels offered: the current one stays when it is still among them.
-      thinking.offer(options)
+      // Other levels offered: the current one stays when it is still among them. Only when the
+      // option itself changed - so a `setThinkingLevels` stays until the host's option changes.
+      if (!sameLevels(before.thinkingLevels, options.thinkingLevels)) thinking.offer(options)
     }
     // In the order `useAgent`'s effects ran: the mode, the build, the other tabs.
     const nextMode = modeOf(next)
@@ -1048,6 +1060,9 @@ export const createAgentController = (
     answerQuestion,
     setApprovalMode,
     setThinking: (level) => !disposed && thinking.set(level),
+    setThinkingLevels: (levels) => {
+      if (!disposed) thinking.offer({ thinkingLevels: levels })
+    },
     approveAppToolCall,
     sampleForApp,
     compact,

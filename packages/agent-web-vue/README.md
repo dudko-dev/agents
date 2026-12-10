@@ -179,6 +179,7 @@ Methods - plain functions, the same for the component's life (destructure them f
 | `answerQuestion(id, answer)`                                | `{ choice: [label] }`, `{ other: text }` (with `allowOther`) or `{ declined: true }`; `false` when no such question waits.                          |
 | `setApprovalMode(mode)`                                     | Switch the consent policy live.                                                                                                                    |
 | `setThinking(level)`                                        | The thinking level of the NEXT run; `false` for a level not offered. Offer a model only its own levels (`thinkingLevels`): see the ui package's [Thinking](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#thinking). |
+| `setThinkingLevels(levels)` | Offer other levels on the live chat (a model or provider switched): nothing rebuilt, a level no longer offered becomes `'auto'`. Before the controller exists: shown at once, handed to it once made. |
 | `reset()` / `reload()`                                      | Clear the conversation (and the agent's memory of it) / build the agent again (after a new key).                                                   |
 | `loadChat({ sessionId, messages?, totalUsage? })`           | Switch to another conversation.                                                                                                                    |
 | `sendUndelivered()` / `discardUndelivered()`                | What a stopped run never showed the agent: send it now, or drop it.                                                                                |
@@ -193,7 +194,7 @@ Each is documented in full on the controller's types (`AgentControllerActions`, 
 - **Created** in `onBeforeMount` inside a component, at once inside an `effectScope`. Until then -
   in `setup`, during a server render - the state is `createInitialAgentSnapshot(config)` (status
   `'idle'`), and the calls that change the view or the agent to come (`loadChat`, `reset`,
-  `reload`, `setApprovalMode`, `setThinking`, `discardUndelivered`) wait for it and reach it in order; `run`
+  `reload`, `setApprovalMode`, `setThinking`, `setThinkingLevels`, `discardUndelivered`) wait for it and reach it in order; `run`
   resolves `undefined`.
 - **Disposed** in `onScopeDispose`: the component unmounting, or `scope.stop()`. The run is
   aborted, its consent requests denied and questions declined, the other-tab channels closed;

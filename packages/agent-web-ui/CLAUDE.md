@@ -67,6 +67,10 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   { options, rebuild })`, `dispose()`), `createInitialAgentSnapshot`, the types
   (`AgentControllerOptions`, `AgentControllerSnapshot`, `AgentControllerActions`, `RunGoalOptions`,
   `ApproveOptions`, `AppToolCall`). Moved out of the React package's `use-agent.ts`, line for line.
+  The thinking levels follow a LIVE chat (`setThinkingLevels`, in both controllers; `update`'s
+  `options` only when their `thinkingLevels` differ - `sameThinkingLevels`): a host whose model or
+  provider changes sets them there, never on a new controller or element (that lost the person's
+  draft). A level no longer offered becomes `'auto'`; nothing is sent until the next message.
   Its own entry. It uses the core's `createAgent` / `createRunControl` / `watchSession` only
   through `loadAgentCore` (the build awaits it; `run` needs it loaded - an agent exists; the watch
   of another tab's run starts once it is loaded), so the remote controller in the same entry

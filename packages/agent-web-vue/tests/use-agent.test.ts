@@ -554,5 +554,13 @@ test('vue: thinking - the level as a ref, set in setup or later, the NEXT run ca
     calls.slice(before).every((c) => c.reasoning === undefined),
     'auto sends nothing',
   )
+  // Other levels on the live chat: the same agent; a level no longer offered becomes 'auto'.
+  const built = a.agent.value
+  assert.equal(a.setThinking('high'), true)
+  a.setThinkingLevels(['auto', 'off'])
+  assert.deepEqual(a.thinkingLevels.value, ['auto', 'off'])
+  assert.equal(a.thinking.value, 'auto')
+  assert.equal(a.agent.value, built, 'nothing rebuilt')
+  assert.equal(a.setThinking('high'), false, 'no longer offered')
   unmount()
 })

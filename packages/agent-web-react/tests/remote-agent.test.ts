@@ -91,6 +91,47 @@ test('useRemoteAgent: the session it started, handed back as sessionId, makes no
 // (none, since New chat). That stale prop is no request for another session: the controller is
 // kept, and the message never leaves the transcript (the empty state, then the session's replay
 // seconds later, made it vanish and come back).
+test('useRemoteAgent: a new thinkingLevels is offered on the live controller - no new controller, the same stream; a level no longer offered becomes auto', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const hook = renderHook(
+    (props: { levels: ('auto' | 'off' | 'low' | 'high')[] }) =>
+      useRemoteAgent({
+        baseUrl: BASE,
+        fetch: gw.fetch,
+        thinking: 'high',
+        thinkingLevels: props.levels,
+      }),
+    { levels: ['auto', 'low', 'high'] },
+  )
+  await hook.settle(() => hook.result.current.isReady, 'ready')
+  await hook.result.current.run('one')
+  await hook.settle(() => !hook.result.current.isRunning, 'the answer')
+  const streams = () => gw.requests.filter((r) => r.path.endsWith('/events')).length
+  assert.equal(streams(), 1)
+  const posts = () => gw.requests.filter((r) => r.method === 'POST').length
+  const sent = posts()
+  // The same levels in a new array: nothing changes.
+  await hook.commit({ levels: ['auto', 'low', 'high'] })
+  await hook.settle()
+  assert.equal(hook.result.current.thinking, 'high')
+  // Other levels: offered live; 'high' is gone, so 'auto'.
+  await hook.commit({ levels: ['auto', 'off'] })
+  await hook.settle(() => hook.result.current.thinkingLevels.length === 2, 'the new levels')
+  assert.deepEqual(hook.result.current.thinkingLevels, ['auto', 'off'])
+  assert.equal(hook.result.current.thinking, 'auto')
+  assert.equal(streams(), 1, 'the same controller, the same stream')
+  assert.equal(posts(), sent, 'nothing sent')
+  assert.equal(hook.result.current.messages.length, 2, 'the transcript stays')
+  assert.equal(hook.result.current.setThinking('off'), true)
+  await hook.settle(() => hook.result.current.thinking === 'off', 'off')
+  await hook.result.current.run('two')
+  await hook.settle(() => !hook.result.current.isRunning, 'the answer')
+  const last = gw.requests.filter((r) => r.method === 'POST').at(-1)!
+  assert.equal(last.path, '/sessions/session-1/messages')
+  assert.equal((last.body as { thinking?: string }).thinking, 'none')
+  await hook.unmount()
+})
+
 test('useRemoteAgent: after New chat on a kept session, the session the next message starts makes no new controller', async () => {
   const gw = createScriptedGateway({ script: true })
   // A conversation of an earlier visit, kept by the host.

@@ -535,7 +535,7 @@ test('a test run: its card wraps the line at spaces; the result under the answer
   await runner.dispose()
 })
 
-test('the Thinking chip: the setting’s level, the provider’s levels; a pick goes to the gateway as the message’s `thinking` and into the setting; a change in Settings moves it', async ({
+test('the Thinking chip: the setting’s level, the provider’s levels; a pick goes to the gateway as the message’s `thinking` and into the setting; a change in Settings moves it; a provider change keeps the draft', async ({
   page,
 }) => {
   session = undefined
@@ -647,6 +647,38 @@ test('the Thinking chip: the setting’s level, the provider’s levels; a pick 
   settings.set('thinking', 'low')
   channel.refreshSetup()
   await expect(chip).toContainText('Low')
+
+  // The chat's provider changes (Google: no Max) with a draft in the box: the SAME chat offers
+  // the new levels - nothing remounted, the draft and the transcript stay, nothing sent.
+  settings.set('thinking', 'max')
+  channel.refreshSetup()
+  await expect(chip).toContainText('Max')
+  await box.fill('A draft I have not sent')
+  await box.evaluate((node) => {
+    ;(window as never as { box: unknown }).box = node
+  })
+  await chat.evaluate((node) => {
+    ;(window as never as { chatNode: unknown }).chatNode = node
+  })
+  await keys.set('google', 'AIza-test-key')
+  settings.set('model.provider', 'google')
+  channel.refreshSetup()
+  // Max is not Google's: Default (nothing sent), and the menu has Google's levels.
+  await expect(chip).toContainText('Default')
+  await chip.click()
+  await expect(chat.getByRole('menuitemradio', { name: 'Extra high', exact: true })).toBeVisible()
+  await expect(chat.getByRole('menuitemradio', { name: 'Max', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(box).toHaveValue('A draft I have not sent')
+  expect(await box.evaluate((node) => (window as never as { box: unknown }).box === node)).toBe(
+    true,
+  )
+  expect(
+    await chat.evaluate((node) => (window as never as { chatNode: unknown }).chatNode === node),
+  ).toBe(true)
+  await expect(chat).toHaveCount(1)
+  await expect(answers).toHaveCount(3)
+  expect(messages.length).toBe(3)
   gateway.close()
   await runner.dispose()
 })

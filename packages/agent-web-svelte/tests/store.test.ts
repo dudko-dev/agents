@@ -519,7 +519,19 @@ test('store: thinking - a derived store, setThinking before and after the contro
   assert.equal(back.last().thinking, 'off')
   await until(() => back.last().isReady, 'the agent again')
   assert.equal(back.last().thinking, 'off')
+  // Other levels on the live chat: the same agent; 'off' is gone, so 'auto'.
+  const built = agent.agent
+  agent.setThinkingLevels(['auto', 'high'])
+  assert.deepEqual(get(agent.thinkingLevels), ['auto', 'high'])
+  assert.equal(get(agent.thinking), 'auto')
+  assert.equal(agent.agent, built, 'nothing rebuilt')
+  // The next controller starts with them.
   back.off()
+  await microtasks()
+  const third = mount(agent)
+  assert.deepEqual(third.last().thinkingLevels, ['auto', 'high'])
+  assert.equal(third.last().thinking, 'auto')
+  third.off()
   agent.destroy()
   assert.equal(agent.setThinking('high'), false, 'destroyed')
 })
