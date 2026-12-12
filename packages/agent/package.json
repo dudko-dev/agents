@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "type": "module",
   "description": "Tool-using planning agent over MCP servers, built on the Vercel AI SDK.",
   "keywords": [
@@ -100,9 +100,9 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\""
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@opentelemetry/api": "^1.10.0",
-    "ai": "^7.1.1",
+    "ai": "^7.1.5",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
@@ -166,17 +166,17 @@
     }
   },
   "devDependencies": {
-    "@ai-sdk/amazon-bedrock": "^5.0.155",
-    "@ai-sdk/anthropic": "^4.0.115",
-    "@ai-sdk/azure": "^4.0.138",
-    "@ai-sdk/deepseek": "^3.0.94",
-    "@ai-sdk/google": "^4.0.133",
-    "@ai-sdk/google-vertex": "^5.0.155",
-    "@ai-sdk/openai": "^4.0.130",
-    "@ai-sdk/openai-compatible": "^3.0.100",
-    "@ai-sdk/provider-utils": "^5.0.88",
-    "@ai-sdk/typesafe-ai": "^3.0.47",
-    "@ai-sdk/xai": "^5.0.57",
+    "@ai-sdk/amazon-bedrock": "^5.0.161",
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/azure": "^4.0.142",
+    "@ai-sdk/deepseek": "^3.0.98",
+    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/google-vertex": "^5.0.161",
+    "@ai-sdk/openai": "^4.0.134",
+    "@ai-sdk/openai-compatible": "^3.0.105",
+    "@ai-sdk/provider-utils": "^5.0.92",
+    "@ai-sdk/typesafe-ai": "^3.0.51",
+    "@ai-sdk/xai": "^5.0.62",
     "@dudko.dev/test-servers": "workspace:*",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@types/node": "^22.9.0",

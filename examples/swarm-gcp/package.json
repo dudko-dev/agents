@@ -21,21 +21,21 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"scripts/*.ts\""
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.115",
-    "@ai-sdk/google": "^4.0.133",
-    "@ai-sdk/openai": "^4.0.130",
-    "@ai-sdk/openai-compatible": "^3.0.100",
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/openai": "^4.0.134",
+    "@ai-sdk/openai-compatible": "^3.0.105",
     "@dudko.dev/agent": "workspace:*",
     "@google-cloud/firestore": "^9.4.1",
-    "google-auth-library": "^11.3.4",
+    "google-auth-library": "^11.4.0",
     "swarm-shared": "workspace:*"
   },
   "devDependencies": {
     "@dudko.dev/test-servers": "workspace:*",
     "@types/node": "^22.9.0",
-    "ai": "^7.1.1",
+    "ai": "^7.1.5",
     "esbuild": "^0.28.2",
-    "firebase-admin": "^14.5.1",
+    "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0",
     "prettier": "^3.10.2",
     "typescript": "^6.0.3",

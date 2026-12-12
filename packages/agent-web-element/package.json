@@ -121,10 +121,10 @@
     "@dudko.dev/agent-web": ">=1.2.0"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/google": "^4.0.139",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-react": "workspace:*",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.9.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
