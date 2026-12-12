@@ -1,3 +1,8 @@
+# 1.8.1 / 2026-12-12
+
+### :tada: Enhancements
+- Updated dependencies: @modelcontextprotocol/client, ai
+
 # 1.8.0 / 2026-12-10
 
 ### :tada: Enhancements

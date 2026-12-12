@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent-web",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Headless, configurable in-browser LLM agent on the Vercel AI SDK: multi-provider bring-your-own-key (OpenAI, Anthropic, Google, xAI, DeepSeek, gateway, openai-compatible) AND local WebGPU/WebLLM, native + prompted tool-calling, structured output, an encrypted IndexedDB token vault, and a plan → execute → replan → synthesize loop. UI-agnostic.",
   "type": "module",
   "sideEffects": [
@@ -179,7 +179,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "ai": "^7.1.1",
+    "ai": "^7.1.5",
     "idb": "^8.0.4",
     "zod": "^4.6.7"
   },
@@ -236,17 +236,17 @@
     }
   },
   "devDependencies": {
-    "@ai-sdk/anthropic": "^4.0.115",
-    "@ai-sdk/deepseek": "^3.0.94",
-    "@ai-sdk/google": "^4.0.133",
-    "@ai-sdk/openai": "^4.0.130",
-    "@ai-sdk/openai-compatible": "^3.0.100",
-    "@ai-sdk/xai": "^5.0.57",
+    "@ai-sdk/anthropic": "^4.0.120",
+    "@ai-sdk/deepseek": "^3.0.98",
+    "@ai-sdk/google": "^4.0.139",
+    "@ai-sdk/openai": "^4.0.134",
+    "@ai-sdk/openai-compatible": "^3.0.105",
+    "@ai-sdk/xai": "^5.0.62",
     "@browser-ai/core": "^3.0.4",
     "@browser-ai/web-llm": "^3.0.4",
     "@dudko.dev/test-servers": "workspace:*",
     "@mlc-ai/web-llm": "^0.2.89",
-    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@types/node": "^22.9.0",
     "fake-indexeddb": "^6.2.9",

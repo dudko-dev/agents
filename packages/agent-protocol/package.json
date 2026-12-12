@@ -31,7 +31,7 @@
     "@dudko.dev/agent-web-ui": "workspace:*",
     "@dudko.dev/test-servers": "workspace:*",
     "@types/node": "^22.9.0",
-    "ai": "^7.1.1",
+    "ai": "^7.1.5",
     "ajv": "^8.20.0",
     "prettier": "^3.10.2",
     "swarm-shared": "workspace:*",
