@@ -805,10 +805,11 @@ impl McpEnterpriseOAuthProvider {
             self.o.idp.credential.client_secret.clone(),
         ];
         // A key held here (`EnterprisePrivateKey`): its private members.
-        for signer in [&self.o.credential.signer, &self.o.idp.credential.signer] {
-            if let Some(signer) = signer {
-                all.extend(signer.secrets().into_iter().map(Some));
-            }
+        for signer in [&self.o.credential.signer, &self.o.idp.credential.signer]
+            .into_iter()
+            .flatten()
+        {
+            all.extend(signer.secrets().into_iter().map(Some));
         }
         all
     }
