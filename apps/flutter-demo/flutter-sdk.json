@@ -1,0 +1,11 @@
+{
+  "version": "3.50.2",
+  "channel": "stable",
+  "archives": {
+    "linux-x64": {
+      "path": "stable/linux/flutter_linux_3.50.2-stable.tar.xz",
+      "sha256": "7a625ddf6a3370342e36e9a8b81092150f02455457ba81a17286e1ad0fd71462",
+      "bytes": 1520225096
+    }
+  }
+}

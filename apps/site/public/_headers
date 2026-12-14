@@ -12,6 +12,33 @@
 /demo/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The Flutter demo (/demo-flutter/, apps/flutter-demo built by scripts/flutter-demo.mjs). Flutter
+# names its files without a hash (main.dart.wasm, main.dart.js, canvaskit/skwasm.wasm, assets/...):
+# the same address holds another build after every deploy, so NOTHING there is immutable - each is
+# kept by the browser and checked again before use (a conditional request, 304 while it has not
+# changed). No Cross-Origin-Opener-Policy / Cross-Origin-Embedder-Policy on purpose. They buy the
+# engine's multi-threaded renderer (skwasm on SharedArrayBuffer) and, measured with them on, the
+# page's requests to other hosts (CORS) still work - but the MCP sign-in's pop-up loses
+# `window.opener` (auth.html's answer then arrives only through the plugin's localStorage
+# fallback), and an embedder policy refuses what a chat may show from another host without CORS or
+# CORP (an image in an answer, a framed MCP App). Without them the engine runs single-threaded,
+# says so once in the console (a warning), and that is what the page is measured with.
+# e2e/demo-flutter.spec.ts holds these.
+/demo-flutter/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/demo-flutter/manifest.json
+  Content-Type: application/manifest+json
+
+# The Flutter demo's OAuth redirect page (the MCP sign-in comes back to it): not a page to find.
+# Cloudflare answers /demo-flutter/auth.html with a redirect to /demo-flutter/auth (the query
+# kept), which is the address the page is served at.
+/demo-flutter/auth.html
+  X-Robots-Tag: noindex
+
+/demo-flutter/auth
+  X-Robots-Tag: noindex
+
 # The demo's OAuth client ID metadata document (CIMD): an authorization server fetches it, server
 # side, to learn who the client is. Its address IS the client's ID; short cache, so a change of
 # redirect addresses reaches them within minutes.

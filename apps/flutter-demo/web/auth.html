@@ -1,20 +1,34 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
 <title>Sign-in complete</title>
+</head>
+<body>
 <p>The sign-in is complete. If this window does not close by itself, close it.</p>
 <script>
   // The MCP OAuth redirect of the web build: hands this address (its code and state) to the app
   // that opened the sign-in (flutter_web_auth_2), on this origin only. The app checks the state
   // and the issuer before anything is exchanged.
-  const message = { 'flutter-web-auth-2': window.location.href }
+  //
+  // The address handed back is the REGISTERED one, auth.html, with the query as it arrived: a host
+  // that serves pages without their extension (Cloudflare's static assets answer /auth.html with
+  // a redirect to /auth, the query kept) changes the path on the way, and the app reads only its
+  // own redirect address.
+  const here = new URL(window.location.href)
+  if (/\/auth$/.test(here.pathname)) here.pathname += '.html'
+  const message = { 'flutter-web-auth-2': here.href }
   if (window.opener) {
     window.opener.postMessage(message, window.location.origin)
     window.close()
   } else if (window.parent && window.parent !== window) {
     window.parent.postMessage(message, window.location.origin)
   } else {
-    localStorage.setItem('flutter-web-auth-2', window.location.href)
+    localStorage.setItem('flutter-web-auth-2', here.href)
     window.close()
   }
 </script>
+</body>
+</html>

@@ -23,7 +23,9 @@ jobs:
   checks:
     name: Checks (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The site's build compiles the Flutter demo (apps/site/scripts/flutter-demo.mjs): a few
+    # minutes more than the JavaScript alone.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +39,8 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
+      # The site's build needs Flutter (the Flutter demo at /demo-flutter/): the pinned SDK.
+      - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       # Every package and the demo: typecheck, format, build, unit + integration tests. nx orders
       # them by the dependency graph (a package's dist is built before what consumes it).
@@ -213,7 +217,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -221,12 +225,15 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
+      # The site's build compiles the Flutter demo (/demo-flutter/), which these tests open too.
+      - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm --filter site exec playwright install --with-deps chromium
       # The site's support chat on the built site under its own headers (nx builds the site
       # first): the button, the lazy load, the phone sheet; the support Worker and Turnstile are
-      # routes in the test - nothing leaves the runner.
+      # routes in the test - nothing leaves the runner. And the site's own pages: the header, the
+      # redirects, the service bar, the Flutter demo at /demo-flutter/.
       - run: pnpm nx run site:test:e2e
       - name: Upload traces on failure
         if: failure()
@@ -354,7 +361,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -366,6 +373,8 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
+      # `pnpm nx build site` is the whole site, the Flutter demo included.
+      - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
         run: pnpm --filter @dudko.dev/agent-web-react exec playwright install --with-deps chromium
@@ -451,16 +460,16 @@ jobs:
   # frame and the gateway's conformance flows played through its remote controller against the
   # reference backend (Node, started by the test) - and the web vault's tests in Chrome; then the
   # demo app (apps/flutter-demo): analyze, format, tests, `flutter build web --wasm` and
-  # `flutter build linux`. Flutter is pinned (the SDK's own archive, no third-party action); the nx
-  # targets are `flutter:*`, never run by the Checks job.
+  # `flutter build linux`. Flutter is pinned (apps/flutter-demo/flutter-sdk.json: the SDK's own
+  # archive, checked against its SHA-256, no third-party action - .github/actions/flutter-sdk); the
+  # nx targets are `flutter:*`, never run by the Checks job (the site's build compiles the demo for
+  # /demo-flutter/ itself: its own target `site:flutter-demo`).
   flutter:
     name: Flutter
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    env:
-      FLUTTER_VERSION: 3.50.2
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -468,25 +477,10 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
-        run: |
-          set -euo pipefail
-          curl -sSfL -o "$RUNNER_TEMP/flutter.tar.xz" \
-            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
-          tar -xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-          echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
-          "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
-          "$RUNNER_TEMP/flutter/bin/flutter" --version
-      # Pub's packages and, inside llamadart's own folder there, the native llama.cpp bundle its
-      # build hook downloads from GitHub release assets for this machine. The demo's `flutter test`
-      # and `flutter build linux` both run that hook (Flutter runs the hooks of every package in
-      # the app's graph, and has no switch for it): with the lockfile unchanged neither fetches
-      # anything, and on a miss the two share one download.
-      - uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/pub-cache
-          key: flutter-ci-pub-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/flutter-demo/pubspec.lock') }}
+      - uses: ./.github/actions/flutter-sdk
+      # The action's pub cache (~/.pub-cache, keyed on the demo's pubspec.lock) also holds, inside
+      # llamadart's own folder, the native llama.cpp bundle its build hook downloads: the demo's
+      # `flutter test` and `flutter build linux` both run that hook and share one download.
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter flutter-demo --parallel=1
       - run: pnpm nx run agent-flutter:flutter:test

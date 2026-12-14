@@ -1,0 +1,80 @@
+// The Flutter demo (apps/flutter-demo) built for the site, where it is served at /demo-flutter/:
+// `flutter build web --wasm --release --base-href /demo-flutter/` into
+// apps/flutter-demo/build/site, which scripts/assemble.mjs copies to dist/demo-flutter/. The nx
+// target `flutter-demo` of this project runs it before `build` (package.json), cached by the
+// demo's and its two packages' sources.
+//
+// The site is built by Cloudflare from this repository, on a machine without Flutter:
+// scripts/flutter-sdk.mjs finds the PINNED SDK (on PATH, in its cache, or downloaded and checked
+// against the pinned SHA-256). Nothing here is optional and nothing is taken ready-made from
+// elsewhere: a build that cannot compile the demo FAILS, so a site without /demo-flutter/ - or
+// with another commit's - is never deployed.
+//
+// --no-web-resources-cdn: CanvasKit / skwasm are served from /demo-flutter/canvaskit/, not from
+// gstatic.com - the page loads nothing from another host. --enforce-lockfile: the packages are
+// the ones pubspec.lock names.
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { flutterEnv, resolveFlutter } from './flutter-sdk.mjs'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const app = resolve(here, '../../flutter-demo')
+/** Where the demo answers on the site, and where its build is written (apps/flutter-demo/build/site). */
+export const BASE = '/demo-flutter/'
+export const OUT = resolve(app, 'build/site')
+
+const log = (line) => console.log(`[flutter-demo] ${line}`)
+const seconds = (since) => `${((Date.now() - since) / 1000).toFixed(0)} s`
+
+const main = async () => {
+  const started = Date.now()
+  const flutter = await resolveFlutter()
+  log(`Flutter ${flutter.version} (${flutter.from === 'path' ? 'on PATH' : flutter.sdk})`)
+  const env = flutter.sdk ? flutterEnv(flutter.sdk) : process.env
+  const step = (what, args) => {
+    const at = Date.now()
+    const r = spawnSync(flutter.bin, ['--suppress-analytics', '--no-version-check', ...args], {
+      cwd: app,
+      env,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    })
+    if (r.error) throw new Error(`${what}: ${r.error.message}`)
+    if (r.status !== 0) throw new Error(`${what} failed (exit ${r.status})`)
+    log(`${what}: ${seconds(at)}`)
+  }
+  step('flutter pub get', ['pub', 'get', '--enforce-lockfile'])
+  // A build left from before is never what gets mounted.
+  rmSync(OUT, { recursive: true, force: true })
+  step('flutter build web', [
+    'build',
+    'web',
+    '--wasm',
+    '--release',
+    '--base-href',
+    BASE,
+    '--no-web-resources-cdn',
+    '--output',
+    OUT,
+  ])
+  for (const file of ['index.html', 'flutter_bootstrap.js', 'main.dart.wasm', 'main.dart.js']) {
+    if (!existsSync(resolve(OUT, file))) throw new Error(`the build has no ${file} (${OUT})`)
+  }
+  if (!readFileSync(resolve(OUT, 'index.html'), 'utf8').includes(`<base href="${BASE}">`)) {
+    throw new Error(`the built index.html does not carry <base href="${BASE}">`)
+  }
+  log(`built ${OUT} in ${seconds(started)}`)
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    await main()
+  } catch (error) {
+    console.error(
+      `\n[flutter-demo] FAILED: ${error.message}\nThe site is not built without the Flutter demo (/demo-flutter/).`,
+    )
+    process.exit(1)
+  }
+}

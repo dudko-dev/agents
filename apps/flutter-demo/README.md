@@ -26,6 +26,14 @@ or OAuth (Sign in opens the server's page in the browser; on the web it comes ba
 `web/auth.html`) - switch them off, connect again, set a rule per tool, and try a tool yourself.
 Their tools go to an agent on this device; their questions show as a card in the chat.
 
+## On the web
+
+The web build is published at **https://agent.dudko.dev/demo-flutter/**. `web/index.html` says
+what the page is before the app's first frame and to a reader that runs no script;
+`web/flutter_bootstrap.js` starts the app (no service worker); `web/auth.html` is where an MCP
+server's OAuth sign-in comes back. Served under another path, build it with that path:
+`flutter build web --wasm --base-href /your/path/`.
+
 ## A model on this device
 
 The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`),

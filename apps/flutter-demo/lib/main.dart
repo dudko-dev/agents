@@ -25,6 +25,7 @@ import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
 import 'engines/speech_plugin.dart';
 import 'mcp_screen.dart';
+import 'oauth_client.dart';
 
 /// Where the MCP OAuth sign-in comes back: the web build's `auth.html` on this origin, an app
 /// scheme elsewhere (registered by the platform's flutter_web_auth_2 set-up).
@@ -85,6 +86,8 @@ class _DemoAppState extends State<DemoApp> {
   final McpServers _mcp = McpServers(
     vault: defaultVault(namespace: 'dudko-agent-demo-mcp'),
     redirectUrl: _mcpRedirect(),
+    // On the site the demo has a client document (oauth_client.dart); elsewhere it registers.
+    clientMetadataUrl: demoClientMetadataUrlFor(_mcpRedirect()),
   );
   // A model ON this device. Off the web: llama.cpp with the picker of small models (a consent,
   // then a download kept under the app's support directory) or the person's own file.

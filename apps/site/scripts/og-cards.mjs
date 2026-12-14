@@ -8,7 +8,7 @@
 //   pnpm nx build site && pnpm --filter site og-cards [--out <dir>]
 //
 // Writes public/og.png (the landing page) and a card per part of the site under public/og/ (the
-// demo, the app, Pipeline Studio, the docs, support, the terms, the licence): 1200×630 PNGs, each
+// demo, the Flutter demo, the app, Pipeline Studio, the docs, support, the terms, the licence): 1200×630 PNGs, each
 // with its own page behind the words; the words in the centre square (scripts/og-safe.mjs).
 // tests/seo.test.ts checks every page names a card that exists. Run it by hand when a card's words, the logo, the tokens or the look of the demo
 // change, and commit the PNGs. It is not part of the build on
@@ -276,6 +276,19 @@ const shootApp = shootPage('/app/', (page) =>
   page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: RUN_TIMEOUT }),
 )
 
+/**
+ * /demo-flutter/: the Flutter demo's first screen, in the dark (its `theme` start-up option) like
+ * the other cards. Flutter draws a canvas: the page's own words go at its first frame, and its
+ * semantics tree (turned on as a screen reader does) says when the screen is laid out.
+ */
+const shootFlutterDemo = shootPage('/demo-flutter/?theme=dark', async (page) => {
+  await page.waitForFunction(() => !document.getElementById('intro'), null, {
+    timeout: RUN_TIMEOUT,
+  })
+  await page.locator('flt-semantics-placeholder').evaluate((el) => el.click())
+  await page.getByRole('button', { name: 'Start the chat' }).waitFor({ state: 'attached' })
+})
+
 // ---------- the cards ----------
 
 const CARDS = [
@@ -292,6 +305,13 @@ const CARDS = [
     line: 'An agent in your browser tab, with your key or a local model.',
     url: 'agent.dudko.dev/demo',
     shoot: shootDemo,
+  },
+  {
+    file: 'og/demo-flutter.png',
+    title: 'Flutter demo',
+    line: 'The agent chat as a Flutter app, on your key or a server.',
+    url: 'agent.dudko.dev/demo-flutter',
+    shoot: shootFlutterDemo,
   },
   {
     file: 'og/app.png',

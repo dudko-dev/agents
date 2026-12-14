@@ -1,0 +1,246 @@
+import { expect, test, type Page } from './test.ts'
+
+// The Flutter demo at /demo-flutter/ on the BUILT site, served as Cloudflare serves it
+// (e2e/serve.mjs: public/_headers, public/_redirects, the static assets' html handling): the page
+// says what it is before and without the app, Flutter starts and shows the Connect screen, nothing
+// is fetched from another host, an unknown path there is a real 404, the headers are the ones
+// meant, the MCP sign-in's redirect page hands the registered address back, and no other page of
+// the site loads anything of Flutter.
+
+const BASE = '/demo-flutter/'
+
+/** Every request the page makes to another host is refused and recorded. */
+const refuseOtherHosts = async (page: Page) => {
+  const refused: string[] = []
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => {
+    refused.push(route.request().url())
+    return route.abort()
+  })
+  return refused
+}
+
+/**
+ * Flutter draws a canvas: what a test (and a screen reader) can find is its semantics tree, built
+ * when the "Enable accessibility" placeholder is activated. Waits for the app's first frame - the
+ * page's own words are removed then -, turns the tree on and waits for the first node.
+ */
+const startFlutter = async (page: Page) => {
+  await expect(page.locator('flutter-view')).toBeAttached({ timeout: 45_000 })
+  await expect(page.locator('#intro')).toHaveCount(0, { timeout: 45_000 })
+  await page.locator('flt-semantics-placeholder').evaluate((el: HTMLElement) => el.click())
+  await expect(page.locator('flt-semantics').first()).toBeAttached()
+}
+
+test('the page in its HTML: head, one h1, the description and links, a <noscript>', async ({
+  request,
+}) => {
+  const res = await request.get(BASE)
+  expect(res.status()).toBe(200)
+  const html = await res.text()
+  expect(html).toContain('<html lang="en">')
+  expect(html).toContain('<base href="/demo-flutter/">')
+  expect(html).toContain('<title>Flutter demo · dudko.dev agents</title>')
+  expect(html).toContain('<link rel="canonical" href="https://agent.dudko.dev/demo-flutter/">')
+  expect(html).toContain('content="https://agent.dudko.dev/og/demo-flutter.png"')
+  expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
+  expect(html).toMatch(/<noscript><p>[^<]*JavaScript and WebAssembly/)
+  expect(html).not.toMatch(/name="robots"[^>]*noindex/)
+  // The card and the icon it names are in the site.
+  for (const path of ['/og/demo-flutter.png', `${BASE}favicon.svg`, `${BASE}manifest.json`]) {
+    expect((await request.get(path)).status(), path).toBe(200)
+  }
+})
+
+test('without JavaScript the page still says what it is (320 px, no sideways scroll)', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 320, height: 640 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  const page = await context.newPage()
+  await page.goto(BASE)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Flutter demo/)
+  // (Playwright's text selectors skip <noscript>: the element itself is asked.)
+  const noscript = page.locator('#intro noscript p')
+  await expect(noscript).toBeVisible()
+  await expect(noscript).toContainText('The demo needs JavaScript and WebAssembly')
+  await expect(page.getByRole('link', { name: 'The web demo' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'The Flutter package on pub.dev' })).toBeVisible()
+  const box = await page.locator('#intro').boundingBox()
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(321)
+  await context.close()
+})
+
+test('while the app loads the page is not blank: its words and "Loading the demo…"', async ({
+  page,
+}) => {
+  await refuseOtherHosts(page)
+  // The app's code never arrives: the loading state is what stays on the screen.
+  let release = () => {}
+  const held = new Promise<void>((done) => (release = done))
+  await page.route(/\/demo-flutter\/main\.dart\.(wasm|mjs|js)$/, async (route) => {
+    await held
+    await route.abort()
+  })
+  await page.goto(BASE)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Flutter demo/)
+  await expect(page.getByRole('status')).toHaveText('Loading the demo…')
+  release()
+})
+
+test('Flutter starts: the Connect screen, both ways to connect, no error, nothing from another host', async ({
+  page,
+}) => {
+  const refused = await refuseOtherHosts(page)
+  const errors: string[] = []
+  const failed: string[] = []
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('response', (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(BASE)
+  await startFlutter(page)
+
+  // The Connect screen: an agent on this device (a provider key) ...
+  await expect(page.getByText('Connect the agent')).toBeAttached()
+  await expect(page.getByRole('button', { name: 'On this device' })).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Start the chat' })).toBeAttached()
+  // ... or one on a server: the other half of the switch is reachable and answers.
+  await page.getByRole('button', { name: 'A server' }).click()
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Start the chat' })).toHaveCount(0)
+  // The MCP servers screen opens from here too.
+  await expect(page.getByRole('button', { name: 'MCP servers' })).toBeAttached()
+
+  expect(errors, 'console errors').toEqual([])
+  expect(failed, 'failed requests').toEqual([])
+  expect(refused, 'requests to other hosts').toEqual([])
+  // The engine and the app come from the page's own directory, and the page is not isolated
+  // (public/_headers says why): the pop-up of the MCP sign-in keeps its way back.
+  expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(false)
+})
+
+for (const width of [320, 390, 1280])
+  test.describe(`${width} px`, () => {
+    if (width < 768) test.use({ isMobile: true, hasTouch: true })
+    test(`the app at ${width} px: fills the window, no sideways scroll`, async ({ page }) => {
+      await refuseOtherHosts(page)
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(BASE)
+      await startFlutter(page)
+      await expect(page.getByRole('button', { name: 'Start the chat' })).toBeAttached()
+      const { scroll, inner, view } = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        inner: window.innerWidth,
+        view: document.querySelector('flutter-view')!.getBoundingClientRect().width,
+      }))
+      expect(scroll).toBeLessThanOrEqual(inner)
+      expect(Math.abs(view - inner)).toBeLessThanOrEqual(1)
+      // The button a person presses is inside the window.
+      const button = await page.getByRole('button', { name: 'Start the chat' }).boundingBox()
+      expect(button!.x).toBeGreaterThanOrEqual(0)
+      expect(button!.x + button!.width).toBeLessThanOrEqual(inner + 1)
+    })
+  })
+
+test('/demo-flutter goes to /demo-flutter/, and an unknown path under it is a real 404', async ({
+  request,
+}) => {
+  const bare = await request.get('/demo-flutter', { maxRedirects: 0 })
+  expect(bare.status()).toBe(307)
+  expect(bare.headers()['location']).toBe(BASE)
+  for (const path of [
+    `${BASE}x`,
+    `${BASE}chat/1`,
+    `${BASE}index.htm`,
+    `${BASE}assets/missing.js`,
+    `${BASE}canvaskit/missing.wasm`,
+    '/demo-flutter.html',
+  ]) {
+    const res = await request.get(path, { maxRedirects: 0 })
+    expect(res.status(), path).toBe(404)
+    expect(await res.text(), path).toMatch(/noindex/)
+  }
+})
+
+test('the headers: revalidated and never immutable, typed, no cross-origin isolation', async ({
+  request,
+}) => {
+  for (const [path, type] of [
+    [BASE, 'text/html'],
+    [`${BASE}flutter_bootstrap.js`, 'text/javascript'],
+    [`${BASE}main.dart.mjs`, 'text/javascript'],
+    [`${BASE}main.dart.wasm`, 'application/wasm'],
+    [`${BASE}canvaskit/skwasm.wasm`, 'application/wasm'],
+    [`${BASE}assets/FontManifest.json`, 'application/json'],
+    [`${BASE}manifest.json`, 'application/manifest+json'],
+  ] as const) {
+    const res = await request.get(path)
+    expect(res.status(), path).toBe(200)
+    const headers = res.headers()
+    expect(headers['content-type'], path).toContain(type)
+    expect(headers['cache-control'], path).toBe('public, max-age=0, must-revalidate')
+    expect(headers['x-content-type-options'], path).toBe('nosniff')
+    expect(headers['cross-origin-opener-policy'], path).toBeUndefined()
+    expect(headers['cross-origin-embedder-policy'], path).toBeUndefined()
+    expect(headers['content-security-policy'], path).toBeUndefined()
+    expect(headers['x-robots-tag'], path).toBeUndefined()
+  }
+})
+
+test('the MCP sign-in comes back: auth.html hands the REGISTERED address to the page that opened it', async ({
+  page,
+  request,
+}) => {
+  // As Cloudflare answers a page asked with its extension: a redirect that keeps the query.
+  const asked = `${BASE}auth.html?code=abc&state=xyz`
+  const res = await request.get(asked, { maxRedirects: 0 })
+  expect(res.status()).toBe(307)
+  expect(res.headers()['location']).toBe(`${BASE}auth?code=abc&state=xyz`)
+  const served = await request.get(asked)
+  expect(served.status()).toBe(200)
+  expect(served.headers()['x-robots-tag']).toBe('noindex')
+
+  await refuseOtherHosts(page)
+  await page.goto(BASE)
+  await page.evaluate(() => {
+    const w = window as unknown as { got: unknown[] }
+    w.got = []
+    window.addEventListener('message', (e) => e.origin === location.origin && w.got.push(e.data))
+  })
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate((url) => void window.open(url, '_blank', 'width=480,height=640'), asked),
+  ])
+  await expect.poll(() => popup.isClosed()).toBe(true)
+  const origin = new URL(page.url()).origin
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { got: unknown[] }).got))
+    .toEqual([{ 'flutter-web-auth-2': `${origin}${BASE}auth.html?code=abc&state=xyz` }])
+})
+
+test('the site links the demo, and loads nothing of Flutter on its own pages', async ({ page }) => {
+  await refuseOtherHosts(page)
+  const flutter: string[] = []
+  page.on('request', (r) => {
+    if (/demo-flutter|main\.dart|canvaskit|flutter/i.test(new URL(r.url()).pathname))
+      flutter.push(r.url())
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  for (const path of ['/', '/docs/', '/support/']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+  }
+  expect(flutter).toEqual([])
+  await page.goto('/')
+  const link = page.getByRole('navigation', { name: 'Footer' }).getByRole('link', {
+    name: 'Flutter demo',
+  })
+  await expect(link).toHaveAttribute('href', BASE)
+  await page.goto('/docs/')
+  await expect(page.locator(`nav.sidebar a[href="${BASE}"]`)).toHaveText(/Flutter demo/)
+})
