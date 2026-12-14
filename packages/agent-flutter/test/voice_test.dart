@@ -4,6 +4,8 @@
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/web_targets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_controller.dart';
@@ -81,10 +83,14 @@ String get box => (input.evaluate().single.widget as TextField).controller!.text
 String? get hint => (input.evaluate().single.widget as TextField).decoration!.hintText;
 
 Future<void> a11y(WidgetTester tester) async {
-  await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(webTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   await expectLater(tester, meetsGuideline(textContrastGuideline));
 }
+
+/// One of the web's icons, wherever it is drawn.
+Finder awrIcon(AwrIconData icon) =>
+    find.byWidgetPredicate((w) => w is AwrIcon && identical(w.icon, icon));
 
 void main() {
   final en = AgentLabels.forLocale('en');
@@ -271,7 +277,7 @@ void main() {
     ) async {
       await pumpChat(tester, AgentChat(controller: FakeController()));
       expect(mic, findsNothing);
-      expect(find.byIcon(Icons.mic_none), findsNothing);
+      expect(awrIcon(AwrIcons.mic), findsNothing);
     });
 
     testWidgets('guard: the mic is drawn, and nothing is asked of the recognizer before a tap', (
@@ -326,7 +332,7 @@ void main() {
       expect(m.last.lang, 'en-GB');
       expect(tester.getSemantics(mic).label, 'Listening — tap to finish');
       expect(find.byTooltip('Stop dictation'), findsOneWidget);
-      expect(find.byIcon(Icons.stop), findsOneWidget);
+      expect(find.descendant(of: mic, matching: awrIcon(AwrIcons.stop)), findsOneWidget);
       expect(hint, 'Listening… tap the microphone again to finish');
       expect(find.text('0:00'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 2600));
@@ -555,8 +561,9 @@ void main() {
           expect(tester.takeException(), isNull);
           await a11y(tester);
           final idle = tester.getRect(mic);
-          expect(idle.width, greaterThanOrEqualTo(44));
-          expect(idle.height, greaterThanOrEqualTo(44));
+          // `.awr-iconbtn` under a finger (`pointer: coarse`): 38 px, as on the web.
+          expect(idle.width, greaterThanOrEqualTo(38));
+          expect(idle.height, greaterThanOrEqualTo(38));
           expect(idle.right, lessThanOrEqualTo(width));
 
           await tester.tap(mic);
@@ -566,8 +573,10 @@ void main() {
           ]);
           await tester.pump();
           expect(tester.takeException(), isNull);
-          // Starting dictation never moves or narrows the bar's buttons.
-          expect(tester.getRect(mic), idle);
+          // Starting dictation never narrows the mic or moves it sideways. It is beside the
+          // message box, as on the web: the words heard so far go under that row.
+          expect(tester.getRect(mic).size, idle.size);
+          expect(tester.getRect(mic).left, idle.left);
           expect(tester.getRect(find.byTooltip('Send')).right, lessThanOrEqualTo(width));
           await a11y(tester);
 

@@ -51,6 +51,7 @@ export 'src/files/named_files.dart' hide workspacePathOf;
 export 'src/files/sandboxed_surface.dart';
 export 'src/composer/save_attachments.dart';
 export 'src/widgets/graph.dart';
+export 'src/widgets/icons.dart';
 export 'src/widgets/graph_canvas.dart';
 export 'src/widgets/svg_path.dart';
 export 'src/widgets/markdown_view.dart';

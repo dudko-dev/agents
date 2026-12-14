@@ -1,7 +1,13 @@
-// The chat's small parts: the usage badge, the context meter, the plan, the status dot, and the
-// building blocks the others share (a card, a button of at least 44 px). Every string through
-// `AgentLabels`, every colour from `AgentChatTheme`.
+// The chat's small parts, drawn to the web chat's stylesheet (agent-web-ui's styles.css): the
+// controls the others share (`.awr-btn`, `.awr-iconbtn`, `.awr-tchip`, `.awr-menu`), the usage
+// badge, the context meter, the plan, the status dot. Every string through `AgentLabels`, every
+// colour from `AgentChatTheme`. No Material buttons, ink or elevation here: a control is a box
+// with the stylesheet's padding, corner and hover fill.
 
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/labels.dart';
@@ -9,24 +15,150 @@ import '../state/json.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'icons.dart';
 
-/// The smallest a target is drawn (WCAG 2.5.5 / Apple HIG: 44 px).
+/// The smallest a row of a list or a card's choice is drawn on a touch screen (the stylesheet's
+/// 44 px rows of a narrow panel and of a question's options).
 const double minTarget = 44;
+
+/// Says how the person points: a finger (the stylesheet's `@media (pointer: coarse)`: 38 px icon
+/// buttons, 34 px chips, a 16 px input) or a mouse (30 / 28 px). Without one in scope the
+/// platform decides - Android and iOS are touch, the rest are not.
+class ChatPointerScope extends InheritedWidget {
+  const ChatPointerScope({super.key, required this.coarse, required super.child});
+  final bool coarse;
+
+  /// Whether the pointer here is a finger.
+  static bool coarseOf(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<ChatPointerScope>();
+    if (scope != null) return scope.coarse;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => true,
+      _ => false,
+    };
+  }
+
+  @override
+  bool updateShouldNotify(ChatPointerScope oldWidget) => oldWidget.coarse != coarse;
+}
+
+/// What a control looks like under the pointer and the keyboard.
+typedef ChatPressState = ({bool hovered, bool focused, bool pressed});
+
+/// A control without Material's ink: a tap target that tells its builder when it is hovered,
+/// focused by the keyboard or pressed, takes Enter / Space, and is announced as a button.
+class ChatPressable extends StatefulWidget {
+  const ChatPressable({
+    super.key,
+    required this.onPressed,
+    required this.builder,
+    this.tooltip,
+    this.semanticLabel,
+    this.selected,
+    this.toggled,
+    this.expanded,
+    this.focusNode,
+    this.excludeSemantics = false,
+  });
+  final VoidCallback? onPressed;
+  final Widget Function(BuildContext context, ChatPressState state) builder;
+  final String? tooltip;
+  final String? semanticLabel;
+  final bool? selected;
+  final bool? toggled;
+  final bool? expanded;
+  final FocusNode? focusNode;
+  final bool excludeSemantics;
+
+  @override
+  State<ChatPressable> createState() => _ChatPressableState();
+}
+
+class _ChatPressableState extends State<ChatPressable> {
+  var _hovered = false;
+  var _focused = false;
+  var _pressed = false;
+  var _hasFocus = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    Widget child = widget.builder(context, (
+      hovered: enabled && _hovered,
+      focused: enabled && _focused,
+      pressed: enabled && _pressed,
+    ));
+    child = FocusableActionDetector(
+      enabled: enabled,
+      focusNode: widget.focusNode,
+      includeFocusSemantics: false,
+      mouseCursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      onShowHoverHighlight: (v) => setState(() => _hovered = v),
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      onFocusChange: (v) => setState(() => _hasFocus = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => widget.onPressed?.call()),
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+          onInvoke: (_) => widget.onPressed?.call(),
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: enabled ? widget.onPressed : null,
+        onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+        onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+        onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+        child: child,
+      ),
+    );
+    final tip = widget.tooltip;
+    if (tip != null && tip.isNotEmpty) {
+      child = Tooltip(message: tip, child: child);
+    }
+    // One node for the whole control, the outermost: its name, its tooltip, its state.
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      focusable: enabled,
+      focused: enabled && _hasFocus,
+      label: widget.semanticLabel,
+      tooltip: tip == null || tip.isEmpty || tip == widget.semanticLabel ? null : tip,
+      selected: widget.selected,
+      toggled: widget.toggled,
+      expanded: widget.expanded,
+      excludeSemantics: widget.excludeSemantics,
+      onTap: enabled ? widget.onPressed : null,
+      child: child,
+    );
+  }
+}
+
+/// The stylesheet's focus ring (`outline: 2px solid var(--awr-focus)`), drawn over [child].
+/// Never null: a decoration that comes and goes would rebuild the control's subtree (and a text
+/// field in it would lose the keyboard) each time the focus moves.
+BoxDecoration chatFocusRing(AgentChatTheme t, bool focused, double radius) => focused
+    ? BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: t.focus, width: 2),
+      )
+    : const BoxDecoration();
 
 /// A card of the chat (an approval, a question, a notice).
 class ChatCard extends StatelessWidget {
-  const ChatCard({super.key, required this.child, this.accent, this.padding});
+  const ChatCard({super.key, required this.child, this.accent, this.padding, this.color});
   final Widget child;
   final Color? accent;
   final EdgeInsetsGeometry? padding;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     return Container(
-      padding: padding ?? EdgeInsets.all(t.gap(12)),
+      padding: padding ?? EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(10)),
       decoration: BoxDecoration(
-        color: t.cardBg,
+        color: color ?? t.cardBg,
         borderRadius: BorderRadius.circular(t.radiusCard),
         border: Border.all(color: accent ?? t.cardBorder),
         boxShadow: t.shadow,
@@ -36,7 +168,16 @@ class ChatCard extends StatelessWidget {
   }
 }
 
-/// A button of the chat: filled (the action) or outlined, never smaller than [minTarget].
+/// An icon for a control: the web's ([AwrIconData]) or a glyph of an icon font ([IconData]).
+Widget chatIcon(Object icon, {required double size, Color? color}) => switch (icon) {
+  AwrIconData i => AwrIcon(i, size: size, color: color),
+  IconData i => Icon(i, size: size, color: color),
+  Widget w => w,
+  _ => SizedBox(width: size, height: size),
+};
+
+/// A button of the chat (`.awr-btn`): 13 px words in a bordered box with the control's corner;
+/// [filled] is the action (`--primary`), [danger] the refusal (`--danger`), [ghost] a quiet one.
 class ChatButton extends StatelessWidget {
   const ChatButton({
     super.key,
@@ -44,19 +185,31 @@ class ChatButton extends StatelessWidget {
     required this.onPressed,
     this.filled = false,
     this.danger = false,
+    this.ghost = false,
     this.icon,
     this.tooltip,
     this.selected,
+    this.minHeight,
+    this.padding,
+    this.fontSize = 13,
   });
   final String label;
   final VoidCallback? onPressed;
   final bool filled;
   final bool danger;
-  final IconData? icon;
+  final bool ghost;
+
+  /// An [AwrIconData] or an [IconData] before the words.
+  final Object? icon;
   final String? tooltip;
 
   /// A toggle's state (announced as such).
   final bool? selected;
+
+  /// A taller box (a card's 40 px actions).
+  final double? minHeight;
+  final EdgeInsetsGeometry? padding;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -64,37 +217,57 @@ class ChatButton extends StatelessWidget {
     final on = filled || selected == true;
     final bg = on
         ? (danger ? AgentChatTheme.readableFill(t.danger, t.dangerFg) : t.accentFill)
-        : Colors.transparent;
-    final fg = on ? (danger ? t.dangerFg : t.accentFg) : (danger ? t.danger : t.fg);
-    final button = TextButton(
+        : null;
+    final fg = on
+        ? (danger ? t.dangerFg : t.accentFg)
+        : danger
+        ? t.danger
+        : ghost
+        ? t.muted
+        : t.fg;
+    final border = on
+        ? bg!
+        : danger
+        ? t.danger.withValues(alpha: t.danger.a * 0.5)
+        : t.border;
+    return ChatPressable(
       onPressed: onPressed,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(minTarget, minTarget),
-        tapTargetSize: MaterialTapTargetSize.padded,
-        padding: EdgeInsets.symmetric(horizontal: t.gap(14), vertical: t.gap(8)),
-        backgroundColor: bg,
-        foregroundColor: fg,
-        disabledForegroundColor: t.muted,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(t.radiusControl),
-          side: on ? BorderSide.none : BorderSide(color: danger ? t.danger : t.border),
+      tooltip: tooltip,
+      toggled: selected,
+      builder: (context, state) => Opacity(
+        opacity: onPressed == null ? 0.5 : 1,
+        child: Container(
+          constraints: BoxConstraints(minHeight: minHeight ?? 0),
+          foregroundDecoration: chatFocusRing(t, state.focused, t.radiusControl),
+          decoration: BoxDecoration(
+            color: bg ?? (ghost ? (state.hovered ? t.subtle : null) : t.bg),
+            borderRadius: BorderRadius.circular(t.radiusControl),
+            border: Border.all(color: border),
+          ),
+          padding: padding ?? const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[chatIcon(icon!, size: 14, color: fg), const SizedBox(width: 4)],
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.text(size: fontSize, color: fg),
+                ),
+              ),
+            ],
+          ),
         ),
-        textStyle: t.text(weight: FontWeight.w600),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[Icon(icon, size: 18), SizedBox(width: t.gap(6))],
-          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-        ],
       ),
     );
-    final withState = selected == null ? button : Semantics(toggled: selected, child: button);
-    return tooltip == null ? withState : Tooltip(message: tooltip!, child: withState);
   }
 }
 
-/// An icon button with a tooltip (its accessible name), at least [minTarget].
+/// An icon button (`.awr-iconbtn`): a 30 px box (38 px under a finger) with the control's corner,
+/// the icon in the icon colour; hovered or [on], the subtle fill and the text colour. Its
+/// tooltip is its accessible name.
 class ChatIconButton extends StatelessWidget {
   const ChatIconButton({
     super.key,
@@ -102,22 +275,693 @@ class ChatIconButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.color,
+    this.on = false,
+    this.size,
+    this.iconSize = 16,
+    this.expanded,
+    this.toggled,
   });
-  final IconData icon;
+
+  /// An [AwrIconData] (the web's own shape) or an [IconData].
+  final Object icon;
   final String tooltip;
   final VoidCallback? onPressed;
+  final Color? color;
+
+  /// Drawn as switched on (`.is-on`).
+  final bool on;
+
+  /// The box (default: 30 px, 38 px under a finger).
+  final double? size;
+  final double iconSize;
+  final bool? expanded;
+  final bool? toggled;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final box = size ?? (ChatPointerScope.coarseOf(context) ? 38.0 : 30.0);
+    return ChatPressable(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      semanticLabel: tooltip,
+      excludeSemantics: true,
+      expanded: expanded,
+      toggled: toggled,
+      builder: (context, state) {
+        final lit = on || state.hovered;
+        return Opacity(
+          opacity: onPressed == null ? 0.45 : 1,
+          child: Container(
+            width: box,
+            height: box,
+            alignment: Alignment.center,
+            foregroundDecoration: chatFocusRing(t, state.focused, t.radiusControl),
+            decoration: BoxDecoration(
+              color: lit ? t.subtle : null,
+              borderRadius: BorderRadius.circular(t.radiusControl),
+            ),
+            child: chatIcon(icon, size: iconSize, color: color ?? (lit ? t.fg : t.icon)),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Words that are a button (`.awr-linkbtn`): the link's colour, underlined, the size of the text
+/// around them.
+class ChatLinkButton extends StatelessWidget {
+  const ChatLinkButton({super.key, required this.label, required this.onPressed, this.fontSize});
+  final String label;
+  final VoidCallback? onPressed;
+  final double? fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final size = fontSize ?? DefaultTextStyle.of(context).style.fontSize ?? 12;
+    return ChatPressable(
+      onPressed: onPressed,
+      builder: (context, state) => Container(
+        // A line of words is a small target: a finger gets 24 px of it at least.
+        constraints: const BoxConstraints(minHeight: 24),
+        alignment: AlignmentDirectional.centerStart,
+        foregroundDecoration: chatFocusRing(t, state.focused, 2),
+        child: Text(
+          label,
+          style: t
+              .text(size: size, color: t.link)
+              .copyWith(decoration: TextDecoration.underline, decorationColor: t.link),
+        ),
+      ),
+    );
+  }
+}
+
+/// A dashed 1 px border around a rounded box (CSS `border-style: dashed`), painted over it.
+class ChatDashedBorder extends CustomPainter {
+  const ChatDashedBorder({required this.color, required this.radius});
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(0.5);
+    final path = Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (final metric in path.computeMetrics()) {
+      var at = 0.0;
+      while (at < metric.length) {
+        canvas.drawPath(metric.extractPath(at, math.min(at + 3, metric.length)), paint);
+        at += 6;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(ChatDashedBorder old) => old.color != color || old.radius != radius;
+}
+
+/// A tool's name in its code box (`.awr-tool__name`).
+class ChatToolName extends StatelessWidget {
+  const ChatToolName(this.name, {super.key, this.failed = false, this.inline = false});
+  final String name;
+  final bool failed;
+
+  /// Inside a line of text (the web's inline `<code>`): the box is the font's own height (17 px),
+  /// so the line it sits in keeps its height.
+  final bool inline;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(
+        color: t.bg,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: failed ? t.danger : t.border),
+      ),
+      child: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: t
+            .text(size: 13, mono: true, color: failed ? t.danger : t.fg)
+            .copyWith(height: inline ? 15 / 13 : null),
+      ),
+    );
+  }
+}
+
+/// A one-line field of a card (`.awr-question__input`): 40 px high, a 1 px border and an 8 px
+/// corner on the background; focused, the accent border and the focus ring.
+class ChatTextField extends StatefulWidget {
+  const ChatTextField({
+    super.key,
+    required this.controller,
+    this.autofocus = false,
+    this.semanticLabel,
+    this.hintText,
+    this.onChanged,
+    this.onSubmitted,
+    this.obscureText = false,
+    this.focusNode,
+  });
+  final TextEditingController controller;
+  final bool autofocus;
+  final String? semanticLabel;
+  final String? hintText;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final bool obscureText;
+  final FocusNode? focusNode;
+
+  @override
+  State<ChatTextField> createState() => _ChatTextFieldState();
+}
+
+class _ChatTextFieldState extends State<ChatTextField> {
+  FocusNode? _own;
+  FocusNode get _focus => widget.focusNode ?? (_own ??= FocusNode());
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_changed);
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_changed);
+    _own?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final on = _focus.hasFocus;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 40),
+      alignment: AlignmentDirectional.centerStart,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      foregroundDecoration: chatFocusRing(t, on, 8),
+      decoration: BoxDecoration(
+        color: t.bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: on ? t.accent : t.border),
+      ),
+      child: Semantics(
+        label: widget.semanticLabel,
+        child: TextField(
+          controller: widget.controller,
+          focusNode: _focus,
+          autofocus: widget.autofocus,
+          obscureText: widget.obscureText,
+          style: t.text(size: 14),
+          cursorColor: t.accent,
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          decoration: InputDecoration.collapsed(
+            hintText: widget.hintText,
+            hintStyle: t.text(size: 14, color: t.muted),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A chip of the composer's toolbar (`.awr-tchip`): 28 px high (34 px under a finger), 12 px
+/// muted words; with [onPressed] a button that lights up when hovered or [open].
+class ToolbarChip extends StatelessWidget {
+  const ToolbarChip({
+    super.key,
+    required this.children,
+    this.onPressed,
+    this.open,
+    this.tooltip,
+    this.semanticLabel,
+    this.compact = false,
+    this.color,
+  });
+  final List<Widget> children;
+  final VoidCallback? onPressed;
+
+  /// Its menu is open (announced; drawn lit).
+  final bool? open;
+  final String? tooltip;
+  final String? semanticLabel;
+
+  /// A narrow bar's tighter padding.
+  final bool compact;
+
+  /// The chip's own colour (the consent mode's).
   final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
-    return IconButton(
-      icon: Icon(icon),
-      tooltip: tooltip,
-      color: color ?? t.icon,
-      disabledColor: t.muted.withValues(alpha: 0.5),
-      constraints: const BoxConstraints(minWidth: minTarget, minHeight: minTarget),
+    final height = ChatPointerScope.coarseOf(context) ? 34.0 : 28.0;
+    Widget face(ChatPressState state) {
+      final lit = onPressed != null && (state.hovered || open == true);
+      final fg = color ?? (lit ? t.fg : t.muted);
+      return Container(
+        height: height,
+        // The web's padding plus its 1 px transparent border.
+        padding: EdgeInsets.symmetric(horizontal: compact ? 7 : 9),
+        foregroundDecoration: chatFocusRing(t, state.focused, 8),
+        decoration: BoxDecoration(
+          color: lit ? t.subtle : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: IconTheme.merge(
+          data: IconThemeData(color: fg),
+          child: DefaultTextStyle.merge(
+            // `font-variant-numeric: tabular-nums`: a running clock does not shift the bar.
+            style: t
+                .text(size: 12, color: fg)
+                .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  children[i],
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (onPressed == null) {
+      final plain = Semantics(
+        label: semanticLabel,
+        excludeSemantics: semanticLabel != null,
+        child: face((hovered: false, focused: false, pressed: false)),
+      );
+      return tooltip == null ? plain : Tooltip(message: tooltip!, child: plain);
+    }
+    return ChatPressable(
       onPressed: onPressed,
+      tooltip: tooltip,
+      semanticLabel: semanticLabel,
+      excludeSemantics: semanticLabel != null,
+      expanded: open,
+      builder: (context, state) => face(state),
+    );
+  }
+}
+
+/// Which edge of its anchor a menu keeps (`useMenuPlacement`'s `align`).
+enum ChatMenuAlign { left, right, stretch }
+
+/// Closes the menu it is given to.
+typedef ChatMenuClose = void Function();
+
+/// A menu next to its anchor (`.awr-menu`), placed as the web places it: above the anchor when
+/// there is room (the composer sits at the bottom of a panel), below otherwise, never off the
+/// screen; 4 px inside, a 1 px border, a 10 px corner, the menu's own shadow. It closes on a tap
+/// outside and on Escape.
+class ChatMenuAnchor extends StatefulWidget {
+  const ChatMenuAnchor({
+    super.key,
+    required this.builder,
+    required this.menu,
+    this.align = ChatMenuAlign.left,
+    this.menuKey,
+    this.minWidth = 220,
+    this.maxWidth,
+    this.maxHeight = 280,
+    this.takeFocus = true,
+    this.controller,
+    this.semanticLabel,
+    this.onDismiss,
+  });
+
+  /// The menu was closed from outside its rows: a press elsewhere, Escape.
+  final VoidCallback? onDismiss;
+
+  /// The anchor: it gets whether the menu is open and a function that opens or closes it.
+  final Widget Function(BuildContext context, bool open, VoidCallback toggle) builder;
+
+  /// The menu's rows.
+  final List<Widget> Function(BuildContext context, ChatMenuClose close) menu;
+  final ChatMenuAlign align;
+  final Key? menuKey;
+  final double minWidth;
+  final double? maxWidth;
+  final double maxHeight;
+
+  /// Move the keyboard's focus into the menu when it opens (not for the command list: the
+  /// message box keeps it).
+  final bool takeFocus;
+  final OverlayPortalController? controller;
+  final String? semanticLabel;
+
+  @override
+  State<ChatMenuAnchor> createState() => _ChatMenuAnchorState();
+}
+
+class _ChatMenuAnchorState extends State<ChatMenuAnchor> {
+  OverlayPortalController? _own;
+  OverlayPortalController get _c => widget.controller ?? (_own ??= OverlayPortalController());
+  final _scope = FocusScopeNode(debugLabel: 'chat menu');
+
+  void _close() {
+    if (_c.isShowing) {
+      _c.hide();
+      if (mounted) setState(() {});
+    }
+  }
+
+  void _dismiss() {
+    _close();
+    widget.onDismiss?.call();
+  }
+
+  // A press outside closes the menu and still reaches what is under it (as a click does on the
+  // web): when that is the anchor itself, its own tap must not open the menu again.
+  DateTime? _closedOutside;
+
+  void _toggle() {
+    final at = _closedOutside;
+    _closedOutside = null;
+    if (at != null && DateTime.now().difference(at) < const Duration(milliseconds: 400)) return;
+    _c.isShowing ? _c.hide() : _c.show();
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _scope.dispose();
+    super.dispose();
+  }
+
+  // Where the anchor is in the overlay. Read while building or after a frame, never while the
+  // overlay is laid out: a render object may read only its own children's sizes then.
+  Rect? _rect;
+
+  Rect? _measure() {
+    final box = context.findRenderObject();
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    if (overlay is! RenderBox || !overlay.hasSize) return null;
+    return box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
+  }
+
+  // The anchor may move in the frame that is being drawn (the message box grows): look again
+  // after it, and draw the menu again when it did.
+  void _follow() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_c.isShowing) return;
+      final now = _measure();
+      if (now != null && now != _rect) setState(() => _rect = now);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return OverlayPortal(
+      controller: _c,
+      overlayChildBuilder: (overlayContext) {
+        final rect = _rect = _measure() ?? _rect;
+        _follow();
+        Widget menu = Container(
+          key: widget.menuKey,
+          constraints: BoxConstraints(minWidth: widget.minWidth),
+          decoration: BoxDecoration(
+            color: t.bg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: t.border),
+            boxShadow: const [
+              BoxShadow(color: Color(0x29000000), offset: Offset(0, 10), blurRadius: 30),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.all(4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: widget.menu(overlayContext, _close),
+            ),
+          ),
+        );
+        menu = Semantics(
+          container: true,
+          explicitChildNodes: true,
+          label: widget.semanticLabel,
+          child: menu,
+        );
+        if (widget.takeFocus) {
+          menu = CallbackShortcuts(
+            bindings: {const SingleActivator(LogicalKeyboardKey.escape): _dismiss},
+            child: FocusScope(node: _scope, autofocus: true, child: menu),
+          );
+        }
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: Listener(
+                behavior: HitTestBehavior.translucent,
+                onPointerDown: (event) {
+                  // The command list belongs to the whole message box (its anchor): a press
+                  // inside the box - the field, a chip - is not a press outside, as on the web.
+                  if (!widget.takeFocus && (rect?.contains(event.localPosition) ?? false)) return;
+                  _closedOutside = DateTime.now();
+                  _dismiss();
+                },
+              ),
+            ),
+            CustomSingleChildLayout(
+              delegate: _MenuLayout(
+                anchor: rect,
+                align: widget.align,
+                maxWidth: widget.maxWidth,
+                maxHeight: widget.maxHeight,
+              ),
+              child: menu,
+            ),
+          ],
+        );
+      },
+      child: widget.builder(context, _c.isShowing, _toggle),
+    );
+  }
+}
+
+class _MenuLayout extends SingleChildLayoutDelegate {
+  _MenuLayout({required this.anchor, required this.align, this.maxWidth, required this.maxHeight});
+  final Rect? anchor;
+  final ChatMenuAlign align;
+  final double? maxWidth;
+  final double maxHeight;
+
+  // `useMenuPlacement`: above when there are 240 px there or more room than below.
+  ({bool up, double room}) _side(Size size, Rect r) {
+    final above = r.top - 8;
+    final below = size.height - r.bottom - 8;
+    final up = above >= 240 || above >= below;
+    return (up: up, room: math.max(120, (up ? above : below) - 6));
+  }
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final size = constraints.biggest;
+    final r = anchor ?? Offset.zero & size;
+    final side = _side(size, r);
+    final widest = math.max(0.0, math.min(maxWidth ?? double.infinity, size.width - 16));
+    final width = align == ChatMenuAlign.stretch ? math.min(r.width, size.width - 16) : null;
+    return BoxConstraints(
+      minWidth: width ?? 0,
+      maxWidth: width ?? widest,
+      maxHeight: math.min(maxHeight, side.room),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final r = anchor ?? Offset.zero & size;
+    final side = _side(size, r);
+    final double left = switch (align) {
+      ChatMenuAlign.stretch => math.max(8, r.left),
+      ChatMenuAlign.right => math.min(size.width - 8, r.right) - childSize.width,
+      ChatMenuAlign.left => math.max(8, math.min(r.left, size.width - 248)),
+    };
+    final x = math.max(8.0, math.min(left, size.width - 8 - childSize.width));
+    final y = side.up ? r.top - 6 - childSize.height : r.bottom + 6;
+    return Offset(x, math.max(8, y));
+  }
+
+  @override
+  bool shouldRelayout(_MenuLayout oldDelegate) =>
+      anchor != oldDelegate.anchor ||
+      align != oldDelegate.align ||
+      maxWidth != oldDelegate.maxWidth ||
+      maxHeight != oldDelegate.maxHeight;
+}
+
+/// A menu's heading (`.awr-menu__head`): 11 px capitals in the muted colour.
+class ChatMenuHead extends StatelessWidget {
+  const ChatMenuHead(this.text, {super.key, this.divided = false});
+  final String text;
+
+  /// A rule above it (a second section of the menu).
+  final bool divided;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final head = Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text.toUpperCase(),
+          style: t.text(size: 11, color: t.muted).copyWith(letterSpacing: 0.44),
+        ),
+      ),
+    );
+    if (!divided) return head;
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: 4),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: t.border)),
+      ),
+      child: head,
+    );
+  }
+}
+
+/// A row of a menu (`.awr-menu__item`): 13 px, a 6 px corner, the subtle fill when hovered or
+/// [active]; an optional [leading] icon, a muted [description] after the words (under them when
+/// the row is narrow) and a [group] note at its end.
+class ChatMenuItem extends StatelessWidget {
+  const ChatMenuItem({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.leading,
+    this.description,
+    this.group,
+    this.active = false,
+    this.mono = false,
+    this.checked,
+  });
+  final String label;
+  final VoidCallback? onPressed;
+  final Widget? leading;
+  final String? description;
+  final String? group;
+  final bool active;
+
+  /// The words in the code font (a command's name).
+  final bool mono;
+
+  /// A choice of several (announced as selected or not).
+  final bool? checked;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final coarse = ChatPointerScope.coarseOf(context);
+    final words = Text(label, style: t.text(size: 13, mono: mono));
+    final desc = description == null
+        ? null
+        : Text(description!, style: t.text(size: 12, color: t.muted));
+    return ChatPressable(
+      onPressed: onPressed,
+      selected: checked,
+      builder: (context, state) => Container(
+        padding: coarse
+            ? const EdgeInsets.all(10)
+            : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        foregroundDecoration: chatFocusRing(t, state.focused, 6),
+        decoration: BoxDecoration(
+          color: active || state.hovered ? t.subtle : null,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: IconTheme.merge(
+          data: IconThemeData(color: t.fg),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // `flex-wrap: wrap` with the description's `flex: 1 1 140px`: beside the words
+              // while 140 px are left for it, under them otherwise.
+              final head = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (leading != null) ...[leading!, const SizedBox(width: 8)],
+                  Flexible(child: words),
+                ],
+              );
+              if (desc == null && group == null) return head;
+              final tail = group == null
+                  ? null
+                  : Text(group!, style: t.text(size: 11, color: t.muted));
+              if (desc == null) {
+                return Row(
+                  children: [
+                    Expanded(child: head),
+                    const SizedBox(width: 8),
+                    tail!,
+                  ],
+                );
+              }
+              final painter = TextPainter(
+                text: TextSpan(
+                  text: label,
+                  style: t.text(size: 13, mono: mono),
+                ),
+                textDirection: Directionality.of(context),
+                maxLines: 1,
+              )..layout();
+              final headWidth = painter.width + (leading == null ? 0 : 22);
+              painter.dispose();
+              final beside = box.maxWidth.isFinite && box.maxWidth - headWidth - 8 >= 140;
+              if (beside) {
+                return Row(
+                  children: [
+                    head,
+                    const SizedBox(width: 8),
+                    Expanded(child: desc),
+                    if (tail != null) ...[const SizedBox(width: 8), tail],
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: head),
+                      ?tail,
+                    ],
+                  ),
+                  desc,
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }
@@ -136,48 +980,72 @@ class ModelLoadBar extends StatelessWidget {
     final t = AgentChatTheme.of(context);
     final value = progress.isNaN ? 0.0 : progress.clamp(0.0, 1.0);
     final pct = (value * 100).round();
+    final head = t.text(size: 13, color: t.muted);
     return Semantics(
       container: true,
       label: text.isEmpty ? null : text,
       value: '$pct%',
       liveRegion: false,
       child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    text,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.text(size: t.fontSize * 0.86, color: t.muted),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: t.subtle,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: t.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: head),
                   ),
-                ),
-                SizedBox(width: t.gap(8)),
-                Text(
-                  '$pct%',
-                  style: t.text(size: t.fontSize * 0.86, color: t.muted),
-                ),
-              ],
-            ),
-            SizedBox(height: t.gap(4)),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: value.toDouble(),
-                minHeight: 6,
-                color: t.accent,
-                backgroundColor: t.border,
+                  const SizedBox(width: 8),
+                  Text('$pct%', style: head.copyWith(fontFeatures: _tabular)),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              _Track(share: value.toDouble(), height: 6, color: t.accent, track: t.border),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+const _tabular = [FontFeature.tabularFigures()];
+
+/// A thin bar filled to [share] (`.awr-context__track`, `.awr-modelload__track`).
+class _Track extends StatelessWidget {
+  const _Track({
+    required this.share,
+    required this.height,
+    required this.color,
+    required this.track,
+  });
+  final double share;
+  final double height;
+  final Color color;
+  final Color track;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(999),
+    child: Container(
+      height: height,
+      color: track,
+      alignment: AlignmentDirectional.centerStart,
+      child: FractionallySizedBox(
+        widthFactor: share.clamp(0.0, 1.0),
+        heightFactor: 1,
+        child: ColoredBox(color: color),
+      ),
+    ),
+  );
 }
 
 /// Tokens by kind: ↑ in ↓ out, thinking, cached (`UsageBadge`). The whole record in its tooltip.
@@ -195,14 +1063,14 @@ class UsageBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
-    final parts = <String>[
-      '↑ ${formatTokens(usage.inputTokens)}',
-      '↓ ${formatTokens(usage.outputTokens)}',
+    // The web's line: "12k↑ 456↓ · 120 think · 9.0k cached", in the code font.
+    final line = [
+      '${formatTokens(usage.inputTokens)}↑ ${formatTokens(usage.outputTokens)}↓',
       if (!compact && usage.reasoningTokens > 0)
         '${formatTokens(usage.reasoningTokens)} ${l.t('tokensThink')}',
       if (!compact && usage.cachedInputTokens > 0)
         '${formatTokens(usage.cachedInputTokens)} ${l.t('tokensCached')}',
-    ];
+    ].join(' · ');
     final detail = [
       ?title,
       '${l.formatNumber(usage.inputTokens)} ${l.t('tokensIn')} + ${l.formatNumber(usage.outputTokens)} ${l.t('tokensOut')} = ${l.formatNumber(usage.totalTokens)}',
@@ -217,8 +1085,8 @@ class UsageBadge extends StatelessWidget {
         label: detail,
         excludeSemantics: true,
         child: Text(
-          parts.join(' · '),
-          style: t.text(size: t.fontSize * 0.86, color: t.muted),
+          line,
+          style: t.text(mono: true).copyWith(fontFeatures: _tabular),
           overflow: TextOverflow.ellipsis,
         ),
       ),
@@ -266,7 +1134,8 @@ class ContextMeter extends StatelessWidget {
     if (used == 0 && budget == null && compactions.isEmpty && budgetTokens == null) {
       return const SizedBox.shrink();
     }
-    final small = t.text(size: t.fontSize * 0.82, color: t.muted);
+    final small = t.text(size: 12, color: t.muted);
+    final mono = t.text(size: 12, color: t.muted, mono: true).copyWith(fontFeatures: _tabular);
     final cached = u?.cachedInputTokens ?? 0;
     final hitRate = (u?.inputTokens ?? 0) > 0 ? ((cached / u!.inputTokens) * 100).round() : 0;
     final share = budgetTokens == null || budgetTokens <= 0
@@ -274,75 +1143,69 @@ class ContextMeter extends StatelessWidget {
         : (used / budgetTokens).clamp(0.0, 1.0);
     final last = compactions.isEmpty ? null : compactions.last;
     final b = budget;
+    // `.awr-context__row`: the kinds 10 px apart, wrapping; Compact pushed to the row's end.
+    final kinds = u == null
+        ? const <String>[]
+        : [
+            '${l.t('tokensIn')} ${formatTokens(u.inputTokens)}',
+            '${l.t('tokensOut')} ${formatTokens(u.outputTokens)}',
+            if (u.reasoningTokens > 0) '${l.t('tokensThink')} ${formatTokens(u.reasoningTokens)}',
+            '${l.t('tokensCached')} ${formatTokens(cached)}${hitRate > 0 ? ' ($hitRate%)' : ''}',
+          ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            if (u != null)
-              Expanded(
-                child: Text(
-                  [
-                    '${l.t('tokensIn')} ${formatTokens(u.inputTokens)}',
-                    '${l.t('tokensOut')} ${formatTokens(u.outputTokens)}',
-                    if (u.reasoningTokens > 0)
-                      '${l.t('tokensThink')} ${formatTokens(u.reasoningTokens)}',
-                    '${l.t('tokensCached')} ${formatTokens(cached)}${hitRate > 0 ? ' ($hitRate%)' : ''}',
-                  ].join(' · '),
-                  key: const ValueKey('context-breakdown'),
-                  style: small,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              )
-            else
-              const Spacer(),
-            if (onCompact != null)
-              ChatIconButton(
-                key: const ValueKey('context-compact'),
-                icon: compacting ? Icons.hourglass_top : Icons.compress,
-                tooltip: l.t('cmd.compact'),
-                onPressed: compacting ? null : onCompact,
-              ),
-          ],
-        ),
-        if (share != null)
+        if (kinds.isNotEmpty || onCompact != null)
           Row(
             children: [
               Expanded(
                 child: Semantics(
-                  label: l.t('contextMeter', {
-                    'used': formatTokens(used),
-                    'budget': formatTokens(budgetTokens!),
-                  }),
-                  value: '${(share * 100).round()}%',
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: share,
-                      minHeight: 6,
-                      backgroundColor: t.subtle,
-                      color: share >= 1 ? t.danger : (share > 0.85 ? t.warn : t.accent),
-                    ),
+                  key: const ValueKey('context-breakdown'),
+                  label: kinds.join(' · '),
+                  excludeSemantics: true,
+                  child: Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [for (final k in kinds) Text(k, style: mono)],
                   ),
                 ),
               ),
-              SizedBox(width: t.gap(8)),
-              Flexible(
-                child: Text(
-                  l.t('contextMeter', {
-                    'used': formatTokens(used),
-                    'budget': formatTokens(budgetTokens),
-                  }),
-                  style: small,
-                  overflow: TextOverflow.ellipsis,
+              if (onCompact != null)
+                ChatIconButton(
+                  key: const ValueKey('context-compact'),
+                  icon: compacting ? const AwrSpinner(size: 14) : Icons.compress,
+                  iconSize: 14,
+                  tooltip: l.t('cmd.compact'),
+                  onPressed: compacting ? null : onCompact,
                 ),
-              ),
             ],
           ),
+        if (share != null) ...[
+          const SizedBox(height: 4),
+          Semantics(
+            label: l.t('contextMeter', {
+              'used': formatTokens(used),
+              'budget': formatTokens(budgetTokens!),
+            }),
+            value: '${(share * 100).round()}%',
+            child: Tooltip(
+              message: l.t('contextMeter', {
+                'used': formatTokens(used),
+                'budget': formatTokens(budgetTokens),
+              }),
+              child: _Track(
+                share: share,
+                height: 4,
+                color: share >= 1 ? t.danger : t.accent,
+                track: t.border,
+              ),
+            ),
+          ),
+        ],
         if (b != null)
           Padding(
-            padding: EdgeInsets.only(top: t.gap(4)),
+            padding: const EdgeInsets.only(top: 4),
             child: Text(
               l.t(b['kind'] == 'tool-calls' ? 'contextToolCallLimit' : 'contextTokenLimit', {
                 'kind': '${b['kind'] ?? ''}',
@@ -350,12 +1213,12 @@ class ContextMeter extends StatelessWidget {
                 'cap': '${b['cap'] ?? ''}',
               }),
               key: const ValueKey('context-budget'),
-              style: small.copyWith(color: t.warn),
+              style: small.copyWith(color: t.danger),
             ),
           ),
         if (last != null)
           Padding(
-            padding: EdgeInsets.only(top: t.gap(4)),
+            padding: const EdgeInsets.only(top: 4),
             child: Text(
               l.t('compacted', {
                 'before': formatTokens(last.beforeTokens),
@@ -421,7 +1284,7 @@ class StatusDot extends StatelessWidget {
     final l = AgentLabels.of(context);
     final color = switch (status) {
       'ready' => t.ok,
-      'running' || 'initializing' => t.warn,
+      'running' || 'initializing' => t.accent,
       'error' => t.danger,
       _ => t.muted,
     };
@@ -439,17 +1302,66 @@ class StatusDot extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           if (showText) ...[
-            SizedBox(width: t.gap(6)),
+            const SizedBox(width: 6),
             Flexible(
-              child: Text(
-                word,
-                style: t.text(size: t.fontSize * 0.86, color: t.muted),
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(word, style: t.text(), overflow: TextOverflow.ellipsis),
             ),
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Says a side panel is drawn over a narrow chat: its head is a header bar (56 px, on the chat's
+/// background, a line under it, 44 px controls) and its rows are 44 px, 8 px apart - the
+/// stylesheet's `.awr-chat--narrow > .awr-chat__sidebar` rules.
+class ChatPanelScope extends InheritedWidget {
+  const ChatPanelScope({super.key, required this.bar, required super.child});
+  final bool bar;
+
+  static bool barOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ChatPanelScope>()?.bar ?? false;
+
+  @override
+  bool updateShouldNotify(ChatPanelScope oldWidget) => oldWidget.bar != bar;
+}
+
+/// A side panel's head (`.awr-panel__head`): its title, then its controls.
+class ChatPanelHead extends StatelessWidget {
+  const ChatPanelHead({super.key, required this.title, this.children = const []});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final bar = ChatPanelScope.barOf(context);
+    final row = Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.text(size: bar ? t.fontSize : 13, weight: FontWeight.w600),
+            ),
+          ),
+        ),
+        for (final c in children) ...[SizedBox(width: bar ? 4 : 6), c],
+      ],
+    );
+    if (!bar) return Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 6), child: row);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: t.bg,
+        border: Border(bottom: BorderSide(color: t.border)),
+      ),
+      child: row,
     );
   }
 }

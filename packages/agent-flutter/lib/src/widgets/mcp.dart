@@ -409,10 +409,14 @@ class _QuestionCardState extends State<_QuestionCard> {
         : null;
     final decline = ChatButton(
       label: l.t('elicitDecline'),
+      minHeight: 40,
+      padding: _elicitAction,
       onPressed: () => _answer(const McpElicitationResult.decline()),
     );
     final cancel = ChatButton(
       label: l.t('cancel'),
+      minHeight: 40,
+      padding: _elicitAction,
       onPressed: () => _answer(const McpElicitationResult.cancel()),
     );
     List<Widget> body;
@@ -439,6 +443,8 @@ class _QuestionCardState extends State<_QuestionCard> {
             if (link.openable && widget.onOpenLink != null)
               ChatButton(
                 label: l.t('elicitOpen'),
+                minHeight: 40,
+                padding: _elicitAction,
                 icon: Icons.open_in_new,
                 filled: !_opened,
                 onPressed: () async {
@@ -449,6 +455,8 @@ class _QuestionCardState extends State<_QuestionCard> {
             if (link.openable && _opened)
               ChatButton(
                 label: l.t('elicitUrlDone'),
+                minHeight: 40,
+                padding: _elicitAction,
                 filled: true,
                 onPressed: () => _answer(const McpElicitationResult.accept()),
               ),
@@ -472,7 +480,13 @@ class _QuestionCardState extends State<_QuestionCard> {
           spacing: t.gap(8),
           runSpacing: t.gap(6),
           children: [
-            ChatButton(label: l.t('elicitSubmit'), filled: true, onPressed: _submit),
+            ChatButton(
+              label: l.t('elicitSubmit'),
+              filled: true,
+              minHeight: 40,
+              padding: _elicitAction,
+              onPressed: _submit,
+            ),
             decline,
             cancel,
           ],
@@ -995,3 +1009,6 @@ class _McpServerFormState extends State<McpServerForm> {
     );
   }
 }
+
+// `.awr-elicit__actions .awr-btn`: 40 px at least, 14 px at its sides.
+const _elicitAction = EdgeInsets.symmetric(horizontal: 14);

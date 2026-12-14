@@ -9,6 +9,8 @@ import 'dart:typed_data';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/web_targets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_controller.dart';
@@ -183,7 +185,12 @@ void main() {
     await settle(tester);
     await tester.tap(find.byKey(const ValueKey('files-open')));
     await tester.pumpAndSettle();
-    expect(find.text('Files · 3'), findsOneWidget);
+    // The panel's head is the word alone, as on the web; the rows are the count.
+    expect(
+      find.descendant(of: find.byType(FilesPanel), matching: find.text('Files')),
+      findsOneWidget,
+    );
+    expect(find.byWidgetPredicate((w) => '${w.key}'.contains('files-row-')), findsNWidgets(3));
     expect(find.byKey(const ValueKey('files-row-/r.csv')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('files-row-/r.csv')));
     await settle(tester);
@@ -191,7 +198,7 @@ void main() {
     await tester.tap(find.byTooltip('Delete r.csv'));
     await settle(tester);
     expect(find.byKey(const ValueKey('files-row-/r.csv')), findsNothing);
-    expect(find.text('Files · 2'), findsOneWidget);
+    expect(find.byWidgetPredicate((w) => '${w.key}'.contains('files-row-')), findsNWidgets(2));
   });
 
   testWidgets('FilesPanel: "Add files" writes under /attachments/, never over a file', (
@@ -325,7 +332,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('file-chip-/r.csv')));
         await settle(tester);
         expect(tester.takeException(), isNull);
-        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(webTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
       });
