@@ -76,7 +76,7 @@ void main() {
     await tester.pump();
     expect(forgot, ['retry-on-429']);
     await pump(tester, const LearnedSkills(lessons: []));
-    expect(find.text('The agent has not written any lessons down yet.'), findsOneWidget);
+    expect(find.text('The assistant has not written any lessons down yet.'), findsOneWidget);
   });
 
   testWidgets('a memory card: the fact as text, Undo once, then Undone', (tester) async {

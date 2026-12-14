@@ -199,6 +199,39 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('German and Russian: the empty state and the agents\' rows are translated', (
+    tester,
+  ) async {
+    final empty = FakeController();
+    await pumpChat(tester, AgentChat(controller: empty, locale: 'de'));
+    expect(find.text('Bitten Sie den Assistenten, etwas zu erledigen.'), findsOneWidget);
+    await pumpChat(tester, AgentChat(controller: empty, locale: 'ru'));
+    expect(find.text('Попросите ассистента что-нибудь сделать.'), findsOneWidget);
+    expect(find.text('Ask the assistant to do something.'), findsNothing);
+    empty.dispose();
+
+    for (final (tag, tools, none, stop) in [
+      ('de', 'Werkzeuge: lookup_order', 'keine Werkzeuge', 'Diesen Subagenten stoppen'),
+      ('ru', 'инструменты: lookup_order', 'без инструментов', 'Остановить этого субагента'),
+    ]) {
+      final c = FakeController(status: 'running')..events(withAgents());
+      await pumpChat(tester, const SizedBox());
+      await pumpChat(
+        tester,
+        AgentChat(controller: c, locale: tag),
+        size: const Size(1024, 800),
+      );
+      await tester.tap(find.byTooltip(AgentLabels.forLocale(tag).t('agentsTitle')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(tools), findsOneWidget, reason: tag);
+      expect(find.text(none), findsOneWidget, reason: tag);
+      expect(find.byTooltip(stop), findsNWidgets(2), reason: tag);
+      expect(find.text('no tools'), findsNothing);
+      expect(find.byTooltip('Stop this subagent'), findsNothing);
+      c.dispose();
+    }
+  });
+
   testWidgets('the agents chip: the run\'s agents as a tree, Stop for a running one', (
     tester,
   ) async {

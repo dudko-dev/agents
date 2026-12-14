@@ -73,7 +73,30 @@ flutter test               # the connect screen, the engines against scripted pl
 flutter test --platform chrome test/web   # the web's model engine, in Chrome
 flutter build linux        # needs clang, cmake, ninja, pkg-config, libgtk-3-dev, libsecret-1-dev,
                            # libwebkit2gtk-4.1-dev (the MCP sign-in's web view)
+flutter build apk --debug  # Android SDK 36, JDK 17+; minSdk 24
+flutter build ios --no-codesign   # Xcode, CocoaPods; iOS 15+
+flutter build macos        # Xcode, CocoaPods; macOS 12+
+flutter build windows      # Visual Studio's C++ desktop workload with ATL (the vault's plugin);
+                           # the WebView2 SDK comes from NuGet at build time
 ```
+
+The same commands are the nx targets `flutter:build-web`, `-linux`, `-android`, `-ios`, `-macos` and
+`-windows`. CI builds every one: web and Linux in `ci.yml`'s "Flutter" job, the other four in
+`.github/workflows/flutter-platforms.yml` (a job per platform on its own runner; nothing is signed
+or uploaded, and the repository holds no keystore or signing identity - a release build of your
+own needs yours).
+
+What the platform folders set for the plugins:
+
+- **Android** (`android/app/src/main/AndroidManifest.xml`): `flutter_web_auth_2`'s
+  `CallbackActivity` for the MCP sign-in's redirect scheme (`dudkoagent`, the same as
+  `lib/main.dart`'s), and `android:allowBackup="false"` (`flutter_secure_storage`: the vault's keys
+  never leave the device, so a restored backup could not be read).
+- **macOS** (`macos/Runner/*.entitlements`): the sandbox with `network.client` (the provider, the
+  server, the web views) and `files.user-selected.read-write` (`file_picker`: attach a file, save
+  one).
+- **iOS**: nothing beyond the template (a custom scheme needs no entry for
+  `ASWebAuthenticationSession`).
 
 Start-up options, for a link or a screenshot - the web page's query string, or `--dart-define` on
 the other platforms: `backend` (connect to that server at once), `ask` (send this first message),

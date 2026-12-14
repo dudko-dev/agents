@@ -157,7 +157,7 @@ void main() {
       expect(find.textContaining('think 300'), findsOneWidget);
       expect(find.text('13k of 16k tokens'), findsOneWidget);
       expect(
-        find.text('total token limit reached (12800/12000) - the agent stopped early.'),
+        find.text('total token limit reached (12800/12000) - the assistant stopped early.'),
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('context-compacted')), findsOneWidget);

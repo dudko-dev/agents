@@ -113,9 +113,13 @@ chat.value.thinkingLevels;  // ['auto', 'off', 'low', 'high'], in menu order
   ThinkingOptions(thinking:, thinkingLevels:))` follows a new value of the host's option the same
   way, and only when it differs from the one given before (`sameThinkingLevels`) - so a
   `setThinkingLevels` stays until the host's option changes.
-- Offer a model only its own levels: the Dart core sends a level as it is (the web's AI SDK maps
-  a level a model lacks to the nearest one it has), and a provider may refuse one it does not
-  know. A gateway answers 400 `invalid_thinking` to anything but `none` … `max` - which this
+- On Gemini and OpenAI the Dart core sends the level the model has, as the web's AI SDK does: a
+  level a model lacks becomes the nearest lower one it has, else the nearest higher (Gemini 3+
+  `thinkingLevel`, Gemini 2.5 a `thinkingBudget`; OpenAI's `reasoning_effort`, where `'max'` is
+  `'xhigh'` at most over Chat Completions). On Gemini 3 and on OpenAI's models that cannot stop
+  reasoning, `'off'` is the model's lowest level. Any other OpenAI-compatible endpoint (xAI,
+  DeepSeek, your own server) gets the level as it is and may refuse one it does not know: offer
+  such a model only its own levels. A gateway answers 400 `invalid_thinking` to anything but `none` … `max` - which this
   controller never sends: `setThinking` takes only the levels offered.
 - The pure helpers are exported: `thinkingChoices`, `isThinkingChoice`, `thinkingLevelsOf`,
   `sameThinkingLevels`, `initialThinkingOf`, `thinkingRunLevelOf` (`'auto'` → null, `'off'` →
@@ -335,9 +339,12 @@ Every string comes from `AgentLabels`: agent-web-ui's catalogs (`./locales`), GE
 `approve`, ...), plural forms by each language's rules (held to the browser's `Intl.PluralRules`
 on recorded samples), numbers written as the language writes them. `AgentLabels.forLocale(tag)`
 picks the language as agent-web-ui does (`pt-BR`, `sr-Latn-RS` → `sr-Latn`, `no` → `nb`, else
-English); `withOverrides({...})` changes any key. A few strings the catalogs do not have yet are
-English here (`flutterOnlyLabels`: the empty state, the subagent statuses and their row's words,
-the context meter) - as in agent-web-ui, whose catalogs do not have them either.
+English); `withOverrides({...})` changes any key. No label is English only: the words of the parts
+this package draws and the web's labels do not have (the subagent rows, the context meter, the
+model picker, the MCP panel, the notebook) are in the same catalogs, in every language.
+`flutterOnlyLabels` is empty and deprecated; a key that had the same words as a catalog key
+(`appCancel`, `questionOf`, `mcpReadOnly`, ...: `agentLabelAliases`) still reads, and your
+override under it still wins.
 
 ### The look
 

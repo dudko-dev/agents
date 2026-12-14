@@ -318,14 +318,44 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
 - **Anthropic structured output** is a forced `json` tool. A thinking **level** without a budget
   is sent as a budget of the port's own table (`anthropicLevelBudgets`: `'xhigh'` 32768 and
   `'max'` 49152 tokens, on top of the call's output cap).
-- **A thinking level goes out as it is.** The AI SDK's provider packages know each model's levels
-  and send the nearest one a model has (with a warning); this port has no such table. An
-  OpenAI-compatible endpoint gets the level as `reasoning_effort` (`'xhigh'` and `'max'` under
-  those names - a model that lacks one may refuse it, so offer a model only its own levels) and
-  nothing for `'none'`; Anthropic gets the budget above; Gemini gets `thinkingBudget: 0` for
-  `'none'` and otherwise only what `ThinkingConfig` says (`budgetTokens`, `includeThoughts`) - a
-  bare level is not sent there. There is no WebLLM switch (`extra_body.enable_thinking`): the
-  port runs no model on the device.
+- **A thinking level becomes what the model takes**, by the AI SDK's own rule and tables, ported
+  (`@ai-sdk/google` 4.0.139, `@ai-sdk/openai` 4.0.134): the level itself when the model has it,
+  else the nearest LOWER one it has, else the nearest higher. The tables are copies: a model newer
+  than them goes by the SDK's family rule (below), until the copy is updated.
+  - **Gemini** (`google_thinking.dart`): Gemini 3 and later get `thinkingConfig.thinkingLevel`
+    (`'xhigh'` / `'max'` become `'high'` where the model stops there, `'minimal'` becomes `'low'`
+    on a Pro; `'none'` is the model's lowest level - thinking cannot be turned off there);
+    Gemini 2.5 and earlier (and Gemini 3 Pro Image) get `thinkingConfig.thinkingBudget`, the
+    level's share of 65536 tokens inside the model's bounds (`'none'` is 0, or 128 on 2.5 Pro,
+    which cannot turn it off). A budget or a level named in the options
+    (`ThinkingConfig(budgetTokens:)`, `providerOptions.google.thinkingConfig`) wins and nothing
+    is derived beside it. An id that is not listed: a Gemini that is not a known 1.x / 2.x takes
+    levels, anything else a budget.
+  - **OpenAI** (`openai_reasoning.dart`, the provider type `openai` only): `reasoning_effort` is
+    the effort the model has - `'max'` is always `'xhigh'` or lower, because `'max'` is the
+    Responses API's and this port speaks Chat Completions; `'none'` is `'none'` where the model
+    has it, else its lowest effort. A model with no declared efforts (GPT-4o, a chat model) gets
+    the level as it is and nothing for `'none'` (the SDK sends `'none'` there too).
+    `providerOptions.openai.reasoningEffort` wins, unchanged; `reasoningSummary` (what `thinking`
+    asks of the SDK's Responses API) is not put in a Chat Completions body.
+    Function tools change it, as in the SDK: a model whose Chat Completions endpoint refuses
+    function tools together with reasoning (the catalog's `chatFunctionToolsWithReasoning: false`
+    - GPT-5.4, 5.4 mini / nano, 5.5, 5.6 and the GPT-6 models by their bare ids; not the dated
+    snapshots the SDK lists, not an id it does not list) is sent `reasoning_effort: 'none'` in
+    every request that carries a tool - whatever the level, also when none was asked, and
+    whatever `toolChoice` is. Such a model with no `'none'` effort (`gpt-6.3-astra`,
+    `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`) throws
+    `UnsupportedFunctionalityError` instead: its tools need the Responses API, which this port
+    does not speak. `providerOptions.openai.reasoningEffort` turns the rule off (it is sent as it
+    is, and nothing is thrown).
+  - **Any other OpenAI-compatible endpoint** (`xai`, `deepseek`, `openai-compatible`): the level
+    as it is (`'xhigh'` and `'max'` under those names - a model that lacks one may refuse it, so
+    offer a model only its own levels) and nothing for `'none'`. The AI SDK's
+    `@ai-sdk/openai-compatible` has no table either; it sends `'none'` as `'none'`.
+  - **Anthropic** gets the budget above.
+
+  The SDK's warnings (a level was mapped) are not reported. There is no WebLLM switch
+  (`extra_body.enable_thinking`): the port runs no model on the device.
 - **Errors in events** are their messages (the TypeScript core's errors serialise the same way).
 - **Subagents run in this isolate**: the browser core can also run a subagent in a Web Worker
   (`worker`, `workerConfig`); here every child is in-process. A profile is a function over the

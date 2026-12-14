@@ -1,4 +1,4 @@
-import type { catalog as en } from './catalogs/en.js'
+import type { catalog as en, more } from './catalogs/en.js'
 
 /** The plural categories of `Intl.PluralRules`. */
 export type AgentLabelPluralCategory = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other'
@@ -17,5 +17,15 @@ export type AgentLabelEntry = string | AgentLabelPlural
 /** The keys of a language's catalog: English's (`catalogs/en.ts`). */
 export type AgentLabelKey = keyof typeof en
 
-/** A language's catalog: every key of English's, the same placeholders. */
-export type AgentLabelCatalog = Record<AgentLabelKey, AgentLabelEntry>
+/**
+ * The keys `labelsFromCatalog` does not read yet (`more` in `catalogs/en.ts`): the words of parts
+ * another front end draws from the catalogs. Optional in a host's own catalog.
+ */
+export type AgentLabelMoreKey = keyof typeof more
+
+/**
+ * A language's catalog: every key of English's that `labelsFromCatalog` reads, the same
+ * placeholders; the rest (`AgentLabelMoreKey`) optional - the catalogs of this package have them all.
+ */
+export type AgentLabelCatalog = Record<Exclude<AgentLabelKey, AgentLabelMoreKey>, AgentLabelEntry> &
+  Partial<Record<AgentLabelMoreKey, AgentLabelEntry>>

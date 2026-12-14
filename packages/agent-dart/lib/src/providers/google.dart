@@ -12,6 +12,7 @@ import '../abort.dart';
 import '../json.dart';
 import '../llm/model.dart';
 import '../loop_types.dart';
+import 'google_thinking.dart';
 import 'http_util.dart';
 
 /// A JSON Schema as Gemini takes it (the OpenAPI subset): no `additionalProperties`, `$schema`,
@@ -91,9 +92,11 @@ class GoogleModel extends LanguageModel {
   Map<String, Object?> requestBody(ModelCallOptions o) {
     final google = o.providerOptions?['google'] ?? const {};
     final thinking = asObject(google['thinkingConfig']);
-    final level = o.reasoning;
+    // A level is this model's own thinking request (a level for Gemini 3+, a budget before);
+    // a budget or a level the options name wins, and then nothing is derived (the AI SDK's rule).
+    final named = thinking?['thinkingBudget'] != null || thinking?['thinkingLevel'] != null;
     final thinkingConfig = <String, Object?>{
-      if (level == 'none') 'thinkingBudget': 0,
+      ...?(named ? null : resolveGoogleThinking(o.reasoning, modelId)),
       ...?thinking,
     };
     final rf = o.responseFormat;

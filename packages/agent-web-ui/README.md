@@ -719,7 +719,8 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
 - **Your own wording or language.** `labelsFromCatalog(tag, catalog)` builds the labels from a
   catalog of the same keys (`AgentLabelCatalog`; plural entries as `{ one, few, many, other }` -
   the categories of the language - with `{count}`): take a language's `catalog`, change what you
-  like, or translate English's.
+  like, or translate English's. The keys it does not read (`AgentLabelMoreKey`: words of parts
+  the Flutter package draws from the same catalogs) are optional in your catalog.
 - **Machine-made, not reviewed:** `ht` (Kreyòl ayisyen), `qu` (Runa Simi) and `gn` (Avañe'ẽ) were
   written with care but have not been read by a native speaker yet - the app marks them the same
   way. Corrections are welcome. The other 30 are reviewed.

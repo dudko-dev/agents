@@ -292,6 +292,22 @@ describe('mutation checks: the checks above fail on a broken language', () => {
     )
   })
 
+  test("the keys the labels do not read (`more`): in every catalog, optional in a host's own", async () => {
+    const { more } = (await import('../dist/locales/en.js')) as unknown as { more: Catalog }
+    const keys = Object.keys(more)
+    assert.ok(keys.length > 100)
+    // A host's catalog without them builds the same labels: the web reads none of them.
+    const own = await ru()
+    for (const key of keys) delete own[key]
+    const labels = labelsFromCatalog('ru', own as AgentLabelCatalog)
+    await checkGolden('ru', labels)
+    // ... while a catalog of this package that lost one fails the catalog check.
+    const broken = await ru()
+    delete broken[keys[0]]
+    const english = await en()
+    assert.throws(() => checkCatalog('ru', broken, english), /every key/)
+  })
+
   test('a placeholder lost: the catalog check and the golden record fail', async () => {
     const broken = await ru()
     broken.remove = (broken.remove as string).replace('{name}', 'файл')

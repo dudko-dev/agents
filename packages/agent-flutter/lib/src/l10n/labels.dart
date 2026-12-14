@@ -3,7 +3,9 @@
 // the catalog's (`status.ready`, `steps`, `approve`, ...): a string with `{placeholders}`, or plural
 // forms chosen by `count` through the language's rules (`plural.dart`). A number filled in is
 // written as the language writes it. Widgets read `AgentLabels.of(context)`; a host overrides any
-// key (`withOverrides`), or passes its own `AgentLabels`.
+// key (`withOverrides`), or passes its own `AgentLabels`. NO label text lives in Dart: a string the
+// chat needs and the catalogs lack is added to agent-web-ui's catalogs, in every language
+// (test/labels_test.dart fails on one here).
 
 import 'package:flutter/widgets.dart';
 
@@ -12,154 +14,24 @@ import 'plural.dart';
 
 export 'catalogs/all.g.dart' show agentLabelLocales;
 
-/// The strings a Flutter chat needs that agent-web-ui's catalogs do not have (yet): English, the
-/// host's to translate (`withOverrides`). Kept few on purpose.
-const Map<String, Object> flutterOnlyLabels = {
-  'appCancel': 'Cancel',
-  'mcpApps': 'Its apps (drawn in the chat, on an origin of their own)',
-  'appReason.platform': 'this device has no web view to run it in',
-  'appFullscreenBadge': 'full screen',
-  'appFullscreenExit': 'Exit full screen',
-  'appDownloadLead': 'The app “{server}” wants to save a file to your device',
-  'appDownloadNoType': 'type not given',
-  'appDownloadFromServer': 'Read from the server “{server}” for the app.',
-  'appDownloadFromApp': 'Made by the app inside its frame.',
-  'appDownloadNote':
-      'This app saves it, not the MCP App. Programs, scripts and web pages are never saved; check the name before you save.',
-  'appDownloadSave': 'Save file',
-  'appSamplingLead': 'The app “{server}” asks the agent’s model for an answer',
-  'appSamplingSystem': 'Its instructions',
-  'appSamplingUser': 'Asks',
-  'appSamplingAssistant': 'Earlier answer',
-  'appSamplingImages': {'one': '{count} image', 'other': '{count} images'},
-  'appSamplingTokens': 'Up to {tokens} tokens.',
-  'appSamplingTokensCut': 'Up to {tokens} tokens (the app asked for {asked}).',
-  'appSamplingNote':
-      'Only this text is sent - not your chat. The answer goes to the app only, and its tokens count in your total.',
-  'appSamplingAllow': 'Allow once',
-  'appSamplingAlways': 'Always for this app',
-  'appSamplingDeny': 'Deny',
-  'emptyState': 'Ask the agent to do something.',
-  'restoring': 'Loading the conversation…',
-  'subagentStatus.running': 'running',
-  'subagentStatus.done': 'done',
+/// Nothing: every string of the chat is in agent-web-ui's catalogs now, in all the languages (a
+/// label the web has no use for is in its `more`). Kept so that code reading it still compiles.
+@Deprecated('Empty: the labels are all in the catalogs. Override a key with withOverrides.')
+const Map<String, Object> flutterOnlyLabels = {};
+
+/// Keys this package had words of its own for, whose words are a catalog key's: the old name still
+/// reads (and a host's override under it still wins), the text is the catalog's.
+const Map<String, String> agentLabelAliases = {
+  'appCancel': 'cancel',
+  'appSamplingAllow': 'approve',
+  'appSamplingDeny': 'deny',
   'subagentStatus.error': 'failed',
-  'subagentStatus.stopped': 'stopped',
-  'subagentHelper': 'helper',
-  'subagentTokens': '{tokens} tokens',
-  'subagentTools': 'tools: {names}',
-  'subagentNoTools': 'no tools',
-  'subagentStopped': 'stopped',
-  'stopSubagent': 'Stop this subagent',
-  'contextMeter': '{used} of {budget} tokens',
-  'questionOf': '{index} of {total}',
-  'tokensIn': 'in',
-  'tokensOut': 'out',
-  'tokensThink': 'think',
-  'tokensCached': 'cached',
-  'error': 'Error',
-  // The composer (the React composer's English: `commandGroups.skills`) and the model picker (the
-  // app's words). The thinking chip's words are the catalogs' (`thinking`, `thinking.*`,
-  // `cmd.think`).
-  'group.skills': 'Skills',
-  'modelSearch': 'Search models',
-  'modelPinned': 'Pinned',
-  'modelRecent': 'Recent',
-  'modelPin': 'Pin {name}',
-  'modelUnpin': 'Unpin {name}',
-  'modelNoMatch': 'No model matches “{query}”.',
-  // The context meter's notes (the React meter's English).
-  'contextTokenLimit': '{kind} token limit reached ({used}/{cap}) - the agent stopped early.',
-  'contextToolCallLimit': 'Tool-call limit reached ({used}/{cap}) - the agent stopped early.',
-  // The image viewer's share button (the platform's share sheet).
-  'imageShare': 'Share {name}',
-  // The sandboxed frame where the platform has no web engine (Linux, Windows).
-  'htmlNoFrameHere':
-      'This device cannot draw the page in an isolated frame: it is shown as its source.',
-  // The graph canvas's node cards: agent-web-ui's PipelineLabels (English only there too).
-  'pipelineEntry': 'entry',
-  'pipelineDefaultModel': 'default model',
-  'pipelineVisits': '×{count}',
-  'pipelineAnyOutput': 'any',
-  'pipelineContains': 'contains',
-  'pipelineOtherwise': 'otherwise',
-  'pipelineActivityPlanning': 'planning…',
-  'pipelineActivityReplanning': 'checking the plan…',
-  'pipelineActivityAnswering': 'writing the answer…',
-  'pipelineActivityStep': '{index}/{total} {step}',
-  'pipelineActivityStepAt': '{index} {step}',
-  'pipelineActivityTool': 'tool: {name}',
-  'pipelineSkippedBy.maxNodeVisits': 'visit limit reached',
-  'pipelineSkippedBy.maxRuns': 'run limit reached',
-  'pipelineEdge': 'Connection from {from} to {to}',
-  'pipelineConnectsTo': 'Connects to: {names}.',
-  // An MCP server's skill on the consent card: the React card's words the catalogs have no key
-  // for yet (`skillConsentDynamic`, `skillConsentNoFileListing`, the `ask` form of the note).
-  'skillDynamic':
-      'This server publishes no checksums for this skill: you approve the copy the agent just read, and only that copy is used.',
-  'skillNoFileListing':
-      'The server cannot list this skill’s files: that copy is its SKILL.md alone.',
-  'skillNoteAsk':
-      'Instructions written by the server “{server}”, not by you. They reach the agent only if you allow it, and you are asked again in every task that loads them. They cannot change the agent’s rules or approvals.',
-  'skillHidePreview': 'Hide what the agent would read',
-  // The servers screen: a server's skills (the Skills extension, 2026-07-28 only).
-  'mcpSkills': 'Its skills (instructions it serves)',
-  'mcpSkillsDynamic': 'Also its generated skills (no checksums)',
-  'mcpSkillsCount': 'skills: {count}',
-  // A server's link (elicitation's URL mode: the web UI's `elicitationUrl*` words).
-  'elicitUrlLead': 'The server “{server}” asks you to open a page:',
-  'elicitUrlFull': 'Full address',
-  'elicitOpen': 'Open in the browser',
-  'elicitOpened': 'Opened in the browser. Finish there, then confirm here.',
-  'elicitUrlDone': 'I have finished there',
-  'elicitUrlRefused': 'This link is not a secure (https) address, so it is not opened from here.',
-  'elicitCount': '{index} of {total}',
-  // The MCP servers screen (the app's Settings → MCP servers, which the catalogs do not carry).
-  'mcpTitle': 'MCP servers',
-  'mcpEmpty': 'No MCP server yet. Add one to give the assistant its tools.',
-  'mcpAdd': 'Add a server',
-  'mcpName': 'Name',
-  'mcpUrl': 'Address (https)',
-  'mcpProtocol': 'Protocol',
-  'mcpTransport': 'Transport',
-  'mcpTransport.streamable-http': 'Streamable HTTP',
-  'mcpTransport.sse': 'HTTP+SSE (2024-11-05, deprecated)',
-  'mcpAuth': 'Authorization',
-  'mcpAuth.none': 'None',
-  'mcpAuth.headers': 'A header (kept in the vault)',
-  'mcpAuth.oauth': 'Sign in (OAuth)',
-  'mcpAuth.enterprise': 'Your organization (enterprise sign-in)',
-  'mcpHeaderName': 'Header name',
-  'mcpHeaderValue': 'Header value',
-  'mcpSave': 'Save',
-  'mcpRemove': 'Remove this server',
-  'mcpReconnect': 'Connect again',
-  'mcpRefresh': 'Read its tools again',
-  'mcpSignIn': 'Sign in',
-  'mcpSignOut': 'Sign out',
-  'mcpEnabled': 'On',
-  'mcpStatus.off': 'off',
-  'mcpStatus.connecting': 'connecting…',
-  'mcpStatus.connected': 'connected',
-  'mcpStatus.needsAuthorization': 'sign-in needed',
   'mcpStatus.error': 'failed',
-  'mcpTools': {'one': '{count} tool', 'other': '{count} tools'},
-  'mcpToolsChanged': 'Its tools changed',
-  'mcpPermission': 'When the assistant calls it',
-  'mcpPermission.default': 'As the consent mode says',
-  'mcpPermission.allow': 'Always allow',
-  'mcpPermission.ask': 'Always ask',
-  'mcpPermission.deny': 'Never',
-  'mcpReadOnly': 'read-only',
-  'mcpDestructive': 'may change things',
-  'mcpHeadersKept': 'A header is kept in the vault for this address',
-  // The agent's notebook (the web UI's `notebook*` / `learnedNow` words).
-  'learnedNow': 'learned: {names}',
-  'notebookTitle': 'Notebook',
-  'notebookEmpty': 'The agent has not written any lessons down yet.',
-  'notebookForget': 'Forget',
-  'notebookRevision': 'revision {n}',
-  'notebookFrom': 'from',
+  'subagentStopped': 'subagentStatus.stopped',
+  'questionOf': 'imageCount',
+  'elicitCount': 'imageCount',
+  'mcpPermission.allow': 'alwaysAllow',
+  'mcpReadOnly': 'readOnlyTool',
 };
 
 /// The language of the labels for a BCP 47 tag: the exact tag, its language and script, its
@@ -217,12 +89,12 @@ class AgentLabels {
       AgentLabels._(locale, _catalog, _numbers, {..._overrides, ...entries});
 
   /// Whether [key] has a text.
-  bool has(String key) =>
-      _overrides.containsKey(key) ||
-      _catalog.containsKey(key) ||
-      flutterOnlyLabels.containsKey(key);
+  bool has(String key) => _entry(key) != null;
 
-  Object? _entry(String key) => _overrides[key] ?? _catalog[key] ?? flutterOnlyLabels[key];
+  Object? _entry(String key) {
+    final alias = agentLabelAliases[key];
+    return _overrides[key] ?? _overrides[alias] ?? _catalog[alias ?? key];
+  }
 
   /// The text of [key], `{placeholders}` filled from [params] (`count` picks the plural form).
   String t(String key, [Map<String, Object?> params = const {}]) {
