@@ -84,6 +84,11 @@ final runtime = LlamadartRuntime(
 final controller = LocalModelController(modelId, createOnDeviceEngine(runtime));
 ```
 
+A whole app around it - a picker of pinned models, the consent before a download, the progress
+with Stop, Delete, a file of the person's own, the platform set-up and the licence notices - is
+the Flutter demo: [`apps/flutter-demo`](../../apps/flutter-demo) (`lib/engines/llama_runtime.dart`
+is its download policy; its README, "A model on this device", says what each platform needs).
+
 ### What the runtime does
 
 | The seam (`OnDeviceRuntime` / `OnDeviceSession`) | Here |
@@ -172,8 +177,11 @@ temperature 0, so its runs are near-copies of each other (6 of 6 drove the tool)
 0.7, where runs differ, 5 of 5 did. The job says that this model drives this tool through the
 prompted mode - not how often models do.
 
-Not verified: Android, iOS, macOS and Windows (nothing here was run on them), any GPU backend, and
-a Flutter app's build with this package.
+A Flutter app with this package BUILDS for Android, iOS, macOS, Windows, Linux and the web (the
+web without it): the demo app, in `ci.yml`'s "Flutter" job and `flutter-platforms.yml`.
+
+Not verified: Android, iOS, macOS and Windows (nothing here was run on them - the demo is built
+for them, never started), any GPU backend.
 
 ## Licences
 

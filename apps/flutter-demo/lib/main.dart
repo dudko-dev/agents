@@ -18,7 +18,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart';
 
+import 'chat_commands.dart';
 import 'connect.dart';
+import 'device_models.dart';
+import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
 import 'engines/speech_plugin.dart';
 import 'mcp_screen.dart';
@@ -52,7 +55,11 @@ String? _option(String name) {
   return defined.isEmpty ? null : defined;
 }
 
-void main() => runApp(const DemoApp());
+void main() {
+  // The native model engine's notices, in the app's licence page (nothing on the web).
+  registerEngineLicences();
+  runApp(const DemoApp());
+}
 
 class DemoApp extends StatefulWidget {
   const DemoApp({super.key});
@@ -79,8 +86,14 @@ class _DemoAppState extends State<DemoApp> {
     vault: defaultVault(namespace: 'dudko-agent-demo-mcp'),
     redirectUrl: _mcpRedirect(),
   );
-  // A model ON this device, where this build has an engine for one (the browser's built-in
-  // model on the web): loaded on the connect screen after a tap, kept while the app lives.
+  // A model ON this device. Off the web: llama.cpp with the picker of small models (a consent,
+  // then a download kept under the app's support directory) or the person's own file.
+  final DeviceModels? _models = switch (nativeDeviceHost()) {
+    final host? => DeviceModels(host: host),
+    null => null,
+  };
+  // On the web: the browser's built-in model, loaded on the connect screen after a tap. Both are
+  // kept while the app lives.
   final LocalModelController<OnDeviceLanguageModel>? _device = switch (deviceRuntime()) {
     final runtime? => LocalModelController(deviceModelId, createOnDeviceEngine(runtime)),
     null => null,
@@ -187,7 +200,9 @@ class _DemoAppState extends State<DemoApp> {
   ComposerModelChip? _modelChip() {
     final spec = _base?.model;
     if (_controller is! LocalAgentController) return null;
-    if (spec is OnDeviceLanguageModel) return const ComposerModelChip(label: onDeviceProvider);
+    if (spec is OnDeviceLanguageModel) {
+      return ComposerModelChip(label: _models?.currentName ?? onDeviceProvider);
+    }
     if (spec is! ProviderModelSpec) return null;
     return ComposerModelChip(label: spec.model, shortLabel: spec.model.split('/').last);
   }
@@ -203,6 +218,7 @@ class _DemoAppState extends State<DemoApp> {
   void dispose() {
     _controller?.dispose();
     _device?.dispose();
+    _models?.dispose();
     _mcp.dispose();
     super.dispose();
   }
@@ -226,6 +242,10 @@ class _DemoAppState extends State<DemoApp> {
       navigatorKey: _navigator,
       title: 'dudko_agent_flutter demo',
       debugShowCheckedModeBanner: false,
+      // The chat's catalogs for what is drawn outside the chat too (the model picker's `dm.*`
+      // words and its dialogs), in the language picked in the chat.
+      builder: (context, child) =>
+          AgentLabelsScope(labels: AgentLabels.forLocale(_lang), child: child!),
       theme: ThemeData(colorScheme: scheme, brightness: dark ? Brightness.dark : Brightness.light),
       home: db == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
@@ -236,6 +256,7 @@ class _DemoAppState extends State<DemoApp> {
               onRemote: (url) => _connectRemote(url),
               onMcp: _openMcp,
               device: _device,
+              models: _models,
             )
           : Scaffold(
               backgroundColor: look.bg,
@@ -302,19 +323,7 @@ class _DemoAppState extends State<DemoApp> {
                     // agent on this device gets it as the run's `thinking`, one on a server with
                     // each message. "Default" sends nothing.
                     showThinking: true,
-                    commands: [
-                      if (controller is LocalAgentController)
-                        SlashCommand(
-                          name: 'orchestrate',
-                          description: 'Run this message as a graph of agents',
-                          args: 'required',
-                          argsHint: 'Describe the task for the graph of agents.',
-                          examples: const [
-                            'Compare three laptops for a student:\nprice, weight, battery life',
-                          ],
-                          run: (task) async => controller.run(task, mode: 'orchestrator'),
-                        ),
-                    ],
+                    commands: chatCommands(controller, onDevice: _base?.model),
                     longText: const ComposerLongText(maxInputChars: 8000),
                     speech: _recognizer == null
                         ? null

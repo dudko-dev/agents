@@ -9,6 +9,10 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart';
 
+import 'device_models.dart';
+import 'device_models_panel.dart';
+import 'mcp_screen.dart' show openElicitationLink;
+
 /// The providers the core speaks, with a model to start from.
 const providers = <String, String>{
   'anthropic': 'claude-haiku-4-5',
@@ -30,8 +34,14 @@ class ConnectScreen extends StatefulWidget {
     required this.onRemote,
     this.onMcp,
     this.device,
+    this.models,
   });
   final Database db;
+
+  /// The models on this device with a picker, where this build has the native engine (llama.cpp):
+  /// the menu gets the same entry, and the picker stands in for [device]'s one button. The app
+  /// owns it.
+  final DeviceModels? models;
 
   /// The model on this device, when this build has an engine for one: the menu gets its entry.
   /// The app owns it (the loaded model outlives this screen).
@@ -59,7 +69,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
   String? _error;
   bool _busy = false;
 
-  bool get _onDevice => _provider == onDeviceProvider && widget.device != null;
+  bool get _hasDevice => widget.device != null || widget.models != null;
+  bool get _onDevice => _provider == onDeviceProvider && _hasDevice;
 
   @override
   void initState() {
@@ -79,7 +90,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     setState(() {
       _saved = saved;
       if (last is Map) {
-        final device = last['provider'] == onDeviceProvider && widget.device != null;
+        final device = last['provider'] == onDeviceProvider && _hasDevice;
         _provider = device || providers.containsKey(last['provider'])
             ? '${last['provider']}'
             : _provider;
@@ -150,7 +161,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   // The model on this device is ready: the agent runs on it - no key, no call leaves the device.
   Future<void> _connectDevice() async {
-    final model = widget.device?.model;
+    final model = (widget.models?.device ?? widget.device)?.model;
     if (model == null) return;
     await _settings.record('last').put(widget.db, {'mode': 'local', 'provider': onDeviceProvider});
     widget.onLocal(_config(model));
@@ -220,7 +231,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     decoration: const InputDecoration(labelText: 'Provider'),
                     items: [
                       for (final p in providers.keys) DropdownMenuItem(value: p, child: Text(p)),
-                      if (widget.device != null)
+                      if (_hasDevice)
                         const DropdownMenuItem(
                           value: onDeviceProvider,
                           child: Text(onDeviceProvider),
@@ -231,7 +242,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       _model.text = providers[p] ?? '';
                     }),
                   ),
-                  if (_onDevice)
+                  if (_onDevice && widget.models != null)
+                    DeviceModelsPanel(
+                      models: widget.models!,
+                      onStart: _connectDevice,
+                      onOpenLink: (url) => unawaited(openElicitationLink(Uri.parse(url))),
+                    )
+                  else if (_onDevice)
                     _DeviceModel(device: widget.device!, onStart: _connectDevice)
                   else ...[
                     TextField(
