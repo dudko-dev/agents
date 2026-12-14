@@ -14,6 +14,8 @@ import '../json.dart';
 import '../llm/model.dart';
 import '../loop_types.dart';
 import 'http_util.dart';
+import 'openai_reasoning.dart';
+import 'reasoning.dart';
 
 class OpenAICompatibleModel extends LanguageModel {
   OpenAICompatibleModel({
@@ -52,12 +54,20 @@ class OpenAICompatibleModel extends LanguageModel {
   /// The request body (public for tests).
   Map<String, Object?> requestBody(ModelCallOptions o, {required bool stream}) {
     final opts = o.providerOptions?[providerName] ?? o.providerOptions?['openai'] ?? const {};
+    // OpenAI itself: the effort this model has (the AI SDK's table - a level it lacks becomes the
+    // nearest one it has). Any other endpoint: the level as it is, nothing for 'none'.
+    // The options' own `reasoningEffort` wins, unchanged (the AI SDK's option of that name).
+    final own = opts['reasoningEffort'];
+    final effort = own is String
+        ? own
+        : providerName == 'openai'
+        ? resolveOpenAIReasoningEffort(o.reasoning, modelId)
+        : (isCustomReasoning(o.reasoning) && o.reasoning != 'none' ? o.reasoning : null);
     return compact({
       'model': modelId,
       'max_tokens': o.maxOutputTokens,
       'temperature': o.temperature,
-      if (o.reasoning != null && o.reasoning != 'provider-default')
-        'reasoning_effort': o.reasoning == 'none' ? null : o.reasoning,
+      'reasoning_effort': effort,
       'response_format': o.responseFormat == null
           ? null
           : {
@@ -85,7 +95,12 @@ class OpenAICompatibleModel extends LanguageModel {
       'tool_choice': o.tools == null || o.tools!.isEmpty ? null : _toolChoice(o.toolChoice),
       if (stream) 'stream': true,
       if (stream) 'stream_options': {'include_usage': true},
-      ...{for (final e in opts.entries) e.key: e.value},
+      // `reasoningSummary` is the Responses API's (what `thinking` asks of the AI SDK's OpenAI
+      // provider): Chat Completions has no such field and refuses a body that carries it.
+      ...{
+        for (final e in opts.entries)
+          if (e.key != 'reasoningEffort' && e.key != 'reasoningSummary') e.key: e.value,
+      },
     });
   }
 

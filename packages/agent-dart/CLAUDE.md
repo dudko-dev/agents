@@ -26,7 +26,14 @@ Dart port differs").
   (text, stream, structured output), `tool_loop` (native + prompted), `context_editing`.
 - `lib/src/providers/` — `openai_compatible`, `anthropic`, `google`, `registry`
   (`ProviderModelSpec`, `StageOverride`, `CredentialStore`, `registerProvider`), `http_util`
-  (JSON POST with the retry rule, the SSE reader).
+  (JSON POST with the retry rule, the SSE reader), `reasoning` (the AI SDK's
+  `map-reasoning-to-provider.ts`: a level a model lacks → the nearest lower, else the nearest
+  higher; a level's budget), `google_thinking` (the thinking columns of `@ai-sdk/google`'s model
+  catalog and its rule for an unlisted id: `thinkingLevel` or `thinkingBudget`) and
+  `openai_reasoning` (the `reasoningEfforts` column of `@ai-sdk/openai`'s catalog, Chat
+  Completions' rule) - COPIES of the SDK's tables, each file's header names the version: update
+  them from the SDK's source when the browser core's SDK version moves, never by hand from
+  memory; `test/providers_test.dart` pins the request bodies, every branch mutation-checked.
 - `lib/src/tools/` — `tool` (`AgentTool`, `defineTool`, catalogue, prompted dispatch), `schema`
   (the JSON Schema subset checker), `approval`, `wrap`, `ask_user`, `mode`.
 - `lib/src/agent/` — `planner`, `executor`, `replanner`, `synthesizer`, `runner` (`createAgent`,

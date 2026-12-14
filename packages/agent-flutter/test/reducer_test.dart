@@ -201,6 +201,57 @@ void main() {
     expect(list(s, 'events'), hasLength(3));
   });
 
+  test('guard: run.start takes over the turn shown at submit - the same message ids, place and seq '
+      '(never a copy that replaces it)', () {
+    Json event(Json s, Json e) => agentStateReducer(s, EventAction(e));
+    List<Object?> ids(Json s) => [for (final m in AgentUiState(s).messages) m.id];
+    var s = createInitialAgentState();
+    s = event(s, {'type': 'run.start', 'goal': 'earlier'});
+    s = event(s, {'type': 'final', 'text': 'Done.'});
+    s = agentStateReducer(s, const SubmittedAction('привет'));
+    final shown = ids(s).sublist(2);
+    final seq = s['seq'];
+    s = agentStateReducer(
+      s,
+      const EventAction({'type': 'run.start', 'goal': 'привет'}, at: 1700000000000),
+    );
+    expect(ids(s).sublist(2), shown);
+    expect(ids(s), hasLength(4));
+    expect(s['seq'], seq, reason: 'no new ids were made');
+    expect(s['runMessageId'], shown[1]);
+    expect(s.containsKey('submitted'), isFalse);
+    final messages = (s['messages']! as List).cast<Json>();
+    expect(messages[2]['content'], 'привет');
+    expect(messages[2]['startedAt'], 1700000000000);
+    expect(messages[3]['pending'], isTrue);
+    // The run's answer goes into the message drawn at the send.
+    s = event(s, {'type': 'final', 'text': 'Привет!'});
+    expect(AgentUiState(s).messages.last.id, shown[1]);
+    expect(AgentUiState(s).messages.last.content, 'Привет!');
+    // The label shown at the send is replaced by the run's goal in the same message; attachments
+    // given at the send stay when the start names none.
+    var a = agentStateReducer(
+      createInitialAgentState(),
+      const SubmittedAction(
+        'look',
+        attachments: [
+          {'name': 'a.png', 'mediaType': 'image/png', 'size': 1},
+        ],
+      ),
+    );
+    a = event(a, {'type': 'run.start', 'goal': 'look at this'});
+    expect(ids(a), ['msg-0', 'msg-1']);
+    final first = (a['messages']! as List).cast<Json>().first;
+    expect(first['content'], 'look at this');
+    expect(((first['attachments']! as List).first as Map)['name'], 'a.png');
+    // Without a turn shown at submit (a run started elsewhere): new messages, as before.
+    var b = event(createInitialAgentState(), {'type': 'run.start', 'goal': 'x'});
+    expect(ids(b), ['msg-0', 'msg-1']);
+    b = event(b, {'type': 'stopped'});
+    b = event(b, {'type': 'run.start', 'goal': 'y'});
+    expect(ids(b), ['msg-0', 'msg-1', 'msg-2', 'msg-3']);
+  });
+
   group('SSE', () {
     test('frames across chunks, CRLF split, comments, retry', () {
       final frames = <RemoteFrame>[];
