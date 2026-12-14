@@ -342,3 +342,5 @@ dart test
 # the agent-protocol core scenarios through the harness (bin/conformance_harness.dart):
 pnpm nx run agent-dart:dart:conformance
 ```
+
+Releases to pub.dev: [PUBLISHING.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-dart/PUBLISHING.md).
