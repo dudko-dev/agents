@@ -50,6 +50,11 @@ pub struct AgentTool {
     pub prompt_hint: Option<String>,
     /// Hand the model's arguments to `execute` unchecked and unstripped.
     pub raw_input: bool,
+    /// Set on a tool mounted from an MCP server: the server, its instructions and its skills.
+    pub mcp: Option<Arc<crate::mcp::shared::McpToolOrigin>>,
+    /// The tool runs code (the cores' `codeExecution`): while the run acts on an MCP server's
+    /// skill, every call of it is asked, whatever the mode said.
+    pub code_execution: bool,
 }
 
 impl std::fmt::Debug for AgentTool {
@@ -64,6 +69,11 @@ impl std::fmt::Debug for AgentTool {
 impl AgentTool {
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
+        self
+    }
+
+    pub fn code_execution(mut self, code_execution: bool) -> Self {
+        self.code_execution = code_execution;
         self
     }
 
@@ -98,6 +108,8 @@ where
         read_only: false,
         prompt_hint: None,
         raw_input: false,
+        mcp: None,
+        code_execution: false,
     }
 }
 

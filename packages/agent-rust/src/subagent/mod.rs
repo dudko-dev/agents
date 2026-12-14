@@ -514,6 +514,8 @@ pub(crate) struct SpawnSeed {
     pub may_spawn: bool,
     pub ask_user: Option<AskUserChannel>,
     pub clock: Arc<WaitClock>,
+    /// The MCP skills the run that spawned this helper acts on.
+    pub mcp_skills: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
 }
 
 /// What the agent that mounts `spawn_subagent` hands its helpers.
@@ -663,6 +665,10 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                 may_spawn: depth < settings.max_depth,
                 ask_user: run.shared.ask_user.clone(),
                 clock: run.shared.clock.clone(),
+                mcp_skills: {
+                    let shared = run.shared.clone();
+                    Arc::new(move || shared.mcp_skills_acting())
+                },
             });
             scope.running.lock().unwrap().push(reservation.clone());
             run.emit(AgentEvent::SubagentStart {

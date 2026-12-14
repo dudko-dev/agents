@@ -26,7 +26,10 @@ use crate::orchestrator::{
 };
 use crate::prompts::HistoryMessage;
 use crate::providers::registry::{build_model, resolve_stage};
-use crate::skills::{LOAD_SKILL_TOOL, SkillBook, SkillRunState, create_load_skill_tool};
+use crate::skills::{
+    LOAD_SKILL_TOOL, READ_SKILL_FILE_TOOL, SkillBook, SkillRunState, acquire_mcp_skill,
+    create_load_skill_tool, create_read_skill_file_tool,
+};
 use crate::subagent::{
     SPAWN_SUBAGENT_TOOL, SpawnDeps, create_spawn_run, create_spawn_tool, resolve_dynamic_subagents,
 };
@@ -144,7 +147,17 @@ fn filter_tools(tools: ToolSet, only: Option<&[String]>, never: Option<&[String]
 }
 
 /// Build an agent: resolve the models, mount the tools, check the config.
-pub async fn create_agent(config: AgentConfig) -> Result<Agent> {
+pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
+    // The instructions of the MCP servers behind the mounted tools, once (`None`: rendered from
+    // the tools; `Some("")`: off; any other text: the host's own).
+    if config.mcp_instructions.is_none() {
+        let text = crate::mcp::shared::render_mcp_instructions(
+            &crate::mcp::shared::collect_mcp_instructions(&config.tools),
+        );
+        if !text.is_empty() {
+            config.mcp_instructions = Some(text);
+        }
+    }
     let r = resolve_config(&config)?;
     let orchestrator = resolve_orchestrator(config.orchestrator.as_ref())?;
     let warn = config.on_warning.clone();
@@ -198,11 +211,38 @@ pub async fn create_agent(config: AgentConfig) -> Result<Agent> {
         Some(s) => s.approval.clone(),
         None => Arc::new(ApprovalState::new(config.tool_approval.clone())),
     };
-    let book = if config.skills.is_empty() && config.learning.is_none() {
+    // The skills of the MCP servers behind the mounted tools (`skills` on a server's config).
+    let skill_sources = crate::mcp::shared::collect_mcp_skill_sources(&config.tools);
+    let book = if config.skills.is_empty()
+        && config.learning.is_none()
+        && skill_sources.iter().all(|s| s.skills().is_empty())
+    {
         None
     } else {
-        Some(Arc::new(SkillBook::new(config.skills.clone())?))
+        Some(Arc::new(SkillBook::with_mcp(
+            config.skills.clone(),
+            &skill_sources,
+            config.mcp_skills.and_then(|m| m.consent),
+            &warn,
+        )?))
     };
+    // Asked through toolApproval.onRequest: without one, nobody can say yes - said once, here.
+    if seed.is_none()
+        && config
+            .tool_approval
+            .as_ref()
+            .is_none_or(|a| a.on_request.is_none())
+        && let Some(book) = &book
+    {
+        for (server, consent) in book.mcp_consents() {
+            if consent != crate::mcp::skills::McpSkillConsent::Never {
+                warn(&format!(
+                    "[mcp] {server}: its skills are loaded only with a person's consent (consent '{}'), and there is no toolApproval.onRequest - every load of one will be refused; skills: {{ consent: 'never' }} is for a server you vetted",
+                    consent.as_str()
+                ));
+            }
+        }
+    }
     // A helper has no notebook: lessons stay with the run that started it.
     let learning = match (&seed, &config.learning, &book) {
         (None, Some(l), Some(book)) => Some(Notebook::open(l, book.clone(), &warn).await?),
@@ -271,6 +311,13 @@ pub async fn create_agent(config: AgentConfig) -> Result<Agent> {
             LOAD_SKILL_TOOL.to_string(),
             create_load_skill_tool(book.clone()),
         ));
+        // A file of a skill: only an MCP server's skills bundle any here.
+        if book.has_mcp() {
+            builtin.push((
+                READ_SKILL_FILE_TOOL.to_string(),
+                create_read_skill_file_tool(book.clone()),
+            ));
+        }
     }
     if strategy == ToolSelectionStrategy::Search {
         let on_found = Arc::new(
@@ -662,6 +709,7 @@ impl Agent {
                 .book
                 .as_ref()
                 .map(|_| Arc::new(SkillRunState::default())),
+            parent_mcp_skills: seed.as_ref().map(|s| s.mcp_skills.clone()),
         });
         let memory = config.memory.clone();
         let session = options
@@ -887,10 +935,26 @@ impl Run<'_> {
             }
             if let (Some(book), Some(state)) = (&core.book, &self.ctx.shared.skills) {
                 for name in &planned.skills {
+                    // An MCP skill the planner picked is let in first (the person's consent);
+                    // one that cannot be is reported and left out.
+                    if let Err(e) = acquire_mcp_skill(
+                        book,
+                        name,
+                        Some(&self.ctx.shared),
+                        &self.ctx.shared.cancel,
+                    )
+                    .await
+                    {
+                        self.check_abort()?;
+                        if let Some(w) = &self.ctx.config.on_warning {
+                            w(&format!("[skills] {name} is not loaded: {e}"));
+                        }
+                    }
                     if book.activate(state, name) {
                         emit(AgentEvent::SkillActivated {
                             name: name.clone(),
                             by: "plan".into(),
+                            server: book.mcp_server(name),
                         });
                     }
                 }
@@ -979,6 +1043,10 @@ impl Run<'_> {
                 add_usage: shared.add_usage.clone(),
                 ask_user: shared.ask_user.clone(),
                 clock: shared.clock.clone(),
+                mcp_skills: {
+                    let shared = shared.clone();
+                    Arc::new(move || shared.mcp_skills_acting())
+                },
                 thinking: self.thinking.clone(),
                 running: Mutex::new(vec![]),
             });

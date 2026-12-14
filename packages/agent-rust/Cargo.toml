@@ -21,15 +21,18 @@ path = "src/bin/conformance_harness.rs"
 [dependencies]
 async-stream = "0.3"
 async-trait = "0.1"
+base64 = "0.22"
 futures = "0.3"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "io-util", "io-std", "net"] }
 tokio-util = "0.7"
 indexmap = "2"
+url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [lints.rust]
@@ -39,3 +42,7 @@ unsafe_code = "forbid"
 # Callbacks (`Arc<dyn Fn(...) + Send + Sync>`) are this crate's seams; an alias for each hides the
 # signature a host has to write.
 type_complexity = "allow"
+
+[dev-dependencies]
+# The test ES256 key of the enterprise tests (already in the tree through rustls).
+ring = "0.17"

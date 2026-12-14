@@ -154,6 +154,8 @@ async fn gate(
             step: None,
             subagent: None,
             tool_call_id: None,
+            code_execution: false,
+            mcp_skills: vec![],
         },
         ApprovalEvents {
             requested: &move |_| {

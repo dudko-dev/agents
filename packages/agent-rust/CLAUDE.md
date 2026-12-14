@@ -57,12 +57,30 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `forget_skill`, the guards, `SkillStore`).
 - `src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimate_tokens`: the
   cores' estimate, the same numbers).
-- `src/bin/conformance_harness.rs` — the agent-protocol core-conformance harness (core `rust`).
+- `src/mcp/` — the MCP client (`connect_mcp_http`), hand-written on `reqwest` as the Dart port's
+  is on `http` (no MCP SDK crate): `transport` (Streamable HTTP in both revisions and HTTP+SSE:
+  the JSON-RPC exchange, the bounds, the deadlines, `mcp_http_client` - the client that follows
+  no redirect), `listen` (the standing GET stream of a 2025 server), `sse_reconnect` (the backoff
+  and the reconnector of a dropped HTTP+SSE stream), `connect` (the servers' config, mounting
+  the tools, pagination, `list_changed`, refresh, close), `oauth` (OAuth 2.1: discovery, DCR /
+  CIMD, PKCE, state, `iss`, the resource, refresh, the storage trait), `enterprise` (ID-JAG: the
+  two hops, the grant target, the client assertion, redaction), `skills` + `frontmatter` (MCP
+  skills: the entry rules, names, caps, consent, the verified read, the YAML subset), `shared`
+  (the tools' mark, the instructions, the protocol and transport names, the result shapes).
+  The agent's side of MCP skills is in `src/skills.rs` (`acquire_mcp_skill`, `read_skill_file`)
+  and `src/tools/approval.rs` (`ask_mcp_skill_consent`, `tighten_for_mcp_skills`).
+- `src/bin/conformance_harness.rs` — the agent-protocol core-conformance harness (core `rust`);
+  it connects the scenario's MCP servers (`AGENT_CONFORMANCE_MCP_SERVERS`) with `connect_mcp_http`.
 - `tests/` — `common/` is the scripted HTTP endpoint on loopback; `providers.rs` (request bodies,
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs).
+  `orchestrator.rs` (the rules and whole Orchestrator runs). `mcp.rs` (the
+  transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`:
+  against `packages/test-servers`, started with Node through `tests/helpers/*.ts` (copies of the
+  Dart port's helpers; `tests/mcp_support/` is the Rust side: `LocalMcp`, and a fake HTTP server
+  on loopback for what the real one cannot be made to do). Node >= 22.6 on the machine, loopback
+  only.
 - `tools/check_licenses.py` — every crate of `Cargo.lock` under an allowed licence (`rust:licenses`).
 
 ## Commands
@@ -103,6 +121,23 @@ rule and a spec that never prints its key: each guard has a test (`tests/guards.
 `tests/agent.rs`, `tests/core.rs`, `tests/providers.rs`), and a change to one needs a mutation
 check (break it, see a test fail). The crate ships no tool that fetches a URL or runs code; one
 added later is a security boundary of its own (the cores' safe fetch is the model).
+
+MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
+verifier, an ID token or a client credential travels in its requests. Its guards, each with a
+test named `guard_*` in `tests/mcp*.rs` and a mutation check - no redirect followed (the
+transport, the OAuth token endpoint, the IdP); https except loopback for every OAuth and
+enterprise endpoint; `state` checked and single-use; PKCE S256 and no exchange without this
+flow's verifier; `iss` (RFC 9207); the resource must cover the server (RFC 8707); a token under
+its server's namespace only; the HTTP+SSE `endpoint` on the stream's origin; the message bound;
+request and connect deadlines; the pagination cap and a repeated cursor; tool names (sanitized,
+64 characters, never another server's key); `readOnlyHint`; instructions quoted and capped;
+enterprise: an answer that is not an ID-JAG sends nothing on, the grant target from checked
+discovery only (issuer, expected issuer, https, the resource), redaction in errors and logs,
+only the access token stored, the options' rules, the assertion's claims and signature; HTTP+SSE:
+a call in flight at a drop is never sent again, nothing reconnects after close or past the
+retries; skills: the entry rules, names and caps, a file only by a listed path, the verified read
+(size, digest, frontmatter), consent before the text enters the context, a refused skill never
+active, code asked while an MCP skill acts. A change to one needs its mutation check again.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.
