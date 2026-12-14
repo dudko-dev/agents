@@ -8,10 +8,10 @@ name: Flutter on-device model
 # Mechanics only, never wording.
 #
 # And A REAL TOOL CALL (the job "Real tool call"): the 360M model above never calls the tool, so a
-# second model, big enough to drive one, runs the agent's loop with one tool through the core's
-# prompted mode - the tool was run, its arguments fit its schema, its result was in a later prompt.
-# That job is slow (a model of gigabytes on a CPU), so it runs on pushes to main, by hand, and on a
-# pull request only when the request changes this file, the test or the package's dependencies.
+# second model, big enough to drive one (Phi-4-mini-instruct, 3.8B, 4-bit), runs the agent's loop
+# with one tool through the core's prompted mode. Asserted: the run finished, the tool was run, its
+# arguments fit its schema, its result was in a prompt the model was sent afterwards. About three
+# minutes on a 4-core runner, so it runs wherever this workflow does.
 #
 # All of the package's checks are here and none in ci.yml: llamadart's build hook downloads
 # prebuilt native libraries from GitHub releases on every `dart test`, and a required check must
@@ -46,6 +46,14 @@ env:
   # package checks the SHA-256 before the engine sees the file. Bump them together, on purpose.
   MODEL_URL: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f/smollm2-360m-instruct-q8_0.gguf
   MODEL_SHA256: 48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201
+  # The model of the job "Real tool call": Phi-4-mini-instruct (Microsoft, MIT - the licence file of
+  # microsoft/Phi-4-mini-instruct), GGUF Q4_K_M by unsloth (the card says `license: mit`), 2.49 GB.
+  # Measured on this runner: it drove the tool in 6 runs of 6 at temperature 0 (near-copies of one
+  # run) and in 5 of 5 at 0.7 (independent ones); granite-3.3-2b-instruct and Qwen2.5-1.5B-Instruct
+  # (both Apache-2.0, Q4_K_M) in 0 of 7 each - they answer `"actions": []` and make an answer up. Qwen2.5-3B, which live-model.yml uses, is under a research
+  # licence and was not tried. A new model is measured the same way before it replaces this one.
+  TOOL_MODEL_URL: https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct-Q4_K_M.gguf
+  TOOL_MODEL_SHA256: 88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a
 
 jobs:
   real:
@@ -148,64 +156,12 @@ jobs:
           find .dart_tool -name '*.so*' -type f | sort | while read -r f; do echo "== $f"; objdump -p "$f" 2>/dev/null | awk '/NEEDED/ {print "   ", $2}'; done
           echo "::endgroup::"
 
-  # Whether the slow job runs. Everything but a pull request: yes. A pull request: only when it
-  # changes the gate itself - this file, the tool-call test, or the package's dependencies (a
-  # llamadart bump is where the engine's drift arrives). If you edit the gate, run the gate.
-  # Nothing of the repository runs here: only the REST API is asked.
-  tool-call-gate:
-    name: Real tool call (whether to run)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      run: ${{ steps.gate.outputs.run }}
-    steps:
-      - id: gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-          PR: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" != "pull_request" ]; then
-            echo "run=true" >>"$GITHUB_OUTPUT"
-            exit 0
-          fi
-          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
-          if printf '%s\n' "$files" | grep -qxE '\.github/workflows/flutter-on-device\.yml|packages/agent-flutter-llamadart/(test/real_tool_call_test\.dart|pubspec\.yaml|pubspec\.lock)'; then
-            echo "run=true" >>"$GITHUB_OUTPUT"
-          else
-            echo "run=false" >>"$GITHUB_OUTPUT"
-            echo "This pull request does not change the gate: the real tool call is not run." >>"$GITHUB_STEP_SUMMARY"
-          fi
-
+  # The second model: big enough to DRIVE the tool. Only the tool-call test runs here - the
+  # analyze, the format check and the unit tests are the job above's.
   tool-call:
-    name: Real tool call (${{ matrix.name }}, run ${{ matrix.attempt }})
-    needs: tool-call-gate
-    if: needs.tool-call-gate.outputs.run == 'true'
+    name: Real tool call (Linux x64, CPU)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        attempt: [1, 2, 3, 4, 5]
-        name:
-          - Phi-4-mini-instruct Q4_K_M
-        include:
-          # MEASUREMENT (temporary): three candidates, each a permissively licensed instruct model
-          # in a 4-bit quantisation, pinned by revision and SHA-256.
-          - name: Phi-4-mini-instruct Q4_K_M
-            url: https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct-Q4_K_M.gguf
-            sha256: 88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a
-          - name: granite-3.3-2b-instruct Q4_K_M
-            url: https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF/resolve/7cdf86ccd1f1bb3491c9b7017b033f2e51367397/granite-3.3-2b-instruct-Q4_K_M.gguf
-            sha256: ac71e9e32c0bea919b409c5918f69ca74339854b0319c5065e4e9fb6d95c4852
-          - name: Qwen2.5-1.5B-Instruct Q4_K_M
-            url: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf
-            sha256: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: packages/agent-flutter-llamadart
@@ -235,24 +191,32 @@ jobs:
 
       - run: dart pub get
 
-      # The model, by its hash. Restored everywhere; SAVED ONLY ON MAIN, so the repository holds
-      # one copy of it (GitHub gives a repository 10 GB of caches and drops the least recently
-      # used) and a pull request never adds its own. A miss is the package's own guarded download.
+      # The model, by its hash: 2.49 GB, a quarter of the 10 GB of caches GitHub gives a
+      # repository (it drops the least recently used beyond that, and any cache not read for a
+      # week). So it is restored everywhere and SAVED ONLY ON MAIN: one copy, which pull requests
+      # read and never duplicate. A miss is the package's own guarded download (25-75 s measured),
+      # and a restored file is checked against the hash again before the engine sees it.
       - id: model-cache
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/models
-          key: on-device-model-${{ matrix.sha256 }}
+          key: on-device-model-${{ env.TOOL_MODEL_SHA256 }}
 
+      # The build hook downloads the native libraries here, as in the job above.
       - name: The real tool call
         env:
-          LLAMADART_TEST_MODEL_URL: ${{ matrix.url }}
-          LLAMADART_TEST_MODEL_SHA256: ${{ matrix.sha256 }}
+          LLAMADART_TEST_MODEL_URL: ${{ env.TOOL_MODEL_URL }}
+          LLAMADART_TEST_MODEL_SHA256: ${{ env.TOOL_MODEL_SHA256 }}
           LLAMADART_TEST_MODEL_DIR: ${{ runner.temp }}/models
           LLAMADART_TEST_REQUIRED: '1'
           LLAMADART_TEST_REPORT: ${{ runner.temp }}/tool-call.md
-          LLAMADART_TEST_TEMPERATURE: '0.7'
         run: dart test test/real_tool_call_test.dart --reporter expanded --concurrency=1
+
+      - if: github.ref == 'refs/heads/main' && steps.model-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/models
+          key: on-device-model-${{ env.TOOL_MODEL_SHA256 }}
 
       - name: Report
         if: always()
