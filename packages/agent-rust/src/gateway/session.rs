@@ -95,8 +95,6 @@ struct State {
     rows: VecDeque<(Cursor, Arc<str>)>,
     /// The size of `rows` as JSON.
     rows_bytes: usize,
-    /// The newest cursor the log dropped: nothing at or before it is written again.
-    dropped_to: Option<Cursor>,
     items: IndexMap<String, Item>,
 }
 
@@ -137,12 +135,9 @@ impl Session {
     }
 
     fn append(&self, s: &mut State, cursor: Cursor, event: &Value) {
-        // A cursor is written once: a frame is never served twice - one the log has dropped
-        // included.
+        // A cursor is written once: a frame is never served twice.
         let at = s.rows.partition_point(|r| r.0 < cursor);
-        if s.rows.get(at).is_some_and(|r| r.0 == cursor)
-            || s.dropped_to.is_some_and(|d| cursor <= d)
-        {
+        if s.rows.get(at).is_some_and(|r| r.0 == cursor) {
             return;
         }
         let json: Arc<str> = event.to_string().into();
@@ -152,11 +147,10 @@ impl Session {
         while s.rows.len() > 1
             && (s.rows.len() > self.limits.max_events || s.rows_bytes > self.limits.max_event_bytes)
         {
-            let Some((old, json)) = s.rows.pop_front() else {
+            let Some((_, json)) = s.rows.pop_front() else {
                 break;
             };
             s.rows_bytes -= json.len();
-            s.dropped_to = Some(old);
         }
         self.rows.send_modify(|n| *n += 1);
     }
