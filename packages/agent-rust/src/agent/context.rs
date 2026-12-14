@@ -1,23 +1,45 @@
 //! What the stages of one run share, and how a stage's model call is put together.
 
+use crate::attachments::{AttachmentKind, is_attachment_refusal, unsupported_attachment};
 use crate::config::{
-    AgentConfig, OutputCap, ResolvedConfig, ToolSelectionStrategy, output_cap_notice,
+    AgentConfig, OutputCap, ResolvedConfig, ToolSelectionStrategy, log_passes, output_cap_notice,
     stage_output_cap,
 };
 use crate::error::Error;
 use crate::events::AgentEvent;
 use crate::llm::generate::GenerateOptions;
+use crate::llm::model::{ContentPart, ModelMessage};
 use crate::llm::model::{LanguageModel, model_label};
 use crate::loop_types::Usage;
 use crate::prompts::{HistoryMessage, with_system};
 use crate::thinking::{Stage, resolve_thinking, thinking_for};
+use crate::tiers::{ModelTier, ResolvedEscalation};
 use crate::tools::tool::ToolSet;
 use crate::tools::wrap::{Emit, RunShared};
+use crate::util::clip;
 use regex::Regex;
 use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 use std::collections::HashSet;
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio_util::sync::CancellationToken;
+
+/// One executor tier's model.
+#[derive(Clone)]
+pub(crate) struct TierModel {
+    pub model: Arc<dyn LanguageModel>,
+    pub prompted: bool,
+    /// The model's id, as events name it.
+    pub id: String,
+}
+
+/// The executor's tiers, when `executor_tiers` is on.
+pub(crate) struct ExecutorTiers {
+    pub by_tier: BTreeMap<ModelTier, TierModel>,
+    /// The tiers that have a model, weakest first.
+    pub configured: Vec<ModelTier>,
+    pub escalation: ResolvedEscalation,
+}
 
 #[derive(Clone)]
 pub(crate) struct RunCtx {
@@ -51,6 +73,13 @@ pub(crate) struct RunCtx {
     pub user_updates: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
     /// Takes the messages queued since the last round of a step's tool loop (delivered `round`).
     pub take_round_updates: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
+    /// This run's attachments, checked and ready for a model's message.
+    pub attachments: Arc<Vec<ContentPart>>,
+    /// Their kinds, for the error that names what a model refused.
+    pub attachment_kinds: Arc<Vec<AttachmentKind>>,
+    /// Said to the model when this message carries no file but an earlier one did.
+    pub attachments_note: Option<String>,
+    pub tiers: Option<Arc<ExecutorTiers>>,
 }
 
 impl RunCtx {
@@ -83,6 +112,71 @@ impl RunCtx {
         if let Some(w) = &self.config.on_warning {
             w(message)
         }
+        if let Some(sink) = &self.config.logger
+            && log_passes(self.config.log_level.as_deref(), "warn")
+        {
+            sink("warn", message)
+        }
+    }
+
+    /// A log line (`config.logger`, when `config.log_level` lets it through) and the `log`
+    /// event of the run.
+    pub fn log(&self, level: &str, message: &str) {
+        if let Some(sink) = &self.config.logger
+            && log_passes(self.config.log_level.as_deref(), level)
+        {
+            sink(level, message)
+        }
+        self.emit(AgentEvent::Log {
+            level: level.into(),
+            message: message.into(),
+        })
+    }
+
+    /// A copy for one attempt at a step on a tier's model.
+    pub fn for_tier(&self, tier: ModelTier) -> Option<RunCtx> {
+        let t = self.tiers.as_ref()?.by_tier.get(&tier)?;
+        let mut ctx = self.clone();
+        ctx.executor_model = t.model.clone();
+        ctx.executor_prompted = t.prompted;
+        Some(ctx)
+    }
+
+    /// The first message of a call that sees the run's attachments.
+    pub fn seen(&self, prompt: &str) -> Option<Vec<ModelMessage>> {
+        if self.attachments.is_empty() {
+            return None;
+        }
+        let mut message = ModelMessage::user(prompt);
+        message.content.extend(self.attachments.iter().cloned());
+        Some(vec![message])
+    }
+
+    /// When the run carries attachments and a model call failed in a way that reads like a
+    /// refusal of them: the clear error instead.
+    pub fn image_refusal(&self, err: Error, model: &dyn LanguageModel) -> Error {
+        if self.attachments.is_empty()
+            || matches!(err, Error::AttachmentsNotSupported { .. })
+            || !is_attachment_refusal(&err)
+        {
+            return err;
+        }
+        let first = self.attachment_kinds.first().copied();
+        let kind = match first {
+            Some(k) if self.attachment_kinds.iter().all(|x| *x == k) => k,
+            _ => AttachmentKind::File,
+        };
+        let detail = format!("the provider said: {}", clip(&err.to_string(), 160));
+        unsupported_attachment(&model_label(model), kind, Some(&detail))
+    }
+
+    /// Whether `stage` streams its thoughts.
+    pub fn emits_thoughts(&self, stage: Stage) -> bool {
+        crate::thinking::stage_emits_thoughts(
+            stage,
+            self.config.thinking.as_ref(),
+            &self.config.stage_thinking,
+        )
     }
 
     pub fn window(&self) -> u64 {
@@ -130,6 +224,14 @@ pub(crate) struct StageCall {
 }
 
 impl StageCall {
+    /// A call whose model sees the run's attachments (planner, synthesizer).
+    pub fn generate_seen(&self, ctx: &RunCtx, prompt: String) -> GenerateOptions {
+        let messages = ctx.seen(&prompt);
+        let mut options = self.generate(ctx, prompt);
+        options.messages = messages;
+        options
+    }
+
     pub fn generate(&self, ctx: &RunCtx, prompt: String) -> GenerateOptions {
         GenerateOptions {
             system: Some(self.system.clone()),
@@ -163,11 +265,41 @@ pub(crate) fn stage_call(ctx: &RunCtx, stage: Stage, base_system: &str) -> Stage
         ctx.config.thinking.as_ref(),
         &ctx.config.stage_thinking,
     ));
+    let caching = ctx.config.prompt_caching.unwrap_or(true);
+    let mut provider_options = thinking.provider_options;
+    if caching {
+        // OpenAI: a prompt cache key per stage, so the requests of one stage share a shard.
+        // Anthropic: the breakpoint's lifetime, when one was asked for.
+        let cache = ctx.config.prompt_cache.as_ref();
+        let key = cache
+            .and_then(|c| c.key.clone())
+            .filter(|k| !k.is_empty())
+            .unwrap_or_else(|| format!("{}:{}", ctx.r.client_name, stage.as_str()));
+        let mut put = |provider: &str, name: &str, value: Value| {
+            let entry = provider_options
+                .entry(provider.to_string())
+                .or_insert_with(|| Value::Object(Map::new()));
+            if let Some(o) = entry.as_object_mut() {
+                o.entry(name.to_string()).or_insert(value);
+            }
+        };
+        put("openai", "promptCacheKey", Value::String(key));
+        if let Some(ttl) = cache
+            .and_then(|c| c.ttl.as_deref())
+            .filter(|t| matches!(*t, "5m" | "1h"))
+        {
+            put(
+                "anthropic",
+                "cacheControl",
+                serde_json::json!({"type": "ephemeral", "ttl": ttl}),
+            );
+        }
+    }
     StageCall {
         system: with_system(&base, ctx.config.system_prompt.as_deref()),
-        cache_system: ctx.config.prompt_caching.unwrap_or(true),
+        cache_system: caching,
         reasoning: thinking.reasoning,
-        provider_options: thinking.provider_options,
+        provider_options,
         max_output_tokens: ctx.cap(stage).tokens.filter(|t| *t > 0),
     }
 }

@@ -9,7 +9,7 @@ import { FIND_TOOLS_NAME } from '../tools/search.js'
 import { renderEarlierAttempts, type IAttemptOutcome, type IEarlierAttempt } from '../tiers.js'
 import { deadlineSignal } from '../wait-clock.js'
 import {
-  readBlocker,
+  BLOCKER,
   type IPlanStep,
   type IStepResult,
   type IToolCall,
@@ -37,12 +37,11 @@ import { toolResultForLog } from '../tools/ask-user.js'
  * Split the executor's reply into a clean summary and a structural `blocked`
  * flag. The [BLOCKER] sentinel — emitted by the executor when it can't complete
  * a step — is language-agnostic and drives the replanner; we strip every copy
- * so it never leaks into downstream prompts. `readBlocker` is the one test for it
- * (the bare leading `BLOCKER` of a small model included).
+ * so it never leaks into downstream prompts.
  */
 export const splitBlocker = (raw: string): { summary: string; blocked: boolean } => {
-  const { blocked, text } = readBlocker(raw)
-  return { summary: text.trim(), blocked }
+  if (!raw.includes(BLOCKER)) return { summary: raw.trim(), blocked: false }
+  return { summary: raw.split(BLOCKER).join('').trim(), blocked: true }
 }
 
 /**

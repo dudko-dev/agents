@@ -3,12 +3,13 @@
 //! calling, and the prompted JSON protocol (`parse.rs`) for a model that has none.
 
 use crate::error::{Error, Result};
+use crate::llm::context_editing::{ClearedInfo, ToolResultClearer, ToolResultClearing};
 use crate::llm::generate::guarded;
 use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelMessage, ModelToolCall, OutputKind,
     Role, StreamPart, ToolChoice, ToolResultOutput, ToolSpec,
 };
-use crate::loop_types::{ToolCall, Usage, read_blocker};
+use crate::loop_types::{BLOCKER_TOKEN, ToolCall, Usage};
 use crate::parse::parse_executor_response;
 use crate::prompts::render_user_messages;
 use crate::tools::schema::{strip_unknown, validate_json_schema};
@@ -25,6 +26,8 @@ pub trait ToolLoopObserver: Send {
     fn reasoning_delta(&mut self, _delta: &str) {}
     fn tool_call(&mut self, _name: &str, _input: &Value) {}
     fn tool_result(&mut self, _name: &str, _output: &Value, _ok: bool) {}
+    /// Stale tool results were replaced by stubs in the loop's conversation (context editing).
+    fn tool_results_cleared(&mut self, _info: &ClearedInfo) {}
 }
 
 /// An observer that ignores everything.
@@ -55,6 +58,14 @@ pub struct ToolLoopOptions<'a> {
     pub take_updates: Option<&'a (dyn Fn() -> Vec<String> + Send + Sync)>,
     /// Cap on what the model reads of one tool result, in characters (0 = none).
     pub max_tool_output_chars: usize,
+    /// Files sent with the first message (a run's attachments).
+    pub attachments: Vec<ContentPart>,
+    /// Context editing: stale tool results become stubs once the loop's conversation passes the
+    /// trigger (native mode; the prompted protocol re-sends no tool results).
+    pub clear_tool_results: Option<ToolResultClearing>,
+    /// Roll a cache breakpoint to the newest message of every round (with `cache_system`: the
+    /// rounds before it are read from the provider's cache).
+    pub cache_messages: bool,
 }
 
 impl<'a> ToolLoopOptions<'a> {
@@ -76,6 +87,9 @@ impl<'a> ToolLoopOptions<'a> {
             should_stop: None,
             take_updates: None,
             max_tool_output_chars: 0,
+            attachments: vec![],
+            clear_tool_results: None,
+            cache_messages: false,
         }
     }
 }
@@ -115,12 +129,20 @@ struct Parsed {
     error: Option<Error>,
 }
 
+/// The loop's first message: the prompt, and the run's attachments after it.
+fn first_message(o: &ToolLoopOptions<'_>) -> ModelMessage {
+    let mut message = ModelMessage::user(o.prompt.clone());
+    message.content.extend(o.attachments.iter().cloned());
+    message
+}
+
 async fn run_native(
     model: &dyn LanguageModel,
     o: ToolLoopOptions<'_>,
     observer: &mut dyn ToolLoopObserver,
 ) -> Result<ToolLoopResult> {
-    let mut messages = vec![ModelMessage::user(o.prompt.clone())];
+    let mut messages = vec![first_message(&o)];
+    let mut clearer = o.clear_tool_results.map(ToolResultClearer::new);
     let mut out = ToolLoopResult {
         text: String::new(),
         tool_calls: vec![],
@@ -148,10 +170,22 @@ async fn run_native(
                 input_schema: t.input_schema.clone(),
             })
             .collect();
+        // The stored conversation is never edited: the clearer keeps what it cleared by position.
+        let sent = match &mut clearer {
+            Some(clearer) => {
+                let (edited, info) = clearer.edit(&messages);
+                if let Some(info) = &info {
+                    observer.tool_results_cleared(info);
+                }
+                edited
+            }
+            None => messages.clone(),
+        };
         let call = CallOptions {
             system: o.system.clone(),
             cache_system: o.cache_system,
-            messages: messages.clone(),
+            cache_last_message: o.cache_messages,
+            messages: sent,
             tool_choice: (!offered.is_empty()).then_some(ToolChoice::Auto),
             tools: offered.clone(),
             max_output_tokens: o.max_output_tokens,
@@ -373,7 +407,7 @@ async fn run_prompted(
                 .collect(),
         }
     };
-    let mut messages = vec![ModelMessage::user(o.prompt.clone())];
+    let mut messages = vec![first_message(&o)];
     let mut out = ToolLoopResult {
         text: String::new(),
         tool_calls: vec![],
@@ -408,7 +442,7 @@ async fn run_prompted(
         out.finish_reason = Some(result.finish_reason);
         let parsed = parse_executor_response(&result.text);
         out.text = parsed.reply.clone();
-        if read_blocker(&parsed.reply).0 || parsed.actions.is_empty() {
+        if parsed.reply.contains(BLOCKER_TOKEN) || parsed.actions.is_empty() {
             break;
         }
         let batch: Vec<Value> = parsed

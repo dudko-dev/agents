@@ -505,36 +505,6 @@ void main() {
     },
   );
 
-  // The defect as it was seen: a prompted-mode model answers the step with the bare word in its
-  // JSON envelope. The step is blocked and the replanner is asked - the run does not go on as if
-  // the step had produced an answer.
-  test('a step whose reply is the bare BLOCKER is blocked and reaches the replanner', () async {
-    server = await startLocalOpenAI((req) {
-      switch (stageOf(req)) {
-        case 'planner':
-          return ScriptedReply(
-            text: jsonEncode({
-              'reply': 'ok',
-              'plan': ['Read the file'],
-            }),
-          );
-        case 'executor':
-          return ScriptedReply(text: jsonEncode({'reply': 'BLOCKER', 'actions': <Object?>[]}));
-        case 'replanner':
-          return ScriptedReply(text: replan('finish'));
-        default:
-          return const ScriptedReply(text: 'Could not read the file.');
-      }
-    });
-    final agent = await createAgent(
-      AgentConfig(model: spec(server), toolMode: 'prompted', logLevel: 'silent'),
-    );
-    final result = await agent.run('hello');
-    expect(result.trace.single.blocked, isTrue);
-    expect(result.trace.single.summary, isNot(contains('BLOCKER')));
-    expect(server.requests.map(stageOf), contains('replanner'));
-  });
-
   test('the output cap cuts a step: blocked, and the summary says so', () async {
     server = await startLocalOpenAI((req) {
       if (stageOf(req) == 'replanner') return ScriptedReply(text: replan('finish'));

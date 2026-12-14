@@ -117,63 +117,6 @@ export interface IStepResult {
  */
 export const BLOCKER = '[BLOCKER]'
 
-/** The sentinel's word, as a model that drops the brackets writes it. */
-const BLOCKER_WORD = 'BLOCKER'
-
-/** What a model plausibly wraps the leading word in: `**BLOCKER**`, `(BLOCKER)`, a half-bracket. */
-const BLOCKER_WRAPS: readonly (readonly [string, string])[] = [
-  ['**', '**'],
-  ['`', '`'],
-  ['(', ')'],
-  ['<', '>'],
-  ['[', ''],
-  ['', ']'],
-  ['', ''],
-]
-
-/** What may follow the leading word for it to be the sentinel (or the reply ends there). */
-const BLOCKER_FOLLOWS = ' \t\n\r:-.,'
-
-/** What is dropped between the leading word and the reason after it. */
-const BLOCKER_SEPARATORS = `${BLOCKER_FOLLOWS}\u2013\u2014`
-
-/**
- * How many characters of `text` (already trimmed at the start) the bare sentinel takes, or 0. A
- * small model writes the word without its brackets (`BLOCKER`, `BLOCKER: no such file`). It
- * counts only in UPPERCASE and only as the reply's LEADING token: the word in a sentence ("the
- * main BLOCKER is ..."), in another case, or as part of a longer one (`BLOCKERS`, `BLOCKER_X`)
- * is ordinary text - a false positive turns a good answer into a blocked step.
- */
-const leadingBlockerLength = (text: string): number => {
-  for (const [open, close] of BLOCKER_WRAPS) {
-    const token = `${open}${BLOCKER_WORD}${close}`
-    if (!text.startsWith(token)) continue
-    const next = text.charAt(token.length)
-    if (next === '' || BLOCKER_FOLLOWS.includes(next)) return token.length
-  }
-  return 0
-}
-
-/**
- * THE test for the sentinel, used wherever a reply is read for it: whether the executor said it
- * could not complete the step, and the reply without the sentinel. Blocked on the exact
- * `[BLOCKER]` anywhere, or on the bare word leading the reply (see `leadingBlockerLength`). The
- * text comes back trimmed, without any copy of the sentinel and without the separator after a
- * leading bare word, so the reason reads cleanly; a reply that is not blocked comes back as is.
- */
-export const readBlocker = (raw: string): { blocked: boolean; text: string } => {
-  const start = raw.trimStart()
-  const lead = leadingBlockerLength(start)
-  if (lead === 0 && !raw.includes(BLOCKER)) return { blocked: false, text: raw }
-  let rest = start
-  if (lead > 0) {
-    let end = lead
-    while (end < start.length && BLOCKER_SEPARATORS.includes(start.charAt(end))) end++
-    rest = start.slice(end)
-  }
-  return { blocked: true, text: rest.split(BLOCKER).join('').trim() }
-}
-
 export const emptyUsage = (): IUsage => ({
   inputTokens: 0,
   outputTokens: 0,

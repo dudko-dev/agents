@@ -126,6 +126,9 @@ pub struct RunShared {
     pub(crate) journal: Option<Arc<crate::agent::journal::JournalScope>>,
     /// The cap on what the model reads of a tool's result: what the journal records as read.
     pub(crate) max_tool_output_chars: usize,
+    /// The writes of the step in flight, while it may be escalated to a stronger tier (else
+    /// `None`, and nothing reads it).
+    pub(crate) step_writes: Mutex<Option<crate::tiers::StepWrites>>,
 }
 
 impl RunShared {
@@ -212,11 +215,37 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         } else if let Some(channel) = &shared.ask_user {
                             channel.asked.fetch_add(1, Ordering::Relaxed);
                         }
-                        return crate::agent::journal::replayed_result(hit);
+                        let replayed = crate::agent::journal::replayed_result(hit);
+                        if !read_only
+                            && let Ok(output) = &replayed
+                            && let Some(w) = shared.step_writes.lock().unwrap().as_mut()
+                            && !w.has(&name, &input)
+                        {
+                            w.record(&name, &input, output);
+                        }
+                        return replayed;
                     }
                     let (journal, cancel) = (shared.journal.clone(), ctx.cancel.clone());
                     let max_chars = shared.max_tool_output_chars;
+                    let (write_name, write_input) = (name.clone(), input.clone());
                     let ran = async {
+                    // A write that already succeeded in an EARLIER attempt at this step (the
+                    // step was escalated to a stronger model) is not made again: its result
+                    // then is the answer. Before the budget and the consent gate - a call that
+                    // is not made costs neither. Read-only and built-in tools are never held.
+                    if !read_only {
+                        let earlier = shared
+                            .step_writes
+                            .lock()
+                            .unwrap()
+                            .as_ref()
+                            .and_then(|w| w.replayed(&name, &input));
+                        if let Some(output) = earlier {
+                            return Ok(serde_json::Value::String(
+                                crate::tiers::replay_output(&output),
+                            ));
+                        }
+                    }
                     if !builtin {
                         let mcp_skills = if code_execution {
                             shared.mcp_skills_acting()
@@ -291,6 +320,13 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     .await
                     }
                     .await;
+                    if !read_only
+                        && let Ok(output) = &ran
+                        && !crate::tiers::is_replayed_tool_output(output)
+                        && let Some(w) = shared.step_writes.lock().unwrap().as_mut()
+                    {
+                        w.record(&write_name, &write_input, output);
+                    }
                     // On record before the model reads it: a failed append ends the run.
                     if let (Some(journal), Some(at)) = (&journal, &at)
                         && (ran.is_ok() || crate::agent::journal::worth_recording_result(&ran, &cancel))

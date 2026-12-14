@@ -75,6 +75,39 @@ pub enum ReplanAfter {
     Predicate(Arc<dyn Fn(&StepResult) -> bool + Send + Sync>),
 }
 
+/// Executor models by tier (`executorTiers`). Off unless `light` or `strong` is set; `standard`
+/// is the agent's own model unless given here. With tiers on, the planner marks every step with
+/// a `complexity` and the executor runs it on that tier's model (low -> light, medium ->
+/// standard, high -> strong); a tier that is not configured falls back to the nearest one.
+#[derive(Clone, Default)]
+pub struct ExecutorTiersConfig {
+    pub light: Option<StageModel>,
+    pub standard: Option<StageModel>,
+    pub strong: Option<StageModel>,
+}
+
+/// Prompt caching beyond on / off (`promptCaching: { ttl, key }`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PromptCacheOptions {
+    /// Anthropic's cache lifetime: `5m` (the default there) or `1h`.
+    pub ttl: Option<String>,
+    /// OpenAI's prompt cache key, in place of `<client name>:<stage>`.
+    pub key: Option<String>,
+}
+
+/// Where the agent's log lines go: `(level, message)`, `level` one of `error` | `warn` | `info`
+/// | `debug`.
+pub type LoggerSink = Arc<dyn Fn(&str, &str) + Send + Sync>;
+
+const LOG_LEVELS: [&str; 5] = ["silent", "error", "warn", "info", "debug"];
+
+/// Whether a line of `level` passes `log_level` (unknown or absent = `warn`).
+pub fn log_passes(log_level: Option<&str>, level: &str) -> bool {
+    let rank = |l: &str| LOG_LEVELS.iter().position(|x| *x == l);
+    let max = log_level.and_then(rank).unwrap_or(2);
+    rank(level).is_some_and(|r| r > 0 && r <= max)
+}
+
 /// Everything an agent is made of. Only `model` is required.
 #[derive(Clone)]
 pub struct AgentConfig {
@@ -135,8 +168,24 @@ pub struct AgentConfig {
     /// The agent's notebook of lessons (`save_skill` / `forget_skill`).
     pub learning: Option<crate::learning::LearningConfig>,
     pub prompts: Prompts,
-    /// Mark the system prompt as a cache breakpoint (default true).
+    /// Mark the system prompt as a cache breakpoint, roll one over a step's tool loop and send
+    /// OpenAI a prompt cache key per stage (default true).
     pub prompt_caching: Option<bool>,
+    /// The cache's lifetime and key, when prompt caching is on.
+    pub prompt_cache: Option<PromptCacheOptions>,
+    /// What the executor model takes besides text: a `Some(false)` refuses that kind of
+    /// attachment before a token is spent.
+    pub inputs: Option<crate::attachments::AgentInputs>,
+    /// The older switch for pictures (`inputs.images` wins).
+    pub vision: Option<bool>,
+    /// Executor models by tier.
+    pub executor_tiers: Option<ExecutorTiersConfig>,
+    /// Retries of a failed step on a stronger tier. On when `executor_tiers` is on.
+    pub escalation: Option<crate::tiers::EscalationConfig>,
+    /// `silent` | `error` | `warn` (the default) | `info` | `debug`: what reaches `logger`.
+    pub log_level: Option<String>,
+    /// The agent's log lines (`None`: dropped; warnings still reach `on_warning`).
+    pub logger: Option<LoggerSink>,
     /// Instructions of connected MCP servers, added to the planner's and the executor's system
     /// prompt. `None`: rendered from the mounted MCP tools (each carries its server's);
     /// `Some("")`: off; any other text is used as it is.
@@ -218,6 +267,13 @@ impl AgentConfig {
             learning: None,
             prompts: Prompts::default(),
             prompt_caching: None,
+            prompt_cache: None,
+            inputs: None,
+            vision: None,
+            executor_tiers: None,
+            escalation: None,
+            log_level: None,
+            logger: None,
             mcp_instructions: None,
             mcp_skills: None,
             mcp_servers: indexmap::IndexMap::new(),

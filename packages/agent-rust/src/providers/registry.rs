@@ -4,12 +4,15 @@
 
 use crate::error::{Error, Result};
 use crate::llm::model::LanguageModel;
+use crate::llm::model::{CallOptions, ModelResponse, PartStream};
 use crate::providers::anthropic::AnthropicModel;
 use crate::providers::google::GoogleModel;
 use crate::providers::http_util::HttpSettings;
 use crate::providers::openai_compatible::OpenAICompatibleModel;
+use crate::thinking::merge_provider_options;
+use serde_json::{Map, Value};
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock, RwLock};
 
 /// Where API keys live. The agent never stores a key: it asks for one by its reference.
 #[async_trait::async_trait]
@@ -29,9 +32,10 @@ impl CredentialStore for MapCredentialStore {
 }
 
 /// A model named by its provider.
-#[derive(Clone, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Default)]
 pub struct ProviderModelSpec {
-    /// `openai` | `anthropic` | `google` | `xai` | `deepseek` | `openai-compatible`
+    /// `openai` | `anthropic` | `google` | `xai` | `deepseek` | `openai-compatible` | a type a
+    /// host registered with [`register_provider`]
     pub provider_type: String,
     pub model: String,
     /// Required for `openai-compatible`.
@@ -39,6 +43,10 @@ pub struct ProviderModelSpec {
     pub credential_ref: Option<String>,
     pub api_key: Option<String>,
     pub headers: Vec<(String, String)>,
+    /// Provider options sent with EVERY call of this model, keyed by provider (`openai`,
+    /// `anthropic`, `google`, or the provider's own name) - what a call itself sets (thinking,
+    /// the cache key) is laid over them.
+    pub provider_options: Map<String, Value>,
 }
 
 impl std::fmt::Debug for ProviderModelSpec {
@@ -76,16 +84,23 @@ impl ProviderModelSpec {
         self.api_key = Some(key.into());
         self
     }
+
+    pub fn provider_options(mut self, options: Map<String, Value>) -> Self {
+        self.provider_options = options;
+        self
+    }
 }
 
 /// A stage's own settings laid over the agent's base spec.
-#[derive(Clone, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Default)]
 pub struct StageOverride {
     pub model: Option<String>,
     pub base_url: Option<String>,
     pub credential_ref: Option<String>,
     pub api_key: Option<String>,
     pub headers: Option<Vec<(String, String)>>,
+    /// In place of the base's `provider_options` (not merged with them).
+    pub provider_options: Option<Map<String, Value>>,
 }
 
 /// What a model slot of the config takes.
@@ -123,6 +138,83 @@ pub const PROVIDER_TYPES: [&str; 6] = [
     "anthropic",
     "google",
 ];
+
+/// What a provider factory is handed besides the spec and its key.
+pub struct ProviderBuild<'a> {
+    pub client_name: &'a str,
+    /// How the built-in providers send requests: a factory may use the same client and retries.
+    pub http: &'a HttpSettings,
+}
+
+/// Builds a model of one provider type from a resolved spec and its key (read from the
+/// [`CredentialStore`] by the registry; `None` when the spec names none).
+pub type ProviderFactory = Arc<
+    dyn Fn(&ProviderModelSpec, Option<String>, &ProviderBuild<'_>) -> Result<Arc<dyn LanguageModel>>
+        + Send
+        + Sync,
+>;
+
+static REGISTERED: LazyLock<RwLock<HashMap<String, ProviderFactory>>> =
+    LazyLock::new(|| RwLock::new(HashMap::new()));
+
+/// Add a provider type the host builds itself (`registerProvider`): a spec with this
+/// `provider_type` is handed to `factory`. Process-wide, like the other cores' registry. A
+/// built-in type cannot be replaced: a spec that says `anthropic` goes to Anthropic.
+pub fn register_provider(provider_type: impl Into<String>, factory: ProviderFactory) -> Result<()> {
+    let provider_type = provider_type.into();
+    if provider_type.is_empty() || PROVIDER_TYPES.contains(&provider_type.as_str()) {
+        return Err(Error::Config(format!(
+            "registerProvider: \"{provider_type}\" is a built-in provider type and cannot be replaced"
+        )));
+    }
+    REGISTERED.write().unwrap().insert(provider_type, factory);
+    Ok(())
+}
+
+/// Remove a registered provider type (`true` when there was one).
+pub fn unregister_provider(provider_type: &str) -> bool {
+    REGISTERED.write().unwrap().remove(provider_type).is_some()
+}
+
+/// The provider types the registry can build: the built-in ones, then the registered ones.
+pub fn provider_types() -> Vec<String> {
+    let mut registered: Vec<String> = REGISTERED.read().unwrap().keys().cloned().collect();
+    registered.sort();
+    PROVIDER_TYPES
+        .iter()
+        .map(|t| t.to_string())
+        .chain(registered)
+        .collect()
+}
+
+/// A model with its spec's `provider_options` under every call's own.
+struct WithProviderOptions {
+    inner: Arc<dyn LanguageModel>,
+    options: Map<String, Value>,
+}
+
+impl WithProviderOptions {
+    fn laid_under(&self, mut call: CallOptions) -> CallOptions {
+        call.provider_options = merge_provider_options(&self.options, &call.provider_options);
+        call
+    }
+}
+
+#[async_trait::async_trait]
+impl LanguageModel for WithProviderOptions {
+    fn provider(&self) -> &str {
+        self.inner.provider()
+    }
+    fn model_id(&self) -> &str {
+        self.inner.model_id()
+    }
+    async fn do_stream(&self, options: CallOptions) -> Result<PartStream> {
+        self.inner.do_stream(self.laid_under(options)).await
+    }
+    async fn do_generate(&self, options: CallOptions) -> Result<ModelResponse> {
+        self.inner.do_generate(self.laid_under(options)).await
+    }
+}
 
 fn default_base_url(provider_type: &str) -> Option<&'static str> {
     Some(match provider_type {
@@ -188,6 +280,9 @@ pub fn resolve_stage(
                 credential_ref: ov.credential_ref.or_else(|| base.credential_ref.clone()),
                 api_key: ov.api_key.or_else(|| base.api_key.clone()),
                 headers: ov.headers.unwrap_or_else(|| base.headers.clone()),
+                provider_options: ov
+                    .provider_options
+                    .unwrap_or_else(|| base.provider_options.clone()),
             })?))
         }
     }
@@ -234,13 +329,36 @@ pub async fn build_model(
         ModelRef::Spec(spec) => spec,
     };
     let ty = spec.provider_type.as_str();
-    if !PROVIDER_TYPES.contains(&ty) {
+    let registered = REGISTERED.read().unwrap().get(ty).cloned();
+    if !PROVIDER_TYPES.contains(&ty) && registered.is_none() {
         return Err(Error::Config(format!(
-            "unknown provider \"{ty}\" (built in: {}; for another one pass your own LanguageModel)",
+            "unknown provider \"{ty}\" (built in: {}; add one with register_provider, or pass your own LanguageModel)",
             PROVIDER_TYPES.join(", ")
         )));
     }
     let key = resolve_api_key(spec, credentials, warn).await?;
+    let built = build_of(spec, ty, key, registered, client_name, http)?;
+    Ok(if spec.provider_options.is_empty() {
+        built
+    } else {
+        Arc::new(WithProviderOptions {
+            inner: built,
+            options: spec.provider_options.clone(),
+        })
+    })
+}
+
+fn build_of(
+    spec: &ProviderModelSpec,
+    ty: &str,
+    key: Option<String>,
+    registered: Option<ProviderFactory>,
+    client_name: &str,
+    http: &HttpSettings,
+) -> Result<Arc<dyn LanguageModel>> {
+    if let Some(factory) = registered {
+        return factory(spec, key, &ProviderBuild { client_name, http });
+    }
     Ok(match ty {
         "anthropic" => {
             let mut m = AnthropicModel::new(&spec.model)
