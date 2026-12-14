@@ -561,6 +561,9 @@ async fn run_agent_node(
     config.learning = None;
     // A node writes no checkpoint of its own.
     config.persistence = None;
+    // A helper runs on the agent's own executor model: no tiers, no escalation of its own.
+    config.executor_tiers = None;
+    config.escalation = None;
     config.seed = Some(SpawnSeed {
         approval: deps.approval.clone(),
         subagent: SubagentRef {

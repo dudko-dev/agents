@@ -1,6 +1,6 @@
 //! `create_agent` and the loop of one run (`runner.ts`).
 
-use super::context::RunCtx;
+use super::context::{ExecutorTiers, RunCtx, TierModel};
 use super::control::RunControl;
 use super::journal::{JournalScope, JournaledModel, load_journal};
 use super::persistence::ConversationTurn;
@@ -9,7 +9,11 @@ use super::persistence::{
     resolve_run_id, resume_attempt_of,
 };
 use super::stages::{
-    create_plan, decide_replan, execute_step, should_replan, synthesize_answer, triage,
+    StepAttempt, create_plan, decide_replan, execute_step, should_replan, synthesize_answer, triage,
+};
+use crate::attachments::{
+    AttachmentKind, RunFile, accepts, attached_mark, attachment_kind, attachment_parts,
+    has_attached_mark, unsupported_attachment,
 };
 use crate::config::{
     AgentConfig, Planning, ReplanAfter, ResolvedConfig, Synthesize, ToolSelectionStrategy,
@@ -20,7 +24,8 @@ use crate::events::{AgentEvent, EventEnvelope, NodeTag, RunResumed, TaggedEmit};
 use crate::learning::Notebook;
 use crate::limits::{LimitBreach, check_limits};
 use crate::llm::model::LanguageModel;
-use crate::loop_types::{Plan, PlanStep, StepResult, Usage};
+use crate::llm::model::model_label;
+use crate::loop_types::{Plan, PlanStep, StepResult, ToolCall, Usage};
 use crate::memory::compress::{
     CompressOptions, compact_steps, compress_history, estimate_messages_tokens, estimate_tokens,
 };
@@ -40,10 +45,16 @@ use crate::skills::{
 use crate::subagent::{
     SPAWN_SUBAGENT_TOOL, SpawnDeps, create_spawn_run, create_spawn_tool, resolve_dynamic_subagents,
 };
+use crate::texts::PROMPTS__NO_ATTACHMENT_NOTE;
 use crate::texts::{
     EXECUTOR__TIMED_OUT_STEP_NOTE, RUNNER__ACTION_NO_TOOLS, RUNNER__ACTION_NOTHING_DONE,
 };
 use crate::thinking::{Stage, ThinkingConfig, reasons_by_default};
+use crate::tiers::{
+    EarlierAttempt, ModelTier, StepEscalation, StepWrites, escalation_reason_of,
+    is_escalatable_error, is_replayed_tool_output, next_stronger_tier, pick_tier,
+    resolve_escalation,
+};
 use crate::tools::approval::ApprovalState;
 use crate::tools::ask_user::{ASK_USER_TOOL, AskUserChannel, create_ask_user_tool};
 use crate::tools::mode::{ToolMode, select_tool_mode};
@@ -57,6 +68,7 @@ use crate::util::{clip, clip_for_log, len16, now_ms, random_uuid};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::json;
+use std::collections::BTreeMap;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -113,6 +125,13 @@ pub struct RunOptions {
     /// This run's thinking, in place of the config's top-level `thinking` (a stage's own entry
     /// in `stage_thinking` is kept). The run's helpers and graph nodes think as it does.
     pub thinking: Option<ThinkingConfig>,
+    /// Pictures the user attached to this message: the planner, the executor and the
+    /// synthesizer see them. A model known not to take pictures ends the run with a clear
+    /// error before a token is spent. Checked first (count, size, media type, strict base64);
+    /// a URL is passed to the provider, never fetched here.
+    pub images: Vec<RunFile>,
+    /// Other attachments (PDFs, text files), under the same rules, per kind.
+    pub files: Vec<RunFile>,
 }
 
 struct Core {
@@ -131,6 +150,8 @@ struct Core {
     tool_catalog: String,
     tool_def_tokens: u64,
     reasoning: Arc<Mutex<HashSet<Stage>>>,
+    /// The executor's tiers (models not journaled: a run wraps them).
+    tiers: Option<Arc<ExecutorTiers>>,
     approval: Arc<ApprovalState>,
     spawn: Option<Arc<SpawnDeps>>,
     book: Option<Arc<SkillBook>>,
@@ -199,7 +220,51 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
         Some(s) => build(Some(s), "synthesizer").await?,
         None => executor_model.clone(),
     };
+    // Executor tiers: on once `light` or `strong` names a model; `standard` is the agent's own
+    // model unless given.
+    let tiers = match config
+        .executor_tiers
+        .as_ref()
+        .filter(|t| t.light.is_some() || t.strong.is_some())
+    {
+        None => None,
+        Some(t) => {
+            let mut by_tier = BTreeMap::new();
+            for (tier, stage, name) in [
+                (ModelTier::Light, &t.light, "executorTiers.light"),
+                (ModelTier::Standard, &t.standard, "executorTiers.standard"),
+                (ModelTier::Strong, &t.strong, "executorTiers.strong"),
+            ] {
+                let model = match (stage, tier) {
+                    (Some(stage), _) => build(Some(stage), name).await?,
+                    (None, ModelTier::Standard) => executor_model.clone(),
+                    (None, _) => continue,
+                };
+                by_tier.insert(
+                    tier,
+                    TierModel {
+                        prompted: select_tool_mode(&*model, config.tool_mode) == ToolMode::Prompted,
+                        id: model.model_id().to_string(),
+                        model,
+                    },
+                );
+            }
+            Some(Arc::new(ExecutorTiers {
+                configured: by_tier.keys().copied().collect(),
+                by_tier,
+                escalation: resolve_escalation(config.escalation.as_ref(), true),
+            }))
+        }
+    };
     let mut reasoning = HashSet::new();
+    // A tier whose model reasons by default: the executor gets no default output cap.
+    if let Some(t) = &tiers
+        && t.by_tier
+            .values()
+            .any(|m| reasons_by_default(m.model.model_id()))
+    {
+        reasoning.insert(Stage::Executor);
+    }
     for (stage, model) in [
         (Stage::Planner, &planner_model),
         (Stage::Replanner, &planner_model),
@@ -434,6 +499,7 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
             tool_catalog,
             tool_def_tokens,
             reasoning: Arc::new(Mutex::new(reasoning)),
+            tiers,
             approval,
             spawn,
             learning_nudge: learning.as_ref().is_some_and(|l| l.nudge),
@@ -528,6 +594,10 @@ struct Run<'a> {
     /// fails inside a step is recorded as this, so that a resume replays the step from its
     /// first call with the counts it had then.
     boundary: Option<RunSnapshot>,
+    /// The mark a stored user message carries for this run's attachments ("" without any).
+    attached_mark: String,
+    /// Escalations made in this run (a resume starts from its checkpoint's).
+    escalations: u32,
 }
 
 /// Where the step loop stands: what a checkpoint is made of.
@@ -598,9 +668,9 @@ impl Run<'_> {
                 .map(|s| s.active_names())
                 .unwrap_or_default(),
             discovered: shared.discovered.lock().unwrap().clone(),
-            attachments: 0,
+            attachments: self.ctx.attachments.len() as u32,
             user_updates: (!updates.is_empty()).then_some(updates),
-            escalations: None,
+            escalations: (self.escalations > 0).then_some(self.escalations),
             subagents_spawned: (top && spawned > 0).then_some(spawned),
             questions_asked: (top && asked > 0).then_some(asked),
             attempt: Some(i64::from(self.attempt)),
@@ -758,6 +828,17 @@ impl Agent {
             }
             None => &core.config,
         };
+        // The attachments, checked before anything is emitted or spent: a bad one is the
+        // caller's error.
+        let files: Vec<RunFile> = options
+            .images
+            .iter()
+            .chain(&options.files)
+            .cloned()
+            .collect();
+        let attachments = Arc::new(attachment_parts(&files)?);
+        let attachment_kinds: Arc<Vec<AttachmentKind>> =
+            Arc::new(files.iter().map(attachment_kind).collect());
         let seed = config.seed.clone();
         // A helper's run and a graph node's write no checkpoint: the run that started them does.
         let persistence = match &seed {
@@ -955,6 +1036,7 @@ impl Agent {
             parent_mcp_skills: seed.as_ref().map(|s| s.mcp_skills.clone()),
             journal: journal.clone(),
             max_tool_output_chars: core.r.compaction.max_tool_output_chars,
+            step_writes: Mutex::new(None),
         });
         if let Some(journal) = &journal {
             journal.attach(emit.clone());
@@ -1065,6 +1147,29 @@ impl Agent {
                 let deliver = deliver.clone();
                 Arc::new(move || deliver("round")) as Arc<dyn Fn() -> Vec<String> + Send + Sync>
             }),
+            attachments,
+            attachment_kinds: attachment_kinds.clone(),
+            attachments_note: None,
+            tiers: core.tiers.as_ref().map(|t| {
+                Arc::new(ExecutorTiers {
+                    by_tier: t
+                        .by_tier
+                        .iter()
+                        .map(|(tier, m)| {
+                            (
+                                *tier,
+                                TierModel {
+                                    model: journaled(&m.model, "executor"),
+                                    prompted: m.prompted,
+                                    id: m.id.clone(),
+                                },
+                            )
+                        })
+                        .collect(),
+                    configured: t.configured.clone(),
+                    escalation: t.escalation,
+                })
+            }),
         };
         let mut run = Run {
             core,
@@ -1092,7 +1197,14 @@ impl Agent {
             deliver,
             journal: journal.clone(),
             boundary: None,
+            attached_mark: attached_mark(&files),
+            escalations: 0,
         };
+        run.escalations = run
+            .resumed
+            .as_ref()
+            .and_then(|r| r.escalations)
+            .unwrap_or(0);
         emit(AgentEvent::RunStart {
             goal: goal.to_string(),
             run_id: Some(run_id),
@@ -1106,9 +1218,30 @@ impl Agent {
         }
         let planning = options.planning.unwrap_or(config.planning);
         let mut progress = Progress::default();
-        let outcome = run
-            .run_core(goal, planning, &mut result, &mut progress)
-            .await;
+        // What the executor model takes: a kind it is known (or said) not to take ends the run
+        // here, before a token is spent, with a message a person can act on.
+        let text_only = core.executor_prompted;
+        let executor = &*core.executor_model;
+        let refused = attachment_kinds.iter().copied().find(|kind| {
+            accepts(
+                *kind,
+                config.inputs.as_ref(),
+                config.vision,
+                executor,
+                text_only,
+            ) == Some(false)
+        });
+        let outcome = match refused {
+            Some(kind) => Err(unsupported_attachment(
+                &model_label(executor),
+                kind,
+                text_only.then_some("it runs in the text-only prompted tool mode"),
+            )),
+            None => {
+                run.run_core(goal, planning, &mut result, &mut progress)
+                    .await
+            }
+        };
         result.usage = *usage.lock().unwrap();
         if let Some(state) = &skills_state {
             result.skills = state.active_names();
@@ -1236,8 +1369,18 @@ impl Run<'_> {
                 content: m.content.clone(),
             })
             .collect();
+        // No file now, but one in an earlier turn: the model is told, or it answers about a
+        // file it cannot see.
+        if self.ctx.attachments.is_empty()
+            && history
+                .iter()
+                .any(|m| m.role == "user" && has_attached_mark(&m.content))
+        {
+            self.ctx.attachments_note = Some(PROMPTS__NO_ATTACHMENT_NOTE.to_string());
+        }
         if resumed.is_none() {
-            self.remember("user", goal).await;
+            let said = format!("{goal}{}", self.attached_mark);
+            self.remember("user", &said).await;
         }
         // A resumed run's skills are active again; an MCP server's is read (verified, let in)
         // first, and one that cannot be is left out.
@@ -1567,45 +1710,204 @@ impl Run<'_> {
             p.in_flight = Some(step.clone());
             let index = result.trace.len() + 1;
             let total = index + p.remaining.len();
+            let tiers = self.ctx.tiers.clone();
+            let routed = tiers
+                .as_ref()
+                .and_then(|t| pick_tier(step.complexity.as_deref(), &t.configured));
+            let model_of = |tier: ModelTier| {
+                tiers
+                    .as_ref()
+                    .and_then(|t| t.by_tier.get(&tier))
+                    .map(|m| m.id.clone())
+            };
             emit(AgentEvent::StepStart {
                 step: step.clone(),
                 index,
                 total,
+                tier: routed.map(|(tier, _)| tier),
+                model: routed.and_then(|(tier, _)| model_of(tier)),
+                tier_reason: routed.map(|(_, reason)| reason.to_string()),
             });
-            let over = |extra: &Usage| self.breach(Some(extra)).is_some();
-            let step_result =
-                match execute_step(&self.ctx, goal, &step, index, total, &p.done, &over).await {
-                    Ok(out) => {
+            // What the step reached, for a result written after a failure.
+            let mut reached: (Option<ModelTier>, Option<String>, Vec<StepEscalation>) =
+                (None, None, vec![]);
+            let mut made: Vec<ToolCall> = vec![];
+            let attempted: Result<StepResult> = match (&tiers, routed) {
+                (Some(t), Some((first, _))) => {
+                    let mut tier = first;
+                    let mut earlier: Vec<EarlierAttempt> = vec![];
+                    if t.escalation.enabled && next_stronger_tier(tier, &t.configured).is_some() {
+                        *self.ctx.shared.step_writes.lock().unwrap() = Some(StepWrites::default());
+                    }
+                    let looped = loop {
+                        reached.0 = Some(tier);
+                        reached.1 = model_of(tier);
+                        let calls = Arc::new(Mutex::new(Vec::<ToolCall>::new()));
+                        let over = |extra: &Usage| self.breach(Some(extra)).is_some();
+                        let tried = execute_step(
+                            &self.ctx,
+                            goal,
+                            &step,
+                            index,
+                            total,
+                            &p.done,
+                            &over,
+                            StepAttempt {
+                                tier: Some(tier),
+                                earlier: earlier.clone(),
+                                calls: Some(calls.clone()),
+                            },
+                        )
+                        .await;
+                        if let Ok(out) = &tried {
+                            self.bump(&out.usage, "execute");
+                        }
+                        let before: Vec<ToolCall> =
+                            earlier.iter().flat_map(|a| a.tool_calls.clone()).collect();
+                        let may = t.escalation.enabled
+                            && (reached.2.len() as u32) < t.escalation.max_per_step
+                            && self.escalations < t.escalation.max_per_run
+                            && !self.ctx.aborted()
+                            && self.breach(None).is_none();
+                        let next = if may {
+                            next_stronger_tier(tier, &t.configured)
+                        } else {
+                            None
+                        };
+                        let reason = next.and_then(|_| match &tried {
+                            Err(err) => is_escalatable_error(err).then_some("error"),
+                            Ok(out) => escalation_reason_of(&out.outcome),
+                        });
+                        let (Some(next), Some(reason)) = (next, reason) else {
+                            break match tried {
+                                Err(err) => {
+                                    made = before;
+                                    made.extend(calls.lock().unwrap().iter().cloned());
+                                    Err(err)
+                                }
+                                Ok(out) => {
+                                    let mut last = out.result;
+                                    let mut all = before;
+                                    all.append(&mut last.tool_calls);
+                                    last.tool_calls = all;
+                                    last.tier = reached.0;
+                                    last.model = reached.1.clone();
+                                    last.escalations =
+                                        (!reached.2.is_empty()).then(|| reached.2.clone());
+                                    Ok(last)
+                                }
+                            };
+                        };
+                        if let Err(err) = &tried {
+                            self.ctx.log(
+                                "warn",
+                                &format!(
+                                    "the {} model failed on step {index}, retrying on {}: {err}",
+                                    tier.as_str(),
+                                    next.as_str()
+                                ),
+                            );
+                        }
+                        earlier.push(match &tried {
+                            Err(err) => EarlierAttempt {
+                                tier,
+                                reason: reason.to_string(),
+                                summary: err.to_string(),
+                                tool_calls: calls.lock().unwrap().clone(),
+                            },
+                            Ok(out) => EarlierAttempt {
+                                tier,
+                                reason: reason.to_string(),
+                                summary: out.result.summary.clone(),
+                                tool_calls: out.result.tool_calls.clone(),
+                            },
+                        });
+                        reached.2.push(StepEscalation {
+                            from: tier,
+                            to: next,
+                            reason: reason.to_string(),
+                        });
+                        self.escalations += 1;
+                        if let Some(w) = self.ctx.shared.step_writes.lock().unwrap().as_mut() {
+                            w.attempt += 1;
+                        }
+                        self.ctx.log(
+                            "info",
+                            &format!(
+                                "step {index} escalated {} → {} ({reason})",
+                                tier.as_str(),
+                                next.as_str()
+                            ),
+                        );
+                        emit(AgentEvent::StepEscalated {
+                            step: step.clone(),
+                            from: tier,
+                            to: next,
+                            model: model_of(next).unwrap_or_default(),
+                            reason: reason.to_string(),
+                        });
+                        tier = next;
+                    };
+                    *self.ctx.shared.step_writes.lock().unwrap() = None;
+                    looped
+                }
+                _ => {
+                    let over = |extra: &Usage| self.breach(Some(extra)).is_some();
+                    execute_step(
+                        &self.ctx,
+                        goal,
+                        &step,
+                        index,
+                        total,
+                        &p.done,
+                        &over,
+                        StepAttempt::default(),
+                    )
+                    .await
+                    .map(|out| {
                         self.bump(&out.usage, "execute");
                         out.result
+                    })
+                }
+            };
+            let step_result = match attempted {
+                Ok(result) => result,
+                Err(err) => {
+                    if self.ctx.aborted() {
+                        return Err(err);
                     }
-                    Err(err) => {
-                        if self.ctx.aborted() {
-                            return Err(err);
-                        }
-                        let message = err.to_string();
-                        emit(AgentEvent::Error {
-                            phase: "execute".into(),
-                            error: message.clone(),
-                            code: None,
-                        });
-                        StepResult {
-                            step: step.clone(),
-                            summary: if matches!(err, Error::Timeout(_)) {
-                                format!("{message}\n{EXECUTOR__TIMED_OUT_STEP_NOTE}")
-                            } else {
-                                message
-                            },
-                            tool_calls: vec![],
-                            blocked: true,
-                            tier: None,
-                            model: None,
-                            escalations: None,
-                        }
+                    // A model that does not take the run's attachments: the run ends with
+                    // that message, not with a blocked step.
+                    if matches!(err, Error::AttachmentsNotSupported { .. }) {
+                        return Err(err);
                     }
-                };
+                    let message = err.to_string();
+                    emit(AgentEvent::Error {
+                        phase: "execute".into(),
+                        error: message.clone(),
+                        code: None,
+                    });
+                    StepResult {
+                        step: step.clone(),
+                        summary: if matches!(err, Error::Timeout(_)) {
+                            format!("{message}\n{EXECUTOR__TIMED_OUT_STEP_NOTE}")
+                        } else {
+                            message
+                        },
+                        tool_calls: made,
+                        blocked: true,
+                        tier: reached.0,
+                        model: reached.1.clone(),
+                        escalations: (!reached.2.is_empty()).then(|| reached.2.clone()),
+                    }
+                }
+            };
             result.steps = p.iter;
-            result.applied += step_result.tool_calls.iter().filter(|c| c.ok).count() as u32;
+            result.applied += step_result
+                .tool_calls
+                .iter()
+                .filter(|c| c.ok && !is_replayed_tool_output(&c.output))
+                .count() as u32;
             result.trace.push(step_result.clone());
             p.in_flight = None;
             emit(AgentEvent::StepComplete {
@@ -1730,14 +2032,22 @@ impl Run<'_> {
                     .iter()
                     .take(cap)
                     .enumerate()
-                    .map(|(i, d)| PlanStep {
-                        id: format!("r{}-{}", p.iter, i + 1),
-                        description: d.clone(),
-                        expected_outcome: None,
-                        suggested_tools: None,
-                        requires_tools: None,
-                        complexity: None,
-                        direct: None,
+                    .map(|(i, d)| {
+                        // With tiers on, a revised step carries its `[low]` tag.
+                        let (description, complexity) = if self.ctx.tiers.is_some() {
+                            crate::parse::split_complexity_tag(d)
+                        } else {
+                            (d.clone(), None)
+                        };
+                        PlanStep {
+                            id: format!("r{}-{}", p.iter, i + 1),
+                            description,
+                            expected_outcome: None,
+                            suggested_tools: None,
+                            requires_tools: None,
+                            complexity,
+                            direct: None,
+                        }
                     })
                     .collect();
                 emit(AgentEvent::PlanRevised {
