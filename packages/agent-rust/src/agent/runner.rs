@@ -2,6 +2,8 @@
 
 use super::context::RunCtx;
 use super::control::RunControl;
+use super::journal::{JournalScope, JournaledModel, load_journal};
+use super::persistence::ConversationTurn;
 use super::persistence::{
     RunPersistence, RunSnapshot, RunStatus, UserUpdate, record_resume, resolve_resume,
     resolve_run_id, resume_attempt_of,
@@ -520,6 +522,12 @@ struct Run<'a> {
     updates: Arc<Mutex<Vec<UserUpdate>>>,
     /// Takes the queued messages at a boundary (`round` | `step` | `final`).
     deliver: Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>,
+    /// The run's call journal, when its store keeps one.
+    journal: Option<Arc<JournalScope>>,
+    /// With a journal: the run as it stood when the step in flight began. A run that stops or
+    /// fails inside a step is recorded as this, so that a resume replays the step from its
+    /// first call with the counts it had then.
+    boundary: Option<RunSnapshot>,
 }
 
 /// Where the step loop stands: what a checkpoint is made of.
@@ -559,6 +567,16 @@ impl Run<'_> {
             status,
             goal: self.goal.clone(),
             session_id: self.session.clone(),
+            history: self.journal.as_ref().map(|_| {
+                self.ctx
+                    .history
+                    .iter()
+                    .map(|m| ConversationTurn {
+                        role: m.role.clone(),
+                        content: m.content.clone(),
+                    })
+                    .collect()
+            }),
             plan: p.plan.clone(),
             remaining: p.in_flight.iter().chain(&p.remaining).cloned().collect(),
             trace: result.trace.clone(),
@@ -621,7 +639,12 @@ impl Run<'_> {
     }
 
     fn bump(&self, usage: &Usage, phase: &str) {
-        (self.ctx.shared.add_usage)(usage, phase)
+        (self.ctx.shared.add_usage)(usage, phase);
+        // What the replayed calls cost when they were made is part of the run's total (its
+        // limits count it) - not spent again, so no `usage` event and not the agent's total.
+        if let Some(replayed) = self.journal.as_ref().and_then(|j| j.take_replayed_usage()) {
+            self.usage.lock().unwrap().add(&replayed);
+        }
     }
 
     fn usage(&self) -> Usage {
@@ -778,6 +801,21 @@ impl Agent {
         if goal.is_empty() {
             return Ok(result);
         }
+        // The call journal: read BEFORE the attempt is recorded - a store that cannot hand the
+        // journal over refuses the resume, and the refused resume leaves no trace.
+        let journal_hook = persistence.as_ref().and_then(|p| p.journal());
+        let recorded = match (&journal_hook, &resumed) {
+            (Some(hook), Some(r)) => {
+                let warn = config.on_warning.clone();
+                load_journal(&**hook, &r.run_id, &move |m: &str| {
+                    if let Some(w) = &warn {
+                        w(m)
+                    }
+                })
+                .await?
+            }
+            _ => vec![],
+        };
         // The resumed attempt goes on record before it says anything: a crash before its first
         // checkpoint must not let the next resume reuse the number.
         if let (Some(store), Some(r)) = (&persistence, &resumed) {
@@ -789,7 +827,22 @@ impl Agent {
             result.applied = r.applied;
             result.plan = r.plan.clone();
         }
-        let cancel = options.cancel.clone().unwrap_or_default();
+        let host_cancel = options.cancel.clone().unwrap_or_default();
+        // With a journal the run has a token of its own under the host's: an append that fails
+        // stops the run without cancelling what the host passed.
+        let cancel = match &journal_hook {
+            Some(_) => host_cancel.child_token(),
+            None => host_cancel.clone(),
+        };
+        let journal = journal_hook.map(|hook| {
+            Arc::new(JournalScope::new(
+                hook,
+                &run_id,
+                attempt,
+                recorded,
+                cancel.clone(),
+            ))
+        });
         let person_answers = Arc::new(AtomicU64::new(0));
         let seq = Arc::new(AtomicU64::new(0));
         let emit_tagged: TaggedEmit = {
@@ -900,7 +953,20 @@ impl Agent {
                 .unwrap_or_else(|| Arc::new(AtomicU32::new(0))),
             control,
             parent_mcp_skills: seed.as_ref().map(|s| s.mcp_skills.clone()),
+            journal: journal.clone(),
+            max_tool_output_chars: core.r.compaction.max_tool_output_chars,
         });
+        if let Some(journal) = &journal {
+            journal.attach(emit.clone());
+        }
+        let journaled = |model: &Arc<dyn LanguageModel>, stage: &'static str| match &journal {
+            Some(scope) => Arc::new(JournaledModel {
+                inner: model.clone(),
+                stage,
+                scope: scope.clone(),
+            }) as Arc<dyn LanguageModel>,
+            None => model.clone(),
+        };
         let memory = config.memory.clone();
         let session = match &resumed {
             Some(r) => r.session_id.clone(),
@@ -967,9 +1033,9 @@ impl Agent {
         let ctx = RunCtx {
             config: config.clone(),
             r: core.r.clone(),
-            planner_model: core.planner_model.clone(),
-            executor_model: core.executor_model.clone(),
-            synthesizer_model: core.synthesizer_model.clone(),
+            planner_model: journaled(&core.planner_model, "planner"),
+            executor_model: journaled(&core.executor_model, "executor"),
+            synthesizer_model: journaled(&core.synthesizer_model, "synthesizer"),
             planner_prompted: core.planner_prompted,
             executor_prompted: core.executor_prompted,
             tools: wrap_tools_for_run(&core.tools, &shared),
@@ -1024,6 +1090,8 @@ impl Agent {
             goal: goal.to_string(),
             updates,
             deliver,
+            journal: journal.clone(),
+            boundary: None,
         };
         emit(AgentEvent::RunStart {
             goal: goal.to_string(),
@@ -1046,9 +1114,15 @@ impl Agent {
             result.skills = state.active_names();
         }
         let mut failure = None;
+        // A journal that could not be written ended the run: a failure, not a stop.
+        let outcome = match journal.as_ref().and_then(|j| j.fatal()) {
+            Some(err) => Err(err),
+            None => outcome,
+        };
+        let journal_failed = matches!(&outcome, Err(Error::Journal(_)));
         match outcome {
             Ok(()) => {}
-            Err(_) if cancel.is_cancelled() => {
+            Err(_) if !journal_failed && cancel.is_cancelled() => {
                 emit(AgentEvent::Stopped {});
                 result.stopped = true;
             }
@@ -1073,7 +1147,15 @@ impl Agent {
                 (None, true) => RunStatus::Cancelled,
                 (None, false) => RunStatus::Complete,
             };
-            let mut closing = run.snapshot(&progress, &result, status);
+            // Stopped or failed inside a step, with a journal: the record is the run as it
+            // stood when that step began - the resume replays the step from its first call.
+            let mut closing = match (run.boundary.take(), &progress.in_flight, status) {
+                (Some(mut at), Some(_), RunStatus::Failed | RunStatus::Cancelled) => {
+                    at.status = status;
+                    at
+                }
+                _ => run.snapshot(&progress, &result, status),
+            };
             closing.text = Some(result.final_text.clone());
             closing.error = failure;
             closing.completed_at = Some(now_ms());
@@ -1109,11 +1191,19 @@ impl Run<'_> {
         let resumed = self.resumed.clone();
         let deliver = self.deliver.clone();
         // A resumed run picks its steps up where they stood: the conversation is not read again.
+        // With a journal the checkpoint carries the conversation its prompts were written with:
+        // a replayed call is asked with the same prompt.
         let mut history = match (&self.memory, &resumed) {
             (Some(m), None) => m.load(&self.session).await.unwrap_or_default(),
+            (_, Some(at)) => at
+                .history
+                .iter()
+                .flatten()
+                .map(|t| StoredMessage::new(&t.role, &t.content))
+                .collect(),
             _ => vec![],
         };
-        if by_tokens && r.compaction.auto && !history.is_empty() {
+        if resumed.is_none() && by_tokens && r.compaction.auto && !history.is_empty() {
             let before = estimate_messages_tokens(&history);
             if before + self.fixed > r.compaction.threshold_tokens {
                 let (compacted, spent) = compress_history(
@@ -1351,9 +1441,21 @@ impl Run<'_> {
         // The plan is in hand: the run has a record from here on. A resumed run already
         // announced its start (its attempt is on record).
         p.started = true;
-        if resumed.is_none() && self.persistence.is_some() {
-            self.persist("onRunStart", self.snapshot(p, result, RunStatus::Executing))
-                .await;
+        if resumed.is_none()
+            && let Some(store) = &self.persistence
+        {
+            let first = self.snapshot(p, result, RunStatus::Executing);
+            if self.journal.is_some() {
+                // With a journal the first snapshot is what a resume replays against: a run
+                // that cannot write it does not go on to make calls nobody could replay.
+                store.on_run_start(&first).await.map_err(|err| {
+                    Error::Journal(format!(
+                        "persistence.onRunStart threw; a run with a call journal does not go on without its first snapshot: {err}"
+                    ))
+                })?;
+            } else {
+                self.persist("onRunStart", first).await;
+            }
         }
 
         // The Orchestrator mode: the graph runs on the pipeline engine instead of the step loop.
@@ -1361,6 +1463,9 @@ impl Run<'_> {
         // run: the answer is written from what was p.done.
         let mut graph_run: Option<OrchestratedRun> = None;
         if let (Some((laid, definition)), Some(deps)) = (&graph, &core.node_deps) {
+            if let Some(journal) = &self.journal {
+                journal.start_segment("g");
+            }
             let shared = &self.ctx.shared;
             let usage = self.usage.clone();
             let node_run = Arc::new(NodeRun {
@@ -1452,6 +1557,10 @@ impl Run<'_> {
                 });
                 result.budget_exceeded = Some(b);
                 break;
+            }
+            if let Some(journal) = &self.journal {
+                self.boundary = Some(self.snapshot(p, result, RunStatus::Executing));
+                journal.start_segment(&(p.iter + 1).to_string());
             }
             p.iter += 1;
             let step = p.remaining.remove(0);
@@ -1686,6 +1795,9 @@ impl Run<'_> {
             }
             (Synthesize::Auto, ..) => direct_only && !step_words.is_empty(),
         };
+        if let Some(journal) = &self.journal {
+            journal.start_segment("f");
+        }
         if !own_words_only {
             deliver("final");
             let acted = result
