@@ -99,7 +99,10 @@ final controller = LocalModelController(modelId, createOnDeviceEngine(runtime));
 
 Tools work through the core's **prompted** mode (a JSON reply the core parses), as for every
 on-device model - llama.cpp's own tool-call templates are not used. Whether a model drives a tool is
-a property of the model: a 360M model mostly does not, a 3B+ instruct model mostly does.
+a property of the model, and size alone does not tell: measured on a 4-core CPU with the same
+question (CI, below), Phi-4-mini-instruct (3.8B) drove the tool in every run, while SmolLM2-360M,
+Qwen2.5-1.5B-Instruct and granite-3.3-2b-instruct never did - they answered without calling it.
+Try your model on your tools before you rely on it.
 
 `LlamaRuntimeSettings`: `contextSize`, `threads`, `gpuLayers` (`0` = the CPU only; unset =
 llamadart's choice for the device), `constrainJson`, `enableThinking`.
@@ -157,6 +160,17 @@ then **a real model** (SmolLM2-360M-Instruct, GGUF q8_0, pinned by revision and 
 through this package's guarded download, loaded by the real llama.cpp, a streamed generation, a
 stop mid-stream, a JSON schema, the `dudko_agent` loop with one tool in prompted mode, and the
 unload - mechanics only, never wording.
+
+That model never calls the tool, so a second job proves **a real tool call**: Phi-4-mini-instruct
+(MIT; GGUF Q4_K_M, 2.49 GB, pinned by revision and SHA-256) runs the `dudko_agent` loop with one
+tool whose answer exists nowhere else (a tracking code made at random in every run). Asserted: the
+run finished, the tool was run at least once, its arguments fit its schema, and its result was in
+a prompt the model was sent afterwards. Not asserted: what the model wrote, the plan's shape, which
+order it asked about - those are reported. About three minutes a run: the model loads in 20-25 s,
+writes 11-14 tokens/s, and the loop takes 40-55 s. CI asks one question at
+temperature 0, so its runs are near-copies of each other (6 of 6 drove the tool); at temperature
+0.7, where runs differ, 5 of 5 did. The job says that this model drives this tool through the
+prompted mode - not how often models do.
 
 Not verified: Android, iOS, macOS and Windows (nothing here was run on them), any GPU backend, and
 a Flutter app's build with this package.

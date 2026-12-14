@@ -27,6 +27,15 @@ native LLM runtime. Never add `llamadart` to either of them.
 - `test/real_model_test.dart` — the real llama.cpp and a real GGUF. Skipped without
   `LLAMADART_TEST_MODEL_URL` / `LLAMADART_TEST_MODEL`; CI sets them (`flutter-on-device.yml`).
   Mechanics only - never wording, never "the tool was called" (it is reported).
+- `test/real_tool_call_test.dart` — a real TOOL CALL through the core's prompted mode, on a model
+  big enough to drive one (CI: Phi-4-mini-instruct Q4_K_M, the job "Real tool call"). The same
+  variables. Asserts mechanics: the run finished, the tool ran, its arguments fit its schema, its
+  result (a code made at random in the run) was in a later prompt. Never the answer's wording, the
+  plan's shape or which order was asked about. It prints every raw model output: read a failure
+  there first. A red run means the model stopped driving the tool - after a change to the core's
+  prompts or parser, a llamadart bump, or a new model. Do not soften the assertions and do not add
+  a retry: find which of those it was. A replacement model is measured first (several runs, and
+  with `LLAMADART_TEST_TEMPERATURE` above 0 for independent ones) and its licence read on the card.
 
 ## The build hook
 
@@ -67,10 +76,12 @@ dart analyze --fatal-infos
 dart format --output=none --set-exit-if-changed lib test
 dart test test/download_test.dart test/runtime_test.dart   # builds: the hook downloads
 dart test test/real_model_test.dart                         # skipped without a model in the env
+dart test test/real_tool_call_test.dart                     # the same; needs a model that calls tools
 ```
 
-nx: `dart:get`, `dart:analyze`, `dart:format-check`, `dart:test`, `dart:test-real` (never `test` /
-`format:check`: the machines that run `pnpm check` have no Dart).
+nx: `dart:get`, `dart:analyze`, `dart:format-check`, `dart:test`, `dart:test-real`,
+`dart:test-real-tool` (never `test` / `format:check`: the machines that run `pnpm check` have no
+Dart).
 
 ## Conventions
 

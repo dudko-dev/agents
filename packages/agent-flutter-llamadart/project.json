@@ -34,6 +34,12 @@
       "options": { "cwd": "packages/agent-flutter-llamadart" },
       "dependsOn": ["dart:get"],
       "cache": false
+    },
+    "dart:test-real-tool": {
+      "command": "dart test test/real_tool_call_test.dart --reporter expanded",
+      "options": { "cwd": "packages/agent-flutter-llamadart" },
+      "dependsOn": ["dart:get"],
+      "cache": false
     }
   }
 }
