@@ -405,6 +405,46 @@ jobs:
       - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-dart --parallel=1
       - run: pnpm nx run agent-dart:dart:conformance
 
+  # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings
+  # as errors, rustfmt, the licences of every crate in Cargo.lock, its unit and end-to-end tests (a
+  # scripted OpenAI-compatible endpoint on loopback, no key), and the agent-protocol's core
+  # conformance scenarios it has ported, through its harness. The toolchain is pinned in
+  # `rust-toolchain.toml` and installed by the runner's own rustup; its nx targets are named
+  # `rust:*` so that the Checks job (no Rust there) never runs them.
+  rust:
+    name: Rust core
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            packages/agent-rust/target
+          key: rust-core-${{ runner.os }}-${{ hashFiles('packages/agent-rust/rust-toolchain.toml', 'packages/agent-rust/Cargo.lock') }}
+          restore-keys: rust-core-${{ runner.os }}-
+      - name: Install the pinned toolchain
+        working-directory: packages/agent-rust
+        run: |
+          rustup toolchain install || rustup show
+          cargo --version && cargo clippy --version && cargo fmt --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust --parallel=1
+      - run: pnpm nx run agent-rust:rust:conformance
+
   # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
   # format, its unit and widget tests - with agent-protocol's client traces replayed frame by
   # frame and the gateway's conformance flows played through its remote controller against the

@@ -1,0 +1,430 @@
+//! Google Gemini (`generateContent` / `streamGenerateContent`). Tool schemas go through
+//! [`to_gemini_schema`] (Gemini takes an OpenAPI subset); thinking is a level or a budget, by
+//! model (`reasoning.rs`).
+
+use crate::error::{Error, Result};
+use crate::llm::model::{
+    CallOptions, ContentPart, FinishReason, LanguageModel, ModelResponse, ModelToolCall,
+    PartStream, Role, StreamPart, ToolChoice,
+};
+use crate::loop_types::Usage;
+use crate::providers::http_util::{
+    HttpSettings, compact, post_json, read_json, sse_events, u64_of,
+};
+use crate::providers::reasoning::resolve_google_thinking;
+use futures::StreamExt;
+use serde_json::{Map, Value, json};
+
+/// A JSON Schema as Gemini takes it: no `$schema` / `additionalProperties` / `default` /
+/// `examples`, a nullable type as `nullable`, `const` as a one-value `enum`, `oneOf` as `anyOf`.
+pub fn to_gemini_schema(schema: &Value) -> Value {
+    let Value::Object(s) = schema else {
+        return schema.clone();
+    };
+    let mut out = Map::new();
+    for (key, value) in s {
+        match key.as_str() {
+            "$schema" | "additionalProperties" | "$id" | "default" | "examples" => {}
+            "properties" => {
+                let props: Map<String, Value> = value
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .map(|(k, v)| (k.clone(), to_gemini_schema(v)))
+                    .collect();
+                out.insert("properties".into(), Value::Object(props));
+            }
+            "items" => {
+                out.insert("items".into(), to_gemini_schema(value));
+            }
+            "anyOf" | "oneOf" => {
+                let any: Vec<Value> = value
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(to_gemini_schema)
+                    .collect();
+                out.insert("anyOf".into(), Value::Array(any));
+            }
+            "type" => match value {
+                Value::Array(types) => {
+                    let first = types.iter().find(|t| *t != "null").cloned();
+                    out.insert("type".into(), first.unwrap_or(json!("string")));
+                    if types.iter().any(|t| t == "null") {
+                        out.insert("nullable".into(), json!(true));
+                    }
+                }
+                other => {
+                    out.insert("type".into(), other.clone());
+                }
+            },
+            "const" => {
+                out.insert("enum".into(), json!([value]));
+            }
+            _ => {
+                out.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    Value::Object(out)
+}
+
+fn empty_object_schema(s: &Value) -> bool {
+    s.get("type").and_then(Value::as_str) == Some("object")
+        && s.get("properties")
+            .and_then(Value::as_object)
+            .is_none_or(|p| p.is_empty())
+}
+
+pub struct GoogleModel {
+    pub model_id: String,
+    pub api_key: Option<String>,
+    pub base_url: String,
+    pub headers: Vec<(String, String)>,
+    pub http: HttpSettings,
+}
+
+impl GoogleModel {
+    pub fn new(model_id: impl Into<String>) -> Self {
+        GoogleModel {
+            model_id: model_id.into(),
+            api_key: None,
+            base_url: "https://generativelanguage.googleapis.com/v1beta".into(),
+            headers: vec![],
+            http: HttpSettings::default(),
+        }
+    }
+
+    pub fn api_key(mut self, key: impl Into<String>) -> Self {
+        self.api_key = Some(key.into());
+        self
+    }
+
+    pub fn base_url(mut self, url: impl Into<String>) -> Self {
+        self.base_url = url.into().trim_end_matches('/').to_string();
+        self
+    }
+
+    pub fn headers(mut self, headers: Vec<(String, String)>) -> Self {
+        self.headers = headers;
+        self
+    }
+
+    pub fn http(mut self, http: HttpSettings) -> Self {
+        self.http = http;
+        self
+    }
+
+    fn request_headers(&self, o: &CallOptions) -> Vec<(String, String)> {
+        let mut out = vec![];
+        if let Some(key) = self.api_key.as_deref().filter(|k| !k.is_empty()) {
+            out.push(("x-goog-api-key".to_string(), key.to_string()));
+        }
+        out.extend(self.headers.iter().cloned());
+        out.extend(o.headers.iter().cloned());
+        out
+    }
+
+    fn url(&self, method: &str) -> String {
+        let path = if self.model_id.contains('/') {
+            self.model_id.clone()
+        } else {
+            format!("models/{}", self.model_id)
+        };
+        format!("{}/{path}:{method}", self.base_url)
+    }
+
+    /// The request body of one call (the same for a streamed one).
+    pub fn request_body(&self, o: &CallOptions) -> Value {
+        let empty = Map::new();
+        let google = o
+            .provider_options
+            .get("google")
+            .and_then(Value::as_object)
+            .unwrap_or(&empty);
+        let thinking = google.get("thinkingConfig").and_then(Value::as_object);
+        let named = thinking
+            .is_some_and(|t| t.contains_key("thinkingBudget") || t.contains_key("thinkingLevel"));
+        let mut thinking_config = if named {
+            Map::new()
+        } else {
+            resolve_google_thinking(o.reasoning.as_deref(), &self.model_id).unwrap_or_default()
+        };
+        thinking_config.extend(thinking.cloned().unwrap_or_default());
+        let tools = if o.tools.is_empty() {
+            Value::Null
+        } else {
+            let decls: Vec<Value> = o
+                .tools
+                .iter()
+                .map(|t| {
+                    compact(json!({
+                        "name": t.name,
+                        "description": t.description,
+                        "parameters": if empty_object_schema(&t.input_schema) {
+                            Value::Null
+                        } else {
+                            to_gemini_schema(&t.input_schema)
+                        },
+                    }))
+                })
+                .collect();
+            json!([{"functionDeclarations": decls}])
+        };
+        let tool_config = match (&o.tool_choice, o.tools.is_empty()) {
+            (Some(choice), false) => json!({"functionCallingConfig": match choice {
+                ToolChoice::Auto => json!({"mode": "AUTO"}),
+                ToolChoice::None => json!({"mode": "NONE"}),
+                ToolChoice::Required => json!({"mode": "ANY"}),
+                ToolChoice::Tool(name) => json!({"mode": "ANY", "allowedFunctionNames": [name]}),
+            }}),
+            _ => Value::Null,
+        };
+        let rf = o.response_format.as_ref();
+        let mut body = Map::new();
+        body.insert("contents".into(), Value::Array(contents(o)));
+        body.insert(
+            "systemInstruction".into(),
+            match o.system.as_deref().filter(|s| !s.is_empty()) {
+                Some(s) => json!({"parts": [{"text": s}]}),
+                None => Value::Null,
+            },
+        );
+        body.insert("tools".into(), tools);
+        body.insert("toolConfig".into(), tool_config);
+        body.insert(
+            "generationConfig".into(),
+            compact(json!({
+                "maxOutputTokens": o.max_output_tokens,
+                "temperature": o.temperature,
+                "responseMimeType": rf.map(|_| "application/json"),
+                "responseSchema": rf.map(|f| to_gemini_schema(&f.schema)),
+                "thinkingConfig": if thinking_config.is_empty() { Value::Null } else { Value::Object(thinking_config) },
+            })),
+        );
+        for (k, v) in google {
+            if k != "thinkingConfig" {
+                body.insert(k.clone(), v.clone());
+            }
+        }
+        compact(Value::Object(body))
+    }
+}
+
+fn contents(o: &CallOptions) -> Vec<Value> {
+    let mut out: Vec<(&str, Vec<Value>)> = vec![];
+    for m in &o.messages {
+        let role = if m.role == Role::Assistant {
+            "model"
+        } else {
+            "user"
+        };
+        let parts: Vec<Value> = m
+            .content
+            .iter()
+            .filter_map(|p| match (m.role, p) {
+                (Role::System | Role::User, ContentPart::Text(t)) => Some(json!({"text": t})),
+                (Role::System | Role::User, ContentPart::File { data, url, media_type, .. }) => {
+                    Some(match url {
+                        Some(url) => json!({"fileData": {"mimeType": media_type, "fileUri": url}}),
+                        None => json!({"inlineData": {"mimeType": media_type, "data": data.clone().unwrap_or_default()}}),
+                    })
+                }
+                (Role::Assistant, ContentPart::Text(t)) if !t.is_empty() => Some(json!({"text": t})),
+                (Role::Assistant, ContentPart::ToolCall { tool_name, input, signature, .. }) => {
+                    let args = if input.is_null() { json!({}) } else { input.clone() };
+                    Some(compact(json!({
+                        "functionCall": {"name": tool_name, "args": args},
+                        "thoughtSignature": signature,
+                    })))
+                }
+                (Role::Tool, ContentPart::ToolResult { tool_name, output, .. }) => Some(json!({
+                    "functionResponse": {
+                        "name": tool_name,
+                        "response": {"name": tool_name, "content": output.value},
+                    },
+                })),
+                _ => None,
+            })
+            .collect();
+        if parts.is_empty() {
+            continue;
+        }
+        match out.last_mut() {
+            Some((last, content)) if *last == role => content.extend(parts),
+            _ => out.push((role, parts)),
+        }
+    }
+    out.into_iter()
+        .map(|(role, parts)| json!({"role": role, "parts": parts}))
+        .collect()
+}
+
+fn map_finish(r: Option<&str>, has_tool_calls: bool) -> FinishReason {
+    match r {
+        Some("STOP") if has_tool_calls => FinishReason::ToolCalls,
+        Some("STOP") => FinishReason::Stop,
+        Some("MAX_TOKENS") => FinishReason::Length,
+        Some("SAFETY" | "RECITATION" | "BLOCKLIST" | "PROHIBITED_CONTENT" | "SPII") => {
+            FinishReason::ContentFilter
+        }
+        Some("MALFORMED_FUNCTION_CALL") => FinishReason::Error,
+        None => FinishReason::Unknown,
+        Some(_) => FinishReason::Other,
+    }
+}
+
+fn usage_of(u: Option<&Value>) -> Usage {
+    let Some(m) = u.filter(|u| u.is_object()) else {
+        return Usage::default();
+    };
+    let input = u64_of(m.get("promptTokenCount"));
+    let thoughts = u64_of(m.get("thoughtsTokenCount"));
+    let output = u64_of(m.get("candidatesTokenCount")) + thoughts;
+    Usage {
+        input_tokens: input,
+        output_tokens: output,
+        total_tokens: m
+            .get("totalTokenCount")
+            .and_then(Value::as_u64)
+            .unwrap_or(input + output),
+        reasoning_tokens: thoughts,
+        cached_input_tokens: u64_of(m.get("cachedContentTokenCount")),
+        ..Default::default()
+    }
+}
+
+struct Candidate {
+    text: String,
+    reasoning: String,
+    calls: Vec<ModelToolCall>,
+    finish: Option<String>,
+}
+
+fn read_candidate(j: &Value, call_seq: usize) -> Candidate {
+    let cand = j.pointer("/candidates/0").cloned().unwrap_or(Value::Null);
+    let mut out = Candidate {
+        text: String::new(),
+        reasoning: String::new(),
+        calls: vec![],
+        finish: cand
+            .get("finishReason")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+    };
+    for part in cand
+        .pointer("/content/parts")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(fc) = part.get("functionCall").filter(|f| !f.is_null()) {
+            out.calls.push(ModelToolCall {
+                tool_call_id: fc.get("id").and_then(Value::as_str).map_or_else(
+                    || format!("call_{}", call_seq + out.calls.len()),
+                    str::to_string,
+                ),
+                tool_name: fc
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_string(),
+                input_text: fc.get("args").cloned().unwrap_or(json!({})).to_string(),
+                signature: part
+                    .get("thoughtSignature")
+                    .and_then(Value::as_str)
+                    .map(str::to_string),
+            });
+        } else if let Some(text) = part.get("text").and_then(Value::as_str) {
+            if part.get("thought") == Some(&Value::Bool(true)) {
+                out.reasoning.push_str(text);
+            } else {
+                out.text.push_str(text);
+            }
+        }
+    }
+    out
+}
+
+#[async_trait::async_trait]
+impl LanguageModel for GoogleModel {
+    fn provider(&self) -> &str {
+        "google.generative-ai"
+    }
+
+    fn model_id(&self) -> &str {
+        &self.model_id
+    }
+
+    async fn do_generate(&self, o: CallOptions) -> Result<ModelResponse> {
+        let url = self.url("generateContent");
+        let res = post_json(
+            &self.http,
+            &url,
+            &self.request_headers(&o),
+            &self.request_body(&o),
+            &o.cancel,
+        )
+        .await?;
+        let j = read_json(res).await?;
+        let c = read_candidate(&j, 0);
+        Ok(ModelResponse {
+            finish_reason: map_finish(c.finish.as_deref(), !c.calls.is_empty()),
+            text: c.text,
+            reasoning: c.reasoning,
+            reasoning_signature: None,
+            tool_calls: c.calls,
+            usage: usage_of(j.get("usageMetadata")),
+        })
+    }
+
+    async fn do_stream(&self, o: CallOptions) -> Result<PartStream> {
+        let url = self.url("streamGenerateContent?alt=sse");
+        let res = post_json(
+            &self.http,
+            &url,
+            &self.request_headers(&o),
+            &self.request_body(&o),
+            &o.cancel,
+        )
+        .await?;
+        let stream = async_stream::try_stream! {
+            let mut usage = Usage::default();
+            let mut finish: Option<String> = None;
+            let mut calls = 0usize;
+            let events = sse_events(res);
+            futures::pin_mut!(events);
+            while let Some(ev) = events.next().await {
+                let ev = ev?;
+                let Ok(j) = serde_json::from_str::<Value>(&ev.data) else { continue };
+                if let Some(e) = j.get("error").filter(|e| !e.is_null()) {
+                    Err(Error::Api {
+                        message: e.get("message").and_then(Value::as_str).map_or_else(|| ev.data.clone(), str::to_string),
+                        status: None,
+                        body: Some(ev.data.clone()),
+                        url: url.clone(),
+                    })?;
+                }
+                if j.get("usageMetadata").is_some_and(|u| !u.is_null()) {
+                    usage = usage_of(j.get("usageMetadata"));
+                }
+                let c = read_candidate(&j, calls);
+                if !c.reasoning.is_empty() {
+                    yield StreamPart::ReasoningDelta(c.reasoning);
+                }
+                if !c.text.is_empty() {
+                    yield StreamPart::TextDelta(c.text);
+                }
+                for call in c.calls {
+                    calls += 1;
+                    yield StreamPart::ToolCall(call);
+                }
+                if c.finish.is_some() {
+                    finish = c.finish;
+                }
+            }
+            yield StreamPart::Finish { finish_reason: map_finish(finish.as_deref(), calls > 0), usage };
+        };
+        Ok(stream.boxed())
+    }
+}

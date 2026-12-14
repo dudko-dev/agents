@@ -1,0 +1,405 @@
+//! The agent's notebook (`learning.ts`): `save_skill` / `forget_skill` write the agent's own
+//! lessons as skills. Knowledge only, never policy: a lesson is read under
+//! [`crate::skills::learned_preamble`]. A security boundary - what a model writes here is read
+//! by later runs - so every guard has a test in `tests/learning.rs`.
+
+use crate::error::{Error, Result};
+use crate::events::AgentEvent;
+use crate::skills::{SKILL_NAME, Skill, SkillBook, SkillOrigin, define_skill};
+use crate::tools::tool::{ToolCallContext, ToolSet, define_tool};
+use crate::util::{len16, now_ms, take16};
+use regex::Regex;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex};
+
+pub const SAVE_SKILL_TOOL: &str = "save_skill";
+pub const FORGET_SKILL_TOOL: &str = "forget_skill";
+pub const DEFAULT_MAX_LEARNED_SKILLS: usize = 50;
+pub const DEFAULT_MAX_SKILL_CHARS: usize = 6000;
+pub const MAX_SKILL_DESCRIPTION_CHARS: usize = 300;
+pub const MIN_SKILL_INSTRUCTIONS_CHARS: usize = 20;
+
+/// Where lessons are kept between runs.
+#[async_trait::async_trait]
+pub trait SkillStore: Send + Sync {
+    async fn list(&self) -> Result<Vec<Skill>>;
+    async fn save(&self, skill: Skill) -> Result<()>;
+    /// `true` when there was such a lesson.
+    async fn remove(&self, name: &str) -> Result<bool>;
+}
+
+/// Lessons kept in memory: they live as long as the store.
+#[derive(Debug, Default)]
+pub struct MemorySkillStore(Mutex<HashMap<String, Skill>>);
+
+impl MemorySkillStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
+#[async_trait::async_trait]
+impl SkillStore for MemorySkillStore {
+    async fn list(&self) -> Result<Vec<Skill>> {
+        Ok(self.0.lock().unwrap().values().cloned().collect())
+    }
+    async fn save(&self, skill: Skill) -> Result<()> {
+        self.0.lock().unwrap().insert(skill.name.clone(), skill);
+        Ok(())
+    }
+    async fn remove(&self, name: &str) -> Result<bool> {
+        Ok(self.0.lock().unwrap().remove(name).is_some())
+    }
+}
+
+/// `learning`: the agent's notebook of lessons.
+#[derive(Clone, Default)]
+pub struct LearningConfig {
+    /// Where lessons are kept. Default: a [`MemorySkillStore`] of the agent.
+    pub store: Option<Arc<dyn SkillStore>>,
+    /// Lessons kept at most (default 50).
+    pub max_skills: Option<usize>,
+    /// Characters of one lesson at most (default 6000).
+    pub max_skill_chars: Option<usize>,
+    /// `Some(false)`: do not tell the executor to write lessons down.
+    pub nudge: Option<bool>,
+}
+
+static SECRETS: LazyLock<Vec<(&'static str, Regex)>> = LazyLock::new(|| {
+    [
+        ("an API key (sk-...)", r"\bsk-[A-Za-z0-9_-]{16,}"),
+        ("a Google API key", r"\bAIza[0-9A-Za-z_-]{30,}"),
+        ("a GitHub token", r"\bgh[pousr]_[A-Za-z0-9]{30,}"),
+        ("an AWS access key", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+        ("a Slack token", r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),
+        ("a private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+        ("a bearer token", r"\bBearer\s+[A-Za-z0-9._~+/=-]{24,}"),
+        (
+            "a JSON web token",
+            r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
+        ),
+        (
+            "a password or secret assignment",
+            r#"(?i)\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*["']?[^\s"']{8,}"#,
+        ),
+    ]
+    .into_iter()
+    .map(|(what, re)| (what, Regex::new(re).unwrap()))
+    .collect()
+});
+
+/// What kind of secret `text` seems to carry, if any.
+pub fn find_secret(text: &str) -> Option<&'static str> {
+    SECRETS
+        .iter()
+        .find(|(_, re)| re.is_match(text))
+        .map(|(what, _)| *what)
+}
+
+static N_SEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\s_.]+").unwrap());
+static N_BAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^a-z0-9-]").unwrap());
+static N_DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"-+").unwrap());
+static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
+
+/// A model's name for a lesson as a skill name ("Retry on 429" -> `retry-on-429`).
+pub fn normalize_skill_name(raw: &str) -> Option<String> {
+    let lower = raw.trim().to_lowercase();
+    let name = N_SEP.replace_all(&lower, "-");
+    let name = N_BAD.replace_all(&name, "");
+    let name = N_DASH.replace_all(&name, "-");
+    let mut name = name.trim_matches('-').to_string();
+    name.truncate(64);
+    let name = name.trim_end_matches('-').to_string();
+    SKILL_NAME.is_match(&name).then_some(name)
+}
+
+/// A source as it is kept and shown: a URL without its query and fragment (they carry keys).
+pub fn plain_url(raw: &str) -> String {
+    let short = || take16(raw, 120).to_string();
+    let Some((scheme, rest)) = raw.split_once("://") else {
+        return short();
+    };
+    if scheme.is_empty()
+        || !scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+    {
+        return short();
+    }
+    let end = rest.find(['?', '#']).unwrap_or(rest.len());
+    let rest = &rest[..end];
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, ""),
+    };
+    // No user:password part either.
+    let host = authority.rsplit('@').next().unwrap_or("");
+    if host.is_empty() || host.contains(char::is_whitespace) {
+        return short();
+    }
+    format!("{}://{}{path}", scheme.to_lowercase(), host.to_lowercase())
+}
+
+fn text_of(input: &Value, key: &str) -> String {
+    match input.get(key) {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Null) | None => String::new(),
+        Some(other) => other.to_string(),
+    }
+}
+
+/// The notebook of one agent.
+pub struct Notebook {
+    book: Arc<SkillBook>,
+    store: Arc<dyn SkillStore>,
+    max_skills: usize,
+    max_chars: usize,
+    pub(crate) nudge: bool,
+}
+
+impl Notebook {
+    /// Open the notebook: the store's lessons join `book`. A stored lesson that is not valid, or
+    /// that is named like a skill of the host, is skipped with a warning.
+    pub async fn open(
+        cfg: &LearningConfig,
+        book: Arc<SkillBook>,
+        warn: &(dyn Fn(&str) + Send + Sync),
+    ) -> Result<Arc<Self>> {
+        let store: Arc<dyn SkillStore> = cfg
+            .store
+            .clone()
+            .unwrap_or_else(|| Arc::new(MemorySkillStore::new()));
+        for stored in store.list().await? {
+            let lesson = Skill {
+                origin: Some(stored.origin.clone().unwrap_or(SkillOrigin {
+                    kind: "learned".into(),
+                    at: 0,
+                    revision: 1,
+                    run_id: None,
+                    sources: None,
+                })),
+                ..stored
+            };
+            match define_skill(lesson) {
+                Ok(skill) => {
+                    let mut skills = book.skills.lock().unwrap();
+                    if skills.iter().any(|s| s.name == skill.name) {
+                        warn(&format!(
+                            "[learning] a stored lesson named \"{}\" clashes with a configured skill; skipped",
+                            skill.name
+                        ));
+                        continue;
+                    }
+                    skills.push(skill);
+                }
+                Err(err) => warn(&format!("[learning] a stored lesson was skipped: {err}")),
+            }
+        }
+        Ok(Arc::new(Notebook {
+            book,
+            store,
+            max_skills: cfg.max_skills.unwrap_or(DEFAULT_MAX_LEARNED_SKILLS).max(1),
+            max_chars: cfg
+                .max_skill_chars
+                .unwrap_or(DEFAULT_MAX_SKILL_CHARS)
+                .max(MIN_SKILL_INSTRUCTIONS_CHARS),
+            nudge: cfg.nudge.unwrap_or(true),
+        }))
+    }
+
+    /// The lessons the agent wrote.
+    pub fn learned(&self) -> Vec<Skill> {
+        self.book
+            .list()
+            .into_iter()
+            .filter(Skill::learned)
+            .collect()
+    }
+
+    async fn save(&self, input: Value, ctx: ToolCallContext) -> Result<Value> {
+        let raw_name = text_of(&input, "name");
+        let Some(name) = normalize_skill_name(&raw_name) else {
+            return Err(Error::msg(format!(
+                "\"{raw_name}\" is not a usable skill name - use a few lower-case words with dashes, like \"retry-on-429\""
+            )));
+        };
+        let description = SPACES
+            .replace_all(&text_of(&input, "description"), " ")
+            .trim()
+            .to_string();
+        if description.is_empty() {
+            return Err(Error::msg(
+                "say in `description` WHEN this lesson applies - it is what you will search by later",
+            ));
+        }
+        if len16(&description) > MAX_SKILL_DESCRIPTION_CHARS {
+            return Err(Error::msg(format!(
+                "keep `description` under {MAX_SKILL_DESCRIPTION_CHARS} characters"
+            )));
+        }
+        let content = text_of(&input, "instructions").trim().to_string();
+        if len16(&content) < MIN_SKILL_INSTRUCTIONS_CHARS {
+            return Err(Error::msg(
+                "write the steps that worked in `instructions` - a line is not a lesson",
+            ));
+        }
+        if len16(&content) > self.max_chars {
+            return Err(Error::msg(format!(
+                "`instructions` is {} characters; keep it under {} - distil it",
+                len16(&content),
+                self.max_chars
+            )));
+        }
+        let given: Vec<String> = input
+            .get("sources")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .map(|s| {
+                        s.as_str()
+                            .map(str::to_string)
+                            .unwrap_or_else(|| s.to_string())
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let sources: Vec<String> = given.iter().take(5).map(|s| plain_url(s)).collect();
+        // The scan reads the sources as they were GIVEN: a key in a query is a key.
+        let mut scanned = vec![name.clone(), description.clone(), content.clone()];
+        scanned.extend(given.iter().cloned());
+        if let Some(secret) = find_secret(&scanned.join("\n")) {
+            return Err(Error::msg(format!(
+                "refused: this looks like it contains {secret}. Save the procedure, never the secret - describe where to find it instead"
+            )));
+        }
+        let existing = self.book.list().into_iter().find(|s| s.name == name);
+        if existing.as_ref().is_some_and(|e| !e.learned()) {
+            return Err(Error::msg(format!(
+                "\"{name}\" is a skill the host configured and cannot be changed - pick another name"
+            )));
+        }
+        if existing.is_none() && self.learned().len() >= self.max_skills {
+            return Err(Error::msg(format!(
+                "the notebook is full ({} lessons) - update one of your own or forget_skill an outdated one first",
+                self.max_skills
+            )));
+        }
+        let update = existing.is_some();
+        let skill = define_skill(Skill {
+            name: name.clone(),
+            description: description.clone(),
+            content: content.clone(),
+            origin: Some(SkillOrigin {
+                kind: "learned".into(),
+                at: now_ms(),
+                revision: existing.and_then(|e| e.origin).map_or(0, |o| o.revision) + 1,
+                run_id: ctx.run.as_ref().map(|r| r.run_id.clone()),
+                sources: (!sources.is_empty()).then(|| sources.clone()),
+            }),
+        })?;
+        self.store.save(skill.clone()).await?;
+        {
+            let mut skills = self.book.skills.lock().unwrap();
+            match skills.iter().position(|s| s.name == name) {
+                Some(at) => skills[at] = skill,
+                None => skills.push(skill),
+            }
+        }
+        if let Some(run) = &ctx.run {
+            // The event names the lesson; its text is never in it.
+            run.emit(AgentEvent::SkillLearned {
+                name: name.clone(),
+                description,
+                update,
+                chars: len16(&content),
+                sources,
+            });
+        }
+        Ok(json!({"saved": true, "name": name, "update": update}))
+    }
+
+    /// Drop a lesson the agent wrote; `false` when there is none of that name. A skill of the
+    /// host is never dropped.
+    pub async fn forget(&self, name: &str) -> Result<bool> {
+        if !self
+            .book
+            .list()
+            .iter()
+            .any(|s| s.name == name && s.learned())
+        {
+            return Ok(false);
+        }
+        self.store.remove(name).await?;
+        self.book
+            .skills
+            .lock()
+            .unwrap()
+            .retain(|s| !(s.name == name && s.learned()));
+        Ok(true)
+    }
+
+    /// `save_skill` and `forget_skill`: tools like any other, gated and counted.
+    pub(crate) fn tools(self: &Arc<Self>) -> ToolSet {
+        let mut tools = ToolSet::new();
+        let me = self.clone();
+        tools.insert(
+            SAVE_SKILL_TOOL.to_string(),
+            define_tool(
+                "Write down a lesson so you can reuse it later in this session: what you did when you got stuck and what worked. \
+Call it once you have SOLVED a problem that was not obvious - a tool error you worked around, an assumption you had wrong, a procedure you had to look up. \
+Write it for your future self at the START of the same kind of task: begin with what to do from the very first call so the problem never happens, and mention the approach that failed only as what to avoid. Do not retell what happened. \
+It becomes a skill in the SKILLS list; load_skill reads it back. Never put secrets, keys or personal data in it. \
+Saving the same name again updates your earlier lesson.",
+                json!({
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string", "description": "A few lower-case words with dashes, e.g. \"retry-on-429\""},
+                        "description": {"type": "string", "description": format!("WHEN to use this lesson, in one sentence (under {MAX_SKILL_DESCRIPTION_CHARS} characters)")},
+                        "instructions": {"type": "string", "description": "What to do NEXT TIME, in order, starting from the approach that works (e.g. `Pass format \"jpg\"`). The approach that failed goes last, as what to avoid. Short markdown, not a story of what happened."},
+                        "sources": {"type": "array", "items": {"type": "string"}, "maxItems": 5, "description": "Where the solution came from (URLs, doc names), if you looked it up"},
+                    },
+                    "required": ["name", "description", "instructions"],
+                    "additionalProperties": false,
+                }),
+                move |input, ctx| {
+                    let me = me.clone();
+                    async move { me.save(input, ctx).await }
+                },
+            )
+            .prompt_hint("{ name: string, description: string, instructions: string, sources?: string[] }"),
+        );
+        let me = self.clone();
+        tools.insert(
+            FORGET_SKILL_TOOL.to_string(),
+            define_tool(
+                "Delete a lesson YOU wrote earlier that turned out wrong or outdated. Skills the host configured cannot be deleted.",
+                json!({
+                    "type": "object",
+                    "properties": {"name": {"type": "string", "description": "The name of your own skill"}},
+                    "required": ["name"],
+                    "additionalProperties": false,
+                }),
+                move |input, ctx| {
+                    let me = me.clone();
+                    async move {
+                        let name = text_of(&input, "name");
+                        if !me.forget(&name).await? {
+                            let yours: Vec<String> = me.learned().into_iter().map(|s| s.name).collect();
+                            return Err(Error::msg(format!(
+                                "there is no lesson of yours named \"{name}\" (yours: {})",
+                                if yours.is_empty() { "none".to_string() } else { yours.join(", ") }
+                            )));
+                        }
+                        if let Some(run) = &ctx.run {
+                            run.emit(AgentEvent::SkillForgotten { name: name.clone() });
+                        }
+                        Ok(json!({"forgotten": true, "name": name}))
+                    }
+                },
+            )
+            .prompt_hint("{ name: string }"),
+        );
+        tools
+    }
+}

@@ -1,0 +1,246 @@
+//! A tool (`tools/define.ts`, `tools/types.ts`): a description, a JSON Schema of its input and an
+//! async `execute`. The same shape serves native function calling and the prompted fallback.
+
+use crate::error::{Error, Result};
+use crate::llm::model::{OutputKind, ToolResultOutput};
+use crate::loop_types::ToolCall;
+use crate::parse::RawAction;
+use crate::tools::schema::{strip_unknown, validate_json_schema};
+use crate::tools::wrap::ToolRun;
+use futures::future::BoxFuture;
+use indexmap::IndexMap;
+use serde_json::{Value, json};
+use std::future::Future;
+use std::sync::Arc;
+use tokio_util::sync::CancellationToken;
+
+/// What a tool's `execute` gets besides its input.
+#[derive(Clone)]
+pub struct ToolCallContext {
+    pub tool_call_id: String,
+    /// Cancelled when the run stops or the step's time is up.
+    pub cancel: CancellationToken,
+    /// The run this call belongs to; `None` when a tool is executed outside a run.
+    pub run: Option<Arc<ToolRun>>,
+}
+
+impl ToolCallContext {
+    pub fn outside_run() -> Self {
+        ToolCallContext {
+            tool_call_id: "direct".into(),
+            cancel: CancellationToken::new(),
+            run: None,
+        }
+    }
+}
+
+pub type ToolFuture = BoxFuture<'static, Result<Value>>;
+pub type ToolExecute = Arc<dyn Fn(Value, ToolCallContext) -> ToolFuture + Send + Sync>;
+
+/// A tool the agent can call.
+#[derive(Clone)]
+pub struct AgentTool {
+    pub description: String,
+    /// JSON Schema of the input (an object).
+    pub input_schema: Value,
+    pub execute: ToolExecute,
+    /// A tool that changes nothing: `ask-writes` lets it through and `read-only` allows it.
+    pub read_only: bool,
+    /// The parameters as the prompted catalogue shows them, instead of the derived hint.
+    pub prompt_hint: Option<String>,
+    /// Hand the model's arguments to `execute` unchecked and unstripped.
+    pub raw_input: bool,
+}
+
+impl std::fmt::Debug for AgentTool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentTool")
+            .field("description", &self.description)
+            .field("read_only", &self.read_only)
+            .finish_non_exhaustive()
+    }
+}
+
+impl AgentTool {
+    pub fn read_only(mut self, read_only: bool) -> Self {
+        self.read_only = read_only;
+        self
+    }
+
+    pub fn prompt_hint(mut self, hint: impl Into<String>) -> Self {
+        self.prompt_hint = Some(hint.into());
+        self
+    }
+}
+
+/// The tools of an agent, by name, in the order they were added.
+pub type ToolSet = IndexMap<String, AgentTool>;
+
+/// Define a tool. `input_schema` is a JSON Schema object (`json!({"type": "object", …})`);
+/// `Value::Null` means "no parameters".
+pub fn define_tool<F, Fut>(
+    description: impl Into<String>,
+    input_schema: Value,
+    execute: F,
+) -> AgentTool
+where
+    F: Fn(Value, ToolCallContext) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Result<Value>> + Send + 'static,
+{
+    AgentTool {
+        description: description.into(),
+        input_schema: if input_schema.is_null() {
+            json!({"type": "object", "properties": {}})
+        } else {
+            input_schema
+        },
+        execute: Arc::new(move |input, ctx| Box::pin(execute(input, ctx))),
+        read_only: false,
+        prompt_hint: None,
+        raw_input: false,
+    }
+}
+
+/// A result as the model reads it: a string as text, anything else as JSON.
+pub fn default_model_output(output: &Value) -> ToolResultOutput {
+    match output {
+        Value::String(_) => ToolResultOutput {
+            kind: OutputKind::Text,
+            value: output.clone(),
+        },
+        other => ToolResultOutput {
+            kind: OutputKind::Json,
+            value: other.clone(),
+        },
+    }
+}
+
+fn type_hint(s: Option<&Value>, depth: usize) -> String {
+    let Some(s) = s.filter(|v| v.is_object()) else {
+        return "any".into();
+    };
+    if let Some(en) = s.get("enum").and_then(Value::as_array)
+        && !en.is_empty()
+        && en.len() <= 8
+    {
+        return en
+            .iter()
+            .map(Value::to_string)
+            .collect::<Vec<_>>()
+            .join(" | ");
+    }
+    let ty = match s.get("type") {
+        Some(Value::Array(a)) => a.iter().find_map(|x| x.as_str().filter(|t| *t != "null")),
+        Some(Value::String(t)) => Some(t.as_str()),
+        _ => None,
+    };
+    if ty == Some("array") {
+        return format!("{}[]", type_hint(s.get("items"), depth));
+    }
+    if ty == Some("object") || s.get("properties").is_some() {
+        if depth > 1 || s.get("properties").is_none() {
+            return "object".into();
+        }
+        return object_hint(s, depth + 1);
+    }
+    ty.unwrap_or("any").to_string()
+}
+
+fn object_hint(s: &Value, depth: usize) -> String {
+    let required: Vec<&str> = s
+        .get("required")
+        .and_then(Value::as_array)
+        .map(|r| r.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let Some(props) = s
+        .get("properties")
+        .and_then(Value::as_object)
+        .filter(|p| !p.is_empty())
+    else {
+        return "{}".into();
+    };
+    let shown: Vec<String> = props
+        .iter()
+        .take(12)
+        .map(|(k, v)| {
+            let opt = if required.contains(&k.as_str()) {
+                ""
+            } else {
+                "?"
+            };
+            format!("{k}{opt}: {}", type_hint(Some(v), depth))
+        })
+        .collect();
+    format!(
+        "{{ {}{} }}",
+        shown.join(", "),
+        if props.len() > 12 { ", …" } else { "" }
+    )
+}
+
+/// The parameters of a tool on one line, for the prompted catalogue.
+pub fn schema_hint_of(t: &AgentTool) -> String {
+    t.prompt_hint
+        .clone()
+        .unwrap_or_else(|| object_hint(&t.input_schema, 0))
+}
+
+/// The tools as the prompted modes list them: `- name(hint): description`.
+pub fn render_catalog<'a>(tools: impl IntoIterator<Item = (&'a String, &'a AgentTool)>) -> String {
+    let lines: Vec<String> = tools
+        .into_iter()
+        .map(|(name, t)| format!("- {name}({}): {}", schema_hint_of(t), t.description))
+        .collect();
+    if lines.is_empty() {
+        "(no tools)".into()
+    } else {
+        lines.join("\n")
+    }
+}
+
+/// Run one prompted action: unknown tools and bad arguments are failed calls, never errors.
+pub async fn dispatch(
+    action: &RawAction,
+    tools: &ToolSet,
+    cancel: &CancellationToken,
+    tool_call_id: Option<String>,
+) -> ToolCall {
+    let failed = |input: Value, output: String| ToolCall {
+        name: action.tool.clone(),
+        input,
+        output: Value::String(output),
+        ok: false,
+    };
+    let mut input = Value::Object(action.args.clone());
+    let Some(t) = tools.get(&action.tool) else {
+        return failed(input, format!("unknown tool \"{}\"", action.tool));
+    };
+    if !t.raw_input {
+        if let Some(problem) = validate_json_schema(&t.input_schema, &input, "") {
+            return failed(
+                input,
+                format!("invalid args for \"{}\": {problem}", action.tool),
+            );
+        }
+        input = strip_unknown(&t.input_schema, input);
+    }
+    let ctx = ToolCallContext {
+        tool_call_id: tool_call_id.unwrap_or_else(|| format!("prompted-{}", action.tool)),
+        cancel: cancel.clone(),
+        run: None,
+    };
+    match (t.execute)(input.clone(), ctx).await {
+        Ok(output) => ToolCall {
+            name: action.tool.clone(),
+            input,
+            output,
+            ok: true,
+        },
+        Err(err) => failed(input, err.to_string()),
+    }
+}
+
+/// A failure of a tool with this message.
+pub fn tool_error(message: impl Into<String>) -> Error {
+    Error::msg(message)
+}

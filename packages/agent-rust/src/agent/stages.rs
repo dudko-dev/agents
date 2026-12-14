@@ -1,0 +1,851 @@
+//! The four stages and triage: one model call (or one tool loop) each.
+
+use super::context::{
+    RunCtx, context_overflow_of, stage_call, usage_of_error, with_cap_hint, with_reasoning_room,
+};
+use crate::config::ToolSelectionStrategy;
+use crate::error::{Error, Result};
+use crate::events::AgentEvent;
+use crate::llm::generate::{generate_structured, generate_text, stream_text};
+use crate::llm::model::{FinishReason, StreamPart};
+use crate::llm::tool_loop::{ToolLoopObserver, ToolLoopOptions, run_tool_loop};
+use crate::loop_types::{BLOCKER_TOKEN, Plan, PlanStep, StepResult, Usage};
+use crate::memory::store::StoredMessage;
+use crate::parse::{
+    looks_like_json, parse_plain_text, parse_planner_response, parse_replanner_response,
+};
+use crate::prompts::{
+    ExecutorPromptContext, PlannerPromptContext, PromptParts, ReplannerPromptContext,
+    SynthesizerPromptContext,
+};
+use crate::texts::{
+    ASK_USER__ASK_USER_EXECUTOR_NOTE, ASK_USER__ASK_USER_PLANNER_NOTE,
+    DYNAMIC_SHARED__SPAWN_EXECUTOR_NOTE, DYNAMIC_SHARED__SPAWN_PLANNER_NOTE,
+    EXECUTOR__CUT_STEP_NOTE, TRIAGE__PROMPT,
+};
+use crate::thinking::Stage;
+use crate::tools::search::FIND_TOOLS_NAME;
+use crate::tools::tool::render_catalog;
+use crate::util::clip;
+use regex::Regex;
+use serde_json::{Value, json};
+use std::sync::LazyLock;
+
+// ── planner ──────────────────────────────────────────────────────────────────────────────────
+
+pub(crate) fn plan_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "thought": {"type": "string"},
+            "steps": {"type": "array", "items": {
+                "type": "object",
+                "properties": {
+                    "description": {"type": "string"},
+                    "expectedOutcome": {"type": "string"},
+                    "suggestedTools": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["description"],
+                "additionalProperties": false,
+            }},
+            "skills": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["thought", "steps"],
+        "additionalProperties": false,
+    })
+}
+
+pub(crate) fn replan_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "decision": {"type": "string", "enum": ["continue", "revise", "finish"]},
+            "reason": {"type": "string"},
+            "plan": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["decision", "reason"],
+        "additionalProperties": false,
+    })
+}
+
+pub(crate) struct PlanOutcome {
+    pub plan: Plan,
+    pub usage: Usage,
+    /// Skills the planner picked for the run.
+    pub skills: Vec<String>,
+    /// Why there is no plan, when the model wrote none.
+    pub failed: Option<String>,
+}
+
+fn to_steps(raw: Vec<Value>, cap: usize) -> Vec<PlanStep> {
+    raw.into_iter()
+        .filter_map(|s| {
+            let description = s.get("description")?.as_str()?.trim().to_string();
+            (!description.is_empty()).then_some((description, s))
+        })
+        .take(cap.max(1))
+        .enumerate()
+        .map(|(i, (description, s))| PlanStep {
+            id: format!("s{}", i + 1),
+            description,
+            expected_outcome: s
+                .get("expectedOutcome")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            suggested_tools: s.get("suggestedTools").and_then(Value::as_array).map(|a| {
+                a.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect()
+            }),
+            requires_tools: None,
+            complexity: None,
+            direct: None,
+        })
+        .collect()
+}
+
+fn strings(v: Option<&Value>) -> Vec<String> {
+    v.and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn finish(r: FinishReason) -> Option<&'static str> {
+    Some(r.as_str())
+}
+
+pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome> {
+    let state = ctx.state();
+    let cap = ctx.r.max_plan_steps;
+    let common = |prompted: bool| {
+        let parts = ctx.config.prompts.planner(&PlannerPromptContext {
+            goal: goal.to_string(),
+            state: state.clone(),
+            tool_catalog: ctx.tool_catalog.clone(),
+            prompted,
+            history: ctx.history.clone(),
+            skills: ctx.skills(),
+            search_mode: ctx.strategy == ToolSelectionStrategy::Search,
+            subagents: ctx
+                .subagents
+                .then(|| DYNAMIC_SHARED__SPAWN_PLANNER_NOTE.to_string()),
+            ask_user: ctx
+                .ask_user
+                .then(|| ASK_USER__ASK_USER_PLANNER_NOTE.to_string()),
+        });
+        (stage_call(ctx, Stage::Planner, &parts.system), parts.prompt)
+    };
+    let model = &*ctx.planner_model;
+    let mut wasted = Usage::default();
+    if !ctx.planner_prompted {
+        let schema = plan_schema();
+        let tried = with_reasoning_room(
+            ctx,
+            Stage::Planner,
+            "plan",
+            || async {
+                let (call, prompt) = common(false);
+                generate_structured(model, &call.generate(ctx, prompt), &schema, "plan").await
+            },
+            |r| (finish(r.finish_reason), r.usage),
+            &mut wasted,
+        )
+        .await;
+        match tried {
+            Ok(result) => {
+                let steps = result
+                    .object
+                    .get("steps")
+                    .and_then(Value::as_array)
+                    .cloned();
+                let mut usage = wasted;
+                usage.add(&result.usage);
+                return Ok(PlanOutcome {
+                    plan: Plan {
+                        thought: result.object["thought"].as_str().unwrap_or("").to_string(),
+                        steps: to_steps(steps.unwrap_or_default(), cap),
+                    },
+                    usage,
+                    skills: strings(result.object.get("skills")),
+                    failed: None,
+                });
+            }
+            Err(err) => {
+                if ctx.aborted() || err.is_abort() {
+                    return Err(err);
+                }
+                let err = context_overflow_of(err, model);
+                if matches!(err, Error::ContextWindowExceeded(_)) {
+                    return Err(err);
+                }
+                wasted.add(&usage_of_error(&err));
+                let why = with_cap_hint(ctx, Stage::Planner, err).to_string();
+                ctx.warn(&format!(
+                    "planner: native structured output failed, salvaging: {why}"
+                ));
+                ctx.emit(AgentEvent::Retry {
+                    phase: "plan".into(),
+                    retry: 1,
+                    error: why,
+                });
+            }
+        }
+    }
+    let result = with_reasoning_room(
+        ctx,
+        Stage::Planner,
+        "plan",
+        || async {
+            let (call, prompt) = common(true);
+            generate_text(model, &call.generate(ctx, prompt)).await
+        },
+        |r| (finish(r.finish_reason), r.usage),
+        &mut wasted,
+    )
+    .await
+    .map_err(|e| context_overflow_of(e, model))?;
+    let parsed = parse_planner_response(&result.text);
+    let cut = result.finish_reason == FinishReason::Length;
+    let failed = (parsed.plan.is_empty() && (cut || result.text.trim().is_empty())).then(|| {
+        ctx.cap_notice(Stage::Planner, finish(result.finish_reason))
+            .unwrap_or_else(|| {
+                if cut {
+                    "[planner] the model's output was cut off before it wrote a plan".to_string()
+                } else {
+                    format!(
+                        "[planner] the model returned no text (finish reason: {})",
+                        result.finish_reason.as_str()
+                    )
+                }
+            })
+    });
+    let mut usage = wasted;
+    usage.add(&result.usage);
+    Ok(PlanOutcome {
+        plan: Plan {
+            thought: parsed.reply,
+            steps: to_steps(
+                parsed
+                    .plan
+                    .into_iter()
+                    .map(|d| json!({"description": d}))
+                    .collect(),
+                cap,
+            ),
+        },
+        usage,
+        skills: parsed.skills,
+        failed,
+    })
+}
+
+// ── executor ─────────────────────────────────────────────────────────────────────────────────
+
+/// A step's text without the blocker marker, and whether it carried one.
+pub fn split_blocker(raw: &str) -> (String, bool) {
+    if !raw.contains(BLOCKER_TOKEN) {
+        return (raw.trim().to_string(), false);
+    }
+    (
+        raw.split(BLOCKER_TOKEN)
+            .collect::<String>()
+            .trim()
+            .to_string(),
+        true,
+    )
+}
+
+/// The default rule for asking the replanner: the step was blocked, or a tool call failed and no
+/// later call of the same tool succeeded.
+pub fn should_replan(result: &StepResult) -> bool {
+    if result.blocked {
+        return true;
+    }
+    let calls = &result.tool_calls;
+    calls.iter().enumerate().any(|(i, c)| {
+        !c.ok
+            && !calls[i + 1..]
+                .iter()
+                .any(|later| later.ok && later.name == c.name)
+    })
+}
+
+fn dedup(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for n in names {
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// The tools a step starts with; `None` = all of them.
+fn active_tool_names(ctx: &RunCtx, step: &PlanStep) -> Option<Vec<String>> {
+    let has = |n: &&String| ctx.tools.contains_key(n.as_str());
+    let builtins: Vec<String> = ctx.builtins.iter().filter(has).cloned().collect();
+    let suggested = step.suggested_tools.clone().unwrap_or_default();
+    let known: Vec<String> = suggested.iter().filter(has).cloned().collect();
+    let notebook: Vec<String> = ctx.notebook.iter().filter(has).cloned().collect();
+    let all = || ctx.tools.keys().cloned().collect::<Vec<_>>();
+    match ctx.strategy {
+        ToolSelectionStrategy::Search => {
+            let found = ctx.shared.discovered.lock().unwrap().clone();
+            let recent = found[found.len().saturating_sub(16)..].to_vec();
+            Some(dedup(
+                builtins
+                    .into_iter()
+                    .chain(notebook)
+                    .chain(known)
+                    .chain(recent),
+            ))
+        }
+        ToolSelectionStrategy::PlanNarrowed => {
+            if step.direct == Some(true) || (known.is_empty() && !suggested.is_empty()) {
+                return Some(all());
+            }
+            Some(dedup(known.into_iter().chain(builtins).chain(notebook)))
+        }
+        _ => None,
+    }
+}
+
+struct StepObserver<'a> {
+    ctx: &'a RunCtx,
+    step: &'a PlanStep,
+}
+
+impl ToolLoopObserver for StepObserver<'_> {
+    fn text_delta(&mut self, delta: &str) {
+        self.ctx.emit(AgentEvent::StepTextDelta {
+            step: self.step.clone(),
+            delta: delta.into(),
+        })
+    }
+    fn reasoning_delta(&mut self, delta: &str) {
+        self.ctx.emit(AgentEvent::StepReasoningDelta {
+            step: self.step.clone(),
+            delta: delta.into(),
+        })
+    }
+    fn tool_call(&mut self, name: &str, input: &Value) {
+        self.ctx.emit(AgentEvent::StepToolCall {
+            step: self.step.clone(),
+            name: name.into(),
+            input: input.clone(),
+        })
+    }
+    fn tool_result(&mut self, name: &str, output: &Value, ok: bool) {
+        self.ctx.emit(AgentEvent::StepToolResult {
+            step: self.step.clone(),
+            name: name.into(),
+            output: output.clone(),
+            ok,
+        })
+    }
+}
+
+pub(crate) struct StepOutcome {
+    pub result: StepResult,
+    pub usage: Usage,
+}
+
+pub(crate) async fn execute_step(
+    ctx: &RunCtx,
+    goal: &str,
+    step: &PlanStep,
+    index: usize,
+    total: usize,
+    done: &[String],
+    over_budget: &(dyn Fn(&Usage) -> bool + Send + Sync),
+) -> Result<StepOutcome> {
+    let direct = step.direct == Some(true);
+    *ctx.shared.step.lock().unwrap() = Some(step.clone());
+    let initial = active_tool_names(ctx, step);
+    let search = ctx.strategy == ToolSelectionStrategy::Search;
+    let offered: Vec<String> = initial
+        .clone()
+        .unwrap_or_else(|| ctx.tools.keys().cloned().collect());
+    let tool_catalog = render_catalog(
+        offered
+            .iter()
+            .filter_map(|n| ctx.tools.get_key_value(n.as_str())),
+    );
+    let parts = ctx.config.prompts.executor(&ExecutorPromptContext {
+        goal: goal.to_string(),
+        state: ctx.state(),
+        step: step.description.clone(),
+        direct,
+        history: if direct { ctx.history.clone() } else { vec![] },
+        index,
+        total,
+        tool_catalog,
+        done: done.to_vec(),
+        prompted: ctx.executor_prompted,
+        skills: ctx.skills(),
+        active_skills: (ctx.active_skills)(),
+        search_mode: search && ctx.tools.contains_key(FIND_TOOLS_NAME),
+        updates: vec![],
+        learning: ctx.learning_nudge,
+        subagents: ctx
+            .subagents
+            .then(|| DYNAMIC_SHARED__SPAWN_EXECUTOR_NOTE.to_string()),
+        ask_user: ctx
+            .ask_user
+            .then(|| ASK_USER__ASK_USER_EXECUTOR_NOTE.to_string()),
+    });
+    let call = stage_call(ctx, Stage::Executor, &parts.system);
+    let shared = ctx.shared.clone();
+    let active = move || -> Vec<String> {
+        let mut names = initial.clone().unwrap_or_default();
+        if search {
+            names.extend(shared.discovered.lock().unwrap().iter().cloned());
+        }
+        dedup(names)
+    };
+    let narrowed = active_tool_names(ctx, step).is_some();
+    let mut options = ToolLoopOptions::new(parts.prompt, &ctx.tools);
+    options.prompted = ctx.executor_prompted;
+    options.system = Some(call.system);
+    options.cache_system = call.cache_system;
+    options.reasoning = call.reasoning;
+    options.provider_options = call.provider_options;
+    options.max_output_tokens = call.max_output_tokens;
+    options.active_tools = if narrowed { Some(&active) } else { None };
+    options.max_steps = ctx.r.max_steps_per_task;
+    options.should_stop = Some(over_budget);
+    options.temperature = ctx.config.temperature;
+    options.cancel = ctx.cancel.clone();
+    options.max_tool_output_chars = ctx.r.compaction.max_tool_output_chars;
+    let mut observer = StepObserver { ctx, step };
+    let model = &*ctx.executor_model;
+    // The step's time limit runs on the wait clock: time spent waiting for a person is not the
+    // model's.
+    let limit = ctx.r.chat_timeout_ms;
+    let looped = tokio::select! {
+        r = run_tool_loop(model, options, &mut observer) => r,
+        _ = async {
+            if limit > 0 { ctx.shared.clock.sleep(limit).await } else { futures::future::pending().await }
+        } => Err(Error::Timeout(format!("The operation timed out after {limit} ms"))),
+    };
+    let looped = looped.map_err(|e| context_overflow_of(e, model))?;
+    let finish_reason = looped.finish_reason.map(FinishReason::as_str);
+    if let Some(cut) = ctx.cap_notice(Stage::Executor, finish_reason) {
+        ctx.warn(&cut);
+    }
+    ctx.cut_while_reasoning(Stage::Executor, finish_reason, &looped.usage);
+    let (summary, blocked) = split_blocker(&looped.text);
+    let is_cut = finish_reason == Some("length");
+    let said = if !summary.is_empty() {
+        summary
+    } else if looped.tool_calls.is_empty() {
+        "Step produced no output.".to_string()
+    } else {
+        format!("Executed {} tool call(s).", looped.tool_calls.len())
+    };
+    Ok(StepOutcome {
+        result: StepResult {
+            step: step.clone(),
+            summary: if is_cut {
+                format!("{said}\n{EXECUTOR__CUT_STEP_NOTE}")
+            } else {
+                said
+            },
+            tool_calls: looped.tool_calls,
+            blocked: blocked || is_cut,
+            tier: None,
+            model: None,
+            escalations: None,
+        },
+        usage: looped.usage,
+    })
+}
+
+// ── replanner ────────────────────────────────────────────────────────────────────────────────
+
+pub(crate) struct ReplanOutcome {
+    pub decision: String,
+    pub reason: String,
+    pub plan: Vec<String>,
+    pub usage: Usage,
+    pub failed: bool,
+    pub error: Option<String>,
+}
+
+pub(crate) async fn decide_replan(
+    ctx: &RunCtx,
+    goal: &str,
+    done: &[String],
+    remaining: &[String],
+    answered: bool,
+) -> Result<ReplanOutcome> {
+    let state = ctx.state();
+    let common = |prompted: bool| {
+        let parts = ctx.config.prompts.replanner(&ReplannerPromptContext {
+            goal: goal.to_string(),
+            state: state.clone(),
+            done: done.to_vec(),
+            remaining: remaining.to_vec(),
+            prompted,
+            active_skills: (ctx.active_skills)(),
+            updates: vec![],
+            new_updates: 0,
+            answered,
+        });
+        (
+            stage_call(ctx, Stage::Replanner, &parts.system),
+            parts.prompt,
+        )
+    };
+    let model = &*ctx.planner_model;
+    let mut wasted = Usage::default();
+    if !ctx.planner_prompted {
+        let schema = replan_schema();
+        let tried = with_reasoning_room(
+            ctx,
+            Stage::Replanner,
+            "replan",
+            || async {
+                let (call, prompt) = common(false);
+                generate_structured(model, &call.generate(ctx, prompt), &schema, "replan").await
+            },
+            |r| (finish(r.finish_reason), r.usage),
+            &mut wasted,
+        )
+        .await;
+        match tried {
+            Ok(result) => {
+                let mut usage = wasted;
+                usage.add(&result.usage);
+                return Ok(ReplanOutcome {
+                    decision: result.object["decision"]
+                        .as_str()
+                        .unwrap_or("continue")
+                        .to_string(),
+                    reason: result.object["reason"].as_str().unwrap_or("").to_string(),
+                    plan: strings(result.object.get("plan")),
+                    usage,
+                    failed: false,
+                    error: None,
+                });
+            }
+            Err(err) => {
+                if ctx.aborted() || err.is_abort() {
+                    return Err(err);
+                }
+                wasted.add(&usage_of_error(&err));
+                let why = with_cap_hint(ctx, Stage::Replanner, err).to_string();
+                ctx.warn(&format!(
+                    "replanner: native structured output failed, salvaging: {why}"
+                ));
+                ctx.emit(AgentEvent::Retry {
+                    phase: "replan".into(),
+                    retry: 1,
+                    error: why,
+                });
+            }
+        }
+    }
+    let result = with_reasoning_room(
+        ctx,
+        Stage::Replanner,
+        "replan",
+        || async {
+            let (call, prompt) = common(true);
+            generate_text(model, &call.generate(ctx, prompt)).await
+        },
+        |r| (finish(r.finish_reason), r.usage),
+        &mut wasted,
+    )
+    .await;
+    match result {
+        Ok(result) => {
+            let parsed = parse_replanner_response(&result.text);
+            let mut usage = wasted;
+            usage.add(&result.usage);
+            Ok(ReplanOutcome {
+                decision: parsed.decision,
+                reason: parsed.reason,
+                plan: parsed.plan,
+                usage,
+                failed: false,
+                error: None,
+            })
+        }
+        Err(err) => {
+            if ctx.aborted() || err.is_abort() {
+                return Err(err);
+            }
+            let error = err.to_string();
+            wasted.add(&usage_of_error(&err));
+            Ok(ReplanOutcome {
+                decision: "continue".into(),
+                reason: format!("replanner failed: {}", clip(&error, 300)),
+                plan: vec![],
+                usage: wasted,
+                failed: true,
+                error: Some(error),
+            })
+        }
+    }
+}
+
+// ── synthesizer ──────────────────────────────────────────────────────────────────────────────
+
+pub(crate) struct SynthesizedAnswer {
+    pub text: String,
+    pub usage: Usage,
+    /// Why there is no text, when the model wrote none.
+    pub empty: Option<String>,
+}
+
+static THINK_CLOSE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)</think(?:ing)?>").unwrap());
+static THINK_OPEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)^<think(?:ing)?>").unwrap());
+
+struct Streamed {
+    text: String,
+    usage: Usage,
+    finish_reason: Option<&'static str>,
+    cut: Option<String>,
+    shown: bool,
+}
+
+async fn stream_answer(ctx: &RunCtx, parts: &PromptParts) -> Result<Streamed> {
+    let call = stage_call(ctx, Stage::Synthesizer, &parts.system);
+    let (mut text, mut shown, mut verdict) = (String::new(), false, 0u8);
+    let model = &*ctx.synthesizer_model;
+    let mut on_part = |part: &StreamPart| match part {
+        StreamPart::ReasoningDelta(t) if !t.is_empty() => {
+            ctx.emit(AgentEvent::FinalReasoningDelta { delta: t.clone() })
+        }
+        StreamPart::TextDelta(delta) => {
+            text.push_str(delta);
+            if verdict == 0 {
+                let lead = text.trim_start();
+                if lead.is_empty() {
+                    return;
+                }
+                let close = THINK_CLOSE.find(&text);
+                if THINK_OPEN.is_match(lead) && close.is_none() {
+                    return;
+                }
+                let visible = match close {
+                    Some(m) => text[m.end()..].trim_start(),
+                    None => text.as_str(),
+                };
+                if visible.is_empty() {
+                    return;
+                }
+                verdict = if looks_like_json(visible) { 2 } else { 1 };
+                if verdict == 1 {
+                    shown = true;
+                    ctx.emit(AgentEvent::FinalTextDelta {
+                        delta: visible.to_string(),
+                    });
+                }
+            } else if verdict == 1 && !delta.is_empty() {
+                shown = true;
+                ctx.emit(AgentEvent::FinalTextDelta {
+                    delta: delta.clone(),
+                });
+            }
+        }
+        _ => {}
+    };
+    let result = stream_text(
+        model,
+        &call.generate(ctx, parts.prompt.clone()),
+        &mut on_part,
+    )
+    .await
+    .map_err(|e| context_overflow_of(e, model))?;
+    let finish_reason = finish(result.finish_reason);
+    Ok(Streamed {
+        text,
+        usage: result.usage,
+        finish_reason,
+        cut: ctx.cap_notice(Stage::Synthesizer, finish_reason),
+        shown,
+    })
+}
+
+pub(crate) async fn synthesize_answer(
+    ctx: &RunCtx,
+    goal: &str,
+    done: &[String],
+    findings: &[String],
+    direct: bool,
+    effects: Option<&str>,
+) -> Result<SynthesizedAnswer> {
+    let parts = ctx.config.prompts.synthesizer(&SynthesizerPromptContext {
+        goal: goal.to_string(),
+        state: ctx.state(),
+        done: done.to_vec(),
+        findings: findings.to_vec(),
+        active_skills: (ctx.active_skills)(),
+        updates: vec![],
+        direct,
+        history: if direct { ctx.history.clone() } else { vec![] },
+        effects: effects.map(str::to_string),
+    });
+    let first = stream_answer(ctx, &parts).await?;
+    let mut usage = first.usage;
+    let mut last = first;
+    if ctx.cut_while_reasoning(Stage::Synthesizer, last.finish_reason, &last.usage) && !last.shown {
+        let message = format!(
+            "{} - the model spent {} of them reasoning: repeating the call without the default cap (this stage is not capped for this agent from now on)",
+            last.cut
+                .clone()
+                .unwrap_or_else(|| "[synthesizer] the model's output was cut off".into()),
+            last.usage.reasoning_tokens
+        );
+        ctx.warn(&message);
+        ctx.emit(AgentEvent::Retry {
+            phase: "synthesize".into(),
+            retry: 1,
+            error: message,
+        });
+        last = stream_answer(ctx, &parts).await?;
+        usage.add(&last.usage);
+    } else if let Some(cut) = &last.cut {
+        ctx.warn(cut);
+    }
+    let text = parse_plain_text(&last.text);
+    let empty = text.is_empty().then(|| {
+        last.cut.clone().unwrap_or_else(|| {
+            format!(
+                "[synthesizer] the model returned no text (finish reason: {})",
+                last.finish_reason.unwrap_or("unknown")
+            )
+        })
+    });
+    Ok(SynthesizedAnswer { text, usage, empty })
+}
+
+// ── triage ───────────────────────────────────────────────────────────────────────────────────
+
+pub(crate) struct TriageOutcome {
+    pub planning: bool,
+    pub reason: String,
+    pub by: &'static str,
+    pub usage: Usage,
+}
+
+static WS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
+static ROUTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(direct|plan)\b").unwrap());
+
+fn triage_system(prompted: bool) -> String {
+    let mut s = format!(
+        "You are the Triage of an agent. You do not answer the request and you call no tools: you only decide how it will be carried out.\n{TRIAGE__PROMPT}\n- \"direct\": One piece of work: a question to answer, a lookup, a greeting, or one action - at most a few tool calls in a row, with nothing to lay out in advance.\n- \"plan\": Several distinct pieces of work, or work whose parts depend on each other: it needs a plan of steps before it starts.\nWhen in doubt, answer \"plan\"."
+    );
+    if prompted {
+        s.push_str("\nAnswer with ONE word and nothing else: direct or plan.");
+    }
+    s
+}
+
+/// `planning: auto`: one cheap call decides whether the request needs a plan. Any failure means
+/// "plan" - the safe side.
+pub(crate) async fn triage(
+    ctx: &RunCtx,
+    goal: &str,
+    history: &[StoredMessage],
+    tool_names: &[String],
+) -> Result<TriageOutcome> {
+    let turns: Vec<String> = history
+        .iter()
+        .filter(|m| m.role != "system")
+        .collect::<Vec<_>>()
+        .iter()
+        .rev()
+        .take(4)
+        .rev()
+        .map(|m| {
+            format!(
+                "{}: {}",
+                m.role,
+                clip(WS.replace_all(&m.content, " ").trim(), 400)
+            )
+        })
+        .collect();
+    let mut blocks = vec![];
+    if !turns.is_empty() {
+        blocks.push(format!(
+            "Earlier in the conversation:\n{}",
+            turns.join("\n")
+        ));
+    }
+    if !tool_names.is_empty() {
+        let shown: Vec<&str> = tool_names.iter().take(40).map(String::as_str).collect();
+        let more = if tool_names.len() > 40 {
+            format!(", and {} more", tool_names.len() - 40)
+        } else {
+            String::new()
+        };
+        blocks.push(format!("Tools the agent has: {}{more}", shown.join(", ")));
+    }
+    blocks.push(format!("The request:\n{}", clip(goal, 4000)));
+    let prompt = blocks.join("\n\n");
+    let model = &*ctx.planner_model;
+    let prompted = ctx.planner_prompted;
+    let call = stage_call(ctx, Stage::Planner, &triage_system(prompted));
+    let options = call.generate(ctx, prompt);
+    let decided: Result<(bool, String, Usage)> = if prompted {
+        generate_text(model, &options).await.and_then(|r| {
+            let word = ROUTE
+                .find(&r.text)
+                .map(|m| m.as_str().to_lowercase())
+                .ok_or_else(|| Error::msg("the model named no route"))?;
+            Ok((
+                word == "plan",
+                format!("the model answered \"{word}\""),
+                r.usage,
+            ))
+        })
+    } else {
+        let schema = json!({
+            "type": "object",
+            "properties": {
+                "route": {"type": "string", "enum": ["direct", "plan"], "description": "direct = one piece of work; plan = needs a plan"},
+                "reason": {"type": "string", "description": "One short sentence"},
+            },
+            "required": ["route", "reason"],
+            "additionalProperties": false,
+        });
+        generate_structured(model, &options, &schema, "triage")
+            .await
+            .map(|r| {
+                (
+                    r.object["route"] == "plan",
+                    r.object["reason"].as_str().unwrap_or("").to_string(),
+                    r.usage,
+                )
+            })
+    };
+    match decided {
+        Ok((planning, reason, usage)) => Ok(TriageOutcome {
+            planning,
+            reason,
+            by: "model",
+            usage,
+        }),
+        Err(err) => {
+            if ctx.aborted() || err.is_abort() {
+                return Err(err);
+            }
+            Ok(TriageOutcome {
+                planning: true,
+                reason: format!("could not decide: {}", clip(&err.to_string(), 300)),
+                by: "fallback",
+                usage: usage_of_error(&err),
+            })
+        }
+    }
+}

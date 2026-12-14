@@ -1,0 +1,38 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "agent-rust",
+  "projectType": "library",
+  "sourceRoot": "packages/agent-rust/src",
+  "tags": ["lang:rust"],
+  "targets": {
+    "rust:check": {
+      "command": "cargo clippy --locked --all-targets -- -D warnings",
+      "options": { "cwd": "packages/agent-rust" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "rust:format-check": {
+      "command": "cargo fmt --check && python3 tools/gen_texts.py --check",
+      "options": { "cwd": "packages/agent-rust" },
+      "cache": true,
+      "inputs": ["default", { "input": "default", "projects": ["agent-dart"] }]
+    },
+    "rust:test": {
+      "command": "cargo test --locked",
+      "options": { "cwd": "packages/agent-rust" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "rust:licenses": {
+      "command": "python3 tools/check_licenses.py",
+      "options": { "cwd": "packages/agent-rust" },
+      "cache": true,
+      "inputs": ["{projectRoot}/Cargo.lock", "{projectRoot}/tools/check_licenses.py"]
+    },
+    "rust:conformance": {
+      "command": "cargo build --locked --bin conformance_harness && node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/conformance/core-runner.ts --harness target/debug/conformance_harness --only direct-answer,plan-two-steps,tool-call,failed-step-replan,ask-user-answered,approval-denied,compaction-triggered,output-cap-hit,replanner-unparseable,subagent-spawned,subagent-refused,triage-direct,tool-search,learned-lesson --verbose",
+      "options": { "cwd": "packages/agent-rust" },
+      "cache": false
+    }
+  }
+}

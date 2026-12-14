@@ -1,0 +1,270 @@
+//! What the three providers share: a JSON POST with the retry rule, and the SSE reader.
+
+use crate::error::{Error, Result};
+use serde_json::Value;
+use std::time::Duration;
+use tokio_util::sync::CancellationToken;
+
+/// A request is sent at most `1 + DEFAULT_MAX_RETRIES` times.
+pub const DEFAULT_MAX_RETRIES: u32 = 2;
+
+/// How long to wait before attempt `attempt + 1`: the server's `retry-after-ms` (under a
+/// minute) or `retry-after` (seconds, under a minute), else 2 s doubled per attempt.
+pub fn retry_delay(
+    headers: Option<&reqwest::header::HeaderMap>,
+    attempt: u32,
+    base_ms: u64,
+) -> Duration {
+    let header = |name: &str| {
+        headers
+            .and_then(|h| h.get(name))
+            .and_then(|v| v.to_str().ok())
+    };
+    if let Some(ms) = header("retry-after-ms").and_then(|v| v.trim().parse::<u64>().ok())
+        && ms < 60_000
+    {
+        return Duration::from_millis(ms);
+    }
+    if let Some(s) = header("retry-after").and_then(|v| v.trim().parse::<f64>().ok())
+        && (0.0..60.0).contains(&s)
+    {
+        return Duration::from_millis((s * 1000.0).round() as u64);
+    }
+    Duration::from_millis(base_ms * (1 << attempt))
+}
+
+/// The message of an error body: `error.message`, `error` as a string, `message`, else the body.
+pub fn error_message_of(body: &str, status: u16) -> String {
+    let j: Option<Value> = serde_json::from_str(body).ok();
+    let e = j.as_ref().and_then(|j| j.get("error"));
+    if let Some(m) = e.and_then(|e| e.get("message")).and_then(Value::as_str) {
+        return m.to_string();
+    }
+    if let Some(m) = e.and_then(Value::as_str) {
+        return m.to_string();
+    }
+    if let Some(m) = j
+        .as_ref()
+        .and_then(|j| j.get("message"))
+        .and_then(Value::as_str)
+    {
+        return m.to_string();
+    }
+    if body.is_empty() {
+        format!("HTTP {status}")
+    } else {
+        body.to_string()
+    }
+}
+
+/// How a provider sends its requests.
+#[derive(Clone)]
+pub struct HttpSettings {
+    pub client: reqwest::Client,
+    pub max_retries: u32,
+    /// The first retry's wait when the server names none, in ms (doubled per attempt).
+    pub retry_base_ms: u64,
+}
+
+impl Default for HttpSettings {
+    fn default() -> Self {
+        HttpSettings {
+            client: reqwest::Client::new(),
+            max_retries: DEFAULT_MAX_RETRIES,
+            retry_base_ms: 2000,
+        }
+    }
+}
+
+/// POST `body` as JSON. 408, 409, 429, 5xx and network failures are sent again (up to
+/// `max_retries` times); anything else, and the last failure, is an [`Error::Api`]. A stop ends
+/// the request and the waits.
+pub async fn post_json(
+    http: &HttpSettings,
+    url: &str,
+    headers: &[(String, String)],
+    body: &Value,
+    cancel: &CancellationToken,
+) -> Result<reqwest::Response> {
+    let encoded = serde_json::to_vec(body).map_err(|e| Error::msg(e.to_string()))?;
+    let mut attempt = 0;
+    loop {
+        if cancel.is_cancelled() {
+            return Err(Error::aborted());
+        }
+        let mut req = http
+            .client
+            .post(url)
+            .header("content-type", "application/json");
+        for (k, v) in headers {
+            req = req.header(k, v);
+        }
+        let sent = tokio::select! {
+            _ = cancel.cancelled() => return Err(Error::aborted()),
+            r = req.body(encoded.clone()).send() => r,
+        };
+        let (err, wait) = match sent {
+            Ok(res) if res.status().is_success() => return Ok(res),
+            Ok(res) => {
+                let status = res.status().as_u16();
+                let wait = retry_delay(Some(res.headers()), attempt, http.retry_base_ms);
+                let text = res.text().await.unwrap_or_default();
+                let err = Error::Api {
+                    message: error_message_of(&text, status),
+                    status: Some(status),
+                    body: Some(text),
+                    url: url.to_string(),
+                };
+                (err, wait)
+            }
+            Err(e) => (
+                Error::Api {
+                    message: format!("Cannot connect to API: {}", e.without_url()),
+                    status: None,
+                    body: None,
+                    url: url.to_string(),
+                },
+                retry_delay(None, attempt, http.retry_base_ms),
+            ),
+        };
+        if !err.is_retryable() || attempt >= http.max_retries {
+            return Err(err);
+        }
+        tokio::select! {
+            _ = cancel.cancelled() => return Err(Error::aborted()),
+            _ = tokio::time::sleep(wait) => {}
+        }
+        attempt += 1;
+    }
+}
+
+/// The JSON object of a response.
+pub async fn read_json(res: reqwest::Response) -> Result<Value> {
+    let url = res.url().to_string();
+    let text = res.text().await.map_err(|e| Error::Api {
+        message: format!("Cannot read the response: {}", e.without_url()),
+        status: None,
+        body: None,
+        url: url.clone(),
+    })?;
+    match serde_json::from_str::<Value>(&text) {
+        Ok(v @ Value::Object(_)) => Ok(v),
+        _ => Err(Error::Api {
+            message: "Invalid JSON response".into(),
+            status: None,
+            body: Some(text),
+            url,
+        }),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SseEvent {
+    pub event: Option<String>,
+    pub data: String,
+}
+
+/// An incremental parser of a `text/event-stream` body: feed it bytes as they arrive.
+#[derive(Debug, Default)]
+pub struct SseParser {
+    buffer: Vec<u8>,
+    event: Option<String>,
+    data: Vec<String>,
+}
+
+impl SseParser {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn line(&mut self, line: &str, out: &mut Vec<SseEvent>) {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        if line.is_empty() {
+            if !self.data.is_empty() {
+                out.push(SseEvent {
+                    event: self.event.take(),
+                    data: self.data.join("\n"),
+                });
+            }
+            self.event = None;
+            self.data.clear();
+            return;
+        }
+        if line.starts_with(':') {
+            return;
+        }
+        let (field, value) = line.split_once(':').unwrap_or((line, ""));
+        let value = value.strip_prefix(' ').unwrap_or(value);
+        match field {
+            "event" => self.event = Some(value.to_string()),
+            "data" => self.data.push(value.to_string()),
+            _ => {}
+        }
+    }
+
+    /// The events completed by `chunk`.
+    pub fn push(&mut self, chunk: &[u8]) -> Vec<SseEvent> {
+        self.buffer.extend_from_slice(chunk);
+        let mut out = vec![];
+        while let Some(at) = self.buffer.iter().position(|b| *b == b'\n') {
+            let line: Vec<u8> = self.buffer.drain(..=at).collect();
+            let line = String::from_utf8_lossy(&line[..line.len() - 1]).into_owned();
+            self.line(&line, &mut out);
+        }
+        out
+    }
+
+    /// The event left when the stream ends without a blank line.
+    pub fn finish(&mut self) -> Vec<SseEvent> {
+        let mut out = vec![];
+        if !self.buffer.is_empty() {
+            let line = String::from_utf8_lossy(&std::mem::take(&mut self.buffer)).into_owned();
+            self.line(&line, &mut out);
+        }
+        if !self.data.is_empty() {
+            out.push(SseEvent {
+                event: self.event.take(),
+                data: std::mem::take(&mut self.data).join("\n"),
+            });
+        }
+        out
+    }
+}
+
+/// The events of a streaming response, as a stream.
+pub fn sse_events(res: reqwest::Response) -> impl futures::Stream<Item = Result<SseEvent>> + Send {
+    use futures::StreamExt;
+    let url = res.url().to_string();
+    async_stream::try_stream! {
+        let mut parser = SseParser::new();
+        let mut bytes = res.bytes_stream();
+        while let Some(chunk) = bytes.next().await {
+            let chunk = chunk.map_err(|e| Error::Api {
+                message: format!("The response stream failed: {}", e.without_url()),
+                status: None,
+                body: None,
+                url: url.clone(),
+            })?;
+            for ev in parser.push(&chunk) {
+                yield ev;
+            }
+        }
+        for ev in parser.finish() {
+            yield ev;
+        }
+    }
+}
+
+/// `{k: v}` without the null values.
+pub fn compact(v: Value) -> Value {
+    match v {
+        Value::Object(m) => Value::Object(m.into_iter().filter(|(_, v)| !v.is_null()).collect()),
+        other => other,
+    }
+}
+
+pub(crate) fn u64_of(v: Option<&Value>) -> u64 {
+    v.and_then(Value::as_f64)
+        .map(|f| f.max(0.0) as u64)
+        .unwrap_or(0)
+}
