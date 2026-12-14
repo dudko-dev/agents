@@ -18,6 +18,8 @@ pub mod agent;
 pub mod config;
 pub mod error;
 pub mod events;
+#[cfg(feature = "gateway")]
+pub mod gateway;
 pub mod learning;
 pub mod limits;
 pub mod llm;

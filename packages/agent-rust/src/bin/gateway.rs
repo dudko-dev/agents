@@ -1,0 +1,127 @@
+//! The gateway of agent-protocol with the conformance profile's agent (`rust:server-conformance`):
+//! the model at an OpenAI-compatible base URL (model id `conformance`), a plain tool loop (no
+//! planning, no synthesis), `lookup` (read-only), `write_note` (asked every time) and `ask_user`.
+//!
+//! ```text
+//! gateway --model <OpenAI-compatible base URL> [--port <n>] [--host <ip>]
+//! ```
+//!
+//! A bearer token is read from the environment (`GATEWAY_TOKEN`), never from the command line.
+//! Without one the gateway listens on loopback only.
+
+use dudko_agent::gateway::{Gateway, GatewayAuth, GatewayOptions, bind, serve};
+use dudko_agent::{
+    AgentConfig, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
+    ToolApprovalConfig, ToolApprovalMode, ToolPermission, define_tool,
+};
+use futures::FutureExt;
+use serde_json::{Value, json};
+use std::sync::Arc;
+use tokio_util::sync::CancellationToken;
+
+fn flag(args: &[String], name: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1))
+        .cloned()
+}
+
+fn text_schema(field: &str) -> Value {
+    json!({
+        "type": "object",
+        "properties": {field: {"type": "string"}},
+        "required": [field],
+        "additionalProperties": false,
+    })
+}
+
+fn profile(model_url: &str) -> AgentConfig {
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "conformance")
+            .base_url(model_url)
+            .api_key("not-a-real-key"),
+    );
+    config.client_name = Some("agent-protocol-conformance".into());
+    config.planning = Planning::Off;
+    config.synthesize = Synthesize::Off;
+    config.max_iterations = Some(6);
+    config.max_steps_per_task = Some(6);
+    let mut lookup = define_tool(
+        "Look something up. Read-only.",
+        text_schema("query"),
+        |input, _ctx| async move {
+            Ok(json!({"result": format!("found: {}", input["query"].as_str().unwrap_or(""))}))
+        },
+    );
+    lookup.read_only = true;
+    config.tools.insert("lookup".into(), lookup);
+    config.tools.insert(
+        "write_note".into(),
+        define_tool(
+            "Write a note. Changes something: a person approves every call.",
+            text_schema("text"),
+            |input, _ctx| async move {
+                let chars = input["text"].as_str().unwrap_or("").encode_utf16().count();
+                Ok(json!({"saved": true, "chars": chars}))
+            },
+        ),
+    );
+    let mut approval = ToolApprovalConfig {
+        mode: ToolApprovalMode::Autopilot,
+        ..Default::default()
+    };
+    approval
+        .rules
+        .insert("write_note".into(), ToolPermission::Ask);
+    config.tool_approval = Some(approval);
+    // The gateway answers the questions: this handler is replaced per session.
+    config.ask_user = Some(AskUserConfig {
+        on_question: Arc::new(|_, _| async { Ok(AskUserAnswer::Declined) }.boxed()),
+        timeout_ms: None,
+        max_per_run: None,
+    });
+    config
+}
+
+#[tokio::main]
+async fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(model) = flag(&args, "--model") else {
+        eprintln!("usage: gateway --model <OpenAI-compatible base URL> [--port <n>] [--host <ip>]");
+        std::process::exit(2);
+    };
+    let mut options = GatewayOptions::default();
+    if let Some(port) = flag(&args, "--port") {
+        options.port = port.parse().unwrap_or_else(|_| {
+            eprintln!("--port must be a port number");
+            std::process::exit(2);
+        });
+    }
+    if let Some(host) = flag(&args, "--host") {
+        options.host = host.parse().unwrap_or_else(|_| {
+            eprintln!("--host must be an IP address");
+            std::process::exit(2);
+        });
+    }
+    if let Ok(token) = std::env::var("GATEWAY_TOKEN")
+        && !token.is_empty()
+    {
+        options.auth = GatewayAuth::Bearer(vec![token]);
+    }
+    let listener = match bind(&options).await {
+        Ok(listener) => listener,
+        Err(err) => {
+            eprintln!("{err}");
+            std::process::exit(1);
+        }
+    };
+    if let Ok(addr) = listener.local_addr() {
+        eprintln!("listening on http://{addr}");
+    }
+    // Runs until the process is ended: everything it holds is in memory.
+    let shutdown = CancellationToken::new();
+    if let Err(err) = serve(Gateway::new(profile(&model), options), listener, shutdown).await {
+        eprintln!("{err}");
+        std::process::exit(1);
+    }
+}

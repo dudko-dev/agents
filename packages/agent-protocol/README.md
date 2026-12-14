@@ -125,6 +125,12 @@ the start is the same stream). It prints pass / fail per scenario and exits 1 on
 (`reference/serve.ts --model <url> [--port <n>]`); it passes every scenario
 (`tests/conformance.test.ts`).
 
+A second implementation, not on swarm-shared's handler: the Rust port's gateway
+(`packages/agent-rust/src/gateway/`, the cargo feature `gateway`; the profile is
+`src/bin/gateway.rs`). It passes every scenario too (`pnpm nx run agent-rust:rust:server-conformance`,
+run by CI's "Rust core" job). It is in memory, and a waiting turn there is shown as parked while
+its run stays alive (its README says what else it is not).
+
 | Scenario | What it pins |
 | --- | --- |
 | `plain-answer` | a session with its first message; markers around the agent's events; the state after |

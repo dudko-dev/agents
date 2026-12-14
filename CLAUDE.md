@@ -86,7 +86,9 @@ package, six private apps and private examples (with their shared package):
   the core loop, stage 2a the MCP client (`src/mcp/`: both protocol revisions, HTTP+SSE, OAuth,
   enterprise authorization, MCP skills - a security boundary, its guards in the crate's
   `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode, stage 3 MCP elicitation,
-  run persistence (snapshots, resume) and `RunControl`: no gateway yet (its README's "Not yet"). A change
+  run persistence (snapshots, resume) and `RunControl`, stage 4 the call journal of a resume and
+  agent-protocol's HTTP + SSE gateway (the cargo feature `gateway`, in memory; held to the
+  protocol's gateway scenarios by `rust:server-conformance`). Its README's "Not yet" has the rest. A change
   to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
   `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
   `ci.yml`'s "Rust core" job. Its own `CLAUDE.md` has the rules.
@@ -600,7 +602,7 @@ nobody looks for an hour, hand-off, push again).
 - Do not push to `main` directly; work on a branch and open a pull request.
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
-- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Rust core (`packages/agent-rust`: clippy, rustfmt, the dependencies' licences, tests, the core scenarios it has ported), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its demo (`apps/flutter-demo`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
+- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Rust core (`packages/agent-rust`: clippy, rustfmt, the dependencies' licences, tests, the core scenarios it has ported, the gateway scenarios against its gateway), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its demo (`apps/flutter-demo`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
   under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb), Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `codeql.yml` (CodeQL's advanced setup: what it scans is `.github/codeql/codeql-config.yml` - the shipped sources, not tests, e2e, scripts or fixtures; GitHub's default setup must stay off for it); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via

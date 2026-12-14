@@ -562,7 +562,10 @@ async fn guard_a_journal_that_cannot_be_read_refuses_the_resume() {
     store.journal.fail_load.store(true, Ordering::SeqCst);
 
     let (result, events) = s.try_resume(store.clone(), None).await;
-    let message = result.err().expect("the resume is refused").to_string();
+    let message = result
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_else(|| panic!("the resume is refused"));
     assert!(
         message.contains("persistence.journal.load threw for run run-J; the resume was refused"),
         "{message}"
@@ -603,8 +606,8 @@ async fn guard_a_run_id_with_a_journal_and_no_snapshot_is_not_started_again() {
         )
         .await
         .err()
-        .expect("the run is refused")
-        .to_string();
+        .map(|e| e.to_string())
+        .unwrap_or_else(|| panic!("the run is refused"));
     assert!(
         error.contains("Run \"run-J\" already has a call journal (1 entries) but no snapshot"),
         "{error}"
@@ -625,8 +628,8 @@ async fn guard_a_run_id_with_a_journal_and_no_snapshot_is_not_started_again() {
         )
         .await
         .err()
-        .expect("the run is refused")
-        .to_string();
+        .map(|e| e.to_string())
+        .unwrap_or_else(|| panic!("the run is refused"));
     assert!(error.contains("the journal is offline"), "{error}");
     assert!(s.live.lock().unwrap().is_empty());
 }
