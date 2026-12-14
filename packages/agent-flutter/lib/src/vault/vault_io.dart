@@ -6,7 +6,13 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'vault.dart';
 
 /// The platform's vault for this build.
-SecretVault createPlatformVault(String namespace) => SecureStorageVault(namespace: namespace);
+SecretVault createPlatformVault(String namespace, {bool macOsDataProtectionKeychain = true}) =>
+    SecureStorageVault(
+      namespace: namespace,
+      storage: FlutterSecureStorage(
+        mOptions: MacOsOptions(usesDataProtectionKeychain: macOsDataProtectionKeychain),
+      ),
+    );
 
 /// A [SecretVault] on the platform's secure storage. Every id is prefixed with [namespace].
 class SecureStorageVault implements SecretVault {
@@ -14,6 +20,9 @@ class SecureStorageVault implements SecretVault {
     : _storage = storage ?? const FlutterSecureStorage();
   final String namespace;
   final FlutterSecureStorage _storage;
+
+  /// The storage behind this vault (its platform options).
+  FlutterSecureStorage get storage => _storage;
 
   String _key(String id) => '$namespace/$id';
 

@@ -227,5 +227,12 @@ void main() {
     test('defaultVault on a device is the secure storage one', () {
       expect(defaultVault(), isA<SecureStorageVault>());
     });
+
+    test('macOS: the data protection keychain by default, the legacy one when asked', () {
+      final byDefault = defaultVault() as SecureStorageVault;
+      expect((byDefault.storage.mOptions as MacOsOptions).usesDataProtectionKeychain, isTrue);
+      final legacy = defaultVault(macOsDataProtectionKeychain: false) as SecureStorageVault;
+      expect((legacy.storage.mOptions as MacOsOptions).usesDataProtectionKeychain, isFalse);
+    });
   });
 }
