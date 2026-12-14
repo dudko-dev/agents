@@ -1403,16 +1403,18 @@ impl McpTransport {
                 process.shutdown(0).await;
             }
             let refusal = match answer {
-                Ok(d) if d
-                    .get("supportedVersions")
-                    .and_then(Value::as_array)
-                    .is_some_and(|v| v.iter().any(|x| x == MCP_MODERN_PROTOCOL_VERSION)) =>
+                Ok(d)
+                    if d.get("supportedVersions")
+                        .and_then(Value::as_array)
+                        .is_some_and(|v| v.iter().any(|x| x == MCP_MODERN_PROTOCOL_VERSION)) =>
                 {
                     discovered = Some(d);
                     None
                 }
                 Ok(_) => Some("not offered".to_string()),
-                Err(e @ (McpError::Closed | McpError::MessageTooLarge(_) | McpError::Config(_))) => {
+                Err(
+                    e @ (McpError::Closed | McpError::MessageTooLarge(_) | McpError::Config(_)),
+                ) => {
                     return Err(e);
                 }
                 Err(e) => Some(e.to_string()),
@@ -1837,7 +1839,11 @@ async fn read_stdio(weak: Weak<Inner>, mut stdout: tokio::process::ChildStdout, 
         let n = match stdout.read(&mut chunk).await {
             Ok(0) => break None,
             Ok(n) => n,
-            Err(e) => break Some(McpError::Network(format!("the MCP server's stdout failed: {e}"))),
+            Err(e) => {
+                break Some(McpError::Network(format!(
+                    "the MCP server's stdout failed: {e}"
+                )));
+            }
         };
         let Some(inner) = weak.upgrade() else { return };
         let me = McpTransport { inner };

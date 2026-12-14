@@ -106,7 +106,10 @@ async fn a_stdio_server_is_started_listed_and_called_past_its_banner_lines() {
     let pid = c.stdio_pid("local").expect("a process");
     assert!(alive(pid));
     c.close().await;
-    assert!(gone_within(pid, 1000).await, "a closed server's process ends");
+    assert!(
+        gone_within(pid, 1000).await,
+        "a closed server's process ends"
+    );
 }
 
 #[tokio::test]
@@ -210,7 +213,12 @@ async fn guard_stdio_the_child_gets_the_inherited_list_and_the_config_not_this_e
     assert!(std::env::var("CARGO_MANIFEST_DIR").is_ok());
     let c = connect(server(&[("STDIO_EXTRA", "from-config")])).await;
     assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
-    let asked = ["CARGO_MANIFEST_DIR", "CARGO_PKG_NAME", "PATH", "STDIO_EXTRA"];
+    let asked = [
+        "CARGO_MANIFEST_DIR",
+        "CARGO_PKG_NAME",
+        "PATH",
+        "STDIO_EXTRA",
+    ];
     let got = call_tool(&c, "local__env", json!({"names": asked}))
         .await
         .unwrap();
@@ -258,9 +266,13 @@ async fn guard_stdio_a_line_past_the_bound_is_refused_and_the_process_ended() {
     t.connect(McpProtocolMode::Legacy, None).await.unwrap();
     let pid = t.stdio_pid().unwrap();
     // Under the bound: answered.
-    t.request("tools/call", call("big", json!({"bytes": 1000})), Default::default())
-        .await
-        .unwrap();
+    t.request(
+        "tools/call",
+        call("big", json!({"bytes": 1000})),
+        Default::default(),
+    )
+    .await
+    .unwrap();
     let err = t
         .request(
             "tools/call",
@@ -347,7 +359,10 @@ async fn guard_stdio_a_dropped_connection_leaves_no_process_behind() {
     let tools = c.tools();
     assert!(alive(pid));
     drop(c);
-    assert!(gone_within(pid, 3000).await, "the process outlived its connection");
+    assert!(
+        gone_within(pid, 3000).await,
+        "the process outlived its connection"
+    );
     drop(tools);
 
     // The transport's own last handle dropped.
@@ -356,7 +371,10 @@ async fn guard_stdio_a_dropped_connection_leaves_no_process_behind() {
     let pid = t.stdio_pid().unwrap();
     assert!(alive(pid));
     drop(t);
-    assert!(gone_within(pid, 3000).await, "the process outlived its transport");
+    assert!(
+        gone_within(pid, 3000).await,
+        "the process outlived its transport"
+    );
 }
 
 #[tokio::test]

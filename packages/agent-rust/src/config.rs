@@ -144,6 +144,24 @@ pub struct AgentConfig {
     /// MCP servers' skills (`skills` on a server's config): when a person is asked before one
     /// enters the model's context, for the servers that do not say (`None`: once per skill).
     pub mcp_skills: Option<crate::mcp::skills::McpSkillsOptions>,
+    /// MCP servers the AGENT connects (`mcpServers`): remote ones over HTTP, local ones started
+    /// as child processes (stdio). Connected by `create_agent`, their tools mounted as
+    /// `server__tool` beside `tools`, closed by `Agent::close` (and when the agent is dropped).
+    /// A server that fails does not fail the others: `Agent::mcp_results` says which connected.
+    /// A host that wants the connection for itself calls `connect_mcp_http` /
+    /// `connect_mcp_servers` and passes `tools`, as before.
+    pub mcp_servers: indexmap::IndexMap<String, crate::mcp::McpServerConfig>,
+    /// The connect + listing deadline of each of `mcp_servers` without one of its own
+    /// (`mcpConnectTimeoutMs`; default 30 000).
+    pub mcp_connect_timeout_ms: Option<u64>,
+    /// Fail `create_agent` when `mcp_servers` names servers and none of them connected
+    /// (`failOnNoTools`).
+    pub fail_on_no_tools: bool,
+    /// Who answers a question one of `mcp_servers` asks in the middle of a tool call
+    /// (`onElicitation`). Without it no capability is declared and a server cannot ask.
+    pub on_elicitation: Option<crate::mcp::McpElicitationHandler>,
+    /// The caps and the time limit of those questions (`elicitation`).
+    pub elicitation: Option<crate::mcp::McpElicitationOptions>,
     /// How the built-in providers send requests (the HTTP client, the retries).
     pub http: HttpSettings,
     /// Warnings of the agent (`None`: dropped).
@@ -202,6 +220,11 @@ impl AgentConfig {
             prompt_caching: None,
             mcp_instructions: None,
             mcp_skills: None,
+            mcp_servers: indexmap::IndexMap::new(),
+            mcp_connect_timeout_ms: None,
+            fail_on_no_tools: false,
+            on_elicitation: None,
+            elicitation: None,
             http: HttpSettings::default(),
             on_warning: None,
             mode: Default::default(),

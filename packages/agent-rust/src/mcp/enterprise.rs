@@ -70,6 +70,13 @@ fn config(message: &str) -> McpError {
 #[async_trait]
 pub trait EnterpriseAssertionSigner: Send + Sync {
     async fn sign(&self, algorithm: &str, input: &[u8]) -> Result<Vec<u8>, String>;
+
+    /// The private strings of a key this process itself holds (a JWK's private members, a PEM
+    /// text): struck out of every error and log line of the provider. A key in a keystore has
+    /// none to give.
+    fn secrets(&self) -> Vec<String> {
+        vec![]
+    }
 }
 
 /// How a client authenticates at a token endpoint.
@@ -791,12 +798,19 @@ impl McpEnterpriseOAuthProvider {
     /// Everything of this provider that must not appear in an error or a log line.
     fn secrets(&self) -> Vec<Option<String>> {
         let [a, b] = self.pending.lock().unwrap().clone();
-        vec![
+        let mut all = vec![
             a,
             b,
             self.o.credential.client_secret.clone(),
             self.o.idp.credential.client_secret.clone(),
-        ]
+        ];
+        // A key held here (`EnterprisePrivateKey`): its private members.
+        for signer in [&self.o.credential.signer, &self.o.idp.credential.signer] {
+            if let Some(signer) = signer {
+                all.extend(signer.secrets().into_iter().map(Some));
+            }
+        }
+        all
     }
 
     /// The detail an error leaves out, to the log: redacted first, then clipped.

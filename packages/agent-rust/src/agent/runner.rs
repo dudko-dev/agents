@@ -116,6 +116,8 @@ pub struct RunOptions {
 }
 
 struct Core {
+    /// The connection to `config.mcp_servers`, when the agent made one: closed with the agent.
+    mcp: Option<crate::mcp::ConnectedMcp>,
     config: Arc<AgentConfig>,
     r: Arc<ResolvedConfig>,
     planner_model: Arc<dyn LanguageModel>,
@@ -164,8 +166,96 @@ fn filter_tools(tools: ToolSet, only: Option<&[String]>, never: Option<&[String]
         .collect()
 }
 
-/// Build an agent: resolve the models, mount the tools, check the config.
+/// Build an agent: connect its MCP servers, resolve the models, mount the tools, check the
+/// config.
 pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
+    // `mcp_servers`: connected here, by the agent, and closed with it. Taken out of the config
+    // the agent keeps, so a helper or a graph node built from that config never connects (or
+    // starts a server's process) again - it gets the mounted tools, as every other tool.
+    let servers = std::mem::take(&mut config.mcp_servers);
+    if servers.is_empty() || config.seed.is_some() {
+        return build_agent(config, None).await;
+    }
+    let configured = servers.len();
+    let warn = config.on_warning.clone();
+    let on_log: crate::mcp::McpLog = Arc::new(move |level: &str, message: &str| {
+        if let (Some(w), "warn" | "error") = (&warn, level) {
+            w(message)
+        }
+    });
+    let changed = on_log.clone();
+    let mcp = crate::mcp::connect_mcp_servers(
+        servers,
+        crate::mcp::ConnectMcpOptions {
+            client_name: config.client_name.clone(),
+            on_log: Some(on_log),
+            // The agent's tools are mounted once: a changed list is said, not followed.
+            on_tools_changed: Some(Arc::new(move |server: &str| {
+                changed(
+                    "warn",
+                    &format!(
+                        "[mcp] {server}: the server's tool list changed; this agent keeps the tools it mounted - create it again to take the new list"
+                    ),
+                )
+            })),
+            connect_timeout_ms: config.mcp_connect_timeout_ms,
+            on_elicitation: config.on_elicitation.clone(),
+            elicitation: config.elicitation,
+            ..Default::default()
+        },
+    )
+    .await;
+    let results = mcp.results();
+    let refusal = if config.fail_on_no_tools && results.iter().all(|r| !r.connected) {
+        let reasons: Vec<String> = results
+            .iter()
+            .map(|r| format!("{}: {}", r.name, r.error.as_deref().unwrap_or("unknown")))
+            .collect();
+        Some(format!(
+            "All {configured} configured MCP server(s) failed to connect [{}]",
+            reasons.join("; ")
+        ))
+    } else {
+        let mounted = mcp.tools();
+        let clash = mounted.keys().find(|name| config.tools.contains_key(*name));
+        let refusal = clash.map(|name| {
+            format!("Native tool \"{name}\" collides with an MCP-registered tool of the same name")
+        });
+        if refusal.is_none() {
+            config.tools.extend(mounted);
+        }
+        refusal
+    };
+    let built = match refusal {
+        Some(message) => Err(Error::Config(message)),
+        None => build_agent(config, None).await,
+    };
+    match built {
+        Ok(mut agent) => {
+            // Nothing else holds the core yet.
+            match Arc::get_mut(&mut agent.core) {
+                Some(core) => core.mcp = Some(mcp),
+                None => {
+                    mcp.close().await;
+                    return Err(Error::Other(
+                        "the agent could not keep its MCP connection".into(),
+                    ));
+                }
+            }
+            Ok(agent)
+        }
+        // A config that cannot be built must not leave a connection or a process behind.
+        Err(e) => {
+            mcp.close().await;
+            Err(e)
+        }
+    }
+}
+
+async fn build_agent(
+    mut config: AgentConfig,
+    mcp: Option<crate::mcp::ConnectedMcp>,
+) -> Result<Agent> {
     // The instructions of the MCP servers behind the mounted tools, once (`None`: rendered from
     // the tools; `Some("")`: off; any other text: the host's own).
     if config.mcp_instructions.is_none() {
@@ -418,6 +508,7 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
     tools.extend(builtin);
     Ok(Agent {
         core: Arc::new(Core {
+            mcp,
             planner_prompted: select_tool_mode(&*planner_model, config.tool_mode)
                 == ToolMode::Prompted,
             executor_prompted: select_tool_mode(&*executor_model, config.tool_mode)
@@ -707,6 +798,33 @@ impl Agent {
     /// The tokens of every run of this agent so far.
     pub fn usage(&self) -> Usage {
         *self.core.usage.lock().unwrap()
+    }
+
+    /// One outcome per server of `mcp_servers`, in declaration order: which connected, why one
+    /// did not, whether it needs an authorization. Empty without `mcp_servers`.
+    pub fn mcp_results(&self) -> Vec<crate::mcp::McpServerResult> {
+        self.core
+            .mcp
+            .as_ref()
+            .map(|m| m.results())
+            .unwrap_or_default()
+    }
+
+    /// The connection to `mcp_servers` (its catalogue, protocols, a stdio server's process
+    /// id), when the agent made one.
+    pub fn mcp(&self) -> Option<&crate::mcp::ConnectedMcp> {
+        self.core.mcp.as_ref()
+    }
+
+    /// Close the agent's MCP connections: sessions ended, streams given up, a stdio server's
+    /// process ended (its stdin closed, then killed after a moment). The servers' tools fail
+    /// from here on; a run in flight fails at its next call of one. Safe to call twice; an
+    /// agent without `mcp_servers` has nothing to close. Dropping the last handle of the agent
+    /// ends a stdio server's process too, without the orderly goodbye.
+    pub async fn close(&self) {
+        if let Some(mcp) = &self.core.mcp {
+            mcp.close().await;
+        }
     }
 
     /// The names of the tools the agent mounted, built-ins included.
