@@ -12,6 +12,15 @@ topics:
   - agent
   - chat
   - ui
+# Declared, not detected: webview_flutter (the sandboxed frame, MCP Apps) has no Linux or Windows
+# implementation, and there the package shows the source instead - it builds and runs on all six.
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  web:
+  windows:
 
 environment:
   sdk: ^3.10.0
