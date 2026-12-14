@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0
+
+- The first version: `LlamadartRuntime`, an `OnDeviceRuntime` of the Dart core `dudko_agent` over
+  [`llamadart`](https://pub.dev/packages/llamadart) (llama.cpp) - a GGUF model from a file or from
+  an https address, the window, streamed generation with the model's own chat template, a stop
+  mid-stream, the unload, one generation at a time, JSON held to a schema by a grammar.
+- A guarded download for a model's address (`ModelDownloadPolicy`, `downloadModel`): https only,
+  every redirect judged again, an optional host allow-list, a size cap the host sets, the file
+  under the directory the host names, an optional SHA-256, taken up again where it stopped.

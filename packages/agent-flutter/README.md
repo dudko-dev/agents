@@ -612,9 +612,12 @@ asked. `LocalModelEngine` (`create`, `warmUp`, `unload`, `supported`, `unsupport
 **Which engine.** None is a dependency of this package: a person who installs it for a cloud agent
 pulls no native LLM runtime. The demo app ships the browser's built-in model on the web (Chrome's
 and Edge's Prompt API, `apps/flutter-demo/lib/engines/prompt_api_web.dart`, no package). For
-Android, iOS and desktop the candidate is [`llamadart`](https://pub.dev/packages/llamadart) (MIT;
-llama.cpp, MIT) behind the same `OnDeviceRuntime` - not shipped or verified here: its build hook
-downloads prebuilt native libraries at build time, which is the app owner's decision.
+Android, iOS and desktop there is a package of its own,
+[`dudko_agent_flutter_llamadart`](../agent-flutter-llamadart): an `OnDeviceRuntime` over
+[`llamadart`](https://pub.dev/packages/llamadart) (MIT; llama.cpp, MIT) - GGUF models from a file
+or a guarded https download, run for real in CI on Linux (CPU). Adding it is the app owner's
+decision: its build hook downloads prebuilt native libraries at build time and it raises the app's
+Apple minimums (iOS 16.4, macOS 14); its README says what is verified and what is not.
 
 ## Skills and the agent's notebook
 

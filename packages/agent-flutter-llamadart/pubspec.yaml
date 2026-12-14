@@ -1,0 +1,54 @@
+name: dudko_agent_flutter_llamadart
+description: >-
+  A native on-device model for the dudko_agent LLM agent: llama.cpp through llamadart as an
+  OnDeviceRuntime, with a guarded model download. Android, iOS, macOS, Linux and Windows.
+version: 0.1.0
+# Not on pub.dev yet: the owner publishes it (packages/agent-dart/PUBLISHING.md has the steps of
+# its siblings; this package is not in publish-pub.yml).
+publish_to: none
+homepage: https://agent.dudko.dev
+repository: https://github.com/dudko-dev/agents/tree/main/packages/agent-flutter-llamadart
+issue_tracker: https://github.com/dudko-dev/agents/issues
+topics:
+  - ai
+  - llm
+  - agent
+  - on-device
+  - gguf
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  windows:
+
+environment:
+  # llamadart's own floor.
+  sdk: ^3.10.7
+
+dependencies:
+  # The monorepo resolves the local copy: pubspec_overrides.yaml (never in a published archive).
+  dudko_agent: ^0.1.0
+  # The engine: llama.cpp behind a Dart API. Its build hook downloads prebuilt native libraries
+  # when an app that depends on this package is built, run or tested (README, "Native libraries").
+  llamadart: ^0.29.0
+  http: ^1.6.0
+  crypto: ^3.0.6
+  path: ^1.9.0
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.34.0
+
+# What llamadart's build hook brings when THIS package is the root (its own tests): the llama.cpp
+# runtime only (no LiteRT-LM) and its CPU module only. An app sets its own - these keys are read
+# from the root package's pubspec, never from a dependency's.
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes: [llama_cpp]
+      llamadart_native_backends:
+        platforms:
+          linux: [cpu]
+          windows: [cpu]
+          android: [cpu]

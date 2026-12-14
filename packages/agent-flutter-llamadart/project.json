@@ -1,0 +1,39 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "agent-flutter-llamadart",
+  "projectType": "library",
+  "sourceRoot": "packages/agent-flutter-llamadart/lib",
+  "tags": ["lang:dart"],
+  "implicitDependencies": ["agent-dart"],
+  "targets": {
+    "dart:get": {
+      "command": "dart pub get",
+      "options": { "cwd": "packages/agent-flutter-llamadart" }
+    },
+    "dart:analyze": {
+      "command": "dart analyze --fatal-infos",
+      "options": { "cwd": "packages/agent-flutter-llamadart" },
+      "dependsOn": ["dart:get"],
+      "cache": true,
+      "inputs": ["default", { "input": "default", "projects": ["agent-dart"] }]
+    },
+    "dart:format-check": {
+      "command": "dart format --output=none --set-exit-if-changed lib test",
+      "options": { "cwd": "packages/agent-flutter-llamadart" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "dart:test": {
+      "command": "dart test test/download_test.dart test/runtime_test.dart",
+      "options": { "cwd": "packages/agent-flutter-llamadart" },
+      "dependsOn": ["dart:get"],
+      "cache": false
+    },
+    "dart:test-real": {
+      "command": "dart test test/real_model_test.dart --reporter expanded",
+      "options": { "cwd": "packages/agent-flutter-llamadart" },
+      "dependsOn": ["dart:get"],
+      "cache": false
+    }
+  }
+}

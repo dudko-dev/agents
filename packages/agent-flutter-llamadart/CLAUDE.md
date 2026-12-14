@@ -1,0 +1,83 @@
+# agent-flutter-llamadart — instructions for Claude
+
+The Dart package `dudko_agent_flutter_llamadart`: an `OnDeviceRuntime` of the Dart core
+(`dudko_agent`) over [`llamadart`](https://pub.dev/packages/llamadart) (llama.cpp, GGUF models).
+Pure Dart - no Flutter, no `dudko_agent_flutter`: the seam it implements is the core's, so a CLI
+and plain `dart test` can run it, and a Flutter host passes the same runtime to
+`createOnDeviceEngine`. `publish_to: none` until the owner sets up pub.dev; not in
+`publish-pub.yml`, not in `release-plan.mjs`.
+
+It exists as its OWN package so that `dudko_agent` and `dudko_agent_flutter` never depend on a
+native LLM runtime. Never add `llamadart` to either of them.
+
+## Layout
+
+- `lib/src/binding.dart` — the engine as this package sees it (`LlamaBinding`, `LlamaBindingModel`,
+  plain value types). No llamadart type crosses it.
+- `lib/src/llamadart_binding.dart` — `LlamadartBinding`: **the only file that imports
+  `package:llamadart`**. Keep it that way: everything else is tested without native code.
+- `lib/src/llamadart_runtime.dart` — `LlamadartRuntime`: the runtime with that binding as default.
+- `lib/src/runtime.dart` — `LlamaOnDeviceRuntime` / `LlamaOnDeviceSession`: where a model comes
+  from (a name, an address, a file), the load with progress, the window, the queue (one generation
+  at a time, the next released only after the engine's subscription is cancelled), stop, unload.
+- `lib/src/download.dart` — the guarded download. A SECURITY BOUNDARY (below).
+- `test/download_test.dart`, `test/runtime_test.dart` — unit tests on a scripted `http.Client` and
+  a fake binding. They import only `src/binding.dart`, `src/download.dart`, `src/runtime.dart` -
+  never the barrel and never the two llamadart files.
+- `test/real_model_test.dart` — the real llama.cpp and a real GGUF. Skipped without
+  `LLAMADART_TEST_MODEL_URL` / `LLAMADART_TEST_MODEL`; CI sets them (`flutter-on-device.yml`).
+  Mechanics only - never wording, never "the tool was called" (it is reported).
+
+## The build hook
+
+`llamadart`'s build hook downloads prebuilt native libraries from GitHub releases whenever the
+package is BUILT: `dart test`, `dart run`, a Flutter build. `dart pub get`, `dart analyze` and
+`dart format` do not run it. Consequences:
+
+- ANY `dart test` here downloads (~230 MB on Linux x64), the unit tests included. That is why all of
+  this package's checks live in `flutter-on-device.yml` and none in the required `ci.yml`.
+- On a machine that must not download native code, run the unit tests in a copy of the package
+  without the two llamadart files, the barrel, the real test, the `llamadart` dependency and the
+  `hooks:` section - the unit tests need none of them (see the layout rule above).
+- `hooks.user_defines` in `pubspec.yaml` narrows the hook to llama.cpp + CPU. Pub reads it from the
+  ROOT package only: it applies to this package's own tests, an app sets its own (the README).
+
+## The download's guards
+
+Each has a test named `guard: …` in `test/download_test.dart` and was mutation-checked (the guard
+removed → a test fails). A change to `download.dart` keeps that: a new guard gets a test and a
+mutation check, and no guard is duplicated by a second check that would hide its removal.
+
+https only · no credentials in the address · the host allow-list (exact, or `*.suffix` for
+subdomains only) · every redirect judged, followed by hand, counted · the announced size against
+the cap before writing · the streamed size against the cap (a resumed part counts) · an existing
+file over the cap refused · the file name sanitised and held inside the directory · the checksum's
+format · the checksum of the whole file before the rename · an existing file against the checksum ·
+a resumed download only on a strong validator, started again when the server sends the whole file.
+
+The runtime's own: no policy → no download · an unsupported platform never reaches the engine ·
+one generation at a time, the next after the engine let go · abort and cancel stop the engine ·
+unload stops what runs, then frees, once · a load dropped meanwhile frees what it built.
+
+## Commands
+
+```bash
+dart pub get
+dart analyze --fatal-infos
+dart format --output=none --set-exit-if-changed lib test
+dart test test/download_test.dart test/runtime_test.dart   # builds: the hook downloads
+dart test test/real_model_test.dart                         # skipped without a model in the env
+```
+
+nx: `dart:get`, `dart:analyze`, `dart:format-check`, `dart:test`, `dart:test-real` (never `test` /
+`format:check`: the machines that run `pnpm check` have no Dart).
+
+## Conventions
+
+- The Dart core's: single quotes, width 100, `dart analyze --fatal-infos` clean.
+- llamadart is pre-1.0 and moves fast: a bump is made on purpose, with the README's table of
+  minimums and the licence notes read again against its README, and the real-model run green.
+- A new native backend or runtime in `hooks.user_defines` brings binaries under their own licence:
+  check it (allowed: MIT / BSD / Apache-2.0 / ISC / Zlib, MPL-2.0 unmodified) and say it in the
+  README's "Licences".
+- Do not bump the version as part of a feature change.
