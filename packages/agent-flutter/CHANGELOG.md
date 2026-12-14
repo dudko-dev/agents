@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Tests: the reducer's and the remote controller's guards that the person's message keeps its id
+  and place from the send to the answer (the web UI's remote-flicker fix, already in the reducer).
+
 ## 0.1.0
 
 The first release on pub.dev.

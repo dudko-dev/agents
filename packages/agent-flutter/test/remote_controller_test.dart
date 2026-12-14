@@ -354,4 +354,103 @@ void main() {
     c.dispose();
     await gw.stream.close();
   });
+
+  test("guard: the person's message keeps its identity from the send to the answer, in EVERY "
+      'snapshot (a new chat, the next turn, after a reset)', () async {
+    // A session per POST /sessions, a stream per session (a new chat opens another).
+    final streams = <String, StreamController<List<int>>>{};
+    final posts = <String>[];
+    var sessions = 0;
+    const headers = {'agent-protocol-version': '1', 'content-type': 'application/json'};
+    final client = MockClient.streaming((req, body) async {
+      final parts = req.url.pathSegments;
+      if (req.method == 'GET') {
+        final s = streams.putIfAbsent(parts[1], StreamController<List<int>>.new);
+        return http.StreamedResponse(s.stream, 200, headers: headers);
+      }
+      await body.drain<void>();
+      posts.add(req.url.path);
+      final made = req.url.path == '/sessions';
+      return http.StreamedResponse(
+        Stream.value(utf8.encode(jsonEncode(made ? {'sessionId': 'S${++sessions}'} : {}))),
+        made ? 201 : 202,
+        headers: headers,
+      );
+    });
+    var n = 0;
+    final c = RemoteAgentController(
+      baseUrl: 'http://gw.invalid',
+      client: client,
+      newMessageId: () => 'm${n++}',
+    );
+    // Every snapshot a view is told of: the person's message must be in each from the moment it
+    // shows, with the same id (a view keys its node by it: another id is the node drawn again).
+    final seen = <List<String>>[];
+    var watching = '';
+    List<String> idsOf(String text) => [
+      for (final m in c.value.messages)
+        if (m.isUser && m.content == text) m.id,
+    ];
+    c.addListener(() {
+      if (watching.isEmpty) return;
+      final ids = idsOf(watching);
+      // From the moment it is shown (the turn's "running" comes a moment before it).
+      if (ids.isNotEmpty || seen.isNotEmpty) seen.add(ids);
+    });
+    Future<void> turn(int number, String text) async {
+      watching = text;
+      seen.clear();
+      final id = 'm$n';
+      final done = c.run(text);
+      final first = idsOf(text);
+      expect(first, hasLength(1), reason: '$text: shown at the send');
+      await settle();
+      // The turn starts some time after the send, then is told piece by piece.
+      final stream = streams[c.sessionId]!;
+      void frame(int seq, Map<String, Object?> event) =>
+          stream.add(utf8.encode('id: $number:0:$seq\ndata: ${jsonEncode({'event': event})}\n\n'));
+      frame(0, {
+        'type': 'turn.started',
+        'turn': number,
+        'messageIds': [id],
+        'input': text,
+      });
+      await settle();
+      frame(1, {'type': 'final.text-delta', 'delta': 'You said: '});
+      await settle();
+      frame(2, {'type': 'final.text-delta', 'delta': text});
+      await settle();
+      frame(3, {'type': 'final', 'text': 'You said: $text'});
+      await settle();
+      frame(4, {
+        'type': 'turn.ended',
+        'turn': number,
+        'status': 'completed',
+        'text': 'You said: $text',
+      });
+      await done;
+      await settle();
+      expect(seen.length, greaterThan(3), reason: '$text: the turn was told piece by piece');
+      for (final ids in seen) {
+        expect(ids, first, reason: '$text: the message was replaced or gone');
+      }
+      // The answer is the message drawn at the send too.
+      final messages = c.value.messages;
+      final at = messages.indexWhere((m) => m.id == first.single);
+      expect(messages[at + 1].content, 'You said: $text');
+      watching = '';
+    }
+
+    // A new chat's first message (the session starts with it), then the next turn.
+    await turn(1, 'привет');
+    await turn(2, 'again');
+    // "New chat", and its first message.
+    c.reset();
+    await turn(1, 'a fresh start');
+    expect(posts.where((p) => p == '/sessions'), hasLength(2));
+    c.dispose();
+    for (final s in streams.values) {
+      await s.close();
+    }
+  });
 }
