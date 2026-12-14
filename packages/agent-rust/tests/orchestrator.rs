@@ -119,6 +119,11 @@ fn names_the_agent_does_not_have_are_dropped_and_the_caps_hold() {
     assert_eq!(ids(&r.graph), ["a", "b"]);
     assert_eq!(r.graph["edges"], json!([{"from": "a", "to": "b"}]));
     assert_eq!(r.graph["nodes"][0]["tools"], json!(["lookup"]));
+    assert!(
+        r.warnings
+            .iter()
+            .any(|w| w.contains("only the first 2 are kept"))
+    );
     assert!(r.warnings.iter().any(|w| w.contains("rm_rf")));
     // The graph's own visits are clamped to the setting.
     let mut asked = raw.clone();
@@ -959,6 +964,7 @@ async fn a_stop_ends_the_graph_and_the_run() {
     assert_eq!(events.last().unwrap()["type"], "stopped");
     assert_eq!(visits(&events), ["draft#1", "review#1"]);
     assert!(of(&events, "final").is_empty());
+    assert!(of(&events, "error").is_empty());
     // The visit that finished is in the trace all the same.
     assert_eq!(result.trace.len(), 1);
 }
@@ -1044,4 +1050,53 @@ async fn the_plan_mode_is_untouched_and_a_run_may_choose_the_graph() {
             .count(),
         0
     );
+}
+
+#[tokio::test]
+async fn at_most_max_concurrent_nodes_run_at_once() {
+    let fan = json!({
+        "thought": "Two parts, then nothing.",
+        "entry": "draft",
+        "nodes": [
+            {"id": "draft", "role": "Splits", "instructions": "Split the work."},
+            {"id": "review", "role": "Part one", "instructions": "Do part one."},
+            {"id": "build", "role": "Part two", "instructions": "Do part two."},
+        ],
+        "edges": [{"from": "draft", "to": "review"}, {"from": "draft", "to": "build"}],
+    });
+    let order = |events: &[Value]| -> Vec<String> {
+        events
+            .iter()
+            .filter(|e| e["type"] == "subagent.start" || e["type"] == "subagent.complete")
+            .skip(2)
+            .map(|e| e["type"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let (_server, mut config) = scripted(Script {
+        graph: fan.clone(),
+        ..Default::default()
+    })
+    .await;
+    config.orchestrator = Some(OrchestratorConfig {
+        max_concurrent: Some(1),
+        ..Default::default()
+    });
+    let (_result, events) = run_with(config, RunOptions::default()).await;
+    assert_eq!(
+        order(&events),
+        [
+            "subagent.start",
+            "subagent.complete",
+            "subagent.start",
+            "subagent.complete"
+        ]
+    );
+    // Without the cap the two parts of the wave start together.
+    let (_server, config) = scripted(Script {
+        graph: fan,
+        ..Default::default()
+    })
+    .await;
+    let (_result, events) = run_with(config, RunOptions::default()).await;
+    assert_eq!(order(&events)[..2], ["subagent.start", "subagent.start"]);
 }

@@ -180,6 +180,12 @@
         "result": {
           "steps": 2
         }
+      },
+      "rust": {
+        "note": "The Rust core (packages/agent-rust) ports the browser core and does what it does here. The browser core's trace holds the visits only: the one visit that failed.",
+        "result": {
+          "steps": 1
+        }
       }
     }
   }
