@@ -18,13 +18,16 @@
 //! running `Agent::run` whose handler waits for the answers route; the state shows it as
 //! `parked`. Nothing survives a restart, and one process serves one gateway.
 //!
-//! The guards (each with a `guard_*` test in `tests/gateway.rs`): loopback only without a
-//! token; the bearer check (constant time, health routes open); bodies bounded before and while
-//! they are read, and read under a deadline; ids in routes and bodies (never a path - the
-//! gateway reads no file at all); the caps on message length, queued messages, sessions, open
-//! streams and held answers; the cursor; an answer checked per kind, once, for its own session.
+//! The guards (each with a `guard_*` test in `tests/gateway.rs`, or beside the session's code in
+//! `session.rs`): loopback only without a token; the bearer check (constant time, health routes
+//! open); a request's head and its body each read under a deadline ([`serve`]: a head that does
+//! not arrive is answered 408 and the connection closed); bodies bounded before and while they
+//! are read; ids in routes and bodies (never a path - the gateway reads no file at all); the
+//! caps on message length, queued messages, sessions, open streams, held answers, kept items
+//! and a session's event log; the cursor; an answer checked per kind, once, for its own session.
 
 mod rules;
+mod serving;
 mod session;
 
 pub use rules::{
@@ -86,6 +89,10 @@ pub struct GatewayOptions {
     pub cors_origins: Vec<String>,
     /// A request body at most (default 65536 bytes).
     pub max_body_bytes: usize,
+    /// A request's head (its request line and headers) must arrive within this (default
+    /// 10000 ms, the reference server's `headersTimeout`); [`serve`] answers 408 and closes the
+    /// connection. Not applied by a host that mounts [`Gateway::router`] in a server of its own.
+    pub head_timeout_ms: u64,
     /// A body must arrive within this (default 10000 ms).
     pub body_timeout_ms: u64,
     /// A message at most (default 8000 characters).
@@ -101,6 +108,13 @@ pub struct GatewayOptions {
     pub sse_keep_alive_ms: u64,
     /// The conversation a session keeps for its state at most (default 200000 characters).
     pub history_max_chars: usize,
+    /// The events one session keeps for its stream at most (default 20000) ...
+    pub max_session_events: usize,
+    /// ... and their size as JSON at most (default 8 MiB). The oldest are dropped first (the
+    /// newest is always kept); a stream whose cursor is older than what is kept goes on from
+    /// the oldest event there is - "every stored frame after the cursor", as a pruned event
+    /// log of the reference gateway is read.
+    pub max_session_event_bytes: usize,
 }
 
 impl Default for GatewayOptions {
@@ -111,6 +125,7 @@ impl Default for GatewayOptions {
             port: 0,
             cors_origins: vec![],
             max_body_bytes: 65_536,
+            head_timeout_ms: 10_000,
             body_timeout_ms: 10_000,
             message_max_chars: 8000,
             max_queued_messages: 10,
@@ -118,6 +133,8 @@ impl Default for GatewayOptions {
             sse_max_connections: 64,
             sse_keep_alive_ms: 15_000,
             history_max_chars: 200_000,
+            max_session_events: 20_000,
+            max_session_event_bytes: 8 * 1024 * 1024,
         }
     }
 }
@@ -289,6 +306,8 @@ impl Gateway {
             SessionLimits {
                 max_queued_messages: self.0.options.max_queued_messages,
                 history_max_chars: self.0.options.history_max_chars,
+                max_events: self.0.options.max_session_events,
+                max_event_bytes: self.0.options.max_session_event_bytes,
             },
         );
         sessions.insert(session.id.clone(), session.clone());
@@ -392,6 +411,15 @@ fn json_response(status: u16, body: &Value, extra: &[(&'static str, String)]) ->
 fn error_response(err: &HttpError, cors: &[(&'static str, String)]) -> Response<Body> {
     let mut headers = cors.to_vec();
     headers.extend(err.headers.iter().cloned());
+    if err.code.is_empty() {
+        // An answer of the HTTP server, not of the API: a status and nothing else.
+        let response = Response::builder()
+            .status(StatusCode::from_u16(err.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR))
+            .header("content-length", 0)
+            .body(Body::empty())
+            .unwrap_or_default();
+        return with_headers(response, &headers);
+    }
     if err.status == 413 {
         // The rest of an oversized body is not read: the connection is not reused.
         headers.push(("connection", "close".into()));
@@ -477,7 +505,7 @@ async fn read_json(
         axum::body::to_bytes(body, max),
     )
     .await
-    .map_err(|_| HttpError::new(408, "request_timeout", "the body took too long to arrive"))?;
+    .map_err(|_| HttpError::request_timeout())?;
     let bytes = read.map_err(|_| rules::body_too_large(max))?;
     parse_body(header(headers, "content-type").as_deref(), &bytes)
 }
@@ -709,18 +737,18 @@ pub async fn bind(options: &GatewayOptions) -> Result<tokio::net::TcpListener> {
 }
 
 /// Serve the gateway on `listener` until `shutdown` is cancelled; its streams and turns end
-/// then.
+/// then. Every connection's request head is read under `head_timeout_ms`: one that does not
+/// arrive is answered `408 Request Timeout` and the connection is closed.
 pub async fn serve(
     gateway: Gateway,
     listener: tokio::net::TcpListener,
     shutdown: CancellationToken,
 ) -> Result<()> {
+    let head = Duration::from_millis(gateway.0.options.head_timeout_ms.max(1));
     let closing = gateway.clone();
-    axum::serve(listener, gateway.router())
-        .with_graceful_shutdown(async move {
-            shutdown.cancelled().await;
-            closing.close();
-        })
-        .await
-        .map_err(|e| Error::msg(format!("the gateway stopped: {e}")))
+    serving::serve(gateway.router(), listener, head, shutdown, move || {
+        closing.close()
+    })
+    .await;
+    Ok(())
 }

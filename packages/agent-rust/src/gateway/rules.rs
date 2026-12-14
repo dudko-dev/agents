@@ -6,13 +6,15 @@ use regex::Regex;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use std::sync::LazyLock;
+use subtle::{Choice, ConstantTimeEq};
 
 /// The protocol this API speaks (agent-protocol's `info.version`): the header of every answer
 /// and `protocolVersion` of the session's state.
 pub const PROTOCOL_VERSION: &str = "1";
 pub const PROTOCOL_VERSION_HEADER: &str = "agent-protocol-version";
 
-/// An answer that is an error: `{ "error": { "code", "message" } }` with its status.
+/// An answer that is an error: `{ "error": { "code", "message" } }` with its status. An empty
+/// `code` is an answer of the HTTP server itself - a status and no body ([`HttpError::request_timeout`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HttpError {
     pub status: u16,
@@ -38,6 +40,13 @@ impl HttpError {
 
     pub fn not_found(message: impl Into<String>) -> Self {
         Self::new(404, "not_found", message)
+    }
+
+    /// A request that did not arrive in time: `408 Request Timeout`, `connection: close` and
+    /// no body. The protocol's error codes have none for it, and the reference gateway's HTTP
+    /// server (node:http's `headersTimeout` / `requestTimeout`) answers exactly this.
+    pub fn request_timeout() -> Self {
+        Self::new(408, "", "").header("connection", "close")
     }
 }
 
@@ -258,16 +267,10 @@ pub fn steer_of(body: &Map<String, Value>) -> Result<bool, HttpError> {
 
 // ── the bearer check ─────────────────────────────────────────────────────
 
-/// Equal bytes, compared in a time that depends on the length only.
+/// Equal bytes, compared in a time that depends on the length only (`subtle`'s comparison:
+/// no branch on the bytes, and written so the compiler does not put one back).
 pub fn constant_time_equal(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (x, y) in a.iter().zip(b) {
-        diff |= x ^ y;
-    }
-    diff == 0
+    a.ct_eq(b).into()
 }
 
 static BEARER: LazyLock<Regex> =
@@ -295,11 +298,12 @@ impl BearerCheck {
             .and_then(|c| c.get(1))
             .map_or("", |m| m.as_str());
         let digest: [u8; 32] = Sha256::digest(token.as_bytes()).into();
-        let mut ok = false;
+        // Every token is compared, and the results are joined without a branch.
+        let mut ok = Choice::from(0);
         for known in &self.0 {
-            ok = constant_time_equal(known, &digest) || ok;
+            ok |= known.ct_eq(&digest);
         }
-        given.is_some() && ok
+        given.is_some() && bool::from(ok)
     }
 }
 
