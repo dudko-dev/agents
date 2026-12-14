@@ -859,3 +859,28 @@ test('control: a subagent that fails on its own is not marked as stopped by the 
     assert.doesNotMatch(err.error, /stopped by the user/)
   })
 })
+
+// A small model drops the sentinel's brackets: the step is blocked all the same, so the failure
+// rule asks the replanner instead of going on as if the step had produced an answer.
+test('a step whose reply is the bare BLOCKER is blocked and reaches the replanner', async () => {
+  const script: Script = (req) => {
+    switch (stageOf(req)) {
+      case 'planner':
+        return { text: planJson('a', 'b') }
+      case 'executor':
+        return { text: stepOf(req) === 'a' ? 'BLOCKER' : `did ${stepOf(req)}` }
+      case 'replanner':
+        return { text: decision('continue') }
+      default:
+        return { text: 'done' }
+    }
+  }
+  await withLlm(script, async ({ llm, open }) => {
+    const agent = await open()
+    const result = await agent.run({ input: 'go' })
+    assert.equal(result.trace[0].blocked, true)
+    assert.doesNotMatch(result.trace[0].summary, /BLOCKER/)
+    assert.equal(result.trace[1].blocked, false)
+    assert.equal(at(llm, 'replanner').length, 1, 'the replanner was asked about the blocked step')
+  })
+})
