@@ -316,6 +316,16 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
     the level as it is and nothing for `'none'` (the SDK sends `'none'` there too).
     `providerOptions.openai.reasoningEffort` wins, unchanged; `reasoningSummary` (what `thinking`
     asks of the SDK's Responses API) is not put in a Chat Completions body.
+    Function tools change it, as in the SDK: a model whose Chat Completions endpoint refuses
+    function tools together with reasoning (the catalog's `chatFunctionToolsWithReasoning: false`
+    - GPT-5.4, 5.4 mini / nano, 5.5, 5.6 and the GPT-6 models by their bare ids; not the dated
+    snapshots the SDK lists, not an id it does not list) is sent `reasoning_effort: 'none'` in
+    every request that carries a tool - whatever the level, also when none was asked, and
+    whatever `toolChoice` is. Such a model with no `'none'` effort (`gpt-6.3-astra`,
+    `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6-astra`, `gpt-6.1-sol`) throws
+    `UnsupportedFunctionalityError` instead: its tools need the Responses API, which this port
+    does not speak. `providerOptions.openai.reasoningEffort` turns the rule off (it is sent as it
+    is, and nothing is thrown).
   - **Any other OpenAI-compatible endpoint** (`xai`, `deepseek`, `openai-compatible`): the level
     as it is (`'xhigh'` and `'max'` under those names - a model that lacks one may refuse it, so
     offer a model only its own levels) and nothing for `'none'`. The AI SDK's

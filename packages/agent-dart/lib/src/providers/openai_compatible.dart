@@ -57,11 +57,18 @@ class OpenAICompatibleModel extends LanguageModel {
     // OpenAI itself: the effort this model has (the AI SDK's table - a level it lacks becomes the
     // nearest one it has). Any other endpoint: the level as it is, nothing for 'none'.
     // The options' own `reasoningEffort` wins, unchanged (the AI SDK's option of that name).
+    // OpenAI's models that refuse function tools together with reasoning get 'none' when the
+    // request has a tool (every tool here is a function tool; an empty list is no tools).
     final own = opts['reasoningEffort'];
-    final effort = own is String
+    final effort = providerName == 'openai'
+        ? resolveOpenAIChatReasoningEffort(
+            modelId: modelId,
+            reasoning: o.reasoning,
+            ownEffort: own is String ? own : null,
+            hasFunctionTools: o.tools?.isNotEmpty ?? false,
+          )
+        : own is String
         ? own
-        : providerName == 'openai'
-        ? resolveOpenAIReasoningEffort(o.reasoning, modelId)
         : (isCustomReasoning(o.reasoning) && o.reasoning != 'none' ? o.reasoning : null);
     return compact({
       'model': modelId,
