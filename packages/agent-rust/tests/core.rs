@@ -1,8 +1,10 @@
 //! The pure parts: the JSON salvage parser, the schema checker, the limits, the token estimate,
 //! the reasoning maps, the output caps, tool search.
 
+use dudko_agent::agent::split_blocker;
 use dudko_agent::config::{AgentConfig, OutputCap, output_cap_notice, stage_output_cap};
 use dudko_agent::limits::check_limits;
+use dudko_agent::loop_types::read_blocker;
 use dudko_agent::memory::compress::{estimate_tokens, resolve_compaction};
 use dudko_agent::parse::{
     looks_like_json, parse_executor_response, parse_plain_text, parse_planner_response,
@@ -20,6 +22,79 @@ use dudko_agent::{
 };
 use serde_json::{Value, json};
 use std::collections::HashSet;
+
+// ── the blocker sentinel ─────────────────────────────────────────────────────────────────────
+
+// The sentinel without its brackets: a small on-device model answers `BLOCKER` (or `BLOCKER: why`)
+// where the prompt asks for `[BLOCKER]`. The same cases in all four cores.
+const BLOCKED_REPLIES: [(&str, &str); 20] = [
+    ("cannot do it [BLOCKER]", "cannot do it"),
+    ("[BLOCKER]", ""),
+    ("Foo\n[BLOCKER]\nbar", "Foo\n\nbar"),
+    ("BLOCKER", ""),
+    ("  BLOCKER\n", ""),
+    ("BLOCKER the file is missing", "the file is missing"),
+    ("BLOCKER: the file is missing", "the file is missing"),
+    ("BLOCKER - the file is missing", "the file is missing"),
+    ("BLOCKER. The file is missing", "The file is missing"),
+    ("BLOCKER, the file is missing", "the file is missing"),
+    ("BLOCKER\nthe file is missing", "the file is missing"),
+    ("BLOCKER — the file is missing", "the file is missing"),
+    ("**BLOCKER** the file is missing", "the file is missing"),
+    ("**BLOCKER**: the file is missing", "the file is missing"),
+    ("`BLOCKER` the file is missing", "the file is missing"),
+    ("(BLOCKER) the file is missing", "the file is missing"),
+    ("<BLOCKER> the file is missing", "the file is missing"),
+    ("[BLOCKER the file is missing", "the file is missing"),
+    ("BLOCKER] the file is missing", "the file is missing"),
+    (
+        "BLOCKER: the file is missing [BLOCKER]",
+        "the file is missing",
+    ),
+];
+
+const NOT_BLOCKED_REPLIES: [&str; 13] = [
+    "blocker",
+    "Blocker",
+    "blocker: the file is missing",
+    "Blocker: the file is missing",
+    "**Blocker** the file is missing",
+    "The main BLOCKER is the missing file",
+    "There is no BLOCKER",
+    "BLOCKERS remain in the tracker",
+    "BLOCKER_X is the status code",
+    "BLOCKERv2 was released",
+    "**BLOCKERS** remain",
+    "The tool returned \"BLOCKER: disk full\"",
+    "\"BLOCKER\" is what the tool returned",
+];
+
+#[test]
+fn the_exact_sentinel_anywhere_or_the_bare_word_leading_the_reply_is_a_blocker() {
+    for (reply, summary) in BLOCKED_REPLIES {
+        assert_eq!(
+            split_blocker(reply),
+            (summary.to_string(), true),
+            "{reply:?}"
+        );
+        assert_eq!(
+            read_blocker(reply),
+            (true, summary.to_string()),
+            "{reply:?}"
+        );
+    }
+}
+
+#[test]
+fn the_word_in_another_case_in_a_sentence_in_a_longer_word_or_quoted_is_not_a_blocker() {
+    for reply in NOT_BLOCKED_REPLIES {
+        assert_eq!(
+            split_blocker(reply),
+            (reply.to_string(), false),
+            "{reply:?}"
+        );
+    }
+}
 
 // ── the salvage parser ───────────────────────────────────────────────────────────────────────
 

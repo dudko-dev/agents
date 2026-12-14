@@ -360,7 +360,7 @@ Future<ToolLoopResult> _runPrompted(LanguageModel model, ToolLoopOptions opts) a
     finishReason = result.finishReason;
     final parsed = parseExecutorResponse(result.text);
     text = parsed.reply;
-    if (parsed.reply.contains(blockerToken)) break;
+    if (readBlocker(parsed.reply).blocked) break;
     if (parsed.actions.isEmpty) break;
     final batch = jsonStringify([
       for (final a in parsed.actions) {'tool': a.tool, 'args': a.args},

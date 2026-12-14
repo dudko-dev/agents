@@ -210,6 +210,34 @@ test('runToolLoop prompted: a [BLOCKER] reply is preserved and stops before disp
   assert.match(r.text, /\[BLOCKER\]/)
 })
 
+test('runToolLoop prompted: a bare BLOCKER reply stops before dispatching too', async () => {
+  let generations = 0
+  const model = new MockLanguageModelV3({
+    doGenerate: async () => {
+      generations += 1
+      // The bare word a small model writes is as authoritative as the bracketed one.
+      return {
+        content: [
+          {
+            type: 'text',
+            text: JSON.stringify({
+              reply: 'BLOCKER: cannot find the file',
+              actions: [{ tool: 'add', args: { x: 1 } }],
+            }),
+          },
+        ],
+        finishReason: 'stop',
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        warnings: [],
+      }
+    },
+  })
+  const r = await runToolLoop(model, { mode: 'prompted', prompt: 'go', tools })
+  assert.equal(generations, 1)
+  assert.equal(r.toolCalls.length, 0)
+  assert.equal(r.text, 'BLOCKER: cannot find the file')
+})
+
 test('runToolLoop prompted: A→B→A oscillation is caught (A is not dispatched twice)', async () => {
   let round = 0
   const model = new MockLanguageModelV3({

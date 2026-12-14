@@ -8,7 +8,13 @@ import {
   type SystemModelMessage,
   type ToolSet,
 } from 'ai'
-import { addUsage, BLOCKER, emptyUsage, type IToolCall, type IUsage } from '../agent/loop-types.js'
+import {
+  addUsage,
+  emptyUsage,
+  readBlocker,
+  type IToolCall,
+  type IUsage,
+} from '../agent/loop-types.js'
 import { withRollingBreakpoint, type ResolvedCaching } from '../caching.js'
 import { parseExecutorResponse } from '../parse.js'
 import { renderUserMessages } from '../prompts.js'
@@ -361,7 +367,7 @@ const runPrompted = async (
     // [BLOCKER] in any round is authoritative: the model says it cannot finish,
     // so preserve that reply (the executor detects the sentinel to drive the
     // replanner) and stop WITHOUT dispatching this round's speculative actions.
-    if (parsed.reply.includes(BLOCKER)) break
+    if (readBlocker(parsed.reply).blocked) break
     if (parsed.actions.length === 0) break
 
     // A batch this loop already ran is a stutter, not progress — re-running it
