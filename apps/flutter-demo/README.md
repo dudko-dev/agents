@@ -79,7 +79,12 @@ licences are below), and pinned by the repository's commit, the file's SHA-256 a
 | --- | --- | --- | --- | --- |
 | [SmolLM2 360M Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF) | `smollm2-360m-instruct-q8_0.gguf` | 386 MB | Apache-2.0 | `593b5a2e` |
 | [Qwen2.5 1.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | `qwen2.5-1.5b-instruct-q4_k_m.gguf` | 1.1 GB | Apache-2.0 | `91cad511` |
-| [Phi-3 mini 4k Instruct](https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf) | `Phi-3-mini-4k-instruct-q4.gguf` | 2.4 GB | MIT | `a6411339` |
+| [Phi-4 mini Instruct](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF) | `Phi-4-mini-instruct-Q4_K_M.gguf` | 2.5 GB | MIT | `78eb92a4` |
+
+Phi-4 mini is Microsoft's model under MIT (the LICENSE of `microsoft/Phi-4-mini-instruct`);
+Microsoft publishes no GGUF of it, so the file is unsloth's conversion (its card: `license: mit`).
+It is the one model here that CI has seen drive a tool through the agent's loop
+(`flutter-on-device.yml`, "Real tool call"); the two smaller ones answered without calling it.
 
 A model added to the list gets the same: the licence read on its card (permissive only -
 Apache-2.0, MIT, BSD), a commit in the address (never a branch), the SHA-256 and the size.

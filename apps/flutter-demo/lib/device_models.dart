@@ -42,7 +42,8 @@ class DeviceModelSpec {
   final int bytes;
 
   /// The address: a revision, never a branch - what it serves cannot change.
-  Uri get url => Uri.parse('https://$deviceModelHost/$repository/resolve/$revision/$file');
+  Uri get url =>
+      Uri.parse('https://$deviceModelHost/$repository/resolve/$revision/$file');
 }
 
 /// The host every offered model is downloaded from.
@@ -59,7 +60,8 @@ const curatedDeviceModels = <DeviceModelSpec>[
     id: 'smollm2-360m-instruct-q8',
     name: 'SmolLM2 360M Instruct',
     licence: 'Apache-2.0',
-    licenceUrl: 'https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF',
+    licenceUrl:
+        'https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF',
     repository: 'HuggingFaceTB/SmolLM2-360M-Instruct-GGUF',
     revision: '593b5a2e04c8f3e4ee880263f93e0bd2901ad47f',
     file: 'smollm2-360m-instruct-q8_0.gguf',
@@ -78,22 +80,23 @@ const curatedDeviceModels = <DeviceModelSpec>[
     bytes: 1117320736,
   ),
   DeviceModelSpec(
-    id: 'phi-3-mini-4k-instruct-q4',
-    name: 'Phi-3 mini 4k Instruct',
+    id: 'phi-4-mini-instruct-q4',
+    name: 'Phi-4 mini Instruct',
     licence: 'MIT',
-    licenceUrl: 'https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf/blob/main/LICENSE',
-    repository: 'microsoft/Phi-3-mini-4k-instruct-gguf',
-    revision: 'a64113399c2f6b8ad3e11c394733a2ddadaa7f33',
-    file: 'Phi-3-mini-4k-instruct-q4.gguf',
-    sha256: '8a83c7fb9049a9b2e92266fa7ad04933bb53aa1e85136b7b30f1b8000ff2edef',
-    bytes: 2393231072,
+    licenceUrl: 'https://huggingface.co/microsoft/Phi-4-mini-instruct/blob/main/LICENSE',
+    repository: 'unsloth/Phi-4-mini-instruct-GGUF',
+    revision: '78eb92a46fc37e6b524df991ed9aca9bc6aa7b80',
+    file: 'Phi-4-mini-instruct-Q4_K_M.gguf',
+    sha256: '88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a',
+    bytes: 2491874272,
   ),
 ];
 
 /// A size as a person reads it: "386 MB", "1.1 GB" (decimal units, as the hub shows them).
 String formatModelBytes(int bytes) {
   const mb = 1000 * 1000;
-  if (bytes >= 1000 * mb) return '${(bytes / (1000 * mb)).toStringAsFixed(1)} GB';
+  if (bytes >= 1000 * mb)
+    return '${(bytes / (1000 * mb)).toStringAsFixed(1)} GB';
   if (bytes >= mb) return '${(bytes / mb).round()} MB';
   return '${(bytes / 1000).ceil()} kB';
 }
@@ -162,7 +165,8 @@ class DeviceModels extends ChangeNotifier {
   bool _disposed = false;
 
   /// What is on the disk of an offered model (after [refresh]).
-  DeviceModelOnDisk onDisk(DeviceModelSpec spec) => _disk[spec.id] ?? DeviceModelOnDisk.none;
+  DeviceModelOnDisk onDisk(DeviceModelSpec spec) =>
+      _disk[spec.id] ?? DeviceModelOnDisk.none;
 
   /// Everything the offered models take on the disk, parts included.
   int get totalBytes => _disk.values.fold(0, (sum, d) => sum + d.bytes);
