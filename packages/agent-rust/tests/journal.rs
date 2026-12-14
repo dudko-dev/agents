@@ -633,3 +633,152 @@ async fn guard_a_run_id_with_a_journal_and_no_snapshot_is_not_started_again() {
     assert!(error.contains("the journal is offline"), "{error}");
     assert!(s.live.lock().unwrap().is_empty());
 }
+
+// ── a helper ─────────────────────────────────────────────────────────────
+
+/// A journal that keeps every entry with the run id it was appended under.
+#[derive(Default)]
+struct Tagged {
+    inner: MemoryRunStore,
+    appended: Mutex<Vec<(String, Value)>>,
+}
+
+#[async_trait]
+impl RunJournal for Tagged {
+    async fn append(&self, run_id: &str, entry: &JournalEntry) -> dudko_agent::Result<()> {
+        self.appended
+            .lock()
+            .unwrap()
+            .push((run_id.to_string(), entry.to_json()));
+        Ok(())
+    }
+    async fn load(&self, _run_id: &str) -> dudko_agent::Result<Vec<Value>> {
+        Ok(vec![])
+    }
+}
+
+struct TaggedStore(Arc<Tagged>);
+
+#[async_trait]
+impl RunPersistence for TaggedStore {
+    async fn on_run_start(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.0.inner.on_run_start(s).await
+    }
+    async fn on_step_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.0.inner.on_step_complete(s).await
+    }
+    async fn on_run_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.0.inner.on_run_complete(s).await
+    }
+    async fn load_run(&self, run_id: &str) -> dudko_agent::Result<Option<RunSnapshot>> {
+        self.0.inner.load_run(run_id).await
+    }
+    fn journal(&self) -> Option<Arc<dyn RunJournal>> {
+        Some(self.0.clone())
+    }
+}
+
+#[tokio::test]
+async fn guard_a_helper_writes_no_journal_entries() {
+    // The run's one step hands a task to a helper; the helper calls `note` and answers.
+    let server = serve_with(|_, seen| {
+        let text = seen.body["messages"].to_string();
+        let helper = text.contains("HELPER-TASK") && !text.contains("PARENT-GOAL");
+        let system = system_of(seen);
+        if system.contains("You are the PLANNER") {
+            say(seen, r#"{"reply": "", "plan": ["one step"]}"#)
+        } else if system.contains("You are the EXECUTOR") {
+            match (helper, tool_results(seen)) {
+                (true, 0) => openai_tool_call("note", json!({"text": "from the helper"})),
+                (true, _) => say(seen, "HELPER-STEP the note is written"),
+                (false, 0) => openai_tool_call(
+                    "spawn_subagent",
+                    json!({"task": "HELPER-TASK: write the note", "tools": ["note"]}),
+                ),
+                (false, _) => say(seen, "the helper wrote it"),
+            }
+        } else if system.contains("You are the REPLANNER") {
+            say(seen, r#"{"decision": "continue", "reason": "fine"}"#)
+        } else {
+            say(
+                seen,
+                if helper {
+                    "HELPER-SAYS done"
+                } else {
+                    "the final answer"
+                },
+            )
+        }
+    })
+    .await;
+    let journal = Arc::new(Tagged::default());
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", server.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    config.persistence = Some(Arc::new(TaggedStore(journal.clone())));
+    config.subagents = Some(dudko_agent::DynamicSubagentsConfig::default());
+    let notes = Arc::new(AtomicU32::new(0));
+    let count = notes.clone();
+    config.tools.insert(
+        "note".into(),
+        define_tool(
+            "Write a note.",
+            json!({"type": "object", "properties": {"text": {"type": "string"}}}),
+            move |_input, _ctx| {
+                count.fetch_add(1, Ordering::SeqCst);
+                async { Ok(json!({"written": true})) }
+            },
+        ),
+    );
+    let agent = create_agent(config).await.unwrap();
+    let events: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let log = events.clone();
+    let result = agent
+        .run(
+            "PARENT-GOAL: tidy up",
+            RunOptions {
+                run_id: Some("run-H".into()),
+                on_event: Some(Arc::new(move |e: &EventEnvelope| {
+                    log.lock().unwrap().push(serde_json::to_value(e).unwrap())
+                })),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    let events = events.lock().unwrap().clone();
+    // The helper ran a whole run of its own, and made its call ...
+    assert_eq!(
+        of(&events, "subagent.complete").len(),
+        1,
+        "{}",
+        result.final_text
+    );
+    assert_eq!(notes.load(Ordering::SeqCst), 1);
+    // ... and the journal has the parent's calls only, under the parent's id: no reply of the
+    // helper's model, no result of the helper's tool.
+    let appended = journal.appended.lock().unwrap().clone();
+    assert!(!appended.is_empty());
+    for (run_id, entry) in &appended {
+        assert_eq!(run_id, "run-H", "{entry}");
+        // (The helper's answer is the result of the parent's own call: that one is recorded.)
+        assert!(!entry.to_string().contains("HELPER-STEP"), "{entry}");
+        assert_ne!(entry["tool"], "note", "{entry}");
+    }
+    // What the parent itself asked its models is all there: the plan, the step's two rounds
+    // (the second one answers), the replanner and the answer - nothing more.
+    let parents = server
+        .requests()
+        .iter()
+        .filter(|r| {
+            let text = r.body["messages"].to_string();
+            !(text.contains("HELPER-TASK") && !text.contains("PARENT-GOAL"))
+        })
+        .count();
+    let models = appended.iter().filter(|e| e.1["kind"] == "model").count();
+    assert_eq!(models, parents);
+    assert_eq!(journal.inner.run_ids(), vec!["run-H".to_string()]);
+}
