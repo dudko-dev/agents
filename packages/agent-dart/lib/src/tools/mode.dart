@@ -11,8 +11,10 @@ final _localRe = RegExp(
 );
 
 /// The tool-calling strategy for a model (`selectToolMode`): an explicit 'native' / 'prompted'
-/// wins; 'auto' gives a local / on-device provider the prompted path, a cloud one native.
+/// wins; 'auto' gives a local / on-device provider the prompted path, a cloud one native. A model
+/// that says it runs on the device ([OnDeviceModel]) is local whatever its provider is called.
 String selectToolMode(LanguageModel model, [ToolMode mode = 'auto']) {
   if (mode == 'native' || mode == 'prompted') return mode;
+  if (model is OnDeviceModel) return 'prompted';
   return _localRe.hasMatch(model.provider) ? 'prompted' : 'native';
 }

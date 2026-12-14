@@ -11,6 +11,7 @@ export 'package:dudko_agent/dudko_agent.dart'
         VirtualFileInfo,
         VfsStore,
         MemoryVfsStore;
+
 export 'src/canvas/geometry.dart';
 export 'src/canvas/labels.dart';
 export 'src/controller/controller.dart';
@@ -34,10 +35,12 @@ export 'src/mcp/mcp_app_host.dart';
 export 'src/mcp/mcp_app_surface.dart';
 export 'src/mcp/mcp_servers.dart';
 export 'src/l10n/labels.dart';
+export 'src/local_model/local_model.dart';
 export 'src/store/chat_binding.dart';
 export 'src/store/chat_store.dart';
 export 'src/vault/vault.dart';
 export 'src/theme/theme.dart';
+export 'src/voice/recognizer.dart';
 export 'src/widgets/agent_chat.dart';
 export 'src/widgets/composer.dart';
 export 'src/widgets/files.dart';

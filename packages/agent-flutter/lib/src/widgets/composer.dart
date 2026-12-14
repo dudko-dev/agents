@@ -5,7 +5,9 @@
 // examples), the model and thinking chips, attachments (the platform's picker, pictures downscaled,
 // text inlined, the bounds of one message), the long-text rule (a paste over the box's limit is
 // attached whole, never cut) and a send before the agent is ready (it waits, or says why not).
-// The decisions are the pure `composer_logic.dart`, held to the TypeScript.
+// The decisions are the pure `composer_logic.dart`, held to the TypeScript. The mic (dictation)
+// is `voice/recognizer.dart`: shown only where there is a recognizer - the browser's on Flutter
+// web, the host's elsewhere -, and the microphone is asked for on its tap, never before.
 
 import 'dart:async';
 import 'dart:convert';
@@ -21,6 +23,7 @@ import '../controller/controller.dart';
 import '../l10n/labels.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
+import '../voice/recognizer.dart';
 import 'model_menu.dart';
 import 'parts.dart';
 import 'subagents.dart';
@@ -29,6 +32,19 @@ export '../composer/composer_logic.dart'
     show ComposerAttachment, SlashCommand, AttachmentBounds, withAttachments, attachmentLabel;
 export '../composer/pick_files.dart' show PickedFile, pickComposerFiles, mediaTypeFromName;
 export 'model_menu.dart';
+
+/// The mic's options (`speech` of the React composer).
+class ComposerSpeechOptions {
+  const ComposerSpeechOptions({this.lang, this.createRecognizer});
+
+  /// BCP-47 language (default: the device's).
+  final String? lang;
+
+  /// The host's recognizer instead of the browser's `SpeechRecognition`: the platform's speech
+  /// recognition through a plugin, an on-device model. Keep it the same function while the
+  /// composer lives: another one ends the dictation under way.
+  final SpeechRecognizerLike Function()? createRecognizer;
+}
 
 /// A file turned into text by the host (a PDF converted to Markdown, say).
 class ConvertedFile {
@@ -215,6 +231,8 @@ class AgentComposer extends StatefulWidget {
     this.graph,
     this.onOpenGraph,
     this.textOnly = false,
+    this.showMic = true,
+    this.speech,
     this.placeholder,
     this.draft,
   });
@@ -290,6 +308,12 @@ class AgentComposer extends StatefulWidget {
 
   /// A text-only box: no "+", no attachments of any kind (an agent on a server).
   final bool textOnly;
+
+  /// The speech-to-text mic (on by default, as on the web): drawn only where there is a
+  /// recognizer - the browser's on Flutter web, or [speech]'s `createRecognizer`. The words go
+  /// into the box, for the person to edit before sending.
+  final bool showMic;
+  final ComposerSpeechOptions? speech;
   final String? placeholder;
 
   /// Text to append to the box once per id (an MCP App's message the person accepted): never
@@ -310,16 +334,76 @@ class _AgentComposerState extends State<AgentComposer> {
   int _active = 0;
   bool _waiting = false;
   bool _adding = false;
+  SpeechToTextController? _stt;
+  String? _sttDismissed;
 
   @override
   void initState() {
     super.initState();
+    _openSpeech();
     _takeDraft(null);
+  }
+
+  // ── speech-to-text ────────────────────────────────────────────────────────────
+
+  bool get _wantsMic => widget.showMic && !widget.textOnly;
+
+  /// The dictation's controller. Building it asks for nothing: the microphone is the
+  /// recognizer's `start`, on the person's tap.
+  void _openSpeech() {
+    if (!_wantsMic) return;
+    _stt = SpeechToTextController(
+      lang: widget.speech?.lang,
+      createRecognizer: widget.speech?.createRecognizer,
+      onFinal: _heard,
+    )..addListener(_onSpeech);
+  }
+
+  void _closeSpeech() {
+    _stt?.removeListener(_onSpeech);
+    // Leaving (or another engine): the recognizer is aborted - the microphone is let go.
+    _stt?.dispose();
+    _stt = null;
+  }
+
+  void _onSpeech() {
+    if (mounted) setState(() {});
+  }
+
+  /// A final phrase: into the box when it fits there, else all of it as an attachment.
+  void _heard(String heard) {
+    if (!mounted || heard.isEmpty) return;
+    final now = _text.text;
+    final sep = now.trim().isEmpty ? '' : ' ';
+    final max = widget.longText?.maxInputChars;
+    final route = longTextRoute(
+      current: now,
+      start: now.length,
+      end: now.length,
+      inserted: '$sep$heard',
+      max: max,
+      attachments: _canAttach,
+    );
+    switch (route) {
+      case 'insert':
+        _setText(now.trim().isEmpty ? heard : '${now.trimRight()} $heard');
+      case 'attach':
+        _attachLong(heard, 'dictation');
+      default:
+        _say(_Notice(AgentLabels.of(context).n('longTextRefused', max ?? 0), tone: 'warn'));
+    }
   }
 
   @override
   void didUpdateWidget(AgentComposer old) {
     super.didUpdateWidget(old);
+    final wanted = old.showMic && !old.textOnly;
+    if (wanted != _wantsMic || old.speech?.createRecognizer != widget.speech?.createRecognizer) {
+      _closeSpeech();
+      _openSpeech();
+    } else {
+      _stt?.lang = widget.speech?.lang;
+    }
     _takeDraft(old.draft?.id);
     if (_waiting) {
       final step = waitingSendStep(
@@ -357,6 +441,7 @@ class _AgentComposerState extends State<AgentComposer> {
 
   @override
   void dispose() {
+    _closeSpeech();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -537,6 +622,8 @@ class _AgentComposerState extends State<AgentComposer> {
         );
         return;
     }
+    // The message goes: the mic stops listening (its last words stay in the box).
+    if (_stt?.listening ?? false) _stt!.stop();
     final attachments = _all;
     final sent = widget.onSend(text, attachments);
     if (sent is Future<String?>) {
@@ -838,11 +925,22 @@ class _AgentComposerState extends State<AgentComposer> {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final running = widget.running;
-    final hint =
-        widget.placeholder ??
-        (running
-            ? l.t('placeholderBusy')
-            : (widget.commands.isNotEmpty ? l.t('placeholder') : '${l.t('message')}…'));
+    final own = _stt;
+    // Drawn only where there is a recognizer.
+    final stt = own != null && own.supported ? own : null;
+    // Listening, and not finishing yet (`stop` keeps `listening` until the recognizer ends).
+    final micOn = stt != null && stt.listening && !stt.finishing;
+    final micBusy = stt != null && stt.finishing;
+    final sttErrorId = stt?.error == null ? null : '${stt!.error}:${stt.errorMessage ?? ''}';
+    final sttError = stt?.error == null ? null : micProblemText(stt!.error, stt.errorMessage, l);
+    final hint = micBusy
+        ? l.t('transcribing')
+        : (stt != null && stt.listening)
+        ? l.t('listening')
+        : widget.placeholder ??
+              (running
+                  ? l.t('placeholderBusy')
+                  : (widget.commands.isNotEmpty ? l.t('placeholder') : '${l.t('message')}…'));
     final palette = _palette;
     final compact = MediaQuery.sizeOf(context).width < 480;
     final max = widget.longText?.maxInputChars;
@@ -953,6 +1051,30 @@ class _AgentComposerState extends State<AgentComposer> {
                           ],
                         ),
                       ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (sttError != null && sttErrorId != _sttDismissed)
+          Padding(
+            padding: EdgeInsets.only(bottom: t.gap(6)),
+            child: ChatCard(
+              key: const ValueKey('mic-problem'),
+              accent: t.warn,
+              padding: EdgeInsets.only(left: t.gap(12)),
+              child: Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(sttError, style: t.text(size: t.fontSize * 0.9)),
+                    ),
+                    ChatIconButton(
+                      icon: Icons.close,
+                      tooltip: l.t('dismiss'),
+                      onPressed: () => setState(() => _sttDismissed = sttErrorId),
+                    ),
                   ],
                 ),
               ),
@@ -1110,6 +1232,32 @@ class _AgentComposerState extends State<AgentComposer> {
                     ),
                   ),
                 ),
+              // Words heard but not final yet; then, stopped, the last words on their way.
+              if (stt != null && stt.listening && !micBusy && stt.interim.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: t.gap(6)),
+                  child: Text(
+                    stt.interim,
+                    key: const ValueKey('dictation-interim'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t
+                        .text(size: t.fontSize * 0.88, color: t.muted)
+                        .copyWith(fontStyle: FontStyle.italic),
+                  ),
+                ),
+              if (micBusy)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: t.gap(6)),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l.t('transcribing'),
+                      key: const ValueKey('dictation-finishing'),
+                      style: t.text(size: t.fontSize * 0.88, color: t.muted),
+                    ),
+                  ),
+                ),
               Row(
                 children: [
                   if (_canAttach && !running)
@@ -1172,6 +1320,16 @@ class _AgentComposerState extends State<AgentComposer> {
                       color: t.danger,
                       onPressed: widget.onStop,
                     ),
+                  if (stt != null)
+                    _MicButton(
+                      on: micOn,
+                      busy: micBusy,
+                      enabled: widget.enabled && !micBusy,
+                      onPressed: () {
+                        _sttDismissed = null;
+                        stt.toggle();
+                      },
+                    ),
                   ChatIconButton(
                     icon: Icons.arrow_upward,
                     tooltip: running ? l.t('steer') : l.t('send'),
@@ -1184,6 +1342,103 @@ class _AgentComposerState extends State<AgentComposer> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The mic. Not a toggle: its name says what it is doing and what a tap does - Dictate /
+/// Listening, tap to finish / Transcribing - and it has three states, which pressed / not pressed
+/// cannot say. Listening, a tap stops it: the stop square, as on the recorder of a phone.
+class _MicButton extends StatelessWidget {
+  const _MicButton({
+    required this.on,
+    required this.busy,
+    required this.enabled,
+    required this.onPressed,
+  });
+  final bool on;
+  final bool busy;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final title = on ? l.t('stopDictation') : (busy ? l.t('transcribing') : l.t('dictateTitle'));
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        Semantics(
+          key: const ValueKey('composer-mic'),
+          container: true,
+          button: true,
+          enabled: enabled,
+          label: busy ? l.t('transcribing') : (on ? l.t('micListening') : l.t('dictate')),
+          tooltip: title,
+          onTap: enabled ? onPressed : null,
+          excludeSemantics: true,
+          child: Tooltip(
+            message: title,
+            child: IconButton(
+              icon: busy
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
+                    )
+                  : Icon(on ? Icons.stop : Icons.mic_none),
+              color: on ? t.danger : t.icon,
+              disabledColor: t.muted.withValues(alpha: 0.5),
+              constraints: const BoxConstraints(minWidth: minTarget, minHeight: minTarget),
+              onPressed: enabled ? onPressed : null,
+            ),
+          ),
+        ),
+        // The screen reader hears the button's name; the clock is for the eye. Out of the
+        // layout: starting dictation never narrows the bar.
+        if (on) const Positioned(top: -6, child: IgnorePointer(child: _DictationClock())),
+      ],
+    );
+  }
+}
+
+/// How long the mic has listened, above it: mounted only while it listens, so the clock - not the
+/// composer - is what is drawn twice a second, and its timer is gone the moment the mic stops.
+class _DictationClock extends StatefulWidget {
+  const _DictationClock();
+
+  @override
+  State<_DictationClock> createState() => _DictationClockState();
+}
+
+class _DictationClockState extends State<_DictationClock> {
+  // Counted in the timer's own half-seconds (a widget test's clock moves them too).
+  var _halves = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 500), (_) => setState(() => _halves += 1));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return ExcludeSemantics(
+      child: Text(
+        formatClock(_halves * 500),
+        key: const ValueKey('dictation-clock'),
+        style: t.text(size: t.fontSize * 0.68, color: t.danger),
+      ),
     );
   }
 }

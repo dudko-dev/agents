@@ -122,6 +122,64 @@ class ChatIconButton extends StatelessWidget {
   }
 }
 
+/// A progress bar for a model's download / start on the device, 0..1 (`ModelLoadBar`): the
+/// runtime's own words beside the percent. Give it `LocalModelController.progress` / `.text`, or
+/// the state's `modelLoad`. The web says "Loading model…" when the runtime says nothing; that
+/// sentence is in no catalog, so here the percent stands alone ([text] is the host's to give).
+class ModelLoadBar extends StatelessWidget {
+  const ModelLoadBar({super.key, required this.progress, this.text = ''});
+  final double progress;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final value = progress.isNaN ? 0.0 : progress.clamp(0.0, 1.0);
+    final pct = (value * 100).round();
+    return Semantics(
+      container: true,
+      label: text.isEmpty ? null : text,
+      value: '$pct%',
+      liveRegion: false,
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    text,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.text(size: t.fontSize * 0.86, color: t.muted),
+                  ),
+                ),
+                SizedBox(width: t.gap(8)),
+                Text(
+                  '$pct%',
+                  style: t.text(size: t.fontSize * 0.86, color: t.muted),
+                ),
+              ],
+            ),
+            SizedBox(height: t.gap(4)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: value.toDouble(),
+                minHeight: 6,
+                color: t.accent,
+                backgroundColor: t.border,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Tokens by kind: ↑ in ↓ out, thinking, cached (`UsageBadge`). The whole record in its tooltip.
 class UsageBadge extends StatelessWidget {
   const UsageBadge({super.key, required this.usage, this.compact = false, this.title});

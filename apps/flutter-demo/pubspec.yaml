@@ -18,12 +18,14 @@ dependencies:
     path: ../../packages/agent-flutter
   sembast: ^3.10.1
   url_launcher: ^6.3.2
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_secure_storage: ^11.2.0
   flutter_test:
     sdk: flutter
   lints: ^6.1.0
+  speech_to_text_platform_interface: ^2.5.0
 
 # dudko_agent_flutter asks for the hosted dudko_agent (what its users on pub.dev get); the demo is
 # built on the local copy of both.

@@ -19,6 +19,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart';
 
 import 'connect.dart';
+import 'engines/prompt_api.dart';
+import 'engines/speech_plugin.dart';
 import 'mcp_screen.dart';
 
 /// Where the MCP OAuth sign-in comes back: the web build's `auth.html` on this origin, an app
@@ -77,6 +79,15 @@ class _DemoAppState extends State<DemoApp> {
     vault: defaultVault(namespace: 'dudko-agent-demo-mcp'),
     redirectUrl: _mcpRedirect(),
   );
+  // A model ON this device, where this build has an engine for one (the browser's built-in
+  // model on the web): loaded on the connect screen after a tap, kept while the app lives.
+  final LocalModelController<OnDeviceLanguageModel>? _device = switch (deviceRuntime()) {
+    final runtime? => LocalModelController(deviceModelId, createOnDeviceEngine(runtime)),
+    null => null,
+  };
+  // Dictation: the platform's own speech recognition where the plugin has one; null leaves the
+  // composer its default (the browser's recognizer on the web, no microphone button on Linux).
+  final SpeechRecognizerLike Function()? _recognizer = pluginRecognizerFactory();
   AgentConfig? _base;
   int _mcpVersion = -1;
   final _navigator = GlobalKey<NavigatorState>();
@@ -175,7 +186,9 @@ class _DemoAppState extends State<DemoApp> {
   /// The model the agent on this device runs (a label: the key's provider has one model here).
   ComposerModelChip? _modelChip() {
     final spec = _base?.model;
-    if (_controller is! LocalAgentController || spec is! ProviderModelSpec) return null;
+    if (_controller is! LocalAgentController) return null;
+    if (spec is OnDeviceLanguageModel) return const ComposerModelChip(label: onDeviceProvider);
+    if (spec is! ProviderModelSpec) return null;
     return ComposerModelChip(label: spec.model, shortLabel: spec.model.split('/').last);
   }
 
@@ -189,6 +202,7 @@ class _DemoAppState extends State<DemoApp> {
   @override
   void dispose() {
     _controller?.dispose();
+    _device?.dispose();
     _mcp.dispose();
     super.dispose();
   }
@@ -221,6 +235,7 @@ class _DemoAppState extends State<DemoApp> {
               onLocal: _connectLocal,
               onRemote: (url) => _connectRemote(url),
               onMcp: _openMcp,
+              device: _device,
             )
           : Scaffold(
               backgroundColor: look.bg,
@@ -301,6 +316,9 @@ class _DemoAppState extends State<DemoApp> {
                         ),
                     ],
                     longText: const ComposerLongText(maxInputChars: 8000),
+                    speech: _recognizer == null
+                        ? null
+                        : ComposerSpeechOptions(createRecognizer: _recognizer),
                     files: controller is LocalAgentController ? _files : null,
                     // Their questions come here; an agent on a server has its own servers.
                     mcp: _source == null ? _mcp : null,

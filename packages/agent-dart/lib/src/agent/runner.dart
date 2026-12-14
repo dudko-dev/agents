@@ -5,10 +5,12 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import '../abort.dart';
 import '../app_sampling.dart';
 import '../config.dart';
+import '../context_window.dart';
 import '../decision.dart';
 import '../decision_provider.dart';
 import '../events.dart';
@@ -2016,18 +2018,48 @@ Future<Agent> createAgent(AgentConfig config) async {
       ? executorModel
       : await build(config.synthesizer, 'synthesizer');
 
-  ExecutorTiers? tiers;
   final tierInputs = config.executorTiers;
+  Map<ModelTier, LanguageModel>? tierModels;
   if (tierInputs != null &&
       (tierInputs[ModelTier.light] != null || tierInputs[ModelTier.strong] != null)) {
-    final byTier = <ModelTier, ExecutorTier>{};
+    tierModels = {};
     for (final tier in modelTiers) {
       final input = tierInputs[tier];
       if (input == null && tier != ModelTier.standard) continue;
-      final model = input == null
+      tierModels[tier] = input == null
           ? executorModel
           : await build(input, 'executorTiers.${tier.name}');
-      final window = cfg.compaction.contextWindowTokens;
+    }
+  }
+  // The window every run must fit: the configured one, capped by the smallest window of the
+  // models in play (a model on the device has a few thousand tokens), with the compaction sizes
+  // derived from it. Every executor tier is a model in play: a step may land on any of them, and
+  // the step log and transcript it is handed were compacted before anyone knew which - so the
+  // SMALLEST tier's window governs.
+  final modelWindows = [
+    executorModel,
+    plannerModel,
+    synthesizerModel,
+    ...?tierModels?.values,
+  ].map(contextWindowOf).whereType<int>().toList();
+  final modelWindow = modelWindows.isEmpty ? null : modelWindows.reduce(math.min);
+  cfg.compaction = fitCompactionToWindow(cfg.compaction, config.compaction, modelWindow);
+  // Each tier's own tool mode and output cap. The PROMPT of a step is fitted to the smallest
+  // window (above); how much the step may WRITE follows the model that writes it: its own window
+  // when that is known (a model on the device), else the window the host stated, else the run's.
+  // Never less than the run's window - the prompt was sized for that one, so the room is there.
+  ExecutorTiers? tiers;
+  if (tierModels != null) {
+    final byTier = <ModelTier, ExecutorTier>{};
+    for (final MapEntry(key: tier, value: model) in tierModels.entries) {
+      final own = contextWindowOf(model);
+      final stated = config.compaction?.contextWindowTokens;
+      final window = math.max(
+        cfg.compaction.contextWindowTokens,
+        own != null
+            ? (stated == null ? own : math.min(own, stated))
+            : (stated ?? cfg.compaction.contextWindowTokens),
+      );
       byTier[tier] = ExecutorTier(
         model: model,
         mode: selectToolMode(model, cfg.toolMode),

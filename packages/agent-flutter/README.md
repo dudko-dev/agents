@@ -220,7 +220,8 @@ are agent-web-ui's `./canvas` (`geometry.dart`: viewports, fitting, hit testing,
 names - public, for a canvas of your own.
 
 **Every part can be hidden or replaced**: `showHeader`, `showStatus`, `showTotalUsage`,
-`showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showAgents`, `showContext`
+`showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showAgents`, `showMic`
+(the composer's dictation button, where there is a recognizer), `showContext`
 (a budget: the context meter), `showThinking` (off by default: the composer's thinking chip from
 the controller's own level - below), `transcript: TranscriptOptions(showActivity, showToolCalls,
 showUsage, showThoughts, showPlan, activityOpen, showGraph)`; and builders that get the default as
@@ -280,6 +281,21 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
 - **A send before the agent is ready.** While the agent starts, a send waits ("Sends when the
   assistant is ready", with "Do not send") and goes once it is ready; an agent that could not
   start, or none, refuses it in words and keeps the text.
+
+- **Dictation.** A microphone button (`showMic`, on by default) is drawn WHERE THERE IS A
+  RECOGNIZER and nowhere else: on the web the browser's own `SpeechRecognition` (no package:
+  `dart:js_interop`), on the other platforms the one the host gives -
+  `speech: ComposerSpeechOptions(createRecognizer: ..., lang: 'de-DE')`, a `SpeechRecognizerLike`
+  (the Web Speech API's shape: `start` / `stop` / `abort`, `onresult` / `onerror` / `onend`) over
+  the platform's speech recognition or a model. **This package depends on no speech plugin and
+  asks for no microphone permission**: nothing is built or asked before the person taps the
+  button (the demo's `engines/speech_plugin.dart` is a recognizer over `speech_to_text`, with the
+  manifest entries it needs). While it listens: the button is Stop with a clock, the words heard
+  so far show above the box, and each finished phrase is added to the text - or, over the
+  long-text limit, attached whole as a dictation file. Sending stops it; leaving the chat aborts
+  it (the microphone is let go). A refusal or a missing microphone is said in the catalog's words
+  (`micProblemText`). `SpeechToTextController` is the same logic without the composer
+  (`useSpeechToText`).
 
 ### Files: the workspace
 
@@ -568,6 +584,38 @@ no general `resources/*` or `prompts/*` API (only what skills and apps read), so
 | Sampling (`sampling/createMessage` → `sampleForApp`: caps, rate per app, consent) | yes (`Agent.sampleForApp`, `config.appSampling`) | yes (`McpAppHost(sampler: controller.sampleForApp)`, the card with "Always for this app") | `mcp_apps_test.dart`, `mcp_app_frame_test.dart` "the cards at 320 px…" |
 | Fullscreen (`ui/request-display-mode`, only on a gesture), the colour scheme handed to the frame | n/a | yes (only for an app that declared it, within 5 s of a press in its frame; Esc / Exit leaves; the app's prompts drawn in that chrome) | `mcp_app_test.dart`, `mcp_app_frame_test.dart` "full screen…" |
 
+## A model on the device
+
+`LocalModelController` is the React package's `useLocalModel`: any on-device runtime as an engine,
+loaded on request with its progress.
+
+```dart
+// The engine of the Dart core's seam (`OnDeviceRuntime`): YOUR runtime - llama.cpp, LiteRT-LM,
+// the browser's built-in model. This package brings none.
+final local = LocalModelController('qwen3-0.6b', createOnDeviceEngine(myRuntime));
+
+ChatButton(label: 'Download and load', onPressed: local.supported && !local.loading ? local.load : null);
+if (local.loading) ModelLoadBar(progress: local.progress, text: local.text);
+if (local.error != null) Text(local.error!);
+if (local.ready) AgentChat(controller: LocalAgentController(AgentConfig(model: local.model!)));
+```
+
+Nothing is downloaded until `load()` (models are large: keep it behind a tap). Everything it
+reports - `model`, `ready`, `loading`, `progress`, `text`, `error`, `contextWindow` - is about the
+CURRENT `modelId`; loading another id frees the previous model first (one in memory), a load
+superseded by another frees what it built, `unload()` and `dispose()` free the memory, a device
+the engine cannot run on (`supported`) gets its `unsupportedMessage` and the engine is never
+asked. `LocalModelEngine` (`create`, `warmUp`, `unload`, `supported`, `unsupportedMessage`,
+`contextWindowOf`) is the web's shape, for an engine that is not an `OnDeviceRuntime`.
+`ModelLoadBar` is the progress bar with the runtime's text.
+
+**Which engine.** None is a dependency of this package: a person who installs it for a cloud agent
+pulls no native LLM runtime. The demo app ships the browser's built-in model on the web (Chrome's
+and Edge's Prompt API, `apps/flutter-demo/lib/engines/prompt_api_web.dart`, no package). For
+Android, iOS and desktop the candidate is [`llamadart`](https://pub.dev/packages/llamadart) (MIT;
+llama.cpp, MIT) behind the same `OnDeviceRuntime` - not shipped or verified here: its build hook
+downloads prebuilt native libraries at build time, which is the app owner's decision.
+
 ## Skills and the agent's notebook
 
 The Dart core's skills (`AgentConfig.skills`) and notebook (`learning`) work on the device as they
@@ -588,10 +636,18 @@ card asks for it.
 
 ## Not yet
 
-The other chat parts of the React package: generated media, voice, page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
+The other chat parts of the React package: generated media, the rest of voice (read aloud, voice
+messages and dictation through a provider's speech-to-text - the core has no transcription yet;
+the composer's dictation is here), the list of device models with their sizes (`DeviceModels`),
+page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
 embedded web engine: its source); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
-And in the core: a graph's skills; models on the device; voice; speech in an attachment (the core's transcription); other tabs / several windows on one conversation.
+Where the composer's dictation differs from the web's: off the web there is no default recognizer
+(a browser has its own), so there the button shows only with a host's `createRecognizer`.
+`ModelLoadBar` has no default text (the web's falls back to an English "Loading model…": the
+catalogs have no such label).
+And in the core: a graph's skills; an on-device ENGINE (the seam is there, an engine is the
+host's); speech in an attachment (the core's transcription); other tabs / several windows on one conversation.
 
 ## Develop
 
