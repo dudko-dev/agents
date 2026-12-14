@@ -195,6 +195,185 @@ void main() {
       expect(body('none').containsKey('reasoning_effort'), isFalse);
       expect(body('provider-default').containsKey('reasoning_effort'), isFalse);
       expect(body(null).containsKey('reasoning_effort'), isFalse);
+      // Not OpenAI itself: no table, whatever the model is called.
+      for (final name in ['xai', 'deepseek', 'my-server']) {
+        final other = OpenAICompatibleModel(
+          modelId: 'gpt-5',
+          baseURL: 'http://127.0.0.1:1',
+          providerName: name,
+        );
+        Map<String, Object?> sent(String level) => other.requestBody(
+          ModelCallOptions(messages: [ModelMessage.user('x')], reasoning: level),
+          stream: false,
+        );
+        expect(sent('max')['reasoning_effort'], 'max', reason: name);
+        expect(sent('none').containsKey('reasoning_effort'), isFalse, reason: name);
+      }
+    });
+
+    // What OpenAI's own model is sent for each level: the AI SDK's table and rule (the level, else
+    // the nearest lower one the model has, else the nearest higher).
+    Object? effort(String modelId, String? level, {Map<String, Object?>? options}) {
+      final body =
+          OpenAICompatibleModel(
+            modelId: modelId,
+            baseURL: 'http://127.0.0.1:1',
+            providerName: 'openai',
+          ).requestBody(
+            ModelCallOptions(
+              messages: [ModelMessage.user('x')],
+              reasoning: level,
+              providerOptions: options == null ? null : {'openai': options},
+            ),
+            stream: false,
+          );
+      return body.containsKey('reasoning_effort') ? body['reasoning_effort'] : '(not sent)';
+    }
+
+    const all = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+    Map<String, Object?> efforts(String modelId) => {for (final l in all) l: effort(modelId, l)};
+
+    test('openai thinking: the exact request body, the level the model has', () {
+      final body =
+          OpenAICompatibleModel(
+            modelId: 'gpt-5',
+            baseURL: 'http://127.0.0.1:1',
+            providerName: 'openai',
+          ).requestBody(
+            ModelCallOptions(
+              messages: [ModelMessage.user('x')],
+              reasoning: 'max',
+              providerOptions: const {
+                'openai': {'reasoningSummary': 'auto'},
+              },
+            ),
+            stream: false,
+          );
+      expect(body, {
+        'model': 'gpt-5',
+        'reasoning_effort': 'high',
+        'messages': [
+          {'role': 'user', 'content': 'x'},
+        ],
+      });
+    });
+
+    test(
+      'openai thinking: a level the model lacks is the nearest lower, then the nearest higher',
+      () {
+        // minimal .. high: 'xhigh' and 'max' come down, 'none' is the lowest it has.
+        expect(efforts('gpt-5'), {
+          'none': 'minimal',
+          'minimal': 'minimal',
+          'low': 'low',
+          'medium': 'medium',
+          'high': 'high',
+          'xhigh': 'high',
+          'max': 'high',
+        });
+        // none, low .. xhigh: 'minimal' has nothing lower, so the next higher; 'none' is sent.
+        expect(efforts('gpt-5.4'), {
+          'none': 'none',
+          'minimal': 'low',
+          'low': 'low',
+          'medium': 'medium',
+          'high': 'high',
+          'xhigh': 'xhigh',
+          'max': 'xhigh',
+        });
+        // low .. high, reasoning cannot be turned off.
+        expect(efforts('o3'), {
+          'none': 'low',
+          'minimal': 'low',
+          'low': 'low',
+          'medium': 'medium',
+          'high': 'high',
+          'xhigh': 'high',
+          'max': 'high',
+        });
+        // One effort only.
+        expect(efforts('gpt-5.3-chat-latest').values.toSet(), {'medium'});
+        // medium .. xhigh: the lower levels go UP to the lowest it has.
+        expect(efforts('gpt-5.4-pro'), {
+          'none': 'medium',
+          'minimal': 'medium',
+          'low': 'medium',
+          'medium': 'medium',
+          'high': 'high',
+          'xhigh': 'xhigh',
+          'max': 'xhigh',
+        });
+      },
+    );
+
+    test("openai thinking: 'max' is the Responses API's - Chat Completions gets 'xhigh'", () {
+      expect(openaiReasoningEfforts('gpt-6-sol'), ['none', 'low', 'medium', 'high', 'xhigh']);
+      expect(effort('gpt-6-sol', 'max'), 'xhigh');
+      expect(effort('gpt-6.3-astra', 'max'), 'xhigh');
+      expect(effort('gpt-6.3-astra', 'none'), 'low');
+    });
+
+    test('openai thinking: a dated snapshot, a model not listed yet, a model that does not '
+        'reason', () {
+      // A dated snapshot of a listed model has that model's efforts.
+      expect(openaiReasoningEfforts('o3-mini-2099-01-31'), ['low', 'medium', 'high']);
+      expect(effort('o3-mini-2099-01-31', 'max'), 'high');
+      expect(effort('gpt-5.4-2026-03-05', 'max'), 'xhigh');
+      // A reasoning model that is not listed: the newest ones' efforts (without 'max' here).
+      for (final id in ['gpt-7', 'gpt-7.5-mini', 'o9', 'o9-mini', 'gpt-5.9']) {
+        expect(openaiReasoningEfforts(id), ['low', 'medium', 'high', 'xhigh'], reason: id);
+        expect(effort(id, 'max'), 'xhigh', reason: id);
+        expect(effort(id, 'minimal'), 'low', reason: id);
+        expect(effort(id, 'none'), 'low', reason: id);
+      }
+      // No declared efforts: the level as it is, nothing for 'none'.
+      for (final id in ['gpt-4o', 'gpt-4.1-mini', 'gpt-5-chat-latest', 'gpt-5-chat-2099', 'omni']) {
+        expect(openaiReasoningEfforts(id), isNull, reason: id);
+        expect(effort(id, 'max'), 'max', reason: id);
+        expect(effort(id, 'minimal'), 'minimal', reason: id);
+        expect(effort(id, 'none'), '(not sent)', reason: id);
+      }
+      // A chat model of a version with a minor is a reasoning model (the SDK's rule).
+      expect(openaiReasoningEfforts('gpt-5.9-chat-latest'), ['low', 'medium', 'high', 'xhigh']);
+      // Nothing asked: nothing sent.
+      expect(effort('gpt-5', null), '(not sent)');
+      expect(effort('gpt-5', 'provider-default'), '(not sent)');
+    });
+
+    test("openai thinking: the options' reasoningEffort wins unchanged; reasoningSummary never "
+        'reaches Chat Completions', () {
+      expect(effort('gpt-5', 'low', options: {'reasoningEffort': 'xhigh'}), 'xhigh');
+      expect(effort('gpt-5', null, options: {'reasoningEffort': 'minimal'}), 'minimal');
+      final body = OpenAICompatibleModel(modelId: 'gpt-5', baseURL: 'http://127.0.0.1:1')
+          .requestBody(
+            ModelCallOptions(
+              messages: [ModelMessage.user('x')],
+              reasoning: 'high',
+              providerOptions: const {
+                'openai': {'reasoningSummary': 'auto', 'reasoningEffort': 'low', 'user': 'u'},
+              },
+            ),
+            stream: false,
+          );
+      expect(body.containsKey('reasoningSummary'), isFalse);
+      expect(body.containsKey('reasoningEffort'), isFalse);
+      expect(body['reasoning_effort'], 'low');
+      expect(body['user'], 'u');
+    });
+
+    test('the level rule: the level, else the nearest lower, else the nearest higher', () {
+      expect(mapReasoningToProviderEffort('medium', ['low', 'high']), 'low');
+      expect(mapReasoningToProviderEffort('medium', ['minimal', 'low', 'high']), 'low');
+      expect(mapReasoningToProviderEffort('medium', ['high', 'max']), 'high');
+      expect(mapReasoningToProviderEffort('minimal', ['max', 'xhigh']), 'xhigh');
+      expect(mapReasoningToProviderEffort('max', ['minimal', 'low']), 'low');
+      expect(mapReasoningToProviderEffort('none', ['high', 'low']), 'low');
+      expect(mapReasoningToProviderEffort('none', ['none', 'low']), 'none');
+      // 'none' is never a fallback of a level.
+      expect(mapReasoningToProviderEffort('minimal', ['none', 'high']), 'high');
+      expect(mapReasoningToProviderEffort('high', const []), isNull);
+      expect(mapReasoningToProviderEffort(null, ['low']), isNull);
+      expect(mapReasoningToProviderEffort('provider-default', ['low']), isNull);
     });
   });
 
@@ -498,6 +677,266 @@ void main() {
         'properties': {
           'a': {'type': 'string', 'nullable': true},
         },
+      });
+    });
+
+    // What Gemini is sent for a level: `generationConfig.thinkingConfig`, or '(not sent)'.
+    Object thinkingOf(String modelId, String? level, {Map<String, Object?>? config}) {
+      final body = GoogleModel(modelId: modelId).requestBody(
+        ModelCallOptions(
+          messages: [ModelMessage.user('x')],
+          reasoning: level,
+          providerOptions: config == null
+              ? null
+              : {
+                  'google': {'thinkingConfig': config},
+                },
+        ),
+      );
+      final gen = body['generationConfig'];
+      return gen is Map && gen.containsKey('thinkingConfig')
+          ? gen['thinkingConfig'] as Object
+          : '(not sent)';
+    }
+
+    const all = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+    Map<String, Object?> levels(String modelId) => {
+      for (final l in all) l: (thinkingOf(modelId, l) as Map)['thinkingLevel'],
+    };
+    Map<String, Object?> budgets(String modelId) => {
+      for (final l in all) l: (thinkingOf(modelId, l) as Map)['thinkingBudget'],
+    };
+
+    test('thinking: the exact request body - a level for Gemini 3, a budget for Gemini 2.5', () {
+      Map<String, Object?> body(String modelId) => GoogleModel(modelId: modelId).requestBody(
+        ModelCallOptions(
+          messages: [ModelMessage.user('x')],
+          reasoning: 'high',
+          maxOutputTokens: 100,
+          // What the core's `thinking: 'high'` adds.
+          providerOptions: const {
+            'google': {
+              'thinkingConfig': {'includeThoughts': true},
+            },
+          },
+        ),
+      );
+      const contents = [
+        {
+          'role': 'user',
+          'parts': [
+            {'text': 'x'},
+          ],
+        },
+      ];
+      expect(body('gemini-3-flash-preview'), {
+        'contents': contents,
+        'generationConfig': {
+          'maxOutputTokens': 100,
+          'thinkingConfig': {'thinkingLevel': 'high', 'includeThoughts': true},
+        },
+      });
+      expect(body('gemini-2.5-flash'), {
+        'contents': contents,
+        'generationConfig': {
+          'maxOutputTokens': 100,
+          'thinkingConfig': {'thinkingBudget': 24576, 'includeThoughts': true},
+        },
+      });
+    });
+
+    test('thinking: Gemini 3+ takes thinkingLevel - the level, else the nearest lower the model '
+        'has, else the nearest higher', () {
+      // minimal .. high: 'none' is the lowest (thinking cannot be turned off there).
+      expect(levels('gemini-3-flash-preview'), {
+        'none': 'minimal',
+        'minimal': 'minimal',
+        'low': 'low',
+        'medium': 'medium',
+        'high': 'high',
+        'xhigh': 'high',
+        'max': 'high',
+      });
+      // low .. high: 'minimal' has nothing lower, so the next higher.
+      expect(levels('gemini-3.1-pro-preview'), {
+        'none': 'low',
+        'minimal': 'low',
+        'low': 'low',
+        'medium': 'medium',
+        'high': 'high',
+        'xhigh': 'high',
+        'max': 'high',
+      });
+      // low .. xhigh.
+      expect(levels('gemini-4-neon'), {
+        'none': 'low',
+        'minimal': 'low',
+        'low': 'low',
+        'medium': 'medium',
+        'high': 'high',
+        'xhigh': 'xhigh',
+        'max': 'xhigh',
+      });
+      // minimal, medium, high: 'low' goes DOWN to 'minimal'.
+      expect(levels('gemini-nano-banana-3'), {
+        'none': 'minimal',
+        'minimal': 'minimal',
+        'low': 'minimal',
+        'medium': 'medium',
+        'high': 'high',
+        'xhigh': 'high',
+        'max': 'high',
+      });
+      // minimal, high.
+      expect(levels('gemini-3.1-flash-image-preview'), {
+        'none': 'minimal',
+        'minimal': 'minimal',
+        'low': 'minimal',
+        'medium': 'minimal',
+        'high': 'high',
+        'xhigh': 'high',
+        'max': 'high',
+      });
+      // A level is the whole of it: no budget beside it.
+      expect(thinkingOf('gemini-3-flash-preview', 'low'), {'thinkingLevel': 'low'});
+    });
+
+    test('thinking: Gemini 2.5 and earlier take thinkingBudget - a share of 65536, inside the '
+        "model's bounds", () {
+      // 0 .. 24576: 'none' turns thinking off.
+      expect(budgets('gemini-2.5-flash'), {
+        'none': 0,
+        'minimal': 1311,
+        'low': 6554,
+        'medium': 19661,
+        'high': 24576,
+        'xhigh': 24576,
+        'max': 24576,
+      });
+      // 128 .. 32768: thinking cannot be turned off, 'none' is the minimum.
+      expect(budgets('gemini-2.5-pro'), {
+        'none': 128,
+        'minimal': 1311,
+        'low': 6554,
+        'medium': 19661,
+        'high': 32768,
+        'xhigh': 32768,
+        'max': 32768,
+      });
+      // A budget is the whole of it: no level beside it.
+      expect(thinkingOf('gemini-2.5-flash', 'low'), {'thinkingBudget': 6554});
+      expect(thinkingOf('gemini-2.0-flash', 'medium'), {'thinkingBudget': 19661});
+      // Gemini 3 Pro Image is the one Gemini 3 that takes a budget.
+      expect(thinkingOf('gemini-3-pro-image-preview', 'max'), {'thinkingBudget': 32768});
+      expect(thinkingOf('gemini-3-pro-image-preview', 'none'), {'thinkingBudget': 0});
+      // The share with its bounds: below the minimum, above the maximum.
+      expect(
+        mapReasoningToProviderBudget(
+          reasoning: 'minimal',
+          maxOutputTokens: 1000,
+          maxReasoningBudget: 5000,
+        ),
+        1024,
+      );
+      expect(
+        mapReasoningToProviderBudget(
+          reasoning: 'minimal',
+          maxOutputTokens: 1000,
+          maxReasoningBudget: 5000,
+          minReasoningBudget: 0,
+        ),
+        20,
+      );
+      expect(
+        mapReasoningToProviderBudget(
+          reasoning: 'max',
+          maxOutputTokens: 10000,
+          maxReasoningBudget: 5000,
+        ),
+        5000,
+      );
+      expect(
+        mapReasoningToProviderBudget(
+          reasoning: 'none',
+          maxOutputTokens: 10000,
+          maxReasoningBudget: 5000,
+        ),
+        1024,
+      );
+    });
+
+    test('thinking: a model that is not listed - by its family and version', () {
+      List<String>? of(String id) => googleThinkingModel(id).levels;
+      // A Gemini that is not a known 1.x / 2.x takes levels.
+      expect(of('gemini-3.2-flash'), ['minimal', 'low', 'medium', 'high']);
+      expect(of('gemini-3.9-flash'), ['low', 'medium', 'high']);
+      expect(of('gemini-3.7-flash-preview'), ['low', 'medium', 'high']);
+      expect(of('gemini-3.6-flash-preview'), ['minimal', 'low', 'medium', 'high']);
+      expect(of('gemini-4.0-flash'), ['low', 'medium', 'high']);
+      expect(of('gemini-3.9-flash-lite'), ['minimal', 'low', 'medium', 'high']);
+      expect(of('gemini-5-pro'), ['low', 'medium', 'high']);
+      expect(of('gemini-3.3-pro-preview'), ['low', 'medium', 'high']);
+      expect(of('gemini-9-ultra'), ['minimal', 'low', 'medium', 'high']);
+      expect(of('gemini-4-hydrogen-preview'), ['low', 'medium', 'high', 'xhigh']);
+      expect(of('gemini-4-neon-2'), ['low', 'medium', 'high', 'xhigh']);
+      // A prefixed id is not a listed one: the same rules by its name.
+      expect(of('models/gemini-3-flash-preview'), ['minimal', 'low', 'medium', 'high']);
+      expect(of('models/gemini-flash-latest'), ['low', 'medium', 'high']);
+      expect(of('publishers/google/models/gemini-3-pro-preview'), ['low', 'medium', 'high']);
+      expect(thinkingOf('models/gemini-3-flash-preview', 'max'), {'thinkingLevel': 'high'});
+      // Known older generations, and everything that is not a Gemini: a budget.
+      for (final id in [
+        'gemini-1.5-flash',
+        'gemini-1.5-pro-002',
+        'gemini-pro',
+        'gemini-pro-vision',
+        'gemini-2.0-flash-exp',
+        'gemini-2.5-flash-preview-05-20',
+        'models/gemini-2.5-flash',
+        'gemini-robotics-er-1.5-x',
+        'gemma-4-27b-it',
+        'tunedModels/mine',
+      ]) {
+        final m = googleThinkingModel(id);
+        expect(m.takesLevel, isFalse, reason: id);
+        expect((m.minBudget, m.maxBudget), (0, 24576), reason: id);
+      }
+      for (final id in ['gemini-2.5-pro-preview-06-05', 'models/gemini-2.5-pro']) {
+        final m = googleThinkingModel(id);
+        expect((m.takesLevel, m.minBudget, m.maxBudget), (false, 128, 32768), reason: id);
+        expect(thinkingOf(id, 'none'), {'thinkingBudget': 128}, reason: id);
+      }
+      final image = googleThinkingModel('models/gemini-3-pro-image-preview');
+      expect((image.takesLevel, image.minBudget, image.maxBudget), (false, 0, 32768));
+      // The image exception is case-sensitive, as the SDK's.
+      expect(googleThinkingModel('Gemini-3-Pro-Image').takesLevel, isTrue);
+    });
+
+    test("thinking: nothing asked - nothing sent; the options' own budget or level wins and "
+        'nothing is derived beside it', () {
+      expect(thinkingOf('gemini-3-flash-preview', null), '(not sent)');
+      expect(thinkingOf('gemini-3-flash-preview', 'provider-default'), '(not sent)');
+      expect(thinkingOf('gemini-2.5-flash', null), '(not sent)');
+      expect(thinkingOf('gemini-2.5-flash', 'provider-default'), '(not sent)');
+      // `ThinkingConfig(budgetTokens: ...)`: the budget, no level beside it (on a Gemini 3 too).
+      expect(
+        thinkingOf(
+          'gemini-3-flash-preview',
+          'high',
+          config: {'thinkingBudget': 2000, 'includeThoughts': true},
+        ),
+        {'thinkingBudget': 2000, 'includeThoughts': true},
+      );
+      expect(thinkingOf('gemini-2.5-flash', 'high', config: {'thinkingLevel': 'low'}), {
+        'thinkingLevel': 'low',
+      });
+      // Only `includeThoughts`: the level is still derived.
+      expect(thinkingOf('gemini-2.5-pro', 'low', config: {'includeThoughts': false}), {
+        'thinkingBudget': 6554,
+        'includeThoughts': false,
+      });
+      expect(thinkingOf('gemini-3-flash-preview', null, config: {'includeThoughts': true}), {
+        'includeThoughts': true,
       });
     });
   });

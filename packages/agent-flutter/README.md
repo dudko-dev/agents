@@ -113,9 +113,13 @@ chat.value.thinkingLevels;  // ['auto', 'off', 'low', 'high'], in menu order
   ThinkingOptions(thinking:, thinkingLevels:))` follows a new value of the host's option the same
   way, and only when it differs from the one given before (`sameThinkingLevels`) - so a
   `setThinkingLevels` stays until the host's option changes.
-- Offer a model only its own levels: the Dart core sends a level as it is (the web's AI SDK maps
-  a level a model lacks to the nearest one it has), and a provider may refuse one it does not
-  know. A gateway answers 400 `invalid_thinking` to anything but `none` … `max` - which this
+- On Gemini and OpenAI the Dart core sends the level the model has, as the web's AI SDK does: a
+  level a model lacks becomes the nearest lower one it has, else the nearest higher (Gemini 3+
+  `thinkingLevel`, Gemini 2.5 a `thinkingBudget`; OpenAI's `reasoning_effort`, where `'max'` is
+  `'xhigh'` at most over Chat Completions). On Gemini 3 and on OpenAI's models that cannot stop
+  reasoning, `'off'` is the model's lowest level. Any other OpenAI-compatible endpoint (xAI,
+  DeepSeek, your own server) gets the level as it is and may refuse one it does not know: offer
+  such a model only its own levels. A gateway answers 400 `invalid_thinking` to anything but `none` … `max` - which this
   controller never sends: `setThinking` takes only the levels offered.
 - The pure helpers are exported: `thinkingChoices`, `isThinkingChoice`, `thinkingLevelsOf`,
   `sameThinkingLevels`, `initialThinkingOf`, `thinkingRunLevelOf` (`'auto'` → null, `'off'` →
