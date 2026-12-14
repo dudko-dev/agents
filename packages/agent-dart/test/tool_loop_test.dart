@@ -179,6 +179,21 @@ void main() {
     );
     expect(rb.toolCalls, isEmpty);
     expect(rb.text, contains(blockerToken));
+    // The bare word a small model writes is as authoritative as the bracketed one.
+    final bare = ListModel(
+      (n, o) => [
+        text(
+          '{"reply":"BLOCKER: cannot find the file","actions":[{"tool":"echo","args":{"v":"s"}}]}',
+        ),
+        finish(),
+      ],
+    );
+    final rbare = await runToolLoop(
+      bare,
+      ToolLoopOptions(mode: 'prompted', prompt: 'go', tools: {'echo': echo}),
+    );
+    expect(rbare.toolCalls, isEmpty);
+    expect(rbare.text, 'BLOCKER: cannot find the file');
   });
 
   test('prompted: invalid args are a failed call; the model gets the reason', () async {

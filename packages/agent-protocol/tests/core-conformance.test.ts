@@ -43,6 +43,7 @@ test('the core scenarios are well formed', () => {
     'mcp-enterprise',
     'mcp-skill-read',
     'learned-lesson',
+    'bare-blocker',
   ]) {
     assert.ok(names.has(want), `no core scenario ${want}`)
   }
