@@ -16,7 +16,10 @@
 
 import 'dart:async';
 
+import 'dart:convert';
+
 import 'events.dart' show AgentEvent, JsonAgentEvent;
+import 'files/vfs.dart';
 import 'skills.dart';
 import 'tools/tool.dart';
 import 'tools/wrap.dart' show toolRunContextOf;
@@ -46,6 +49,75 @@ class MemorySkillStore implements SkillStore {
   void save(Skill skill) => _skills[skill.name] = skill;
   @override
   bool remove(String name) => _skills.remove(name) != null;
+}
+
+/// `<dir>/<name>/SKILL.md` in a workspace (`VfsSkillStore`): the user can see and edit lessons
+/// like any file. A sidecar `.origin.json` says where each came from. Default dir `/skills`.
+/// (The browser core also tells the origin's other tabs; this port has no tabs.)
+class VfsSkillStore implements SkillStore {
+  VfsSkillStore(this.vfs, [String dir = '/skills']) : dir = _dirOf(dir);
+
+  final VirtualFileSystem vfs;
+  final String dir;
+
+  static const _originFile = '.origin.json';
+
+  static String _dirOf(String dir) {
+    var d = dir;
+    while (d.length > 1 && d.endsWith('/')) {
+      d = d.substring(0, d.length - 1);
+    }
+    return d.isEmpty || d == '/' ? '/skills' : d;
+  }
+
+  @override
+  Future<List<Skill>> list() async {
+    final out = <Skill>[];
+    final file = RegExp(r'^(.+)/([^/]+)/SKILL\.md$');
+    for (final info in await vfs.list(dir)) {
+      final m = file.firstMatch(info.path);
+      if (m == null || m[1] != dir) continue;
+      final found = await vfs.read(info.path);
+      if (found == null) continue;
+      try {
+        final skill = parseSkillMarkdown(found.content);
+        final side = await vfs.read('$dir/${m[2]}/$_originFile');
+        final origin = side != null ? SkillOrigin.fromJson(jsonDecode(side.content)) : null;
+        out.add(origin != null ? skill.copyWith(origin: origin) : skill);
+      } catch (_) {
+        // A file that is not a skill is not ours to judge.
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> save(Skill skill) async {
+    if (!skillNameRe.hasMatch(skill.name)) {
+      throw ArgumentError('invalid skill name "${skill.name}"');
+    }
+    final folder = '$dir/${skill.name}';
+    final markdown =
+        '---\nname: ${skill.name}\ndescription: ${jsonEncode(skill.description)}\n---\n\n${skill.content.trim()}\n';
+    await vfs.write('$folder/SKILL.md', markdown, mimeType: 'text/markdown');
+    final origin = skill.origin;
+    if (origin != null) {
+      await vfs.write(
+        '$folder/$_originFile',
+        const JsonEncoder.withIndent('  ').convert(origin.toJson()),
+        mimeType: 'application/json',
+      );
+    }
+  }
+
+  @override
+  Future<bool> remove(String name) async {
+    if (!skillNameRe.hasMatch(name)) return false;
+    final folder = '$dir/$name';
+    final had = await vfs.delete('$folder/SKILL.md');
+    await vfs.delete('$folder/$_originFile');
+    return had;
+  }
 }
 
 /// `config.learning`.
@@ -251,6 +323,7 @@ Future<Learning> createLearning(
       );
     }
     final run = toolRunContextOf(options);
+    final fetched = <String>{...?run?.fetched}.take(10).toList();
     final skill = defineSkill(
       Skill(
         name: name,
@@ -261,6 +334,7 @@ Future<Learning> createLearning(
           revision: (existing?.origin?.revision ?? 0) + 1,
           runId: run?.runId,
           sources: sources.isEmpty ? null : sources,
+          fetched: fetched.isEmpty ? null : fetched,
         ),
       ),
     );
@@ -278,7 +352,7 @@ Future<Learning> createLearning(
         'description': description,
         'update': existing != null,
         'chars': content.length,
-        'sources': sources,
+        'sources': [...sources, ...fetched],
       }),
     );
     return {'saved': true, 'name': name, 'update': existing != null};

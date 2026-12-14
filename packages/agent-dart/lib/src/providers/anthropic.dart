@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../abort.dart';
+import '../caching.dart';
 import '../json.dart';
 import '../llm/model.dart';
 import '../loop_types.dart';
@@ -75,6 +76,15 @@ class AnthropicModel extends LanguageModel {
   Map<String, Object?> requestBody(ModelCallOptions o, {required bool stream}) {
     final budget = _thinkingBudget(o);
     final json = o.responseFormat != null;
+    // The cache lifetime the agent asked for (`promptCaching.ttl`), on every breakpoint.
+    final asked = asObject(o.providerOptions?['anthropic']?['cacheControl'])?['ttl'];
+    final breakpoint = cacheBreakpoint(asked is String ? asked : null);
+    final messages = _messages(o);
+    if (o.cacheLastMessage && messages.isNotEmpty) {
+      // The rolling breakpoint: the last block of the newest message.
+      final blocks = messages.last['content'] as List<Map<String, Object?>>;
+      if (blocks.isNotEmpty) blocks.last['cache_control'] = breakpoint;
+    }
     final tools = [
       for (final t in o.tools ?? const <ToolSpec>[])
         compact({'name': t.name, 'description': t.description, 'input_schema': t.inputSchema}),
@@ -99,10 +109,10 @@ class AnthropicModel extends LanguageModel {
               compact({
                 'type': 'text',
                 'text': o.system,
-                'cache_control': o.cacheSystem ? {'type': 'ephemeral'} : null,
+                'cache_control': o.cacheSystem ? breakpoint : null,
               }),
             ],
-      'messages': _messages(o),
+      'messages': messages,
       'tools': tools.isEmpty ? null : tools,
       'tool_choice': json
           ? {'type': 'tool', 'name': _jsonTool}

@@ -44,6 +44,20 @@ Dart port differs").
   model file in a test).
 - `lib/src/tools/` — `tool` (`AgentTool`, `defineTool`, catalogue, prompted dispatch), `schema`
   (the JSON Schema subset checker), `approval`, `wrap`, `ask_user`, `mode`.
+- `lib/src/tools/egress.dart` (`config.egress`, `web_fetch`, `egress.request`: the policy, the
+  address classes, the URL and redirect rules, the guarded fetch, the tool - the names of the
+  TypeScript cores' `tools/egress.ts`) with `egress_io.dart` (the Dart VM's transport: the Node
+  core's `safe-fetch.ts` - own lookup, the socket opened to the judged address through
+  `HttpClient.connectionFactory`, TLS against the name, IP literals judged again at the connect)
+  and `egress_stub.dart` (the web: `package:http`'s browser client; the browser is the boundary).
+  The conditional import is the ONLY place `dart:io` may appear in `lib/`: the package compiles
+  for the web. `lib/src/tools/web_search.dart` (`config.search`, `web_search`: the port of
+  `web-search-shared.ts` + `web-search.ts` - the caps, the cleaning, the Gemini grounding request
+  and parser, the key from the `CredentialStore`, the search API's own egress policy).
+- `lib/src/caching.dart` (`promptCaching`: `resolveCaching`, the provider options a stage call
+  carries; the breakpoints are placed by `providers/anthropic.dart`, the routing key by
+  `providers/openai_compatible.dart` for OpenAI only) and `lib/src/llm/preserved_thinking.dart`
+  (`hasSignedReasoning`: with a signed block the tool loop is append-only).
 - `lib/src/agent/` — `planner`, `executor`, `replanner`, `synthesizer`, `runner` (`createAgent`,
   `Agent.run`), `control` (`RunControl`), `internal`, `schemas`, `triage`, `persistence`
   (`RunSnapshot`, `RunPersistence`, the checks of a resume).
@@ -81,7 +95,11 @@ Dart port differs").
   `load_skill` / `read_skill_file`) and `lib/src/learning.dart` (the notebook: `save_skill` /
   `forget_skill`, the guards, `SkillStore`) - ports of `skills.ts` (its non-MCP part) and
   `learning.ts`; the runner wires the skills into the stages. `test/skills_test.dart`.
-- `lib/src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
+- `lib/src/memory/` — `action_record` (the port of `memory/action-record.ts`: the runner's
+  "[done: ...]" record, cleaned and capped; the runner feeds it from `emit`, `rememberTurn` keeps
+  it; its note and `hasActionRecord` stay in `prompts.dart`, and NO top-level string constant is
+  added to a file `packages/agent-rust/tools/gen_texts.py` reads without regenerating the Rust
+  texts), `runs` (`MemoryRunStore`), `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
   deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
 - `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
 - `test/` — `package:test`; `test/helpers/scripted_openai.dart` is the scripted OpenAI-compatible
@@ -134,5 +152,23 @@ generation at a time, a stop cancelling the runtime's stream, the window never a
 `test/on_device_test.dart`) and learning's (the secret scan in the text and in a source's
 query, the name / description / size / count caps, a host's skill never overwritten, forgotten or
 shadowed, a URL without its query, the preamble, the gate, the event without the instructions, a
-helper without the notebook - `test/skills_test.dart`):
+helper without the notebook - `test/skills_test.dart`; `VfsSkillStore`'s name check before a
+path is built - `test/action_record_test.dart`) and web fetch's (`test/egress_test.dart`, every
+test named `guard: ...`: the address classes - private, metadata and never-routable, IPv4 inside
+IPv6 -, https / port / method / credentials, deny over allow and the exclusive allow list, the
+internal-looking name, the non-canonical host, every DNS answer judged, a denied CIDR against
+what a name resolves to, the connection pinned to the judged address, every redirect hop judged
+again and never downgraded, credentials dropped across origins, the size cap - declared, streamed,
+decompressed -, the time limit over headers and body, TLS against the name, a host's transport
+still under the URL checks, the content types, the event without the query, the refusal event,
+off by default, read-only only with named hosts, a helper without the tool) and web search's
+(`test/web_search_test.dart`: the key in a header and nowhere else - URL, event, error, result -,
+read at each call, redacted from an error, the API's error text never passed on, the policy
+bound to the API's host - POST, no redirect, size, time, a private address only on request -,
+the caps on query and count, results cleaned, capped, de-duplicated and filtered by `egress`, the
+usage shape, exactly one of `engine` / `provider`, a helper without the tool) and the action
+record's (`test/action_record_test.dart`: only the runner's record has the mark's shape - the
+user's, the model's and a summary's look-alikes made harmless -, one line, no bracket, nothing
+invisible, the caps, never a person's words) and the signed-thinking rule of the tool loop
+(`test/caching_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

@@ -22,6 +22,7 @@ export 'src/agent/runner.dart';
 export 'src/app_sampling.dart';
 export 'src/agent/triage.dart'
     show
+        ModeChoice,
         triageRun,
         triageQuestion,
         triageContext,
@@ -45,6 +46,7 @@ export 'src/limits.dart';
 export 'src/llm/context_editing.dart';
 export 'src/llm/generate.dart';
 export 'src/llm/model.dart';
+export 'src/llm/preserved_thinking.dart';
 export 'src/llm/tool_loop.dart';
 export 'src/logger.dart';
 export 'src/loop_types.dart';
@@ -76,7 +78,10 @@ export 'src/mcp/transport.dart'
         mcpDefaultRequestTimeoutMs,
         mcpMaxMessageBytes,
         mcpListenAckTimeoutMs;
+export 'src/caching.dart';
 export 'src/memory/compress.dart';
+export 'src/memory/action_record.dart';
+export 'src/memory/runs.dart';
 export 'src/memory/store.dart';
 export 'src/parse.dart';
 export 'src/pipeline/engine.dart';
@@ -122,9 +127,11 @@ export 'src/thinking.dart';
 export 'src/tiers.dart';
 export 'src/tools/approval.dart';
 export 'src/tools/ask_user.dart';
+export 'src/tools/egress.dart';
 export 'src/tools/mode.dart';
 export 'src/tools/schema.dart';
 export 'src/tools/search.dart';
 export 'src/tools/tool.dart';
+export 'src/tools/web_search.dart';
 export 'src/tools/wrap.dart' show ToolRunContext, toolRunContextOf, limitModelOutput, CallCounter;
 export 'src/wait_clock.dart';

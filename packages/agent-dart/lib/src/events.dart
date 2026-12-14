@@ -544,6 +544,21 @@ class FileDeletedEvent extends AgentEvent {
   Map<String, Object?> body() => {'path': path, if (step != null) 'step': step!.toJson()};
 }
 
+/// A request of the `web_fetch` tool, or of `web_search` to its search API, allowed or refused by
+/// the egress policy. [url] is origin and path only (a query string can carry a secret).
+class EgressRequestEvent extends AgentEvent {
+  EgressRequestEvent({required this.url, required this.allowed, this.status, this.reason});
+  final String url;
+  final bool allowed;
+  final int? status;
+  final String? reason;
+  @override
+  String get type => 'egress.request';
+  @override
+  Map<String, Object?> body() =>
+      compact({'url': url, 'allowed': allowed, 'status': status, 'reason': reason});
+}
+
 class StoppedEvent extends AgentEvent {
   StoppedEvent();
   @override

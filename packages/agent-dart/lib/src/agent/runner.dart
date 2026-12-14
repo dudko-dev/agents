@@ -9,11 +9,13 @@ import 'dart:math' as math;
 
 import '../abort.dart';
 import '../app_sampling.dart';
+import '../caching.dart';
 import '../config.dart';
 import '../context_window.dart';
 import '../decision.dart';
 import '../decision_provider.dart';
 import '../events.dart';
+import '../files/tools.dart' show fileToolBindingOf;
 import '../images.dart';
 import '../json.dart';
 import '../limits.dart';
@@ -25,6 +27,7 @@ import '../mcp/shared.dart' show renderMcpInstructions, collectMcpInstructions, 
 import '../mcp/skills.dart';
 import '../skills.dart';
 import '../learning.dart';
+import '../memory/action_record.dart';
 import '../memory/compress.dart';
 import '../memory/store.dart';
 import '../pipeline/engine.dart';
@@ -38,7 +41,9 @@ import '../tiers.dart';
 import '../tools/approval.dart';
 import '../tools/ask_user.dart';
 import '../tools/mode.dart';
+import '../tools/egress.dart';
 import '../tools/search.dart';
+import '../tools/web_search.dart';
 import '../tools/tool.dart';
 import '../tools/wrap.dart';
 import '../util.dart';
@@ -167,9 +172,15 @@ class RunResult {
     this.skills = const [],
     this.budgetExceeded,
     this.undelivered,
+    this.actionRecord,
   });
   final String runId;
   final String goal;
+
+  /// What the run did, as the session memory keeps it on the assistant's message
+  /// ("[done: ...]", see `withActionRecord`). Null when no tool ran. A stopped or failed run
+  /// carries it too. A host that keeps its own conversation stores it with the answer.
+  String? actionRecord;
 
   /// The answer (`final` in TypeScript, a reserved word in Dart).
   String finalText;
@@ -198,6 +209,7 @@ class RunResult {
     'skills': skills,
     'budgetExceeded': budgetExceeded?.toJson(),
     'undelivered': undelivered,
+    'actionRecord': actionRecord,
   });
 }
 
@@ -215,7 +227,7 @@ const _actionNothingDone =
     'NOTHING WAS DONE IN THIS RUN: no tool call succeeded, and no file was written, saved or changed. Do not say or imply that anything was created, saved, written, sent or changed - say plainly what was not done.';
 const _quietTools = {'find_tools', 'load_skill', 'read_skill_file'};
 
-String? _actionEffectsNote(List<ToolCall> calls) {
+String? _actionEffectsNote(List<ToolCall> calls, [ActionFileOp? fileOp]) {
   final done = calls.where(
     (c) =>
         c.ok &&
@@ -223,7 +235,9 @@ String? _actionEffectsNote(List<ToolCall> calls) {
         c.name != askUserTool &&
         !isReplayedToolOutput(c.output),
   );
-  return done.isEmpty ? _actionNothingDone : null;
+  if (done.isEmpty) return _actionNothingDone;
+  if (fileOp == null) return null;
+  return done.any((c) => actionMakesFile(c.name, fileOp)) ? null : actionNoFile;
 }
 
 const _findingChars = 600;
@@ -575,6 +589,14 @@ class Agent implements HelperAgent {
   final ExecutorTiers? tiers;
   final LanguageModel summaryModel;
   final ToolSet baseTools;
+
+  // The tools that write or delete a workspace file, by their binding (any prefix): the action
+  // record keeps the paths they wrote.
+  String? _fileOp(String name) {
+    final op = fileToolBindingOf(baseTools[name])?.op;
+    return op == 'write' || op == 'delete' ? op : null;
+  }
+
   final ApprovalState approval;
   final ({AskUserSettings settings, AskUserHandler? onQuestion})? askUserSettings;
   final AgentLogger log;
@@ -665,6 +687,81 @@ class Agent implements HelperAgent {
       ToolCatalogEntry(name: e.key, description: e.value.description, readOnly: e.value.readOnly),
   ];
 
+  /// Which mode a request would be carried out in under `mode: 'auto'` (`agent.chooseMode`): the
+  /// triage with the graph as a third answer, asked on its own - no run, no tool, nothing
+  /// remembered. The decision model first (when there is one and `decision.triage` is not off),
+  /// else the language model, else - whatever fails - the plan mode. What the question cost is
+  /// counted in the agent's and the session's usage. [history] defaults to the memory's
+  /// transcript of [sessionId], when there is one.
+  Future<ModeChoice> chooseMode({
+    required String input,
+    List<StoredMessage>? history,
+    String? sessionId,
+    AbortSignal? signal,
+  }) async {
+    signal?.throwIfAborted();
+    final sid = sessionId ?? _cfg.sessionId;
+    var past = history;
+    final memory = config.memory;
+    if (past == null && memory != null) {
+      try {
+        past = await memory.load(sid);
+      } catch (_) {
+        // persistence is best-effort
+      }
+    }
+    final events = <AgentEvent>[];
+    final ctx = AgentContext(
+      config: _cfg,
+      raw: config,
+      plannerModel: plannerModel,
+      executorModel: executorModel,
+      tiers: tiers,
+      synthesizerModel: synthesizerModel,
+      plannerMode: selectToolMode(plannerModel, _cfg.toolMode),
+      executorMode: selectToolMode(executorModel, _cfg.toolMode),
+      tools: baseTools,
+      toolCatalog: '',
+      prompts: (config.prompts ?? const Prompts()).over(defaultPrompts),
+      emit: (event) {
+        if (event is! UsageEvent) events.add(event);
+      },
+      log: log,
+      signal: signal,
+      state: () async => null,
+      history: past ?? const [],
+      caching: resolveCaching(config.promptCaching),
+      decisionModel: decisionModel,
+      mcpInstructions: mcpInstructions.isNotEmpty ? mcpInstructions : null,
+    );
+    final triage = await triageRun(ctx, input, graph: true);
+    var usage = Usage.empty;
+    for (final u in [triage.decisionUsage, triage.usage]) {
+      if (u != null && (u.totalTokens > 0 || (u.decisionCalls ?? 0) > 0)) {
+        usage = usage + u;
+        _charge(sid, u);
+      }
+    }
+    // A stop during the question: what it cost is counted, the answer is not given.
+    signal?.throwIfAborted();
+    events.add(
+      TriageDecidedEvent(
+        planning: triage.planning,
+        reason: triage.reason,
+        by: triage.by,
+        mode: triage.mode,
+      ),
+    );
+    return ModeChoice(
+      mode: triage.mode == 'orchestrator' ? 'orchestrator' : 'plan',
+      planning: triage.planning,
+      reason: triage.reason,
+      by: triage.by,
+      usage: usage,
+      events: events,
+    );
+  }
+
   void _charge(String sessionId, Usage u) {
     _usage = _usage + u;
     _sessionUsage[sessionId] = (_sessionUsage[sessionId] ?? Usage.empty) + u;
@@ -736,7 +833,14 @@ class Agent implements HelperAgent {
     final attempt = resumed != null ? resumeAttemptOf(resumed) : 1;
     var seq = 0;
     var personAnswers = 0;
+    // What the turn DID, read from its own events as they are emitted (and, resuming, from the
+    // calls of the steps already done): the session memory keeps it with the answer.
+    final actions = createActionRecorder(fileOp: _fileOp);
+    for (final done in resumed?.trace ?? const <StepResult>[]) {
+      done.toolCalls.forEach(actions.add);
+    }
     void emit(AgentEvent event) {
+      actions.observe(event);
       if (event is UserQuestionAnsweredEvent &&
           !event.automatic &&
           (event.action == 'choice' || event.action == 'other')) {
@@ -815,6 +919,21 @@ class Agent implements HelperAgent {
       } catch (_) {
         // Persistence is best-effort.
       }
+    }
+
+    // The assistant's turn as memory keeps it: the answer and, on its last line, the runner's
+    // record of what the turn did. A turn that ended without an answer (stopped, failed) keeps
+    // its record too - when a tool ran; with none there is nothing to keep. Once a run.
+    var turnKept = false;
+    Future<void> rememberTurn(String answer, [String? ended]) async {
+      if (turnKept) return;
+      turnKept = true;
+      final record = actions.record();
+      if (record != null) result.actionRecord = record;
+      if (answer.isEmpty && record == null) return;
+      await remember(
+        StoredMessage(role: 'assistant', content: withActionRecord(answer, record, ended)),
+      );
     }
 
     final userUpdates = <({String text, bool reconciled})>[...?resumed?.userUpdates];
@@ -941,6 +1060,8 @@ class Agent implements HelperAgent {
       });
       result.skills = [...activeSkillNames];
     }
+    // Pages web_fetch reads in this run: provenance for any lesson the run writes.
+    final fetched = <String>[];
     final builtins = <String, AgentTool>{
       if (_skills.isNotEmpty || learning != null)
         ...createSkillTools(
@@ -966,6 +1087,7 @@ class Agent implements HelperAgent {
       {...baseTools, ...builtins},
       WrapToolsOptions(
         mcpSkills: mcpSkillsActing,
+        fetched: fetched,
         approval: approval,
         builtins: builtinNames,
         emit: emit,
@@ -994,7 +1116,7 @@ class Agent implements HelperAgent {
         userUpdates.add((text: m.text, reconciled: false));
         emit(MessageDeliveredEvent(m.id, m.text, at));
         log.info('message from the user (delivered at $at):', m.text);
-        unawaited(remember(StoredMessage(role: 'user', content: m.text)));
+        unawaited(remember(StoredMessage(role: 'user', content: neutralizeActionRecords(m.text))));
       }
       return [for (final m in taken) m.text];
     }
@@ -1103,7 +1225,7 @@ class Agent implements HelperAgent {
       state: state,
       history: history,
       strategy: toolStrategy,
-      caching: config.promptCaching ?? true,
+      caching: resolveCaching(config.promptCaching),
       askUser: askChannel != null,
       subagents: spawnBuiltIn,
       decisionModel: decisionModel,
@@ -1139,8 +1261,8 @@ class Agent implements HelperAgent {
         StoredMessage(
           role: 'user',
           content: images.isNotEmpty
-              ? '$text\n[attached: ${[for (var i = 0; i < images.length; i++) images[i].name ?? '${attachmentKind(images[i])} ${i + 1}'].join(', ')}]'
-              : text,
+              ? '${neutralizeActionRecords(text)}\n[attached: ${[for (var i = 0; i < images.length; i++) images[i].name ?? '${attachmentKind(images[i])} ${i + 1}'].join(', ')}]'
+              : neutralizeActionRecords(text),
         ),
       );
     }
@@ -1149,6 +1271,8 @@ class Agent implements HelperAgent {
     Future<RunResult> stop() async {
       emit(StoppedEvent());
       result.stopped = true;
+      // A stop keeps what the turn did before it (when a tool ran) in the session memory.
+      await rememberTurn('', 'stopped');
       return result;
     }
 
@@ -1276,7 +1400,7 @@ class Agent implements HelperAgent {
           return result;
         }
         emit(FinalEvent(direct.text));
-        await remember(StoredMessage(role: 'assistant', content: direct.text));
+        await rememberTurn(direct.text);
         result.finalText = direct.text;
         return result;
       }
@@ -1642,7 +1766,9 @@ class Agent implements HelperAgent {
               final EscalationReason? reason = next == null
                   ? null
                   : failure != null
-                  ? (isEscalatableError(failure) ? EscalationReason.error : null)
+                  ? (failure is! AttachmentsNotSupportedError && isEscalatableError(failure)
+                        ? EscalationReason.error
+                        : null)
                   : escalationReasonOf(out!.outcome);
               if (next == null || reason == null) {
                 if (failure != null) throw failure;
@@ -1688,6 +1814,8 @@ class Agent implements HelperAgent {
           }
         } catch (err) {
           if (isAborted()) return await stop();
+          // A model that refuses the attachments can't do any step: end the run.
+          if (err is AttachmentsNotSupportedError) rethrow;
           emit(ErrorEvent(phase: 'execute', error: errorMessage(err)));
           stepResult = StepResult(
             step: step,
@@ -1913,18 +2041,23 @@ class Agent implements HelperAgent {
             // wrote (a graph's nodes say what they did themselves).
             effects: graphRun != null
                 ? null
-                : _actionEffectsNote([for (final r in result.trace) ...r.toolCalls]),
+                : _actionEffectsNote(
+                    [for (final r in result.trace) ...r.toolCalls],
+                    // "No file was written" only where a tool could have written one.
+                    baseTools.keys.any((n) => _fileOp(n) == 'write') ? _fileOp : null,
+                  ),
           );
           bumpUsage(synth.usage, 'synthesize');
           if (synth.text.isNotEmpty) summary = synth.text;
         } catch (err) {
           if (isAborted()) return await stop();
+          if (err is AttachmentsNotSupportedError) rethrow;
           // Keep the default.
         }
       }
       log.info('done — ${result.applied} tool call(s) applied over ${result.steps} step(s)');
       emit(FinalEvent(summary));
-      await remember(StoredMessage(role: 'assistant', content: summary));
+      await rememberTurn(summary);
       result.finalText = summary;
 
       if (memory != null && (byTokens ? cfg.compaction.auto : cfg.compressAfterChars > 0)) {
@@ -1971,6 +2104,7 @@ class Agent implements HelperAgent {
       emit(ErrorEvent(phase: 'run', error: errorMessage(err)));
       result.finalText = errorMessage(err);
       track.error = errorMessage(err);
+      await rememberTurn('', 'failed');
       return result;
     }
   }
@@ -2129,6 +2263,10 @@ Future<Agent> createAgent(AgentConfig config) async {
         );
   if (skills.isNotEmpty || learning != null) builtinNames.addAll(skillToolNames);
   final hostTools = <String, AgentTool>{
+    // What `egress` switches on (web_fetch); a tool of the same name in `tools` wins.
+    ...?createEgressTools(config.egress),
+    // What `search` switches on (web_search): its own request is pinned to the search API.
+    ...?createSearchTools(config.search, config.egress, config.credentials),
     // What `subagents.dynamic` switches on. A helper has it only below the depth limit.
     if (dynamicSubagents != null && (seed == null || seed.maySpawn))
       spawnSubagentTool: createDynamicSubagentTool(
@@ -2204,6 +2342,8 @@ Future<Agent> createAgent(AgentConfig config) async {
   if (strategy == 'search') builtinNames.add(findToolsName);
   // Off unless set. A spec is resolved here: the key from `credentials`, the request pinned to
   // the API's host.
+  // A setting that is not one is refused here, not at the first call.
+  resolveCaching(config.promptCaching);
   final decisionModel = await resolveDecisionModel(config.decisionModel, config.credentials);
   for (final name in builtinNames) {
     if (baseTools.containsKey(name)) {

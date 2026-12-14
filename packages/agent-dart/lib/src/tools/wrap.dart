@@ -36,6 +36,7 @@ class ToolRunContext {
     this.subagent,
     this.elicitations,
     this.mcpSkills,
+    this.fetched,
   });
   final void Function(AgentEvent event) emit;
 
@@ -76,6 +77,9 @@ class ToolRunContext {
 
   /// The MCP servers' skills the run acts on: a helper it starts works for them too.
   final List<String> Function()? mcpSkills;
+
+  /// What `web_fetch` read in this run (origin and path): where a lesson written later came from.
+  final List<String>? fetched;
 }
 
 /// The run context the agent passes to a tool's execute (null outside a run).
@@ -133,6 +137,7 @@ class WrapToolsOptions {
     this.subagent,
     this.elicitations,
     this.mcpSkills,
+    this.fetched,
   });
   final ApprovalState approval;
 
@@ -167,6 +172,9 @@ class WrapToolsOptions {
   /// The MCP servers' skills the run acts on (active, or a helper's caller's): while there is one,
   /// a tool that runs code (`codeExecution`) is always asked.
   final List<String> Function()? mcpSkills;
+
+  /// The run's list of what `web_fetch` read.
+  final List<String>? fetched;
 }
 
 /// Wrap every tool for one run: the consent gate, the tool-call budget, the model-facing output
@@ -264,6 +272,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   subagent: o.subagent,
                   elicitations: o.elicitations,
                   mcpSkills: o.mcpSkills,
+                  fetched: o.fetched,
                 );
                 return execute(input, options.withRun(agentRun));
               }

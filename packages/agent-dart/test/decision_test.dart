@@ -513,6 +513,52 @@ void main() {
       },
     );
 
+    test('chooseMode: the triage of mode auto asked on its own - the graph a third answer, the '
+        'cost counted, no run, the plan mode when it fails', () async {
+      server = await startLocalOpenAI((req) => const ScriptedReply(text: 'I am not sure.'));
+      String choice = 'graph';
+      var confidence = 0.95;
+      final asked = <DecisionQuestion>[];
+      final agent = await createAgent(
+        AgentConfig(
+          model: spec(),
+          logLevel: 'silent',
+          memory: MemoryStore(),
+          decisionModel: FunctionDecisionModel((q, _) {
+            asked.add(q);
+            return DecisionAnswer(choice: choice, confidence: confidence);
+          }, name: 'judge'),
+        ),
+      );
+      final graph = await agent.chooseMode(input: 'Research three vendors and compare them');
+      expect([graph.mode, graph.planning, graph.by], ['orchestrator', true, 'decision-model']);
+      expect(asked.single.options.map((o) => o.id), contains('graph'));
+      expect(asked.single.context, contains('The request:\nResearch three vendors'));
+      expect(graph.events.map((e) => e.type), ['decision', 'triage.decided']);
+      expect(graph.events.last.toJson(), containsPair('mode', 'orchestrator'));
+      expect(graph.usage.decisionCalls, 1);
+      expect(agent.usage.decisionCalls, 1);
+      expect(server.requests, isEmpty, reason: 'the decision model answered: no model call');
+      choice = 'direct';
+      final direct = await agent.chooseMode(input: 'Hello!');
+      expect([direct.mode, direct.planning], ['plan', false]);
+      // Not sure, and the language model does not say either: the plan mode, the safe side.
+      confidence = 0.1;
+      final unsure = await agent.chooseMode(input: 'Hm', sessionId: 's2');
+      expect([unsure.mode, unsure.planning, unsure.by], ['plan', true, 'fallback']);
+      expect(server.requests.map(systemOf).every((s) => s.contains('You are the Triage')), isTrue);
+      expect(agent.sessionUsage('s2').totalTokens, greaterThan(0));
+      expect(unsure.usage.totalTokens, agent.sessionUsage('s2').totalTokens);
+      // A stop before the question: nothing is asked.
+      final stop = AbortController()..abort();
+      final before = asked.length;
+      await expectLater(
+        agent.chooseMode(input: 'x', signal: stop.signal),
+        throwsA(isA<AbortError>()),
+      );
+      expect(asked.length, before);
+    });
+
     test('a triage that fails plans: the safe side', () async {
       server = await startLocalOpenAI((req) {
         if (systemOf(req).contains('You are the Triage')) {

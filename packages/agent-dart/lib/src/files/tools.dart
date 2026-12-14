@@ -11,6 +11,16 @@ import '../tools/tool.dart';
 import '../tools/wrap.dart';
 import 'vfs.dart';
 
+/// What one of these tools does, and on which file system (`FileToolBinding`); [op] is
+/// `'list'`, `'read'`, `'write'` or `'delete'`.
+typedef FileToolBinding = ({VirtualFileSystem vfs, String op});
+
+final _bindings = Expando<FileToolBinding>('fileTool');
+
+/// The file-system binding of a tool made by [createFileTools] (null for any other tool): how
+/// the runner's action record knows which tools write or delete a file, whatever their prefix.
+FileToolBinding? fileToolBindingOf(Object? tool) => tool is AgentTool ? _bindings[tool] : null;
+
 /// `createFileTools` options.
 class FileToolsOptions {
   const FileToolsOptions({this.prefix = 'fs_', this.readOnly = false, this.maxReadChars = 50000});
@@ -136,7 +146,16 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
       },
     ),
   };
-  if (opts.readOnly) return tools;
+  void bind() {
+    for (final e in tools.entries) {
+      _bindings[e.value] = (vfs: vfs, op: e.key.substring(p.length));
+    }
+  }
+
+  if (opts.readOnly) {
+    bind();
+    return tools;
+  }
   // Writes to one path run one after another: an append is a read and then a write.
   final queues = <String, Future<void>>{};
   Future<T> serialised<T>(String path, Future<T> Function() fn) {
@@ -225,5 +244,6 @@ ToolSet createFileTools(VirtualFileSystem vfs, [FileToolsOptions opts = const Fi
       return {'deleted': deleted};
     },
   );
+  bind();
   return tools;
 }

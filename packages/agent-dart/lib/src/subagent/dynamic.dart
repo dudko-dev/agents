@@ -332,6 +332,10 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
             'askUser',
             'availableTools',
             'learning',
+            // A helper reaches the network only through the caller's own tool objects (picked
+            // by name): it never mounts a web_fetch / web_search of its own.
+            'egress',
+            'search',
           },
         );
         seedHelperConfig(

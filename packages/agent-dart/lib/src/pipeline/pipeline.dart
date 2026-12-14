@@ -6,6 +6,7 @@
 // node agents at work (`PipelineControl`) and `nodeResolver`. Events are JSON objects: the
 // `pipeline.*` events and every node agent's own (`toJson()`) with `nodeId` and `visit` added.
 
+import '../skills.dart';
 import 'dart:async';
 
 import '../abort.dart';
@@ -417,14 +418,16 @@ T _lookup<T>(Map<String, Object?> node, String kind, Map<String, T>? registry, S
   return registry[key] as T;
 }
 
-/// Build a `resolveNode` from registries (`nodeResolver`): a node's `model`, `tools` and
-/// `mcpServers` names are looked up and added to [base]; a name that is not registered fails the
-/// node. `node.settings` is never applied by itself - [configure] reads it.
+/// Build a `resolveNode` from registries (`nodeResolver`): a node's `model`, `tools`,
+/// `mcpServers` and `skills` names are looked up and added to [base] (a named skill replaces a
+/// base skill of the same name); a name that is not registered fails the node. `node.settings`
+/// is never applied by itself - [configure] reads it.
 FutureOr<AgentConfig> Function(Map<String, Object?> node) nodeResolver({
   required AgentConfig base,
   Map<String, StageInput>? models,
   Map<String, ToolSet>? tools,
   Map<String, ToolSet>? mcpServers,
+  Map<String, Skill>? skills,
   FutureOr<AgentConfig> Function(AgentConfig config, Map<String, Object?> node)? configure,
 }) => (node) {
   var config = base;
@@ -444,6 +447,14 @@ FutureOr<AgentConfig> Function(Map<String, Object?> node) nodeResolver({
   ];
   if (groups.isNotEmpty) {
     config = config.copyWith(tools: {...?config.tools, for (final g in groups) ...g});
+  }
+  final skillKeys = (node['skills'] as List?) ?? const [];
+  if (skillKeys.isNotEmpty) {
+    final named = [for (final key in skillKeys) _lookup(node, 'skill', skills, '$key')];
+    final names = {for (final s in named) s.name};
+    config = config.copyWith(
+      skills: [...?config.skills?.where((s) => !names.contains(s.name)), ...named],
+    );
   }
   // A node keeps its own conversation across visits; two nodes must not share one by accident.
   if (config.memory != null) {

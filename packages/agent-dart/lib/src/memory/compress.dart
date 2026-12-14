@@ -7,6 +7,7 @@ import '../abort.dart';
 import '../llm/generate.dart';
 import '../llm/model.dart';
 import '../loop_types.dart';
+import 'action_record.dart';
 import 'store.dart';
 
 class CompactionConfig {
@@ -233,7 +234,10 @@ Future<List<StoredMessage>> compressHistory(
     return [
       StoredMessage(
         role: 'system',
-        content: 'Summary of earlier conversation:\n$clean',
+        // The model's summary may drop or bend the runner's records of the turns it folds in:
+        // the newest are kept after it as they are (a look-alike it wrote is made harmless).
+        content:
+            'Summary of earlier conversation:\n${neutralizeActionRecords(clean)}${carriedActionRecords(head.map((m) => m.content))}',
         ts: head.first.ts,
       ),
       ...tail,
