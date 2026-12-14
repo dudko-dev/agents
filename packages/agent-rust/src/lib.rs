@@ -1,0 +1,60 @@
+//! `dudko-agent`: a tool-using planning agent (plan -> execute -> replan -> synthesize), the Rust
+//! port of `@dudko.dev/agent`. See the README for what is in it and what is not yet.
+//!
+//! ```no_run
+//! use dudko_agent::{AgentConfig, ProviderModelSpec, RunOptions, create_agent};
+//!
+//! # async fn demo() -> dudko_agent::Result<()> {
+//! let spec = ProviderModelSpec::new("openai-compatible", "llama3.2")
+//!     .base_url("http://localhost:11434/v1");
+//! let agent = create_agent(AgentConfig::new(spec)).await?;
+//! let result = agent.run("What is the capital of France?", RunOptions::default()).await?;
+//! println!("{}", result.final_text);
+//! # Ok(())
+//! # }
+//! ```
+
+pub mod agent;
+pub mod config;
+pub mod error;
+pub mod events;
+pub mod learning;
+pub mod limits;
+pub mod llm;
+pub mod loop_types;
+pub mod memory;
+pub mod parse;
+pub mod prompts;
+pub mod providers;
+pub mod skills;
+pub mod subagent;
+mod texts;
+pub mod thinking;
+pub mod tools;
+pub mod util;
+
+pub use agent::{Agent, RunOptions, RunResult, create_agent};
+pub use config::{AgentConfig, Planning, ReplanAfter, Synthesize, ToolSelectionStrategy};
+pub use error::{Error, Result};
+pub use events::{AgentEvent, EventEnvelope};
+pub use learning::{LearningConfig, MemorySkillStore, SkillStore};
+pub use limits::{LimitBreach, PerCallLimits, TokenLimits};
+pub use llm::model::LanguageModel;
+pub use loop_types::{Plan, PlanStep, StepResult, ToolCall, Usage};
+pub use memory::compress::CompactionConfig;
+pub use memory::store::{ContextStore, MemoryStore, StoredMessage};
+pub use providers::anthropic::AnthropicModel;
+pub use providers::google::GoogleModel;
+pub use providers::openai_compatible::OpenAICompatibleModel;
+pub use providers::registry::{
+    CredentialStore, MapCredentialStore, ModelRef, ProviderModelSpec, StageModel, StageOverride,
+};
+pub use skills::Skill;
+pub use subagent::DynamicSubagentsConfig;
+pub use thinking::{Stage, ThinkingConfig};
+pub use tools::approval::{
+    ToolApprovalConfig, ToolApprovalDecision, ToolApprovalMode, ToolApprovalRequest, ToolPermission,
+};
+pub use tools::ask_user::{AskUserAnswer, AskUserConfig, AskUserRequest};
+pub use tools::mode::ToolMode;
+pub use tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};

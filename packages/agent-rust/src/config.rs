@@ -1,0 +1,322 @@
+//! The agent's config (`config.ts`): the same fields as the TypeScript cores, in snake_case, with
+//! the same defaults - and the per-call output caps derived from the context window.
+
+use crate::error::{Error, Result};
+use crate::limits::TokenLimits;
+use crate::loop_types::StepResult;
+use crate::memory::compress::{CompactionConfig, ResolvedCompaction, resolve_compaction};
+use crate::memory::store::ContextStore;
+use crate::prompts::Prompts;
+use crate::providers::http_util::HttpSettings;
+use crate::providers::registry::{CredentialStore, ModelRef, StageModel};
+use crate::thinking::{Stage, ThinkingConfig, resolve_thinking, thinking_for};
+use crate::tools::approval::ToolApprovalConfig;
+use crate::tools::ask_user::AskUserConfig;
+use crate::tools::mode::ToolMode;
+use crate::tools::tool::ToolSet;
+use crate::util::js_round;
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+/// Whether a run plans first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Planning {
+    /// Plan, then execute the steps.
+    #[default]
+    On,
+    /// No planner: the request is one step.
+    Off,
+    /// One cheap call decides (`triage.decided`).
+    Auto,
+}
+
+/// Whether a synthesizer writes the final answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Synthesize {
+    #[default]
+    On,
+    /// The steps' own words are the answer.
+    Off,
+    /// Skipped for a run without planning whose one step answered in words.
+    Auto,
+}
+
+/// Which tools a step is offered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ToolSelectionStrategy {
+    /// `Search` for a large catalogue, `All` otherwise.
+    #[default]
+    Auto,
+    All,
+    /// Only the tools the planner suggested for the step (and the built-ins).
+    PlanNarrowed,
+    /// `find_tools` first: tools become callable as they are found.
+    Search,
+}
+
+impl ToolSelectionStrategy {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::All => "all",
+            Self::PlanNarrowed => "plan-narrowed",
+            Self::Search => "search",
+        }
+    }
+}
+
+/// When the replanner is asked after a step.
+#[derive(Clone, Default)]
+pub enum ReplanAfter {
+    /// After a step that was blocked or had a failed tool call it did not recover from.
+    #[default]
+    Failure,
+    Always,
+    Predicate(Arc<dyn Fn(&StepResult) -> bool + Send + Sync>),
+}
+
+/// Everything an agent is made of. Only `model` is required.
+#[derive(Clone)]
+pub struct AgentConfig {
+    /// The model of every stage that names none of its own.
+    pub model: ModelRef,
+    pub planner: Option<StageModel>,
+    pub synthesizer: Option<StageModel>,
+    /// Where `credential_ref`s are looked up.
+    pub credentials: Option<Arc<dyn CredentialStore>>,
+    pub tools: ToolSet,
+    /// Only these tools of `tools` (by name).
+    pub available_tools: Option<Vec<String>>,
+    /// Never these tools.
+    pub excluded_tools: Option<Vec<String>>,
+    /// Put before every stage's system prompt.
+    pub system_prompt: Option<String>,
+    /// Describes the host's current state for the prompts (`STATE:`), asked before each stage.
+    pub describe_state: Option<Arc<dyn Fn() -> Option<String> + Send + Sync>>,
+    pub client_name: Option<String>,
+    pub session_id: Option<String>,
+    pub tool_mode: ToolMode,
+    pub tool_selection_strategy: ToolSelectionStrategy,
+    /// A catalogue above this many tools is searched (default 40).
+    pub tool_search_threshold: Option<usize>,
+    /// Steps of one run at most (default 8).
+    pub max_iterations: Option<u32>,
+    /// Model rounds of one step at most (default 4).
+    pub max_steps_per_task: Option<u32>,
+    /// Plan revisions of one run at most (default 2).
+    pub max_revisions: Option<u32>,
+    /// Tool calls of one run at most (default 0 = unlimited).
+    pub max_tool_calls: Option<u32>,
+    /// Steps of a plan at most (default 8).
+    pub max_plan_steps: Option<usize>,
+    /// The time limit of one model call, and of one step, in ms (default 120000).
+    pub chat_timeout_ms: Option<u64>,
+    pub limits: Option<TokenLimits>,
+    pub temperature: Option<f64>,
+    pub planning: Planning,
+    /// `false`: never ask the replanner.
+    pub replan: bool,
+    pub replan_after: ReplanAfter,
+    pub synthesize: Synthesize,
+    pub compaction: Option<CompactionConfig>,
+    /// Without `compaction`: the conversation is summarised above this many characters after a
+    /// run (default 12000; 0 = never).
+    pub compress_after_chars: Option<usize>,
+    pub thinking: Option<ThinkingConfig>,
+    /// A stage's own thinking; `None` as a value switches it off for that stage.
+    pub stage_thinking: HashMap<Stage, Option<ThinkingConfig>>,
+    pub memory: Option<Arc<dyn ContextStore>>,
+    pub tool_approval: Option<ToolApprovalConfig>,
+    pub ask_user: Option<AskUserConfig>,
+    /// Helpers the model starts itself (`spawn_subagent`).
+    pub subagents: Option<crate::subagent::DynamicSubagentsConfig>,
+    /// Instructions the model reads when a task needs them (`load_skill`).
+    pub skills: Vec<crate::skills::Skill>,
+    /// The agent's notebook of lessons (`save_skill` / `forget_skill`).
+    pub learning: Option<crate::learning::LearningConfig>,
+    pub prompts: Prompts,
+    /// Mark the system prompt as a cache breakpoint (default true).
+    pub prompt_caching: Option<bool>,
+    /// Instructions of connected MCP servers, added to the planner's and the executor's system
+    /// prompt (`mcp::McpMount::instructions` renders them).
+    pub mcp_instructions: Option<String>,
+    /// How the built-in providers send requests (the HTTP client, the retries).
+    pub http: HttpSettings,
+    /// Warnings of the agent (`None`: dropped).
+    pub on_warning: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+    pub(crate) seed: Option<crate::subagent::SpawnSeed>,
+}
+
+impl AgentConfig {
+    pub fn new(model: impl Into<ModelRef>) -> Self {
+        AgentConfig {
+            model: model.into(),
+            planner: None,
+            synthesizer: None,
+            credentials: None,
+            tools: ToolSet::new(),
+            available_tools: None,
+            excluded_tools: None,
+            system_prompt: None,
+            describe_state: None,
+            client_name: None,
+            session_id: None,
+            tool_mode: ToolMode::Auto,
+            tool_selection_strategy: ToolSelectionStrategy::Auto,
+            tool_search_threshold: None,
+            max_iterations: None,
+            max_steps_per_task: None,
+            max_revisions: None,
+            max_tool_calls: None,
+            max_plan_steps: None,
+            chat_timeout_ms: None,
+            limits: None,
+            temperature: None,
+            planning: Planning::On,
+            replan: true,
+            replan_after: ReplanAfter::Failure,
+            synthesize: Synthesize::On,
+            compaction: None,
+            compress_after_chars: None,
+            thinking: None,
+            stage_thinking: HashMap::new(),
+            memory: None,
+            tool_approval: None,
+            ask_user: None,
+            subagents: None,
+            skills: vec![],
+            learning: None,
+            prompts: Prompts::default(),
+            prompt_caching: None,
+            mcp_instructions: None,
+            http: HttpSettings::default(),
+            on_warning: None,
+            seed: None,
+        }
+    }
+}
+
+/// The config with its defaults filled in.
+#[derive(Clone)]
+pub struct ResolvedConfig {
+    pub client_name: String,
+    pub session_id: String,
+    pub tool_search_threshold: usize,
+    pub max_iterations: u32,
+    pub max_steps_per_task: u32,
+    pub max_revisions: u32,
+    pub max_tool_calls: u32,
+    pub max_plan_steps: usize,
+    pub chat_timeout_ms: u64,
+    pub limits: TokenLimits,
+    pub compress_after_chars: usize,
+    pub compaction: ResolvedCompaction,
+    /// The output cap of a summary call.
+    pub compaction_budget: u32,
+}
+
+pub fn resolve_config(c: &AgentConfig) -> Result<ResolvedConfig> {
+    let compaction = resolve_compaction(c.compaction.as_ref());
+    if c.max_iterations == Some(0) {
+        return Err(Error::Config("maxIterations must be at least 1".into()));
+    }
+    Ok(ResolvedConfig {
+        client_name: c.client_name.clone().unwrap_or_else(|| "agent-rust".into()),
+        session_id: c.session_id.clone().unwrap_or_else(|| "default".into()),
+        tool_search_threshold: c.tool_search_threshold.unwrap_or(40),
+        max_iterations: c.max_iterations.unwrap_or(8),
+        max_steps_per_task: c.max_steps_per_task.unwrap_or(4),
+        max_revisions: c.max_revisions.unwrap_or(2),
+        max_tool_calls: c.max_tool_calls.unwrap_or(0),
+        max_plan_steps: c.max_plan_steps.unwrap_or(8),
+        chat_timeout_ms: c.chat_timeout_ms.unwrap_or(120_000),
+        limits: c.limits.unwrap_or_default(),
+        compress_after_chars: c.compress_after_chars.unwrap_or(12_000),
+        compaction_budget: c
+            .compaction
+            .and_then(|k| k.summary_max_tokens)
+            .unwrap_or_else(|| share(compaction.context_window_tokens, 1, 125, 256, 4096)),
+        compaction,
+    })
+}
+
+fn share(window: u64, num: u64, den: u64, min: u32, max: u32) -> u32 {
+    (js_round(window as f64 * num as f64 / den as f64) as u32).clamp(min, max)
+}
+
+fn stage_share(window: u64, stage: Stage) -> u32 {
+    match stage {
+        Stage::Planner => share(window, 1, 160, 256, 2000),
+        Stage::Executor => share(window, 3, 320, 384, 8192),
+        Stage::Replanner => share(window, 1, 320, 192, 1500),
+        Stage::Synthesizer => share(window, 3, 128, 512, 8192),
+    }
+}
+
+/// The output cap of one call of a stage, and where it came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OutputCap {
+    /// The cap in force; `None` = none.
+    pub tokens: Option<u32>,
+    /// A share of the context window, not a number the host set.
+    pub derived: bool,
+}
+
+/// The cap of `stage`: the host's `limits.per_call` wins (0 = no cap); a stage that thinks - by
+/// its setting, or because its model was seen to reason (`reasoning`) - has none (reasoning
+/// counts against the cap on OpenAI and Gemini); otherwise a share of the context window between
+/// a floor and a ceiling. Never a fixed number: it would be wrong at one end of the range of
+/// windows.
+pub fn stage_output_cap(
+    c: &AgentConfig,
+    stage: Stage,
+    context_window_tokens: u64,
+    reasoning: &HashSet<Stage>,
+) -> OutputCap {
+    let set = c.limits.and_then(|l| l.per_call).and_then(|p| match stage {
+        Stage::Planner => p.planner,
+        Stage::Executor => p.executor,
+        Stage::Replanner => p.replanner,
+        Stage::Synthesizer => p.synthesizer,
+    });
+    if let Some(set) = set {
+        return OutputCap {
+            tokens: (set > 0).then_some(set),
+            derived: false,
+        };
+    }
+    let thinking = resolve_thinking(thinking_for(stage, c.thinking.as_ref(), &c.stage_thinking));
+    if thinking.reasoning.is_some_and(|r| r != "none") || reasoning.contains(&stage) {
+        return OutputCap {
+            tokens: None,
+            derived: false,
+        };
+    }
+    OutputCap {
+        tokens: Some(stage_share(context_window_tokens, stage)),
+        derived: true,
+    }
+}
+
+/// What to tell the host when a call was cut off at its cap (`finish_reason` `length`).
+pub fn output_cap_notice(
+    cap: OutputCap,
+    stage: Stage,
+    window: u64,
+    finish_reason: Option<&str>,
+) -> Option<String> {
+    if finish_reason != Some("length") {
+        return None;
+    }
+    let tokens = cap.tokens.filter(|t| *t > 0)?;
+    let stage = stage.as_str();
+    Some(if cap.derived {
+        format!(
+            "[{stage}] the model's output was cut off at {tokens} tokens, the default cap for this stage (a share of the {window}-token window); raise limits.perCall.{stage}, or set it to 0 for no cap"
+        )
+    } else {
+        format!(
+            "[{stage}] the model's output was cut off at limits.perCall.{stage} ({tokens} tokens); raise it"
+        )
+    })
+}

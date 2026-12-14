@@ -1,0 +1,101 @@
+//! The crate's one error type. `name()` is the name the TypeScript cores give the same failure.
+
+use crate::loop_types::Usage;
+
+/// Everything a call into this crate can fail with.
+#[derive(Debug, Clone, thiserror::Error)]
+pub enum Error {
+    /// A provider answered with an HTTP error, or could not be reached.
+    #[error("{message}")]
+    Api {
+        message: String,
+        status: Option<u16>,
+        body: Option<String>,
+        url: String,
+    },
+    /// The run, or the call, was stopped.
+    #[error("{0}")]
+    Aborted(String),
+    /// A deadline passed.
+    #[error("{0}")]
+    Timeout(String),
+    /// Structured output: the model returned nothing usable.
+    #[error("{message}")]
+    NoObjectGenerated {
+        message: String,
+        usage: Usage,
+        finish_reason: Option<String>,
+    },
+    /// The model called a tool that is not offered.
+    #[error("{0}")]
+    NoSuchTool(String),
+    /// A tool call's arguments are not what its schema asks for.
+    #[error("{0}")]
+    InvalidToolInput(String),
+    /// A person, a rule or the mode refused the call.
+    #[error("{0}")]
+    ToolDenied(String),
+    /// `max_tool_calls` is spent.
+    #[error("{0}")]
+    ToolBudget(String),
+    /// The provider refused the request because it does not fit the model's context window.
+    #[error("{0}")]
+    ContextWindowExceeded(String),
+    /// The request asks for something the model cannot do.
+    #[error("'{0}' functionality not supported.")]
+    UnsupportedFunctionality(String),
+    /// A config value is wrong.
+    #[error("{0}")]
+    Config(String),
+    /// A tool failed, or anything else: the message is the whole story.
+    #[error("{0}")]
+    Other(String),
+}
+
+impl Error {
+    /// A plain failure with this message (what a tool returns).
+    pub fn msg(message: impl Into<String>) -> Self {
+        Error::Other(message.into())
+    }
+
+    /// The stop of a run.
+    pub fn aborted() -> Self {
+        Error::Aborted("This operation was aborted".into())
+    }
+
+    /// The TypeScript name of this failure.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Error::Api { .. } => "AI_APICallError",
+            Error::Aborted(_) => "AbortError",
+            Error::Timeout(_) => "TimeoutError",
+            Error::NoObjectGenerated { .. } => "AI_NoObjectGeneratedError",
+            Error::NoSuchTool(_) => "AI_NoSuchToolError",
+            Error::InvalidToolInput(_) => "AI_InvalidToolInputError",
+            Error::ToolDenied(_) => "ToolDeniedError",
+            Error::ToolBudget(_) => "ToolBudgetError",
+            Error::ContextWindowExceeded(_) => "ContextWindowExceededError",
+            Error::UnsupportedFunctionality(_) => "AI_UnsupportedFunctionalityError",
+            Error::Config(_) => "ConfigError",
+            Error::Other(_) => "Error",
+        }
+    }
+
+    /// Whether the same request may succeed when sent again: 408, 409, 429, 5xx and a network
+    /// failure (an API error with no status).
+    pub fn is_retryable(&self) -> bool {
+        match self {
+            Error::Api { status, .. } => match status {
+                Some(s) => matches!(s, 408 | 409 | 429) || *s >= 500,
+                None => true,
+            },
+            _ => false,
+        }
+    }
+
+    pub fn is_abort(&self) -> bool {
+        matches!(self, Error::Aborted(_))
+    }
+}
+
+pub type Result<T> = std::result::Result<T, Error>;

@@ -1,0 +1,35 @@
+[package]
+name = "dudko-agent"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.97"
+description = "A tool-using planning agent (plan -> execute -> replan -> synthesize): the Rust port of @dudko.dev/agent"
+license = "MIT"
+repository = "https://github.com/dudko-dev/agents"
+authors = ["dudko.dev"]
+publish = false
+
+[lib]
+name = "dudko_agent"
+path = "src/lib.rs"
+
+[[bin]]
+name = "conformance_harness"
+path = "src/bin/conformance_harness.rs"
+
+[dependencies]
+async-stream = "0.3"
+async-trait = "0.1"
+futures = "0.3"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "io-util", "io-std", "net"] }
+tokio-util = "0.7"
+indexmap = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[lints.rust]
+unsafe_code = "forbid"
