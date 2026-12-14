@@ -277,9 +277,77 @@ id that was asked for, a complete run or one with nothing left is not resumed, a
 must be a positive integer. A resume's attempt is recorded (`on_run_resume`, by default
 `on_step_complete`) BEFORE its first event; when the store cannot record it the resume is
 refused and nothing runs. Any other failure of a store is a warning (`on_warning`) and the run
-carries on. A helper and a graph's node write no record of their own. The model's messages of
-an interrupted step are not kept: a resumed run repeats the step that was in flight, from its
-start - a tool that step had already called may be called again.
+carries on. A helper and a graph's node write no record of their own.
+
+### The call journal
+
+Without a journal a resumed run repeats the step that was in flight from its start, and a tool
+that step had already called is called again. A store that answers `journal()` (a `RunJournal`:
+`append`, `load`; `MemoryRunStore::with_journal()` is the in-memory one) closes that: the run
+records every model reply BEFORE the tool calls in it run, and every tool result when the tool
+returns; a resume loads the record and answers the same calls from it - the tool is not called
+again, the model is not asked again.
+
+- A recorded reply is replayed only for the same request (the stage and a hash of the request),
+  a recorded result only under the same reply, for the same tool with the same arguments.
+  Anything else runs live and the run says so (`journal.diverged`).
+- A replayed tool call still counts against the run's tool budget and passes no consent gate
+  (the person answered the first time). The built-in tools run again, except `ask_user`, whose
+  answer is replayed.
+- Replayed model usage is added to the RUN's total only: no `usage` event, nothing on the
+  agent's total (it was counted when it was spent).
+- The journal is fail-closed: an entry that cannot be written ends the run as FAILED
+  (`Error::Journal`, `JournalError`) before the tool runs, or before its result reaches the
+  model; a journal that cannot be read refuses the resume; with a journal the first snapshot
+  (`on_run_start`) must be written too. A fresh `run_id` that already has journal entries and
+  no snapshot is refused.
+- The closing snapshot of a journaled run that failed or was stopped inside a step is the run as
+  it stood when that step STARTED (so the journal's positions match on the resume), and carries
+  the conversation (`history`), which the resume uses instead of the memory's.
+- Entries a newer writer added and this crate does not understand are left out with a warning.
+
+The entry shape is the Node core's (`kind: "model" | "tool"`, positions `<segment>.<n>` and
+`<segment>.<n>.t<i>`); the hashes are of THIS crate's requests, so a journal is replayed by the
+core that wrote it.
+
+## The HTTP + SSE gateway
+
+Behind the cargo feature `gateway` (axum; off by default, so a host that embeds the agent
+compiles none of it): agent-protocol's API (protocol `1`) over this crate's agent, in memory, in
+one process.
+
+```rust,ignore
+use dudko_agent::gateway::{Gateway, GatewayOptions, bind, serve};
+
+let options = GatewayOptions::default();          // 127.0.0.1, no auth
+let listener = bind(&options).await?;             // refuses a non-loopback address without a token
+let gateway = Gateway::new(config, options);      // an AgentConfig; one Agent per session
+serve(gateway, listener, shutdown).await?;        // or mount `gateway.router()` in your own axum app
+```
+
+Sessions, messages (queued, or steered into the running turn), answers to a tool approval and
+to `ask_user`, stop / end, the state view and the event stream with cursors, `Last-Event-ID` /
+`?after=`, keep-alives and `retry:`. `src/bin/gateway.rs` is the conformance profile
+(`--model <url> [--port n] [--host ip]`, a bearer token only from the `GATEWAY_TOKEN`
+environment variable); `pnpm nx run agent-rust:rust:server-conformance` plays agent-protocol's
+gateway scenarios against it (all 10).
+
+Its guards (each a `guard_*` test in `tests/gateway.rs`, with a mutation check): loopback only
+unless a bearer token is set (`bind`); the token on every route but `/healthz`, compared in
+constant time, never printed; a body bounded by its declared length before it is read and again
+while it streams (64 KiB), and given up on when it does not arrive; a message's length; an id in
+a route is `[A-Za-z0-9_-]{1,64}` and the raw path is never decoded - there is no route that reads
+a file; a cursor is three bounded integers; the messages waiting in a session, the sessions in
+memory and the open event streams are bounded; an answer is checked for its kind, taken once,
+only in its own session; a refusal never runs the call; a stopped turn's item takes no answer.
+
+What it is not: durable (everything is lost with the process; one session's event log grows
+with the session); a turn that waits for a person stays a running `Agent::run` here - it is
+SHOWN as parked, but nothing is parked and resumed, and its attempt stays `1`; no static
+subagents or pipelines as child streams (those routes answer 404); no visitor auth, page context
+or `steer` switch; no limit on how long a client may take to send its request HEAD (put it
+behind a proxy that has one before it faces a network). It answers 408 `request_timeout` for a
+body that does not arrive, a code the protocol's list does not have.
 
 ## Not yet (later stages)
 
@@ -299,8 +367,10 @@ Nothing of these is in the public API, half-made or as a stub:
   decision model; notes and messages into a running graph (`PipelineControl`, the `message` edit
   trigger never fires); resume of a graph (replay of recorded visits and edits); subagent workers
   and model tiers as a node's worker.
-- **The HTTP + SSE gateway** of agent-protocol. Of persistence: the call journal (a tool call
-  of an interrupted step answered from its record instead of made again), the run lease and
+- **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
+  (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node
+  core's `pending` / `answer` entries (a parked call), nested scopes (a helper's and a node's
+  calls are not journaled: they run again), compaction calls. Of persistence: the run lease and
   shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
   an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
@@ -334,6 +404,10 @@ Nothing of these is in the public API, half-made or as a stub:
   `[A-Za-z0-9_-]`) on every run that gives one, with or without a store. `RunSnapshot`'s
   `attachments` and `escalations` are kept for the wire and never set (images and tiers are not
   ported). `SubagentInfo` has no `profile` (static subagents are not ported).
+- **The call journal** records `model` and `tool` entries only; a model entry's stage is the
+  model slot (`planner`, `executor`, `synthesizer`); a tool's whole result is kept; `spawn_subagent`
+  is a built-in here and runs again on a resume. `RunSnapshot.history` (the conversation, written
+  only with a journal) is this crate's addition: the other cores ignore the field.
 - **Elicitation's settings cannot be wrong**: `McpElicitationOptions` takes `Option<NonZeroU32>`
   caps and a `u64` time limit, so the other cores' configuration errors have nothing to refuse
   and `connect_mcp_http` stays infallible; the handler returns an enum, so "the handler returned
@@ -367,9 +441,11 @@ Nothing of these is in the public API, half-made or as a stub:
 ```bash
 pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust
 pnpm nx run agent-rust:rust:conformance     # agent-protocol's core scenarios, harness `rust`
+pnpm nx run agent-rust:rust:server-conformance   # its gateway scenarios against `src/bin/gateway.rs`
 ```
 
-or `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` in this folder.
+or `cargo fmt --check`, `cargo clippy --all-targets --all-features -- -D warnings`,
+`cargo test --all-features` in this folder.
 The toolchain is pinned in `rust-toolchain.toml`. The tests need no network and no key: a scripted
 endpoint on loopback plays the model, and the MCP tests start `packages/test-servers` (the MCP
 server, the authorization server and the enterprise IdP the other cores are tested against) with

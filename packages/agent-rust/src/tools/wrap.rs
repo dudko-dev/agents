@@ -122,6 +122,10 @@ pub struct RunShared {
     /// stopped.
     pub(crate) control: Option<crate::agent::RunControl>,
     pub(crate) parent_mcp_skills: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
+    /// The run's call journal, when its store keeps one (a helper's run has none).
+    pub(crate) journal: Option<Arc<crate::agent::journal::JournalScope>>,
+    /// The cap on what the model reads of a tool's result: what the journal records as read.
+    pub(crate) max_tool_output_chars: usize,
 }
 
 impl RunShared {
@@ -191,6 +195,28 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                 let (name, inner, shared) = (name.clone(), inner.clone(), shared.clone());
                 let fut: crate::tools::tool::ToolFuture = Box::pin(async move {
                     let step = shared.step.lock().unwrap().clone();
+                    // The journal: a call the interrupted attempt already made is answered
+                    // from its record - the tool does not run, nobody is asked again. Built-in
+                    // tools run again, except a question to the user.
+                    let journaled = !builtin || name == crate::tools::ask_user::ASK_USER_TOOL;
+                    let at = match (&shared.journal, journaled) {
+                        (Some(journal), true) => {
+                            journal.begin_tool_call(&name, &input, &ctx.tool_call_id)
+                        }
+                        _ => None,
+                    };
+                    if let Some(hit) = at.as_ref().and_then(|at| at.hit.as_ref()) {
+                        // A replayed call is still a call of the run: it counts.
+                        if !builtin {
+                            let _ = shared.counter.count();
+                        } else if let Some(channel) = &shared.ask_user {
+                            channel.asked.fetch_add(1, Ordering::Relaxed);
+                        }
+                        return crate::agent::journal::replayed_result(hit);
+                    }
+                    let (journal, cancel) = (shared.journal.clone(), ctx.cancel.clone());
+                    let max_chars = shared.max_tool_output_chars;
+                    let ran = async {
                     if !builtin {
                         let mcp_skills = if code_execution {
                             shared.mcp_skills_acting()
@@ -263,6 +289,28 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         },
                     )
                     .await
+                    }
+                    .await;
+                    // On record before the model reads it: a failed append ends the run.
+                    if let (Some(journal), Some(at)) = (&journal, &at)
+                        && (ran.is_ok() || crate::agent::journal::worth_recording_result(&ran, &cancel))
+                    {
+                        journal
+                            .record_tool_result(
+                                at,
+                                &ran,
+                                |output| {
+                                    let shown = limit_model_output(output, max_chars);
+                                    serde_json::json!({
+                                        "type": if shown.kind == OutputKind::Text { "text" } else { "json" },
+                                        "value": shown.value,
+                                    })
+                                },
+                                0,
+                            )
+                            .await?;
+                    }
+                    ran
                 });
                 fut
             };

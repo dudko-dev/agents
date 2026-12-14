@@ -444,6 +444,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust --parallel=1
       - run: pnpm nx run agent-rust:rust:conformance
+      - run: pnpm nx run agent-rust:rust:server-conformance
 
   # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
   # format, its unit and widget tests - with agent-protocol's client traces replayed frame by

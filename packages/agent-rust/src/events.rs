@@ -231,6 +231,16 @@ pub enum AgentEvent {
         /// `round` | `step` | `final`
         at: String,
     },
+    /// A resumed run stopped replaying its journal: the call made at `position` is not the one
+    /// on record there. The run goes on live from it.
+    #[serde(rename = "journal.diverged")]
+    JournalDiverged {
+        position: String,
+        /// `model` | `tool`
+        kind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stage: Option<String>,
+    },
     #[serde(rename = "stopped")]
     Stopped {},
     #[serde(rename = "error")]

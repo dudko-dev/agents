@@ -342,7 +342,18 @@ async fn two_steps() -> TwoSteps {
         let system = system_of(seen);
         if system.contains("You are the PLANNER") {
             p.fetch_add(1, Ordering::SeqCst);
-            say(seen, r#"{"reply": "", "plan": ["step ONE", "step TWO"]}"#)
+            // The planner asks for its plan through the provider's structured output first (the
+            // tool mode is native): the reply is that schema's object. Answering in the prompted
+            // shape made that call fail its schema and the planner ask again in words - a second
+            // request with the same role.
+            if seen.body.get("response_format").is_some() {
+                say(
+                    seen,
+                    r#"{"thought": "", "steps": [{"description": "step ONE"}, {"description": "step TWO"}]}"#,
+                )
+            } else {
+                say(seen, r#"{"reply": "", "plan": ["step ONE", "step TWO"]}"#)
+            }
         } else if system.contains("You are the EXECUTOR") {
             let mut calls = e.lock().unwrap();
             calls.push(seen.body["messages"].to_string());
@@ -444,7 +455,8 @@ async fn a_stopped_run_is_resumed_from_its_checkpoint_and_runs_only_what_is_left
     let agent = create_agent(config).await.unwrap();
     let events: Events = Arc::default();
     let before = t.executor.lock().unwrap().len();
-    let planned = t.planner.load(Ordering::SeqCst);
+    // The fresh run asked the planner exactly once.
+    assert_eq!(t.planner.load(Ordering::SeqCst), 1);
     let result = agent
         .run(
             "ignored: the goal is the checkpoint's",
@@ -463,7 +475,8 @@ async fn a_stopped_run_is_resumed_from_its_checkpoint_and_runs_only_what_is_left
     // The planner did not run again, and the finished step was not repeated.
     let events = events.lock().unwrap().clone();
     let kinds: Vec<&str> = events.iter().map(|e| e["type"].as_str().unwrap()).collect();
-    assert_eq!(t.planner.load(Ordering::SeqCst), planned, "{kinds:?}");
+    assert_eq!(t.planner.load(Ordering::SeqCst), 1, "{kinds:?}");
+    assert!(!kinds.contains(&"retry"), "{kinds:?}");
     let calls = t.executor.lock().unwrap().clone();
     assert_eq!(calls.len() - before, 1);
     assert!(calls.last().unwrap().contains("step TWO"));

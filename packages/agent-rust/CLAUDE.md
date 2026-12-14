@@ -45,7 +45,14 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   replanner, synthesizer, triage), `runner` (`create_agent`, `Agent::run`: the checkpoints, a
   resume, the deliveries of `RunControl` at `round` / `step` / `final`), `persistence`
   (`RunSnapshot`, `RunPersistence`, `MemoryRunStore`, the checks of a resume), `control`
-  (`RunControl`: the queue, the running helpers).
+  (`RunControl`: the queue, the running helpers), `journal` (the call journal: `RunJournal`, the
+  entries, the hashes, `JournalScope`, `JournaledModel` - the model wrapper that records a reply
+  before its tool calls go on; the tool side is in `tools/wrap.rs`).
+- `src/gateway/` — ONLY with the cargo feature `gateway` (axum): agent-protocol's HTTP + SSE API
+  over the agent, in memory. `rules` (pure: routes, ids, bodies, the bearer check, cursors, the
+  answer checks, `check_bind`), `session` (one session's state under one mutex never held across
+  an await: the queue, turns, items, the event log), `mod` (`Gateway`, `GatewayOptions`, the
+  handler, the SSE stream, `bind`, `serve`). `src/bin/gateway.rs` is the conformance profile.
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
   tree) and the tool itself: a privilege boundary.
 - `src/pipeline/` — the graph engine: `limits` (the caps and ceilings), `matcher` (the
@@ -82,20 +89,28 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
   `orchestrator.rs` (the rules and whole Orchestrator runs), `persistence.rs` (snapshots, the
-  checks of a resume, whole resumed runs, `RunControl`). `mcp.rs` (the
+  checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
+  divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
+  guards). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`:
   against `packages/test-servers`, started with Node through `tests/helpers/*.ts` (copies of the
   Dart port's helpers; `tests/mcp_support/` is the Rust side: `LocalMcp`, and a fake HTTP server
   on loopback for what the real one cannot be made to do). Node >= 22.6 on the machine, loopback
   only.
 - `tools/check_licenses.py` — every crate of `Cargo.lock` under an allowed licence (`rust:licenses`).
+- `tools/server_conformance.py` — starts `target/debug/gateway` on a free loopback port and runs
+  agent-protocol's `conformance/server-runner.ts` against it (`rust:server-conformance`).
 
 ## Commands
 
 ```bash
 pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust --parallel=1
 pnpm nx run agent-rust:rust:conformance     # agent-protocol's core scenarios, harness `rust`
+pnpm nx run agent-rust:rust:server-conformance   # its gateway scenarios, `src/bin/gateway.rs`
 ```
+
+`rust:check` and `rust:test` build with `--all-features` (the gateway); `cargo check --lib`
+without it runs first, so the default build stays honest.
 
 The targets are named `rust:*` ON PURPOSE: `pnpm check` and the Checks job run `typecheck`,
 `format:check`, `build` and `test` on every project, and those machines have no Rust. CI runs
@@ -155,6 +170,23 @@ The checks of a resume (`agent/persistence.rs`, `tests/persistence.rs`, `guard_*
 that names a record and nothing else, a snapshot with the id asked for, not complete, with steps
 left, a sane attempt, no graph part; a fresh `run_id` safe, not taken and never with a resume;
 the attempt recorded before a resume's first event; a helper and a node without a store.
+
+The call journal (`agent/journal.rs`, `tools/wrap.rs`, `tests/journal.rs`, `guard_*`): a recorded
+tool call is not made again; a replayed call counts against the budget; a reply is replayed only
+for its request and a result only under its reply, tool and arguments; an entry that cannot be
+written fails the run before the tool runs / before the result reaches the model, and the run is
+reported failed, not stopped; the first snapshot is required; an unreadable journal refuses the
+resume; a run id with a journal and no snapshot is not started again. (Holding the tool-call
+parts of the stream until the reply is recorded has no mutation check of its own: the tool loop
+runs tools only after the stream ends.)
+
+The gateway (`src/gateway/`, `tests/gateway.rs`, `guard_*`) faces a socket: loopback unless a
+token is set; the bearer check on every route but health, exact and constant-time; the body
+bounds (declared length, streamed, the deadline); the message length; ids and the undecoded
+path; the cursor; the caps on queued messages, sessions and streams (a closed stream frees its
+place); the answer checks (kind, once, own session); a refusal never runs the call; a stopped
+turn's item. No route may ever read a file or fetch a URL. A change to one needs its mutation
+check again.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.

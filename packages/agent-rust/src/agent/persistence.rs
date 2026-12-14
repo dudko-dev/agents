@@ -20,6 +20,7 @@
 //! What a store returns is NOT trusted: a snapshot is read back through [`RunSnapshot::from_json`]
 //! and checked by [`resolve_resume`] before a run continues from it.
 
+use super::journal::{MemoryRunJournal, RunJournal};
 use crate::error::{Error, Result};
 use crate::loop_types::{Plan, PlanStep, StepResult, Usage};
 use async_trait::async_trait;
@@ -27,7 +28,7 @@ use regex::Regex;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::{LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 /// `Executing` is the only non-terminal status the runtime writes. `Failed` and `Cancelled` can
 /// still be resumed (a stopped run is not a lost one), `Complete` cannot.
@@ -59,6 +60,14 @@ pub struct UserUpdate {
     pub reconciled: bool,
 }
 
+/// One turn of the conversation a run was given.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ConversationTurn {
+    /// `user` | `assistant` | `system`
+    pub role: String,
+    pub content: String,
+}
+
 fn default_session() -> String {
     "default".into()
 }
@@ -87,6 +96,10 @@ pub struct RunSnapshot {
     pub goal: String,
     #[serde(default = "default_session")]
     pub session_id: String,
+    /// The conversation the run's prompts carry. Written only by a run with a call journal (a
+    /// replayed call must be asked with the same prompt); a resume uses it when it is there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub history: Option<Vec<ConversationTurn>>,
     /// The plan as first created (a `revise` later changes `remaining`, not this).
     pub plan: Plan,
     pub remaining: Vec<PlanStep>,
@@ -206,6 +219,14 @@ pub trait RunPersistence: Send + Sync {
 
     /// What `RunOptions::resume_from_run_id` reads. `None` when there is none.
     async fn load_run(&self, run_id: &str) -> Result<Option<RunSnapshot>>;
+
+    /// The call journal (the Node core's `persistence.journal`): every language-model response
+    /// and every tool result of a run, appended as it happens, so that a resume REPLAYS the
+    /// step a crash or a stop interrupted instead of running it again. `None` (the default): a
+    /// resumed run repeats that step from its start. See `agent/journal.rs`.
+    fn journal(&self) -> Option<Arc<dyn RunJournal>> {
+        None
+    }
 }
 
 /// A store in memory: the last snapshot of every run, kept as JSON and read back through
@@ -213,11 +234,25 @@ pub trait RunPersistence: Send + Sync {
 #[derive(Default)]
 pub struct MemoryRunStore {
     runs: Mutex<HashMap<String, Value>>,
+    journal: Option<Arc<MemoryRunJournal>>,
 }
 
 impl MemoryRunStore {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A store that also keeps the call journal of its runs.
+    pub fn with_journal() -> Self {
+        MemoryRunStore {
+            runs: Mutex::default(),
+            journal: Some(Arc::new(MemoryRunJournal::new())),
+        }
+    }
+
+    /// The store's journal, when it keeps one.
+    pub fn run_journal(&self) -> Option<&Arc<MemoryRunJournal>> {
+        self.journal.as_ref()
     }
 
     /// The last snapshot of a run, as stored.
@@ -268,6 +303,10 @@ impl RunPersistence for MemoryRunStore {
         self.get(run_id)
             .map(|raw| RunSnapshot::from_json(&raw))
             .transpose()
+    }
+
+    fn journal(&self) -> Option<Arc<dyn RunJournal>> {
+        self.journal.clone().map(|j| j as Arc<dyn RunJournal>)
     }
 }
 
@@ -361,6 +400,17 @@ pub async fn resolve_run_id(
             "Run \"{run_id}\" already exists (status \"{}\"); resume it with resumeFromRunId instead of starting it again",
             snapshot.status.as_str()
         )));
+    }
+    // A run under that id began and stopped before its first snapshot: its journal would mix
+    // with this run's. A store that cannot say is not a "no": the error is the caller's.
+    if let Some(journal) = persistence.and_then(|p| p.journal()) {
+        let entries = journal.load(run_id).await?;
+        if !entries.is_empty() {
+            return Err(Error::msg(format!(
+                "Run \"{run_id}\" already has a call journal ({} entries) but no snapshot: it stopped before its plan was saved and cannot be resumed; clear its journal, or start the run under another id",
+                entries.len()
+            )));
+        }
     }
     Ok(Some(run_id.to_string()))
 }
