@@ -438,6 +438,8 @@ pub(crate) struct NodeRun {
     pub add_usage: Arc<dyn Fn(&Usage, &str) + Send + Sync>,
     pub ask_user: Option<AskUserChannel>,
     pub clock: Arc<WaitClock>,
+    /// The MCP skills the run acts on: a node works for its run's skill too.
+    pub mcp_skills: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
     /// The run's own thinking (`RunOptions::thinking`): its nodes think as it does.
     pub thinking: Option<ThinkingConfig>,
     pub running: Mutex<Vec<Arc<SpawnReservation>>>,
@@ -566,6 +568,7 @@ async fn run_agent_node(
         may_spawn: false,
         ask_user: run.ask_user.clone(),
         clock: run.clock.clone(),
+        mcp_skills: run.mcp_skills.clone(),
     });
     run.running.lock().unwrap().push(reservation.clone());
     let _reserved = Reserved(run, reservation.clone());
@@ -981,6 +984,8 @@ impl GraphReviser {
                 step: None,
                 subagent: None,
                 tool_call_id: None,
+                code_execution: false,
+                mcp_skills: vec![],
             },
             ApprovalEvents {
                 requested: &move |req| {
@@ -993,6 +998,8 @@ impl GraphReviser {
                         subagent: req.subagent.clone(),
                         rule: req.rule.clone(),
                         summary: None,
+                        skill: None,
+                        mcp_skills: None,
                     })
                 },
                 resolved: &move |id, name, approved, reason, automatic| {

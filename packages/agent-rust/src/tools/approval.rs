@@ -62,6 +62,14 @@ pub struct ToolApprovalRequest {
     /// The rule that asked, when an explicit `ask` rule did.
     pub rule: Option<String>,
     pub tool_call_id: Option<String>,
+    /// Set when the request is about an MCP server's skill about to enter the model's context,
+    /// not a tool call (`tool_name` is `load_skill`): the server, the skill, its description,
+    /// its size and the very text the model would read (`body`). Every string is the SERVER's:
+    /// show it as plain text. `remember` on the answer is then "always for this server".
+    pub skill: Option<Value>,
+    /// Set when the call is asked ONLY because the tool runs code while the run acts on these
+    /// MCP servers' skills (it would have been allowed otherwise).
+    pub mcp_skills: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -193,11 +201,27 @@ pub fn decide_tool_permission(
     }
 }
 
+/// The one rule that only ever tightens: code that runs (`code_execution`) while the run acts on
+/// an MCP server's skill is asked when it would have been allowed. A deny stays a deny.
+pub fn tighten_for_mcp_skills(
+    permission: ToolPermission,
+    code_execution: bool,
+    mcp_skills: &[String],
+) -> ToolPermission {
+    if permission == ToolPermission::Allow && code_execution && !mcp_skills.is_empty() {
+        ToolPermission::Ask
+    } else {
+        permission
+    }
+}
+
 /// The gate's state for an agent (and for every helper of its runs: one consent state a tree).
 pub struct ApprovalState {
     pub config: ToolApprovalConfig,
     mode: Mutex<ToolApprovalMode>,
     remembered: Mutex<HashSet<String>>,
+    /// The MCP skills (and servers) a person let in for the agent's life: in memory only.
+    pub(crate) mcp_skill_grants: Mutex<crate::mcp::skills::McpSkillGrants>,
     pub timeout_ms: u64,
 }
 
@@ -208,6 +232,7 @@ impl ApprovalState {
             mode: Mutex::new(config.mode),
             timeout_ms: config.timeout_ms.unwrap_or(TOOL_APPROVAL_TIMEOUT_MS),
             remembered: Mutex::new(HashSet::new()),
+            mcp_skill_grants: Mutex::new(Default::default()),
             config,
         }
     }
@@ -256,6 +281,10 @@ pub struct GatedCall<'a> {
     pub step: Option<PlanStep>,
     pub subagent: Option<SubagentRef>,
     pub tool_call_id: Option<String>,
+    /// The tool runs code.
+    pub code_execution: bool,
+    /// The MCP skills the run acts on (and those of the run that started it).
+    pub mcp_skills: Vec<String>,
 }
 
 /// Let the call through, or fail with [`Error::ToolDenied`]. A call that needs a person waits
@@ -267,10 +296,13 @@ pub async fn gate_tool_call(
     events: ApprovalEvents<'_>,
     cancel: &CancellationToken,
 ) -> Result<()> {
-    let permission = state.permission(call.tool_name, call.read_only);
+    let by_policy = state.permission(call.tool_name, call.read_only);
+    let permission = tighten_for_mcp_skills(by_policy, call.code_execution, &call.mcp_skills);
     if permission == ToolPermission::Allow {
         return Ok(());
     }
+    // Asked only because the run acts on an MCP server's skill: the request says which.
+    let by_skill = permission != by_policy;
     let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
     let id = format!(
         "approval-{}-{seq}",
@@ -291,7 +323,11 @@ pub async fn gate_tool_call(
         );
     }
     let Some(on_request) = state.config.on_request.clone() else {
-        return refuse("no approval handler configured");
+        return refuse(if by_skill {
+            "code runs only with a person's approval while the run acts on an MCP server's skill, and no approval handler is configured"
+        } else {
+            "no approval handler configured"
+        });
     };
     let req = ToolApprovalRequest {
         id: id.clone(),
@@ -304,6 +340,8 @@ pub async fn gate_tool_call(
             .filter(|(_, p)| *p == ToolPermission::Ask)
             .map(|(pattern, _)| pattern),
         tool_call_id: call.tool_call_id,
+        skill: None,
+        mcp_skills: by_skill.then(|| call.mcp_skills.clone()),
     };
     (events.requested)(&req);
     let asked = CancellationToken::new();
@@ -346,5 +384,99 @@ pub async fn gate_tool_call(
         Ok(())
     } else {
         Err(tool_denied(decision.reason.as_deref()))
+    }
+}
+
+/// What a person answered about an MCP skill (`by`: `person` | `no-handler` | `no-answer`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct McpSkillAnswer {
+    pub approved: bool,
+    /// "Always for this server".
+    pub remember: bool,
+    pub reason: Option<String>,
+    pub by: &'static str,
+}
+
+/// Ask the person whether an MCP server's skill may enter the model's context: the same
+/// `on_request`, `timeout_ms` and events as a tool call (the request carries `skill`,
+/// `tool_name` is `load_skill`), but no mode, no rule and no "always allow" of the tools' - a
+/// yes with `remember` is "Always for this server", kept by the caller. Answers with who gave
+/// the answer; fails only when the run was stopped.
+pub async fn ask_mcp_skill_consent(
+    state: &ApprovalState,
+    input: Value,
+    skill: Value,
+    step: Option<PlanStep>,
+    subagent: Option<SubagentRef>,
+    events: ApprovalEvents<'_>,
+    cancel: &CancellationToken,
+) -> Result<McpSkillAnswer> {
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+    let id = format!(
+        "approval-{}-{seq}",
+        crate::util::base36(crate::util::now_ms())
+    );
+    let name = crate::skills::LOAD_SKILL_TOOL;
+    let refused = |reason: String, by: &'static str| {
+        (events.resolved)(&id, name, false, Some(&reason), true);
+        McpSkillAnswer {
+            approved: false,
+            remember: false,
+            reason: Some(reason),
+            by,
+        }
+    };
+    let Some(on_request) = state.config.on_request.clone() else {
+        return Ok(refused(
+            "no approval handler configured".into(),
+            "no-handler",
+        ));
+    };
+    let req = ToolApprovalRequest {
+        id: id.clone(),
+        tool_name: name.to_string(),
+        input,
+        read_only: true,
+        step,
+        subagent,
+        rule: None,
+        tool_call_id: None,
+        skill: Some(skill),
+        mcp_skills: None,
+    };
+    (events.requested)(&req);
+    let asked = CancellationToken::new();
+    let answer = on_request(req, asked.clone());
+    let timeout = async {
+        if state.timeout_ms > 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(state.timeout_ms)).await
+        } else {
+            futures::future::pending::<()>().await
+        }
+    };
+    let decision = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(Error::Aborted("the run was stopped while waiting for approval".into())),
+        d = answer => d,
+        _ = timeout => Err(Error::Timeout(format!("no approval decision within {} ms", state.timeout_ms))),
+    };
+    match decision {
+        Ok(d) => {
+            (events.resolved)(&id, name, d.approved, d.reason.as_deref(), false);
+            Ok(McpSkillAnswer {
+                approved: d.approved,
+                remember: d.remember,
+                reason: d.reason,
+                by: "person",
+            })
+        }
+        Err(err) => {
+            asked.cancel();
+            let answer = refused(err.to_string(), "no-answer");
+            if cancel.is_cancelled() {
+                return Err(err);
+            }
+            Ok(answer)
+        }
     }
 }
