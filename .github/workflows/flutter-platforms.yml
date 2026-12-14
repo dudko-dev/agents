@@ -133,14 +133,8 @@ jobs:
           restore-keys: |
             flutter-gradle-${{ env.FLUTTER_VERSION }}-
 
-      # The pods' downloads (the plugins without a Swift package).
-      - if: matrix.platform == 'ios' || matrix.platform == 'macos'
-        uses: actions/cache@v6
-        with:
-          path: ~/Library/Caches/CocoaPods
-          key: flutter-pods-${{ matrix.platform }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/flutter-demo/pubspec.lock') }}
-          restore-keys: |
-            flutter-pods-${{ matrix.platform }}-${{ env.FLUTTER_VERSION }}-
+      # iOS and macOS: every plugin of the app is a Swift package built from pub's cache above -
+      # no pods are downloaded, so there is nothing of CocoaPods to cache.
 
       - run: flutter --disable-analytics
       - run: flutter --version
