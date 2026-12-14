@@ -6,7 +6,8 @@ publish_to: none
 version: 0.0.1
 
 environment:
-  sdk: ^3.10.0
+  # llamadart's floor (the native engine of a model on the device).
+  sdk: ^3.10.7
 
 dependencies:
   flutter:
@@ -19,11 +20,25 @@ dependencies:
   sembast: ^3.10.1
   url_launcher: ^6.3.2
   speech_to_text: ^7.5.0
+  # A model ON the device off the web (lib/engines/llama_*.dart, behind a conditional import: the
+  # web build compiles none of it): llama.cpp through llamadart. Its build hook downloads prebuilt
+  # native libraries when the app is built or tested - `hooks.user_defines` below narrows what.
+  dudko_agent_flutter_llamadart:
+    path: ../../packages/agent-flutter-llamadart
+  # iOS / macOS: llama.cpp's XCFramework through Swift Package Manager, with its Apple privacy
+  # manifest (llamadart's companion; it shares llamadart's MAJOR.MINOR - bump them together).
+  llamadart_llama_cpp_flutter: ^0.29.0
+  # Where a downloaded model is kept (the app's support directory), and "a file on this device".
+  path_provider: ^2.1.6
+  file_picker: ^13.6.1
+  path: ^1.9.0
+  http: ^1.6.0
 
 dev_dependencies:
   flutter_secure_storage: ^11.2.0
   flutter_test:
     sdk: flutter
+  crypto: ^3.0.6
   lints: ^6.1.0
   speech_to_text_platform_interface: ^2.5.0
 
@@ -32,6 +47,19 @@ dev_dependencies:
 dependency_overrides:
   dudko_agent:
     path: ../../packages/agent-dart
+
+# What llamadart's build hook downloads (pub reads these keys from the ROOT package only): the
+# llama.cpp runtime alone (no LiteRT-LM), and its CPU module alone on the platforms that have a
+# choice. Apple platforms get llama.cpp with Metal from the companion package above.
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes: [llama_cpp]
+      llamadart_native_backends:
+        platforms:
+          linux: [cpu]
+          windows: [cpu]
+          android: [cpu]
 
 flutter:
   uses-material-design: true

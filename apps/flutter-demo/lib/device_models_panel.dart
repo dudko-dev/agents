@@ -1,0 +1,362 @@
+// The picker of a model on this device (`device_models.dart`), on the Connect screen: the offered
+// models with their licence and size, a consent before a byte is fetched, the download's progress
+// with Stop, the failure in words, Delete, "a file on this device", and the chat once a model is
+// loaded. The words the chat's catalogs have come from them (`dm.*`, in 33 languages); the rest
+// are the demo's own English, as on the rest of this screen.
+
+import 'dart:async';
+
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'device_models.dart';
+
+/// The demo's own words of the picker (the catalogs' `dm.*` say the rest).
+abstract final class DeviceModelWords {
+  static const intro =
+      'Small open models that run on this device with llama.cpp. A small model answers simple '
+      'questions; it is slow on a phone and often does not manage tools.';
+  static const load = 'Load';
+  static const unload = 'Unload';
+  static const start = 'Start the chat';
+  static const loaded = 'The model is loaded.';
+  static String loadedWindow(int tokens) => 'The model is loaded: $tokens tokens.';
+  static const ownFile = 'A file on this device';
+  static const ownFileHint = 'Your own model in the GGUF format. Nothing is downloaded.';
+  static const chooseFile = 'Choose a GGUF file';
+  static const notGguf = 'That is not a .gguf file.';
+  static const licences = 'Licences of the engine';
+  static const unsupported = 'This device cannot run this model.';
+  static const starting = 'Starting the model';
+
+  /// The consent: what is fetched, from where, where it is kept, how it goes away.
+  static String consent(String size, String host) =>
+      '$size will be downloaded from $host and kept in this app\'s own storage on this device. '
+      'Nothing else is sent. On a mobile or metered connection it costs data: this app does not '
+      'check which connection you are on. You can stop the download, and delete the model here '
+      'at any time.';
+  static const consentChecked =
+      'The file is checked against its recorded size and SHA-256 before it is used.';
+}
+
+class DeviceModelsPanel extends StatefulWidget {
+  const DeviceModelsPanel({
+    super.key,
+    required this.models,
+    required this.onStart,
+    this.onOpenLink,
+    this.onLicences,
+  });
+
+  final DeviceModels models;
+
+  /// The loaded model goes to the chat.
+  final VoidCallback onStart;
+
+  /// Opens a model's licence page (null: the licence is named, not linked).
+  final ValueChanged<String>? onOpenLink;
+
+  /// Opens the app's licences (null: Flutter's licence page).
+  final VoidCallback? onLicences;
+
+  @override
+  State<DeviceModelsPanel> createState() => _DeviceModelsPanelState();
+}
+
+class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
+  DeviceModels get _m => widget.models;
+
+  @override
+  void initState() {
+    super.initState();
+    _m.addListener(_changed);
+    unawaited(_m.refresh());
+  }
+
+  @override
+  void didUpdateWidget(DeviceModelsPanel old) {
+    super.didUpdateWidget(old);
+    if (old.models != widget.models) {
+      old.models.removeListener(_changed);
+      _m.addListener(_changed);
+      unawaited(_m.refresh());
+    }
+  }
+
+  @override
+  void dispose() {
+    _m.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  /// An offered model that is not whole on the disk: asked first, fetched only on a yes.
+  Future<void> _download(DeviceModelSpec spec) async {
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (_) => DeviceModelConsent(spec: spec, onOpenLink: widget.onOpenLink),
+    );
+    if (agreed != true || !mounted) return;
+    await _m.load(spec.id, download: true);
+  }
+
+  Future<void> _delete(DeviceModelSpec spec) async {
+    final labels = AgentLabels.of(context);
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        content: Text(labels.t('dm.deleteAsk', {'model': spec.name})),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(labels.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(labels.t('delete')),
+          ),
+        ],
+      ),
+    );
+    if (agreed != true || !mounted) return;
+    await _m.delete(spec);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final labels = AgentLabels.of(context);
+    final small = theme.textTheme.bodySmall;
+    if (!_m.device.supported) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Text(
+          _m.device.engine.unsupportedMessage ?? DeviceModelWords.unsupported,
+          style: TextStyle(color: theme.colorScheme.error),
+        ),
+      );
+    }
+    final total = _m.totalBytes;
+    final ownFile = _m.ownFile;
+    final problem = _m.problem;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        Semantics(
+          header: true,
+          child: Text(labels.t('dm.title'), style: theme.textTheme.titleSmall),
+        ),
+        const SizedBox(height: 4),
+        Text(DeviceModelWords.intro, style: small),
+        for (final spec in _m.models) _card(context, _offered(context, spec)),
+        _card(context, [
+          Text(DeviceModelWords.ownFile, style: theme.textTheme.titleSmall),
+          Text(
+            ownFile == null ? DeviceModelWords.ownFileHint : modelFileName(ownFile),
+            style: small,
+          ),
+          if (ownFile != null && (_m.loadingId(ownFile) || _m.readyId(ownFile)))
+            ..._active(context, ownFile, null)
+          else
+            Wrap(
+              spacing: 8,
+              children: [
+                if (ownFile != null)
+                  FilledButton.tonal(
+                    onPressed: _m.device.loading ? null : () => _m.load(ownFile),
+                    child: const Text(DeviceModelWords.load),
+                  ),
+                OutlinedButton(
+                  onPressed: _m.device.loading ? null : _m.chooseFile,
+                  child: const Text(DeviceModelWords.chooseFile),
+                ),
+              ],
+            ),
+          if (ownFile != null && _m.errorOf(ownFile) != null) _error(context, _m.errorOf(ownFile)!),
+        ]),
+        if (problem != null)
+          _error(context, problem == notGgufProblem ? DeviceModelWords.notGguf : problem),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (total > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(labels.t('dm.total', {'size': formatModelBytes(total)}), style: small),
+              ),
+            TextButton(
+              onPressed: widget.onLicences ?? () => showLicensePage(context: context),
+              child: const Text(DeviceModelWords.licences),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _card(BuildContext context, List<Widget> children) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+  }
+
+  Widget _error(BuildContext context, String text) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 4),
+    child: Text(text, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+  );
+
+  /// The rows of a model that is loading or loaded: the bar with Stop, or the chat.
+  List<Widget> _active(BuildContext context, String id, DeviceModelSpec? spec) {
+    final labels = AgentLabels.of(context);
+    final device = _m.device;
+    if (_m.loadingId(id)) {
+      // Nine tenths of the bar is the download (the engine's runtime says so), the rest the start.
+      final share = device.progress;
+      final text = spec != null && share > 0 && share < 0.9
+          ? labels.t('dm.progressBytes', {
+              'loaded': formatModelBytes((share / 0.9 * spec.bytes).round()),
+              'total': formatModelBytes(spec.bytes),
+            })
+          : share >= 0.9
+          ? DeviceModelWords.starting
+          : device.text;
+      return [
+        const SizedBox(height: 8),
+        ModelLoadBar(progress: share, text: text),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(onPressed: _m.stop, child: Text(labels.t('dm.stop'))),
+        ),
+      ];
+    }
+    final window = device.contextWindow;
+    return [
+      const SizedBox(height: 4),
+      Text(
+        window == null ? DeviceModelWords.loaded : DeviceModelWords.loadedWindow(window),
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      Wrap(
+        spacing: 8,
+        children: [
+          FilledButton(onPressed: widget.onStart, child: const Text(DeviceModelWords.start)),
+          TextButton(onPressed: _m.unload, child: const Text(DeviceModelWords.unload)),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _offered(BuildContext context, DeviceModelSpec spec) {
+    final theme = Theme.of(context);
+    final labels = AgentLabels.of(context);
+    final small = theme.textTheme.bodySmall;
+    final disk = _m.onDisk(spec);
+    final size = formatModelBytes(spec.bytes);
+    final busy = _m.device.loading;
+    final active = _m.loadingId(spec.id) || _m.readyId(spec.id);
+    final error = _m.errorOf(spec.id);
+    return [
+      Text(spec.name, style: theme.textTheme.titleSmall),
+      // The model's own licence and what the download weighs, before anything is tapped.
+      Text('${spec.licence} · $size', style: small),
+      if (disk.presence == DeviceModelPresence.ready)
+        Text(labels.t('dm.onDevice'), style: small)
+      else if (disk.presence == DeviceModelPresence.partial)
+        Text('${labels.t('dm.partial')}: ${formatModelBytes(disk.bytes)}', style: small),
+      if (active)
+        ..._active(context, spec.id, spec)
+      else
+        Wrap(
+          spacing: 8,
+          children: [
+            switch (disk.presence) {
+              DeviceModelPresence.ready => FilledButton.tonal(
+                onPressed: busy ? null : () => _m.load(spec.id),
+                child: const Text(DeviceModelWords.load),
+              ),
+              DeviceModelPresence.partial => FilledButton.tonal(
+                onPressed: busy ? null : () => _download(spec),
+                child: Text(labels.t('dm.resume')),
+              ),
+              DeviceModelPresence.none => FilledButton.tonal(
+                onPressed: busy ? null : () => _download(spec),
+                child: Text(labels.t('dm.size', {'size': size})),
+              ),
+            },
+            if (disk.presence != DeviceModelPresence.none)
+              TextButton(
+                onPressed: busy ? null : () => _delete(spec),
+                child: Text(labels.t('dm.delete')),
+              ),
+          ],
+        ),
+      if (_m.stoppedId == spec.id && !active) Text(labels.t('dm.stopped'), style: small),
+      if (error != null) _error(context, error),
+    ];
+  }
+}
+
+/// The consent's "Download" (the list behind it has a button with the same words).
+const deviceModelConsentOk = ValueKey<String>('device-model-consent-ok');
+
+/// The consent before a model is fetched: its size, the host it comes from, where it is kept,
+/// how it goes away, and its licence. Pops true only on "Download".
+class DeviceModelConsent extends StatelessWidget {
+  const DeviceModelConsent({super.key, required this.spec, this.onOpenLink});
+  final DeviceModelSpec spec;
+  final ValueChanged<String>? onOpenLink;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = AgentLabels.of(context);
+    final size = formatModelBytes(spec.bytes);
+    final open = onOpenLink;
+    return AlertDialog(
+      title: Text(labels.t('dm.consentTitle', {'model': spec.name})),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(DeviceModelWords.consent(size, deviceModelHost)),
+            const SizedBox(height: 8),
+            Text(labels.t('dm.consentFrom', {'hosts': deviceModelHost})),
+            const SizedBox(height: 8),
+            const Text(DeviceModelWords.consentChecked),
+            const SizedBox(height: 8),
+            Text('${labels.t('dm.consentLicence')} ${spec.licence}'),
+            if (open != null)
+              TextButton(
+                onPressed: () => open(spec.licenceUrl),
+                child: Text(labels.t('dm.licenceOnCard')),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(labels.t('cancel')),
+        ),
+        FilledButton(
+          key: deviceModelConsentOk,
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(labels.t('dm.consentOk', {'size': size})),
+        ),
+      ],
+    );
+  }
+}

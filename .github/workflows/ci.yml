@@ -474,8 +474,18 @@ jobs:
             "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
           tar -xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          echo "PUB_CACHE=$RUNNER_TEMP/pub-cache" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
           "$RUNNER_TEMP/flutter/bin/flutter" --version
+      # Pub's packages and, inside llamadart's own folder there, the native llama.cpp bundle its
+      # build hook downloads from GitHub release assets for this machine. The demo's `flutter test`
+      # and `flutter build linux` both run that hook (Flutter runs the hooks of every package in
+      # the app's graph, and has no switch for it): with the lockfile unchanged neither fetches
+      # anything, and on a miss the two share one download.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: flutter-ci-pub-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/flutter-demo/pubspec.lock') }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter flutter-demo --parallel=1
       - run: pnpm nx run agent-flutter:flutter:test

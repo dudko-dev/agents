@@ -126,7 +126,24 @@ package, six private apps and private examples (with their shared package):
   the presets, light / dark and the 33 languages; start-up options (`backend`, `ask`, `preset`,
   `theme`, `lang`) from the web's query string or `--dart-define`. The ENGINES live here, never in
   the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one
-  (the Prompt API, no package; none on the other platforms yet) - and dictation through the
+  (the Prompt API, no package), on Android / iOS / macOS / Linux / Windows llama.cpp through
+  `agent-flutter-llamadart` behind a conditional import (`engines/llama.dart`: nothing of it in the
+  web build) with a picker of small GGUF models pinned by commit, SHA-256 and size
+  (`lib/device_models.dart`), a consent before a byte is fetched, the download's progress with
+  Stop, Delete, a file of the person's own, the files under the app's support directory, and the
+  engine's MIT notices in the app's licences; `lib/engines/llama_runtime.dart` is the DOWNLOAD
+  POLICY the demo hands the engine package (only an offered model, only after the consent and
+  once, only `huggingface.co` / `*.hf.co`, the model's exact size, its SHA-256): a security
+  boundary, a `guard:` test per line in `test/llama_runtime_test.dart`, mutation-checked. It
+  raises the DEMO's Apple minimums to iOS 16.4 / macOS 14.0 (never the package's), and
+  `hooks.user_defines` in its pubspec narrows llamadart's build hook to llama.cpp + CPU. That hook
+  DOWNLOADS native libraries whenever the app is built - and on `flutter test` too (Flutter runs
+  the hooks of every package in the graph for the host; no switch on the stable channel), so the
+  "Flutter" job caches pub's cache, where the hook keeps its bundle; on a machine that must not
+  download native code the demo's tests are run in a copy without `llamadart` in the graph (the
+  tests import neither `engines/llama.dart` nor `llama_native.dart`: keep it so). Nobody has run
+  the app with a model on a real device: its README says what was built and what was run - and
+  dictation through the
   platform's speech recognition (`speech_to_text`, BSD-3-Clause; the microphone / speech entries
   in the Android manifest and the Apple plists are its). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
@@ -621,7 +638,7 @@ nobody looks for an hour, hand-off, push again).
   Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys);
   `flutter-platforms.yml` (the Flutter demo built for Android - a debug apk -, iOS - no codesign -,
   macOS and Windows, a job per platform on its own runner, on changes to `packages/agent-dart`,
-  `packages/agent-flutter` or `apps/flutter-demo`; Flutter from the SDK's own archive with
+  `packages/agent-flutter`, `packages/agent-flutter-llamadart` or `apps/flutter-demo`; Flutter from the SDK's own archive with
   `ci.yml`'s `FLUTTER_VERSION` - bump both together; no secrets, no signing, nothing uploaded; not
   a required check);
   `pipelines.yml` (the pipelines executor's end-to-end tests against `wrangler dev` with a scripted

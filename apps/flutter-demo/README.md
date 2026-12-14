@@ -10,8 +10,8 @@ Connect either:
   OpenAI-compatible server) and your API key: the agent runs in the app, every call straight to
   the provider. The key is kept in the device's vault (the platform's secure storage; in a browser
   a non-extractable WebCrypto key in IndexedDB), for that provider and endpoint only.
-  Where this build has an engine for a model **on the device**, the provider menu has "on this
-  device": no key, nothing you write leaves the device (below).
+  The provider menu also has "on this device" - a model that runs ON the device: no key, nothing
+  you write leaves the device (below).
 - **A server** - the address of an agent that speaks agent-protocol (the swarm gateway on any
   platform, the reference backend, your own). No key in the app.
 
@@ -38,13 +38,106 @@ The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`)
   shows the entry and says in words that it has no built-in model.
   Written against the documented API and tested in Chromium against a scripted `LanguageModel`
   (`test/web/prompt_api_web_test.dart`); **not yet run against a real built-in model**.
-- **Android, iOS, macOS, Linux, Windows: none in this app yet.** The engine exists as a package,
+- **Android, iOS, macOS, Linux, Windows: llama.cpp**, through
   [`dudko_agent_flutter_llamadart`](../../packages/agent-flutter-llamadart) (an `OnDeviceRuntime`
-  over [`llamadart`](https://pub.dev/packages/llamadart), llama.cpp: GGUF models, streaming, the
-  model's own chat template), run against a real model in CI on Linux. It is not wired into this
-  app: its build hook downloads prebuilt native libraries when the app is built (this app's
-  required CI builds would depend on them), it raises the Apple minimums (iOS 16.4, macOS 14), the
-  app has no screen yet for choosing and downloading a model, and nobody has run it on a phone.
+  over [`llamadart`](https://pub.dev/packages/llamadart): GGUF models, streaming, the model's own
+  chat template). `lib/engines/llama_runtime.dart` is the demo's side of it - which models, where
+  they are kept, what a download may do; `lib/device_models.dart` / `device_models_panel.dart` the
+  picker. A conditional import (`lib/engines/llama.dart`) keeps all of it out of the web build.
+
+### The flow off the web
+
+Choose **on this device** in the provider menu:
+
+1. **Pick a model.** A short list, each row with the model's licence and what the download weighs,
+   and "A file on this device" for a GGUF of your own (the system's file picker; nothing is
+   downloaded for it).
+2. **Agree.** Before a byte is fetched the app asks: the size, the host it comes from
+   (`huggingface.co`), that it is kept in the app's own storage on the device, that you can stop
+   the download and delete the model, and the model's licence. The app does not look at whether
+   the connection is Wi-Fi or metered - the text says so. Cancel, or a tap outside, fetches nothing.
+   A stopped download asks again before it goes on.
+3. **Download.** The progress bar (`ModelLoadBar`) with "Stop the download"; a stop keeps the part
+   and "Continue the download" takes it up from there (when the server still serves the same
+   file). A failure is said in words under the model, and the button is there to try again.
+4. **Start the chat.** The model is loaded, the chat runs on it: no key, nothing you write leaves
+   the device. Tools go through the core's prompted mode; a small model often does not manage them.
+   One answer at a time is the engine's rule: the chat starts no second run while one goes, and a
+   model on the device gets no `/orchestrate` (a graph of agents asks for several answers at once).
+5. **Delete.** "Delete the model" on a downloaded model's row (after a question) removes its files;
+   a model that is loaded is unloaded first. The list also says how much the models take.
+
+The models are kept under `getApplicationSupportDirectory()/models/<the model's id>/`.
+
+### The models offered
+
+Small instruct models in GGUF, each read on its card for the licence of the MODEL (the engine's
+licences are below), and pinned by the repository's commit, the file's SHA-256 and its exact size
+- the hub's own record of that file (`lib/device_models.dart`):
+
+| Model | File | Size | Licence (the model card) | Commit |
+| --- | --- | --- | --- | --- |
+| [SmolLM2 360M Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF) | `smollm2-360m-instruct-q8_0.gguf` | 386 MB | Apache-2.0 | `593b5a2e` |
+| [Qwen2.5 1.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | `qwen2.5-1.5b-instruct-q4_k_m.gguf` | 1.1 GB | Apache-2.0 | `91cad511` |
+| [Phi-3 mini 4k Instruct](https://huggingface.co/microsoft/Phi-3-mini-4k-instruct-gguf) | `Phi-3-mini-4k-instruct-q4.gguf` | 2.4 GB | MIT | `a6411339` |
+
+A model added to the list gets the same: the licence read on its card (permissive only -
+Apache-2.0, MIT, BSD), a commit in the address (never a branch), the SHA-256 and the size.
+
+### What a download may do
+
+The engine package's guarded download does the checking; the demo hands it this policy
+(`deviceModelPolicy`, a security boundary - a test per line in `test/llama_runtime_test.dart`):
+
+- only an offered model is ever downloaded, and only by the load that follows your "Download"
+  (the consent is used once): any other load takes what is on the disk and makes no request;
+- only `huggingface.co` and its file CDN (`*.hf.co`), the first address and every redirect, https;
+- not a byte over the model's recorded size;
+- the file's SHA-256 must be the recorded one before the engine sees it;
+- your own file is a path on the device: an address is never fetched for it.
+
+### What the platforms need (already in this app)
+
+- `pubspec.yaml`: `dudko_agent_flutter_llamadart`, `llamadart_llama_cpp_flutter` (iOS / macOS: the
+  llama.cpp XCFramework through Swift Package Manager, with its Apple privacy manifest), and
+  `hooks.user_defines` so that llamadart's build hook downloads the llama.cpp runtime only (no
+  LiteRT-LM) with its CPU module only on Linux, Windows and Android. **The build downloads
+  prebuilt native libraries** from GitHub release assets of `leehack/llamadart-native`: a machine
+  without access to github.com cannot build the app, and `flutter test` runs the same hook for
+  the machine it runs on.
+- **iOS 16.4, macOS 14.0** (`IPHONEOS_DEPLOYMENT_TARGET`, `MACOSX_DEPLOYMENT_TARGET`): llamadart's
+  minimums, and the companion's `Package.swift` says the same. They were 15.0 and 12.0.
+- No new entitlement and no new permission: the macOS sandbox already has `network.client` (the
+  download) and `files.user-selected.read-write` (your own file); llama.cpp needs no JIT.
+- Android: nothing added. `minSdk` stays Flutter's; llamadart has llama.cpp builds for `arm64-v8a`
+  and `x86_64` only, so on a 32-bit device the entry says that the device has no engine.
+- Linux and Windows: nothing added - Flutter bundles the hook's libraries into the app. On Linux
+  they link the system's `libgomp.so.1` and `libstdc++.so.6`; on Windows the bundle carries
+  Microsoft's Visual C++ runtime DLLs (Microsoft's redistribution terms).
+
+### Licences
+
+The app's licence page ("Licences of the engine" under the list) has the MIT notices of llamadart,
+llamadart-native (the prebuilt libraries) and llama.cpp (`lib/engines/llama_licences.dart`,
+registered with Flutter's `LicenseRegistry`): the libraries carry no licence file of their own.
+A model's licence is the model's - the table above, and the consent names it.
+
+### What was run, and what was not
+
+- Run: the picker, the consent, the progress, Stop, a failure, Delete and the own-file path as
+  widget tests against a scripted runtime (`test/device_models_test.dart`); the download policy
+  against a scripted HTTP client and a fake engine (`test/llama_runtime_test.dart`). No test
+  downloads a model or runs native code.
+- Built in CI: the app with the engine in it for Linux and the web (`ci.yml`), Android, iOS,
+  macOS and Windows (`flutter-platforms.yml`). **Built, not run.**
+- The engine itself runs a real model in CI on Linux x64 (the engine package's
+  `flutter-on-device.yml`), outside this app.
+- **Not run by anybody: this app with a model on a real phone, tablet or desktop** - no download
+  over a real connection from the app, no answer generated on Android, iOS, macOS or Windows, no
+  measurement of speed or memory. A model that is too large for a device's memory is not
+  detected beforehand: the load fails, or the system ends the app.
+- On Android the system's file picker hands the app a COPY of the chosen file in its cache, so
+  a file of your own takes its size twice there.
 
 ## Dictation
 
@@ -70,13 +163,14 @@ What the platforms need for it (already in this app):
 flutter pub get
 flutter run -d chrome      # or linux, macos, windows, an emulator, a device
 flutter build web --wasm   # build/web
-flutter test               # the connect screen, the engines against scripted platforms
+flutter test               # the connect screen, the model picker, the engines against scripted
+                           # platforms (it runs llamadart's build hook: see below)
 flutter test --platform chrome test/web   # the web's model engine, in Chrome
 flutter build linux        # needs clang, cmake, ninja, pkg-config, libgtk-3-dev, libsecret-1-dev,
                            # libwebkit2gtk-4.1-dev (the MCP sign-in's web view)
 flutter build apk --debug  # Android SDK 36, JDK 17+; minSdk 24
-flutter build ios --no-codesign   # Xcode, CocoaPods; iOS 15+
-flutter build macos        # Xcode, CocoaPods; macOS 12+
+flutter build ios --no-codesign   # Xcode; iOS 16.4+ (the model engine's minimum)
+flutter build macos        # Xcode; macOS 14+ (the model engine's minimum)
 flutter build windows      # Visual Studio's C++ desktop workload with ATL (the vault's plugin);
                            # the WebView2 SDK comes from NuGet at build time
 ```

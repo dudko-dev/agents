@@ -616,14 +616,17 @@ asked. `LocalModelEngine` (`create`, `warmUp`, `unload`, `supported`, `unsupport
 `ModelLoadBar` is the progress bar with the runtime's text.
 
 **Which engine.** None is a dependency of this package: a person who installs it for a cloud agent
-pulls no native LLM runtime. The demo app ships the browser's built-in model on the web (Chrome's
-and Edge's Prompt API, `apps/flutter-demo/lib/engines/prompt_api_web.dart`, no package). For
-Android, iOS and desktop there is a package of its own,
+pulls no native LLM runtime. The demo app has both kinds, each behind a conditional import: on the
+web the browser's built-in model (Chrome's and Edge's Prompt API,
+`apps/flutter-demo/lib/engines/prompt_api_web.dart`, no package), and on Android, iOS, macOS,
+Linux and Windows llama.cpp through a package of its own,
 [`dudko_agent_flutter_llamadart`](../agent-flutter-llamadart): an `OnDeviceRuntime` over
 [`llamadart`](https://pub.dev/packages/llamadart) (MIT; llama.cpp, MIT) - GGUF models from a file
-or a guarded https download, run for real in CI on Linux (CPU). Adding it is the app owner's
-decision: its build hook downloads prebuilt native libraries at build time and it raises the app's
-Apple minimums (iOS 16.4, macOS 14); its README says what is verified and what is not.
+or a guarded https download, run for real in CI on Linux (CPU). The demo's README ("A model on
+this device") is the worked example: a picker of pinned models, the consent, the download policy,
+what each platform needs. Adding it is the app owner's decision: its build hook downloads prebuilt
+native libraries at build time and it raises the app's Apple minimums (iOS 16.4, macOS 14); the
+demo is built with it for every platform and was not run on a device.
 
 ## Skills and the agent's notebook
 
