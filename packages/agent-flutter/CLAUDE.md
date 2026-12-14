@@ -172,8 +172,10 @@ here is proved to build on every platform there. Dart's formatter, page width 10
 
 ## Widgets
 
-- Every user-visible string through `AgentLabels` (a catalog key, or `flutterOnlyLabels` when the
-  catalogs have none yet - keep that list short); every colour, radius and size from
+- Every user-visible string through `AgentLabels`, a catalog key ALWAYS: a string the catalogs lack
+  is added to agent-web-ui's (`more` in its `catalogs/en.ts` when the web does not read it), in
+  all the languages, and generated here - never English in Dart (`test/labels_test.dart` fails on
+  label text in `labels.dart`; `agentLabelAliases` only renames); every colour, radius and size from
   `AgentChatTheme`. Every part has a `show*` flag or a builder with the default as `fallback`.
 - 44 px targets (`minTarget`), a tooltip on every icon button, `Semantics` for headings, toggles,
   expanded states; `widgets_test.dart` runs the guidelines at 320 px in every preset and scheme -
