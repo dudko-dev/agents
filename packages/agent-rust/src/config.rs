@@ -138,8 +138,12 @@ pub struct AgentConfig {
     /// Mark the system prompt as a cache breakpoint (default true).
     pub prompt_caching: Option<bool>,
     /// Instructions of connected MCP servers, added to the planner's and the executor's system
-    /// prompt (`mcp::McpMount::instructions` renders them).
+    /// prompt. `None`: rendered from the mounted MCP tools (each carries its server's);
+    /// `Some("")`: off; any other text is used as it is.
     pub mcp_instructions: Option<String>,
+    /// MCP servers' skills (`skills` on a server's config): when a person is asked before one
+    /// enters the model's context, for the servers that do not say (`None`: once per skill).
+    pub mcp_skills: Option<crate::mcp::skills::McpSkillsOptions>,
     /// How the built-in providers send requests (the HTTP client, the retries).
     pub http: HttpSettings,
     /// Warnings of the agent (`None`: dropped).
@@ -189,6 +193,7 @@ impl AgentConfig {
             prompts: Prompts::default(),
             prompt_caching: None,
             mcp_instructions: None,
+            mcp_skills: None,
             http: HttpSettings::default(),
             on_warning: None,
             seed: None,

@@ -22,6 +22,7 @@ pub mod learning;
 pub mod limits;
 pub mod llm;
 pub mod loop_types;
+pub mod mcp;
 pub mod memory;
 pub mod parse;
 pub mod prompts;

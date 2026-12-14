@@ -138,6 +138,14 @@ pub enum AgentEvent {
         rule: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         summary: Option<String>,
+        /// Set when the request is about an MCP server's skill about to enter the model's
+        /// context, not a tool call: the server's words, as plain text.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        skill: Option<Value>,
+        /// Set when the call is asked only because the tool runs code while the run acts on
+        /// these MCP servers' skills.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        mcp_skills: Option<Vec<String>>,
     },
     #[serde(rename = "tool.approval-resolved")]
     ToolApprovalResolved {
@@ -233,6 +241,9 @@ pub enum AgentEvent {
         name: String,
         /// `plan` (the planner picked it) | `tool` (`load_skill`)
         by: String,
+        /// The MCP server whose skill it is.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        server: Option<String>,
     },
     #[serde(rename = "skill.learned")]
     SkillLearned {
