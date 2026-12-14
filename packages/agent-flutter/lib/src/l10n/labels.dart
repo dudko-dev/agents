@@ -58,16 +58,10 @@ const Map<String, Object> flutterOnlyLabels = {
   'tokensThink': 'think',
   'tokensCached': 'cached',
   'error': 'Error',
-  // The composer (the React composer's English: `commandGroups.skills`, `commandDescriptions.think`,
-  // `thinking`, `thinkingLevels`) and the model picker (the app's words).
+  // The composer (the React composer's English: `commandGroups.skills`) and the model picker (the
+  // app's words). The thinking chip's words are the catalogs' (`thinking`, `thinking.*`,
+  // `cmd.think`).
   'group.skills': 'Skills',
-  'cmd.think': 'Set thinking: {levels}',
-  'thinking': 'Thinking',
-  'thinkingLevel.off': 'Default',
-  'thinkingLevel.none': 'No thinking',
-  'thinkingLevel.low': 'Low',
-  'thinkingLevel.medium': 'Medium',
-  'thinkingLevel.high': 'High',
   'modelSearch': 'Search models',
   'modelPinned': 'Pinned',
   'modelRecent': 'Recent',

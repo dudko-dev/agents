@@ -539,11 +539,28 @@ class OutputCap {
 }
 
 // The stages of an agent (keyed by its config object) that think with no `thinking` in the config.
+// A run's view of its agent's config (`withRunThinking`) shares what the agent learnt about its
+// stages: keyed by the config the host gave, never by the view.
 final _reasoningStages = Expando<Set<String>>();
+final _runViews = Expando<AgentConfig>();
+AgentConfig _stagesKey(AgentConfig c) => _runViews[c] ?? c;
+
+/// The config a run sees when `RunOptions.thinking` overrides the config's (`withRunThinking`):
+/// the run's value in place of the top-level `thinking` (`false` = the provider's default),
+/// `stageThinking`'s own entries kept - a stage with its own entry is the host's decision, the
+/// run changes the rest. Returns [c] itself when the run sets nothing. Internal.
+AgentConfig withRunThinking(AgentConfig c, Object? thinking) {
+  if (thinking == null) return c;
+  final view = thinking == false
+      ? c.copyWith(clear: const {'thinking'})
+      : c.copyWith(thinking: thinking);
+  _runViews[view] = _runViews[c] ?? c;
+  return view;
+}
 
 /// True once a call of [stage] reported reasoning tokens (or its model reasons by default).
 bool stageReasons(AgentConfig c, ThinkingStage stage) =>
-    _reasoningStages[c]?.contains(stage) ?? false;
+    _reasoningStages[_stagesKey(c)]?.contains(stage) ?? false;
 
 /// Tell the caps which models the agent's stages run on (`noteStageModels`).
 void noteStageModels(AgentConfig c, Map<ThinkingStage, List<Object?>> models) {
@@ -551,7 +568,7 @@ void noteStageModels(AgentConfig c, Map<ThinkingStage, List<Object?>> models) {
     if (resolveThinking(thinkingFor(e.key, c.thinking, c.stageThinking)).reasoning != null) {
       continue;
     }
-    if (e.value.any(reasonsByDefault)) (_reasoningStages[c] ??= {}).add(e.key);
+    if (e.value.any(reasonsByDefault)) (_reasoningStages[_stagesKey(c)] ??= {}).add(e.key);
   }
 }
 
@@ -566,7 +583,7 @@ bool observeReasoning(
 ) {
   if (reasoningTokens == null || reasoningTokens <= 0) return false;
   final cap = stageOutputCap(c, stage, contextWindowTokens);
-  (_reasoningStages[c] ??= {}).add(stage);
+  (_reasoningStages[_stagesKey(c)] ??= {}).add(stage);
   return finishReason == 'length' && cap.derived && cap.tokens != null;
 }
 

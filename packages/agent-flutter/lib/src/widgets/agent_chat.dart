@@ -216,6 +216,7 @@ class AgentChat extends StatefulWidget {
     this.composerToolbar,
     this.model,
     this.thinking,
+    this.showThinking = false,
     this.commands = const [],
     this.builtinCommands = true,
     this.skillCommands = true,
@@ -302,6 +303,15 @@ class AgentChat extends StatefulWidget {
   /// chip.
   final ComposerModelChip? model;
   final ComposerThinkingChip? thinking;
+
+  /// The thinking chip in the composer (default false - opt-in, like the model chip and the
+  /// context meter: it changes what the agent is asked). On, it is drawn from the controller's own
+  /// `thinking` / `thinkingLevels` (the controllers' options of those names) and switches with
+  /// `setThinking`, for the NEXT run; it needs two levels or more. Its words are the labels'
+  /// `thinking` / `thinking.*` ('auto' reads `thinking.off`, 'off' `thinking.none`). [thinking],
+  /// when given, replaces it whatever this says (a host's own chip). `/think` exists only with a
+  /// chip.
+  final bool showThinking;
 
   /// The host's "/" commands (after the built-ins and the agent's skills), e.g. `/orchestrate`.
   final List<SlashCommand> commands;
@@ -735,6 +745,10 @@ class _AgentChatState extends State<AgentChat> {
             return widget.questionBuilder?.call(context, s.pendingQuestions, fallback) ?? fallback;
           })()
         : null;
+    // The thinking chip: the host's own wins; else, when asked for, the agent's own level.
+    final thinkingChip =
+        widget.thinking ??
+        (widget.showThinking ? thinkingChipOf(c, AgentLabels.of(context)) : null);
     final mcp = widget.mcp;
     final elicitations = widget.showElicitations && mcp != null
         ? ListenableBuilder(
@@ -796,7 +810,7 @@ class _AgentChatState extends State<AgentChat> {
         ...agentCommands(
           c,
           AgentLabels.of(context),
-          thinking: widget.thinking,
+          thinking: thinkingChip,
           builtins: widget.builtinCommands,
           skills: widget.skillCommands,
         ),
@@ -804,7 +818,7 @@ class _AgentChatState extends State<AgentChat> {
       ],
       showCommands: widget.showCommands,
       model: widget.model,
-      thinking: widget.thinking,
+      thinking: thinkingChip,
       longText: widget.longText,
       attachmentOptions: textOnly ? null : widget.attachmentOptions,
       capabilities: c.capabilities,

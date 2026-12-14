@@ -51,13 +51,15 @@ await local.run('Plan my week.');
 
 | | |
 | --- | --- |
-| `value` | the snapshot: `messages` (each answer with its `steps`, tool calls, approvals, usage), `steps`, `plan`, `approvals`, `questions`, `queued`, `notes`, `usage` / `totalUsage`, `status`, `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`, `restoring`; `json` is the web UI's snapshot object, field for field |
+| `value` | the snapshot: `messages` (each answer with its `steps`, tool calls, approvals, usage), `steps`, `plan`, `approvals`, `questions`, `queued`, `notes`, `usage` / `totalUsage`, `status`, `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `thinking`, `thinkingLevels`, `sessionId`, `restoring`; `json` is the web UI's snapshot object, field for field |
 | `run(goal)` | a new turn; resolves with the answer (`ChatRunResult`) or null |
 | `send(text)` | say something while it works (steering) |
 | `stop()` | stop the run |
 | `approve(id, remember:)` / `deny(id, reason)` | a tool call waiting for consent |
 | `answerQuestion(id, answer)` | `QuestionChoice([labels])`, `QuestionOther(text)`, `QuestionDeclined()` |
 | `setApprovalMode(mode)` | `autopilot` / `ask-writes` / `ask-all` / `read-only` (a server decides its own) |
+| `setThinking(level)` | the thinking of the NEXT run: one of the snapshot's `thinkingLevels`; `false` for a level not offered (see [Thinking](#thinking)) |
+| `setThinkingLevels(levels)` | offer other levels on the live chat (a model changed): no new agent or session |
 | `reset()`, `loadChat(id, messages:)`, `sendUndelivered()`, `discardUndelivered()`, `reload()`, `dispose()` | |
 
 **`LocalAgentController(config)`** builds the core's agent from an `AgentConfig` and routes its
@@ -69,12 +71,63 @@ message typed while a turn runs goes INTO it: `steer: true`, or an ordinary mess
 that answers `steer_not_allowed`), `/answers/:id` (an approval `{ approved, reason? }`, a question
 `{ output: answer }`), `/stop`, and the SSE stream `GET /sessions/:id/events`, resumed with
 `Last-Event-ID` after a drop (frames at or before the last cursor skipped, a later attempt's copy
-of a step replacing the earlier one). Every answer of the gateway names the protocol version
+of a step replacing the earlier one). Each message - the first, a later one, a steer - carries the
+person's thinking level as `thinking` (nothing for `'auto'`). Every answer of the gateway names the protocol version
 (`agent-protocol-version`); a server of another major version is refused with a clear error and
 nothing more is sent to it. `sessionId:` continues a session (its stream is read back, the view
 held until it is in: `restoring`); `headers:` adds auth to every request (a function, called each
 time); `onSessionId:` tells the host the id to keep. It is the web UI's remote controller, frame
 for frame (the client traces).
+
+### Thinking
+
+The reasoning effort a person picks for the NEXT run - the web UI's controllers' `thinking`, the
+same names and rules (`lib/src/controller/thinking.dart` ports its `thinking.ts`):
+
+```dart
+final chat = RemoteAgentController(
+  baseUrl: 'https://agent.example.com',
+  thinking: 'auto',                                   // the level the chat starts with
+  thinkingLevels: const ['auto', 'off', 'low', 'high'], // the levels offered (default: all seven)
+);
+chat.setThinking('high');   // true; false - nothing changed - for a level not offered
+chat.value.thinking;        // 'high'
+chat.value.thinkingLevels;  // ['auto', 'off', 'low', 'high'], in menu order
+```
+
+- The choices are `thinkingChoices`: `'auto'`, `'off'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`,
+  `'max'`. `'auto'` (the default) sends NOTHING - the agent's own config decides, so a chat that
+  never sets a level sends what it sent before. `'off'` is the core's and the protocol's `'none'`
+  (explicitly no thinking); the others go out under their own names.
+- `LocalAgentController` passes it as the run's `RunOptions.thinking` (the Dart core: it replaces
+  the config's top-level `thinking` for that run, a stage's own `stageThinking` entry is kept, the
+  run's helpers think the same). `RemoteAgentController` POSTs it as the message's `thinking` on
+  `POST /sessions`, `/messages` and a steer. A run already going keeps what it started with.
+- `thinkingLevels` are shown in the order of `thinkingChoices` whatever the order given; unknown
+  names are dropped (none left = all). A `thinking` that is not offered starts as `'auto'`, or as
+  the first level offered when `'auto'` is not among them.
+- `setThinkingLevels(levels)` offers other levels on the LIVE chat (the person switched the model
+  or the provider): only the snapshot changes - a level no longer offered becomes `'auto'` (or the
+  first one), nothing is sent until the next message, and there is no new agent, session or
+  stream, so the composer keeps its draft. `LocalAgentController.update(config, options:
+  ThinkingOptions(thinking:, thinkingLevels:))` follows a new value of the host's option the same
+  way, and only when it differs from the one given before (`sameThinkingLevels`) - so a
+  `setThinkingLevels` stays until the host's option changes.
+- Offer a model only its own levels: the Dart core sends a level as it is (the web's AI SDK maps
+  a level a model lacks to the nearest one it has), and a provider may refuse one it does not
+  know. A gateway answers 400 `invalid_thinking` to anything but `none` … `max` - which this
+  controller never sends: `setThinking` takes only the levels offered.
+- The pure helpers are exported: `thinkingChoices`, `isThinkingChoice`, `thinkingLevelsOf`,
+  `sameThinkingLevels`, `initialThinkingOf`, `thinkingRunLevelOf` (`'auto'` → null, `'off'` →
+  `'none'`) and `ThinkingChoiceState` (the web's `createThinkingChoice`: `set`, `offer`,
+  `runLevel`).
+
+Where it differs from the web UI: the levels and the methods live in `AgentController` itself, so a
+controller of your own (a subclass) has them too - all seven levels unless it passes
+`thinkingLevels` to `super`; the web's `update(config, { options })` is `update(config, options:
+ThinkingOptions(...))` (the other options of a Dart controller are constructor arguments); and
+the client traces are compared without `thinking` / `thinkingLevels`, as agent-protocol records
+them (the person's settings, not state folded from the frames) - the snapshot has both.
 
 ## Keys at rest
 
@@ -164,7 +217,8 @@ names - public, for a canvas of your own.
 
 **Every part can be hidden or replaced**: `showHeader`, `showStatus`, `showTotalUsage`,
 `showHistory`, `showApprovalMode`, `showApprovals`, `showQuestions`, `showComposer`, `showAgents`, `showContext`
-(a budget: the context meter), `transcript: TranscriptOptions(showActivity, showToolCalls,
+(a budget: the context meter), `showThinking` (off by default: the composer's thinking chip from
+the controller's own level - below), `transcript: TranscriptOptions(showActivity, showToolCalls,
 showUsage, showThoughts, showPlan, activityOpen, showGraph)`; and builders that get the default as
 `fallback`: `headerBuilder`, `messageBuilder`, `toolCallBuilder`, `approvalBuilder`,
 `questionBuilder`, `composerBuilder`, `emptyState`.
@@ -182,7 +236,7 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
 - **Commands.** "/" opens the matching commands (the "/" button all of them), grouped, arrows /
   Tab / Enter / Escape: the built-ins `/compact` (`controller.compact()`: the core summarises the
   conversation now), `/new`, `/stop`, `/autopilot`, `/ask`, `/ask-all`, `/read-only` and `/think`
-  (with a thinking chip) - `builtinCommands: false` leaves them out; the agent's skills as
+  (only with a thinking chip: `showThinking`, or your own) - `builtinCommands: false` leaves them out; the agent's skills as
   "/skill-name …" (`skillCommands`); and the host's (`commands: [SlashCommand(...)]`). A command
   with `args: 'required'` (the demo's `/orchestrate`, which runs one message as a graph of agents:
   `LocalAgentController.run(task, mode: 'orchestrator')`) puts "/name " in the box when picked and
@@ -193,8 +247,18 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   lists thousands) the chip opens the model picker - a search where separators and case do not
   count (`gpt5` finds GPT-5), the matches marked, grouped by vendor, pinned (`pinned`, `onPin`) and
   recent (`recent`) models first, a lazily built list (the app's picker, its `model-search.ts`
-  ported). `thinking: ComposerThinkingChip(value, onChange)`: Default / No thinking / Low / Medium
-  / High, or your levels.
+  ported). `showThinking: true` (off by default, like the context meter: it changes what the agent
+  is asked) draws the thinking chip from the controller's own state - the level in
+  `value.thinking`, the levels offered in `value.thinkingLevels` (Default for `'auto'`, No
+  thinking for `'off'`, Low, Medium, High, Extra high, Max), a pick is `setThinking` for the NEXT
+  run; no chip with fewer than two levels offered. Its words are the catalogs' `thinking` and
+  `thinking.off` / `.none` / `.low` / `.medium` / `.high` / `.xhigh` / `.max`, in all 33 languages
+  (`labels.withOverrides` changes any). `thinking: ComposerThinkingChip(value, options,
+  onChange)` still draws a chip of your own (Default / No thinking / Low / Medium / High, or your
+  levels) and wins over `showThinking`: a host that keeps the level itself keeps doing so.
+  `/think <level>` exists only with a chip and sets one of its levels. Where it differs from the
+  React composer: the thinking chip is a chip of its own beside the model chip (the web puts the
+  levels into the model chip's menu).
 - **Attachments.** "+" opens the platform's picker (`file_picker`; `attachmentOptions` - on by
   default, null for off, `pick:` your own). A picture is downscaled on the device to 1568 px /
   1.15 MP (PNG stays PNG, the rest goes as JPEG - WebP as PNG: no WebP encoder on the device; GIF

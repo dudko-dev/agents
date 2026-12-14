@@ -30,7 +30,7 @@ export 'src/agent/triage.dart'
         orchestratorTriageOption,
         triageWordOf,
         TriageOutcome;
-export 'src/config.dart';
+export 'src/config.dart' hide withRunThinking;
 export 'src/decision.dart';
 export 'src/decision_logprobs.dart';
 export 'src/decision_provider.dart';

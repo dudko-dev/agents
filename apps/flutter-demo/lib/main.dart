@@ -79,8 +79,6 @@ class _DemoAppState extends State<DemoApp> {
   );
   AgentConfig? _base;
   int _mcpVersion = -1;
-  // The composer's thinking chip: the level every stage of an agent on this device runs at.
-  String _thinking = 'off';
   final _navigator = GlobalKey<NavigatorState>();
 
   @override
@@ -165,7 +163,6 @@ class _DemoAppState extends State<DemoApp> {
         ? input
         : input.copyWith(tools: {...?input.tools, ...createFileTools(files)});
     _base = config;
-    _thinking = 'off';
     _mcpVersion = _mcp.version;
     final controller = LocalAgentController(_mcp.applyTo(config));
     setState(() {
@@ -180,19 +177,6 @@ class _DemoAppState extends State<DemoApp> {
     final spec = _base?.model;
     if (_controller is! LocalAgentController || spec is! ProviderModelSpec) return null;
     return ComposerModelChip(label: spec.model, shortLabel: spec.model.split('/').last);
-  }
-
-  void _setThinking(String level) {
-    final base = _base;
-    final c = _controller;
-    if (base == null || c is! LocalAgentController || c.value.isRunning) return;
-    setState(() => _thinking = level);
-    final next = base.copyWith(
-      thinking: level == 'off' ? null : level,
-      clear: level == 'off' ? const {'thinking'} : const {},
-    );
-    _base = next;
-    c.update(_mcp.applyTo(next));
   }
 
   void _disconnect() {
@@ -299,9 +283,10 @@ class _DemoAppState extends State<DemoApp> {
                     },
                     controller: controller,
                     model: _modelChip(),
-                    thinking: controller is LocalAgentController
-                        ? ComposerThinkingChip(value: _thinking, onChange: _setThinking)
-                        : null,
+                    // The thinking chip: the controller's own level for the NEXT run - an
+                    // agent on this device gets it as the run's `thinking`, one on a server with
+                    // each message. "Default" sends nothing.
+                    showThinking: true,
                     commands: [
                       if (controller is LocalAgentController)
                         SlashCommand(

@@ -444,6 +444,195 @@ void main() {
     });
   });
 
+  group('the thinking chip of the agent itself (showThinking)', () {
+    Finder chip() => find.byKey(const ValueKey('thinking-chip'));
+    Future<void> open(WidgetTester tester) async {
+      await tester.ensureVisible(chip());
+      await tester.pumpAndSettle();
+      await tester.tap(chip());
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('hidden by default: no chip, no /think', (tester) async {
+      final c = FakeController();
+      await pumpChat(tester, AgentChat(controller: c));
+      expect(chip(), findsNothing);
+      await type(tester, '/th');
+      expect(find.text('/think'), findsNothing);
+      await type(tester, '/think high');
+      await enter(tester);
+      expect(c.value.thinking, 'auto', reason: 'no command without the chip');
+    });
+
+    testWidgets('shown with showThinking: every level the controller offers, by its label; a pick '
+        'is setThinking', (tester) async {
+      final c = FakeController();
+      await pumpChat(tester, AgentChat(controller: c, showThinking: true));
+      expect(chip(), findsOneWidget);
+      // 'auto' reads as "Default".
+      expect(tester.getSemantics(chip()).label, 'Thinking: Default');
+      await open(tester);
+      for (final id in thinkingChoices) {
+        expect(find.byKey(ValueKey('thinking-$id')), findsOneWidget, reason: id);
+      }
+      String label(String id) => tester
+          .widget<Text>(
+            find.descendant(of: find.byKey(ValueKey('thinking-$id')), matching: find.byType(Text)),
+          )
+          .data!;
+      expect(
+        [for (final id in thinkingChoices) label(id)],
+        ['Default', 'No thinking', 'Low', 'Medium', 'High', 'Extra high', 'Max'],
+      );
+      await tester.tap(find.byKey(const ValueKey('thinking-max')));
+      await tester.pumpAndSettle();
+      expect(c.value.thinking, 'max');
+      expect(tester.getSemantics(chip()).label, 'Thinking: Max');
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('thinking-xhigh')));
+      await tester.pumpAndSettle();
+      expect(c.value.thinking, 'xhigh');
+      expect(tester.getSemantics(chip()).label, 'Thinking: Extra high');
+    });
+
+    testWidgets('only the levels offered; other levels on the live chat keep the draft', (
+      tester,
+    ) async {
+      final c = FakeController(thinking: 'high', thinkingLevels: const ['auto', 'off', 'high']);
+      await pumpChat(tester, AgentChat(controller: c, showThinking: true));
+      expect(tester.getSemantics(chip()).label, 'Thinking: High');
+      await open(tester);
+      expect(find.byKey(const ValueKey('thinking-auto')), findsOneWidget);
+      expect(find.byKey(const ValueKey('thinking-off')), findsOneWidget);
+      expect(find.byKey(const ValueKey('thinking-high')), findsOneWidget);
+      for (final id in ['low', 'medium', 'xhigh', 'max']) {
+        expect(find.byKey(ValueKey('thinking-$id')), findsNothing, reason: id);
+      }
+      await tester.tap(find.byKey(const ValueKey('thinking-off')));
+      await tester.pumpAndSettle();
+      expect(c.value.thinking, 'off');
+      // The model changed: its levels on the live chat, what was typed kept.
+      await type(tester, 'a draft');
+      c.setThinkingLevels(['auto', 'low', 'max']);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(chip()).label, 'Thinking: Default');
+      expect(tester.widget<TextField>(input).controller!.text, 'a draft');
+      await open(tester);
+      expect(find.byKey(const ValueKey('thinking-max')), findsOneWidget);
+      expect(find.byKey(const ValueKey('thinking-off')), findsNothing);
+    });
+
+    testWidgets('the labels are the language\'s and a host\'s own', (tester) async {
+      final c = FakeController();
+      await pumpChat(
+        tester,
+        AgentChat(
+          controller: c,
+          showThinking: true,
+          labels: AgentLabels.forLocale('de').withOverrides({'thinking.max': 'Volle Kraft'}),
+        ),
+      );
+      final de = AgentLabels.forLocale('de');
+      expect(de.t('thinking.xhigh'), isNot('Extra high'));
+      await open(tester);
+      expect(find.text(de.t('thinking.xhigh')), findsOneWidget);
+      expect(find.text('Volle Kraft'), findsOneWidget);
+      expect(find.text('Max'), findsNothing);
+    });
+
+    testWidgets('fewer than two levels offered: no chip, no /think', (tester) async {
+      final c = FakeController(thinkingLevels: const ['auto']);
+      await pumpChat(tester, AgentChat(controller: c, showThinking: true));
+      expect(chip(), findsNothing);
+      await type(tester, '/th');
+      expect(find.text('/think'), findsNothing);
+    });
+
+    testWidgets('/think sets a level offered and ignores the rest', (tester) async {
+      final c = FakeController(thinkingLevels: const ['auto', 'off', 'high', 'max']);
+      await pumpChat(tester, AgentChat(controller: c, showThinking: true));
+      await type(tester, '/th');
+      expect(find.text('/think'), findsOneWidget);
+      expect(find.text('Set thinking: auto | off | high | max'), findsOneWidget);
+      await type(tester, '/think max');
+      await enter(tester);
+      expect(c.value.thinking, 'max');
+      await type(tester, '/think low');
+      await enter(tester);
+      expect(c.value.thinking, 'max', reason: 'not offered');
+      await type(tester, '/think OFF');
+      await enter(tester);
+      expect(c.value.thinking, 'off');
+      expect(
+        c.calls.where((x) => x.startsWith('run:')),
+        isEmpty,
+        reason: 'a command, not a message',
+      );
+    });
+
+    testWidgets("a host's own chip wins, whatever showThinking says", (tester) async {
+      final c = FakeController();
+      final picked = <String>[];
+      await pumpChat(
+        tester,
+        AgentChat(
+          controller: c,
+          showThinking: true,
+          thinking: ComposerThinkingChip(value: 'none', onChange: picked.add),
+        ),
+      );
+      expect(chip(), findsOneWidget);
+      expect(tester.getSemantics(chip()).label, 'Thinking: No thinking');
+      await open(tester);
+      // The host chip's default levels: off / none / low / medium / high.
+      expect(find.byKey(const ValueKey('thinking-none')), findsOneWidget);
+      expect(find.byKey(const ValueKey('thinking-auto')), findsNothing);
+      expect(find.byKey(const ValueKey('thinking-max')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('thinking-high')));
+      await tester.pumpAndSettle();
+      expect(picked, ['high']);
+      expect(c.value.thinking, 'auto', reason: 'the host keeps the level itself');
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('320 px, ${brightness.name}: the chip and its open menu fit - a11y', (
+        tester,
+      ) async {
+        final c = FakeController(thinking: 'xhigh');
+        await pumpChat(
+          tester,
+          AgentChat(
+            controller: c,
+            showThinking: true,
+            model: ComposerModelChip(
+              label: 'A model with a long name',
+              shortLabel: 'Model',
+              options: const [ComposerModelOption(id: 'a', label: 'A')],
+              onSelect: (_) {},
+            ),
+          ),
+          size: const Size(320, 640),
+          brightness: brightness,
+        );
+        expect(tester.takeException(), isNull);
+        expect(tester.getSemantics(chip()).label, 'Thinking: Extra high');
+        await a11y(tester);
+        await open(tester);
+        expect(tester.takeException(), isNull);
+        // Every level is on the screen, a full target each.
+        for (final id in thinkingChoices) {
+          final box = tester.getRect(find.byKey(ValueKey('thinking-$id')));
+          expect(box.left, greaterThanOrEqualTo(0), reason: id);
+          expect(box.right, lessThanOrEqualTo(320), reason: id);
+          expect(box.top, greaterThanOrEqualTo(0), reason: id);
+          expect(box.bottom, lessThanOrEqualTo(640), reason: id);
+          expect(box.height, greaterThanOrEqualTo(44), reason: id);
+        }
+        await a11y(tester);
+      });
+    }
+  });
+
   for (final width in [320.0, 390.0]) {
     for (final brightness in Brightness.values) {
       testWidgets('${width.round()} px, ${brightness.name}: the palette, notices, chips - a11y', (

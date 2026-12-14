@@ -21,6 +21,7 @@ const anthropicLevelBudgets = {
   'medium': 8192,
   'high': 16384,
   'xhigh': 32768,
+  'max': 49152,
 };
 
 const _jsonTool = 'json';

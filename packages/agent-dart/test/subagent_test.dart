@@ -334,6 +334,41 @@ void main() {
       expect(systemOf(childReq), isNot(contains('HELPERS')));
     });
 
+    test(
+      "thinking: a helper thinks as the run that started it (RunOptions.thinking), else the config's",
+      () async {
+        server = await helperServer();
+        AgentConfig config() => AgentConfig(
+          model: spec(server),
+          planning: false,
+          synthesize: false,
+          thinking: 'low',
+          tools: {'read': tool('Read.', readOnly: true)},
+          subagents: const SubagentsConfig(dynamic: true),
+          logLevel: 'silent',
+        );
+        List<Object?> effort(bool helper) => [
+          for (final r in server.requests)
+            if (userOf(r).contains('SUBTASK') == helper) r['reasoning_effort'],
+        ];
+        await (await createAgent(config())).run('Find it', const RunOptions(thinking: 'high'));
+        expect(effort(false), ['high', 'high']);
+        expect(effort(true), isNotEmpty);
+        expect(effort(true), everyElement('high'));
+        server.requests.clear();
+        // false (the provider's default) reaches the helper too: the config's level is not sent.
+        await (await createAgent(config())).run('Find it', const RunOptions(thinking: false));
+        expect(effort(false), [null, null]);
+        expect(effort(true), isNotEmpty);
+        expect(effort(true), everyElement(isNull));
+        server.requests.clear();
+        // Without an override the helper has the config's, as before.
+        await (await createAgent(config())).run('Find it');
+        expect(effort(true), isNotEmpty);
+        expect(effort(true), everyElement('low'));
+      },
+    );
+
     test('a refused spawn is a failed tool call the model reads; nothing starts', () async {
       server = await helperServer(spawnArgs: {'task': 'SUBTASK', 'model': 'gpt-5'});
       final agent = await createAgent(

@@ -134,7 +134,8 @@ class ModelCallOptions {
   final int? maxOutputTokens;
   final double? temperature;
 
-  /// The portable thinking level ('none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh').
+  /// The portable thinking level ('none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' |
+  /// 'max').
   final String? reasoning;
   final ProviderOptionsMap? providerOptions;
   final AbortSignal? abortSignal;
