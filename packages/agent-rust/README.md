@@ -8,7 +8,9 @@ the same prompts word for word and the same decisions as [`@dudko.dev/agent-web`
 and its Dart port [`dudko_agent`](../agent-dart). Names are snake_case in Rust and the TypeScript
 names on the wire. Bring your own key: every call goes from your process straight to the provider.
 
-Stage 1 is the core loop, stage 2 the MCP client, the pipeline engine and the Orchestrator mode.
+Stage 1 is the core loop, stage 2 the MCP client, the pipeline engine and the Orchestrator mode,
+stages 3 and 4 MCP's elicitation, persistence, the call journal and the gateway, stage 5 their
+hardening.
 Not on crates.io yet (`publish = false`).
 
 ## Use
@@ -310,9 +312,19 @@ The entry shape is the Node core's (`kind: "model" | "tool"`, positions `<segmen
 `<segment>.<n>.t<i>`); the hashes are of THIS crate's requests, so a journal is replayed by the
 core that wrote it.
 
+A reply's tool-call parts (and its end) are held back in the stream until the reply is on
+record. The crate's own tool loop runs tools only after the stream has ended, so a whole run
+cannot tell the difference; the hold is what keeps the promise for any consumer of a
+`JournaledModel`'s stream that acts on a tool call as it arrives, and it is tested there, at the
+stream (`src/agent/journal.rs`).
+
+A helper's run (`spawn_subagent`) and a graph node's write no snapshot and no journal entry of
+their own: the store holds the run the host started, nothing else.
+
 ## The HTTP + SSE gateway
 
-Behind the cargo feature `gateway` (axum; off by default, so a host that embeds the agent
+Behind the cargo feature `gateway` (axum, with hyper's connection builder for the accept loop
+and `subtle` for the token comparison; off by default, so a host that embeds the agent
 compiles none of it): agent-protocol's API (protocol `1`) over this crate's agent, in memory, in
 one process.
 
@@ -334,20 +346,35 @@ gateway scenarios against it (all 10).
 
 Its guards (each a `guard_*` test in `tests/gateway.rs`, with a mutation check): loopback only
 unless a bearer token is set (`bind`); the token on every route but `/healthz`, compared in
-constant time, never printed; a body bounded by its declared length before it is read and again
-while it streams (64 KiB), and given up on when it does not arrive; a message's length; an id in
+constant time (`subtle`: the digests of both sides, every token of a rotation, joined without a
+branch), never printed; a request head that does not arrive in `head_timeout_ms` (10 s) is
+answered `408` and the connection closed (`serve` only: a host that mounts `gateway.router()`
+in its own server sets its own); a body bounded by its declared length before it is read and
+again while it streams (64 KiB), and given up on when it does not arrive; a session's event log
+bounded in events and in bytes (`max_session_events` 20 000, `max_session_event_bytes` 8 MiB:
+the oldest go first, the newest is always kept); a message's length; an id in
 a route is `[A-Za-z0-9_-]{1,64}` and the raw path is never decoded - there is no route that reads
 a file; a cursor is three bounded integers; the messages waiting in a session, the sessions in
-memory and the open event streams are bounded; an answer is checked for its kind, taken once,
-only in its own session; a refusal never runs the call; a stopped turn's item takes no answer.
+memory and the open event streams are bounded; at most 256 items are kept per session (one
+that waits is never dropped) and at most 16 answers that came before their item are held for a
+turn (one of the wrong kind is dropped, not given to the item); an answer is checked for its
+kind, taken once, only in its own session; a refusal never runs the call; a stopped turn's item
+takes no answer.
 
-What it is not: durable (everything is lost with the process; one session's event log grows
-with the session); a turn that waits for a person stays a running `Agent::run` here - it is
+Both 408s are the reference server's: its `node:http` answers a request that does not arrive in
+time with a bare `408 Request Timeout` and `Connection: close` - no JSON body, because the
+protocol's error codes have none for it. A connection that is idle between requests is closed
+at the same deadline without an answer. A reader whose cursor is older than the oldest event
+still kept gets every kept event after it, from the oldest on - the protocol's rule ("every
+stored frame after the cursor") applied to a log that was pruned, which is what the reference
+does when an operator prunes its table; there is no gap marker in the protocol, so none is
+invented here.
+
+What it is not: durable (everything is lost with the process); a turn that waits for a person stays a running `Agent::run` here - it is
 SHOWN as parked, but nothing is parked and resumed, and its attempt stays `1`; no static
 subagents or pipelines as child streams (those routes answer 404); no visitor auth, page context
-or `steer` switch; no limit on how long a client may take to send its request HEAD (put it
-behind a proxy that has one before it faces a network). It answers 408 `request_timeout` for a
-body that does not arrive, a code the protocol's list does not have.
+or `steer` switch. The body's deadline is 10 s from the head (the reference has one 30 s
+deadline for the whole request).
 
 ## Not yet (later stages)
 
@@ -369,8 +396,11 @@ Nothing of these is in the public API, half-made or as a stub:
   and model tiers as a node's worker.
 - **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
   (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node
-  core's `pending` / `answer` entries (a parked call), nested scopes (a helper's and a node's
-  calls are not journaled: they run again), compaction calls. Of persistence: the run lease and
+  core's `pending` / `answer` entries (a parked call), nested scopes (a helper's calls are not
+  journaled: on a resume the helper runs again; the Node core keeps them under the parent call's
+  position, with its rerun marks and parked calls, which is not ported - and a graph node's run
+  is not journaled in the Node core either: a resumed graph replays its recorded visits, which
+  is the graph resume named above), compaction calls. Of persistence: the run lease and
   shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
   an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.

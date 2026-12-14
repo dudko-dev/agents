@@ -352,9 +352,51 @@ async fn guard_a_bearer_token_is_required_on_every_route_but_health() {
         (200, json!({"status": "ok"}))
     );
     assert_eq!(get(&format!("{}/readyz", s.url)).await.0, 200);
-    // The settings never print a token.
-    let printed = format!("{:?}", GatewayAuth::Bearer(vec![old.clone()]));
-    assert!(!printed.contains(&old), "{printed}");
+}
+
+#[test]
+fn guard_the_settings_never_print_a_token() {
+    let (old, new) = (token("old"), token("new"));
+    let auth = GatewayAuth::Bearer(vec![old.clone(), new.clone()]);
+    let options = GatewayOptions {
+        auth: auth.clone(),
+        ..Default::default()
+    };
+    for printed in [
+        format!("{auth:?}"),
+        format!("{auth:#?}"),
+        format!("{options:?}"),
+        format!("{options:#?}"),
+    ] {
+        assert!(printed.contains("Bearer"), "{printed}");
+        assert!(
+            !printed.contains(&old) && !printed.contains(&new),
+            "{printed}"
+        );
+        // Not a part of one either.
+        assert!(!printed.contains(&"x".repeat(12)), "{printed}");
+    }
+}
+
+#[test]
+fn guard_every_token_of_a_rotation_is_compared() {
+    let tokens = [token("first"), token("middle"), token("last")];
+    let check = BearerCheck::new(&tokens);
+    for t in &tokens {
+        assert!(check.check(Some(&format!("Bearer {t}"))), "{t}");
+    }
+    assert!(!check.check(Some(&format!("Bearer {}", token("none")))));
+    // One byte off anywhere is another token: the first, a middle and the last byte.
+    let known = &tokens[0];
+    for at in [0, known.len() / 2, known.len() - 1] {
+        let mut bytes = known.clone().into_bytes();
+        bytes[at] ^= 1;
+        let near = String::from_utf8(bytes).unwrap();
+        assert!(!check.check(Some(&format!("Bearer {near}"))), "{at}");
+        assert!(!constant_time_equal(known.as_bytes(), near.as_bytes()));
+    }
+    assert!(constant_time_equal(b"", b""));
+    assert!(!constant_time_equal(b"", b"a"));
 }
 
 #[test]
@@ -421,9 +463,99 @@ async fn guard_a_body_that_does_not_arrive_is_given_up_on() {
     let s = served(|o| o.body_timeout_ms = 200).await;
     let request = b"POST /sessions HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: 20\r\n\r\n{\"mess";
     let started = std::time::Instant::now();
-    let answer = raw(&s.url, request, Duration::from_secs(4)).await;
+    let answer = until_closed(&s.url, request, Duration::from_secs(4))
+        .await
+        .expect("the connection is closed");
     assert!(answer.starts_with("HTTP/1.1 408"), "{answer}");
     assert!(started.elapsed() < Duration::from_secs(3));
+    // What the reference gateway's HTTP server answers: the status, the connection closed and
+    // no body - the protocol's error codes have none for this, and none is invented.
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    assert!(
+        head.to_lowercase().contains("connection: close"),
+        "{answer}"
+    );
+    assert_eq!(body, "", "{answer}");
+    assert!(!answer.contains("error"), "{answer}");
+    // Nothing was started with half a message.
+    assert_eq!(s._model.requests().len(), 0);
+}
+
+// ── the request's head ───────────────────────────────────────────────────
+
+/// What the server sends on a connection until it closes it (or `wait` is over: then `None`).
+async fn until_closed(url: &str, request: &[u8], wait: Duration) -> Option<String> {
+    let addr = url.strip_prefix("http://").unwrap();
+    let mut socket = tokio::net::TcpStream::connect(addr).await.unwrap();
+    socket.write_all(request).await.unwrap();
+    let mut out = vec![];
+    let closed = tokio::time::timeout(wait, async {
+        let mut chunk = [0u8; 4096];
+        loop {
+            match socket.read(&mut chunk).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => out.extend_from_slice(&chunk[..n]),
+            }
+        }
+    })
+    .await
+    .is_ok();
+    closed.then(|| String::from_utf8_lossy(&out).to_string())
+}
+
+const HEAD_TIMEOUT: &str = "HTTP/1.1 408 Request Timeout\r\nConnection: close\r\n\r\n";
+
+#[tokio::test]
+async fn guard_a_request_head_that_does_not_arrive_is_answered_408_and_the_connection_closed() {
+    let s = served(|o| o.head_timeout_ms = 300).await;
+    // A slow loris: the request line and a header, and never the empty line that ends them.
+    for sent in [
+        &b"POST /sessions HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\n"[..],
+        b"GET /hea",
+        // Nothing at all: a connection that is only held open.
+        b"",
+    ] {
+        let started = std::time::Instant::now();
+        let answer = until_closed(&s.url, sent, Duration::from_secs(5)).await;
+        let took = started.elapsed();
+        assert_eq!(
+            answer.as_deref(),
+            Some(HEAD_TIMEOUT),
+            "{:?}",
+            String::from_utf8_lossy(sent)
+        );
+        assert!(
+            took >= Duration::from_millis(250) && took < Duration::from_secs(3),
+            "{took:?}"
+        );
+    }
+    // No route ran for any of them.
+    assert_eq!(s._model.requests().len(), 0);
+    // A head that arrives in time is served as ever.
+    let whole = b"GET /healthz HTTP/1.1\r\nhost: x\r\n\r\n";
+    let answer = raw(&s.url, whole, Duration::from_secs(3)).await;
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    // A connection that only idles after its answer is closed without a second answer.
+    let answer = until_closed(&s.url, whole, Duration::from_secs(5))
+        .await
+        .expect("an idle connection is closed");
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert_eq!(answer.matches("HTTP/1.1").count(), 1, "{answer}");
+    assert!(answer.ends_with("{\"status\":\"ok\"}"), "{answer}");
+}
+
+#[tokio::test]
+async fn an_open_event_stream_is_not_cut_by_the_head_deadline() {
+    let s = served(|o| {
+        o.head_timeout_ms = 200;
+        o.sse_keep_alive_ms = 100;
+    })
+    .await;
+    let id = one_turn(&s).await;
+    let request = format!("GET /sessions/{id}/events HTTP/1.1\r\nhost: x\r\n\r\n");
+    // Four deadlines long: the stream is still open.
+    let closed = until_closed(&s.url, request.as_bytes(), Duration::from_millis(800)).await;
+    assert_eq!(closed, None);
 }
 
 #[tokio::test]
@@ -666,7 +798,115 @@ async fn an_idle_stream_is_kept_alive_and_ends_when_the_gateway_closes() {
     assert!(text.contains(": keep-alive\n\n"));
 }
 
-// ── answers ──────────────────────────────────────────────────────────────
+// ── the event log ────────────────────────────────────────────────────────
+
+/// Every frame of the session's stream from `after` up to a turn's end: (cursor, event).
+async fn frames(s: &Served, id: &str, after: &str) -> Vec<(String, Value)> {
+    let url = format!("{}/sessions/{id}/events?after={after}", s.url);
+    let response = client().get(url).send().await.unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    let mut stream = response.bytes_stream();
+    let (mut text, mut out) = (String::new(), vec![]);
+    let read = async {
+        while let Some(chunk) = stream.next().await {
+            text.push_str(&String::from_utf8_lossy(&chunk.unwrap()));
+            while let Some(end) = text.find("\n\n") {
+                let frame: String = text.drain(..end + 2).collect();
+                for line in frame.lines() {
+                    if let Some(data) = line.strip_prefix("data: ") {
+                        let frame: Value = serde_json::from_str(data).unwrap();
+                        let cursor = frame["cursor"].as_str().unwrap().to_string();
+                        out.push((cursor, frame["event"].clone()));
+                    }
+                }
+                if out.last().is_some_and(|f| ended(&f.1)) {
+                    return;
+                }
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), read)
+        .await
+        .expect("the stream gets there");
+    out
+}
+
+/// A session whose one turn is over.
+async fn one_turn(s: &Served) -> String {
+    let id = create(s, "hi").await;
+    state_when(s, &id, |v| v["status"] == "idle").await;
+    id
+}
+
+fn types(frames: &[(String, Value)]) -> Vec<String> {
+    frames
+        .iter()
+        .map(|f| f.1["type"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[tokio::test]
+async fn guard_a_sessions_event_log_keeps_the_newest_events_only() {
+    // The whole turn, for what it is without a bound.
+    let open = served(|_| {}).await;
+    let id = one_turn(&open).await;
+    let whole = frames(&open, &id, "0:0:0").await;
+    assert!(whole.len() > 4, "{}", whole.len());
+    assert_eq!(whole[0].1["type"], "turn.started");
+
+    let s = served(|o| o.max_session_events = 4).await;
+    let id = one_turn(&s).await;
+    // A reader from the start gets what is kept: the newest four, in order, and no more.
+    let kept = frames(&s, &id, "0:0:0").await;
+    assert_eq!(types(&kept), types(&whole[whole.len() - 4..]));
+    assert_eq!(kept.last().unwrap().1["type"], "turn.ended");
+    // A cursor that fell off the kept window (the turn's first frame) reads the same: every
+    // stored frame after it, as a pruned log of the reference gateway is read - no error, no
+    // frame of another shape.
+    assert_eq!(frames(&s, &id, "1:0:0").await, kept);
+    // A cursor inside the window reads exactly what follows it.
+    assert_eq!(frames(&s, &id, &kept[1].0).await, kept[2..]);
+    // The session itself is whole: the bound is on the stream's log only.
+    let (_, view) = get(&format!("{}/sessions/{id}", s.url)).await;
+    assert_eq!(view["turns"][0]["status"], "completed");
+    assert_eq!(view["history"].as_array().unwrap().len(), 2);
+    // The next turn is logged and read like the first.
+    post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "hi"}),
+    )
+    .await;
+    state_when(&s, &id, |v| v["turn"] == 2 && v["status"] == "idle").await;
+    let next = frames(&s, &id, &kept[3].0).await;
+    assert_eq!(next.len(), 4);
+    assert!(next.iter().all(|f| f.0.starts_with("2:")), "{next:?}");
+}
+
+#[tokio::test]
+async fn guard_a_sessions_event_log_is_bounded_in_bytes_and_keeps_its_newest_event() {
+    let open = served(|_| {}).await;
+    let id = one_turn(&open).await;
+    let whole = frames(&open, &id, "0:0:0").await;
+    let size = |f: &[(String, Value)]| f.iter().map(|f| f.1.to_string().len()).sum::<usize>();
+    // Room for the last three events of such a turn, with a little to spare (ids differ).
+    let cap = size(&whole[whole.len() - 3..]) + 10;
+    assert!(size(&whole) > cap);
+
+    let s = served(|o| o.max_session_event_bytes = cap).await;
+    let id = one_turn(&s).await;
+    let kept = frames(&s, &id, "0:0:0").await;
+    assert!(size(&kept) <= cap, "{} > {cap}", size(&kept));
+    assert!(kept.len() < whole.len() && !kept.is_empty());
+    assert_eq!(kept.last().unwrap().1["type"], "turn.ended");
+
+    // A bound smaller than one event: the newest event is still served.
+    let s = served(|o| o.max_session_event_bytes = 1).await;
+    let id = one_turn(&s).await;
+    let kept = frames(&s, &id, "0:0:0").await;
+    assert_eq!(types(&kept), ["turn.ended"]);
+}
+
+// ── answers ───────────────────────────────────────────────────────────────
 
 /// A session whose turn waits for the approval of `write_note`: its id and the item's.
 async fn waiting_for_approval(s: &Served) -> (String, String) {
@@ -680,7 +920,7 @@ async fn waiting_for_approval(s: &Served) -> (String, String) {
 }
 
 #[tokio::test]
-async fn guard_an_answer_is_checked_for_its_kind_taken_once_and_only_in_its_own_session() {
+async fn guard_an_answer_is_checked_for_its_kind_and_taken_once() {
     let s = served(|_| {}).await;
     let (id, item) = waiting_for_approval(&s).await;
     let answers = format!("{}/sessions/{id}/answers/{item}", s.url);
@@ -704,17 +944,7 @@ async fn guard_an_answer_is_checked_for_its_kind_taken_once_and_only_in_its_own_
         0,
         "a refused answer decides nothing"
     );
-    // The item is this session's: another session has no such item, whatever it runs.
-    let other = create(&s, "hi").await;
-    state_when(&s, &other, |v| v["status"] == "idle").await;
-    let (status, body) = post(
-        &format!("{}/sessions/{other}/answers/{item}", s.url),
-        json!({"approved": true}),
-    )
-    .await;
-    assert_eq!((status, &body["error"]["code"]), (404, &json!("not_found")));
-    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
-
+    // (Its own session: `guard_an_answer_sent_to_another_session_decides_nothing`.)
     let (status, body) = post(&answers, json!({"approved": true})).await;
     assert_eq!(
         (status, body),
@@ -729,6 +959,57 @@ async fn guard_an_answer_is_checked_for_its_kind_taken_once_and_only_in_its_own_
         (status, &body["error"]["code"]),
         (409, &json!("already_answered"))
     );
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn guard_an_answer_sent_to_another_session_decides_nothing() {
+    let s = served(|_| {}).await;
+    let (id, item) = waiting_for_approval(&s).await;
+    // An idle session has no such item ...
+    let idle = one_turn(&s).await;
+    let (status, body) = post(
+        &format!("{}/sessions/{idle}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!((status, &body["error"]["code"]), (404, &json!("not_found")));
+    // ... a session whose turn runs holds the answer for ITS turn (which never asks) ...
+    let running = create(&s, "PLEASE-HOLD").await;
+    state_when(&s, &running, |v| v["status"] == "running").await;
+    let (status, body) = post(
+        &format!("{}/sessions/{running}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!((status, &body["held"]), (202, &json!(true)), "{body}");
+    // ... and one that waits for a person on its own item has no place for it at all.
+    let (parked, own) = waiting_for_approval(&s).await;
+    assert_ne!(own, item);
+    let (status, _) = post(
+        &format!("{}/sessions/{parked}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 404);
+    // None of the three answered the first session's question: it still waits, unanswered,
+    // and its call has not run - nor has the other parked session's.
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    for (session, request) in [(&id, &item), (&parked, &own)] {
+        let (_, view) = get(&format!("{}/sessions/{session}", s.url)).await;
+        assert_eq!(view["status"], "parked");
+        assert_eq!(view["parked"]["requests"][0]["requestId"], **request);
+        assert_eq!(view["parked"]["answered"], json!([]));
+    }
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+    // Sent to its own session, the same answer decides it.
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    state_when(&s, &id, |v| v["status"] == "idle").await;
     assert_eq!(s.notes.load(Ordering::SeqCst), 1);
 }
 

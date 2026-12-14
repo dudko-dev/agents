@@ -27,13 +27,18 @@ required-features = ["gateway"]
 [features]
 # The HTTP + SSE gateway (`dudko_agent::gateway`): pulls axum in. Off by default - the library
 # itself needs no HTTP server.
-gateway = ["dep:axum"]
+gateway = ["dep:axum", "dep:hyper", "dep:hyper-util", "dep:subtle"]
 
 [dependencies]
 async-stream = "0.3"
 async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"], optional = true }
 base64 = "0.22"
+# The gateway's own accept loop (a deadline on a request's head) and its token comparison. All
+# three are in the tree already (axum, rustls): no new crate, only direct use.
+hyper = { version = "1", default-features = false, features = ["http1", "server"], optional = true }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio", "service", "server-graceful"], optional = true }
+subtle = { version = "2", default-features = false, optional = true }
 futures = "0.3"
 regex = "1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "json"] }
@@ -58,3 +63,5 @@ type_complexity = "allow"
 [dev-dependencies]
 # The test ES256 key of the enterprise tests (already in the tree through rustls).
 ring = "0.17"
+# Paused time: the clocks of a call are tested without waiting a minute.
+tokio = { version = "1", features = ["test-util"] }

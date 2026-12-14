@@ -32,6 +32,9 @@ const HELD_MAX: usize = 16;
 pub(crate) struct SessionLimits {
     pub max_queued_messages: usize,
     pub history_max_chars: usize,
+    /// The event log: rows at most, and their JSON's bytes at most.
+    pub max_events: usize,
+    pub max_event_bytes: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -89,7 +92,9 @@ struct State {
     ended: bool,
     history: Vec<(String, String)>,
     turns: Vec<Value>,
-    rows: Vec<(Cursor, Arc<str>)>,
+    rows: VecDeque<(Cursor, Arc<str>)>,
+    /// The size of `rows` as JSON.
+    rows_bytes: usize,
     items: IndexMap<String, Item>,
 }
 
@@ -135,15 +140,27 @@ impl Session {
         if s.rows.get(at).is_some_and(|r| r.0 == cursor) {
             return;
         }
-        s.rows.insert(at, (cursor, event.to_string().into()));
+        let json: Arc<str> = event.to_string().into();
+        s.rows_bytes += json.len();
+        s.rows.insert(at, (cursor, json));
+        // The log is bounded: the oldest rows go first, the newest always stays.
+        while s.rows.len() > 1
+            && (s.rows.len() > self.limits.max_events || s.rows_bytes > self.limits.max_event_bytes)
+        {
+            let Some((_, json)) = s.rows.pop_front() else {
+                break;
+            };
+            s.rows_bytes -= json.len();
+        }
         self.rows.send_modify(|n| *n += 1);
     }
 
-    /// The rows after `after`, at most `limit`.
+    /// The rows after `after`, at most `limit`. A cursor older than the kept rows gets them
+    /// from the oldest one: every stored row after the cursor, and no word about the rest.
     pub fn rows_after(&self, after: Cursor, limit: usize) -> Vec<(Cursor, Arc<str>)> {
         let s = self.state.lock().unwrap();
         let from = s.rows.partition_point(|r| r.0 <= after);
-        s.rows[from..].iter().take(limit).cloned().collect()
+        s.rows.iter().skip(from).take(limit).cloned().collect()
     }
 
     pub fn subscribe(&self) -> watch::Receiver<u64> {
@@ -660,5 +677,268 @@ impl Session {
             running.cancel.cancel();
             s.stopping = true;
         }
+    }
+}
+
+/// The parts of a session no request can reach on purpose: an item's id is the run's own (a
+/// time and a counter), so a client cannot name one before it exists. Each `guard_*` test here
+/// has a mutation check, like those of `tests/gateway.rs`.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use futures::FutureExt;
+    use std::time::Duration;
+
+    /// A session whose first turn runs and never ends (its agent is never built).
+    fn running() -> Arc<Session> {
+        let session = Session::new(
+            "s".into(),
+            SessionLimits {
+                max_queued_messages: 10,
+                history_max_chars: 1000,
+                max_events: 1000,
+                max_event_bytes: 1_000_000,
+            },
+        );
+        let message = Incoming {
+            id: "m".into(),
+            text: "hello".into(),
+            thinking: None,
+        };
+        assert_eq!(session.accept_message(message, false), Ok(Accepted::Queued));
+        let never: AgentOf = Arc::new(|_| futures::future::pending().boxed());
+        session.pump(&never);
+        assert!(session.state.lock().unwrap().running.is_some());
+        session
+    }
+
+    fn object(value: Value) -> Map<String, Value> {
+        value.as_object().cloned().unwrap()
+    }
+
+    fn approve() -> Map<String, Value> {
+        object(json!({"approved": true}))
+    }
+
+    fn held(session: &Session) -> usize {
+        let s = session.state.lock().unwrap();
+        s.running.as_ref().map_or(0, |r| r.held.len())
+    }
+
+    fn code(result: std::result::Result<(ParkedKind, bool), HttpError>) -> &'static str {
+        result.err().map_or("", |e| e.code)
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_came_early_is_the_items_answer_when_it_fits() {
+        let session = running();
+        assert_eq!(
+            session.accept_answer("a1", approve()),
+            Ok((ParkedKind::Approval, true))
+        );
+        let answer = session
+            .ask(
+                "a1",
+                ParkedKind::Approval,
+                json!({}),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(answer, approve());
+        // Taken once: the item is answered, and nothing is held any more.
+        assert_eq!(held(&session), 0);
+        assert_eq!(
+            code(session.accept_answer("a1", approve())),
+            "already_answered"
+        );
+    }
+
+    #[tokio::test]
+    async fn guard_a_held_answer_of_the_wrong_kind_is_dropped_not_given_to_the_item() {
+        let session = running();
+        // Held as a tool result (its shape says so) ...
+        assert_eq!(
+            session.accept_answer("x1", object(json!({"output": {"approved": true}}))),
+            Ok((ParkedKind::Tool, true))
+        );
+        // ... and the item of that id turns out to be an approval: the question is asked for
+        // real, the held answer decides nothing.
+        let asking = {
+            let session = session.clone();
+            tokio::spawn(async move {
+                session
+                    .ask(
+                        "x1",
+                        ParkedKind::Approval,
+                        json!({}),
+                        CancellationToken::new(),
+                    )
+                    .await
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!asking.is_finished(), "the held answer answered the item");
+        assert_eq!(held(&session), 0, "a dropped answer is not kept");
+        {
+            let s = session.state.lock().unwrap();
+            assert!(s.items["x1"].state == ItemState::Pending);
+        }
+        // Still not an answer to an approval when it is sent again ...
+        assert_eq!(
+            code(session.accept_answer("x1", object(json!({"output": 1})))),
+            "invalid_answer"
+        );
+        // ... and the person's own decides it.
+        let refuse = object(json!({"approved": false}));
+        assert_eq!(
+            session.accept_answer("x1", refuse.clone()),
+            Ok((ParkedKind::Approval, false))
+        );
+        assert_eq!(asking.await.unwrap().unwrap(), refuse);
+
+        // The other way round: an approval held for what turns out to be a question.
+        assert_eq!(
+            session.accept_answer("x2", approve()),
+            Ok((ParkedKind::Approval, true))
+        );
+        let asking = {
+            let session = session.clone();
+            tokio::spawn(async move {
+                session
+                    .ask("x2", ParkedKind::Tool, json!({}), CancellationToken::new())
+                    .await
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!asking.is_finished());
+        asking.abort();
+    }
+
+    #[tokio::test]
+    async fn guard_at_most_sixteen_answers_are_held_for_a_turn() {
+        let session = running();
+        for i in 0..HELD_MAX {
+            assert_eq!(
+                session.accept_answer(&format!("h{i}"), approve()),
+                Ok((ParkedKind::Approval, true)),
+                "{i}"
+            );
+        }
+        assert_eq!(HELD_MAX, 16);
+        assert_eq!(held(&session), 16);
+        // One more id has no place: it is not an answer to anything.
+        let refused = session.accept_answer("one-more", approve());
+        assert_eq!(refused.as_ref().err().map(|e| e.status), Some(404));
+        assert_eq!(held(&session), 16);
+        // An id already held is answered again in place, not counted twice.
+        let other = object(json!({"approved": false}));
+        assert_eq!(
+            session.accept_answer("h0", other.clone()),
+            Ok((ParkedKind::Approval, true))
+        );
+        assert_eq!(held(&session), 16);
+        // A held answer that is taken frees its place.
+        let answer = session
+            .ask(
+                "h0",
+                ParkedKind::Approval,
+                json!({}),
+                CancellationToken::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(answer, other);
+        assert_eq!(
+            session.accept_answer("one-more", approve()),
+            Ok((ParkedKind::Approval, true))
+        );
+        // And the refused one was never held: its item, when it comes, waits for a person.
+        let session = running();
+        for i in 0..=HELD_MAX {
+            let _ = session.accept_answer(&format!("h{i}"), approve());
+        }
+        let last = format!("h{HELD_MAX}");
+        let asked = session.ask(
+            &last,
+            ParkedKind::Approval,
+            json!({}),
+            CancellationToken::new(),
+        );
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), asked)
+                .await
+                .is_err(),
+            "the seventeenth answer was held after all"
+        );
+    }
+
+    #[tokio::test]
+    async fn guard_at_most_256_items_are_kept_and_one_that_waits_is_never_dropped() {
+        let session = running();
+        // An item that waits for its person, older than everything that follows.
+        let waiting = {
+            let session = session.clone();
+            tokio::spawn(async move {
+                session
+                    .ask(
+                        "waits",
+                        ParkedKind::Approval,
+                        json!({}),
+                        CancellationToken::new(),
+                    )
+                    .await
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        // Then more answered items than are kept.
+        for i in 0..ITEMS_KEPT + 40 {
+            let id = format!("i{i}");
+            // (Sent to the item itself: nothing is held while the turn waits for a person.)
+            let asking = {
+                let (session, id) = (session.clone(), id.clone());
+                tokio::spawn(async move {
+                    session
+                        .ask(
+                            &id,
+                            ParkedKind::Approval,
+                            json!({}),
+                            CancellationToken::new(),
+                        )
+                        .await
+                })
+            };
+            while !session.state.lock().unwrap().items.contains_key(&id) {
+                tokio::task::yield_now().await;
+            }
+            assert_eq!(
+                session.accept_answer(&id, approve()),
+                Ok((ParkedKind::Approval, false))
+            );
+            asking.await.unwrap().unwrap();
+        }
+        assert_eq!(ITEMS_KEPT, 256);
+        {
+            let s = session.state.lock().unwrap();
+            assert_eq!(s.items.len(), 256);
+            // The oldest answered ones went; the newest are on record.
+            assert!(!s.items.contains_key("i0") && !s.items.contains_key("i40"));
+            assert!(s.items.contains_key("i41"));
+            assert!(s.items.contains_key(&format!("i{}", ITEMS_KEPT + 39)));
+            assert!(s.items["waits"].state == ItemState::Pending);
+        }
+        // A kept one still says it was answered; a dropped one is nothing the turn waits for.
+        let newest = format!("i{}", ITEMS_KEPT + 39);
+        assert_eq!(
+            code(session.accept_answer(&newest, approve())),
+            "already_answered"
+        );
+        assert_eq!(code(session.accept_answer("i0", approve())), "not_found");
+        // The one that waited all along is answered now.
+        assert_eq!(
+            session.accept_answer("waits", approve()),
+            Ok((ParkedKind::Approval, false))
+        );
+        assert_eq!(waiting.await.unwrap().unwrap(), approve());
     }
 }

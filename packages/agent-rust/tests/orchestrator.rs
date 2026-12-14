@@ -15,9 +15,9 @@ use dudko_agent::orchestrator::{
 use dudko_agent::pipeline::{ClosedRoute, validate_pipeline};
 use dudko_agent::tools::approval::{ToolApprovalConfig, ToolApprovalMode};
 use dudko_agent::{
-    AgentConfig, AgentMode, EventEnvelope, GraphEditTrigger, OrchestratorConfig,
-    OrchestratorDefaultTools, ProviderModelSpec, RunOptions, RunResult, Synthesize, ThinkingConfig,
-    ToolMode, Usage, create_agent, define_tool,
+    AgentConfig, AgentMode, EventEnvelope, GraphEditTrigger, MemoryRunStore, OrchestratorConfig,
+    OrchestratorDefaultTools, ProviderModelSpec, RunOptions, RunPersistence, RunResult,
+    RunSnapshot, Synthesize, ThinkingConfig, ToolMode, Usage, create_agent, define_tool,
 };
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -1099,4 +1099,61 @@ async fn at_most_max_concurrent_nodes_run_at_once() {
     .await;
     let (_result, events) = run_with(config, RunOptions::default()).await;
     assert_eq!(order(&events)[..2], ["subagent.start", "subagent.start"]);
+}
+
+// ── persistence ──────────────────────────────────────────────────────────────
+
+/// A store that keeps every write: the hook and the snapshot.
+#[derive(Default)]
+struct Recording {
+    inner: MemoryRunStore,
+    writes: Mutex<Vec<(&'static str, Value)>>,
+}
+
+impl Recording {
+    fn write(&self, hook: &'static str, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.writes.lock().unwrap().push((hook, s.to_json()));
+        self.inner.put(&s.run_id, s.to_json());
+        Ok(())
+    }
+}
+
+#[async_trait::async_trait]
+impl RunPersistence for Recording {
+    async fn on_run_start(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.write("start", s)
+    }
+    async fn on_step_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.write("step", s)
+    }
+    async fn on_run_complete(&self, s: &RunSnapshot) -> dudko_agent::Result<()> {
+        self.write("complete", s)
+    }
+    async fn load_run(&self, run_id: &str) -> dudko_agent::Result<Option<RunSnapshot>> {
+        self.inner.load_run(run_id).await
+    }
+}
+
+#[tokio::test]
+async fn guard_a_graphs_node_writes_no_record_of_its_own() {
+    let (_server, mut config) = scripted(Script::default()).await;
+    let store = Arc::new(Recording::default());
+    config.persistence = Some(store.clone());
+    let (result, events) = run_with(config, RunOptions::default()).await;
+    // Three nodes ran, each a whole run of its own ...
+    assert_eq!(visits(&events), ["draft#1", "review#1", "build#1"]);
+    assert_eq!(of(&events, "subagent.complete").len(), 3);
+    // ... and the store holds one run: the one the host started. Every write is its record,
+    // with its goal - never a node's task under a node's id.
+    let writes = store.writes.lock().unwrap().clone();
+    let hooks: Vec<&str> = writes.iter().map(|w| w.0).collect();
+    assert_eq!(hooks.first(), Some(&"start"), "{hooks:?}");
+    assert_eq!(hooks.last(), Some(&"complete"), "{hooks:?}");
+    assert_eq!(hooks.iter().filter(|h| **h == "start").count(), 1);
+    assert_eq!(hooks.iter().filter(|h| **h == "complete").count(), 1);
+    for (hook, snapshot) in &writes {
+        assert_eq!(snapshot["runId"], result.run_id.as_str(), "{hook}");
+        assert_eq!(snapshot["goal"], "Write a page about otters.", "{hook}");
+    }
+    assert_eq!(store.inner.run_ids(), vec![result.run_id.clone()]);
 }

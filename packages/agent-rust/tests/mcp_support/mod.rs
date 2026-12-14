@@ -129,6 +129,9 @@ pub enum Resp {
     Status(u16, Vec<(String, String)>),
     /// An event stream: these bytes, then the connection stays open.
     Stream(String),
+    /// An event stream in two parts: the first bytes, then - once the `Notify` is told - the
+    /// rest; the connection stays open.
+    StreamWhen(String, Arc<tokio::sync::Notify>, String),
     /// Never answered.
     Hold,
 }
@@ -215,6 +218,16 @@ pub async fn fake(handler: impl Fn(&Req) -> Resp + Send + Sync + 'static) -> Fak
                     Resp::Stream(bytes) => {
                         let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n";
                         let _ = socket.write_all(format!("{head}{bytes}").as_bytes()).await;
+                        let _ = socket.flush().await;
+                        futures::future::pending::<()>().await;
+                        return;
+                    }
+                    Resp::StreamWhen(first, when, rest) => {
+                        let head = "HTTP/1.1 200 OK\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n";
+                        let _ = socket.write_all(format!("{head}{first}").as_bytes()).await;
+                        let _ = socket.flush().await;
+                        when.notified().await;
+                        let _ = socket.write_all(rest.as_bytes()).await;
                         let _ = socket.flush().await;
                         futures::future::pending::<()>().await;
                         return;

@@ -51,8 +51,11 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/gateway/` — ONLY with the cargo feature `gateway` (axum): agent-protocol's HTTP + SSE API
   over the agent, in memory. `rules` (pure: routes, ids, bodies, the bearer check, cursors, the
   answer checks, `check_bind`), `session` (one session's state under one mutex never held across
-  an await: the queue, turns, items, the event log), `mod` (`Gateway`, `GatewayOptions`, the
-  handler, the SSE stream, `bind`, `serve`). `src/bin/gateway.rs` is the conformance profile.
+  an await: the queue, turns, items, the bounded event log; its held answers and kept items are
+  tested in the file's own `tests` module, on a session without an agent), `serving` (the accept
+  loop of `serve`: hyper's connection builder with the head deadline, the 408 the reference's
+  `node:http` writes, the drain), `mod` (`Gateway`, `GatewayOptions`, the handler, the SSE
+  stream, `bind`, `serve`). `src/bin/gateway.rs` is the conformance profile.
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
   tree) and the tool itself: a privilege boundary.
 - `src/pipeline/` — the graph engine: `limits` (the caps and ceilings), `matcher` (the
@@ -162,7 +165,10 @@ retries; skills: the entry rules, names and caps, a file only by a listed path, 
 active, code asked while an MCP skill acts; elicitation (`tests/mcp_elicitation.rs`): only a flat
 form, the server's text cleaned and capped, the link (https except loopback, no credentials,
 nothing invisible, never opened here), only the form's fields back and checked, an invalid
-answer never sent, the caps per call and per run, the time limit, a helper refused, URL mode
+answer never sent, the caps per call and per run, the time limit (the call's own clock and the run's stand still
+while a person is asked), the pacing of state-only `input_required` rounds (its stop arm has no
+mutation check), a server request other than `elicitation/create` answered `-32601`, the link
+never fetched (a loopback server that records every request), a helper refused, URL mode
 only when offered, names-only events and logs, a handler's error by its kind only, a decline is
 an answer, no capability without a handler. A change to one needs its mutation check again.
 
@@ -176,13 +182,20 @@ tool call is not made again; a replayed call counts against the budget; a reply 
 for its request and a result only under its reply, tool and arguments; an entry that cannot be
 written fails the run before the tool runs / before the result reaches the model, and the run is
 reported failed, not stopped; the first snapshot is required; an unreadable journal refuses the
-resume; a run id with a journal and no snapshot is not started again. (Holding the tool-call
-parts of the stream until the reply is recorded has no mutation check of its own: the tool loop
-runs tools only after the stream ends.)
+resume; a run id with a journal and no snapshot is not started again; a helper's run writes no
+entry (two layers: `config.persistence = None` in `subagent/mod.rs`, and the runner's seed
+check - a mutation check removes both; the same pair, with `orchestrator/mod.rs`, for a graph
+node's snapshot, `tests/orchestrator.rs`). The tool-call parts and the end of a stream are held
+until the reply is recorded: the tool loop runs tools only after the stream ends, so no whole
+run can see it - its tests are at the stream, in `agent/journal.rs`'s own `tests` module.
 
 The gateway (`src/gateway/`, `tests/gateway.rs`, `guard_*`) faces a socket: loopback unless a
-token is set; the bearer check on every route but health, exact and constant-time; the body
-bounds (declared length, streamed, the deadline); the message length; ids and the undecoded
+token is set; the bearer check on every route but health, exact and constant-time (`subtle`,
+every token compared, no branch; the settings' `Debug` prints none); the head deadline and its
+bare 408 (only when a request was due: never on an idle keep-alive connection, never on an open
+event stream); the body bounds (declared length, streamed, the deadline - the same bare 408);
+the event log's bounds (events, bytes, the newest kept); the kept items (256, a waiting one
+never dropped) and the held answers (16, a wrong kind dropped); the message length; ids and the undecoded
 path; the cursor; the caps on queued messages, sessions and streams (a closed stream frees its
 place); the answer checks (kind, once, own session); a refusal never runs the call; a stopped
 turn's item. No route may ever read a file or fetch a URL. A change to one needs its mutation
