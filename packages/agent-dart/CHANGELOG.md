@@ -12,3 +12,5 @@ The first release on pub.dev.
   notebook; subagents; pipelines and the Orchestrator mode; the decision model; run checkpoints
   and resume.
 - MCP over Streamable HTTP: OAuth 2.1, enterprise authorization (ID-JAG), elicitation, MCP skills.
+- A model on the device: `createOnDeviceModel` over an `OnDeviceRuntime` you implement for your
+  engine (no engine or native code in this package); the agent fits itself to its small window.
