@@ -7,6 +7,12 @@ name: Flutter on-device model
 # mid-stream, a JSON schema, the `dudko_agent` loop with one tool in prompted mode, the unload.
 # Mechanics only, never wording.
 #
+# And A REAL TOOL CALL (the job "Real tool call"): the 360M model above never calls the tool, so a
+# second model, big enough to drive one, runs the agent's loop with one tool through the core's
+# prompted mode - the tool was run, its arguments fit its schema, its result was in a later prompt.
+# That job is slow (a model of gigabytes on a CPU), so it runs on pushes to main, by hand, and on a
+# pull request only when the request changes this file, the test or the package's dependencies.
+#
 # All of the package's checks are here and none in ci.yml: llamadart's build hook downloads
 # prebuilt native libraries from GitHub releases on every `dart test`, and a required check must
 # not hang on a third party's release assets. Not a required check, for the same reason. No
@@ -141,3 +147,114 @@ jobs:
           echo "::group::what the libraries link"
           find .dart_tool -name '*.so*' -type f | sort | while read -r f; do echo "== $f"; objdump -p "$f" 2>/dev/null | awk '/NEEDED/ {print "   ", $2}'; done
           echo "::endgroup::"
+
+  # Whether the slow job runs. Everything but a pull request: yes. A pull request: only when it
+  # changes the gate itself - this file, the tool-call test, or the package's dependencies (a
+  # llamadart bump is where the engine's drift arrives). If you edit the gate, run the gate.
+  # Nothing of the repository runs here: only the REST API is asked.
+  tool-call-gate:
+    name: Real tool call (whether to run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "run=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename')
+          if printf '%s\n' "$files" | grep -qxE '\.github/workflows/flutter-on-device\.yml|packages/agent-flutter-llamadart/(test/real_tool_call_test\.dart|pubspec\.yaml|pubspec\.lock)'; then
+            echo "run=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "run=false" >>"$GITHUB_OUTPUT"
+            echo "This pull request does not change the gate: the real tool call is not run." >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+  tool-call:
+    name: Real tool call (${{ matrix.name }})
+    needs: tool-call-gate
+    if: needs.tool-call-gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # MEASUREMENT (temporary): three candidates, each a permissively licensed instruct model
+          # in a 4-bit quantisation, pinned by revision and SHA-256.
+          - name: Phi-4-mini-instruct Q4_K_M
+            url: https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct-Q4_K_M.gguf
+            sha256: 88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a
+          - name: granite-3.3-2b-instruct Q4_K_M
+            url: https://huggingface.co/ibm-granite/granite-3.3-2b-instruct-GGUF/resolve/7cdf86ccd1f1bb3491c9b7017b033f2e51367397/granite-3.3-2b-instruct-Q4_K_M.gguf
+            sha256: ac71e9e32c0bea919b409c5918f69ca74339854b0319c5065e4e9fb6d95c4852
+          - name: Qwen2.5-1.5B-Instruct Q4_K_M
+            url: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf
+            sha256: 6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+    defaults:
+      run:
+        working-directory: packages/agent-flutter-llamadart
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          curl -sSfL --retry 3 -o flutter.tar.xz "$base/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar -xf flutter.tar.xz
+          rm flutter.tar.xz
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+          echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
+          "$PWD/flutter/bin/flutter" --disable-analytics
+          "$PWD/flutter/bin/flutter" --version
+
+      # Read only: the job "Real model" owns this cache and saves it.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: on-device-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('packages/agent-flutter-llamadart/pubspec.lock', 'packages/agent-dart/pubspec.yaml') }}
+          restore-keys: |
+            on-device-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
+      - run: dart pub get
+
+      # The model, by its hash. Restored everywhere; SAVED ONLY ON MAIN, so the repository holds
+      # one copy of it (GitHub gives a repository 10 GB of caches and drops the least recently
+      # used) and a pull request never adds its own. A miss is the package's own guarded download.
+      - id: model-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/models
+          key: on-device-model-${{ matrix.sha256 }}
+
+      - name: The real tool call
+        env:
+          LLAMADART_TEST_MODEL_URL: ${{ matrix.url }}
+          LLAMADART_TEST_MODEL_SHA256: ${{ matrix.sha256 }}
+          LLAMADART_TEST_MODEL_DIR: ${{ runner.temp }}/models
+          LLAMADART_TEST_REQUIRED: '1'
+          LLAMADART_TEST_REPORT: ${{ runner.temp }}/tool-call.md
+        run: dart test test/real_tool_call_test.dart --reporter expanded --concurrency=1
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## A real tool call on ${RUNNER_OS} ${RUNNER_ARCH}"
+            echo
+            if [ -f "$RUNNER_TEMP/tool-call.md" ]; then cat "$RUNNER_TEMP/tool-call.md"; else echo "No report: the run did not reach the model."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
