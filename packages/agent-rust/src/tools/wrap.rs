@@ -109,6 +109,35 @@ pub struct RunShared {
     pub(crate) discovered: Mutex<Vec<String>>,
     pub(crate) spawn: Option<Arc<crate::subagent::SpawnRun>>,
     pub(crate) skills: Option<Arc<crate::skills::SkillRunState>>,
+    /// The MCP skills the run that started this one acts on (a helper works for its caller's
+    /// skill too).
+    pub(crate) parent_mcp_skills: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
+}
+
+impl RunShared {
+    /// The MCP skills this run acts on, and those of the run that started it: while there is
+    /// one, a tool that runs code is always asked.
+    pub(crate) fn mcp_skills_acting(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .skills
+            .as_ref()
+            .map(|s| s.active_names())
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|n| crate::mcp::skills::is_mcp_skill_catalog_name(n))
+            .collect();
+        for name in self
+            .parent_mcp_skills
+            .as_ref()
+            .map(|f| f())
+            .unwrap_or_default()
+        {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names
+    }
 }
 
 /// The run a tool call belongs to, as the tool sees it.
@@ -145,6 +174,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
         .map(|(name, t)| {
             let builtin = shared.builtins.contains(name);
             let read_only = builtin || t.read_only;
+            let code_execution = t.code_execution;
             let (name, inner, shared) = (name.clone(), t.execute.clone(), shared.clone());
             let key = name.clone();
             let execute = move |input: serde_json::Value, ctx: ToolCallContext| {
@@ -152,7 +182,17 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                 let fut: crate::tools::tool::ToolFuture = Box::pin(async move {
                     let step = shared.step.lock().unwrap().clone();
                     if !builtin {
-                        if shared.approval.permission(&name, read_only) != ToolPermission::Allow {
+                        let mcp_skills = if code_execution {
+                            shared.mcp_skills_acting()
+                        } else {
+                            vec![]
+                        };
+                        if crate::tools::approval::tighten_for_mcp_skills(
+                            shared.approval.permission(&name, read_only),
+                            code_execution,
+                            &mcp_skills,
+                        ) != ToolPermission::Allow
+                        {
                             let emit = shared.emit.clone();
                             let emit2 = shared.emit.clone();
                             let _pause = shared.clock.pause();
@@ -165,6 +205,8 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                     step: step.clone(),
                                     subagent: shared.subagent.clone(),
                                     tool_call_id: Some(ctx.tool_call_id.clone()),
+                                    code_execution,
+                                    mcp_skills,
                                 },
                                 ApprovalEvents {
                                     requested: &move |req| {
@@ -177,6 +219,8 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                             subagent: req.subagent.clone(),
                                             rule: req.rule.clone(),
                                             summary: None,
+                                            skill: req.skill.clone(),
+                                            mcp_skills: req.mcp_skills.clone(),
                                         })
                                     },
                                     resolved: &move |id, name, approved, reason, automatic| {

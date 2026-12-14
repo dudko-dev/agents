@@ -8,7 +8,8 @@ the same prompts word for word and the same decisions as [`@dudko.dev/agent-web`
 and its Dart port [`dudko_agent`](../agent-dart). Names are snake_case in Rust and the TypeScript
 names on the wire. Bring your own key: every call goes from your process straight to the provider.
 
-Stage 1: the core loop. Not on crates.io yet (`publish = false`).
+Stage 1 is the core loop, stage 2 the MCP client, the pipeline engine and the Orchestrator mode.
+Not on crates.io yet (`publish = false`).
 
 ## Use
 
@@ -98,6 +99,9 @@ failure, the step is reported as blocked and the replanner decides what is next.
   as `subagent.event`).
 - **Skills and lessons**: `skills` (`load_skill`) and `learning` (`save_skill` / `forget_skill`
   behind the gate, a secret scan, caps, a `SkillStore`).
+- **MCP** (`dudko_agent::mcp`, see [MCP](#mcp) below): `connect_mcp_http` mounts the tools of
+  remote MCP servers - Streamable HTTP in both protocol revisions, the legacy HTTP+SSE transport,
+  OAuth 2.1, enterprise-managed authorization, MCP skills.
 - **The pipeline engine** (`pipeline`): a graph of agents as data - the engine's definition
   (`version: 1`: `nodes`, `edges` with `when` of kind `always` / `contains` / `matches` / `route` /
   `otherwise`, `entry`, `join: all | any`, `maxNodeVisits`, `maxRuns`, `onLimit`), checked by
@@ -118,17 +122,88 @@ failure, the step is reported as blocked and the replanner decides what is next.
   picks the mode for one run and `RunOptions.thinking` its thinking level (all seven levels;
   nodes and spawned helpers inherit it).
 - `src/bin/conformance_harness.rs`: the harness of agent-protocol's core conformance scenarios
-  (core `rust`). 16 of the 21 scenarios pass (the last two: `orchestrator-review-loop`,
-  `orchestrator-node-failed`); the other five need MCP, listed below.
+  (core `rust`). All 21 scenarios pass.
+
+## MCP
+
+```rust,no_run
+# async fn demo() -> dudko_agent::Result<()> {
+use dudko_agent::mcp::{ConnectMcpOptions, McpHttpServerConfig, connect_mcp_http};
+use indexmap::IndexMap;
+
+let mcp = connect_mcp_http(
+    IndexMap::from([("docs".to_string(), McpHttpServerConfig::new("https://mcp.example/mcp"))]),
+    ConnectMcpOptions::default(),
+)
+.await;
+for server in mcp.results() {
+    println!("{}: connected {} {:?}", server.name, server.connected, server.error);
+}
+let tools = mcp.tools(); // `docs__<tool>`: put them into `AgentConfig.tools`
+// ... run the agent ...
+mcp.close().await;
+# Ok(())
+# }
+```
+
+A server that fails does not fail the others: `results()` says which connected, why one did not,
+and whether it needs an authorization. What `McpHttpServerConfig` takes (the cores' fields):
+
+- `protocol`: `Legacy` (2025-11-25 and older, the default), `Modern` (2026-07-28: stateless, one
+  request per call, `server/discover`) or `Auto` (the newest the server answers).
+- `transport`: `StreamableHttp` (the default) or `Sse` - the legacy HTTP+SSE transport, whose
+  dropped stream is reconnected (`reconnection`: the delays and `max_retries`). A call in flight
+  when the stream drops fails and is **never sent again** (a tool call may not be safe to
+  repeat); a call made while reconnecting waits up to the connect timeout; after the retries the
+  server is down until the host connects again.
+- `headers` or `get_headers` (made at connect time; never both), `connect_timeout_ms`,
+  `request_timeout_ms`.
+- `auth`: `McpAuth::OAuth(provider)` - OAuth 2.1 with discovery (RFC 9728 / 8414), dynamic client
+  registration or a client ID metadata document, PKCE (S256), a single-use `state`, the `iss`
+  check (RFC 9207), the resource indicator (RFC 8707) and refresh. The host opens the browser
+  (`McpOAuthProviderOptions.on_redirect`) and hands the callback back (`finish_mcp_oauth`); tokens
+  live in the host's `McpOAuthStorage` (`MemoryOAuthStorage` here: persistence is a later
+  stage), under a namespace bound to the server's origin, path and query. Or
+  `McpAuth::Enterprise(provider)` - enterprise-managed authorization (ID-JAG): the host's
+  `get_id_token`, the IdP's token exchange, the JWT-bearer grant at the MCP authorization
+  server, each hop with a client secret or a `private_key_jwt` assertion signed by the host's
+  `EnterpriseAssertionSigner` (the crate never holds a private key).
+- `skills`: the server's skills (the `io.modelcontextprotocol/skills` extension, 2026-07-28
+  only) listed into the agent's skills as `<server>/<skill>`. A skill's `SKILL.md` is read only
+  when the model loads it, verified against the listing (size, SHA-256 digest, frontmatter), and
+  enters the context only after the person allowed it through `tool_approval.on_request` (the
+  request carries `skill`, with the very text) - `consent`: `OncePerSkill` (the default), `Ask`
+  (every run) or `Never` (a server the host vetted); `AgentConfig.mcp_skills` sets the agent's
+  default. Its files are read with `read_skill_file`, by a path its entry lists. While a run
+  acts on an MCP skill, a tool marked `code_execution(true)` is asked every time, whatever the
+  mode says.
+
+Tools are mounted as `server__tool` (sanitized; `_2` on a clash; a name over 64 characters is
+skipped and said), `readOnlyHint` becomes `read_only`, `tools/list` is followed through its pages
+(at most 100, a repeated cursor ends it), a `list_changed` notice calls
+`ConnectMcpOptions.on_tools_changed` and `ConnectedMcp::refresh_server` lists again. A server's
+`instructions` reach the planner and the executor as quoted data (`AgentConfig.mcp_instructions`:
+`None` renders them from the tools, `Some("")` turns them off).
+
+The guards (each with a test in `tests/mcp*.rs` and a mutation check): no redirect is ever
+followed (a request carries a token, a code, a verifier or a credential); OAuth and enterprise
+endpoints are https, a loopback host aside; a token is stored and read only under its server's
+namespace; the HTTP+SSE `endpoint` must be on the stream's own origin; a message past the bound
+(16 MB) is refused; every request and every connect has a deadline; an IdP answer that is not an
+ID-JAG sends nothing to the authorization server; the grant's audience and resource come only
+from checked discovery; secrets are redacted from errors and logs; only the access token is
+stored.
 
 ## Not yet (later stages)
 
 Nothing of these is in the public API, half-made or as a stub:
 
-- **MCP** (Streamable HTTP in both protocol revisions, legacy HTTP+SSE, OAuth, enterprise
-  authorization, elicitation, MCP skills) - conformance scenarios `mcp-tool-call`,
-  `mcp-legacy-sse`, `mcp-enterprise`, `mcp-skill-read`, `mcp-legacy-sse-drop`. `mcp_instructions`
-  takes text a host got from its own MCP client.
+- **Of MCP**: elicitation (the capability is never declared; a 2026-07-28 `input_required`
+  result fails the call, saying so), MCP Apps, a skill loaded by URI, nested skills, generated
+  (`dynamic`) skills and their snapshots, directory reads of a skill, a private JWK given to the
+  enterprise provider (a signer only), token persistence (an in-memory store only), a stdio
+  transport, `mcp_servers` in the agent's config (a host calls `connect_mcp_http`, as in the
+  browser core).
 - **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
   "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
   `settings.human` - the ui package's `pipeline-format`; the Dart port has none either: a host
@@ -141,8 +216,8 @@ Nothing of these is in the public API, half-made or as a stub:
   journal), `RunControl` (a message into a running loop, stopping one helper: the `message.*`
   events exist in `AgentEvent` and are never emitted).
 - Model tiers and escalation, the decision model, images and attachments, context editing
-  (stale tool results cleared inside a step), static subagents (`createSubagentTool`), skill
-  files (`read_skill_file`), a provider registry for hosts (`registerProvider`), provider
+  (stale tool results cleared inside a step), static subagents (`createSubagentTool`), files of
+  a host's own skill (`read_skill_file` reads an MCP skill's), a provider registry for hosts (`registerProvider`), provider
   options passed through, a logger (there is `on_warning`).
 - A tool that fetches URLs or runs code: the crate ships none, so it has no egress guard to get
   wrong. On-device models, any UI, crates.io.
@@ -171,6 +246,18 @@ Nothing of these is in the public API, half-made or as a stub:
 - **`RunOptions.thinking`** is a level; there is no "false = the provider's default" form.
 - **A helper sees the skills as they were when it started**, lessons included, as plain skills;
   it never gets the notebook's tools.
+- **MCP is hand-written** on `reqwest`, as in the Dart port: no MCP SDK crate. The 2026-07-28
+  negotiation, the bounds and every authorization guard are this crate's own code and tests; an
+  SDK would have brought its own HTTP stack, redirect policy and OAuth flow to audit instead.
+- **`ConnectedMcp::tools()` is a snapshot**: after `refresh_server` call it again (the other
+  cores change the map they returned in place). `mcp_instructions` is an `Option<String>`, not
+  a boolean or a string.
+- **One consent question at a time per run**: a second MCP skill asked about while a person
+  decides waits for that answer (the other cores hold one pending question per skill).
+- **Enterprise assertions are signed by a host's `EnterpriseAssertionSigner`**; the other cores
+  also take a private JWK and sign with WebCrypto.
+- **The MCP client's HTTP client is the crate's own** (`mcp_http_client`: no redirects, rustls);
+  a host cannot pass its own `fetch`.
 
 ## Develop
 
@@ -181,7 +268,9 @@ pnpm nx run agent-rust:rust:conformance     # agent-protocol's core scenarios, h
 
 or `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` in this folder.
 The toolchain is pinned in `rust-toolchain.toml`. The tests need no network and no key: a scripted
-endpoint on loopback plays the model.
+endpoint on loopback plays the model, and the MCP tests start `packages/test-servers` (the MCP
+server, the authorization server and the enterprise IdP the other cores are tested against) with
+Node through `tests/helpers/*.ts`, on loopback.
 
 ## Licence
 
