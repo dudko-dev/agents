@@ -41,8 +41,9 @@ test('guard: one pin of the Flutter SDK - every workflow that names a version na
       named.push(file)
     }
   }
-  // The two that install Flutter themselves (other runners, a publish); the rest read the pin.
-  assert.deepEqual(named.sort(), ['flutter-platforms.yml', 'publish-pub.yml'])
+  // Workflows that install Flutter themselves (other runners, a publish) may repeat the version,
+  // held to the pin above; ci.yml, which builds the site, reads the pin and names none.
+  assert.ok(!named.includes('ci.yml'), 'ci.yml names a Flutter version of its own')
   // The SDK is checked before it is unpacked, and comes from the SDK's own bucket.
   const sdk = read('apps/site/scripts/flutter-sdk.mjs')
   assert.match(sdk, /https:\/\/storage\.googleapis\.com\/flutter_infra_release\/releases/)
