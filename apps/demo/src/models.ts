@@ -1,7 +1,7 @@
 import type { CloudProvider } from './cloud'
 
 /** Where a model runs: a cloud API (your key) or this device. */
-export type Runtime = 'cloud' | 'web-llm' | 'built-in' | 'transformers-js'
+export type Runtime = 'cloud' | 'web-llm' | 'built-in'
 
 export interface ModelOption {
   id: string
@@ -29,7 +29,7 @@ export interface ModelOption {
    * not a download). The agent fits its runs into it; unset = 128k.
    */
   contextWindow?: number
-  /** Takes images, where the core can't tell from the model (built-in, Gemma 4). */
+  /** Takes images, where the core can't tell from the model (built-in). */
   vision?: boolean
   /**
    * Where the model stands among its provider's models in this list: 1 = the light one, higher =
@@ -109,7 +109,7 @@ const WEBLLM = { group: 'Local · WebLLM (WebGPU, no key)', runtime: 'web-llm' }
 /**
  * The models the demo can drive: cloud providers called straight from the
  * page with the user's key (every one sends CORS headers — checked October
- * 2026), and on-device models in three runtimes. Cloud ids are concrete
+ * 2026), and on-device models in two runtimes. Cloud ids are concrete
  * versions, current as of October 2026; the demo builds each model itself
  * (see `cloud.ts` and `local-engines.ts`).
  */
@@ -325,61 +325,15 @@ export const MODELS: ModelOption[] = [
   },
 
   // ── Local: WebLLM (WebGPU) — no key, nothing leaves the device ──────────────
-  {
-    id: 'local-gemma3-1b',
-    ...WEBLLM,
-    label: 'Gemma 3 1B — fastest · ~0.7 GB',
-    model: 'gemma3-1b-it-q4f16_1-MLC',
-    contextWindow: 8_192,
-    note: 'The quickest local model to download and to answer. 8k window (its maximum) — ~0.8 GB of VRAM.',
-  },
-  {
-    id: 'local-llama-1b',
-    ...WEBLLM,
-    label: 'Llama 3.2 1B — fast · ~0.9 GB',
-    model: 'Llama-3.2-1B-Instruct-q4f16_1-MLC',
-    contextWindow: 16_384,
-    note: 'Small and quick. Loaded with a 16k window — ~1.3 GB of VRAM.',
-  },
-  {
-    id: 'local-qwen-0_8b',
-    ...WEBLLM,
-    label: 'Qwen3.5 0.8B — ~0.6 GB',
-    model: 'Qwen3.5-0.8B-q4f16_1-MLC',
-    contextWindow: 32_768,
-    note: 'Tiny, with a 32k window (WebLLM defaults to 4k) — ~2 GB of VRAM. It thinks by default: set Thinking to "none" for faster answers.',
-  },
-  {
-    id: 'local-qwen-2b',
-    ...WEBLLM,
-    label: 'Qwen3.5 2B — ~1.5 GB',
-    model: 'Qwen3.5-2B-q4f16_1-MLC',
-    contextWindow: 32_768,
-    note: 'Small and capable with tools. 32k window — ~2.6 GB of VRAM. Thinking "none" makes it faster.',
-  },
-  {
-    id: 'local-ministral-3b',
-    ...WEBLLM,
-    label: 'Ministral 3 3B — ~2.5 GB',
-    model: 'Ministral-3-3B-Instruct-2512-BF16-q4f16_1-MLC',
-    contextWindow: 8_192,
-    note: 'Mistral’s small model (Dec 2025). 8k window — ~3.3 GB of VRAM.',
-  },
-  {
-    id: 'local-llama-3b',
-    ...WEBLLM,
-    label: 'Llama 3.2 3B — ~2 GB',
-    model: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
-    contextWindow: 8_192,
-    note: 'A well-rounded 3B. 8k window — ~2.7 GB of VRAM.',
-  },
+  // About 4B parameters and up, and nothing smaller: a model below that did not call a tool
+  // through the agent's loop when it was measured (`LOCAL_INTRO` says so in the picker).
   {
     id: 'local-phi4-mini',
     ...WEBLLM,
     label: 'Phi-4 mini 3.8B — ~2.5 GB',
     model: 'Phi-4-mini-instruct-q4f16_1-MLC',
     contextWindow: 8_192,
-    note: 'Microsoft’s small model, good at reasoning and code. 8k window — ~3.9 GB of VRAM.',
+    note: 'Microsoft’s Phi-4 mini, the smallest model here. 8k window — ~3.9 GB of VRAM.',
   },
   {
     id: 'local-qwen-4b',
@@ -387,7 +341,7 @@ export const MODELS: ModelOption[] = [
     label: 'Qwen3.5 4B — ~2.7 GB',
     model: 'Qwen3.5-4B-q4f16_1-MLC',
     contextWindow: 16_384,
-    note: 'Stronger reasoning at a mid size. 16k window — ~4.3 GB of VRAM.',
+    note: 'Alibaba’s Qwen3.5 at 4B. 16k window — ~4.3 GB of VRAM.',
   },
   {
     id: 'local-phi-vision',
@@ -403,7 +357,7 @@ export const MODELS: ModelOption[] = [
     label: 'Llama 3.1 8B — ~5 GB',
     model: 'Llama-3.1-8B-Instruct-q4f16_1-MLC',
     contextWindow: 8_192,
-    note: 'A large local model. 8k window — ~5.5 GB of VRAM.',
+    note: 'Meta’s Llama 3.1 at 8B. 8k window — ~5.5 GB of VRAM.',
   },
   {
     id: 'local-qwen-9b',
@@ -411,10 +365,11 @@ export const MODELS: ModelOption[] = [
     label: 'Qwen3.5 9B — ~6 GB',
     model: 'Qwen3.5-9B-q4f16_1-MLC',
     contextWindow: 16_384,
-    note: 'The strongest local model here. 16k window — ~6.8 GB of VRAM.',
+    note: 'The largest local model here. 16k window — ~6.8 GB of VRAM.',
   },
 
   // ── Local: the browser's own model ───────────────────────────────────────────
+  // Which model it is, and how big, is the browser's choice, not the demo's.
   {
     id: 'built-in-nano',
     group: 'Local · built into the browser',
@@ -422,29 +377,15 @@ export const MODELS: ModelOption[] = [
     runtime: 'built-in',
     model: 'gemini-nano',
     vision: true,
-    note: 'Chrome’s built-in model (the Prompt API, Chrome 148+ on desktop): the page downloads nothing, it takes images. Small window (a few thousand tokens) — keep chats short.',
-  },
-
-  // ── Local: transformers.js (ONNX on WebGPU) ─────────────────────────────────
-  {
-    id: 'tjs-smolvlm',
-    group: 'Local · transformers.js (WebGPU)',
-    label: 'SmolVLM 256M — images · ~0.2 GB',
-    runtime: 'transformers-js',
-    model: 'HuggingFaceTB/SmolVLM-256M-Instruct',
-    contextWindow: 8_192,
-    note: 'A tiny, fast vision model: describe or read an image. Too small to drive tools well — ask it about pictures.',
-  },
-  {
-    id: 'tjs-gemma4-e2b',
-    group: 'Local · transformers.js (WebGPU)',
-    label: 'Gemma 4 E2B — images · ~3.5 GB',
-    runtime: 'transformers-js',
-    model: 'onnx-community/gemma-4-E2B-it-ONNX',
-    contextWindow: 32_768,
-    vision: true,
-    note: 'Google’s on-device multimodal model (text and images; a 128k window, run here with 32k). Experimental in this demo: a large first download.',
+    note: 'Chrome’s built-in model (the Prompt API, Chrome 148+ on desktop): the page downloads nothing, it takes images. Which model that is, is the browser’s choice; whether it drives the agent’s tools is not measured here. Small window (a few thousand tokens) — keep chats short.',
   },
 ]
+
+/**
+ * What the picker says above a WebLLM model's own note: why the list starts where it does, and
+ * what that costs. Measured in CI on 360M, 1.5B and 3.8B models: only the last called a tool.
+ */
+export const LOCAL_INTRO =
+  'An agent needs a model of about 4B parameters or more to call tools, so nothing smaller is offered. The download is 2.5 GB and up, once.'
 
 export const isLocal = (m: ModelOption): boolean => m.runtime !== 'cloud'

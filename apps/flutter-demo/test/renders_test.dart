@@ -97,19 +97,14 @@ void main() {
     }
 
     testWidgets('render: the picker, $w px', skip: skip != null, (tester) async {
-      final host = FakeHost()
-        ..disk[curatedDeviceModels[1].id] = DeviceModelOnDisk(
-          DeviceModelPresence.ready,
-          curatedDeviceModels[1].bytes,
-        );
-      await picker(tester, host: host);
+      await picker(tester);
       await save(tester, 'picker-$w');
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('render: the consent, $w px', skip: skip != null, (tester) async {
       await picker(tester);
-      await tester.tap(find.text('Download 386 MB'));
+      await tester.tap(find.text('Download 2.5 GB'));
       await tester.pumpAndSettle();
       await save(tester, 'consent-$w');
       expect(tester.takeException(), isNull);
@@ -120,7 +115,7 @@ void main() {
         ..gate = Completer<void>()
         ..share = 0.36;
       await picker(tester, host: host);
-      await tester.tap(find.text('Download 386 MB'));
+      await tester.tap(find.text('Download 2.5 GB'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(deviceModelConsentOk));
       await tester.pumpAndSettle();

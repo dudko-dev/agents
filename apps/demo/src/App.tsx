@@ -214,7 +214,7 @@ export const App = () => {
     ...(decision.model ? { decisionModel: decision.model } : {}),
     // The consent mode is applied live by useAgent — no rebuild on a switch.
     toolApproval: { mode: settings.approvalMode },
-    // Images, where the core can't tell from the model (built-in, Gemma 4).
+    // Images, where the core can't tell from the model (built-in).
     ...(model.vision ? { vision: true } : {}),
     // Stream the agent's internal phases to the console — handy for poking.
     logLevel: 'debug',

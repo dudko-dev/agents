@@ -5,14 +5,14 @@ import {
   type UseCredentialsReturn,
   type UseLocalModelReturn,
 } from '@dudko.dev/agent-web-react'
-import { isLocal, type ModelOption } from '../models'
+import { isLocal, LOCAL_INTRO, type ModelOption } from '../models'
 
 export interface SettingsProps {
   models: ModelOption[]
   selected: ModelOption
   onSelect: (id: string) => void
   credentials: UseCredentialsReturn
-  /** The on-device model loader (WebLLM, built-in, transformers.js). */
+  /** The on-device model loader (WebLLM, built-in). */
   local: UseLocalModelReturn
   /** OpenRouter's "any model": the id typed by the user. */
   customModelId: string
@@ -88,6 +88,11 @@ export const Settings = ({
         </select>
       </label>
 
+      {selected.runtime === 'web-llm' && (
+        <p className="settings__note" data-testid="local-intro">
+          {LOCAL_INTRO}
+        </p>
+      )}
       <p className="settings__note">{selected.note}</p>
 
       {local ? (

@@ -304,7 +304,9 @@ void main() {
       expect(RegExp(r'^[0-9a-f]{40}$').hasMatch(m.revision), isTrue, reason: 'a commit: ${m.id}');
       expect(m.url.path, '/${m.repository}/resolve/${m.revision}/${m.file}');
       expect(RegExp(r'^[0-9a-f]{64}$').hasMatch(m.sha256), isTrue, reason: m.id);
-      expect(m.bytes, greaterThan(0));
+      // About 4B parameters and up (README): at 4 bits a weight that is 2 GB and more. A smaller
+      // model did not call a tool through the agent's loop, and the demo does not offer one.
+      expect(m.bytes, greaterThan(2 * 1000 * 1000 * 1000), reason: m.id);
       expect(m.file.endsWith('.gguf'), isTrue);
       expect(const {'Apache-2.0', 'MIT'}.contains(m.licence), isTrue, reason: m.id);
       expect(Uri.parse(m.licenceUrl).host, 'huggingface.co');
