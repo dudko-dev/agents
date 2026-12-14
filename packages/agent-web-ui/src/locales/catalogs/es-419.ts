@@ -14,4 +14,7 @@ export const catalog: AgentLabelCatalog = {
   notSentFailed: 'No se envió: el asistente no pudo iniciarse. Tu mensaje sigue en el cuadro.',
   notSentUnavailable: 'No se envió: el asistente no está listo. Tu mensaje sigue en el cuadro.',
   notSentDisabled: 'No se envió: el envío está desactivado. Tu mensaje sigue en el cuadro.',
+  elicitUrlDone: 'Ya terminé allí',
+  mcpToolsChanged: 'Sus herramientas cambiaron',
+  notebookEmpty: 'El asistente aún no anotó ninguna lección.',
 }

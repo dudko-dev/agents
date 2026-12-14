@@ -75,11 +75,95 @@ void main() {
     expect(agentLabelLocaleOf(''), 'en');
   });
 
-  test('a host overrides a key; Flutter-only keys have English defaults', () {
+  test('a host overrides a key', () {
     final l = AgentLabels.forLocale('fr').withOverrides({'send': 'Go', 'emptyState': 'Vide'});
     expect(l.t('send'), 'Go');
     expect(l.t('emptyState'), 'Vide');
     expect(AgentLabels.english.t('emptyState'), isNotEmpty);
     expect(l.t('stop'), isNot('stop'));
+  });
+
+  test('the labels this package once kept in English are the catalogs\' now, translated', () {
+    final de = AgentLabels.forLocale('de');
+    final ru = AgentLabels.forLocale('ru');
+    expect(de.t('emptyState'), 'Bitten Sie den Assistenten, etwas zu erledigen.');
+    expect(ru.t('emptyState'), 'Попросите ассистента что-нибудь сделать.');
+    expect(de.t('subagentTools', {'names': 'a, b'}), 'Werkzeuge: a, b');
+    expect(ru.t('subagentNoTools'), 'без инструментов');
+    // Counted ones take the language's forms.
+    expect(ru.n('mcpTools', 1), '1 инструмент');
+    expect(ru.n('mcpTools', 3), '3 инструмента');
+    expect(ru.n('mcpTools', 5), '5 инструментов');
+    expect(de.n('appSamplingImages', 2), '2 Bilder');
+    // In every language but English a moved label is not the English text.
+    final en = agentLabelData['en']!.catalog;
+    for (final tag in agentLabelLocales.where((t) => t != 'en')) {
+      final catalog = agentLabelData[tag]!.catalog;
+      for (final key in ['emptyState', 'restoring', 'notebookEmpty', 'mcpEmpty', 'stopSubagent']) {
+        expect(catalog[key], isNot(en[key]), reason: '$tag $key');
+      }
+    }
+  });
+
+  test('an old name whose words a catalog key has: the same text, a host\'s override wins', () {
+    final ru = AgentLabels.forLocale('ru');
+    expect(agentLabelAliases, hasLength(10));
+    for (final e in agentLabelAliases.entries) {
+      expect(ru.has(e.key), isTrue, reason: e.key);
+      expect(ru.has(e.value), isTrue, reason: e.value);
+      expect(ru.t(e.key, {'index': 1, 'total': 2}), ru.t(e.value, {'index': 1, 'total': 2}));
+    }
+    expect(ru.t('appCancel'), 'Отмена');
+    expect(ru.t('questionOf', {'index': 2, 'total': 3}), '2 из 3');
+    expect(AgentLabels.forLocale('de').t('mcpReadOnly'), 'nur lesend');
+    // The override under the old name, under the catalog's name, and the old name first.
+    expect(ru.withOverrides({'appCancel': 'Нет'}).t('appCancel'), 'Нет');
+    expect(ru.withOverrides({'cancel': 'Стоп'}).t('appCancel'), 'Стоп');
+    expect(ru.withOverrides({'cancel': 'Стоп', 'appCancel': 'Нет'}).t('appCancel'), 'Нет');
+    expect(ru.withOverrides({'appCancel': 'Нет'}).t('cancel'), 'Отмена');
+    expect(ru.has('noSuchKey'), isFalse);
+  });
+
+  test('no label text in Dart: labels.dart holds key names only; every key asked for exists', () {
+    // ignore: deprecated_member_use
+    expect(flutterOnlyLabels, isEmpty);
+    final en = agentLabelData['en']!.catalog;
+    final source = File('lib/src/l10n/labels.dart').readAsStringSync();
+    // No string literal of the file, comments aside, is words a person reads: two words in a row, or
+    // a word that ends a phrase (the deprecation note is not a label).
+    final code = source
+        .split('\n')
+        .where((l) => !l.trimLeft().startsWith('//') && !l.startsWith('@Deprecated('))
+        .join('\n');
+    final words = RegExp(r'\p{L}{2,} \p{L}{2,}|\p{L}{2,}[.!?…:]$', unicode: true);
+    var literals = 0;
+    for (final m in RegExp(r"'((?:[^'\\]|\\.)*)'").allMatches(code)) {
+      final text = m[1]!;
+      if (text.startsWith('package:') || text.endsWith('.dart')) continue;
+      literals++;
+      expect(words.hasMatch(text), isFalse, reason: 'label text in labels.dart: "$text"');
+    }
+    expect(literals, greaterThan(20));
+    // A map's string value there is a catalog key (one word of English would pass the rule above).
+    for (final m in RegExp(r"'[^']*':\s*'([^']*)'").allMatches(code)) {
+      expect(en.containsKey(m[1]), isTrue, reason: 'not a catalog key: "${m[1]}"');
+    }
+    for (final e in agentLabelAliases.entries) {
+      expect(en.containsKey(e.value), isTrue, reason: '${e.key} → ${e.value}');
+      expect(en.containsKey(e.key), isFalse, reason: '${e.key} is a catalog key: no alias needed');
+    }
+    // Every literal key the package asks the labels for is in the catalogs (or names one).
+    final asked = RegExp(r"\.(?:t|n)\(\s*'([A-Za-z][\w.\-]*)'");
+    final missing = <String>{};
+    var keys = 0;
+    for (final f in Directory('lib/src').listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart') || f.path.endsWith('.g.dart')) continue;
+      for (final m in asked.allMatches(f.readAsStringSync())) {
+        keys++;
+        if (!AgentLabels.english.has(m[1]!)) missing.add('${f.path}: ${m[1]}');
+      }
+    }
+    expect(keys, greaterThan(200));
+    expect(missing, isEmpty);
   });
 }

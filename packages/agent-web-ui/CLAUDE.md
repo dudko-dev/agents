@@ -291,6 +291,13 @@ catalogs hold no `awr.*` key any more (its `tests/i18n.test.ts` fails on one).
   the translations were made from (not `defaultLabels`: that stays the package's own English).
   `es-419` = `es` + its differences, `fr-CA` = `fr` + `tight` (no space before ; ? !), `sr-Latn` =
   `sr` transliterated (`translit.ts`) - never copies, so they cannot drift.
+  `en.ts` is two objects: the keys `build.ts` reads, and `more` - the words of parts another front
+  end draws from the catalogs (the Flutter package's sub-agent rows, context meter, model picker,
+  graph, MCP panel, MCP Apps cards, notebook; `AgentLabelMoreKey`). Every catalog here has them all
+  (the test checks it), a host's own catalog may leave them out (`AgentLabelCatalog`), and they
+  change nothing on the web until `build.ts` reads one - then move its key out of `more`. A label
+  the Flutter package needs and the web has no word for goes there, in all the languages, never
+  into Dart.
 - `build.ts` — `labelsFromCatalog(tag, catalog)`: the catalog → an `AgentLabelsOverride` (the
   strings, the counted / filled-in phrases as functions over `Intl.PluralRules` /
   `Intl.NumberFormat` of `tag`; `formatTokens`, `formatBytes`). A number format is made at the call,
