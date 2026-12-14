@@ -194,8 +194,6 @@ jobs:
         attempt: [1, 2, 3, 4, 5]
         name:
           - Phi-4-mini-instruct Q4_K_M
-          - granite-3.3-2b-instruct Q4_K_M
-          - Qwen2.5-1.5B-Instruct Q4_K_M
         include:
           # MEASUREMENT (temporary): three candidates, each a permissively licensed instruct model
           # in a 4-bit quantisation, pinned by revision and SHA-256.
@@ -253,6 +251,7 @@ jobs:
           LLAMADART_TEST_MODEL_DIR: ${{ runner.temp }}/models
           LLAMADART_TEST_REQUIRED: '1'
           LLAMADART_TEST_REPORT: ${{ runner.temp }}/tool-call.md
+          LLAMADART_TEST_TEMPERATURE: '0.7'
         run: dart test test/real_tool_call_test.dart --reporter expanded --concurrency=1
 
       - name: Report

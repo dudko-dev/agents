@@ -12,6 +12,9 @@
 //   LLAMADART_TEST_MODEL         or: the path of a GGUF file that is already here
 //   LLAMADART_TEST_REQUIRED=1    a missing model is a failure, not a skip (CI sets it)
 //   LLAMADART_TEST_REPORT        a Markdown file the run's facts are written to
+//   LLAMADART_TEST_TEMPERATURE   the agent's temperature (default 0: greedy, so a failure means
+//                                something changed, not that the dice fell differently). Set it
+//                                to measure how often a model drives the tool, not in a check.
 //
 // WHAT THIS MAY AND MAY NOT ASSERT. Mechanics only: the run finished, the tool ran at least once,
 // what it was given parsed against its schema, and its result was in a prompt the model was sent
@@ -126,6 +129,7 @@ void main() {
   late OnDeviceLanguageModel model;
   const modelId = 'tool-call-model';
   const window = 8192;
+  final temperature = double.tryParse(_env['LLAMADART_TEST_TEMPERATURE'] ?? '') ?? 0;
 
   setUpAll(() async {
     final dir =
@@ -152,6 +156,7 @@ void main() {
       '${Platform.numberOfProcessors} processors',
     );
     note('Model: ${url.isEmpty ? file : url}');
+    note('Temperature: $temperature');
   });
 
   tearDownAll(() async {
@@ -240,7 +245,7 @@ void main() {
         maxIterations: 3,
         maxStepsPerTask: 4,
         maxPlanSteps: 3,
-        temperature: 0,
+        temperature: temperature,
         // A CPU runner writes a few tokens a second: one call may take minutes.
         chatTimeoutMs: 300000,
         logLevel: 'info',
