@@ -174,7 +174,9 @@ instead of throwing.
   that needs no tool.
 - **Grounded steps** — optional `describeState()` is re-read before each phase so
   the model always sees the real, mutated world.
-- **Replan** — by default after a **blocked** step (`[BLOCKER]` sentinel) or an
+- **Replan** — by default after a **blocked** step (`[BLOCKER]` sentinel; the
+  bare uppercase `BLOCKER` counts too, but only as the reply's leading token —
+  a small model drops the brackets) or an
   **unresolved failed** tool call (a failure a later same-tool call retried is
   not counted); `replanAfter` widens the trigger to `'always'` or a host
   predicate on the step result (e.g. "issues found in my state") — the predicate

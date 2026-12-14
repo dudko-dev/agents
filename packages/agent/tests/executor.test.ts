@@ -57,6 +57,63 @@ test('splitBlockerSentinel returns blocked=false without sentinel', () => {
   assert.equal(r.summary, 'Step done; found 3 records.')
 })
 
+// The sentinel without its brackets: a small on-device model answers `BLOCKER` (or `BLOCKER: why`)
+// where the prompt asks for `[BLOCKER]`. The same cases in all four cores.
+const BLOCKED_REPLIES: readonly (readonly [string, string])[] = [
+  ['cannot do it [BLOCKER]', 'cannot do it'],
+  ['[BLOCKER]', ''],
+  ['Foo\n[BLOCKER]\nbar', 'Foo\n\nbar'],
+  ['BLOCKER', ''],
+  ['  BLOCKER\n', ''],
+  ['BLOCKER the file is missing', 'the file is missing'],
+  ['BLOCKER: the file is missing', 'the file is missing'],
+  ['BLOCKER - the file is missing', 'the file is missing'],
+  ['BLOCKER. The file is missing', 'The file is missing'],
+  ['BLOCKER, the file is missing', 'the file is missing'],
+  ['BLOCKER\nthe file is missing', 'the file is missing'],
+  ['BLOCKER — the file is missing', 'the file is missing'],
+  ['**BLOCKER** the file is missing', 'the file is missing'],
+  ['**BLOCKER**: the file is missing', 'the file is missing'],
+  ['`BLOCKER` the file is missing', 'the file is missing'],
+  ['(BLOCKER) the file is missing', 'the file is missing'],
+  ['<BLOCKER> the file is missing', 'the file is missing'],
+  ['[BLOCKER the file is missing', 'the file is missing'],
+  ['BLOCKER] the file is missing', 'the file is missing'],
+  ['BLOCKER: the file is missing [BLOCKER]', 'the file is missing'],
+]
+
+const NOT_BLOCKED_REPLIES: readonly string[] = [
+  'blocker',
+  'Blocker',
+  'blocker: the file is missing',
+  'Blocker: the file is missing',
+  '**Blocker** the file is missing',
+  'The main BLOCKER is the missing file',
+  'There is no BLOCKER',
+  'BLOCKERS remain in the tracker',
+  'BLOCKER_X is the status code',
+  'BLOCKERv2 was released',
+  '**BLOCKERS** remain',
+  'The tool returned "BLOCKER: disk full"',
+  '"BLOCKER" is what the tool returned',
+]
+
+test('splitBlockerSentinel: the exact sentinel anywhere, or the bare word leading the reply, is a blocker', () => {
+  for (const [reply, summary] of BLOCKED_REPLIES) {
+    assert.deepEqual(splitBlockerSentinel(reply), { summary, blocked: true }, JSON.stringify(reply))
+  }
+})
+
+test('splitBlockerSentinel: the word in another case, in a sentence, in a longer word or quoted is not', () => {
+  for (const reply of NOT_BLOCKED_REPLIES) {
+    assert.deepEqual(
+      splitBlockerSentinel(reply),
+      { summary: reply, blocked: false },
+      JSON.stringify(reply),
+    )
+  }
+})
+
 test('buildActiveToolSet returns full tools in "all" mode', () => {
   const tools = { a__x: {}, a__y: {} }
   const ctx = stubCtx({ ...baseConfig, toolSelectionStrategy: 'all' }, tools)
