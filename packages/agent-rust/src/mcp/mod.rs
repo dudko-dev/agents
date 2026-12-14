@@ -15,6 +15,7 @@ pub mod oauth;
 pub mod shared;
 pub mod skills;
 pub mod sse_reconnect;
+pub mod stdio;
 pub mod transport;
 
 pub use connect::*;
@@ -25,4 +26,8 @@ pub use oauth::*;
 pub use shared::*;
 pub use skills::*;
 pub use sse_reconnect::*;
+pub use stdio::{
+    MCP_STDIO_CLOSE_GRACE_MS, MCP_STDIO_INHERITED_ENV, MCP_STDIO_MAX_MESSAGE_BYTES,
+    MCP_STDIO_PROBE_TIMEOUT_MS, McpStdioCommand, mcp_stdio_environment,
+};
 pub use transport::*;

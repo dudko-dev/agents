@@ -30,6 +30,7 @@ use crate::mcp::sse_reconnect::{
     McpReconnectionOptions, McpSseReconnect, McpSseReconnector, McpSseState,
     mcp_sse_reconnection_of, sse_unavailable,
 };
+use crate::mcp::stdio::{MCP_STDIO_PROBE_TIMEOUT_MS, McpStdioCommand};
 use crate::mcp::transport::{
     MCP_DEFAULT_REQUEST_TIMEOUT_MS, MCP_LISTEN_ACK_TIMEOUT_MS, McpError, McpLog, McpRequestOptions,
     McpTransport, McpTransportAuth, McpTransportConfig, mcp_http_client,
@@ -95,6 +96,91 @@ impl McpHttpServerConfig {
         McpHttpServerConfig {
             url: url.into(),
             ..Default::default()
+        }
+    }
+}
+
+/// A local MCP server started as a child process: JSON-RPC over its stdin and stdout, one
+/// message a line. Its stderr is inherited, so the server's log shows in the host's terminal.
+///
+/// The command is an executable and `args` its argv, handed to the system as they are - never
+/// a shell's line. The process does NOT get this process's environment: only the short list
+/// in [`crate::mcp::MCP_STDIO_INHERITED_ENV`] (`PATH`, `HOME`, ...) with `env` over it. It is
+/// killed when the connection closes or is dropped. A process that ends is not started again:
+/// its calls fail (one in flight is never sent twice) until the host connects again.
+#[derive(Clone, Default, Debug)]
+pub struct McpStdioServerConfig {
+    pub command: String,
+    pub args: Vec<String>,
+    pub env: Option<Vec<(String, String)>>,
+    pub cwd: Option<std::path::PathBuf>,
+    /// See [`McpHttpServerConfig::connect_timeout_ms`].
+    pub connect_timeout_ms: Option<u64>,
+    /// The deadline of one request (default 60 s).
+    pub request_timeout_ms: Option<u64>,
+    /// See [`McpHttpServerConfig::protocol`]. `Auto` and `Modern` ask on a SECOND, short-lived
+    /// process started from the same command (a server that exits on a request it does not
+    /// know must not take the session's process with it): the command runs twice per connect.
+    pub protocol: McpProtocolMode,
+    /// See [`McpHttpServerConfig::skills`].
+    pub skills: Option<McpSkillsOptions>,
+}
+
+impl McpStdioServerConfig {
+    pub fn new(command: impl Into<String>, args: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        McpStdioServerConfig {
+            command: command.into(),
+            args: args.into_iter().map(Into::into).collect(),
+            ..Default::default()
+        }
+    }
+}
+
+/// One server of [`connect_mcp_servers`] and of `AgentConfig.mcp_servers`: remote, or local.
+#[derive(Clone)]
+pub enum McpServerConfig {
+    Http(McpHttpServerConfig),
+    Stdio(McpStdioServerConfig),
+}
+
+impl From<McpHttpServerConfig> for McpServerConfig {
+    fn from(cfg: McpHttpServerConfig) -> Self {
+        McpServerConfig::Http(cfg)
+    }
+}
+
+impl From<McpStdioServerConfig> for McpServerConfig {
+    fn from(cfg: McpStdioServerConfig) -> Self {
+        McpServerConfig::Stdio(cfg)
+    }
+}
+
+impl McpServerConfig {
+    pub fn protocol(&self) -> McpProtocolMode {
+        match self {
+            McpServerConfig::Http(c) => c.protocol,
+            McpServerConfig::Stdio(c) => c.protocol,
+        }
+    }
+
+    pub fn skills(&self) -> Option<McpSkillsOptions> {
+        match self {
+            McpServerConfig::Http(c) => c.skills,
+            McpServerConfig::Stdio(c) => c.skills,
+        }
+    }
+
+    pub fn connect_timeout_ms(&self) -> Option<u64> {
+        match self {
+            McpServerConfig::Http(c) => c.connect_timeout_ms,
+            McpServerConfig::Stdio(c) => c.connect_timeout_ms,
+        }
+    }
+
+    pub fn request_timeout_ms(&self) -> Option<u64> {
+        match self {
+            McpServerConfig::Http(c) => c.request_timeout_ms,
+            McpServerConfig::Stdio(c) => c.request_timeout_ms,
         }
     }
 }
@@ -262,7 +348,7 @@ struct Maps {
 }
 
 struct Shared {
-    servers: IndexMap<String, McpHttpServerConfig>,
+    servers: IndexMap<String, McpServerConfig>,
     opts: ConnectMcpOptions,
     client: reqwest::Client,
     log: McpLog,
@@ -281,7 +367,7 @@ impl Shared {
     fn wait_ms_of(&self, name: &str) -> u64 {
         self.servers
             .get(name)
-            .and_then(|c| c.connect_timeout_ms)
+            .and_then(McpServerConfig::connect_timeout_ms)
             .or(self.opts.connect_timeout_ms)
             .unwrap_or(DEFAULT_CONNECT_TIMEOUT_MS)
     }
@@ -349,29 +435,21 @@ struct Opening {
     listener: Mutex<Option<Arc<McpListenSupervisor>>>,
 }
 
-async fn attempt(
+/// The HTTP side of a connect: the headers, the authorization and the address.
+#[allow(clippy::type_complexity)]
+async fn http_parts(
     shared: &Arc<Shared>,
     name: &str,
     cfg: &McpHttpServerConfig,
-    opening: &Opening,
-    id: u64,
-) -> Result<ServerConnect, McpError> {
+) -> Result<
+    (
+        Url,
+        Vec<(String, String)>,
+        Option<Arc<dyn McpTransportAuth>>,
+    ),
+    McpError,
+> {
     let log = |level: &str, message: &str| shared.log(level, message);
-    let mode = cfg.protocol;
-    if cfg.transport == McpHttpTransport::Sse {
-        check_sse_protocol(mode, name).map_err(McpError::Config)?;
-    }
-    // `skills` (experimental): the Skills extension is written against 2026-07-28, so it is
-    // declared only where that revision may be spoken.
-    let skills_wanted = cfg.skills.is_some() && mode != McpProtocolMode::Legacy;
-    if cfg.skills.is_some() && mode == McpProtocolMode::Legacy {
-        log(
-            "warn",
-            &format!(
-                "[mcp] {name}: skills: true needs protocol 'auto' or 'modern' (the Skills extension is written against 2026-07-28); no skills are requested"
-            ),
-        );
-    }
     if cfg.headers.is_some() && cfg.get_headers.is_some() {
         return Err(McpError::Config(format!(
             "MCP server \"{name}\": specify either headers or getHeaders, not both"
@@ -459,8 +537,80 @@ async fn attempt(
             ))
         })?,
     };
+    // The provider's token is set per request, and only for the server's own address: a host's
+    // Authorization header is left out when a provider is given.
+    let headers = headers
+        .into_iter()
+        .filter(|(k, _)| cfg.auth.is_none() || !is_authorization(k))
+        .collect();
+    Ok((url, headers, auth))
+}
+
+async fn attempt(
+    shared: &Arc<Shared>,
+    name: &str,
+    server: &McpServerConfig,
+    opening: &Opening,
+    id: u64,
+) -> Result<ServerConnect, McpError> {
+    let log = |level: &str, message: &str| shared.log(level, message);
+    let mode = server.protocol();
+    let http = match server {
+        McpServerConfig::Http(cfg) => Some(cfg),
+        McpServerConfig::Stdio(_) => None,
+    };
+    if http.is_some_and(|c| c.transport == McpHttpTransport::Sse) {
+        check_sse_protocol(mode, name).map_err(McpError::Config)?;
+    }
+    // `skills` (experimental): the Skills extension is written against 2026-07-28, so it is
+    // declared only where that revision may be spoken.
+    let skills_setting = server.skills();
+    let skills_wanted = skills_setting.is_some() && mode != McpProtocolMode::Legacy;
+    if skills_setting.is_some() && mode == McpProtocolMode::Legacy {
+        log(
+            "warn",
+            &format!(
+                "[mcp] {name}: skills: true needs protocol 'auto' or 'modern' (the Skills extension is written against 2026-07-28); no skills are requested"
+            ),
+        );
+    }
+    let mut tc = match server {
+        McpServerConfig::Http(cfg) => {
+            let (url, headers, auth) = http_parts(shared, name, cfg).await?;
+            let mut tc = McpTransportConfig::new(url);
+            tc.client = shared.client.clone();
+            tc.headers = headers;
+            tc.auth = auth;
+            tc.sse = cfg.transport == McpHttpTransport::Sse;
+            tc.reconnection = mcp_sse_reconnection_of(cfg.reconnection.as_ref());
+            tc
+        }
+        McpServerConfig::Stdio(cfg) => {
+            if cfg.command.is_empty() {
+                return Err(McpError::Config(format!(
+                    "MCP server \"{name}\": config must specify either a url (HTTP) or a command (stdio)"
+                )));
+            }
+            // The command and its arguments as they are: an argv array, never a shell's line.
+            let mut tc = McpTransportConfig::stdio(McpStdioCommand {
+                command: cfg.command.clone(),
+                args: cfg.args.clone(),
+                env: cfg.env.clone().unwrap_or_default(),
+                cwd: cfg.cwd.clone(),
+                discard_stderr: false,
+            });
+            // A silent server is a 2025 one, after this long.
+            let budget = shared.wait_ms_of(name);
+            tc.probe_timeout_ms = if budget > 0 {
+                MCP_STDIO_PROBE_TIMEOUT_MS.min(budget / 2)
+            } else {
+                MCP_STDIO_PROBE_TIMEOUT_MS
+            };
+            tc
+        }
+    };
     let mut extensions = Json::new();
-    if let Some(McpAuth::Enterprise(p)) = &cfg.auth {
+    if let Some(McpAuth::Enterprise(p)) = http.and_then(|c| c.auth.as_ref()) {
         extensions.insert(p.extension().to_string(), json!({}));
     }
     if skills_wanted {
@@ -475,29 +625,18 @@ async fn attempt(
     if !extensions.is_empty() {
         capabilities.insert("extensions".into(), Value::Object(extensions));
     }
-    let mut tc = McpTransportConfig::new(url);
-    tc.client = shared.client.clone();
-    // The provider's token is set per request, and only for the server's own address: a host's
-    // Authorization header is left out when a provider is given.
-    tc.headers = headers
-        .into_iter()
-        .filter(|(k, _)| cfg.auth.is_none() || !is_authorization(k))
-        .collect();
-    tc.auth = auth;
     tc.client_info = json!({
         "name": shared.opts.client_name.as_deref().unwrap_or("agent-rust"),
         "version": shared.opts.client_version.as_deref().unwrap_or("0.0.0"),
     });
     tc.capabilities = Value::Object(capabilities);
-    tc.request_timeout_ms = cfg
-        .request_timeout_ms
+    tc.request_timeout_ms = server
+        .request_timeout_ms()
         .unwrap_or(MCP_DEFAULT_REQUEST_TIMEOUT_MS);
     let (outer, prefix) = (shared.log.clone(), format!("[mcp] {name}: "));
     tc.log = Some(Arc::new(move |level: &str, message: &str| {
         outer(level, &format!("{prefix}{message}"))
     }));
-    tc.sse = cfg.transport == McpHttpTransport::Sse;
-    tc.reconnection = mcp_sse_reconnection_of(cfg.reconnection.as_ref());
     let t = McpTransport::new(tc);
     // 2025 revisions: the server's question is a request of its own.
     if let Some(session) = session {
@@ -593,7 +732,7 @@ async fn attempt(
                 name,
                 t.clone(),
                 shared.log.clone(),
-                cfg.skills.and_then(|s| s.consent),
+                skills_setting.and_then(|s| s.consent),
             ));
             catalog.refresh().await;
             skills = Some(catalog);
@@ -617,7 +756,16 @@ async fn attempt(
                 on_notice();
             }
         }));
-        if hs.era == "modern" {
+        if hs.era == "modern" && t.is_stdio() {
+            // A notice comes down the pipe only on a `subscriptions/listen` request, which this
+            // client makes over HTTP only.
+            log(
+                "info",
+                &format!(
+                    "[mcp] {name}: tool list changes are not followed on 2026-07-28 over stdio; refresh_server lists again"
+                ),
+            );
+        } else if hs.era == "modern" {
             let changes = |of: &str| {
                 hs.capabilities.get(of).and_then(|c| c.get("listChanged"))
                     == Some(&Value::Bool(true))
@@ -676,11 +824,8 @@ async fn attempt(
     })
 }
 
-async fn open(shared: &Arc<Shared>, name: &str, cfg: &McpHttpServerConfig) -> ServerConnect {
-    let timeout_ms = cfg
-        .connect_timeout_ms
-        .or(shared.opts.connect_timeout_ms)
-        .unwrap_or(DEFAULT_CONNECT_TIMEOUT_MS);
+async fn open(shared: &Arc<Shared>, name: &str, cfg: &McpServerConfig) -> ServerConnect {
+    let timeout_ms = shared.wait_ms_of(name);
     let opening = Opening::default();
     let id = shared.seq.fetch_add(1, Ordering::SeqCst) + 1;
     let outcome = tokio::time::timeout(
@@ -1093,6 +1238,11 @@ impl ConnectedMcp {
         self.shared.m.lock().unwrap().protocols.clone()
     }
 
+    /// stdio: the id of a server's process (`None` for an HTTP server, or one not connected).
+    pub fn stdio_pid(&self, name: &str) -> Option<u32> {
+        self.shared.transport(name).and_then(|t| t.stdio_pid())
+    }
+
     /// Re-list one server's tools (and its skills) and rewrite its entries.
     pub async fn refresh_server(&self, name: &str) -> Result<(), McpError> {
         let shared = &self.shared;
@@ -1136,10 +1286,50 @@ impl ConnectedMcp {
     }
 }
 
+// A connection dropped without `close`: a stdio server's process must not outlive it. (The
+// mounted tools hold the connection too, so without this nothing would ever end the process.)
+impl Drop for ConnectedMcp {
+    fn drop(&mut self) {
+        let stdio: Vec<McpTransport> = {
+            let m = self.shared.m.lock().unwrap();
+            let all = m.transports.values().map(|(_, t)| t.clone());
+            all.filter(McpTransport::is_stdio).collect()
+        };
+        if stdio.is_empty() {
+            return;
+        }
+        self.shared.closed.store(true, Ordering::SeqCst);
+        for t in &stdio {
+            t.kill_stdio();
+        }
+        // Reaped where there is a runtime to do it on.
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                for t in stdio {
+                    t.close().await;
+                }
+            });
+        }
+    }
+}
+
 /// Connect to HTTP MCP servers and mount their tools. The outcome is in declaration order,
 /// whatever order the servers answer in. A wrong option of one server fails that server only.
 pub async fn connect_mcp_http(
     servers: IndexMap<String, McpHttpServerConfig>,
+    opts: ConnectMcpOptions,
+) -> ConnectedMcp {
+    let servers = servers
+        .into_iter()
+        .map(|(name, cfg)| (name, McpServerConfig::Http(cfg)))
+        .collect();
+    connect_mcp_servers(servers, opts).await
+}
+
+/// Connect to MCP servers - over HTTP, or started here as child processes (stdio) - and mount
+/// their tools (the Node core's `connectMcpServers`). As [`connect_mcp_http`], for both kinds.
+pub async fn connect_mcp_servers(
+    servers: IndexMap<String, McpServerConfig>,
     opts: ConnectMcpOptions,
 ) -> ConnectedMcp {
     let on_log = opts.on_log.clone();
