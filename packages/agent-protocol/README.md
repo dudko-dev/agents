@@ -277,7 +277,6 @@ behaves as the browser core in the rows below.
 | `mcp-enterprise` | `mcp`: one MCP server (2026-07-28) behind enterprise-managed authorization the runner starts with the test enterprise IdP: the core's enterprise provider gets a token with no human step (ID token -> ID-JAG at the IdP -> access token at the authorization server); its tool mounted and called |
 | `mcp-skill-read` | `mcp`: a server that serves skills, connected with `skills: true`: the model loads one (`load_skill`), the core verifies its SKILL.md and asks the person with the skill's own text (`tool.approval-requested` with `skill`), on a yes the text reaches the model under the third-party preamble (`skill.activated` with its `server`), and a file of it is read as text |
 | `learned-lesson` | `learning: true`: the model writes a lesson down with `save_skill`; the core keeps it as a skill of its own and says so (`skill.learned`: its normalized name, the description, a source without its query - never the instructions) |
-| `bare-blocker` | a step that says the blocker sentinel without its brackets (`BLOCKER: why`, as a small model writes it): the leading bare word counts - the step is blocked, its summary is the reason without the word, the replanner is asked |
 
 The model's JSON replies are SUPERSETS of what both cores take (a plan's step with `id`,
 `description`, `expectedOutcome`; a replanner decision with both `mode` and `decision`): see below.

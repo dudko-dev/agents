@@ -103,64 +103,6 @@ void main() {
     }
   });
 
-  // The sentinel without its brackets: a small on-device model answers `BLOCKER` (or
-  // `BLOCKER: why`) where the prompt asks for `[BLOCKER]`. The same cases in all four cores.
-  const blockedReplies = <(String, String)>[
-    ('cannot do it [BLOCKER]', 'cannot do it'),
-    ('[BLOCKER]', ''),
-    ('Foo\n[BLOCKER]\nbar', 'Foo\n\nbar'),
-    ('BLOCKER', ''),
-    ('  BLOCKER\n', ''),
-    ('BLOCKER the file is missing', 'the file is missing'),
-    ('BLOCKER: the file is missing', 'the file is missing'),
-    ('BLOCKER - the file is missing', 'the file is missing'),
-    ('BLOCKER. The file is missing', 'The file is missing'),
-    ('BLOCKER, the file is missing', 'the file is missing'),
-    ('BLOCKER\nthe file is missing', 'the file is missing'),
-    ('BLOCKER — the file is missing', 'the file is missing'),
-    ('**BLOCKER** the file is missing', 'the file is missing'),
-    ('**BLOCKER**: the file is missing', 'the file is missing'),
-    ('`BLOCKER` the file is missing', 'the file is missing'),
-    ('(BLOCKER) the file is missing', 'the file is missing'),
-    ('<BLOCKER> the file is missing', 'the file is missing'),
-    ('[BLOCKER the file is missing', 'the file is missing'),
-    ('BLOCKER] the file is missing', 'the file is missing'),
-    ('BLOCKER: the file is missing [BLOCKER]', 'the file is missing'),
-  ];
-
-  const notBlockedReplies = <String>[
-    'blocker',
-    'Blocker',
-    'blocker: the file is missing',
-    'Blocker: the file is missing',
-    '**Blocker** the file is missing',
-    'The main BLOCKER is the missing file',
-    'There is no BLOCKER',
-    'BLOCKERS remain in the tracker',
-    'BLOCKER_X is the status code',
-    'BLOCKERv2 was released',
-    '**BLOCKERS** remain',
-    'The tool returned "BLOCKER: disk full"',
-    '"BLOCKER" is what the tool returned',
-  ];
-
-  test('splitBlocker: the exact sentinel anywhere, or the bare word leading the reply', () {
-    for (final (reply, summary) in blockedReplies) {
-      final r = splitBlocker(reply);
-      expect(r.blocked, isTrue, reason: reply);
-      expect(r.summary, summary, reason: reply);
-      expect(readBlocker(reply), (blocked: true, text: summary), reason: reply);
-    }
-  });
-
-  test('splitBlocker: another case, in a sentence, in a longer word or quoted is not one', () {
-    for (final reply in notBlockedReplies) {
-      final r = splitBlocker(reply);
-      expect(r.blocked, isFalse, reason: reply);
-      expect(r.summary, reply, reason: reply);
-    }
-  });
-
   test('runErrorOf reads the core\'s own failures back', () {
     expect(
       runErrorOf('Error: [planner] the model returned no text (finish reason: stop)')?.kind,

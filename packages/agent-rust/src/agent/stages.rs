@@ -10,7 +10,7 @@ use crate::llm::context_editing::ToolResultClearing;
 use crate::llm::generate::{generate_structured, generate_text, stream_text};
 use crate::llm::model::{FinishReason, StreamPart};
 use crate::llm::tool_loop::{ToolLoopObserver, ToolLoopOptions, run_tool_loop};
-use crate::loop_types::{Plan, PlanStep, StepResult, ToolCall, Usage, read_blocker};
+use crate::loop_types::{BLOCKER_TOKEN, Plan, PlanStep, StepResult, ToolCall, Usage};
 use crate::memory::store::StoredMessage;
 use crate::parse::{
     looks_like_json, parse_plain_text, parse_planner_response, parse_replanner_response,
@@ -281,8 +281,16 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
 
 /// A step's text without the blocker marker, and whether it carried one.
 pub fn split_blocker(raw: &str) -> (String, bool) {
-    let (blocked, text) = read_blocker(raw);
-    (text.trim().to_string(), blocked)
+    if !raw.contains(BLOCKER_TOKEN) {
+        return (raw.trim().to_string(), false);
+    }
+    (
+        raw.split(BLOCKER_TOKEN)
+            .collect::<String>()
+            .trim()
+            .to_string(),
+        true,
+    )
 }
 
 /// The default rule for asking the replanner: the step was blocked, or a tool call failed and no
