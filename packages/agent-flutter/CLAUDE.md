@@ -3,7 +3,10 @@
 > `packages/agent-flutter` — the Flutter package `dudko_agent_flutter` (on the Dart core
 > `dudko_agent`, `packages/agent-dart`). The root `CLAUDE.md` has the workspace rules; this file is
 > about this package only. Not an npm package: no `package.json`, nothing in `release-plan.mjs`;
-> `publish_to: none` until the owner sets up pub.dev.
+> on pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` on a
+> `dudko_agent_flutter-v<version>` tag (`packages/agent-dart/PUBLISHING.md`). `pubspec.yaml` asks for
+> the hosted `dudko_agent`; `pubspec_overrides.yaml` (never published) points it at `../agent-dart`
+> here. `.pubignore` decides what ships: a new top-level directory is listed there unless users need it.
 
 ## The rule
 

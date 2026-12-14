@@ -1,0 +1,240 @@
+name: Publish to pub.dev
+
+# Publishes ONE Dart package to pub.dev, the one the pushed tag names:
+#
+#   dudko_agent-v<version>          packages/agent-dart     (the Dart core)
+#   dudko_agent_flutter-v<version>  packages/agent-flutter  (the Flutter package)
+#
+# A tag is the only trigger, on purpose: pub.dev refuses a publish from GitHub Actions that a tag
+# push did not start, and nothing else in this repository (a push to main, CI, release.yml) may
+# ever publish a Dart package. No token is stored: pub.dev takes this job's GitHub OIDC token. On
+# pub.dev each package's Admin tab names this repository (`dudko-dev/agents`), its tag pattern
+# (`dudko_agent-v{{version}}` / `dudko_agent_flutter-v{{version}}`) and the environment `pub.dev` -
+# rename none of them here without changing them there.
+#
+# The first version of a package cannot be published from here (pub.dev enables automated
+# publishing only for a package that exists): the owner publishes it by hand. The one-time set-up
+# and how a release goes: packages/agent-dart/PUBLISHING.md.
+#
+# The dart-lang/setup-dart reusable publish workflow is not used: it cannot run this repository's
+# checks (the tests need Node and the TypeScript packages built), and for a Flutter package it
+# installs Flutter through a third-party action. Flutter comes from the SDK's own archive, pinned,
+# as in ci.yml.
+on:
+  push:
+    tags:
+      - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'dudko_agent_flutter-v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 'publish-pub @ ${{ github.ref }}'
+  cancel-in-progress: false
+
+env:
+  # The same pins as ci.yml's "Dart core" and "Flutter" jobs: bump them together.
+  DART_VERSION: 3.14.3
+  FLUTTER_VERSION: 3.50.2
+
+jobs:
+  # Which package the tag names, and whether it may be published: the tag's version is the
+  # pubspec's, the changelog has it, the commit is on main, the version is not on pub.dev yet.
+  plan:
+    name: What the tag names
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.repository == 'dudko-dev/agents'
+    outputs:
+      package: ${{ steps.plan.outputs.package }}
+      directory: ${{ steps.plan.outputs.directory }}
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          # The longer name first: `dudko_agent-v*` never matches a `dudko_agent_flutter-v…` tag,
+          # but the order keeps that true if a pattern is ever loosened.
+          case "$TAG" in
+            dudko_agent_flutter-v*) PACKAGE=dudko_agent_flutter; DIR=packages/agent-flutter ;;
+            dudko_agent-v*) PACKAGE=dudko_agent; DIR=packages/agent-dart ;;
+            *) echo "::error::The tag $TAG names no Dart package."; exit 1 ;;
+          esac
+          VERSION="${TAG#"$PACKAGE-v"}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$VERSION (from the tag $TAG) is not a version."; exit 1
+          fi
+
+          NAME=$(sed -n 's/^name:[[:space:]]*//p' "$DIR/pubspec.yaml")
+          PUBSPEC_VERSION=$(sed -n 's/^version:[[:space:]]*//p' "$DIR/pubspec.yaml")
+          if [ "$NAME" != "$PACKAGE" ]; then
+            echo "::error::$DIR/pubspec.yaml is the package $NAME, not $PACKAGE."; exit 1
+          fi
+          if [ "$PUBSPEC_VERSION" != "$VERSION" ]; then
+            echo "::error::The tag says $VERSION, $DIR/pubspec.yaml says $PUBSPEC_VERSION. Bump the version in a release pull request first, then tag its merge commit."
+            exit 1
+          fi
+          if grep -q '^publish_to:' "$DIR/pubspec.yaml"; then
+            echo "::error::$DIR/pubspec.yaml has publish_to: this package is not meant for pub.dev."; exit 1
+          fi
+          if ! grep -qxF "## $VERSION" "$DIR/CHANGELOG.md"; then
+            echo "::error::$DIR/CHANGELOG.md has no \"## $VERSION\" entry."; exit 1
+          fi
+          # Only what was reviewed and merged is published: a tag on any other commit is refused.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag $TAG is not on main."; exit 1
+          fi
+
+          # A version that is on pub.dev already (the first one, published by hand and tagged
+          # afterwards) is skipped, not an error.
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$PACKAGE/versions/$VERSION")
+          case "$STATUS" in
+            200) PUBLISH=false; echo "::notice::$PACKAGE $VERSION is on pub.dev already; nothing to publish." ;;
+            404) PUBLISH=true ;;
+            *) echo "::error::pub.dev answered $STATUS for $PACKAGE $VERSION."; exit 1 ;;
+          esac
+
+          {
+            echo "package=$PACKAGE"
+            echo "directory=$DIR"
+            echo "version=$VERSION"
+            echo "publish=$PUBLISH"
+          } >>"$GITHUB_OUTPUT"
+
+  # The package's own checks, as ci.yml runs them, on the tagged commit. No OIDC permission and no
+  # environment here: what installs and runs the tests never holds what can publish.
+  verify:
+    name: Analyze and test ${{ needs.plan.outputs.package }}
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          # No cache: what is published must not install from a cache a pull request wrote.
+      - run: pnpm install --frozen-lockfile
+
+      # The Dart core.
+      - if: needs.plan.outputs.package == 'dudko_agent'
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART_VERSION }}
+      - if: needs.plan.outputs.package == 'dudko_agent'
+        run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-dart --parallel=1
+      - if: needs.plan.outputs.package == 'dudko_agent'
+        run: pnpm nx run agent-dart:dart:conformance
+
+      # The Flutter package.
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        if: needs.plan.outputs.package == 'dudko_agent_flutter'
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/flutter.tar.xz" \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar -xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+      - if: needs.plan.outputs.package == 'dudko_agent_flutter'
+        run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter --parallel=1
+      - if: needs.plan.outputs.package == 'dudko_agent_flutter'
+        run: pnpm nx run agent-flutter:flutter:test
+      - if: needs.plan.outputs.package == 'dudko_agent_flutter'
+        run: pnpm nx run agent-flutter:flutter:test-web
+      # Everything above ran on the monorepo's copy of the Dart core (pubspec_overrides.yaml). Its
+      # users get the one on pub.dev: without the override the package must resolve (the core's
+      # version it asks for is published) and analyze clean against it.
+      - name: Against the Dart core on pub.dev
+        if: needs.plan.outputs.package == 'dudko_agent_flutter'
+        working-directory: packages/agent-flutter
+        run: |
+          set -euo pipefail
+          rm pubspec_overrides.yaml
+          flutter pub get
+          flutter analyze --fatal-infos
+
+  publish:
+    name: Publish ${{ needs.plan.outputs.package }} ${{ needs.plan.outputs.version }}
+    needs: [plan, verify]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # pub.dev requires this environment's name in the OIDC token (each package's Admin tab), so a
+    # workflow without it cannot publish; its protection rules (reviewers, the tags it accepts)
+    # are the owner's, in the repository's settings.
+    environment: pub.dev
+    permissions:
+      contents: read
+      # pub.dev's exchange: the OIDC token names this repository, the tag and the environment.
+      id-token: write
+    defaults:
+      run:
+        working-directory: ${{ needs.plan.outputs.directory }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - if: needs.plan.outputs.package == 'dudko_agent'
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART_VERSION }}
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        if: needs.plan.outputs.package == 'dudko_agent_flutter'
+        working-directory: .
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/flutter.tar.xz" \
+            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar -xf "$RUNNER_TEMP/flutter.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" --disable-analytics
+          "$RUNNER_TEMP/flutter/bin/flutter" --version
+
+      # pub's own validation of the archive. A warning fails it; the Flutter package's one hint
+      # (its dependency on the core is overridden in pubspec_overrides.yaml) does not, and the
+      # verify job has checked the package against the core on pub.dev.
+      - name: Dry run
+        env:
+          PACKAGE: ${{ needs.plan.outputs.package }}
+        run: |
+          set -euo pipefail
+          if [ "$PACKAGE" = dudko_agent_flutter ]; then
+            flutter pub get
+            flutter pub publish --dry-run
+          else
+            dart pub get
+            dart pub publish --dry-run
+          fi
+
+      # The OIDC token is asked for here and nowhere earlier: it lives for minutes, and no other
+      # step sees it. This is what dart-lang/setup-dart does for a job with `id-token: write`
+      # (`dart pub token add https://pub.dev --env-var PUB_TOKEN`), written out because the Flutter
+      # package has no setup-dart step.
+      - name: Publish
+        env:
+          PACKAGE: ${{ needs.plan.outputs.package }}
+        run: |
+          set -euo pipefail
+          PUB_TOKEN=$(curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://pub.dev" | jq -r '.value')
+          if [ -z "$PUB_TOKEN" ] || [ "$PUB_TOKEN" = null ]; then
+            echo "::error::GitHub gave no OIDC token."; exit 1
+          fi
+          echo "::add-mask::$PUB_TOKEN"
+          export PUB_TOKEN
+          dart pub token add https://pub.dev --env-var PUB_TOKEN
+          if [ "$PACKAGE" = dudko_agent_flutter ]; then
+            flutter pub publish --force
+          else
+            dart pub publish --force
+          fi

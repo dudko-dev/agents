@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0
+
+The first release on pub.dev.
+
+- The plan → execute → replan → synthesize loop of `@dudko.dev/agent-web`, ported 1:1: the same
+  configuration fields, event names and shapes, prompts and decisions.
+- Providers with your own key: OpenAI, Anthropic, Google, xAI, DeepSeek and any OpenAI-compatible
+  endpoint; any `LanguageModel` you implement.
+- Tools with a consent gate, call budgets and output caps; `ask_user`; skills and the agent's
+  notebook; subagents; pipelines and the Orchestrator mode; the decision model; run checkpoints
+  and resume.
+- MCP over Streamable HTTP: OAuth 2.1, enterprise authorization (ID-JAG), elicitation, MCP skills.

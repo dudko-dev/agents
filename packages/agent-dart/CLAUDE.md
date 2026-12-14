@@ -3,7 +3,8 @@
 > `packages/agent-dart` — the Dart package `dudko_agent` (pure Dart, no Flutter): the port of the
 > browser core `@dudko.dev/agent-web`. The root `CLAUDE.md` has the workspace rules; this file is
 > about this package only. Not an npm package: no `package.json`, nothing in `release-plan.mjs`;
-> `publish_to: none` until the owner sets up pub.dev.
+> on pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` on a
+> `dudko_agent-v<version>` tag - `PUBLISHING.md` has the release steps and the owner's one-time set-up.
 
 ## The rule
 

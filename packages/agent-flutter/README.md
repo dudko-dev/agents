@@ -533,3 +533,7 @@ flutter test --platform chrome test/web  # the web vault, in Chrome
 # from the repo root:
 pnpm nx run agent-flutter:flutter:test    # builds what the reference backend imports first
 ```
+
+Inside the monorepo `pubspec_overrides.yaml` resolves `dudko_agent` from `../agent-dart`; the
+published package depends on the one on pub.dev. Releases to pub.dev:
+[PUBLISHING.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-dart/PUBLISHING.md).
