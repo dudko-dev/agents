@@ -675,9 +675,11 @@ async fn a_failed_visit_asks_the_reviser_finish_ends_the_run_no_revision_fails_i
         .await
         .unwrap_err();
     assert!(matches!(err, PipelineError::Node { .. }));
-    let views = keep.1.lock().unwrap();
-    assert_eq!(views.len(), 1);
-    assert_eq!(views[0].failed[0].error, "no file");
+    {
+        let views = keep.1.lock().unwrap();
+        assert_eq!(views.len(), 1);
+        assert_eq!(views[0].failed[0].error, "no file");
+    }
     let finished = &p.events("pipeline.node.finished")[0];
     assert_eq!(finished["failed"], "no file");
 
