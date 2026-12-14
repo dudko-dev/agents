@@ -85,7 +85,17 @@ class RunOptions {
     this.mode,
     this.images,
     this.files,
+    this.thinking,
   });
+
+  /// This run's thinking (reasoning effort), in place of `config.thinking`: a level (`'none'`,
+  /// `'low'`, `'medium'`, `'high'`, ...), `true`, a [ThinkingConfig], or `false` for the
+  /// provider's own default. A stage with its own `config.stageThinking` entry keeps it; the
+  /// other stages follow this value. The helpers the run starts (`subagents.dynamic`, the
+  /// Orchestrator mode's nodes) think as the run does; a subagent the host defined keeps its own
+  /// config. Null (the default): the config decides. Applies on resume too (it is not part of the
+  /// checkpoint).
+  final Object? thinking;
 
   /// Images sent with the goal (pasted screenshots, photos). They reach the planner, the executor
   /// and the synthesizer of a vision-capable model; a model known not to take images ends the run
@@ -846,6 +856,7 @@ class Agent implements HelperAgent {
             toolCalls: () => counter.calls,
             countCall: countCall,
             stepWrites: () => stepWrites,
+            thinking: opts.thinking,
           )
         : null;
     // The run's way to the person: a helper's is its caller's (one count for the whole tree), a
@@ -1072,7 +1083,8 @@ class Agent implements HelperAgent {
 
     final ctx = AgentContext(
       config: cfg,
-      raw: config,
+      // The run's thinking (`RunOptions.thinking`) in place of the config's.
+      raw: withRunThinking(config, opts.thinking),
       plannerModel: plannerModel,
       executorModel: executorModel,
       tiers: tiers,

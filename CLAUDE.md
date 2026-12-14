@@ -68,16 +68,17 @@ package, six private apps and private examples (with their shared package):
   new gateway route, error code or event is documented there in the same pull request. Its own
   `CLAUDE.md` has the rules.
 - `packages/agent-dart` — `agent-dart` (the Dart package `dudko_agent`, pure Dart, no Flutter; no
-  `package.json`, never on npm, not in `release-plan.mjs`, `publish_to: none` until the owner sets
-  up pub.dev): the 1:1 port of the browser core `@dudko.dev/agent-web` to Dart - the same config
+  `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev through `publish-pub.yml`
+  only, on a `dudko_agent-v<version>` tag - its `PUBLISHING.md`): the 1:1 port of the browser core `@dudko.dev/agent-web` to Dart - the same config
   fields, event names and shapes, prompts and decisions; providers over plain HTTP
   (OpenAI-compatible, Anthropic, Gemini), its own conformance harness for agent-protocol's core
   scenarios. A change to what the browser core does that the port has is made there too. Its nx
   targets are `dart:*` (never `test` / `format:check`: the machines that run `pnpm check` have no
   Dart); CI runs them in `ci.yml`'s "Dart core" job. Its own `CLAUDE.md` has the rules.
 - `packages/agent-flutter` — `agent-flutter` (the Flutter package `dudko_agent_flutter`, on the Dart
-  core; no `package.json`, never on npm, not in `release-plan.mjs`, `publish_to: none` until the owner
-  sets up pub.dev): the chat for Flutter (mobile, desktop, web) - one controller for an agent ON THE
+  core; no `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev through
+  `publish-pub.yml` only, on a `dudko_agent_flutter-v<version>` tag; it asks for the hosted
+  `dudko_agent`, and `pubspec_overrides.yaml` - never published - resolves the local copy here): the chat for Flutter (mobile, desktop, web) - one controller for an agent ON THE
   DEVICE (`LocalAgentController`, the Dart core) and one ON A SERVER (`RemoteAgentController`,
   agent-protocol), the same snapshot as the ui package's controllers, folded by a pure Dart port of
   `agentStateReducer` (agent-protocol's client traces replayed frame by frame in its tests; its
@@ -615,9 +616,15 @@ nobody looks for an hour, hand-off, push again).
   `release` environment; a version already published, in review or staged is skipped,
   `.github/scripts/chrome-store.mjs` decides - and the zip on a `chrome-v<version>` release);
   `package-chrome.yml` (by hand, from `main`: the same zip on that release, no store submission;
-  both build it with `.github/actions/chrome-store-zip`). Do not edit
+  both build it with `.github/actions/chrome-store-zip`); `publish-pub.yml` (ONLY on a
+  `dudko_agent-v<version>` or `dudko_agent_flutter-v<version>` tag: the one Dart package the tag
+  names to pub.dev through GitHub OIDC, no stored token - the tag's version must be the pubspec's,
+  on `main`, with a changelog entry; the package's analyze and tests, the Flutter package also
+  against the Dart core on pub.dev; pub.dev's Admin tab of each package names this repository, the
+  tag pattern and the `pub.dev` environment; a package's first version is published by the owner by
+  hand - `packages/agent-dart/PUBLISHING.md`). Do not edit
   `release.yml` unless asked: npm's Trusted Publisher setting names that file and the `release`
-  environment; the same goes for `publish-vscode.yml`'s and `publish-chrome.yml`'s names and environment.
+  environment; the same goes for `publish-vscode.yml`'s and `publish-chrome.yml`'s names and environment, and for `publish-pub.yml`'s tag patterns and its `pub.dev` environment.
 - The site and the demo are built and deployed by Cloudflare (Workers Builds: `pnpm nx build site`,
   then `wrangler.jsonc` publishes `apps/site/dist`), not by a workflow here. The site is static
   assets, served without a script; there IS a Worker script (`main`: `apps/worker/dist/index.js`,

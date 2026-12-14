@@ -560,6 +560,56 @@ void main() {
     ]);
   });
 
+  test(
+    'thinking per run: RunOptions.thinking replaces config.thinking, a stage entry is kept, the next run is the config again',
+    () async {
+      server = await startLocalOpenAI(
+        (req) => stageOf(req) == 'planner'
+            ? ScriptedReply(text: plan(['Do it']))
+            : const ScriptedReply(text: 'ok'),
+      );
+      final agent = await createAgent(
+        AgentConfig(
+          model: spec(server),
+          thinking: 'low',
+          stageThinking: const {'synthesizer': 'medium'},
+          logLevel: 'silent',
+        ),
+      );
+      List<Object?> effort(String stage) => [
+        for (final r in server.requests)
+          if (stageOf(r) == stage) r['reasoning_effort'],
+      ];
+      await agent.run('do it now please', const RunOptions(thinking: 'high'));
+      expect(effort('planner'), ['high']);
+      expect(effort('executor'), ['high']);
+      // The stage's own entry is the host's decision: the run does not change it.
+      expect(effort('synthesizer'), ['medium']);
+      server.requests.clear();
+      // 'max' goes out as it is.
+      await agent.run('do it now please', const RunOptions(thinking: 'max'));
+      expect(effort('planner'), ['max']);
+      expect(effort('executor'), ['max']);
+      expect(effort('synthesizer'), ['medium']);
+      server.requests.clear();
+      // 'none' turns it off for one run: no effort is asked for (the config's 'low' is not sent).
+      await agent.run('do it now please', const RunOptions(thinking: 'none'));
+      expect(effort('executor'), [null]);
+      expect(effort('synthesizer'), ['medium']);
+      server.requests.clear();
+      // false: the provider's own default - nothing about thinking is sent.
+      await agent.run('do it now please', const RunOptions(thinking: false));
+      expect(effort('planner'), [null]);
+      expect(effort('executor'), [null]);
+      server.requests.clear();
+      // No override: the config again (a run's value is never remembered).
+      await agent.run('do it now please');
+      expect(effort('planner'), ['low']);
+      expect(effort('executor'), ['low']);
+      expect(effort('synthesizer'), ['medium']);
+    },
+  );
+
   test('a provider that refuses the key fails the run with its message', () async {
     server = await startLocalOpenAI((req) => const ScriptedReply(status: 401, text: 'bad key'));
     final agent = await createAgent(

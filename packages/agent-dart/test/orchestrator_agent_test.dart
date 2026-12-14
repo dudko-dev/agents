@@ -137,6 +137,7 @@ void main() {
     ToolApprovalConfig? toolApproval,
     RunPersistence? persistence,
     OrchestratorConfig? orchestrator,
+    Object? thinking,
   }) => AgentConfig(
     model: ProviderModelSpec(
       providerType: 'openai-compatible',
@@ -151,6 +152,7 @@ void main() {
     toolApproval: toolApproval,
     persistence: persistence,
     orchestrator: orchestrator,
+    thinking: thinking,
     logLevel: 'silent',
   );
 
@@ -162,6 +164,8 @@ void main() {
     ToolApprovalConfig? toolApproval,
     OrchestratorConfig? orchestrator,
     String goal = 'Write a note about the fact.',
+    Object? thinking,
+    Object? runThinking,
   }) async {
     final server = await startLocalOpenAI(s);
     servers.add(server);
@@ -175,6 +179,7 @@ void main() {
         toolSet: toolSet,
         toolApproval: toolApproval,
         orchestrator: orchestrator,
+        thinking: thinking,
         persistence: RunPersistence(
           onStepComplete: (x) => snapshots.add(copy(x)),
           onRunComplete: (x) => snapshots.add(copy(x)),
@@ -182,7 +187,10 @@ void main() {
       ),
     );
     final events = <Map<String, Object?>>[];
-    final result = await agent.run(goal, RunOptions(onEvent: (e) => events.add(e.toJson())));
+    final result = await agent.run(
+      goal,
+      RunOptions(onEvent: (e) => events.add(e.toJson()), thinking: runThinking),
+    );
     return Run(
       [for (final r in server.requests) callOf(r)],
       server.requests,
@@ -246,6 +254,24 @@ void main() {
     // The node's tokens are charged to the run.
     expect(r.ofType('usage').where((u) => u['phase'] == 'subagent'), isNotEmpty);
   });
+
+  test(
+    "thinking: the graph's nodes think as the run does (RunOptions.thinking), else the config's",
+    () async {
+      List<Object?> effort(Run r, bool node) => [
+        for (final q in r.requests)
+          if (callOf(q).startsWith('node:') == node) q['reasoning_effort'],
+      ];
+      final over = await run(script(graphJson), thinking: 'low', runThinking: 'high');
+      expect(effort(over, true), isNotEmpty);
+      expect(effort(over, true), everyElement('high'));
+      // The run's own calls (the graph, the routes, the answer) follow it too.
+      expect(effort(over, false), everyElement('high'));
+      final plain = await run(script(graphJson), thinking: 'low');
+      expect(effort(plain, true), isNotEmpty);
+      expect(effort(plain, true), everyElement('low'));
+    },
+  );
 
   test("one terminal visit and synthesize 'auto' - its words are the answer", () async {
     final r = await run(

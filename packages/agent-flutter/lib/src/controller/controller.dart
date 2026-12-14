@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import '../state/json.dart';
 import '../state/reducer.dart';
 import '../state/types.dart';
+import 'thinking.dart';
 
 /// An error as the person reads it (`errMessage`): its message, without Dart's prefixes.
 String errorText(Object err) => switch (err) {
@@ -64,7 +65,7 @@ class QuestionDeclined extends QuestionAnswer {
 
 /// Everything a view renders at one moment: the state (`AgentUiState`) and what the controller
 /// adds - `isRunning`, `isReady`, `pendingApprovals`, `pendingQuestions`, `approvalMode`,
-/// `sessionId`, `restoring`. Immutable: a new snapshot on every change. [json] is exactly the web
+/// `thinking`, `thinkingLevels`, `sessionId`, `restoring`. Immutable: a new snapshot on every change. [json] is exactly the web
 /// UI controller's snapshot object.
 @immutable
 class AgentSnapshot extends AgentUiState {
@@ -83,6 +84,13 @@ class AgentSnapshot extends AgentUiState {
   String get approvalMode => '${json['approvalMode'] ?? 'autopilot'}';
   String get sessionId => '${json['sessionId'] ?? ''}';
 
+  /// The thinking the NEXT run asks for (`setThinking`; `'auto'`: nothing - the agent's config
+  /// decides). A run already going keeps what it started with.
+  ThinkingChoice get thinking => '${json['thinking'] ?? 'auto'}';
+
+  /// The thinking levels offered (`thinkingLevels`), in menu order.
+  List<ThinkingChoice> get thinkingLevels => [for (final l in list(json, 'thinkingLevels')) '$l'];
+
   /// A conversation is being read back from a server: show a placeholder, not the empty state.
   bool get restoring => json['restoring'] == true;
 
@@ -98,9 +106,15 @@ class PendingQuestion extends QuestionView {
 
 /// What a view calls. Both controllers implement it.
 abstract class AgentController extends ChangeNotifier implements ValueListenable<AgentSnapshot> {
-  AgentController(Json initial) : _state = initial;
+  AgentController(Json initial, {ThinkingChoice? thinking, List<ThinkingChoice>? thinkingLevels})
+    : _state = initial {
+    // The thinking of the next run (`setThinking`): the view is told at once, even while a session
+    // is read back (it is the person's own pick, not the stream's).
+    _thinking = ThinkingChoiceState(notifyNow, thinking: thinking, thinkingLevels: thinkingLevels);
+  }
 
   Json _state;
+  late final ThinkingChoiceState _thinking;
   AgentSnapshot? _snapshot;
   bool _disposed = false;
 
@@ -110,7 +124,16 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
 
   /// The current snapshot: the same object until something changes.
   @override
-  AgentSnapshot get value => _snapshot ??= AgentSnapshot(snapshotOf(viewState));
+  AgentSnapshot get value => _snapshot ??= AgentSnapshot({
+    ...snapshotOf(viewState),
+    'thinking': _thinking.current,
+    'thinkingLevels': _thinking.levels,
+  });
+
+  /// The thinking part of the controller: the person's level, the levels offered, what the next
+  /// run is given (`thinkingState.runLevel()`).
+  @protected
+  ThinkingChoiceState get thinkingState => _thinking;
 
   /// The state a view is shown (a remote controller holds the view while it reads a session back).
   @protected
@@ -202,6 +225,20 @@ abstract class AgentController extends ChangeNotifier implements ValueListenable
 
   /// Switch the consent policy (`autopilot` | `ask-writes` | `ask-all` | `read-only`).
   void setApprovalMode(String mode);
+
+  /// The thinking of the NEXT run (and every one after it, until changed): one of the snapshot's
+  /// `thinkingLevels`. False - nothing changed - for a level not offered. A run going now keeps
+  /// its own.
+  bool setThinking(ThinkingChoice level) => !_disposed && _thinking.set(level);
+
+  /// Offer other thinking levels on a LIVE chat (a model or a provider changed): the snapshot's
+  /// `thinkingLevels` become these (in menu order, unknown entries left out, none = all). When the
+  /// current `thinking` is no longer offered it becomes `'auto'` (or the first level offered,
+  /// without `'auto'`) - the snapshot only: nothing is sent until the next message. Nothing else
+  /// changes: no new agent, no new session, a draft kept.
+  void setThinkingLevels(List<ThinkingChoice> levels) {
+    if (!_disposed) _thinking.offer(thinkingLevels: levels);
+  }
 
   /// Clear the whole conversation.
   void reset();

@@ -555,6 +555,8 @@ Future<NodeAnswer> runAgentNode(
     maxToolCalls: budget.maxToolCalls,
     planning: settings.nodePlanning,
     synthesize: 'auto',
+    // The run's thinking (`RunOptions.thinking`), when it set one, in place of the config's.
+    thinking: scope.thinking,
     clear: const {
       'memory',
       'sessionId',

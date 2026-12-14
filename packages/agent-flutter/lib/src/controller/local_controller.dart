@@ -12,6 +12,7 @@ import '../state/json.dart';
 import '../vault/vault.dart';
 import '../state/reducer.dart';
 import 'controller.dart';
+import 'thinking.dart';
 import 'queues.dart';
 
 /// The notebook as the state keeps it (`lessonsOf`): a lesson's name, description, revision,
@@ -46,7 +47,10 @@ class LocalAgentController extends AgentController {
     this.followUp = true,
     int Function()? now,
     Future<Agent> Function(AgentConfig config)? createAgentWith,
+    super.thinking,
+    super.thinkingLevels,
   }) : _config = config,
+       _thinkingLevelsOption = thinkingLevels,
        _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
        _create = createAgentWith ?? createAgent,
        super(createInitialAgentState()) {
@@ -65,6 +69,9 @@ class LocalAgentController extends AgentController {
   }
 
   AgentConfig _config;
+
+  // The host's `thinkingLevels` option as last given (the constructor's, `update`'s).
+  List<ThinkingChoice>? _thinkingLevelsOption;
 
   /// Every event, after the reducer folded it.
   final void Function(AgentEvent event)? onEvent;
@@ -255,6 +262,8 @@ class LocalAgentController extends AgentController {
           resumeFromRunId: resumeFromRunId,
           images: files == null || files.isEmpty ? null : files,
           mode: mode,
+          // The person's pick for this run (`setThinking`); 'auto' sends nothing.
+          thinking: thinkingState.runLevel(),
           onEvent: (event) {
             var json = event.toJson();
             final start = json['type'] == 'run.start';
@@ -434,9 +443,18 @@ class LocalAgentController extends AgentController {
   }
 
   /// Take a new config and build the agent again (a new key, another model).
-  void update(AgentConfig next, {bool rebuild = true}) {
+  void update(AgentConfig next, {bool rebuild = true, ThinkingOptions? options}) {
     if (disposed) return;
     _config = next;
+    if (options != null) {
+      final before = _thinkingLevelsOption;
+      _thinkingLevelsOption = options.thinkingLevels;
+      // Other levels offered: the current one stays when it is still among them. Only when the
+      // option itself changed - so a `setThinkingLevels` stays until the host's option changes.
+      if (!sameThinkingLevels(before, options.thinkingLevels)) {
+        thinkingState.offer(thinking: options.thinking, thinkingLevels: options.thinkingLevels);
+      }
+    }
     final mode = next.toolApproval?.mode;
     if (mode != null && mode != _mode) setApprovalMode(mode.wire);
     if (rebuild) {

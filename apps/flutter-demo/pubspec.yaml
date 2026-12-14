@@ -25,5 +25,11 @@ dev_dependencies:
     sdk: flutter
   lints: ^6.1.0
 
+# dudko_agent_flutter asks for the hosted dudko_agent (what its users on pub.dev get); the demo is
+# built on the local copy of both.
+dependency_overrides:
+  dudko_agent:
+    path: ../../packages/agent-dart
+
 flutter:
   uses-material-design: true

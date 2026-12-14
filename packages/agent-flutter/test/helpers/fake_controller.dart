@@ -4,7 +4,7 @@
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 class FakeController extends AgentController {
-  FakeController({String status = 'ready'})
+  FakeController({String status = 'ready', super.thinking, super.thinkingLevels})
     : super(spread(createInitialAgentState(), {'status': status}));
 
   final List<String> calls = [];

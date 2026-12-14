@@ -160,6 +160,15 @@ Future<void> _play(Map<String, Object?> scenario, ScriptedModel model, String ga
           break;
         }
         ids.add(message['id'] as String);
+        // The message's `thinking`, as a person picks it in the chat ('none' is the chat's 'off').
+        final thinking = message['thinking'];
+        if (thinking is String) {
+          expect(
+            controller.setThinking(thinking == 'none' ? 'off' : thinking),
+            isTrue,
+            reason: '$what: a level the chat offers',
+          );
+        }
         running = controller.run(message['text'] as String);
         await _until(() => vars['sessionId'] != null, 'the session');
       case 'waitFor':
@@ -213,7 +222,12 @@ Future<void> _play(Map<String, Object?> scenario, ScriptedModel model, String ga
             await request(
               'POST',
               '/sessions/{sessionId}/messages',
-              body: {'text': s['text'], 'id': s['id'], if (s['steer'] == true) 'steer': true},
+              body: {
+                'text': s['text'],
+                'id': s['id'],
+                if (s['steer'] == true) 'steer': true,
+                'thinking': ?s['thinking'],
+              },
             ),
             exp,
             what,

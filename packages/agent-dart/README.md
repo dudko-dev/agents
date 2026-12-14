@@ -46,6 +46,14 @@ final result = await agent.run(
 print(result.finalText);
 ```
 
+One run can think at another level than the config's: `RunOptions(thinking: 'high')` replaces
+`config.thinking` for that run (a level - `'none'`, `'minimal'`, `'low'`, `'medium'`, `'high'`,
+`'xhigh'`, `'max'` -, `true`, a `ThinkingConfig`, or `false` for the provider's own default). A
+stage with its own `config.stageThinking` entry keeps it; the helpers the run starts
+(`subagents.dynamic`, the Orchestrator mode's nodes) think as the run does; a subagent the host
+defined keeps its own config. The next run is the config again, and a resumed run takes the value
+of the call that resumes it (it is not part of the checkpoint).
+
 `run` streams typed events - `run.start`, `plan.created`, `step.start`, `step.tool-call`,
 `step.tool-result`, `replan.decision`, `final.text-delta`, `final`, `usage`, `error`, ... - each a
 class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the browser core's.
@@ -65,7 +73,7 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 - **The agent**: planner, executor (with `executorTiers` and escalation), replanner, synthesizer;
   `planning: false`, `synthesize: 'auto'`, `replanAfter`; per-call output caps as shares of the
   window, run-level token limits, `chatTimeoutMs` paused while a person is asked, thinking per
-  stage, context editing inside a step, history and step-log compaction with the same
+  stage and per run (`RunOptions.thinking`, levels up to `'xhigh'` and `'max'`), context editing inside a step, history and step-log compaction with the same
   `estimateTokens`; `RunControl` (messages into a running run, `subagents()`, `stopSubagent(id)`);
   a `ContextStore` with `MemoryStore`; `runErrorOf`; `agent.compact()` (summarise the stored
   conversation now).
@@ -286,7 +294,16 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
 - **OpenAI** is spoken over Chat Completions (the AI SDK's OpenAI provider defaults to the
   Responses API).
 - **Anthropic structured output** is a forced `json` tool. A thinking **level** without a budget
-  is sent as a budget of the port's own table (`anthropicLevelBudgets`).
+  is sent as a budget of the port's own table (`anthropicLevelBudgets`: `'xhigh'` 32768 and
+  `'max'` 49152 tokens, on top of the call's output cap).
+- **A thinking level goes out as it is.** The AI SDK's provider packages know each model's levels
+  and send the nearest one a model has (with a warning); this port has no such table. An
+  OpenAI-compatible endpoint gets the level as `reasoning_effort` (`'xhigh'` and `'max'` under
+  those names - a model that lacks one may refuse it, so offer a model only its own levels) and
+  nothing for `'none'`; Anthropic gets the budget above; Gemini gets `thinkingBudget: 0` for
+  `'none'` and otherwise only what `ThinkingConfig` says (`budgetTokens`, `includeThoughts`) - a
+  bare level is not sent there. There is no WebLLM switch (`extra_body.enable_thinking`): the
+  port runs no model on the device.
 - **Errors in events** are their messages (the TypeScript core's errors serialise the same way).
 - **Subagents run in this isolate**: the browser core can also run a subagent in a Web Worker
   (`worker`, `workerConfig`); here every child is in-process. A profile is a function over the
@@ -342,3 +359,5 @@ dart test
 # the agent-protocol core scenarios through the harness (bin/conformance_harness.dart):
 pnpm nx run agent-dart:dart:conformance
 ```
+
+Releases to pub.dev: [PUBLISHING.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-dart/PUBLISHING.md).

@@ -3,7 +3,8 @@
 > `packages/agent-dart` — the Dart package `dudko_agent` (pure Dart, no Flutter): the port of the
 > browser core `@dudko.dev/agent-web`. The root `CLAUDE.md` has the workspace rules; this file is
 > about this package only. Not an npm package: no `package.json`, nothing in `release-plan.mjs`;
-> `publish_to: none` until the owner sets up pub.dev.
+> on pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` on a
+> `dudko_agent-v<version>` tag - `PUBLISHING.md` has the release steps and the owner's one-time set-up.
 
 ## The rule
 
@@ -17,7 +18,9 @@ Dart port differs").
 ## Layout
 
 - `lib/src/` — `events` (sealed `AgentEvent`), `loop_types`, `config` (+ the output caps),
-  `limits`, `parse`, `prompts`, `thinking`, `tiers`, `run_errors`, `wait_clock`, `abort` (the
+  `limits`, `parse`, `prompts`, `thinking` (the levels up to `'xhigh'` / `'max'`; a run's own level is
+  `RunOptions.thinking`, laid over the config by `config.dart`'s `withRunThinking` - a stage's
+  `stageThinking` entry kept, the run's helpers given it through `SpawnRun.thinking`), `tiers`, `run_errors`, `wait_clock`, `abort` (the
   port's AbortController / AbortSignal), `json`, `logger`.
 - `lib/src/llm/` — `model` (THE seam: `LanguageModel`, messages, stream parts), `generate`
   (text, stream, structured output), `tool_loop` (native + prompted), `context_editing`.

@@ -5,7 +5,9 @@
 // tool) - the app sends the person's messages and answers, and folds the gateway's event stream
 // through the same reducer.
 //
-//   POST /sessions                         the first message starts the session
+//   POST /sessions                         the first message starts the session; every message
+//                                          carries the person's `thinking` (`setThinking`:
+//                                          'off' as 'none', nothing for 'auto')
 //   POST /sessions/:id/messages            every later one: a turn of its own, or - sent while a
 //                                          turn runs (`send`) - `steer: true`, INTO that turn
 //   POST /sessions/:id/answers/:requestId  a parked approval: { approved, reason? }; a question
@@ -107,6 +109,8 @@ class RemoteAgentController extends AgentController {
     int reconnectMaxMs = 30000,
     int Function()? now,
     String Function()? newMessageId,
+    super.thinking,
+    super.thinkingLevels,
   }) : _base = baseUrl.replaceFirst(RegExp(r'(?<!/)/+$'), ''),
        _client = client ?? http.Client(),
        _ownsClient = client == null,
@@ -602,11 +606,22 @@ class RemoteAgentController extends AgentController {
     return ended.future;
   }
 
+  // The message's `thinking` (agent-protocol): the person's pick, nothing for 'auto'.
+  Map<String, Object?> _thinkingField() {
+    final level = thinkingState.runLevel();
+    return level == null ? const {} : {'thinking': level};
+  }
+
   Future<void> _sendMessage(String id, String text) async {
     final sid = _sessionId;
+    final thinking = _thinkingField();
     if (sid != null) {
       try {
-        await _post('/sessions/${Uri.encodeComponent(sid)}/messages', {'text': text, 'id': id});
+        await _post('/sessions/${Uri.encodeComponent(sid)}/messages', {
+          'text': text,
+          'id': id,
+          ...thinking,
+        });
         return;
       } on GatewayError catch (err) {
         final gone = err.status == 404 || (err.status == 409 && err.code == 'session_ended');
@@ -614,7 +629,7 @@ class RemoteAgentController extends AgentController {
         _forgetSession();
       }
     }
-    final made = await _post('/sessions', {'message': text, 'id': id});
+    final made = await _post('/sessions', {'message': text, 'id': id, ...thinking});
     if (disposed) return;
     final newSid = made is Map ? made['sessionId'] : null;
     if (newSid is! String) throw StateError('the agent’s server started no session');
@@ -636,7 +651,8 @@ class RemoteAgentController extends AgentController {
     _sentHere.add(id);
     _fold(_event({'type': 'message.queued', 'id': id, 'text': clean}));
     final path = '/sessions/${Uri.encodeComponent(sid)}/messages';
-    final body = {'text': clean, 'id': id};
+    // A turn that runs keeps its own; a message that becomes the next turn takes it.
+    final body = {'text': clean, 'id': id, ..._thinkingField()};
     // INTO the running turn (as the local controller's `send` steers its run): the gateway takes
     // it at the turn's next boundary and names it on the stream (`messageId`). A turn that ends
     // first, or a gateway that only queues, makes it the next turn's - it waits here until a turn

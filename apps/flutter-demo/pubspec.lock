@@ -127,14 +127,14 @@ packages:
       path: "../../packages/agent-dart"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   dudko_agent_flutter:
     dependency: "direct main"
     description:
       path: "../../packages/agent-flutter"
       relative: true
     source: path
-    version: "0.0.1"
+    version: "0.1.0"
   fake_async:
     dependency: transitive
     description:

@@ -1,0 +1,16 @@
+# What stays out of the archive on pub.dev. A .pubignore replaces the .gitignore of its directory,
+# so the build output is named again.
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock
+
+# The monorepo's own files: the nx project, the instructions for coding agents.
+project.json
+CLAUDE.md
+
+# The Node generators (they read the TypeScript packages of the monorepo) and the tests with their
+# fixtures, traces and goldens: none of them can run from the archive.
+tool/
+test/
