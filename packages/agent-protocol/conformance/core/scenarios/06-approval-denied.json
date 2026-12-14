@@ -154,6 +154,18 @@
             "rule": "write_note"
           }
         ]
+      },
+      "rust": {
+        "note": "The Rust core (packages/agent-rust) ports the browser core and does what it does here. The browser core's approval id is `approval-<time>-<n>`.",
+        "events": [
+          {
+            "type": "tool.approval-requested",
+            "id": {
+              "$includes": "approval-"
+            },
+            "rule": "write_note"
+          }
+        ]
       }
     }
   }

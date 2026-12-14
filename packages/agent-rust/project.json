@@ -30,7 +30,7 @@
       "inputs": ["{projectRoot}/Cargo.lock", "{projectRoot}/tools/check_licenses.py"]
     },
     "rust:conformance": {
-      "command": "cargo build --locked --bin conformance_harness && node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/conformance/core-runner.ts --harness target/debug/conformance_harness --only direct-answer,plan-two-steps,tool-call,failed-step-replan,ask-user-answered,approval-denied,compaction-triggered,output-cap-hit,replanner-unparseable,subagent-spawned,subagent-refused,triage-direct,tool-search,learned-lesson,mcp-tool-call,mcp-legacy-sse,mcp-enterprise,mcp-skill-read,mcp-legacy-sse-drop --verbose",
+      "command": "cargo build --locked --bin conformance_harness && node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/conformance/core-runner.ts --harness target/debug/conformance_harness --only direct-answer,plan-two-steps,tool-call,failed-step-replan,ask-user-answered,approval-denied,compaction-triggered,output-cap-hit,replanner-unparseable,subagent-spawned,subagent-refused,triage-direct,tool-search,learned-lesson,orchestrator-review-loop,orchestrator-node-failed,mcp-tool-call,mcp-legacy-sse,mcp-enterprise,mcp-skill-read,mcp-legacy-sse-drop --verbose",
       "options": { "cwd": "packages/agent-rust" },
       "cache": false
     }

@@ -85,7 +85,8 @@ package, six private apps and private examples (with their shared package):
   Anthropic, Gemini), its own conformance harness for agent-protocol's core scenarios. Stage 1 is
   the core loop, stage 2a the MCP client (`src/mcp/`: both protocol revisions, HTTP+SSE, OAuth,
   enterprise authorization, MCP skills - a security boundary, its guards in the crate's
-  `CLAUDE.md`): no Orchestrator mode, no gateway yet (its README's "Not yet"). A change
+  `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode: no gateway yet (its
+  README's "Not yet"). A change
   to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
   `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
   `ci.yml`'s "Rust core" job. Its own `CLAUDE.md` has the rules.
@@ -111,6 +112,16 @@ package, six private apps and private examples (with their shared package):
   by fixtures `tool/gen_canvas_fixtures.mjs` writes (its `--check` a test too). A change to the ui
   package's reducer, remote controller, Markdown parser or canvas maths it ports is made there too. Its nx targets are `flutter:*` (never `test` / `format:check`); CI runs them in `ci.yml`'s
   "Flutter" job. Its own `CLAUDE.md` has the rules.
+- `packages/agent-flutter-llamadart` — `agent-flutter-llamadart` (the Dart package
+  `dudko_agent_flutter_llamadart`, pure Dart on the Dart core; no `package.json`, never on npm, not
+  in `release-plan.mjs` or `publish-pub.yml`, `publish_to: none`): a model ON the device for
+  Android, iOS, macOS, Linux and Windows - an `OnDeviceRuntime` over `llamadart` (llama.cpp, GGUF),
+  with a guarded download of a model's address (https only, redirects judged, host allow-list, size
+  cap, checksum: a security boundary). Its own package so that neither `agent-dart` nor
+  `agent-flutter` ever depends on a native LLM runtime: llamadart's build hook downloads prebuilt
+  native libraries at build time. Its nx targets are `dart:*`; ALL its checks, a real model on the
+  runner's CPU included, run in `flutter-on-device.yml` (not required), none in `ci.yml`. Its own
+  `CLAUDE.md` has the rules.
 - `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
   no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
   web (CanvasKit / skwasm, `flutter build web --wasm`) - connect a provider key (an agent on the
@@ -493,7 +504,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-rust`, `agent-flutter`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -600,7 +611,7 @@ nobody looks for an hour, hand-off, push again).
   that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
   (`release-source.mjs`: the dependant would pin a version without the code it was built against;
   element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
-  source changes, in the release that publishes its dependants); `live-model.yml`
+  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /
@@ -634,8 +645,10 @@ nobody looks for an hour, hand-off, push again).
   `release` environment; a version already published, in review or staged is skipped,
   `.github/scripts/chrome-store.mjs` decides - and the zip on a `chrome-v<version>` release);
   `package-chrome.yml` (by hand, from `main`: the same zip on that release, no store submission;
-  both build it with `.github/actions/chrome-store-zip`); `publish-pub.yml` (ONLY on a
-  `dudko_agent-v<version>` or `dudko_agent_flutter-v<version>` tag: the one Dart package the tag
+  both build it with `.github/actions/chrome-store-zip`); `tag-pub-release.yml` (a push to `main` that changes a Dart package's `pubspec.yaml`: tags a
+  version that has a changelog entry and no tag yet, and starts `publish-pub.yml` on the tag - the
+  core first, the Flutter package after it; it publishes nothing itself); `publish-pub.yml` (ONLY on a
+  `dudko_agent-v<version>` or `dudko_agent_flutter-v<version>` tag, pushed or dispatched on: the one Dart package the tag
   names to pub.dev through GitHub OIDC, no stored token - the tag's version must be the pubspec's,
   on `main`, with a changelog entry; the package's analyze and tests, the Flutter package also
   against the Dart core on pub.dev; pub.dev's Admin tab of each package names this repository, the

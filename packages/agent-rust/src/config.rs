@@ -148,6 +148,11 @@ pub struct AgentConfig {
     pub http: HttpSettings,
     /// Warnings of the agent (`None`: dropped).
     pub on_warning: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+    /// How a run is carried out: a plan of steps (the default), a graph of agents, or decided
+    /// per request (`Auto`).
+    pub mode: crate::orchestrator::AgentMode,
+    /// The Orchestrator mode's settings.
+    pub orchestrator: Option<crate::orchestrator::OrchestratorConfig>,
     pub(crate) seed: Option<crate::subagent::SpawnSeed>,
 }
 
@@ -196,6 +201,8 @@ impl AgentConfig {
             mcp_skills: None,
             http: HttpSettings::default(),
             on_warning: None,
+            mode: Default::default(),
+            orchestrator: None,
             seed: None,
         }
     }

@@ -8,7 +8,8 @@ the same prompts word for word and the same decisions as [`@dudko.dev/agent-web`
 and its Dart port [`dudko_agent`](../agent-dart). Names are snake_case in Rust and the TypeScript
 names on the wire. Bring your own key: every call goes from your process straight to the provider.
 
-Stage 1 is the core loop, stage 2a the MCP client. Not on crates.io yet (`publish = false`).
+Stage 1 is the core loop, stage 2 the MCP client, the pipeline engine and the Orchestrator mode.
+Not on crates.io yet (`publish = false`).
 
 ## Use
 
@@ -101,8 +102,27 @@ failure, the step is reported as blocked and the replanner decides what is next.
 - **MCP** (`dudko_agent::mcp`, see [MCP](#mcp) below): `connect_mcp_http` mounts the tools of
   remote MCP servers - Streamable HTTP in both protocol revisions, the legacy HTTP+SSE transport,
   OAuth 2.1, enterprise-managed authorization, MCP skills.
+- **The pipeline engine** (`pipeline`): a graph of agents as data - the engine's definition
+  (`version: 1`: `nodes`, `edges` with `when` of kind `always` / `contains` / `matches` / `route` /
+  `otherwise`, `entry`, `join: all | any`, `maxNodeVisits`, `maxRuns`, `onLimit`), checked by
+  `validate_pipeline` with the other cores' messages and limits (`PipelineLimits`; a `matches`
+  pattern runs on the crate's own linear-time matcher, never on a backtracking engine), run by
+  `run_pipeline_graph` (waves, routing, loops under their caps, a failed node, skipped nodes with
+  the reason, a stop) or as agents by `create_pipeline` + `node_resolver` (each node an agent
+  with its own models and tools by name; a `route` edge picked by a structured call). The
+  `pipeline.*` events; a node's own events carry `nodeId` / `visit` on the envelope.
+- **The Orchestrator mode** (`mode: AgentMode::Orchestrator | Auto`, `orchestrator`:
+  `max_nodes`, `max_total_nodes`, `max_edits`, `max_node_visits`, `max_runs`, `max_concurrent`,
+  `node_budget_share`, `default_tools`, `node_planning`, `revise_on`): the planner lays the
+  request out as a graph (`orchestrator.graph`, or `orchestrator.fallback` and the plain loop),
+  the engine runs it with each node a helper (`subagent.*` events, a share of the run's budgets,
+  a subset of its tools, its consent state), a reviewer's last pass goes on, the graph is edited
+  between waves or after a failure (`orchestrator.edit`; an edit that widens what the run may do
+  asks the person first), and a failed graph is told to the synthesizer. `RunOptions.mode`
+  picks the mode for one run and `RunOptions.thinking` its thinking level (all seven levels;
+  nodes and spawned helpers inherit it).
 - `src/bin/conformance_harness.rs`: the harness of agent-protocol's core conformance scenarios
-  (core `rust`). 19 of the 21 scenarios pass; the other two need what is listed below.
+  (core `rust`). All 21 scenarios pass.
 
 ## MCP
 
@@ -184,8 +204,14 @@ Nothing of these is in the public API, half-made or as a stub:
   enterprise provider (a signer only), token persistence (an in-memory store only), a stdio
   transport, `mcp_servers` in the agent's config (a host calls `connect_mcp_http`, as in the
   browser core).
-- **The Orchestrator mode and the pipeline engine** - scenarios `orchestrator-review-loop`,
-  `orchestrator-node-failed`.
+- **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
+  "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
+  `settings.human` - the ui package's `pipeline-format`; the Dart port has none either: a host
+  converts a document to the engine's definition), so a graph's MCP servers, skills and human
+  nodes (the planner is told there is no person to hand a node to); a node's route by the
+  decision model; notes and messages into a running graph (`PipelineControl`, the `message` edit
+  trigger never fires); resume of a graph (replay of recorded visits and edits); subagent workers
+  and model tiers as a node's worker.
 - **The HTTP + SSE gateway** of agent-protocol, persistence (run snapshots, resume, the call
   journal), `RunControl` (a message into a running loop, stopping one helper: the `message.*`
   events exist in `AgentEvent` and are never emitted).
@@ -212,6 +238,12 @@ Nothing of these is in the public API, half-made or as a stub:
   `ToolApprovalMode`); their wire names are unchanged.
 - **The history clip is a plain clip**: the runner's marks on stored turns that the TypeScript
   cores keep through a clip belong to persistence, which is not ported.
+- **A pipeline**: an invalid definition is `Error::Config("Invalid pipeline: ...")`; a `matches`
+  pattern is checked by the crate's matcher only (the Dart port also asks its `RegExp`);
+  `PipelineResult` is a plain struct, not serializable; `node_resolver` names the registered
+  models and tools in sorted order in its "unknown name" error. The engine's event callback gets
+  the node tag as a second argument (`NodeTag`) where the other cores set fields on the event.
+- **`RunOptions.thinking`** is a level; there is no "false = the provider's default" form.
 - **A helper sees the skills as they were when it started**, lessons included, as plain skills;
   it never gets the notebook's tools.
 - **MCP is hand-written** on `reqwest`, as in the Dart port: no MCP SDK crate. The 2026-07-28

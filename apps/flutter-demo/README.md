@@ -38,12 +38,13 @@ The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`)
   shows the entry and says in words that it has no built-in model.
   Written against the documented API and tested in Chromium against a scripted `LanguageModel`
   (`test/web/prompt_api_web_test.dart`); **not yet run against a real built-in model**.
-- **Android, iOS, macOS, Linux, Windows: none yet.** The candidate is
-  [`llamadart`](https://pub.dev/packages/llamadart) (MIT; llama.cpp, MIT: GGUF models, streaming,
-  the model's own chat template) as one more `OnDeviceRuntime` - about a hundred lines. It is not
-  here because its build hook downloads prebuilt native libraries when the app is built, it raises
-  the Apple minimums (iOS 16.4, macOS 14), and nobody has run it on a device for this app yet:
-  that is a decision for whoever ships the app.
+- **Android, iOS, macOS, Linux, Windows: none in this app yet.** The engine exists as a package,
+  [`dudko_agent_flutter_llamadart`](../../packages/agent-flutter-llamadart) (an `OnDeviceRuntime`
+  over [`llamadart`](https://pub.dev/packages/llamadart), llama.cpp: GGUF models, streaming, the
+  model's own chat template), run against a real model in CI on Linux. It is not wired into this
+  app: its build hook downloads prebuilt native libraries when the app is built (this app's
+  required CI builds would depend on them), it raises the Apple minimums (iOS 16.4, macOS 14), the
+  app has no screen yet for choosing and downloading a model, and nobody has run it on a phone.
 
 ## Dictation
 

@@ -84,6 +84,14 @@
             "type": "log"
           }
         ]
+      },
+      "rust": {
+        "note": "The Rust core (packages/agent-rust) ports the browser core and does what it does here. The browser core says the cut to its logger only: no event.",
+        "absent": [
+          {
+            "type": "log"
+          }
+        ]
       }
     }
   }

@@ -543,6 +543,8 @@ pub struct SpawnRun {
     pub(crate) gate: Arc<Semaphore>,
     pub(crate) usage: Arc<dyn Fn() -> Usage + Send + Sync>,
     pub(crate) deps: Arc<SpawnDeps>,
+    /// The run's own thinking (`RunOptions::thinking`): its helpers think as it does.
+    pub(crate) thinking: Option<crate::thinking::ThinkingConfig>,
 }
 
 fn merge_limits(base: Option<TokenLimits>, over: TokenLimits) -> TokenLimits {
@@ -643,6 +645,11 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             config.session_id = None;
             config.ask_user = None;
             config.learning = None;
+            config.mode = Default::default();
+            config.orchestrator = None;
+            if let Some(thinking) = &scope.thinking {
+                config.thinking = Some(thinking.clone());
+            }
             if let Some(book) = &deps.book {
                 // A lesson is a plain skill to a helper: it reads it, it cannot change it.
                 config.skills = book.list();
@@ -784,6 +791,7 @@ pub(crate) fn create_spawn_run(
     deps: Arc<SpawnDeps>,
     seed: Option<&SpawnSeed>,
     usage: Arc<dyn Fn() -> Usage + Send + Sync>,
+    thinking: Option<crate::thinking::ThinkingConfig>,
 ) -> SpawnRun {
     SpawnRun {
         depth: seed.map_or(0, |s| s.subagent.depth),
@@ -792,5 +800,6 @@ pub(crate) fn create_spawn_run(
         gate: Arc::new(Semaphore::new(deps.settings.max_concurrent as usize)),
         usage,
         deps,
+        thinking,
     }
 }

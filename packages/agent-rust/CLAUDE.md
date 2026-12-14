@@ -45,6 +45,14 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   replanner, synthesizer, triage), `runner` (`create_agent`, `Agent::run`).
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
   tree) and the tool itself: a privilege boundary.
+- `src/pipeline/` — the graph engine: `limits` (the caps and ceilings), `matcher` (the
+  linear-time pattern matcher of a `matches` edge), `definition` (the `version: 1` definition and
+  its validator), `engine` (`run_pipeline_graph`: waves, routing, caps, failures, the reviser),
+  `agents` (`create_pipeline`, `node_resolver`, the route call).
+- `src/orchestrator/` — the Orchestrator mode: `shared` (the pure rules: config and its
+  ceilings, a planned graph normalized, an edit checked, the failure text) and `mod` (the graph
+  plan, a node as a helper, the run on the engine, the graph editor). A node is a helper: the
+  subagents' privilege rules apply, and a node never orchestrates.
 - `src/skills.rs`, `src/learning.rs` — skills (`load_skill`) and the notebook (`save_skill` /
   `forget_skill`, the guards, `SkillStore`).
 - `src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimate_tokens`: the
@@ -65,7 +73,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   it connects the scenario's MCP servers (`AGENT_CONFORMANCE_MCP_SERVERS`) with `connect_mcp_http`.
 - `tests/` — `common/` is the scripted HTTP endpoint on loopback; `providers.rs` (request bodies,
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
-  pure functions), `agent.rs` (the whole loop, and the guards a run meets). `mcp.rs` (the
+  pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
+  matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
+  `orchestrator.rs` (the rules and whole Orchestrator runs). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`:
   against `packages/test-servers`, started with Node through `tests/helpers/*.ts` (copies of the
   Dart port's helpers; `tests/mcp_support/` is the Rust side: `LocalMcp`, and a fake HTTP server
@@ -102,7 +112,11 @@ The consent gate (`tools/approval.rs`), the call budget and the gate's place ins
 subagents' rules (`subagent/`: refused keys, narrowing, the notebook withheld, depth, children,
 the shares of budgets) and learning's (the secret scan in the text and in a source's query, the
 name / description / size / count caps, a host's skill never overwritten, forgotten or shadowed,
-a URL without its query, the preamble, the gate, the event without the instructions), the retry
+a URL without its query, the preamble, the gate, the event without the instructions), the
+pipeline's caps and validator (`pipeline/limits.rs`, `definition.rs`, the engine's
+`maxNodeVisits` / `maxRuns`) and the Orchestrator's (its ceilings, `max_total_nodes`,
+`max_edits`, `max_concurrent`, the node's budget share, the consent gate before an edit that
+widens the run, a node that never orchestrates: `tests/pipeline.rs`, `tests/orchestrator.rs`), the retry
 rule and a spec that never prints its key: each guard has a test (`tests/guards.rs`,
 `tests/agent.rs`, `tests/core.rs`, `tests/providers.rs`), and a change to one needs a mutation
 check (break it, see a test fail). The crate ships no tool that fetches a URL or runs code; one
