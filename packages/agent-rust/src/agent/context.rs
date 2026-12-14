@@ -47,12 +47,20 @@ pub(crate) struct RunCtx {
     pub history: Vec<HistoryMessage>,
     /// The stages whose model was seen to reason: they get no default output cap.
     pub reasoning: Arc<Mutex<HashSet<Stage>>>,
+    /// What the user said while the run was going (`RunControl::send`), oldest first.
+    pub user_updates: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
+    /// Takes the messages queued since the last round of a step's tool loop (delivered `round`).
+    pub take_round_updates: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
 }
 
 impl RunCtx {
     /// The SKILLS index, read live: a lesson written mid-run is listed at once.
     pub fn skills(&self) -> Option<String> {
         self.book.as_ref().and_then(|b| b.index())
+    }
+
+    pub fn updates(&self) -> Vec<String> {
+        (self.user_updates)()
     }
 
     pub fn aborted(&self) -> bool {

@@ -440,6 +440,8 @@ pub(crate) struct NodeRun {
     pub clock: Arc<WaitClock>,
     /// The MCP skills the run acts on: a node works for its run's skill too.
     pub mcp_skills: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
+    /// The run's count of the MCP servers' questions.
+    pub elicitations: Arc<std::sync::atomic::AtomicU32>,
     /// The run's own thinking (`RunOptions::thinking`): its nodes think as it does.
     pub thinking: Option<ThinkingConfig>,
     pub running: Mutex<Vec<Arc<SpawnReservation>>>,
@@ -557,6 +559,8 @@ async fn run_agent_node(
     config.orchestrator = None;
     // The notebook is the run's: a node does not write lessons of its own.
     config.learning = None;
+    // A node writes no checkpoint of its own.
+    config.persistence = None;
     config.seed = Some(SpawnSeed {
         approval: deps.approval.clone(),
         subagent: SubagentRef {
@@ -569,6 +573,8 @@ async fn run_agent_node(
         ask_user: run.ask_user.clone(),
         clock: run.clock.clone(),
         mcp_skills: run.mcp_skills.clone(),
+        elicitations: run.elicitations.clone(),
+        control: None,
     });
     run.running.lock().unwrap().push(reservation.clone());
     let _reserved = Reserved(run, reservation.clone());

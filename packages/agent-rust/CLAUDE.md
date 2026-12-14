@@ -42,7 +42,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   (the JSON Schema subset checker), `approval`, `wrap` (the gate, the call budget and the output
   cap around every tool's `execute`), `ask_user`, `mode`, `search` (`find_tools`), `wait_clock`.
 - `src/agent/` — `context` (a run's state, a stage's call), `stages` (planner, executor,
-  replanner, synthesizer, triage), `runner` (`create_agent`, `Agent::run`).
+  replanner, synthesizer, triage), `runner` (`create_agent`, `Agent::run`: the checkpoints, a
+  resume, the deliveries of `RunControl` at `round` / `step` / `final`), `persistence`
+  (`RunSnapshot`, `RunPersistence`, `MemoryRunStore`, the checks of a resume), `control`
+  (`RunControl`: the queue, the running helpers).
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
   tree) and the tool itself: a privilege boundary.
 - `src/pipeline/` — the graph engine: `limits` (the caps and ceilings), `matcher` (the
@@ -65,7 +68,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   the tools, pagination, `list_changed`, refresh, close), `oauth` (OAuth 2.1: discovery, DCR /
   CIMD, PKCE, state, `iss`, the resource, refresh, the storage trait), `enterprise` (ID-JAG: the
   two hops, the grant target, the client assertion, redaction), `skills` + `frontmatter` (MCP
-  skills: the entry rules, names, caps, consent, the verified read, the YAML subset), `shared`
+  skills: the entry rules, names, caps, consent, the verified read, the YAML subset),
+  `elicitation` (a port of the Dart `mcp/elicitation.dart`: the form, the link, the answer, the
+  caps, the one function that asks - `answer_mcp_elicitation` - and the two drivers of a tool
+  call: `elicitation/create` on 2025, `input_required` on 2026-07-28), `shared`
   (the tools' mark, the instructions, the protocol and transport names, the result shapes).
   The agent's side of MCP skills is in `src/skills.rs` (`acquire_mcp_skill`, `read_skill_file`)
   and `src/tools/approval.rs` (`ask_mcp_skill_consent`, `tighten_for_mcp_skills`).
@@ -75,8 +81,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs). `mcp.rs` (the
-  transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`:
+  `orchestrator.rs` (the rules and whole Orchestrator runs), `persistence.rs` (snapshots, the
+  checks of a resume, whole resumed runs, `RunControl`). `mcp.rs` (the
+  transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`:
   against `packages/test-servers`, started with Node through `tests/helpers/*.ts` (copies of the
   Dart port's helpers; `tests/mcp_support/` is the Rust side: `LocalMcp`, and a fake HTTP server
   on loopback for what the real one cannot be made to do). Node >= 22.6 on the machine, loopback
@@ -137,7 +144,17 @@ only the access token stored, the options' rules, the assertion's claims and sig
 a call in flight at a drop is never sent again, nothing reconnects after close or past the
 retries; skills: the entry rules, names and caps, a file only by a listed path, the verified read
 (size, digest, frontmatter), consent before the text enters the context, a refused skill never
-active, code asked while an MCP skill acts. A change to one needs its mutation check again.
+active, code asked while an MCP skill acts; elicitation (`tests/mcp_elicitation.rs`): only a flat
+form, the server's text cleaned and capped, the link (https except loopback, no credentials,
+nothing invisible, never opened here), only the form's fields back and checked, an invalid
+answer never sent, the caps per call and per run, the time limit, a helper refused, URL mode
+only when offered, names-only events and logs, a handler's error by its kind only, a decline is
+an answer, no capability without a handler. A change to one needs its mutation check again.
+
+The checks of a resume (`agent/persistence.rs`, `tests/persistence.rs`, `guard_*`): a run id
+that names a record and nothing else, a snapshot with the id asked for, not complete, with steps
+left, a sane attempt, no graph part; a fresh `run_id` safe, not taken and never with a resume;
+the attempt recorded before a resume's first event; a helper and a node without a store.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.

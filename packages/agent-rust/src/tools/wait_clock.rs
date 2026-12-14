@@ -21,13 +21,16 @@ pub struct PauseGuard<'a>(&'a WaitClock);
 
 impl Drop for PauseGuard<'_> {
     fn drop(&mut self) {
-        let mut s = self.0.0.lock().unwrap();
-        s.waiting = s.waiting.saturating_sub(1);
-        if s.waiting == 0
-            && let Some(since) = s.since.take()
-        {
-            s.paused += since.elapsed();
-        }
+        self.0.resume()
+    }
+}
+
+/// Ends a pause when dropped; holds the clock (for a wait that outlives a borrow).
+pub struct OwnedPause(std::sync::Arc<WaitClock>);
+
+impl Drop for OwnedPause {
+    fn drop(&mut self) {
+        self.0.resume()
     }
 }
 
@@ -44,6 +47,22 @@ impl WaitClock {
             s.since = Some(Instant::now());
         }
         PauseGuard(self)
+    }
+
+    /// [`WaitClock::pause`] for a holder of the clock's `Arc`.
+    pub fn pause_owned(self: &std::sync::Arc<Self>) -> OwnedPause {
+        std::mem::forget(self.pause());
+        OwnedPause(self.clone())
+    }
+
+    fn resume(&self) {
+        let mut s = self.0.lock().unwrap();
+        s.waiting = s.waiting.saturating_sub(1);
+        if s.waiting == 0
+            && let Some(since) = s.since.take()
+        {
+            s.paused += since.elapsed();
+        }
     }
 
     fn paused(&self) -> (Duration, bool) {

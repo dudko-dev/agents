@@ -64,9 +64,14 @@ pub struct CallCounter {
 
 impl CallCounter {
     pub fn new(cap: u32, parent: Option<Arc<CallCounter>>) -> Self {
+        Self::resumed(cap, parent, 0)
+    }
+
+    /// A counter that starts at `calls`: the calls a resumed run made before its checkpoint.
+    pub fn resumed(cap: u32, parent: Option<Arc<CallCounter>>, calls: u32) -> Self {
         CallCounter {
             cap,
-            calls: AtomicU32::new(0),
+            calls: AtomicU32::new(calls),
             parent,
         }
     }
@@ -111,6 +116,11 @@ pub struct RunShared {
     pub(crate) skills: Option<Arc<crate::skills::SkillRunState>>,
     /// The MCP skills the run that started this one acts on (a helper works for its caller's
     /// skill too).
+    /// The questions MCP servers asked the user in this run (helpers count on their caller's).
+    pub(crate) elicitations: Arc<AtomicU32>,
+    /// The run's control, when the host passed one: helpers register there, to be listed and
+    /// stopped.
+    pub(crate) control: Option<crate::agent::RunControl>,
     pub(crate) parent_mcp_skills: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
 }
 

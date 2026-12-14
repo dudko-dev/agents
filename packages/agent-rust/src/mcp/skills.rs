@@ -1196,6 +1196,7 @@ impl McpSkillCatalog {
                 McpRequestOptions {
                     cancel: cancel.cloned(),
                     timeout_ms: None,
+                    ..Default::default()
                 },
             )
             .await
