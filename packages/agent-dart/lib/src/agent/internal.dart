@@ -7,6 +7,7 @@ import 'dart:async';
 
 import '../abort.dart';
 import '../config.dart';
+import '../context_window.dart';
 import '../images.dart';
 import '../decision.dart';
 import '../events.dart';
@@ -336,7 +337,7 @@ ContextWindowExceededError? contextOverflowOf(Object err, LanguageModel model) {
   return ContextWindowExceededError(
     modelLabel(model),
     sizes != null ? int.parse(sizes.group(1)!) : null,
-    sizes != null ? int.parse(sizes.group(2)!) : null,
+    sizes != null ? int.parse(sizes.group(2)!) : contextWindowOf(model),
   );
 }
 

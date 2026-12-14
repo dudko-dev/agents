@@ -118,6 +118,18 @@ avoided goes in the README.
   generator's `--check`; `test/mcp_app_frame_test.dart` drives the frame over a fake surface. Tests: `test/mcp_servers_test.dart` (against the real test
   servers, through the Dart core's `test/helpers/mcp_servers.ts`), `test/mcp_widgets_test.dart`.
 - `lib/src/store/` — `chat_store.dart` (sembast: `ChatStore`, `SembastContextStore`,
+- `lib/src/local_model/local_model.dart` — `LocalModelController` (the React package's
+  `useLocalModel`: any on-device runtime as a `LocalModelEngine`, loaded on request, its progress,
+  one model in memory) and `createOnDeviceEngine` (the engine of the Dart core's
+  `OnDeviceRuntime`); `ModelLoadBar` is in `widgets/parts.dart`. `lib/src/voice/` — dictation:
+  `speech_types.dart` (`SpeechRecognizerLike`, the ui package's seam), `recognizer.dart`
+  (`SpeechToTextController` = `useSpeechToText`, `micProblemText`), `browser_recognizer*.dart`
+  (the Web Speech API on the web by a conditional import, `dart:js_interop` only; null elsewhere).
+  The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
+  `widgets/composer.dart`. NO engine is a dependency of this package - no native LLM runtime, no
+  speech plugin, no permission: an engine is the host's (the demo's `lib/engines/`). Tests:
+  `test/local_model_test.dart`, `test/voice_test.dart` (a scripted engine and recognizer),
+  `test/web/browser_recognizer_web_test.dart` (Chrome, a stand-in constructor).
 - `lib/src/widgets/notebook.dart` — `LearnedSkills` (the notebook) and `MemoryCard` (a fact with
   Undo, drawn through `AgentChat.toolCardBuilder`); `lessonsOf` (local controller) is the notebook
   as the state keeps it. Tests: `test/notebook_test.dart` (widgets), `test/notebook_device_test.dart`
@@ -208,5 +220,9 @@ device page's own policy, its navigation refused once loaded, JavaScript off wit
 rendering where there is no web engine), the named files' (only paths the listing has, decoded
 before the rules, fences and code spans, the caps, the linear scan), and the notebook's
 (never a lesson's instructions in the state, only the agent's own lessons, a stored record that is
-not a skill skipped, a bad name never written, Undo once): each guard has a test, and a change to one needs a mutation check (break it, see
+not a skill skipped, a bad name never written, Undo once); a model on the device and dictation (nothing created or downloaded before `load()`, an
+unsupported device never reaching the engine, a superseded load and `dispose` freeing the model;
+no recognizer built and nothing asked before the microphone button is tapped, leaving the chat or
+turning the button off aborting the recognizer - `test/local_model_test.dart`,
+`test/voice_test.dart`, `test/web/browser_recognizer_web_test.dart`): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).

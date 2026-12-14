@@ -29,6 +29,14 @@ Future<void> pumpChat(
   await tester.pump();
 }
 
+/// A recognizer that hears nothing (the matrix below only draws its button).
+class _SilentRecognizer extends SpeechRecognizerLike {
+  @override
+  void start() {}
+  @override
+  void stop() => onend?.call();
+}
+
 void main() {
   testWidgets('the transcript: the question, the answer as Markdown, its activity and usage', (
     tester,
@@ -264,11 +272,14 @@ void main() {
             controller: c,
             title: 'A long assistant title that has to be cut',
             preset: preset,
+            // The microphone button is drawn where there is a recognizer: a host's, here.
+            speech: const ComposerSpeechOptions(createRecognizer: _SilentRecognizer.new),
           ),
           size: const Size(320, 640),
           brightness: brightness,
         );
         expect(tester.takeException(), isNull);
+        expect(find.byKey(const ValueKey('composer-mic')), findsOneWidget);
         await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));

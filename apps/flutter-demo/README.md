@@ -10,6 +10,8 @@ Connect either:
   OpenAI-compatible server) and your API key: the agent runs in the app, every call straight to
   the provider. The key is kept in the device's vault (the platform's secure storage; in a browser
   a non-extractable WebCrypto key in IndexedDB), for that provider and endpoint only.
+  Where this build has an engine for a model **on the device**, the provider menu has "on this
+  device": no key, nothing you write leaves the device (below).
 - **A server** - the address of an agent that speaks agent-protocol (the swarm gateway on any
   platform, the reference backend, your own). No key in the app.
 
@@ -24,12 +26,51 @@ or OAuth (Sign in opens the server's page in the browser; on the web it comes ba
 `web/auth.html`) - switch them off, connect again, set a rule per tool, and try a tool yourself.
 Their tools go to an agent on this device; their questions show as a card in the chat.
 
+## A model on this device
+
+The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`),
+`dudko_agent_flutter` the controller and the progress bar (`LocalModelController`,
+`ModelLoadBar`), and an engine is the app's - here, `lib/engines/`:
+
+- **The web: the browser's built-in model** (`prompt_api_web.dart`; Chrome's and Edge's Prompt
+  API on a desktop - Gemini Nano, Phi). No package and no download of ours: the browser downloads
+  its model once, after "Download and load", and runs it on the device. A browser without the API
+  shows the entry and says in words that it has no built-in model.
+  Written against the documented API and tested in Chromium against a scripted `LanguageModel`
+  (`test/web/prompt_api_web_test.dart`); **not yet run against a real built-in model**.
+- **Android, iOS, macOS, Linux, Windows: none yet.** The candidate is
+  [`llamadart`](https://pub.dev/packages/llamadart) (MIT; llama.cpp, MIT: GGUF models, streaming,
+  the model's own chat template) as one more `OnDeviceRuntime` - about a hundred lines. It is not
+  here because its build hook downloads prebuilt native libraries when the app is built, it raises
+  the Apple minimums (iOS 16.4, macOS 14), and nobody has run it on a device for this app yet:
+  that is a decision for whoever ships the app.
+
+## Dictation
+
+The composer's microphone button, through `lib/engines/speech_plugin.dart`: the platform's own
+speech recognition (Android's recognizer, Apple's Speech framework, Windows') by the plugin
+[`speech_to_text`](https://pub.dev/packages/speech_to_text) (BSD-3-Clause; it brings no model). On
+the web the chat uses the browser's `SpeechRecognition` itself; Linux has no recognizer, so no
+button. The permission is asked when the button is first tapped, never before. The platform ends
+a dictation after a pause; tap again for the next phrase. Tested against a scripted platform
+(`test/speech_plugin_test.dart`); **not yet run on a device with a microphone**.
+
+What the platforms need for it (already in this app):
+
+- Android, `AndroidManifest.xml`: `<uses-permission android:name="android.permission.RECORD_AUDIO"/>`
+  and, in `<queries>`, `<intent><action android:name="android.speech.RecognitionService"/></intent>`.
+- iOS and macOS, `Info.plist`: `NSMicrophoneUsageDescription` and
+  `NSSpeechRecognitionUsageDescription` (without them the system ends the app at the first tap).
+- macOS, both `.entitlements`: `com.apple.security.device.audio-input`.
+
 ## Run
 
 ```bash
 flutter pub get
 flutter run -d chrome      # or linux, macos, windows, an emulator, a device
 flutter build web --wasm   # build/web
+flutter test               # the connect screen, the engines against scripted platforms
+flutter test --platform chrome test/web   # the web's model engine, in Chrome
 flutter build linux        # needs clang, cmake, ninja, pkg-config, libgtk-3-dev, libsecret-1-dev,
                            # libwebkit2gtk-4.1-dev (the MCP sign-in's web view)
 ```

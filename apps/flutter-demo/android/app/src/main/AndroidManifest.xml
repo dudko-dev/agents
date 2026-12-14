@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The agent calls its model provider, or the agent's server. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Dictation (the composer's microphone button): asked when the button is first tapped. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="dudko_agent_demo"
         android:name="${applicationName}"
@@ -42,6 +44,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <!-- Dictation: the device's speech recognition service (speech_to_text). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

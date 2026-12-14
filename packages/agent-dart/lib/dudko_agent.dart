@@ -31,6 +31,7 @@ export 'src/agent/triage.dart'
         triageWordOf,
         TriageOutcome;
 export 'src/config.dart' hide withRunThinking;
+export 'src/context_window.dart';
 export 'src/decision.dart';
 export 'src/decision_logprobs.dart';
 export 'src/decision_provider.dart';
@@ -84,6 +85,7 @@ export 'src/prompts.dart';
 export 'src/providers/anthropic.dart';
 export 'src/providers/capabilities.dart';
 export 'src/providers/google.dart';
+export 'src/providers/on_device.dart';
 export 'src/providers/openai_compatible.dart';
 export 'src/providers/registry.dart';
 export 'src/run_errors.dart';

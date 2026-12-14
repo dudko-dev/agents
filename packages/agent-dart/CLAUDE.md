@@ -27,6 +27,14 @@ Dart port differs").
 - `lib/src/providers/` — `openai_compatible`, `anthropic`, `google`, `registry`
   (`ProviderModelSpec`, `StageOverride`, `CredentialStore`, `registerProvider`), `http_util`
   (JSON POST with the retry rule, the SSE reader).
+- `lib/src/providers/on_device.dart` — a model ON the device (the port of `providers/webllm.ts`
+  as a seam: `OnDeviceRuntime` / `OnDeviceSession`, `OnDeviceLanguageModel`, `createOnDeviceModel`,
+  `preloadOnDeviceModel`, `unloadOnDeviceModel`). NO engine and no native dependency here, ever: an
+  engine is the host's. `lib/src/context_window.dart` is the port of `context-window.ts`
+  (`contextWindowOf`, `fitCompactionToWindow`; the runner fits the compaction to the smallest
+  model window). `OnDeviceModel` (in `llm/model.dart`) is the marker `selectToolMode`,
+  `capabilities` and `contextWindowOf` read. `test/on_device_test.dart` (a scripted runtime: no
+  model file in a test).
 - `lib/src/tools/` — `tool` (`AgentTool`, `defineTool`, catalogue, prompted dispatch), `schema`
   (the JSON Schema subset checker), `approval`, `wrap`, `ask_user`, `mode`.
 - `lib/src/agent/` — `planner`, `executor`, `replanner`, `synthesizer`, `runner` (`createAgent`,
@@ -113,7 +121,10 @@ target from checked discovery only, nothing to the authorization server after a 
 redirect followed, the redaction in errors and logs, nothing but the access token stored, the
 options' rules, the assertion's claims and signatures - `test/mcp_enterprise_test.dart`; elicitation's form, answer, caps,
 time limit, helper refusal, link check, names-only events, no capability without a handler -
-`test/mcp_elicitation_test.dart`) and learning's (the secret scan in the text and in a source's
+`test/mcp_elicitation_test.dart`) and a model on the device's (nothing loaded until asked, an
+unsupported device never reaching the runtime, an unload during a load freeing what it built, one
+generation at a time, a stop cancelling the runtime's stream, the window never above the model's -
+`test/on_device_test.dart`) and learning's (the secret scan in the text and in a source's
 query, the name / description / size / count caps, a host's skill never overwritten, forgotten or
 shadowed, a URL without its query, the preamble, the gate, the event without the instructions, a
 helper without the notebook - `test/skills_test.dart`):

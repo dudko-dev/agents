@@ -1,5 +1,6 @@
 // Connect: a provider key for an agent on this device (kept in the platform's vault, bound to its
-// provider and endpoint - `ProviderCredentialStore`), or the URL of an agent-protocol server.
+// provider and endpoint - `ProviderCredentialStore`), a model ON the device where this build has
+// an engine for one (`engines/`: loaded only after a tap), or the URL of an agent-protocol server.
 
 import 'dart:async';
 
@@ -18,6 +19,9 @@ const providers = <String, String>{
   'openai-compatible': 'llama3.2',
 };
 
+/// The provider menu's entry of a model that runs on the device (no key, no provider).
+const onDeviceProvider = 'on this device';
+
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({
     super.key,
@@ -25,8 +29,13 @@ class ConnectScreen extends StatefulWidget {
     required this.onLocal,
     required this.onRemote,
     this.onMcp,
+    this.device,
   });
   final Database db;
+
+  /// The model on this device, when this build has an engine for one: the menu gets its entry.
+  /// The app owns it (the loaded model outlives this screen).
+  final LocalModelController<OnDeviceLanguageModel>? device;
 
   /// Opens the MCP servers screen (their tools go to an agent on this device).
   final VoidCallback? onMcp;
@@ -50,10 +59,17 @@ class _ConnectScreenState extends State<ConnectScreen> {
   String? _error;
   bool _busy = false;
 
+  bool get _onDevice => _provider == onDeviceProvider && widget.device != null;
+
   @override
   void initState() {
     super.initState();
+    widget.device?.addListener(_deviceChanged);
     unawaited(_load());
+  }
+
+  void _deviceChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -63,7 +79,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
     setState(() {
       _saved = saved;
       if (last is Map) {
-        _provider = providers.containsKey(last['provider']) ? '${last['provider']}' : _provider;
+        final device = last['provider'] == onDeviceProvider && widget.device != null;
+        _provider = device || providers.containsKey(last['provider'])
+            ? '${last['provider']}'
+            : _provider;
         _model.text = '${last['model'] ?? providers[_provider]}';
         _baseUrl.text = '${last['baseURL'] ?? ''}';
         _backend.text = '${last['backend'] ?? ''}';
@@ -74,6 +93,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   @override
   void dispose() {
+    widget.device?.removeListener(_deviceChanged);
     _model.dispose();
     _baseUrl.dispose();
     _key.dispose();
@@ -100,21 +120,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
         'baseURL': ?baseURL,
       });
       widget.onLocal(
-        AgentConfig(
-          model: ProviderModelSpec(
+        _config(
+          ProviderModelSpec(
             providerType: _provider,
             model: _model.text.trim(),
             baseURL: baseURL,
             credentialRef: ref,
           ),
-          credentials: _keys,
-          memory: SembastContextStore(widget.db),
-          planning: false,
-          synthesize: false,
-          askUser: true,
-          // The agent's notebook, kept on the device: its lessons, each written with consent.
-          learning: LearningConfig(store: SembastSkillStore(widget.db)),
-          toolApproval: const ToolApprovalConfig(mode: ToolApprovalMode.askWrites),
         ),
       );
     } catch (err) {
@@ -122,6 +134,26 @@ class _ConnectScreenState extends State<ConnectScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  AgentConfig _config(StageInput model) => AgentConfig(
+    model: model,
+    credentials: _keys,
+    memory: SembastContextStore(widget.db),
+    planning: false,
+    synthesize: false,
+    askUser: true,
+    // The agent's notebook, kept on the device: its lessons, each written with consent.
+    learning: LearningConfig(store: SembastSkillStore(widget.db)),
+    toolApproval: const ToolApprovalConfig(mode: ToolApprovalMode.askWrites),
+  );
+
+  // The model on this device is ready: the agent runs on it - no key, no call leaves the device.
+  Future<void> _connectDevice() async {
+    final model = widget.device?.model;
+    if (model == null) return;
+    await _settings.record('last').put(widget.db, {'mode': 'local', 'provider': onDeviceProvider});
+    widget.onLocal(_config(model));
   }
 
   Future<void> _connectRemote() async {
@@ -174,8 +206,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 const SizedBox(height: 16),
                 if (_local) ...[
                   Text(
-                    'Your own key: every call goes from this app straight to the provider. '
-                    'The key is kept in the device vault, for this provider only.',
+                    _onDevice
+                        ? 'A model that runs on this device: no key, and nothing you write leaves '
+                              'it. It is downloaded once, when you ask.'
+                        : 'Your own key: every call goes from this app straight to the provider. '
+                              'The key is kept in the device vault, for this provider only.',
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
@@ -185,41 +220,50 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     decoration: const InputDecoration(labelText: 'Provider'),
                     items: [
                       for (final p in providers.keys) DropdownMenuItem(value: p, child: Text(p)),
+                      if (widget.device != null)
+                        const DropdownMenuItem(
+                          value: onDeviceProvider,
+                          child: Text(onDeviceProvider),
+                        ),
                     ],
                     onChanged: (p) => setState(() {
                       _provider = p!;
-                      _model.text = providers[p]!;
+                      _model.text = providers[p] ?? '';
                     }),
                   ),
-                  TextField(
-                    controller: _model,
-                    decoration: const InputDecoration(labelText: 'Model'),
-                  ),
-                  if (_provider == 'openai-compatible')
+                  if (_onDevice)
+                    _DeviceModel(device: widget.device!, onStart: _connectDevice)
+                  else ...[
                     TextField(
-                      controller: _baseUrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Server address',
-                        hintText: 'http://127.0.0.1:11434/v1',
+                      controller: _model,
+                      decoration: const InputDecoration(labelText: 'Model'),
+                    ),
+                    if (_provider == 'openai-compatible')
+                      TextField(
+                        controller: _baseUrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Server address',
+                          hintText: 'http://127.0.0.1:11434/v1',
+                        ),
+                      ),
+                    TextField(
+                      controller: _key,
+                      obscureText: true,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      decoration: InputDecoration(
+                        labelText: 'API key',
+                        helperText: _saved.any((b) => b.ref == _provider)
+                            ? 'A key is saved for $_provider: leave empty to use it'
+                            : null,
                       ),
                     ),
-                  TextField(
-                    controller: _key,
-                    obscureText: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    decoration: InputDecoration(
-                      labelText: 'API key',
-                      helperText: _saved.any((b) => b.ref == _provider)
-                          ? 'A key is saved for $_provider: leave empty to use it'
-                          : null,
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: _busy ? null : _connectLocal,
+                      child: const Text('Start the chat'),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _busy ? null : _connectLocal,
-                    child: const Text('Start the chat'),
-                  ),
+                  ],
                   if (_saved.isNotEmpty) ...[
                     const SizedBox(height: 24),
                     Text('Saved keys', style: theme.textTheme.titleSmall),
@@ -264,6 +308,48 @@ class _ConnectScreenState extends State<ConnectScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The model on this device: nothing is downloaded until "Download and load" is tapped; then its
+/// progress, its failure in words, and the chat once it is ready.
+class _DeviceModel extends StatelessWidget {
+  const _DeviceModel({required this.device, required this.onStart});
+  final LocalModelController<OnDeviceLanguageModel> device;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final window = device.contextWindow;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 16),
+        if (!device.supported)
+          Text(
+            device.engine.unsupportedMessage ?? 'This device cannot run this model.',
+            style: TextStyle(color: theme.colorScheme.error),
+          )
+        else if (device.ready) ...[
+          Text(
+            window == null ? 'The model is loaded.' : 'The model is loaded: $window tokens.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: onStart, child: const Text('Start the chat')),
+          TextButton(onPressed: device.unload, child: const Text('Unload')),
+        ] else if (device.loading)
+          ModelLoadBar(progress: device.progress, text: device.text)
+        else
+          FilledButton.tonal(onPressed: device.load, child: const Text('Download and load')),
+        if (device.error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(device.error!, style: TextStyle(color: theme.colorScheme.error)),
+          ),
+      ],
     );
   }
 }
