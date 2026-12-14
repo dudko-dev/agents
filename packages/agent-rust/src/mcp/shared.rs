@@ -399,8 +399,8 @@ pub fn check_sse_protocol(protocol: McpProtocolMode, server: &str) -> Result<(),
 /// Added to the error of a `protocol: 'modern'` connect that the server did not accept.
 pub const MCP_MODERN_REFUSED_HINT: &str = "protocol: 'modern' accepts only a server that offers 2026-07-28; use 'auto' to fall back to the 2025 revisions, or leave the option out";
 
-/// What a tool call fails with when a 2026-07-28 server answers `input_required`: this client
-/// answers no elicitation.
+/// What a tool call fails with when a 2026-07-28 server answers `input_required` and the host
+/// gave no `on_elicitation`: nothing was declared, so there is nobody to ask.
 pub fn mcp_input_required_message(tool_name: &str) -> String {
     format!(
         "MCP tool \"{tool_name}\" did not finish: the server asked for more input (an \"input_required\" result: an elicitation, or a retry of the call), which this client does not support. The call was not repeated."

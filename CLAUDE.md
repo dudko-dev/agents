@@ -85,8 +85,8 @@ package, six private apps and private examples (with their shared package):
   Anthropic, Gemini), its own conformance harness for agent-protocol's core scenarios. Stage 1 is
   the core loop, stage 2a the MCP client (`src/mcp/`: both protocol revisions, HTTP+SSE, OAuth,
   enterprise authorization, MCP skills - a security boundary, its guards in the crate's
-  `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode: no gateway yet (its
-  README's "Not yet"). A change
+  `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode, stage 3 MCP elicitation,
+  run persistence (snapshots, resume) and `RunControl`: no gateway yet (its README's "Not yet"). A change
   to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
   `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
   `ci.yml`'s "Rust core" job. Its own `CLAUDE.md` has the rules.
@@ -628,7 +628,7 @@ nobody looks for an hour, hand-off, push again).
   that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
   (`release-source.mjs`: the dependant would pin a version without the code it was built against;
   element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
-  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `live-model.yml`
+  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /

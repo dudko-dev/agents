@@ -36,7 +36,10 @@ pub mod thinking;
 pub mod tools;
 pub mod util;
 
-pub use agent::{Agent, RunOptions, RunResult, create_agent};
+pub use agent::{
+    Agent, MemoryRunStore, QueuedMessage, RunControl, RunOptions, RunPersistence, RunResult,
+    RunSnapshot, RunStatus, SubagentInfo, UserUpdate, create_agent, create_run_control,
+};
 pub use config::{AgentConfig, Planning, ReplanAfter, Synthesize, ToolSelectionStrategy};
 pub use error::{Error, Result};
 pub use events::{AgentEvent, EventEnvelope, NodeTag};

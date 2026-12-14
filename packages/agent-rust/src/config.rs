@@ -153,6 +153,9 @@ pub struct AgentConfig {
     pub mode: crate::orchestrator::AgentMode,
     /// The Orchestrator mode's settings.
     pub orchestrator: Option<crate::orchestrator::OrchestratorConfig>,
+    /// Checkpoints of a run (`on_run_start`, `on_step_complete`, `on_run_complete`) and what
+    /// `RunOptions::resume_from_run_id` reads. A helper's run and a graph node's write none.
+    pub persistence: Option<Arc<dyn crate::agent::RunPersistence>>,
     pub(crate) seed: Option<crate::subagent::SpawnSeed>,
 }
 
@@ -203,6 +206,7 @@ impl AgentConfig {
             on_warning: None,
             mode: Default::default(),
             orchestrator: None,
+            persistence: None,
             seed: None,
         }
     }

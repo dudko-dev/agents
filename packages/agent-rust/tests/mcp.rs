@@ -624,6 +624,7 @@ async fn guard_a_request_never_answered_fails_at_its_deadline_a_connect_at_its_o
     let opts = McpRequestOptions {
         cancel: Some(cancel),
         timeout_ms: Some(10_000),
+        ..Default::default()
     };
     let err = t.request("tools/list", None, opts).await.unwrap_err();
     assert!(matches!(err, McpError::Aborted(_)), "{err:?}");
