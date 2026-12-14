@@ -1,6 +1,13 @@
 //! `create_agent` and the loop of one run (`runner.ts`).
 
 use super::context::RunCtx;
+use super::control::RunControl;
+use super::journal::{JournalScope, JournaledModel, load_journal};
+use super::persistence::ConversationTurn;
+use super::persistence::{
+    RunPersistence, RunSnapshot, RunStatus, UserUpdate, record_resume, resolve_resume,
+    resolve_run_id, resume_attempt_of,
+};
 use super::stages::{
     create_plan, decide_replan, execute_step, should_replan, synthesize_answer, triage,
 };
@@ -9,7 +16,7 @@ use crate::config::{
     resolve_config,
 };
 use crate::error::{Error, Result};
-use crate::events::{AgentEvent, EventEnvelope, NodeTag, TaggedEmit};
+use crate::events::{AgentEvent, EventEnvelope, NodeTag, RunResumed, TaggedEmit};
 use crate::learning::Notebook;
 use crate::limits::{LimitBreach, check_limits};
 use crate::llm::model::LanguageModel;
@@ -46,12 +53,12 @@ use crate::tools::search::{
 use crate::tools::tool::{ToolSet, render_catalog};
 use crate::tools::wait_clock::WaitClock;
 use crate::tools::wrap::{CallCounter, Emit, RunShared, wrap_tools_for_run};
-use crate::util::{clip, clip_for_log, len16, random_uuid};
+use crate::util::{clip, clip_for_log, len16, now_ms, random_uuid};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -76,6 +83,9 @@ pub struct RunResult {
     pub skills: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub budget_exceeded: Option<LimitBreach>,
+    /// With `RunOptions::control`: the messages that came too late to be delivered.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub undelivered: Option<Vec<String>>,
 }
 
 /// The options of one run.
@@ -89,7 +99,15 @@ pub struct RunOptions {
     pub session_id: Option<String>,
     /// This run's `planning`, over the config's.
     pub planning: Option<Planning>,
+    /// Names this fresh run for `persistence` (1-128 letters, digits, `_`, `-`). Refused when
+    /// a snapshot of that id exists, and together with `resume_from_run_id`.
     pub run_id: Option<String>,
+    /// Continue a checkpointed run instead of starting one (needs `config.persistence`): its
+    /// goal, session and id come from the checkpoint, the planner does not run again and a
+    /// finished step is not repeated.
+    pub resume_from_run_id: Option<String>,
+    /// Steer the run while it goes: `control.send(text)`, `control.stop_subagent(id)`.
+    pub control: Option<RunControl>,
     /// This run's `mode`, over the config's.
     pub mode: Option<AgentMode>,
     /// This run's thinking, in place of the config's top-level `thinking` (a stage's own entry
@@ -493,11 +511,140 @@ struct Run<'a> {
     summary_input: u64,
     mode: AgentMode,
     thinking: Option<ThinkingConfig>,
+    /// The checkpoint this run continues, when it is a resume.
+    resumed: Option<RunSnapshot>,
+    persistence: Option<Arc<dyn RunPersistence>>,
+    started_at: u64,
+    attempt: u32,
+    /// The goal as the run carries it (a resume's is its checkpoint's).
+    goal: String,
+    /// What the user said while the run was going, and whether the replanner weighed each.
+    updates: Arc<Mutex<Vec<UserUpdate>>>,
+    /// Takes the queued messages at a boundary (`round` | `step` | `final`).
+    deliver: Arc<dyn Fn(&str) -> Vec<String> + Send + Sync>,
+    /// The run's call journal, when its store keeps one.
+    journal: Option<Arc<JournalScope>>,
+    /// With a journal: the run as it stood when the step in flight began. A run that stops or
+    /// fails inside a step is recorded as this, so that a resume replays the step from its
+    /// first call with the counts it had then.
+    boundary: Option<RunSnapshot>,
+}
+
+/// Where the step loop stands: what a checkpoint is made of.
+#[derive(Default)]
+struct Progress {
+    /// Set once the plan is in hand: from then on the run has a record to close.
+    started: bool,
+    plan: Plan,
+    remaining: Vec<PlanStep>,
+    /// The step being executed, until its result is in the trace. A run stopped (or failed)
+    /// there is recorded as it stood at the step's start - the step still to run, not counted.
+    in_flight: Option<PlanStep>,
+    done: Vec<String>,
+    findings: Vec<String>,
+    iter: u32,
+    revisions: u32,
 }
 
 impl Run<'_> {
+    /// A checkpoint of the run as it stands. Copies: a store that keeps it does not watch the
+    /// loop change it.
+    fn snapshot(&self, p: &Progress, result: &RunResult, status: RunStatus) -> RunSnapshot {
+        let shared = &self.ctx.shared;
+        let top = self.core.config.seed.is_none();
+        let updates = self.updates.lock().unwrap().clone();
+        let spawned = shared
+            .spawn
+            .as_ref()
+            .map_or(0, |s| s.root.load(Ordering::SeqCst));
+        let asked = shared
+            .ask_user
+            .as_ref()
+            .map_or(0, |c| c.asked.load(Ordering::Relaxed));
+        RunSnapshot {
+            run_id: shared.run_id.clone(),
+            started_at: self.started_at,
+            status,
+            goal: self.goal.clone(),
+            session_id: self.session.clone(),
+            history: self.journal.as_ref().map(|_| {
+                self.ctx
+                    .history
+                    .iter()
+                    .map(|m| ConversationTurn {
+                        role: m.role.clone(),
+                        content: m.content.clone(),
+                    })
+                    .collect()
+            }),
+            plan: p.plan.clone(),
+            remaining: p.in_flight.iter().chain(&p.remaining).cloned().collect(),
+            trace: result.trace.clone(),
+            orchestrator: None,
+            done: p.done.clone(),
+            findings: p.findings.clone(),
+            usage: self.usage(),
+            iterations: if p.in_flight.is_some() {
+                p.iter.saturating_sub(1)
+            } else {
+                p.iter
+            },
+            revisions: p.revisions,
+            tool_calls: self.counter.calls(),
+            applied: result.applied,
+            skills: shared
+                .skills
+                .as_ref()
+                .map(|s| s.active_names())
+                .unwrap_or_default(),
+            discovered: shared.discovered.lock().unwrap().clone(),
+            attachments: 0,
+            user_updates: (!updates.is_empty()).then_some(updates),
+            escalations: None,
+            subagents_spawned: (top && spawned > 0).then_some(spawned),
+            questions_asked: (top && asked > 0).then_some(asked),
+            attempt: Some(i64::from(self.attempt)),
+            text: None,
+            error: None,
+            completed_at: None,
+        }
+    }
+
+    /// Hand a checkpoint to the store. Observability, not a correctness boundary: a store that
+    /// fails is reported and the run carries on.
+    async fn persist(&self, hook: &str, snapshot: RunSnapshot) {
+        let Some(store) = &self.persistence else {
+            return;
+        };
+        let written = match hook {
+            "onRunStart" => store.on_run_start(&snapshot).await,
+            "onRunComplete" => store.on_run_complete(&snapshot).await,
+            _ => store.on_step_complete(&snapshot).await,
+        };
+        if let Err(err) = written {
+            self.ctx.warn(&format!(
+                "persistence.{hook} threw — the run carries on: {err}"
+            ));
+        }
+    }
+
+    async fn checkpoint(&self, p: &Progress, result: &RunResult) {
+        if self.persistence.is_some() {
+            self.persist(
+                "onStepComplete",
+                self.snapshot(p, result, RunStatus::Executing),
+            )
+            .await;
+        }
+    }
+
     fn bump(&self, usage: &Usage, phase: &str) {
-        (self.ctx.shared.add_usage)(usage, phase)
+        (self.ctx.shared.add_usage)(usage, phase);
+        // What the replayed calls cost when they were made is part of the run's total (its
+        // limits count it) - not spent again, so no `usage` event and not the agent's total.
+        if let Some(replayed) = self.journal.as_ref().and_then(|j| j.take_replayed_usage()) {
+            self.usage.lock().unwrap().add(&replayed);
+        }
     }
 
     fn usage(&self) -> Usage {
@@ -611,7 +758,32 @@ impl Agent {
             }
             None => &core.config,
         };
-        let run_id = options.run_id.clone().unwrap_or_else(random_uuid);
+        let seed = config.seed.clone();
+        // A helper's run and a graph node's write no checkpoint: the run that started them does.
+        let persistence = match &seed {
+            None => config.persistence.clone(),
+            Some(_) => None,
+        };
+        let resume_id = options.resume_from_run_id.as_deref();
+        // Validated BEFORE anything is emitted or spent: a bad id is the caller's error.
+        let own_run_id =
+            resolve_run_id(persistence.as_deref(), options.run_id.as_deref(), resume_id).await?;
+        let resumed = resolve_resume(persistence.as_deref(), resume_id).await?;
+        // A resumed run is the SAME run: its goal, session and id come from the checkpoint.
+        let run_id = match (&resumed, own_run_id) {
+            (Some(r), _) => r.run_id.clone(),
+            (None, Some(id)) => id,
+            (None, None) => random_uuid(),
+        };
+        // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events
+        // of one attempt from 1 - (attempt, seq) is their total order across crashes.
+        let attempt = resumed.as_ref().map_or(1, resume_attempt_of);
+        let goal_text = resumed
+            .as_ref()
+            .map_or(goal, |r| r.goal.as_str())
+            .trim()
+            .to_string();
+        let goal = goal_text.as_str();
         let mut result = RunResult {
             run_id: run_id.clone(),
             goal: goal.to_string(),
@@ -624,12 +796,53 @@ impl Agent {
             usage: Usage::default(),
             skills: vec![],
             budget_exceeded: None,
+            undelivered: None,
         };
-        if goal.trim().is_empty() {
+        if goal.is_empty() {
             return Ok(result);
         }
-        let cancel = options.cancel.clone().unwrap_or_default();
-        let seed = config.seed.clone();
+        // The call journal: read BEFORE the attempt is recorded - a store that cannot hand the
+        // journal over refuses the resume, and the refused resume leaves no trace.
+        let journal_hook = persistence.as_ref().and_then(|p| p.journal());
+        let recorded = match (&journal_hook, &resumed) {
+            (Some(hook), Some(r)) => {
+                let warn = config.on_warning.clone();
+                load_journal(&**hook, &r.run_id, &move |m: &str| {
+                    if let Some(w) = &warn {
+                        w(m)
+                    }
+                })
+                .await?
+            }
+            _ => vec![],
+        };
+        // The resumed attempt goes on record before it says anything: a crash before its first
+        // checkpoint must not let the next resume reuse the number.
+        if let (Some(store), Some(r)) = (&persistence, &resumed) {
+            record_resume(&**store, r, attempt).await?;
+        }
+        if let Some(r) = &resumed {
+            result.trace = r.trace.clone();
+            result.steps = r.trace.len() as u32;
+            result.applied = r.applied;
+            result.plan = r.plan.clone();
+        }
+        let host_cancel = options.cancel.clone().unwrap_or_default();
+        // With a journal the run has a token of its own under the host's: an append that fails
+        // stops the run without cancelling what the host passed.
+        let cancel = match &journal_hook {
+            Some(_) => host_cancel.child_token(),
+            None => host_cancel.clone(),
+        };
+        let journal = journal_hook.map(|hook| {
+            Arc::new(JournalScope::new(
+                hook,
+                &run_id,
+                attempt,
+                recorded,
+                cancel.clone(),
+            ))
+        });
         let person_answers = Arc::new(AtomicU64::new(0));
         let seq = Arc::new(AtomicU64::new(0));
         let emit_tagged: TaggedEmit = {
@@ -644,8 +857,9 @@ impl Agent {
                 {
                     answers.fetch_add(1, Ordering::SeqCst);
                 }
-                let envelope = EventEnvelope::new(event, seq.fetch_add(1, Ordering::SeqCst) + 1, 1)
-                    .tagged(tag);
+                let envelope =
+                    EventEnvelope::new(event, seq.fetch_add(1, Ordering::SeqCst) + 1, attempt)
+                        .tagged(tag);
                 if let Some(f) = &on_event {
                     f(&envelope)
                 }
@@ -655,7 +869,9 @@ impl Agent {
             let tagged = emit_tagged.clone();
             Arc::new(move |event: AgentEvent| tagged(event, None))
         };
-        let usage = Arc::new(Mutex::new(Usage::default()));
+        let usage = Arc::new(Mutex::new(
+            resumed.as_ref().map(|r| r.usage).unwrap_or_default(),
+        ));
         let add_usage: Arc<dyn Fn(&Usage, &str) + Send + Sync> = {
             let (usage, emit, agent) = (usage.clone(), emit.clone(), self.core.clone());
             Arc::new(move |u: &Usage, phase: &str| {
@@ -667,9 +883,10 @@ impl Agent {
                 });
             })
         };
-        let counter = Arc::new(CallCounter::new(
+        let counter = Arc::new(CallCounter::resumed(
             core.r.max_tool_calls,
             seed.as_ref().map(|s| s.count_parent.clone()),
+            resumed.as_ref().map_or(0, |r| r.tool_calls),
         ));
         let ask_channel = match &seed {
             Some(s) => s.ask_user.clone(),
@@ -679,6 +896,11 @@ impl Agent {
                 .map(AskUserChannel::new)
                 .transpose()?,
         };
+        if let (Some(r), Some(channel), None) = (&resumed, &ask_channel, &seed) {
+            channel
+                .asked
+                .store(r.questions_asked.unwrap_or(0), Ordering::Relaxed);
+        }
         let spawn = core.spawn.clone().map(|deps| {
             let usage = usage.clone();
             Arc::new(create_spawn_run(
@@ -688,6 +910,16 @@ impl Agent {
                 options.thinking.clone(),
             ))
         });
+        if let (Some(r), Some(spawn), None) = (&resumed, &spawn, &seed) {
+            spawn
+                .root
+                .store(r.subagents_spawned.unwrap_or(0), Ordering::SeqCst);
+        }
+        // The run's control: the host's, or - for a helper - the one of the run that started it.
+        let port = options.control.clone();
+        let control = port
+            .clone()
+            .or_else(|| seed.as_ref().and_then(|s| s.control.clone()));
         let shared = Arc::new(RunShared {
             emit: emit.clone(),
             step: Mutex::new(None),
@@ -703,19 +935,83 @@ impl Agent {
             subagent: seed.as_ref().map(|s| s.subagent.clone()),
             add_usage,
             builtins: core.builtins.iter().cloned().collect(),
-            discovered: Mutex::new(vec![]),
+            discovered: Mutex::new(
+                resumed
+                    .as_ref()
+                    .map(|r| r.discovered.clone())
+                    .unwrap_or_default(),
+            ),
             spawn,
             skills: core
                 .book
                 .as_ref()
                 .map(|_| Arc::new(SkillRunState::default())),
+            // One count of the questions asked of the user per run the HOST started.
+            elicitations: seed
+                .as_ref()
+                .map(|s| s.elicitations.clone())
+                .unwrap_or_else(|| Arc::new(AtomicU32::new(0))),
+            control,
             parent_mcp_skills: seed.as_ref().map(|s| s.mcp_skills.clone()),
+            journal: journal.clone(),
+            max_tool_output_chars: core.r.compaction.max_tool_output_chars,
         });
+        if let Some(journal) = &journal {
+            journal.attach(emit.clone());
+        }
+        let journaled = |model: &Arc<dyn LanguageModel>, stage: &'static str| match &journal {
+            Some(scope) => Arc::new(JournaledModel {
+                inner: model.clone(),
+                stage,
+                scope: scope.clone(),
+            }) as Arc<dyn LanguageModel>,
+            None => model.clone(),
+        };
         let memory = config.memory.clone();
-        let session = options
-            .session_id
-            .clone()
-            .unwrap_or_else(|| core.r.session_id.clone());
+        let session = match &resumed {
+            Some(r) => r.session_id.clone(),
+            None => options
+                .session_id
+                .clone()
+                .unwrap_or_else(|| core.r.session_id.clone()),
+        };
+        // What the user says while the run goes: taken at a boundary, recorded in the run's
+        // state (and its snapshots), announced, and kept in the conversation.
+        let updates: Arc<Mutex<Vec<UserUpdate>>> = Arc::new(Mutex::new(
+            resumed
+                .as_ref()
+                .and_then(|r| r.user_updates.clone())
+                .unwrap_or_default(),
+        ));
+        let deliver: Arc<dyn Fn(&str) -> Vec<String> + Send + Sync> = {
+            let (port, updates, emit) = (port.clone(), updates.clone(), emit.clone());
+            let (memory, session) = (memory.clone(), session.clone());
+            Arc::new(move |at: &str| {
+                let Some(port) = &port else { return vec![] };
+                let taken = port.drain();
+                for m in &taken {
+                    updates.lock().unwrap().push(UserUpdate {
+                        text: m.text.clone(),
+                        reconciled: false,
+                    });
+                    emit(AgentEvent::MessageDelivered {
+                        id: m.id.clone(),
+                        text: m.text.clone(),
+                        at: at.to_string(),
+                    });
+                    if let Some(memory) = memory.clone() {
+                        let (session, text) = (session.clone(), m.text.clone());
+                        // Persistence is best-effort.
+                        tokio::spawn(async move {
+                            let _ = memory
+                                .append(&session, StoredMessage::new("user", &text))
+                                .await;
+                        });
+                    }
+                }
+                taken.into_iter().map(|m| m.text).collect()
+            })
+        };
         let skills_state = shared.skills.clone();
         let active_skills: Arc<dyn Fn() -> Option<String> + Send + Sync> = {
             let (state, book) = (skills_state.clone(), core.book.clone());
@@ -737,9 +1033,9 @@ impl Agent {
         let ctx = RunCtx {
             config: config.clone(),
             r: core.r.clone(),
-            planner_model: core.planner_model.clone(),
-            executor_model: core.executor_model.clone(),
-            synthesizer_model: core.synthesizer_model.clone(),
+            planner_model: journaled(&core.planner_model, "planner"),
+            executor_model: journaled(&core.executor_model, "executor"),
+            synthesizer_model: journaled(&core.synthesizer_model, "synthesizer"),
             planner_prompted: core.planner_prompted,
             executor_prompted: core.executor_prompted,
             tools: wrap_tools_for_run(&core.tools, &shared),
@@ -758,6 +1054,17 @@ impl Agent {
             shared,
             history: vec![],
             reasoning: core.reasoning.clone(),
+            user_updates: {
+                let updates = updates.clone();
+                Arc::new(move || {
+                    let said = updates.lock().unwrap();
+                    said.iter().map(|u| u.text.clone()).collect()
+                })
+            },
+            take_round_updates: port.as_ref().map(|_| {
+                let deliver = deliver.clone();
+                Arc::new(move || deliver("round")) as Arc<dyn Fn() -> Vec<String> + Send + Sync>
+            }),
         };
         let mut run = Run {
             core,
@@ -769,26 +1076,53 @@ impl Agent {
             person_answers,
             fixed,
             summary_input: (core.r.compaction.context_window_tokens as f64 * 0.6).floor() as u64,
-            // A helper never orchestrates.
-            mode: match (&seed, &core.node_deps) {
-                (None, Some(_)) => options.mode.unwrap_or(config.mode),
+            // A helper never orchestrates; a resume keeps the mode it started in (a checkpoint
+            // this core resumes is a plan's).
+            mode: match (&seed, &core.node_deps, &resumed) {
+                (None, Some(_), None) => options.mode.unwrap_or(config.mode),
                 _ => AgentMode::Plan,
             },
             thinking: options.thinking.clone(),
+            started_at: resumed.as_ref().map_or_else(now_ms, |r| r.started_at),
+            resumed,
+            persistence,
+            attempt,
+            goal: goal.to_string(),
+            updates,
+            deliver,
+            journal: journal.clone(),
+            boundary: None,
         };
         emit(AgentEvent::RunStart {
             goal: goal.to_string(),
             run_id: Some(run_id),
+            resumed: run.resumed.as_ref().map(|r| RunResumed {
+                completed_steps: r.trace.len(),
+                remaining_steps: r.remaining.len(),
+            }),
         });
+        if let Some(port) = &port {
+            port.attach(emit.clone());
+        }
         let planning = options.planning.unwrap_or(config.planning);
-        let outcome = run.run_core(goal, planning, &mut result).await;
+        let mut progress = Progress::default();
+        let outcome = run
+            .run_core(goal, planning, &mut result, &mut progress)
+            .await;
         result.usage = *usage.lock().unwrap();
         if let Some(state) = &skills_state {
             result.skills = state.active_names();
         }
+        let mut failure = None;
+        // A journal that could not be written ended the run: a failure, not a stop.
+        let outcome = match journal.as_ref().and_then(|j| j.fatal()) {
+            Some(err) => Err(err),
+            None => outcome,
+        };
+        let journal_failed = matches!(&outcome, Err(Error::Journal(_)));
         match outcome {
             Ok(()) => {}
-            Err(_) if cancel.is_cancelled() => {
+            Err(_) if !journal_failed && cancel.is_cancelled() => {
                 emit(AgentEvent::Stopped {});
                 result.stopped = true;
             }
@@ -799,7 +1133,33 @@ impl Agent {
                     code: None,
                 });
                 result.final_text = err.to_string();
+                failure = Some(err.to_string());
             }
+        }
+        // The run is over: whatever is still queued comes back to the caller.
+        if let Some(port) = &port {
+            result.undelivered = Some(port.detach());
+        }
+        // The record is closed in one place, however the run ended.
+        if progress.started && run.persistence.is_some() {
+            let status = match (&failure, result.stopped) {
+                (Some(_), _) => RunStatus::Failed,
+                (None, true) => RunStatus::Cancelled,
+                (None, false) => RunStatus::Complete,
+            };
+            // Stopped or failed inside a step, with a journal: the record is the run as it
+            // stood when that step began - the resume replays the step from its first call.
+            let mut closing = match (run.boundary.take(), &progress.in_flight, status) {
+                (Some(mut at), Some(_), RunStatus::Failed | RunStatus::Cancelled) => {
+                    at.status = status;
+                    at
+                }
+                _ => run.snapshot(&progress, &result, status),
+            };
+            closing.text = Some(result.final_text.clone());
+            closing.error = failure;
+            closing.completed_at = Some(now_ms());
+            run.persist("onRunComplete", closing).await;
         }
         Ok(result)
     }
@@ -819,6 +1179,7 @@ impl Run<'_> {
         goal: &str,
         planning: Planning,
         result: &mut RunResult,
+        p: &mut Progress,
     ) -> Result<()> {
         let core = self.core;
         let r = &core.r;
@@ -827,11 +1188,22 @@ impl Run<'_> {
         let emit = self.ctx.emit.clone();
 
         // The conversation so far, compacted first when it no longer fits.
-        let mut history = match &self.memory {
-            Some(m) => m.load(&self.session).await.unwrap_or_default(),
-            None => vec![],
+        let resumed = self.resumed.clone();
+        let deliver = self.deliver.clone();
+        // A resumed run picks its steps up where they stood: the conversation is not read again.
+        // With a journal the checkpoint carries the conversation its prompts were written with:
+        // a replayed call is asked with the same prompt.
+        let mut history = match (&self.memory, &resumed) {
+            (Some(m), None) => m.load(&self.session).await.unwrap_or_default(),
+            (_, Some(at)) => at
+                .history
+                .iter()
+                .flatten()
+                .map(|t| StoredMessage::new(&t.role, &t.content))
+                .collect(),
+            _ => vec![],
         };
-        if by_tokens && r.compaction.auto && !history.is_empty() {
+        if resumed.is_none() && by_tokens && r.compaction.auto && !history.is_empty() {
             let before = estimate_messages_tokens(&history);
             if before + self.fixed > r.compaction.threshold_tokens {
                 let (compacted, spent) = compress_history(
@@ -864,12 +1236,33 @@ impl Run<'_> {
                 content: m.content.clone(),
             })
             .collect();
-        self.remember("user", goal).await;
+        if resumed.is_none() {
+            self.remember("user", goal).await;
+        }
+        // A resumed run's skills are active again; an MCP server's is read (verified, let in)
+        // first, and one that cannot be is left out.
+        if let (Some(r), Some(book), Some(state)) = (&resumed, &core.book, &self.ctx.shared.skills)
+        {
+            for name in &r.skills {
+                if let Err(e) =
+                    acquire_mcp_skill(book, name, Some(&self.ctx.shared), &self.ctx.shared.cancel)
+                        .await
+                {
+                    self.check_abort()?;
+                    self.ctx
+                        .warn(&format!("[skills] {name} is not loaded: {e}"));
+                    continue;
+                }
+                book.activate(state, name);
+            }
+        }
 
         let mode = self.mode;
         let mut plan_first = mode != AgentMode::Plan || planning != Planning::Off;
         let mut graph_first = mode == AgentMode::Orchestrator;
-        if mode == AgentMode::Auto || (mode == AgentMode::Plan && planning == Planning::Auto) {
+        if resumed.is_none()
+            && (mode == AgentMode::Auto || (mode == AgentMode::Plan && planning == Planning::Auto))
+        {
             let names: Vec<String> = core.tools.keys().cloned().collect();
             let decided =
                 triage(&self.ctx, goal, &history, &names, mode == AgentMode::Auto).await?;
@@ -919,7 +1312,10 @@ impl Run<'_> {
             }
         }
 
-        let plan = if let Some(plan) = laid_out {
+        let plan = if let Some(r) = &resumed {
+            // The planner does not run again: the plan is the checkpoint's.
+            r.plan.clone()
+        } else if let Some(plan) = laid_out {
             plan
         } else if plan_first {
             let planned = create_plan(&self.ctx, goal).await?;
@@ -966,8 +1362,9 @@ impl Run<'_> {
         result.plan = plan.clone();
         self.check_abort()?;
 
-        if plan.steps.is_empty() {
+        if resumed.is_none() && plan.steps.is_empty() {
             // Nothing to do with tools: the answer is written straight away.
+            deliver("final");
             let direct = synthesize_answer(
                 &self.ctx,
                 goal,
@@ -1003,8 +1400,24 @@ impl Run<'_> {
                 max_edits: Some(core.orchestrator.max_edits),
             });
         }
-        emit(AgentEvent::PlanCreated { plan: plan.clone() });
-        for (index, step) in plan.steps.iter().enumerate() {
+        // A consumer attaching mid-resume sees the plan as it stands: what is done, then what is
+        // left.
+        let announced = match &resumed {
+            Some(r) => Plan {
+                thought: plan.thought.clone(),
+                steps: r
+                    .trace
+                    .iter()
+                    .map(|t| t.step.clone())
+                    .chain(r.remaining.iter().cloned())
+                    .collect(),
+            },
+            None => plan.clone(),
+        };
+        emit(AgentEvent::PlanCreated {
+            plan: announced.clone(),
+        });
+        for (index, step) in announced.steps.iter().enumerate() {
             emit(AgentEvent::PlanStepAdded {
                 step: step.clone(),
                 index,
@@ -1012,20 +1425,47 @@ impl Run<'_> {
         }
 
         let max_iterations = r.max_iterations;
-        let mut remaining: Vec<PlanStep> = if graph.is_some() {
-            vec![]
-        } else {
-            plan.steps.clone()
+        p.plan = plan.clone();
+        p.remaining = match (&resumed, &graph) {
+            (Some(r), _) => r.remaining.clone(),
+            (None, Some(_)) => vec![],
+            (None, None) => plan.steps.clone(),
         };
-        let mut done: Vec<String> = vec![];
-        let mut findings: Vec<String> = vec![];
-        let (mut iter, mut revisions, mut revised) = (0u32, 0u32, false);
+        if let Some(r) = &resumed {
+            p.done = r.done.clone();
+            p.findings = r.findings.clone();
+            p.iter = r.iterations;
+            p.revisions = r.revisions;
+        }
+        let mut revised = false;
+        // The plan is in hand: the run has a record from here on. A resumed run already
+        // announced its start (its attempt is on record).
+        p.started = true;
+        if resumed.is_none()
+            && let Some(store) = &self.persistence
+        {
+            let first = self.snapshot(p, result, RunStatus::Executing);
+            if self.journal.is_some() {
+                // With a journal the first snapshot is what a resume replays against: a run
+                // that cannot write it does not go on to make calls nobody could replay.
+                store.on_run_start(&first).await.map_err(|err| {
+                    Error::Journal(format!(
+                        "persistence.onRunStart threw; a run with a call journal does not go on without its first snapshot: {err}"
+                    ))
+                })?;
+            } else {
+                self.persist("onRunStart", first).await;
+            }
+        }
 
         // The Orchestrator mode: the graph runs on the pipeline engine instead of the step loop.
         // Each finished visit is a step of the trace. A node that fails ends the graph, not the
-        // run: the answer is written from what was done.
+        // run: the answer is written from what was p.done.
         let mut graph_run: Option<OrchestratedRun> = None;
         if let (Some((laid, definition)), Some(deps)) = (&graph, &core.node_deps) {
+            if let Some(journal) = &self.journal {
+                journal.start_segment("g");
+            }
             let shared = &self.ctx.shared;
             let usage = self.usage.clone();
             let node_run = Arc::new(NodeRun {
@@ -1047,6 +1487,7 @@ impl Run<'_> {
                     let shared = shared.clone();
                     Arc::new(move || shared.mcp_skills_acting())
                 },
+                elicitations: shared.elicitations.clone(),
                 thinking: self.thinking.clone(),
                 running: Mutex::new(vec![]),
             });
@@ -1064,9 +1505,9 @@ impl Run<'_> {
             let visits = std::mem::take(&mut *log.lock().unwrap());
             let visited = visited_nodes(&visits);
             for GraphVisit { step, .. } in visits {
-                iter += 1;
+                p.iter += 1;
                 result.applied += step.tool_calls.iter().filter(|c| c.ok).count() as u32;
-                done.push(format!(
+                p.done.push(format!(
                     "{} — {}",
                     step.step.description,
                     clip_for_log(&step.summary, 600)
@@ -1075,14 +1516,14 @@ impl Run<'_> {
                     if core.builtins.contains(&c.name) {
                         continue;
                     }
-                    findings.push(format!(
+                    p.findings.push(format!(
                         "- {}: {}",
                         c.name,
                         clip_for_log(&c.output.to_string(), 600)
                     ));
                 }
-                while findings.len() > 1 && len16(&findings.join("\n")) > 6000 {
-                    findings.remove(0);
+                while p.findings.len() > 1 && len16(&p.findings.join("\n")) > 6000 {
+                    p.findings.remove(0);
                 }
                 result.trace.push(step);
                 result.steps = result.trace.len() as u32;
@@ -1099,14 +1540,14 @@ impl Run<'_> {
                 });
                 // The answer says plainly which node failed, why, and what was never made.
                 let (node_id, visit, cause) = failure_parts(failure);
-                done.push(render_graph_failure(
+                p.done.push(render_graph_failure(
                     definition, &visited, &message, node_id, visit, cause,
                 ));
             }
             graph_run = Some(ran);
         }
         let mut seen_answers = self.person_answers.load(Ordering::SeqCst);
-        while !remaining.is_empty() && iter < max_iterations {
+        while !p.remaining.is_empty() && p.iter < max_iterations {
             self.check_abort()?;
             if let Some(b) = self.breach(None) {
                 emit(AgentEvent::BudgetExceeded {
@@ -1117,10 +1558,15 @@ impl Run<'_> {
                 result.budget_exceeded = Some(b);
                 break;
             }
-            iter += 1;
-            let step = remaining.remove(0);
+            if let Some(journal) = &self.journal {
+                self.boundary = Some(self.snapshot(p, result, RunStatus::Executing));
+                journal.start_segment(&(p.iter + 1).to_string());
+            }
+            p.iter += 1;
+            let step = p.remaining.remove(0);
+            p.in_flight = Some(step.clone());
             let index = result.trace.len() + 1;
-            let total = index + remaining.len();
+            let total = index + p.remaining.len();
             emit(AgentEvent::StepStart {
                 step: step.clone(),
                 index,
@@ -1128,7 +1574,7 @@ impl Run<'_> {
             });
             let over = |extra: &Usage| self.breach(Some(extra)).is_some();
             let step_result =
-                match execute_step(&self.ctx, goal, &step, index, total, &done, &over).await {
+                match execute_step(&self.ctx, goal, &step, index, total, &p.done, &over).await {
                     Ok(out) => {
                         self.bump(&out.usage, "execute");
                         out.result
@@ -1158,26 +1604,27 @@ impl Run<'_> {
                         }
                     }
                 };
-            result.steps = iter;
+            result.steps = p.iter;
             result.applied += step_result.tool_calls.iter().filter(|c| c.ok).count() as u32;
             result.trace.push(step_result.clone());
+            p.in_flight = None;
             emit(AgentEvent::StepComplete {
                 step: step.clone(),
                 result: step_result.clone(),
             });
-            done.push(done_line(&step_result));
+            p.done.push(done_line(&step_result));
             for c in step_result.tool_calls.iter().filter(|c| c.ok) {
                 if core.builtins.contains(&c.name) {
                     continue;
                 }
-                findings.push(format!(
+                p.findings.push(format!(
                     "- {}: {}",
                     c.name,
                     clip_for_log(&c.output.to_string(), 600)
                 ));
             }
-            while findings.len() > 1 && len16(&findings.join("\n")) > 6000 {
-                findings.remove(0);
+            while p.findings.len() > 1 && len16(&p.findings.join("\n")) > 6000 {
+                p.findings.remove(0);
             }
             self.check_abort()?;
 
@@ -1188,7 +1635,7 @@ impl Run<'_> {
                     .threshold_tokens
                     .saturating_sub(self.fixed + estimate_messages_tokens(&history))
                     .max(1);
-                let before = estimate_tokens(&done.join("\n"));
+                let before = estimate_tokens(&p.done.join("\n"));
                 if before > room {
                     let options = CompressOptions {
                         keep_recent: Some(r.compaction.keep_recent_steps),
@@ -1199,39 +1646,47 @@ impl Run<'_> {
                         ..Default::default()
                     };
                     let (compacted, spent) =
-                        compact_steps(done.clone(), &*summary_model, room, &options).await;
+                        compact_steps(p.done.clone(), &*summary_model, room, &options).await;
                     if let Some(u) = &spent {
                         self.bump(u, "compact");
                     }
-                    if compacted != done {
-                        done = compacted;
+                    if compacted != p.done {
+                        p.done = compacted;
                         emit(AgentEvent::ContextCompacted {
                             scope: "trace".into(),
                             before_tokens: before,
-                            after_tokens: estimate_tokens(&done.join("\n")),
+                            after_tokens: estimate_tokens(&p.done.join("\n")),
                         });
                     }
                 }
             }
             self.check_abort()?;
 
+            // What the user said while the step ran: the replanner weighs it.
+            deliver("step");
+            let fresh = {
+                let said = self.updates.lock().unwrap();
+                said.iter().filter(|u| !u.reconciled).count()
+            };
             let answers = self.person_answers.load(Ordering::SeqCst);
-            let by_answer = answers > seen_answers;
+            let room = p.iter < max_iterations && self.breach(None).is_none();
+            let by_user = fresh > 0 && room;
+            let by_answer = !by_user && answers > seen_answers;
             seen_answers = answers;
-            let room = iter < max_iterations && self.breach(None).is_none();
             let by_rule = core.config.replan
                 && room
-                && revisions < r.max_revisions
+                && p.revisions < r.max_revisions
                 && match &core.config.replan_after {
                     ReplanAfter::Always => true,
                     ReplanAfter::Failure => should_replan(&step_result),
                     ReplanAfter::Predicate(f) => f(&step_result),
                 };
-            if !((by_answer && room) || by_rule) {
+            if !(by_user || (by_answer && room) || by_rule) {
+                self.checkpoint(p, result).await;
                 continue;
             }
-            let left: Vec<String> = remaining.iter().map(|s| s.description.clone()).collect();
-            let decision = decide_replan(&self.ctx, goal, &done, &left, by_answer).await?;
+            let left: Vec<String> = p.remaining.iter().map(|s| s.description.clone()).collect();
+            let decision = decide_replan(&self.ctx, goal, &p.done, &left, fresh, by_answer).await?;
             self.bump(&decision.usage, "replan");
             if let Some(error) = &decision.error {
                 emit(AgentEvent::Error {
@@ -1243,9 +1698,11 @@ impl Run<'_> {
             emit(AgentEvent::ReplanDecision {
                 mode: decision.decision.clone(),
                 reason: decision.reason.clone(),
-                by_user: false,
+                by_user,
                 cause: Some(
-                    if by_answer {
+                    if by_user {
+                        "user-message"
+                    } else if by_answer {
                         "user-answer"
                     } else {
                         "llm-decision"
@@ -1254,22 +1711,27 @@ impl Run<'_> {
                 ),
                 failed: decision.failed,
             });
+            if !decision.failed {
+                for u in self.updates.lock().unwrap().iter_mut() {
+                    u.reconciled = true;
+                }
+            }
             if decision.decision == "finish" {
                 break;
             }
             if decision.decision == "revise" && !decision.plan.is_empty() {
-                if !by_answer {
-                    revisions += 1;
+                if !by_user && !by_answer {
+                    p.revisions += 1;
                 }
                 revised = true;
-                let cap = r.max_plan_steps.min((max_iterations - iter) as usize);
-                remaining = decision
+                let cap = r.max_plan_steps.min((max_iterations - p.iter) as usize);
+                p.remaining = decision
                     .plan
                     .iter()
                     .take(cap)
                     .enumerate()
                     .map(|(i, d)| PlanStep {
-                        id: format!("r{iter}-{}", i + 1),
+                        id: format!("r{}-{}", p.iter, i + 1),
                         description: d.clone(),
                         expected_outcome: None,
                         suggested_tools: None,
@@ -1281,13 +1743,16 @@ impl Run<'_> {
                 emit(AgentEvent::PlanRevised {
                     plan: Plan {
                         thought: plan.thought.clone(),
-                        steps: remaining.clone(),
+                        steps: p.remaining.clone(),
                     },
                     reason: decision.reason,
                 });
             }
+            // The checkpoint: a boundary a resume can pick up from. Not reached after a
+            // `finish` (the run is over) - the closing snapshot covers that.
+            self.checkpoint(p, result).await;
         }
-        if !remaining.is_empty()
+        if !p.remaining.is_empty()
             && result.budget_exceeded.is_none()
             && let Some(b) = self.breach(None)
         {
@@ -1330,7 +1795,11 @@ impl Run<'_> {
             }
             (Synthesize::Auto, ..) => direct_only && !step_words.is_empty(),
         };
+        if let Some(journal) = &self.journal {
+            journal.start_segment("f");
+        }
         if !own_words_only {
+            deliver("final");
             let acted = result
                 .trace
                 .iter()
@@ -1338,7 +1807,7 @@ impl Run<'_> {
                 .any(|c| c.ok && !QUIET_TOOLS.contains(&c.name.as_str()));
             // A graph's nodes say what they did themselves.
             let effects = (!acted && graph_run.is_none()).then_some(RUNNER__ACTION_NOTHING_DONE);
-            match synthesize_answer(&self.ctx, goal, &done, &findings, false, effects).await {
+            match synthesize_answer(&self.ctx, goal, &p.done, &p.findings, false, effects).await {
                 Ok(answer) => {
                     self.bump(&answer.usage, "synthesize");
                     if !answer.text.is_empty() {

@@ -453,6 +453,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust --parallel=1
       - run: pnpm nx run agent-rust:rust:conformance
+      - run: pnpm nx run agent-rust:rust:server-conformance
 
   # The Flutter package (packages/agent-flutter: `dudko_agent_flutter`, on the Dart core): analyze,
   # format, its unit and widget tests - with agent-protocol's client traces replayed frame by
@@ -477,6 +478,9 @@ jobs:
           node-version: '24'
           cache: pnpm
       - uses: ./.github/actions/flutter-sdk
+      # The action's pub cache (~/.pub-cache, keyed on the demo's pubspec.lock) also holds, inside
+      # llamadart's own folder, the native llama.cpp bundle its build hook downloads: the demo's
+      # `flutter test` and `flutter build linux` both run that hook and share one download.
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter flutter-demo --parallel=1
       - run: pnpm nx run agent-flutter:flutter:test

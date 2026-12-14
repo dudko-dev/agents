@@ -72,9 +72,13 @@ pub enum McpError {
     /// A message from the server was larger than the bound.
     #[error("the MCP server sent a message larger than {0} bytes; refused")]
     MessageTooLarge(usize),
-    /// A 2026-07-28 `input_required` result: this client answers none.
+    /// A 2026-07-28 `input_required` result reached a caller that does not answer one.
     #[error("the MCP server answered input_required")]
     InputRequired,
+    /// A failure of the elicitation boundary (the TypeScript `McpElicitationError`): a question
+    /// nobody decided, a call that ran out of rounds or of its own time.
+    #[error("{0}")]
+    Elicitation(String),
     #[error("{0}")]
     Aborted(String),
     #[error("{0}")]
@@ -358,6 +362,14 @@ fn clip300(text: &str) -> &str {
 /// A server notice: its method and params.
 pub type McpNotificationHandler = Arc<dyn Fn(&str, &Value) + Send + Sync>;
 
+/// A server's request to the client (`elicitation/create`): answer its result, or
+/// `Err((code, message))` to answer a JSON-RPC error. `ping` is answered by the transport.
+pub type McpServerRequestHandler = Arc<
+    dyn Fn(String, Value) -> futures::future::BoxFuture<'static, Result<Value, (i64, String)>>
+        + Send
+        + Sync,
+>;
+
 /// The result of the handshake.
 #[derive(Debug, Clone)]
 pub struct McpHandshake {
@@ -384,6 +396,9 @@ pub struct McpRequestOptions {
     pub cancel: Option<CancellationToken>,
     /// Over the transport's `request_timeout_ms`.
     pub timeout_ms: Option<u64>,
+    /// Hand a 2026-07-28 `input_required` result to the caller (who answers it) instead of
+    /// failing with [`McpError::InputRequired`].
+    pub allow_input_required: bool,
 }
 
 /// What a transport is made of.
@@ -441,6 +456,7 @@ struct Inner {
     next_id: AtomicU64,
     listen_seq: AtomicU64,
     on_notification: Mutex<Option<McpNotificationHandler>>,
+    on_request: Mutex<Option<McpServerRequestHandler>>,
     on_sse_dropped: Mutex<Option<Arc<dyn Fn(&str) + Send + Sync>>>,
     waiting: Mutex<HashMap<String, Waiter>>,
 }
@@ -461,6 +477,7 @@ impl McpTransport {
                 next_id: AtomicU64::new(0),
                 listen_seq: AtomicU64::new(0),
                 on_notification: Mutex::new(None),
+                on_request: Mutex::new(None),
                 on_sse_dropped: Mutex::new(None),
                 waiting: Mutex::new(HashMap::new()),
             }),
@@ -479,6 +496,12 @@ impl McpTransport {
 
     /// HTTP+SSE: told when the stream dropped after the session was up (its reason), BEFORE the
     /// requests waiting on it fail. Not after [`McpTransport::close`].
+    /// Who answers a server's own requests. Without one every request but `ping` is answered
+    /// "Method not found".
+    pub fn set_request_handler(&self, handler: McpServerRequestHandler) {
+        *self.inner.on_request.lock().unwrap() = Some(handler);
+    }
+
     pub fn set_sse_dropped_handler(&self, handler: Arc<dyn Fn(&str) + Send + Sync>) {
         *self.inner.on_sse_dropped.lock().unwrap() = Some(handler);
     }
@@ -724,7 +747,9 @@ impl McpTransport {
         let result = outcome?.ok_or_else(|| {
             McpError::Protocol(format!("the MCP server sent no response to \"{method}\""))
         })?;
-        if result.get("resultType").and_then(Value::as_str) == Some("input_required") {
+        if result.get("resultType").and_then(Value::as_str) == Some("input_required")
+            && !opts.allow_input_required
+        {
             return Err(McpError::InputRequired);
         }
         Ok(result)
@@ -964,8 +989,8 @@ impl McpTransport {
         }
     }
 
-    /// One message or a batch: notices handled, a server's request refused (this client answers
-    /// `ping` and nothing else), the response with `expect_id` answered.
+    /// One message or a batch: notices handled, a server's request answered (`ping` here, anything else by
+    /// the request handler, or refused without one), the response with `expect_id` answered.
     fn dispatch(&self, decoded: &Value, expect_id: Option<&Value>) -> Option<Value> {
         let one = [decoded.clone()];
         let messages = decoded.as_array().map(Vec::as_slice).unwrap_or(&one);
@@ -976,7 +1001,8 @@ impl McpTransport {
             match (method, id) {
                 (Some(method), Some(id)) => {
                     let (me, id, method) = (self.clone(), id.clone(), method.to_string());
-                    tokio::spawn(async move { me.answer_server(id, &method).await });
+                    let params = msg.get("params").cloned().unwrap_or(Value::Null);
+                    tokio::spawn(async move { me.answer_server(id, &method, params).await });
                 }
                 (Some(method), None) => {
                     let handler = self.inner.on_notification.lock().unwrap().clone();
@@ -993,15 +1019,25 @@ impl McpTransport {
         answer
     }
 
-    async fn answer_server(&self, id: Value, method: &str) {
-        let reply = if method == "ping" {
-            json!({"jsonrpc": "2.0", "id": id, "result": {}})
-        } else {
-            json!({
+    async fn answer_server(&self, id: Value, method: &str, params: Value) {
+        let handler = self.inner.on_request.lock().unwrap().clone();
+        let answer = match (method, handler) {
+            ("ping", _) => Ok(json!({})),
+            (_, None) => Err((-32601, format!("Method not found: {method}"))),
+            (_, Some(handler)) => {
+                tokio::select! {
+                    _ = self.inner.closed.cancelled() => return,
+                    r = handler(method.to_string(), params) => r,
+                }
+            }
+        };
+        let reply = match answer {
+            Ok(result) => json!({"jsonrpc": "2.0", "id": id, "result": result}),
+            Err((code, message)) => json!({
                 "jsonrpc": "2.0",
                 "id": id,
-                "error": {"code": -32601, "message": format!("Method not found: {method}")},
-            })
+                "error": {"code": code, "message": message},
+            }),
         };
         if self.is_closed() {
             return;

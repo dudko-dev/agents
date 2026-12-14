@@ -26,6 +26,14 @@ fn is_false(b: &bool) -> bool {
     !*b
 }
 
+/// Set on the `run.start` of a run that continues a checkpointed one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunResumed {
+    pub completed_steps: usize,
+    pub remaining_steps: usize,
+}
+
 /// An event of a run.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -35,6 +43,8 @@ pub enum AgentEvent {
         goal: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         run_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        resumed: Option<RunResumed>,
     },
     #[serde(rename = "plan.created")]
     PlanCreated { plan: Plan },
@@ -179,6 +189,39 @@ pub enum AgentEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
     },
+    /// An MCP server asks the user for input in the middle of a tool call. Its text is
+    /// third-party data, cleaned and capped.
+    #[serde(rename = "mcp.elicitation-requested", rename_all = "camelCase")]
+    McpElicitationRequested {
+        id: String,
+        server: String,
+        tool: String,
+        /// `form` | `url`
+        mode: String,
+        message: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        requested_schema: Option<Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        url: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<PlanStep>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subagent: Option<SubagentRef>,
+    },
+    /// How an MCP question ended. `fields` are the NAMES of the fields sent, never a value.
+    #[serde(rename = "mcp.elicitation-answered")]
+    McpElicitationAnswered {
+        id: String,
+        server: String,
+        tool: String,
+        /// `accept` | `decline` | `cancel`
+        action: String,
+        automatic: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fields: Option<Vec<String>>,
+    },
     #[serde(rename = "message.queued")]
     MessageQueued { id: String, text: String },
     #[serde(rename = "message.delivered")]
@@ -187,6 +230,16 @@ pub enum AgentEvent {
         text: String,
         /// `round` | `step` | `final`
         at: String,
+    },
+    /// A resumed run stopped replaying its journal: the call made at `position` is not the one
+    /// on record there. The run goes on live from it.
+    #[serde(rename = "journal.diverged")]
+    JournalDiverged {
+        position: String,
+        /// `model` | `tool`
+        kind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stage: Option<String>,
     },
     #[serde(rename = "stopped")]
     Stopped {},

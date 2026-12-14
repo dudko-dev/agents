@@ -1,8 +1,11 @@
 name: Flutter platform builds
 
 # apps/flutter-demo built for the platforms ci.yml's "Flutter" job does not build: Android, iOS,
-# macOS and Windows (web and Linux stay there). It proves that `dudko_agent_flutter`, its plugins
-# and the app's platform folders still BUILD on each one; nothing is run, signed, uploaded or
+# macOS and Windows (web and Linux stay there). It proves that `dudko_agent_flutter`, its plugins,
+# the native model engine (`dudko_agent_flutter_llamadart`: llamadart's build hook downloads the
+# llama.cpp libraries for Android and Windows into pub's cache, Swift Package Manager the
+# XCFramework for iOS and macOS - both from GitHub release assets) and the app's platform folders
+# still BUILD on each one; nothing is run, signed, uploaded or
 # deployed, and there are no secrets in this workflow (none must be added: no keystore, no signing
 # identity). Not a required check: a runner image that moved (Xcode, the Android SDK, Visual
 # Studio) can turn it red with no change of ours.
@@ -12,6 +15,7 @@ on:
     paths:
       - 'packages/agent-dart/**'
       - 'packages/agent-flutter/**'
+      - 'packages/agent-flutter-llamadart/**'
       - 'apps/flutter-demo/**'
       - '.github/workflows/flutter-platforms.yml'
   push:
@@ -19,6 +23,7 @@ on:
     paths:
       - 'packages/agent-dart/**'
       - 'packages/agent-flutter/**'
+      - 'packages/agent-flutter-llamadart/**'
       - 'apps/flutter-demo/**'
       - '.github/workflows/flutter-platforms.yml'
   workflow_dispatch:
@@ -142,3 +147,13 @@ jobs:
       - run: flutter pub get
       - name: Build (${{ matrix.build }})
         run: ${{ matrix.build }}
+
+      # What the native model engine put into the build: the evidence that llama.cpp is in it.
+      - name: The llama.cpp libraries in the build
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          find build -type f \( -iname '*llama*' -o -iname '*ggml*' -o -iname '*mtmd*' \) 2>/dev/null | grep -v -E '\.(o|d|swiftmodule|h)$' | head -60
+          find build -type d -iname 'llama*.framework' 2>/dev/null | head -20
+          exit 0

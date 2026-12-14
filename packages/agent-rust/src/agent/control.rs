@@ -1,0 +1,191 @@
+//! Steering a run that is already going (`agent/control.ts`): `control.send(text)` puts a
+//! message in front of the model at the next boundary (the next tool-calling round inside a
+//! step, or the end of the step, where it also makes the replanner look at the plan); a message
+//! that came too late comes back in `RunResult::undelivered`. A message never cuts a tool call
+//! short. `control.stop_subagent(id)` stops ONE running helper: its delegation fails with a
+//! message the parent model can route around, and the run carries on.
+
+use crate::events::AgentEvent;
+use crate::tools::wrap::Emit;
+use serde::Serialize;
+use std::sync::{Arc, Mutex};
+
+/// A message waiting for its boundary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueuedMessage {
+    pub id: String,
+    pub text: String,
+}
+
+/// One running subagent, as the host sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubagentInfo {
+    pub id: String,
+    /// The subagent tool's name.
+    pub name: String,
+    pub task: String,
+    /// Milliseconds since the epoch.
+    pub started_at: u64,
+    /// The subagent that started it; absent when the run itself did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent_id: Option<String>,
+    /// 1 for the run's own subagents, 2 for theirs, ...
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub depth: Option<u32>,
+    /// Set for a helper the model started with `spawn_subagent`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub dynamic: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+}
+
+#[derive(Default)]
+struct State {
+    seq: u64,
+    queue: Vec<QueuedMessage>,
+    emit: Option<Emit>,
+    ended: bool,
+    children: Vec<(SubagentInfo, Arc<dyn Fn() + Send + Sync>)>,
+}
+
+/// The control of one run: hand a clone to `RunOptions::control` and keep one. Cheap to clone;
+/// every clone is the same control.
+#[derive(Clone, Default)]
+pub struct RunControl(Arc<Mutex<State>>);
+
+impl std::fmt::Debug for RunControl {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RunControl")
+            .field("pending", &self.pending())
+            .finish_non_exhaustive()
+    }
+}
+
+/// A new control for one run.
+pub fn create_run_control() -> RunControl {
+    RunControl::default()
+}
+
+/// Takes a helper off its control's list when dropped.
+pub(crate) struct Registered(RunControl, String);
+
+impl Drop for Registered {
+    fn drop(&mut self) {
+        let mut s = self.0.0.lock().unwrap();
+        s.children.retain(|(info, _)| info.id != self.1);
+    }
+}
+
+impl RunControl {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Queue a message for the run. `false` when there is nothing to deliver it to (an empty
+    /// text, or the run is over).
+    pub fn send(&self, text: &str) -> bool {
+        let clean = text.trim();
+        let (emit, message) = {
+            let mut s = self.0.lock().unwrap();
+            if clean.is_empty() || s.ended {
+                return false;
+            }
+            s.seq += 1;
+            let message = QueuedMessage {
+                id: format!("msg-{}", s.seq),
+                text: clean.to_string(),
+            };
+            s.queue.push(message.clone());
+            (s.emit.clone(), message)
+        };
+        // Outside the lock: a handler of the event may call back into this control.
+        if let Some(emit) = emit {
+            emit(AgentEvent::MessageQueued {
+                id: message.id,
+                text: message.text,
+            });
+        }
+        true
+    }
+
+    /// Messages sent and not yet delivered.
+    pub fn pending(&self) -> Vec<String> {
+        let s = self.0.lock().unwrap();
+        s.queue.iter().map(|m| m.text.clone()).collect()
+    }
+
+    /// The subagents running under this run right now (a snapshot; `subagent.*` events are the
+    /// stream), oldest first.
+    pub fn subagents(&self) -> Vec<SubagentInfo> {
+        let s = self.0.lock().unwrap();
+        let mut out: Vec<SubagentInfo> = s.children.iter().map(|(i, _)| i.clone()).collect();
+        out.sort_by_key(|i| i.started_at);
+        out
+    }
+
+    /// Stop ONE running subagent. `false` when no subagent with that id is running.
+    pub fn stop_subagent(&self, id: &str) -> bool {
+        let stop = {
+            let s = self.0.lock().unwrap();
+            s.children
+                .iter()
+                .find(|(info, _)| info.id == id)
+                .map(|(_, stop)| stop.clone())
+        };
+        match stop {
+            Some(stop) => {
+                stop();
+                true
+            }
+            None => false,
+        }
+    }
+
+    // ── the runner's side ──
+
+    /// The run starts reading: from now on `send` announces itself.
+    pub(crate) fn attach(&self, emit: Emit) {
+        let queued = {
+            let mut s = self.0.lock().unwrap();
+            if s.ended {
+                s.queue.clear();
+                s.children.clear();
+            }
+            s.emit = Some(emit.clone());
+            s.ended = false;
+            s.queue.clone()
+        };
+        for m in queued {
+            emit(AgentEvent::MessageQueued {
+                id: m.id,
+                text: m.text,
+            });
+        }
+    }
+
+    /// The run is over: whatever is still queued is returned.
+    pub(crate) fn detach(&self) -> Vec<String> {
+        let mut s = self.0.lock().unwrap();
+        s.emit = None;
+        s.ended = true;
+        s.children.clear();
+        s.queue.iter().map(|m| m.text.clone()).collect()
+    }
+
+    /// Take every queued message, oldest first.
+    pub(crate) fn drain(&self) -> Vec<QueuedMessage> {
+        std::mem::take(&mut self.0.lock().unwrap().queue)
+    }
+
+    /// A subagent started under this run; dropping what is returned unregisters it.
+    pub(crate) fn register_subagent(
+        &self,
+        info: SubagentInfo,
+        stop: Arc<dyn Fn() + Send + Sync>,
+    ) -> Registered {
+        let id = info.id.clone();
+        self.0.lock().unwrap().children.push((info, stop));
+        Registered(self.clone(), id)
+    }
+}

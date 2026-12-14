@@ -47,6 +47,10 @@ pub enum Error {
     /// A config value is wrong.
     #[error("{0}")]
     Config(String),
+    /// An append to (or a read of) the call journal failed: the run cannot go on with an exact
+    /// record.
+    #[error("{0}")]
+    Journal(String),
     /// A tool failed, or anything else: the message is the whole story.
     #[error("{0}")]
     Other(String),
@@ -77,6 +81,7 @@ impl Error {
             Error::ContextWindowExceeded(_) => "ContextWindowExceededError",
             Error::UnsupportedFunctionality(_) => "AI_UnsupportedFunctionalityError",
             Error::Config(_) => "ConfigError",
+            Error::Journal(_) => "JournalError",
             Error::Other(_) => "Error",
         }
     }

@@ -7,6 +7,12 @@ name: Flutter on-device model
 # mid-stream, a JSON schema, the `dudko_agent` loop with one tool in prompted mode, the unload.
 # Mechanics only, never wording.
 #
+# And A REAL TOOL CALL (the job "Real tool call"): the 360M model above never calls the tool, so a
+# second model, big enough to drive one (Phi-4-mini-instruct, 3.8B, 4-bit), runs the agent's loop
+# with one tool through the core's prompted mode. Asserted: the run finished, the tool was run, its
+# arguments fit its schema, its result was in a prompt the model was sent afterwards. About three
+# minutes on a 4-core runner, so it runs wherever this workflow does.
+#
 # All of the package's checks are here and none in ci.yml: llamadart's build hook downloads
 # prebuilt native libraries from GitHub releases on every `dart test`, and a required check must
 # not hang on a third party's release assets. Not a required check, for the same reason. No
@@ -40,6 +46,14 @@ env:
   # package checks the SHA-256 before the engine sees the file. Bump them together, on purpose.
   MODEL_URL: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f/smollm2-360m-instruct-q8_0.gguf
   MODEL_SHA256: 48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201
+  # The model of the job "Real tool call": Phi-4-mini-instruct (Microsoft, MIT - the licence file of
+  # microsoft/Phi-4-mini-instruct), GGUF Q4_K_M by unsloth (the card says `license: mit`), 2.49 GB.
+  # Measured on this runner: it drove the tool in 6 runs of 6 at temperature 0 (near-copies of one
+  # run) and in 5 of 5 at 0.7 (independent ones); granite-3.3-2b-instruct and Qwen2.5-1.5B-Instruct
+  # (both Apache-2.0, Q4_K_M) in 0 of 7 each - they answer `"actions": []` and make an answer up. Qwen2.5-3B, which live-model.yml uses, is under a research
+  # licence and was not tried. A new model is measured the same way before it replaces this one.
+  TOOL_MODEL_URL: https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF/resolve/78eb92a46fc37e6b524df991ed9aca9bc6aa7b80/Phi-4-mini-instruct-Q4_K_M.gguf
+  TOOL_MODEL_SHA256: 88c00229914083cd112853aab84ed51b87bdf6b9ce42f532d8c85c7c63b1730a
 
 jobs:
   real:
@@ -141,3 +155,74 @@ jobs:
           echo "::group::what the libraries link"
           find .dart_tool -name '*.so*' -type f | sort | while read -r f; do echo "== $f"; objdump -p "$f" 2>/dev/null | awk '/NEEDED/ {print "   ", $2}'; done
           echo "::endgroup::"
+
+  # The second model: big enough to DRIVE the tool. Only the tool-call test runs here - the
+  # analyze, the format check and the unit tests are the job above's.
+  tool-call:
+    name: Real tool call (Linux x64, CPU)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/agent-flutter-llamadart
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          curl -sSfL --retry 3 -o flutter.tar.xz "$base/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          tar -xf flutter.tar.xz
+          rm flutter.tar.xz
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+          echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
+          "$PWD/flutter/bin/flutter" --disable-analytics
+          "$PWD/flutter/bin/flutter" --version
+
+      # Read only: the job "Real model" owns this cache and saves it.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: on-device-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('packages/agent-flutter-llamadart/pubspec.lock', 'packages/agent-dart/pubspec.yaml') }}
+          restore-keys: |
+            on-device-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
+      - run: dart pub get
+
+      # The model, by its hash: 2.49 GB, a quarter of the 10 GB of caches GitHub gives a
+      # repository (it drops the least recently used beyond that, and any cache not read for a
+      # week). So it is restored everywhere and SAVED ONLY ON MAIN: one copy, which pull requests
+      # read and never duplicate. A miss is the package's own guarded download (25-75 s measured),
+      # and a restored file is checked against the hash again before the engine sees it.
+      - id: model-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/models
+          key: on-device-model-${{ env.TOOL_MODEL_SHA256 }}
+
+      # The build hook downloads the native libraries here, as in the job above.
+      - name: The real tool call
+        env:
+          LLAMADART_TEST_MODEL_URL: ${{ env.TOOL_MODEL_URL }}
+          LLAMADART_TEST_MODEL_SHA256: ${{ env.TOOL_MODEL_SHA256 }}
+          LLAMADART_TEST_MODEL_DIR: ${{ runner.temp }}/models
+          LLAMADART_TEST_REQUIRED: '1'
+          LLAMADART_TEST_REPORT: ${{ runner.temp }}/tool-call.md
+        run: dart test test/real_tool_call_test.dart --reporter expanded --concurrency=1
+
+      - if: github.ref == 'refs/heads/main' && steps.model-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/models
+          key: on-device-model-${{ env.TOOL_MODEL_SHA256 }}
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## A real tool call on ${RUNNER_OS} ${RUNNER_ARCH}"
+            echo
+            if [ -f "$RUNNER_TEMP/tool-call.md" ]; then cat "$RUNNER_TEMP/tool-call.md"; else echo "No report: the run did not reach the model."; fi
+          } >> "$GITHUB_STEP_SUMMARY"

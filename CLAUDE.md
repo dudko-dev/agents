@@ -85,8 +85,10 @@ package, six private apps and private examples (with their shared package):
   Anthropic, Gemini), its own conformance harness for agent-protocol's core scenarios. Stage 1 is
   the core loop, stage 2a the MCP client (`src/mcp/`: both protocol revisions, HTTP+SSE, OAuth,
   enterprise authorization, MCP skills - a security boundary, its guards in the crate's
-  `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode: no gateway yet (its
-  README's "Not yet"). A change
+  `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode, stage 3 MCP elicitation,
+  run persistence (snapshots, resume) and `RunControl`, stage 4 the call journal of a resume and
+  agent-protocol's HTTP + SSE gateway (the cargo feature `gateway`, in memory; held to the
+  protocol's gateway scenarios by `rust:server-conformance`). Its README's "Not yet" has the rest. A change
   to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
   `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
   `ci.yml`'s "Rust core" job. Its own `CLAUDE.md` has the rules.
@@ -129,7 +131,24 @@ package, six private apps and private examples (with their shared package):
   the presets, light / dark and the 33 languages; start-up options (`backend`, `ask`, `preset`,
   `theme`, `lang`) from the web's query string or `--dart-define`. The ENGINES live here, never in
   the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one
-  (the Prompt API, no package; none on the other platforms yet) - and dictation through the
+  (the Prompt API, no package), on Android / iOS / macOS / Linux / Windows llama.cpp through
+  `agent-flutter-llamadart` behind a conditional import (`engines/llama.dart`: nothing of it in the
+  web build) with a picker of small GGUF models pinned by commit, SHA-256 and size
+  (`lib/device_models.dart`), a consent before a byte is fetched, the download's progress with
+  Stop, Delete, a file of the person's own, the files under the app's support directory, and the
+  engine's MIT notices in the app's licences; `lib/engines/llama_runtime.dart` is the DOWNLOAD
+  POLICY the demo hands the engine package (only an offered model, only after the consent and
+  once, only `huggingface.co` / `*.hf.co`, the model's exact size, its SHA-256): a security
+  boundary, a `guard:` test per line in `test/llama_runtime_test.dart`, mutation-checked. It
+  raises the DEMO's Apple minimums to iOS 16.4 / macOS 14.0 (never the package's), and
+  `hooks.user_defines` in its pubspec narrows llamadart's build hook to llama.cpp + CPU. That hook
+  DOWNLOADS native libraries whenever the app is built - and on `flutter test` too (Flutter runs
+  the hooks of every package in the graph for the host; no switch on the stable channel), so the
+  "Flutter" job caches pub's cache, where the hook keeps its bundle; on a machine that must not
+  download native code the demo's tests are run in a copy without `llamadart` in the graph (the
+  tests import neither `engines/llama.dart` nor `llama_native.dart`: keep it so). Nobody has run
+  the app with a model on a real device: its README says what was built and what was run - and
+  dictation through the
   platform's speech recognition (`speech_to_text`, BSD-3-Clause; the microphone / speech entries
   in the Android manifest and the Apple plists are its). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
@@ -621,7 +640,7 @@ nobody looks for an hour, hand-off, push again).
 - Do not push to `main` directly; work on a branch and open a pull request.
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
-- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Rust core (`packages/agent-rust`: clippy, rustfmt, the dependencies' licences, tests, the core scenarios it has ported), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its demo (`apps/flutter-demo`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
+- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Rust core (`packages/agent-rust`: clippy, rustfmt, the dependencies' licences, tests, the core scenarios it has ported, the gateway scenarios against its gateway), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its demo (`apps/flutter-demo`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
   under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb), Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `codeql.yml` (CodeQL's advanced setup: what it scans is `.github/codeql/codeql-config.yml` - the shipped sources, not tests, e2e, scripts or fixtures; GitHub's default setup must stay off for it); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
@@ -632,7 +651,7 @@ nobody looks for an hour, hand-off, push again).
   that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
   (`release-source.mjs`: the dependant would pin a version without the code it was built against;
   element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
-  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `live-model.yml`
+  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /
@@ -645,7 +664,8 @@ nobody looks for an hour, hand-off, push again).
   Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys);
   `flutter-platforms.yml` (the Flutter demo built for Android - a debug apk -, iOS - no codesign -,
   macOS and Windows, a job per platform on its own runner, on changes to `packages/agent-dart`,
-  `packages/agent-flutter` or `apps/flutter-demo`; Flutter from the SDK's own archive with its own
+  `packages/agent-flutter`, `packages/agent-flutter-llamadart` or `apps/flutter-demo`; Flutter from
+  the SDK's own archive with its own
   `FLUTTER_VERSION`, as `publish-pub.yml` has: the pin is `apps/flutter-demo/flutter-sdk.json`
   (`ci.yml`'s Linux jobs install it through `.github/actions/flutter-sdk`, the site's build
   reads it) - bump the file (version, archive path, SHA-256 and size from the SDK's

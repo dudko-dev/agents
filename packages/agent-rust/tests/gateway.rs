@@ -1,0 +1,804 @@
+//! The HTTP + SSE gateway (the `gateway` feature), served on loopback against a scripted
+//! OpenAI-compatible endpoint. agent-protocol's server conformance (`rust:server-conformance`)
+//! holds the protocol; these tests hold the guards. Every `guard_*` test has a mutation check.
+#![cfg(feature = "gateway")]
+
+mod common;
+
+use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with};
+use dudko_agent::gateway::{
+    BearerCheck, Gateway, GatewayAuth, GatewayOptions, Route, bind, check_bind,
+    constant_time_equal, is_id, match_route, parse_cursor, serve,
+};
+use dudko_agent::{
+    AgentConfig, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
+    ToolApprovalConfig, ToolMode, ToolPermission, define_tool,
+};
+use futures::{FutureExt, StreamExt};
+use serde_json::{Value, json};
+use std::net::{IpAddr, Ipv4Addr};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio_util::sync::CancellationToken;
+
+fn say(seen: &Seen, text: &str) -> Reply {
+    if seen.body["stream"] == json!(true) {
+        openai_text(text)
+    } else {
+        openai_json(text)
+    }
+}
+
+fn tool_results(seen: &Seen) -> usize {
+    seen.body["messages"]
+        .as_array()
+        .map(|m| m.iter().filter(|m| m["role"] == "tool").count())
+        .unwrap_or(0)
+}
+
+/// A gateway on a free loopback port. The model: a request that says PLEASE-HOLD never answers; one
+/// that says WRITE-THE-NOTE calls `write_note` (asked); anything else is answered "hello".
+struct Served {
+    url: String,
+    notes: Arc<AtomicU32>,
+    gateway: Gateway,
+    shutdown: CancellationToken,
+    _model: common::Server,
+}
+
+impl Drop for Served {
+    fn drop(&mut self) {
+        self.shutdown.cancel();
+    }
+}
+
+async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
+    let model = serve_with(|_, seen| {
+        let text = seen.body["messages"].to_string();
+        if text.contains("PLEASE-HOLD") {
+            Reply::hang()
+        } else if text.contains("WRITE-THE-NOTE") && tool_results(seen) == 0 {
+            openai_tool_call("write_note", json!({"text": "buy milk"}))
+        } else if text.contains("WRITE-THE-NOTE") {
+            say(seen, "the note is saved")
+        } else {
+            say(seen, "hello")
+        }
+    })
+    .await;
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", model.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    config.planning = Planning::Off;
+    config.synthesize = Synthesize::Off;
+    config.replan = false;
+    let notes = Arc::new(AtomicU32::new(0));
+    let count = notes.clone();
+    config.tools.insert(
+        "write_note".into(),
+        define_tool(
+            "Write a note.",
+            json!({"type": "object", "properties": {"text": {"type": "string"}}}),
+            move |_input, _ctx| {
+                count.fetch_add(1, Ordering::SeqCst);
+                async { Ok(json!({"saved": true})) }
+            },
+        ),
+    );
+    let mut approval = ToolApprovalConfig::default();
+    approval
+        .rules
+        .insert("write_note".into(), ToolPermission::Ask);
+    config.tool_approval = Some(approval);
+    config.ask_user = Some(AskUserConfig {
+        on_question: Arc::new(|_, _| async { Ok(AskUserAnswer::Declined) }.boxed()),
+        timeout_ms: None,
+        max_per_run: None,
+    });
+    let mut options = GatewayOptions::default();
+    change(&mut options);
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let gateway = Gateway::new(config, options);
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    Served {
+        url,
+        notes,
+        gateway,
+        shutdown,
+        _model: model,
+    }
+}
+
+fn client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .unwrap()
+}
+
+async fn post(url: &str, body: Value) -> (u16, Value) {
+    let r = client().post(url).json(&body).send().await.unwrap();
+    let status = r.status().as_u16();
+    (status, r.json().await.unwrap_or(Value::Null))
+}
+
+async fn get(url: &str) -> (u16, Value) {
+    let r = client().get(url).send().await.unwrap();
+    let status = r.status().as_u16();
+    (status, r.json().await.unwrap_or(Value::Null))
+}
+
+async fn create(s: &Served, message: &str) -> String {
+    let (status, body) = post(&format!("{}/sessions", s.url), json!({"message": message})).await;
+    assert_eq!(status, 201, "{body}");
+    body["sessionId"].as_str().unwrap().to_string()
+}
+
+/// The session's state, once `ready` says so.
+async fn state_when(s: &Served, id: &str, ready: impl Fn(&Value) -> bool) -> Value {
+    for _ in 0..400 {
+        let (_, view) = get(&format!("{}/sessions/{id}", s.url)).await;
+        if ready(&view) {
+            return view;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    panic!("the session never got there")
+}
+
+/// The stream's events from `after`, read until `done` says so.
+async fn events_until(url: &str, done: impl Fn(&Value) -> bool) -> Vec<Value> {
+    let response = client().get(url).send().await.unwrap();
+    assert_eq!(response.status().as_u16(), 200);
+    let mut stream = response.bytes_stream();
+    let (mut text, mut events) = (String::new(), vec![]);
+    let read = async {
+        while let Some(chunk) = stream.next().await {
+            text.push_str(&String::from_utf8_lossy(&chunk.unwrap()));
+            while let Some(end) = text.find("\n\n") {
+                let frame: String = text.drain(..end + 2).collect();
+                for line in frame.lines() {
+                    if let Some(data) = line.strip_prefix("data: ") {
+                        let frame: Value = serde_json::from_str(data).unwrap();
+                        events.push(frame["event"].clone());
+                    }
+                }
+                if events.last().is_some_and(&done) {
+                    return;
+                }
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), read)
+        .await
+        .expect("the stream gets there");
+    events
+}
+
+fn ended(e: &Value) -> bool {
+    e["type"] == "turn.ended"
+}
+
+/// One raw HTTP exchange: what the server answered before it closed, or within `wait`.
+async fn raw(url: &str, request: &[u8], wait: Duration) -> String {
+    let addr = url.strip_prefix("http://").unwrap();
+    let mut socket = tokio::net::TcpStream::connect(addr).await.unwrap();
+    socket.write_all(request).await.unwrap();
+    let mut out = vec![];
+    let _ = tokio::time::timeout(wait, async {
+        let mut chunk = [0u8; 4096];
+        loop {
+            match socket.read(&mut chunk).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    out.extend_from_slice(&chunk[..n]);
+                    if out.windows(4).any(|w| w == b"\r\n\r\n") && out.ends_with(b"}") {
+                        break;
+                    }
+                }
+            }
+        }
+    })
+    .await;
+    String::from_utf8_lossy(&out).to_string()
+}
+
+// ── the protocol, in short (its conformance is `rust:server-conformance`) ──
+
+#[tokio::test]
+async fn a_conversation_over_http_and_its_stream() {
+    let s = served(|_| {}).await;
+    let r = client()
+        .post(format!("{}/sessions", s.url))
+        .json(&json!({"message": "hi", "id": "m-1"}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status().as_u16(), 201);
+    assert_eq!(r.headers()["agent-protocol-version"], "1");
+    assert_eq!(r.headers()["cache-control"], "no-store");
+    assert_eq!(r.headers()["x-content-type-options"], "nosniff");
+    let body: Value = r.json().await.unwrap();
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    assert_eq!(body["messageId"], "m-1");
+
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events[0]["type"], "turn.started");
+    assert_eq!(events[0]["messageIds"], json!(["m-1"]));
+    assert_eq!(events[0]["input"], "hi");
+    let last = events.last().unwrap();
+    assert_eq!(
+        (&last["status"], &last["text"]),
+        (&json!("completed"), &json!("hello"))
+    );
+    assert_eq!(last["runId"], format!("run-{id}-1"));
+    // Every event of the run names its run, its attempt and its number.
+    for e in &events[1..events.len() - 1] {
+        assert_eq!(e["runId"], format!("run-{id}-1"), "{e}");
+        assert!(e["seq"].as_u64().unwrap() >= 1 && e["attempt"] == 1, "{e}");
+    }
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["protocolVersion"], "1");
+    assert_eq!(view["turn"], 1);
+    assert_eq!(
+        view["history"],
+        json!([{"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"}])
+    );
+    assert_eq!(view["turns"][0]["status"], "completed");
+
+    // A replay from the start is the same stream; from the last cursor there is nothing more.
+    let again = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(again, events);
+}
+
+// ── where it listens, who may call ───────────────────────────────────────
+
+#[tokio::test]
+async fn guard_without_a_token_the_gateway_listens_on_loopback_only() {
+    let defaults = GatewayOptions::default();
+    assert_eq!(defaults.host, IpAddr::V4(Ipv4Addr::LOCALHOST));
+    assert!(matches!(defaults.auth, GatewayAuth::None));
+    let any = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
+    let lan: IpAddr = "192.168.1.10".parse().unwrap();
+    assert!(check_bind(any, false).is_err());
+    assert!(check_bind(lan, false).is_err());
+    assert!(check_bind("::".parse().unwrap(), false).is_err());
+    assert!(check_bind(IpAddr::V4(Ipv4Addr::LOCALHOST), false).is_ok());
+    assert!(check_bind("::1".parse().unwrap(), false).is_ok());
+    assert!(check_bind(any, true).is_ok());
+
+    // The door itself: no listener on every interface without a token ...
+    let open = GatewayOptions {
+        host: any,
+        ..Default::default()
+    };
+    let refused = bind(&open)
+        .await
+        .err()
+        .map(|e| e.to_string())
+        .unwrap_or_default();
+    assert!(refused.contains("without a bearer token"), "{refused}");
+    // ... and an empty token is no token.
+    let empty = GatewayOptions {
+        host: any,
+        auth: GatewayAuth::Bearer(vec![String::new()]),
+        ..Default::default()
+    };
+    assert!(bind(&empty).await.is_err());
+}
+
+/// Built at run time: nothing key-shaped in the source.
+fn token(tag: &str) -> String {
+    format!("test-{}-{}", tag, "x".repeat(12))
+}
+
+#[tokio::test]
+async fn guard_a_bearer_token_is_required_on_every_route_but_health() {
+    let (old, new) = (token("old"), token("new"));
+    let s = served(|o| o.auth = GatewayAuth::Bearer(vec![old.clone(), new.clone()])).await;
+    let sessions = format!("{}/sessions", s.url);
+    let send = |auth: Option<String>| {
+        let mut r = client().post(&sessions).json(&json!({"message": "hi"}));
+        if let Some(a) = auth {
+            r = r.header("authorization", a);
+        }
+        r.send()
+    };
+    for bad in [
+        None,
+        Some("Bearer".to_string()),
+        Some(format!("Bearer {}", token("other"))),
+        Some(format!("Bearer {}", &old[..old.len() - 1])),
+        Some(format!("Basic {old}")),
+        Some(old.clone()),
+    ] {
+        let r = send(bad.clone()).await.unwrap();
+        assert_eq!(r.status().as_u16(), 401, "{bad:?}");
+        assert_eq!(r.headers()["www-authenticate"], "Bearer");
+        assert_eq!(r.headers()["agent-protocol-version"], "1");
+        let body: Value = r.json().await.unwrap();
+        assert_eq!(body["error"]["code"], "unauthorized");
+    }
+    // Nothing was started by a caller that was refused.
+    assert_eq!(s._model.requests().len(), 0);
+    // Either token of the rotation is good; the scheme's case does not matter.
+    for good in [format!("Bearer {old}"), format!("bearer  {new} ")] {
+        assert_eq!(send(Some(good)).await.unwrap().status().as_u16(), 201);
+    }
+    // Every other route asks too - a session's state and its stream included.
+    for path in [
+        "/sessions/abc",
+        "/sessions/abc/events",
+        "/sessions/abc/subagents",
+    ] {
+        assert_eq!(get(&format!("{}{path}", s.url)).await.0, 401, "{path}");
+    }
+    assert_eq!(
+        post(&format!("{}/sessions/abc/stop", s.url), json!({}))
+            .await
+            .0,
+        401
+    );
+    // Health is open, and says nothing else.
+    assert_eq!(
+        get(&format!("{}/healthz", s.url)).await,
+        (200, json!({"status": "ok"}))
+    );
+    assert_eq!(get(&format!("{}/readyz", s.url)).await.0, 200);
+    // The settings never print a token.
+    let printed = format!("{:?}", GatewayAuth::Bearer(vec![old.clone()]));
+    assert!(!printed.contains(&old), "{printed}");
+}
+
+#[test]
+fn guard_the_token_comparison_is_exact() {
+    let known = token("known");
+    let check = BearerCheck::new(std::slice::from_ref(&known));
+    assert!(check.check(Some(&format!("Bearer {known}"))));
+    assert!(!check.check(Some(&format!("Bearer {known}x"))));
+    assert!(!check.check(Some(&format!("Bearer {}", &known[1..]))));
+    assert!(!check.check(Some("Bearer ")));
+    assert!(!check.check(None));
+    // No token configured: nothing matches, the empty token included.
+    assert!(!BearerCheck::new(&[]).check(Some("Bearer ")));
+    assert!(constant_time_equal(b"abc", b"abc"));
+    assert!(!constant_time_equal(b"abc", b"abd"));
+    assert!(!constant_time_equal(b"abc", b"abcd"));
+    assert!(!constant_time_equal(b"bbc", b"abc"));
+}
+
+// ── bodies ───────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn guard_a_body_over_the_limit_is_refused_by_its_declared_length_before_it_is_read() {
+    let s = served(|o| o.max_body_bytes = 1024).await;
+    // The headers only: the body never comes. The answer does not wait for it.
+    let request = b"POST /sessions HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: 10000000\r\n\r\n";
+    let started = std::time::Instant::now();
+    let answer = raw(&s.url, request, Duration::from_secs(5)).await;
+    assert!(answer.starts_with("HTTP/1.1 413"), "{answer}");
+    assert!(started.elapsed() < Duration::from_secs(3));
+    assert!(answer.contains("body_too_large"), "{answer}");
+    assert!(
+        answer.to_lowercase().contains("connection: close"),
+        "{answer}"
+    );
+}
+
+#[tokio::test]
+async fn guard_a_body_over_the_limit_is_refused_while_it_streams() {
+    let s = served(|o| o.max_body_bytes = 1024).await;
+    // Chunked: no length to refuse by. 4 KiB of valid JSON in two chunks.
+    let half = format!("{:x}\r\n{}\r\n", 2048, " ".repeat(2048));
+    let request = format!(
+        "POST /sessions HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ntransfer-encoding: chunked\r\n\r\n{half}{half}2\r\n{{}}\r\n0\r\n\r\n"
+    );
+    let answer = raw(&s.url, request.as_bytes(), Duration::from_secs(5)).await;
+    assert!(answer.starts_with("HTTP/1.1 413"), "{answer}");
+    assert!(answer.contains("body_too_large"), "{answer}");
+    // A body at the limit is read.
+    let fits = format!("{{\"message\": \"hi\"{}}}", " ".repeat(1024 - 17));
+    assert_eq!(fits.len(), 1024);
+    let r = client()
+        .post(format!("{}/sessions", s.url))
+        .header("content-type", "application/json")
+        .body(fits)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status().as_u16(), 201);
+}
+
+#[tokio::test]
+async fn guard_a_body_that_does_not_arrive_is_given_up_on() {
+    let s = served(|o| o.body_timeout_ms = 200).await;
+    let request = b"POST /sessions HTTP/1.1\r\nhost: x\r\ncontent-type: application/json\r\ncontent-length: 20\r\n\r\n{\"mess";
+    let started = std::time::Instant::now();
+    let answer = raw(&s.url, request, Duration::from_secs(4)).await;
+    assert!(answer.starts_with("HTTP/1.1 408"), "{answer}");
+    assert!(started.elapsed() < Duration::from_secs(3));
+}
+
+#[tokio::test]
+async fn guard_a_message_is_bounded_in_length() {
+    let s = served(|o| o.message_max_chars = 10).await;
+    let sessions = format!("{}/sessions", s.url);
+    let (status, body) = post(&sessions, json!({"message": "x".repeat(11)})).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (413, &json!("message_too_long"))
+    );
+    // Counted as the other gateways count: UTF-16 units.
+    let (status, _) = post(&sessions, json!({"message": "😀".repeat(6)})).await;
+    assert_eq!(status, 413);
+    assert_eq!(s._model.requests().len(), 0);
+    let id = create(&s, &"x".repeat(10)).await;
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "y".repeat(11)}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (413, &json!("message_too_long"))
+    );
+}
+
+// ── ids, routes, cursors ─────────────────────────────────────────────────
+
+#[tokio::test]
+async fn guard_an_id_in_a_route_is_never_a_path() {
+    assert!(is_id("a") && is_id("run_1-B") && is_id(&"x".repeat(64)));
+    for bad in [
+        "",
+        "..",
+        "a.b",
+        "a/b",
+        "a%2Fb",
+        "..%2F..%2Fetc%2Fpasswd",
+        "a b",
+        "é",
+        &"x".repeat(65),
+    ] {
+        assert!(!is_id(bad), "{bad}");
+    }
+    for path in [
+        "/sessions/..",
+        "/sessions/..%2F..%2Fetc%2Fpasswd",
+        "/sessions/%2e%2e/events",
+        "/sessions/a.b",
+        "/sessions//events",
+        "/sessions/abc/answers/..%2Fx",
+        "/sessions/abc/subagents/a.b/events",
+        "/sessions/abc/pipelines/p/nodes/n/0/events",
+    ] {
+        let method = if path.contains("/answers/") {
+            "POST"
+        } else {
+            "GET"
+        };
+        let refused = match_route(method, path).expect_err(path);
+        assert_eq!((refused.status, refused.code), (404, "not_found"), "{path}");
+    }
+    assert_eq!(
+        match_route("GET", "/sessions/abc"),
+        Ok(Route::State("abc".into()))
+    );
+    assert_eq!(match_route("DELETE", "/sessions").unwrap_err().status, 405);
+    // Over HTTP: the same answer as a route that does not exist, and no file is ever read.
+    let s = served(|_| {}).await;
+    for path in [
+        "/sessions/..%2F..%2Fetc%2Fpasswd",
+        "/sessions/%2e%2e/events",
+        "/etc/passwd",
+    ] {
+        let (status, body) = get(&format!("{}{path}", s.url)).await;
+        assert_eq!(
+            (status, &body["error"]["code"]),
+            (404, &json!("not_found")),
+            "{path}"
+        );
+    }
+    // An id a client names for its message is held to the same rule.
+    let (status, body) = post(
+        &format!("{}/sessions", s.url),
+        json!({"message": "hi", "id": "../x"}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (400, &json!("invalid_id"))
+    );
+}
+
+#[tokio::test]
+async fn guard_a_cursor_is_three_bounded_integers() {
+    assert_eq!(parse_cursor(None), Ok((0, 0, 0)));
+    assert_eq!(parse_cursor(Some("  ")), Ok((0, 0, 0)));
+    assert_eq!(parse_cursor(Some("1:2147483647:0")), Ok((1, 2147483647, 0)));
+    for bad in [
+        "1:2",
+        "1:2:3:4",
+        "a:b:c",
+        "-1:0:0",
+        "01:0:0",
+        "1:2147483648:0",
+        "99999999999:0:0",
+        "1:2:3 OR 1=1",
+        &format!("1:2:{}", "0".repeat(40)),
+    ] {
+        assert!(parse_cursor(Some(bad)).is_err(), "{bad}");
+    }
+    let s = served(|_| {}).await;
+    let id = create(&s, "hi").await;
+    for bad in ["?after=1:2147483648:0", "?after=not-a-cursor"] {
+        let (status, body) = get(&format!("{}/sessions/{id}/events{bad}", s.url)).await;
+        assert_eq!(
+            (status, &body["error"]["code"]),
+            (400, &json!("invalid_cursor")),
+            "{bad}"
+        );
+    }
+    let r = client()
+        .get(format!("{}/sessions/{id}/events", s.url))
+        .header("last-event-id", "1:x:0")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status().as_u16(), 400);
+}
+
+// ── the caps ─────────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn guard_the_messages_waiting_in_a_session_are_bounded() {
+    let s = served(|o| o.max_queued_messages = 2).await;
+    let id = create(&s, "PLEASE-HOLD").await;
+    state_when(&s, &id, |v| v["status"] == "running").await;
+    let messages = format!("{}/sessions/{id}/messages", s.url);
+    for n in 0..4 {
+        assert_eq!(
+            post(&messages, json!({"text": format!("more {n}")}))
+                .await
+                .0,
+            202
+        );
+    }
+    let view = state_when(&s, &id, |v| v["dropped"] != 0).await;
+    assert_eq!(view["queued"].as_array().unwrap().len(), 2);
+    assert_eq!(view["dropped"], 2);
+}
+
+#[tokio::test]
+async fn guard_the_sessions_in_memory_are_bounded() {
+    let s = served(|o| o.max_sessions = 2).await;
+    let (first, _second) = (
+        create(&s, "PLEASE-HOLD").await,
+        create(&s, "PLEASE-HOLD").await,
+    );
+    // Both run: there is no room, and none is made by ending what runs.
+    let (status, body) = post(&format!("{}/sessions", s.url), json!({})).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (503, &json!("unavailable"))
+    );
+    assert_eq!(get(&format!("{}/sessions/{first}", s.url)).await.0, 200);
+    // One of them stops: it makes room for the next.
+    assert_eq!(
+        post(&format!("{}/sessions/{first}/stop", s.url), json!({}))
+            .await
+            .0,
+        202
+    );
+    state_when(&s, &first, |v| v["status"] == "idle").await;
+    assert_eq!(post(&format!("{}/sessions", s.url), json!({})).await.0, 201);
+    assert_eq!(get(&format!("{}/sessions/{first}", s.url)).await.0, 404);
+}
+
+#[tokio::test]
+async fn guard_the_open_event_streams_are_bounded_and_a_closed_one_frees_its_place() {
+    let s = served(|o| o.sse_max_connections = 1).await;
+    let id = create(&s, "hi").await;
+    let url = format!("{}/sessions/{id}/events", s.url);
+    let first = client().get(&url).send().await.unwrap();
+    assert_eq!(first.status().as_u16(), 200);
+    assert_eq!(s.gateway.open_streams(), 1);
+    let second = client().get(&url).send().await.unwrap();
+    assert_eq!(second.status().as_u16(), 503);
+    assert_eq!(second.headers()["retry-after"], "5");
+    let body: Value = second.json().await.unwrap();
+    assert_eq!(body["error"]["code"], "too_many_streams");
+    // The refused request held no place, and the client that goes away gives its own back.
+    assert_eq!(s.gateway.open_streams(), 1);
+    drop(first);
+    for _ in 0..200 {
+        if s.gateway.open_streams() == 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(s.gateway.open_streams(), 0);
+    assert_eq!(
+        client().get(&url).send().await.unwrap().status().as_u16(),
+        200
+    );
+}
+
+#[tokio::test]
+async fn an_idle_stream_is_kept_alive_and_ends_when_the_gateway_closes() {
+    let s = served(|o| o.sse_keep_alive_ms = 50).await;
+    let id = create(&s, "hi").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let response = client()
+        .get(format!("{}/sessions/{id}/events", s.url))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(
+        response.headers()["content-type"],
+        "text/event-stream; charset=utf-8"
+    );
+    assert_eq!(
+        response.headers()["cache-control"],
+        "no-store, no-transform"
+    );
+    let mut stream = response.bytes_stream();
+    let mut text = String::new();
+    let read = async {
+        while let Some(Ok(chunk)) = stream.next().await {
+            text.push_str(&String::from_utf8_lossy(&chunk));
+            if text.contains(": keep-alive\n\n") {
+                s.gateway.close();
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(10), read)
+        .await
+        .expect("the stream ends when the gateway closes");
+    assert!(text.starts_with("retry: 2000\n\n"), "{text}");
+    assert!(text.contains(": keep-alive\n\n"));
+}
+
+// ── answers ──────────────────────────────────────────────────────────────
+
+/// A session whose turn waits for the approval of `write_note`: its id and the item's.
+async fn waiting_for_approval(s: &Served) -> (String, String) {
+    let id = create(s, "WRITE-THE-NOTE").await;
+    let view = state_when(s, &id, |v| v["status"] == "parked").await;
+    let request = &view["parked"]["requests"][0];
+    assert_eq!(request["kind"], "approval");
+    assert_eq!(request["question"]["request"]["toolName"], "write_note");
+    assert_eq!(view["parked"]["answered"], json!([]));
+    (id, request["requestId"].as_str().unwrap().to_string())
+}
+
+#[tokio::test]
+async fn guard_an_answer_is_checked_for_its_kind_taken_once_and_only_in_its_own_session() {
+    let s = served(|_| {}).await;
+    let (id, item) = waiting_for_approval(&s).await;
+    let answers = format!("{}/sessions/{id}/answers/{item}", s.url);
+    for bad in [
+        json!({"approved": "yes"}),
+        json!({"approved": true, "remember": true}),
+        json!({"approved": true, "extra": 1}),
+        json!({"output": {"saved": true}}),
+        json!({"approved": true, "reason": "x".repeat(2001)}),
+        json!({}),
+    ] {
+        let (status, body) = post(&answers, bad.clone()).await;
+        assert_eq!(
+            (status, &body["error"]["code"]),
+            (400, &json!("invalid_answer")),
+            "{bad}"
+        );
+    }
+    assert_eq!(
+        s.notes.load(Ordering::SeqCst),
+        0,
+        "a refused answer decides nothing"
+    );
+    // The item is this session's: another session has no such item, whatever it runs.
+    let other = create(&s, "hi").await;
+    state_when(&s, &other, |v| v["status"] == "idle").await;
+    let (status, body) = post(
+        &format!("{}/sessions/{other}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!((status, &body["error"]["code"]), (404, &json!("not_found")));
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+
+    let (status, body) = post(&answers, json!({"approved": true})).await;
+    assert_eq!(
+        (status, body),
+        (202, json!({"requestId": item, "kind": "approval"}))
+    );
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["text"], "the note is saved");
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+    // Once: a second answer changes nothing.
+    let (status, body) = post(&answers, json!({"approved": false})).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("already_answered"))
+    );
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn guard_a_call_the_person_refused_does_not_run() {
+    let s = served(|_| {}).await;
+    let (id, item) = waiting_for_approval(&s).await;
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"approved": false, "reason": "not now"}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let resolved = events
+        .iter()
+        .find(|e| e["type"] == "tool.approval-resolved")
+        .unwrap();
+    assert_eq!(
+        (&resolved["approved"], &resolved["reason"]),
+        (&json!(false), &json!("not now"))
+    );
+}
+
+#[tokio::test]
+async fn guard_a_stopped_turn_s_item_takes_no_answer_and_its_call_never_runs() {
+    let s = served(|_| {}).await;
+    let (id, item) = waiting_for_approval(&s).await;
+    assert_eq!(
+        post(&format!("{}/sessions/{id}/stop", s.url), json!({}))
+            .await
+            .0,
+        202
+    );
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "stopped");
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!((status, &body["error"]["code"]), (404, &json!("not_found")));
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn an_answer_nothing_asked_for_is_held_only_while_a_turn_runs() {
+    let s = served(|_| {}).await;
+    let idle = create(&s, "hi").await;
+    state_when(&s, &idle, |v| v["status"] == "idle").await;
+    let (status, _) = post(
+        &format!("{}/sessions/{idle}/answers/some-item", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 404);
+    let running = create(&s, "PLEASE-HOLD").await;
+    state_when(&s, &running, |v| v["status"] == "running").await;
+    let answers = format!("{}/sessions/{running}/answers/some-item", s.url);
+    let (status, body) = post(&answers, json!({"approved": true})).await;
+    assert_eq!(
+        (status, &body["held"], &body["kind"]),
+        (202, &json!(true), &json!("approval"))
+    );
+    // Held or not, it is an answer of a known shape.
+    let (status, body) = post(&answers, json!({"neither": 1})).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (400, &json!("invalid_answer"))
+    );
+}

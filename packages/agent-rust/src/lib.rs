@@ -18,6 +18,8 @@ pub mod agent;
 pub mod config;
 pub mod error;
 pub mod events;
+#[cfg(feature = "gateway")]
+pub mod gateway;
 pub mod learning;
 pub mod limits;
 pub mod llm;
@@ -36,7 +38,12 @@ pub mod thinking;
 pub mod tools;
 pub mod util;
 
-pub use agent::{Agent, RunOptions, RunResult, create_agent};
+pub use agent::{
+    Agent, ConversationTurn, JournalEntry, JournalError, JournalModelEntry, JournalPart,
+    JournalResponse, JournalToolEntry, MemoryRunJournal, MemoryRunStore, QueuedMessage, RunControl,
+    RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot, RunStatus, SubagentInfo,
+    UserUpdate, create_agent, create_run_control,
+};
 pub use config::{AgentConfig, Planning, ReplanAfter, Synthesize, ToolSelectionStrategy};
 pub use error::{Error, Result};
 pub use events::{AgentEvent, EventEnvelope, NodeTag};

@@ -6,7 +6,7 @@
   "tags": ["lang:rust"],
   "targets": {
     "rust:check": {
-      "command": "cargo clippy --locked --all-targets -- -D warnings",
+      "command": "cargo check --locked --lib && cargo clippy --locked --all-targets --all-features -- -D warnings",
       "options": { "cwd": "packages/agent-rust" },
       "cache": true,
       "inputs": ["default"]
@@ -18,7 +18,7 @@
       "inputs": ["default", { "input": "default", "projects": ["agent-dart"] }]
     },
     "rust:test": {
-      "command": "cargo test --locked",
+      "command": "cargo test --locked --all-features",
       "options": { "cwd": "packages/agent-rust" },
       "cache": true,
       "inputs": ["default"]
@@ -31,6 +31,11 @@
     },
     "rust:conformance": {
       "command": "cargo build --locked --bin conformance_harness && node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/conformance/core-runner.ts --harness target/debug/conformance_harness --only direct-answer,plan-two-steps,tool-call,failed-step-replan,ask-user-answered,approval-denied,compaction-triggered,output-cap-hit,replanner-unparseable,subagent-spawned,subagent-refused,triage-direct,tool-search,learned-lesson,orchestrator-review-loop,orchestrator-node-failed,mcp-tool-call,mcp-legacy-sse,mcp-enterprise,mcp-skill-read,mcp-legacy-sse-drop --verbose",
+      "options": { "cwd": "packages/agent-rust" },
+      "cache": false
+    },
+    "rust:server-conformance": {
+      "command": "cargo build --locked --features gateway --bin gateway && python3 tools/server_conformance.py",
       "options": { "cwd": "packages/agent-rust" },
       "cache": false
     }

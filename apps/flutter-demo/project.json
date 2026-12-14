@@ -4,7 +4,7 @@
   "projectType": "application",
   "sourceRoot": "apps/flutter-demo/lib",
   "tags": ["lang:dart", "flutter"],
-  "implicitDependencies": ["agent-flutter", "agent-dart"],
+  "implicitDependencies": ["agent-flutter", "agent-flutter-llamadart", "agent-dart"],
   "targets": {
     "flutter:get": {
       "command": "flutter pub get",

@@ -1,6 +1,5 @@
-// Off the web this demo ships NO on-device model engine: a native one (llama.cpp through
-// `llamadart`, say) downloads its runtime at build time and is the app owner's choice - see the
-// README, "A model on this device". The seam it would implement is the core's `OnDeviceRuntime`.
+// Off the web there is no browser, so no built-in model of one: the model on the device is
+// llama.cpp there (`llama.dart`, with a picker of its own - `device_models.dart`).
 
 import 'package:dudko_agent/dudko_agent.dart';
 

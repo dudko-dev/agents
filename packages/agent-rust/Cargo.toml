@@ -18,9 +18,21 @@ path = "src/lib.rs"
 name = "conformance_harness"
 path = "src/bin/conformance_harness.rs"
 
+# The HTTP + SSE gateway of agent-protocol with the conformance profile's agent.
+[[bin]]
+name = "gateway"
+path = "src/bin/gateway.rs"
+required-features = ["gateway"]
+
+[features]
+# The HTTP + SSE gateway (`dudko_agent::gateway`): pulls axum in. Off by default - the library
+# itself needs no HTTP server.
+gateway = ["dep:axum"]
+
 [dependencies]
 async-stream = "0.3"
 async-trait = "0.1"
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"], optional = true }
 base64 = "0.22"
 futures = "0.3"
 regex = "1"

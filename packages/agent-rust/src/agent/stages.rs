@@ -391,7 +391,7 @@ pub(crate) async fn execute_step(
         skills: ctx.skills(),
         active_skills: (ctx.active_skills)(),
         search_mode: search && ctx.tools.contains_key(FIND_TOOLS_NAME),
-        updates: vec![],
+        updates: ctx.updates(),
         learning: ctx.learning_nudge,
         subagents: ctx
             .subagents
@@ -420,6 +420,8 @@ pub(crate) async fn execute_step(
     options.active_tools = if narrowed { Some(&active) } else { None };
     options.max_steps = ctx.r.max_steps_per_task;
     options.should_stop = Some(over_budget);
+    // A message the user sent mid-step reaches the model at the next round.
+    options.take_updates = ctx.take_round_updates.as_deref();
     options.temperature = ctx.config.temperature;
     options.cancel = ctx.cancel.clone();
     options.max_tool_output_chars = ctx.r.compaction.max_tool_output_chars;
@@ -483,9 +485,11 @@ pub(crate) async fn decide_replan(
     goal: &str,
     done: &[String],
     remaining: &[String],
+    new_updates: usize,
     answered: bool,
 ) -> Result<ReplanOutcome> {
     let state = ctx.state();
+    let updates = ctx.updates();
     let common = |prompted: bool| {
         let parts = ctx.config.prompts.replanner(&ReplannerPromptContext {
             goal: goal.to_string(),
@@ -494,8 +498,8 @@ pub(crate) async fn decide_replan(
             remaining: remaining.to_vec(),
             prompted,
             active_skills: (ctx.active_skills)(),
-            updates: vec![],
-            new_updates: 0,
+            new_updates: if updates.is_empty() { 0 } else { new_updates },
+            updates: updates.clone(),
             answered,
         });
         (
@@ -690,7 +694,7 @@ pub(crate) async fn synthesize_answer(
         done: done.to_vec(),
         findings: findings.to_vec(),
         active_skills: (ctx.active_skills)(),
-        updates: vec![],
+        updates: ctx.updates(),
         direct,
         history: if direct { ctx.history.clone() } else { vec![] },
         effects: effects.map(str::to_string),
