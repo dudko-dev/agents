@@ -42,10 +42,19 @@ env:
   MODEL_SHA256: 48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201
 
 jobs:
-  linux:
-    name: Real model (Linux x64, CPU)
-    runs-on: ubuntu-latest
+  real:
+    name: Real model (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64, CPU
+            os: ubuntu-latest
+          # Apple silicon: the same run, the engine on the CPU (`gpuLayers: 0` in the test).
+          - name: macOS arm64, CPU
+            os: macos-latest
     defaults:
       run:
         working-directory: packages/agent-flutter-llamadart
@@ -57,10 +66,18 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          curl -sSfL --retry 3 -o flutter.tar.xz \
-            "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
-          tar -xf flutter.tar.xz
-          rm flutter.tar.xz
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            arch=""
+            if [ "$RUNNER_ARCH" = "ARM64" ]; then arch="arm64_"; fi
+            curl -sSfL --retry 3 -o flutter.zip "$base/macos/flutter_macos_${arch}${FLUTTER_VERSION}-stable.zip"
+            unzip -q flutter.zip
+            rm flutter.zip
+          else
+            curl -sSfL --retry 3 -o flutter.tar.xz "$base/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+            tar -xf flutter.tar.xz
+            rm flutter.tar.xz
+          fi
           echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
           echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
           "$PWD/flutter/bin/flutter" --disable-analytics
@@ -109,7 +126,7 @@ jobs:
 
       # What the build hook put on this machine: the evidence for the README's "Licences".
       - name: The native files the build hook brought
-        if: always()
+        if: always() && runner.os == 'Linux'
         run: |
           set +e
           echo "::group::native libraries and archives under .dart_tool"

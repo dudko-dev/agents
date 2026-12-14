@@ -144,7 +144,7 @@ From `llamadart` 0.29 (check its README when you upgrade it):
 | Android | arm64 / x86_64 | the minimum API level is llamadart's |
 | iOS | **16.4** | a Flutter app also adds `llamadart_llama_cpp_flutter` (the Swift package with the xcframework) |
 | macOS | **14.0** | the same companion package in a Flutter app |
-| Linux | x64 / arm64, glibc | plain `dart test` / `dart run` work |
+| Linux | x64 / arm64, glibc | plain `dart test` / `dart run` work; the libraries link the system's `libgomp.so.1` and `libstdc++.so.6` (not bundled) |
 | Windows | x64 / arm64 | the bundle carries Microsoft's Visual C++ runtime DLLs |
 | Web | not supported by this package | use the browser's own model (the demo's Prompt API engine) |
 
@@ -171,6 +171,9 @@ This package is MIT. What it brings:
   libraries (NVIDIA's own licence). Only the backends in `llamadart_native_backends` are bundled
   into your app; the rest stay in the build cache. Picking `cuda` or `blas` ships their libraries
   under their licences - check them.
+- With `[llama_cpp]` and `[cpu]` the Linux x64 bundle is llama.cpp's own libraries and
+  llamadart's wrapper, nothing else (CI lists them on every run). It carries no licence file: MIT
+  asks for the notice, so add llama.cpp's and llamadart's to your app's licences.
 - On Windows the bundle ships Microsoft's Visual C++ runtime DLLs (Microsoft's redistribution
   terms).
 - Without `llamadart_native_runtimes: [llama_cpp]` the hook also downloads Google's LiteRT-LM
