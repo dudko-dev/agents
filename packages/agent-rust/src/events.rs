@@ -245,6 +245,120 @@ pub enum AgentEvent {
     },
     #[serde(rename = "skill.forgotten")]
     SkillForgotten { name: String },
+    /// The Orchestrator mode laid the work out as a graph (`plan.created` follows with the nodes
+    /// as steps, for consumers that do not know graphs). `definition` is what the engine runs.
+    #[serde(rename = "orchestrator.graph", rename_all = "camelCase")]
+    OrchestratorGraph {
+        version: u32,
+        graph: Value,
+        definition: Value,
+        thought: String,
+        /// `orchestrator.max_edits`: the edits the graph editor may make in this run, at most.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        max_edits: Option<u32>,
+    },
+    /// The Orchestrator mode could not lay out a graph that runs: the run goes on in the plan mode.
+    #[serde(rename = "orchestrator.fallback")]
+    OrchestratorFallback {
+        reason: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        issues: Option<Vec<String>>,
+    },
+    /// The graph editor decided at a pause between waves.
+    #[serde(rename = "orchestrator.edit")]
+    OrchestratorEdit {
+        version: u32,
+        /// `edit` | `finish`
+        mode: String,
+        ops: Vec<Value>,
+        reason: String,
+        /// `failure` | `review` | `message` | `wave`
+        trigger: String,
+        /// `applied` | `refused` | `pending-approval`
+        status: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        graph: Option<Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        definition: Option<Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        diff: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        issues: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        widens: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tainted: Option<bool>,
+    },
+    #[serde(rename = "pipeline.started")]
+    PipelineStarted {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pipeline: Option<String>,
+    },
+    #[serde(rename = "pipeline.node.started", rename_all = "camelCase")]
+    PipelineNodeStarted {
+        node_id: String,
+        visit: u32,
+        from: Vec<String>,
+    },
+    #[serde(rename = "pipeline.node.finished", rename_all = "camelCase")]
+    PipelineNodeFinished {
+        node_id: String,
+        visit: u32,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        route: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        usage: Option<Usage>,
+        /// The visit failed, and a reviser is asked what to do.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        failed: Option<String>,
+    },
+    /// The host's check of a node's answer found work not done.
+    #[serde(rename = "pipeline.node.checked", rename_all = "camelCase")]
+    PipelineNodeChecked {
+        node_id: String,
+        visit: u32,
+        problems: Vec<String>,
+        attempt: u32,
+        retrying: bool,
+    },
+    #[serde(rename = "pipeline.edge", rename_all = "camelCase")]
+    PipelineEdge {
+        from: String,
+        to: String,
+        edge_id: String,
+        visit: u32,
+        fired: bool,
+    },
+    #[serde(rename = "pipeline.node.skipped", rename_all = "camelCase")]
+    PipelineNodeSkipped {
+        node_id: String,
+        from: Vec<String>,
+        /// `maxNodeVisits` | `maxRuns` | `removed`
+        reason: String,
+    },
+    #[serde(rename = "pipeline.node.failed", rename_all = "camelCase")]
+    PipelineNodeFailed {
+        node_id: String,
+        visit: u32,
+        error: String,
+    },
+    #[serde(rename = "pipeline.revised")]
+    PipelineRevised {
+        version: u32,
+        definition: Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
+    #[serde(rename = "pipeline.finished", rename_all = "camelCase")]
+    PipelineFinished {
+        /// `maxRuns` | `maxNodeVisits` | `aborted`
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        stopped_by: Option<String>,
+        runs: u32,
+    },
 }
 
 impl AgentEvent {
@@ -257,13 +371,76 @@ impl AgentEvent {
     }
 }
 
+/// The node of a graph an event comes from, and the node's visit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NodeTag {
+    pub node_id: String,
+    pub visit: u32,
+}
+
+/// The run's emit with a place for a graph node's tag.
+pub(crate) type TaggedEmit = std::sync::Arc<dyn Fn(AgentEvent, Option<&NodeTag>) + Send + Sync>;
+
 /// An event as a consumer gets it: numbered within its run.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EventEnvelope {
     #[serde(flatten)]
     pub event: AgentEvent,
+    /// Set on an event a graph forwards from one of its nodes (the node's `subagent.*` events).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node_id: Option<String>,
+    /// With `node_id`: the node's visit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visit: Option<u32>,
     /// The event's number in its run, from 1.
     pub seq: u64,
     /// The run's attempt (1 unless the run was resumed).
     pub attempt: u32,
+}
+
+impl EventEnvelope {
+    pub fn new(event: AgentEvent, seq: u64, attempt: u32) -> Self {
+        EventEnvelope {
+            event,
+            node_id: None,
+            visit: None,
+            seq,
+            attempt,
+        }
+    }
+
+    /// The same event, said to come from a node of a graph.
+    pub fn tagged(mut self, tag: Option<&NodeTag>) -> Self {
+        if let Some(tag) = tag {
+            self.node_id = Some(tag.node_id.clone());
+            self.visit = Some(tag.visit);
+        }
+        self
+    }
+}
+
+// By hand: `nodeId` / `visit` are the envelope's tags on a forwarded event, and fields of their
+// own on the `pipeline.*` events.
+impl<'de> Deserialize<'de> for EventEnvelope {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let value = Value::deserialize(deserializer)?;
+        let event: AgentEvent = serde_json::from_value(value.clone()).map_err(D::Error::custom)?;
+        let own = serde_json::to_value(&event).map_err(D::Error::custom)?;
+        let tag = |key: &str| value.get(key).filter(|_| own.get(key).is_none());
+        Ok(EventEnvelope {
+            node_id: tag("nodeId").and_then(Value::as_str).map(str::to_string),
+            visit: tag("visit").and_then(Value::as_u64).map(|v| v as u32),
+            seq: value
+                .get("seq")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| D::Error::missing_field("seq"))?,
+            attempt: value
+                .get("attempt")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| D::Error::missing_field("attempt"))? as u32,
+            event,
+        })
+    }
 }

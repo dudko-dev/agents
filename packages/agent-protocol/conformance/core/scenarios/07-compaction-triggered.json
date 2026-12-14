@@ -144,6 +144,16 @@
             }
           }
         }
+      },
+      "rust": {
+        "note": "The Rust core (packages/agent-rust) ports the browser core and does what it does here. The browser core keeps the conversation in its memory: the result carries no compacted history.",
+        "result": {
+          "raw": {
+            "compactedHistory": {
+              "$absent": true
+            }
+          }
+        }
       }
     }
   }

@@ -1,0 +1,1332 @@
+//! The Orchestrator mode (`agent/orchestrator.dart`): the planner lays the work out as a graph
+//! of agents, the pipeline engine runs it, and a graph editor may change it at the pauses
+//! between waves. `shared` holds the rules (pure); this file runs them on the agent's own pieces.
+
+pub mod shared;
+
+use std::collections::HashSet;
+use std::sync::atomic::AtomicU32;
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use serde_json::{Value, json};
+use tokio::sync::Semaphore;
+use tokio_util::sync::CancellationToken;
+
+use crate::agent::context::{RunCtx, stage_call, usage_of_error, with_reasoning_room};
+use crate::agent::stages::finish;
+use crate::config::{AgentConfig, Planning, Synthesize};
+use crate::error::{Error, Result};
+use crate::events::{AgentEvent, EventEnvelope, SubagentRef};
+use crate::limits::TokenLimits;
+use crate::llm::generate::generate_structured;
+use crate::llm::model::LanguageModel;
+use crate::loop_types::{PlanStep, StepResult, ToolCall, Usage};
+use crate::pipeline::{
+    PipelineError, PipelineNodeContext, PipelineNodeInput, PipelineNodeOutput, PipelineNodeRunner,
+    PipelineResult, PipelineReviser, PipelineRevision, PipelineRevisionView, PipelineRunSettings,
+    pick_pipeline_route, prepare_pipeline, render_pipeline_node_input, run_pipeline_graph,
+    validate_pipeline,
+};
+use crate::providers::registry::{ModelRef, StageModel};
+use crate::subagent::{
+    SPAWN_SUBAGENT_TOOL, SpawnParentBudget, SpawnReservation, SpawnSeed, SubagentDefaultTools,
+    adopt_subagent_event, narrow_subagent_tools, share_subagent_budget,
+};
+use crate::thinking::{Stage, ThinkingConfig};
+use crate::tools::approval::{ApprovalEvents, ApprovalState, GatedCall, gate_tool_call};
+use crate::tools::ask_user::AskUserChannel;
+use crate::tools::search::tool_catalog_of;
+use crate::tools::tool::ToolSet;
+use crate::tools::wait_clock::WaitClock;
+use crate::tools::wrap::CallCounter;
+use crate::util::{clip, random_uuid};
+pub use shared::*;
+
+// ── The schemas of the two structured calls ──────────────────────────────────
+
+fn graph_node_properties() -> Value {
+    json!({
+        "id": {"type": "string", "minLength": 1, "description": "Short slug, e.g. \"research\""},
+        "role": {"type": "string", "minLength": 1, "description": "One line: what this node is"},
+        "instructions": {"type": "string", "minLength": 1, "description": "What it must do and hand on"},
+        "worker": {"type": "string", "description": "One of WORKERS; leave it out for the default"},
+        "tools": {"type": "array", "items": {"type": "string"}, "description": "Names from TOOLS"},
+        "mcpServers": {"type": "array", "items": {"type": "string"}, "description": "Names from MCP SERVERS"},
+        "skills": {"type": "array", "items": {"type": "string"}, "description": "Names from SKILLS"},
+        "routes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "label": {"type": "string", "minLength": 1},
+                    "description": {"type": "string"},
+                },
+                "required": ["label"],
+                "additionalProperties": false,
+            },
+            "description": "The routes it picks one of after it answers",
+        },
+        "join": {"type": "string", "enum": ["all", "any"]},
+        "kind": {"type": "string", "enum": ["agent", "review", "human"]},
+    })
+}
+
+fn when_enum() -> Value {
+    json!({"type": "string", "enum": ["always", "route", "otherwise", "contains"]})
+}
+
+/// The schema of the planner's graph (`graphPlanSchema`).
+pub fn graph_plan_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "thought": {
+                "type": "string",
+                "minLength": 1,
+                "description": "One paragraph: how the work is laid out",
+            },
+            "nodes": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": graph_node_properties(),
+                    "required": ["id", "role", "instructions"],
+                    "additionalProperties": false,
+                },
+                "description": "Empty for a greeting or small talk",
+            },
+            "entry": {"type": "string", "description": "The id of the node that receives the request"},
+            "edges": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "from": {"type": "string", "minLength": 1},
+                        "to": {"type": "string", "minLength": 1},
+                        "when": when_enum(),
+                        "label": {"type": "string", "description": "The route label, for when = \"route\""},
+                        "text": {"type": "string", "description": "The text, for when = \"contains\""},
+                    },
+                    "required": ["from", "to"],
+                    "additionalProperties": false,
+                },
+            },
+            "maxNodeVisits": {"type": "integer"},
+        },
+        "required": ["thought", "nodes", "entry", "edges"],
+        "additionalProperties": false,
+    })
+}
+
+/// The schema of the graph editor's answer (`graphEditSchema`).
+pub fn graph_edit_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "mode": {
+                "type": "string",
+                "enum": ["keep", "edit", "finish"],
+                "description": "keep = go on as it is; edit = apply ops",
+            },
+            "reason": {"type": "string", "minLength": 1, "description": "One sentence"},
+            "ops": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "op": {
+                            "type": "string",
+                            "enum": [
+                                "add_node", "update_node", "remove_node", "add_edge",
+                                "remove_edge", "add_review", "enqueue", "set_visits",
+                            ],
+                        },
+                        "node": {
+                            "type": "object",
+                            "properties": graph_node_properties(),
+                            "additionalProperties": false,
+                        },
+                        "id": {"type": "string"},
+                        "from": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "add_edge / remove_edge: one id; enqueue: ids",
+                        },
+                        "to": {"type": "string"},
+                        "when": when_enum(),
+                        "label": {"type": "string"},
+                        "text": {"type": "string"},
+                        "visits": {"type": "integer"},
+                    },
+                    "required": ["op"],
+                    "additionalProperties": false,
+                },
+            },
+        },
+        "required": ["mode", "reason"],
+        "additionalProperties": false,
+    })
+}
+
+const UNTRUSTED_TOOLS: [&str; 2] = ["web_fetch", "web_search"];
+
+/// What a graph's nodes may be given, from the agent's own tools (`orchestratorResources`).
+/// `hidden`: the agent's built-in tools, which no node is handed by name.
+pub fn orchestrator_resources(tools: &ToolSet, hidden: &[String]) -> OrchestratorResources {
+    let mut list = vec![];
+    let mut servers: indexmap::IndexMap<String, u32> = Default::default();
+    for entry in tool_catalog_of(tools) {
+        if hidden.contains(&entry.name)
+            || [SPAWN_SUBAGENT_TOOL, "save_skill", "forget_skill"].contains(&entry.name.as_str())
+        {
+            continue;
+        }
+        if let Some(server) = &entry.server {
+            *servers.entry(server.clone()).or_default() += 1;
+        }
+        list.push(OrchestratorTool {
+            untrusted: UNTRUSTED_TOOLS.contains(&entry.name.as_str()),
+            name: entry.name,
+            description: entry.description,
+            read_only: entry.read_only,
+            server: entry.server,
+        });
+    }
+    OrchestratorResources {
+        workers: vec![],
+        tools: list,
+        mcp_servers: servers
+            .into_iter()
+            .map(|(name, n)| NamedResource {
+                name,
+                description: format!("an MCP server with {n} tool(s)"),
+            })
+            .collect(),
+        skills: vec![],
+        human: false,
+    }
+}
+
+// ── Laying the graph out ─────────────────────────────────────────────────────
+
+/// What the planner's graph call came to (`GraphPlanOutcome`).
+pub(crate) enum GraphPlan {
+    Graph {
+        graph: Value,
+        definition: Value,
+    },
+    /// Nothing to do with tools: the run answers directly.
+    Empty {
+        thought: String,
+    },
+    /// No graph that runs: the run goes on in the plan mode.
+    Fallback {
+        reason: String,
+        issues: Option<Vec<String>>,
+    },
+}
+
+fn issues_of(
+    graph: &Value,
+    resources: &OrchestratorResources,
+    settings: &ResolvedOrchestrator,
+) -> (Vec<GraphIssue>, Value) {
+    let definition = graph_to_pipeline(graph, settings.max_node_visits, settings.max_runs);
+    let mut issues = check_orchestrator_graph(graph, resources.human, &[]);
+    if issues.is_empty() {
+        issues.extend(
+            validate_pipeline(&definition)
+                .errors
+                .into_iter()
+                .map(|e| GraphIssue {
+                    code: e.code,
+                    message: e.message,
+                    node_id: e.node_id,
+                }),
+        );
+    }
+    (issues, definition)
+}
+
+fn render_history(ctx: &RunCtx) -> String {
+    let turns: Vec<_> = ctx.history.iter().filter(|m| m.role != "system").collect();
+    turns[turns.len().saturating_sub(8)..]
+        .iter()
+        .map(|m| format!("{}: {}", m.role, clip(&m.content, 1500)))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn nodes_empty(graph: &Value) -> bool {
+    graph
+        .get("nodes")
+        .and_then(Value::as_array)
+        .is_none_or(Vec::is_empty)
+}
+
+fn messages(issues: &[GraphIssue]) -> Vec<String> {
+    issues.iter().map(|i| i.message.clone()).collect()
+}
+
+/// Ask the planner for a graph, check it, and ask once for a repair (`createGraphPlan`).
+pub(crate) async fn create_graph_plan(
+    ctx: &RunCtx,
+    goal: &str,
+    resources: &OrchestratorResources,
+    settings: &ResolvedOrchestrator,
+) -> Result<(GraphPlan, Usage)> {
+    let mut usage = Usage::default();
+    if ctx.planner_prompted {
+        return Ok((
+            GraphPlan::Fallback {
+                reason: "the planner's model has no structured output: a graph needs it".into(),
+                issues: None,
+            },
+            usage,
+        ));
+    }
+    let system = orchestrator_system_prompt(
+        &render_orchestrator_catalog(resources, OrchestratorTextLimits::CATALOG),
+        settings.max_nodes,
+        settings.max_node_visits,
+    );
+    let base = render_graph_plan_prompt(goal, &render_history(ctx), &[]);
+    let schema = graph_plan_schema();
+    let call = async |prompt: String, usage: &mut Usage| -> Result<Value> {
+        let options = stage_call(ctx, Stage::Planner, &system).generate(ctx, prompt);
+        let mut wasted = Usage::default();
+        let got = with_reasoning_room(
+            ctx,
+            Stage::Planner,
+            "plan",
+            || generate_structured(&*ctx.planner_model, &options, &schema, "graph"),
+            |r| (finish(r.finish_reason), r.usage),
+            &mut wasted,
+        )
+        .await;
+        usage.add(&wasted);
+        match got {
+            Ok(r) => {
+                usage.add(&r.usage);
+                Ok(r.object)
+            }
+            Err(err) => {
+                usage.add(&usage_of_error(&err));
+                Err(err)
+            }
+        }
+    };
+    let warn = |lines: &[String]| {
+        for line in lines {
+            ctx.warn(&format!("[orchestrator] {line}"));
+        }
+    };
+    let failed = |err: Error, reason: &str, issues: Option<&[GraphIssue]>| {
+        if ctx.aborted() {
+            return Err(err);
+        }
+        Ok(GraphPlan::Fallback {
+            reason: format!("{reason}: {err}"),
+            issues: issues.filter(|i| !i.is_empty()).map(messages),
+        })
+    };
+    let raw = match call(base.clone(), &mut usage).await {
+        Ok(raw) => raw,
+        Err(err) => {
+            return Ok((
+                failed(err, "the planner could not lay out a graph", None)?,
+                usage,
+            ));
+        }
+    };
+    let mut normalized = normalize_graph(
+        &raw,
+        resources,
+        settings.max_nodes,
+        settings.max_node_visits,
+    );
+    warn(&normalized.warnings);
+    if nodes_empty(&normalized.graph) {
+        let thought = normalized.graph["thought"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string();
+        return Ok((GraphPlan::Empty { thought }, usage));
+    }
+    let (mut issues, mut definition) = issues_of(&normalized.graph, resources, settings);
+    if !issues.is_empty() {
+        let lines: Vec<String> = issues
+            .iter()
+            .map(|i| format!("the graph could not run: {}", i.message))
+            .collect();
+        warn(&lines);
+        let repair = render_graph_repair_prompt(&base, &normalized.graph, &issues);
+        let raw = match call(repair, &mut usage).await {
+            Ok(raw) => raw,
+            Err(err) => {
+                let out = failed(
+                    err,
+                    "the graph could not run, and its repair failed",
+                    Some(&issues),
+                )?;
+                return Ok((out, usage));
+            }
+        };
+        normalized = normalize_graph(
+            &raw,
+            resources,
+            settings.max_nodes,
+            settings.max_node_visits,
+        );
+        warn(&normalized.warnings);
+        if nodes_empty(&normalized.graph) {
+            return Ok((
+                GraphPlan::Fallback {
+                    reason: "the repaired graph has no nodes".into(),
+                    issues: Some(messages(&issues)),
+                },
+                usage,
+            ));
+        }
+        (issues, definition) = issues_of(&normalized.graph, resources, settings);
+        if !issues.is_empty() {
+            return Ok((
+                GraphPlan::Fallback {
+                    reason: "the graph could not run, even after a repair".into(),
+                    issues: Some(messages(&issues)),
+                },
+                usage,
+            ));
+        }
+    }
+    Ok((
+        GraphPlan::Graph {
+            graph: normalized.graph,
+            definition,
+        },
+        usage,
+    ))
+}
+
+// ── A node's visit ───────────────────────────────────────────────────────────
+
+/// What the agent hands the nodes of its graphs: its own pieces.
+pub(crate) struct NodeDeps {
+    pub config: AgentConfig,
+    pub limits: TokenLimits,
+    pub max_tool_calls: u32,
+    pub max_iterations: u32,
+    /// The agent's own tools, as it mounted them (not wrapped for a run).
+    pub tools: ToolSet,
+    pub implicit: Vec<String>,
+    pub executor: Arc<dyn LanguageModel>,
+    pub planner: Arc<dyn LanguageModel>,
+    pub synthesizer: Arc<dyn LanguageModel>,
+    pub approval: Arc<ApprovalState>,
+}
+
+/// The run a graph belongs to, as its nodes need it.
+pub(crate) struct NodeRun {
+    pub deps: Arc<NodeDeps>,
+    pub settings: ResolvedOrchestrator,
+    pub resources: OrchestratorResources,
+    pub run_id: String,
+    pub root: Arc<AtomicU32>,
+    pub counter: Arc<CallCounter>,
+    pub usage: Arc<dyn Fn() -> Usage + Send + Sync>,
+    pub add_usage: Arc<dyn Fn(&Usage, &str) + Send + Sync>,
+    pub ask_user: Option<AskUserChannel>,
+    pub clock: Arc<WaitClock>,
+    /// The run's own thinking (`RunOptions::thinking`): its nodes think as it does.
+    pub thinking: Option<ThinkingConfig>,
+    pub running: Mutex<Vec<Arc<SpawnReservation>>>,
+}
+
+/// One visit's answer (`NodeAnswer`).
+struct NodeAnswer {
+    text: String,
+    tool_calls: Vec<ToolCall>,
+    route: Option<String>,
+    reason: Option<String>,
+}
+
+fn merge_limits(base: Option<TokenLimits>, over: TokenLimits) -> TokenLimits {
+    let base = base.unwrap_or_default();
+    TokenLimits {
+        max_input_tokens: over.max_input_tokens.or(base.max_input_tokens),
+        max_output_tokens: over.max_output_tokens.or(base.max_output_tokens),
+        max_reasoning_tokens: over.max_reasoning_tokens.or(base.max_reasoning_tokens),
+        max_total_tokens: over.max_total_tokens.or(base.max_total_tokens),
+        per_call: base.per_call,
+    }
+}
+
+/// Removes a visit's reservation from the run's list when the visit ends, however it ends.
+struct Reserved<'a>(&'a NodeRun, Arc<SpawnReservation>);
+
+impl Drop for Reserved<'_> {
+    fn drop(&mut self) {
+        self.0
+            .running
+            .lock()
+            .unwrap()
+            .retain(|r| !Arc::ptr_eq(r, &self.1));
+    }
+}
+
+fn s<'a>(v: &'a Value, key: &str) -> &'a str {
+    v.get(key).and_then(Value::as_str).unwrap_or_default()
+}
+
+/// One visit of an agent node: a helper of the run, its events as a helper's (`runAgentNode`).
+async fn run_agent_node(
+    run: &NodeRun,
+    node: &Value,
+    request: &str,
+    input: &PipelineNodeInput,
+    emit: &Arc<dyn Fn(AgentEvent) + Send + Sync>,
+    cancel: &CancellationToken,
+) -> Result<NodeAnswer> {
+    let deps = &run.deps;
+    let node_id = s(node, "id").to_string();
+    // Its tools: a subset of what this agent has.
+    let parent: Vec<(String, bool)> = deps
+        .tools
+        .iter()
+        .map(|(n, t)| (n.clone(), t.read_only))
+        .collect();
+    let mut implicit = vec![SPAWN_SUBAGENT_TOOL.to_string()];
+    implicit.extend(deps.implicit.iter().cloned());
+    let names = narrow_subagent_tools(
+        &parent,
+        node_tool_names(node, &run.resources).as_deref(),
+        match run.settings.default_tools {
+            OrchestratorDefaultTools::ReadOnly => SubagentDefaultTools::ReadOnly,
+            OrchestratorDefaultTools::All => SubagentDefaultTools::All,
+        },
+        &implicit,
+    )?;
+    let tools: ToolSet = names
+        .iter()
+        .filter_map(|n| deps.tools.get(n).map(|t| (n.clone(), t.clone())))
+        .collect();
+    // Its budgets: a share of what is left of the run's.
+    let budget = share_subagent_budget(
+        &SpawnParentBudget {
+            limits: deps.limits,
+            usage: (run.usage)(),
+            max_tool_calls: deps.max_tool_calls,
+            tool_calls: run.counter.calls(),
+            max_iterations: deps.max_iterations,
+        },
+        &run.running.lock().unwrap().clone(),
+        run.settings.node_budget_share,
+        1,
+    )?;
+    let mut reservation = SpawnReservation::new(budget.limits, budget.max_tool_calls);
+    // A node's calls are counted here, and in the run.
+    reservation.calls = Arc::new(CallCounter::new(0, Some(run.counter.clone())));
+    let reservation = Arc::new(reservation);
+    let id = random_uuid();
+    let mut config = deps.config.clone();
+    config.model = ModelRef::Model(deps.executor.clone());
+    config.planner = Some(StageModel::Full(ModelRef::Model(deps.planner.clone())));
+    config.synthesizer = Some(StageModel::Full(ModelRef::Model(deps.synthesizer.clone())));
+    config.tools = tools;
+    config.available_tools = None;
+    config.max_iterations = Some(budget.max_iterations);
+    config.limits = Some(merge_limits(deps.config.limits, budget.limits));
+    config.max_tool_calls = Some(budget.max_tool_calls.unwrap_or(0));
+    config.planning = match run.settings.node_planning {
+        NodePlanning::Off => Planning::Off,
+        NodePlanning::On => Planning::On,
+        NodePlanning::Auto => Planning::Auto,
+    };
+    config.synthesize = Synthesize::Auto;
+    if let Some(thinking) = &run.thinking {
+        config.thinking = Some(thinking.clone());
+    }
+    config.memory = None;
+    config.session_id = None;
+    config.ask_user = None;
+    config.subagents = None;
+    config.mode = AgentMode::Plan;
+    config.orchestrator = None;
+    // The notebook is the run's: a node does not write lessons of its own.
+    config.learning = None;
+    config.seed = Some(SpawnSeed {
+        approval: deps.approval.clone(),
+        subagent: SubagentRef {
+            id: id.clone(),
+            depth: 1,
+        },
+        root: run.root.clone(),
+        count_parent: reservation.calls.clone(),
+        may_spawn: false,
+        ask_user: run.ask_user.clone(),
+        clock: run.clock.clone(),
+    });
+    run.running.lock().unwrap().push(reservation.clone());
+    let _reserved = Reserved(run, reservation.clone());
+    let role = Some(s(node, "name"))
+        .filter(|n| !n.is_empty())
+        .unwrap_or(&node_id)
+        .to_string();
+    emit(AgentEvent::SubagentStart {
+        id: id.clone(),
+        name: node_id.clone(),
+        task: clip(request, 2000),
+        parent_id: Some(run.run_id.clone()),
+        depth: Some(1),
+        dynamic: true,
+        role: Some(role),
+        tools: Some(names),
+    });
+    let spent = || *reservation.spent.lock().unwrap();
+    let work = async {
+        let agent = crate::agent::create_agent(config).await?;
+        let run_error: Arc<Mutex<Option<String>>> = Arc::default();
+        let on_event = {
+            let (err, res, add, emit, sub_id, name) = (
+                run_error.clone(),
+                reservation.clone(),
+                run.add_usage.clone(),
+                emit.clone(),
+                id.clone(),
+                node_id.clone(),
+            );
+            Arc::new(move |e: &EventEnvelope| {
+                if let AgentEvent::Error { phase, error, .. } = &e.event
+                    && phase == "run"
+                {
+                    *err.lock().unwrap() = Some(error.clone());
+                }
+                if let AgentEvent::Usage { usage, .. } = &e.event {
+                    // Charged to the run as it happens: its limits see a long-running node.
+                    res.spent.lock().unwrap().add(usage);
+                    add(usage, "subagent");
+                }
+                emit(AgentEvent::SubagentEvent {
+                    id: sub_id.clone(),
+                    name: name.clone(),
+                    event: Box::new(EventEnvelope {
+                        event: adopt_subagent_event(e.event.clone(), &sub_id),
+                        ..e.clone()
+                    }),
+                });
+            })
+        };
+        let goal = format!("{}\n\n---\n\n{request}", render_node_role(node));
+        let options = crate::agent::RunOptions {
+            on_event: Some(on_event),
+            cancel: Some(cancel.clone()),
+            ..Default::default()
+        };
+        let result = agent.run(&goal, options).await;
+        let result = result?;
+        if result.stopped {
+            return Err(Error::Aborted("The node was aborted".into()));
+        }
+        if let Some(why) = run_error.lock().unwrap().take() {
+            return Err(Error::msg(why));
+        }
+        // A node whose last step said it could not be done - and wrote nothing of substance -
+        // failed; one that was cut off hands its answer on with a note (`judge_node_visit`).
+        let last = result.trace.last().map(|l| (l.blocked, l.summary.as_str()));
+        let text = match judge_node_visit(last, &result.final_text) {
+            NodeVisitJudgement::Error(why) => return Err(Error::msg(why)),
+            NodeVisitJudgement::Text { text, .. } => text,
+        };
+        emit(AgentEvent::SubagentComplete {
+            id: id.clone(),
+            name: node_id.clone(),
+            text: text.clone(),
+            usage: spent(),
+        });
+        let mut answer = NodeAnswer {
+            text,
+            tool_calls: result
+                .trace
+                .into_iter()
+                .flat_map(|t| t.tool_calls)
+                .collect(),
+            route: None,
+            reason: None,
+        };
+        if node
+            .get("routes")
+            .and_then(Value::as_array)
+            .is_some_and(|r| !r.is_empty())
+        {
+            let picked =
+                pick_pipeline_route(node, &answer.text, &agent, cancel, Some(input)).await?;
+            (run.add_usage)(&picked.usage, "replan");
+            answer.reason = picked.route.as_ref().and(picked.reason);
+            answer.route = picked.route;
+        }
+        Ok(answer)
+    };
+    let outcome: Result<NodeAnswer> = work.await;
+    if let Err(err) = &outcome {
+        emit(AgentEvent::SubagentError {
+            id,
+            name: node_id,
+            error: err.to_string(),
+            stopped: None,
+            usage: Some(spent()),
+        });
+    }
+    outcome
+}
+
+// ── The graph's run ──────────────────────────────────────────────────────────
+
+/// What a graph's run came to: the engine's result, or the error a node failed with (the visits
+/// done are in the log all the same).
+pub(crate) struct OrchestratedRun {
+    pub result: Option<PipelineResult>,
+    pub error: Option<PipelineError>,
+}
+
+/// A finished visit: its record (`nodeId`, `visit`, `text`, `route`, …) and its step of the trace.
+pub(crate) struct GraphVisit {
+    pub record: Value,
+    pub step: StepResult,
+}
+
+/// A visit as a step of the run's trace (`<node>#<visit>`).
+fn visit_as_step(node: &Value, record: &Value, tool_calls: Vec<ToolCall>) -> StepResult {
+    let node_id = s(record, "nodeId");
+    let failed = record.get("failed").and_then(Value::as_str);
+    StepResult {
+        step: PlanStep {
+            id: visit_step_id(node_id, record["visit"].as_u64().unwrap_or(0) as u32),
+            description: Some(s(node, "name"))
+                .filter(|n| !n.is_empty())
+                .unwrap_or(node_id)
+                .into(),
+            expected_outcome: Some(s(node, "instructions").to_string()),
+            ..Default::default()
+        },
+        summary: match failed {
+            Some(why) => format!("[failed] {}", clip_node_output(why)),
+            None => clip_node_output(s(record, "text")),
+        },
+        tool_calls,
+        blocked: failed.is_some(),
+        tier: None,
+        model: None,
+        escalations: None,
+    }
+}
+
+struct GraphNodes {
+    run: Arc<NodeRun>,
+    gate: Semaphore,
+    outer: CancellationToken,
+    log: Arc<Mutex<Vec<GraphVisit>>>,
+    untrusted: HashSet<String>,
+    untrusted_since: Arc<Mutex<Vec<String>>>,
+}
+
+#[async_trait]
+impl PipelineNodeRunner for GraphNodes {
+    async fn run_node(
+        &self,
+        node: &Value,
+        input: PipelineNodeInput,
+        ctx: PipelineNodeContext,
+    ) -> Result<PipelineNodeOutput> {
+        let _permit = tokio::select! {
+            biased;
+            _ = ctx.cancel.cancelled() => return Err(Error::aborted()),
+            p = self.gate.acquire() => p.map_err(|e| Error::msg(e.to_string()))?,
+        };
+        let request = render_pipeline_node_input(&input);
+        let answer =
+            run_agent_node(&self.run, node, &request, &input, &ctx.emit, &ctx.cancel).await;
+        let base = json!({"nodeId": node.get("id"), "visit": input.visit});
+        match answer {
+            Ok(answer) => {
+                // A reviewer's last pass takes its way on: a review loop ends in the work it
+                // guards.
+                let edges: Vec<Value> = ctx
+                    .pipeline
+                    .get("edges")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+                let held = last_pass_route(
+                    node,
+                    answer.route.as_deref(),
+                    input.visit,
+                    input.max_visits,
+                    input.closed_routes.as_deref(),
+                    &edges,
+                );
+                let (route, reason) = match held {
+                    Some(h) => (Some(h.route), Some(h.reason)),
+                    None => (answer.route, answer.reason),
+                };
+                let reason = route.as_ref().and(reason);
+                let mut used: Vec<String> = vec![];
+                for c in &answer.tool_calls {
+                    if self.untrusted.contains(&c.name) && !used.contains(&c.name) {
+                        used.push(c.name.clone());
+                    }
+                }
+                {
+                    let mut since = self.untrusted_since.lock().unwrap();
+                    for name in &used {
+                        if !since.contains(name) {
+                            since.push(name.clone());
+                        }
+                    }
+                }
+                let mut record = base;
+                record["text"] = json!(answer.text);
+                if let Some(route) = &route {
+                    record["route"] = json!(route);
+                }
+                if let Some(reason) = &reason {
+                    record["reason"] = json!(reason);
+                }
+                if !used.is_empty() {
+                    record["untrusted"] = json!(used);
+                }
+                let step = visit_as_step(node, &record, answer.tool_calls);
+                self.log.lock().unwrap().push(GraphVisit { record, step });
+                Ok(PipelineNodeOutput {
+                    text: answer.text,
+                    route,
+                    reason,
+                    ..Default::default()
+                })
+            }
+            Err(err) => {
+                // A visit that fails says so: the boundary asks the editor what now.
+                if ctx.cancel.is_cancelled() || self.outer.is_cancelled() {
+                    return Err(err);
+                }
+                let mut record = base;
+                record["text"] = json!("");
+                record["failed"] = json!(err.to_string());
+                let step = visit_as_step(node, &record, vec![]);
+                self.log.lock().unwrap().push(GraphVisit { record, step });
+                Ok(PipelineNodeOutput {
+                    failed: Some(err.to_string()),
+                    ..Default::default()
+                })
+            }
+        }
+    }
+}
+
+/// Run the graph on the pipeline engine (`runOrchestratedGraph`). A stop of the run is an error;
+/// a node that fails is not: it is the run's `error`, with the visits done in `log`.
+pub(crate) async fn run_orchestrated_graph(
+    ctx: &RunCtx,
+    input: &str,
+    definition: &Value,
+    run: Arc<NodeRun>,
+    log: Arc<Mutex<Vec<GraphVisit>>>,
+    revise: Arc<GraphReviser>,
+) -> Result<OrchestratedRun> {
+    let plan = prepare_pipeline(definition).map_err(|e| Error::msg(e.to_string()))?;
+    let untrusted: HashSet<String> = run
+        .resources
+        .tools
+        .iter()
+        .filter(|t| t.untrusted)
+        .map(|t| t.name.clone())
+        .collect();
+    let nodes = GraphNodes {
+        gate: Semaphore::new(run.settings.max_concurrent as usize),
+        run,
+        outer: ctx.cancel.clone(),
+        log,
+        untrusted,
+        untrusted_since: revise.untrusted_since.clone(),
+    };
+    let emit = ctx.emit_tagged.clone();
+    let done = run_pipeline_graph(
+        Arc::new(plan),
+        Arc::new(nodes),
+        PipelineRunSettings {
+            input: input.to_string(),
+            cancel: Some(ctx.cancel.clone()),
+            on_event: Some(Arc::new(move |event, tag| emit(event.clone(), tag))),
+            revise: Some(revise),
+            ..Default::default()
+        },
+    )
+    .await;
+    match done {
+        Ok(result) => Ok(OrchestratedRun {
+            result: Some(result),
+            error: None,
+        }),
+        Err(_) if ctx.aborted() => Err(Error::aborted()),
+        Err(error) => Ok(OrchestratedRun {
+            result: None,
+            error: Some(error),
+        }),
+    }
+}
+
+/// Whether the graph ended on exactly one terminal visit (`synthesize: auto` skips the call).
+pub(crate) fn single_terminal(run: &OrchestratedRun, definition: &Value) -> bool {
+    let Some(result) = &run.result else {
+        return false;
+    };
+    if result.stopped_by.is_some() || result.text.is_empty() {
+        return false;
+    }
+    let list = |key: &str| {
+        definition
+            .get(key)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let edges = list("edges");
+    let terminals: Vec<Value> = list("nodes")
+        .into_iter()
+        .filter_map(|n| n.get("id").cloned())
+        .filter(|id| !edges.iter().any(|e| e.get("from") == Some(id)))
+        .collect();
+    result
+        .trace
+        .iter()
+        .filter(|t| t["type"] == "node" && t.get("nodeId").is_some_and(|id| terminals.contains(id)))
+        .count()
+        == 1
+}
+
+// ── The graph editor ─────────────────────────────────────────────────────────
+
+struct EditorState {
+    current: Value,
+    /// The edits applied so far: `{ version, graph, ops, reason, trigger, atWave, by }`.
+    versions: Vec<Value>,
+    refused: Option<Vec<String>>,
+}
+
+/// The reviser the engine asks at every wave's boundary (`createGraphReviser`): it asks the
+/// graph editor ("You are the Graph Editor") only on a trigger of `revise_on` and while edits are
+/// left; an edit is applied only if `apply_graph_edit` finds no issue, and one that widens what
+/// the run does or follows untrusted input passes the run's consent gate first
+/// (`orchestrator.edit`).
+pub(crate) struct GraphReviser {
+    ctx: Arc<RunCtx>,
+    request: String,
+    resources: OrchestratorResources,
+    settings: ResolvedOrchestrator,
+    system: String,
+    state: Mutex<EditorState>,
+    pub untrusted_since: Arc<Mutex<Vec<String>>>,
+}
+
+impl GraphReviser {
+    pub fn new(
+        ctx: Arc<RunCtx>,
+        graph: Value,
+        request: &str,
+        resources: OrchestratorResources,
+        settings: ResolvedOrchestrator,
+    ) -> Self {
+        GraphReviser {
+            system: graph_editor_system_prompt(
+                &render_orchestrator_catalog(&resources, OrchestratorTextLimits::CATALOG),
+                settings.max_total_nodes,
+                settings.max_node_visits,
+            ),
+            ctx,
+            request: request.to_string(),
+            resources,
+            settings,
+            state: Mutex::new(EditorState {
+                current: graph,
+                versions: vec![],
+                refused: None,
+            }),
+            untrusted_since: Arc::default(),
+        }
+    }
+
+    fn version_now(&self) -> u32 {
+        let state = self.state.lock().unwrap();
+        state
+            .versions
+            .last()
+            .and_then(|v| v["version"].as_u64())
+            .unwrap_or(1) as u32
+    }
+
+    fn add_usage(&self, usage: &Usage) {
+        (self.ctx.shared.add_usage)(usage, "replan")
+    }
+
+    async fn approve(&self, input: Value) -> Result<()> {
+        let ctx = &self.ctx;
+        let (emit, emit2) = (ctx.emit.clone(), ctx.emit.clone());
+        let _pause = ctx.shared.clock.pause();
+        gate_tool_call(
+            &ctx.shared.approval,
+            GatedCall {
+                tool_name: "orchestrator.edit",
+                input: &input,
+                read_only: false,
+                step: None,
+                subagent: None,
+                tool_call_id: None,
+            },
+            ApprovalEvents {
+                requested: &move |req| {
+                    emit(AgentEvent::ToolApprovalRequested {
+                        id: req.id.clone(),
+                        name: req.tool_name.clone(),
+                        input: req.input.clone(),
+                        read_only: req.read_only,
+                        step: req.step.clone(),
+                        subagent: req.subagent.clone(),
+                        rule: req.rule.clone(),
+                        summary: None,
+                    })
+                },
+                resolved: &move |id, name, approved, reason, automatic| {
+                    emit2(AgentEvent::ToolApprovalResolved {
+                        id: id.to_string(),
+                        name: name.to_string(),
+                        approved,
+                        reason: reason.map(str::to_string),
+                        automatic,
+                    })
+                },
+            },
+            &ctx.cancel,
+        )
+        .await
+    }
+}
+
+/// The parts of an `orchestrator.edit` event that are not always there.
+#[derive(Default)]
+struct Announced {
+    graph: Option<Value>,
+    definition: Option<Value>,
+    diff: Option<Vec<String>>,
+    issues: Option<Vec<String>>,
+    widens: Option<Vec<String>>,
+    tainted: Option<bool>,
+}
+
+#[async_trait]
+impl PipelineReviser for GraphReviser {
+    async fn revise(&self, view: PipelineRevisionView) -> Result<Option<PipelineRevision>> {
+        let ctx = &*self.ctx;
+        let settings = &self.settings;
+        let on = &settings.revise_on;
+        let mut events: Vec<String> = vec![];
+        let mut trigger: Option<GraphEditTrigger> = None;
+        if on.contains(&GraphEditTrigger::Failure) && !view.failed.is_empty() {
+            trigger = Some(GraphEditTrigger::Failure);
+            for f in &view.failed {
+                events.push(format!(
+                    "node \"{}\" (visit {}) failed: {}",
+                    f.node_id, f.visit, f.error
+                ));
+            }
+        }
+        let empty = json!({});
+        let nodes = view.definition.get("nodes").and_then(Value::as_array);
+        let node_of = |id: &Value| {
+            nodes
+                .into_iter()
+                .flatten()
+                .find(|n| n.get("id") == Some(id))
+                .unwrap_or(&empty)
+        };
+        let reviewed: Vec<&Value> = view
+            .trace
+            .iter()
+            .filter(|t| {
+                t["type"] == "node"
+                    && t["wave"].as_i64() == Some(i64::from(view.wave) - 1)
+                    && t["route"] == "revise"
+                    && pipeline_node_kind(node_of(&t["nodeId"])) == "review"
+            })
+            .collect();
+        if on.contains(&GraphEditTrigger::Review) && !reviewed.is_empty() {
+            trigger.get_or_insert(GraphEditTrigger::Review);
+            for t in &reviewed {
+                let reason = s(t, "reason");
+                events.push(format!(
+                    "review node \"{}\" sent the work back{}",
+                    s(t, "nodeId"),
+                    if reason.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {reason}")
+                    }
+                ));
+            }
+        }
+        if trigger.is_none() && on.contains(&GraphEditTrigger::Wave) {
+            trigger = Some(GraphEditTrigger::Wave);
+            events.push(format!("wave {} finished", i64::from(view.wave) - 1));
+        }
+        let Some(trigger) = trigger else {
+            return Ok(None);
+        };
+        let (current, refused, edits) = {
+            let state = self.state.lock().unwrap();
+            (
+                state.current.clone(),
+                state.refused.clone(),
+                state.versions.len(),
+            )
+        };
+        if edits >= settings.max_edits as usize {
+            ctx.warn(&format!(
+                "[orchestrator] no edits left (orchestrator.maxEdits = {}): the graph goes on as it is",
+                settings.max_edits
+            ));
+            return Ok(None);
+        }
+        let mut answers: Vec<(String, String)> = vec![];
+        for t in view.trace.iter().filter(|t| t["type"] == "node") {
+            let text = match t.get("failed").and_then(Value::as_str) {
+                Some(why) => format!("[failed] {why}"),
+                None => s(t, "text").to_string(),
+            };
+            let id = s(t, "nodeId").to_string();
+            match answers.iter_mut().find(|(n, _)| *n == id) {
+                Some(entry) => entry.1 = text,
+                None => answers.push((id, text)),
+            }
+        }
+        let prompt = render_graph_edit_prompt(
+            &self.request,
+            &current,
+            &view.visits,
+            trigger,
+            &events,
+            &answers,
+            refused.as_deref(),
+        );
+        let options = stage_call(ctx, Stage::Replanner, &self.system).generate(ctx, prompt);
+        let schema = graph_edit_schema();
+        let mut wasted = Usage::default();
+        let got = with_reasoning_room(
+            ctx,
+            Stage::Replanner,
+            "replan",
+            || generate_structured(&*ctx.planner_model, &options, &schema, "graph_edit"),
+            |r| (finish(r.finish_reason), r.usage),
+            &mut wasted,
+        )
+        .await;
+        if wasted.total_tokens > 0 {
+            self.add_usage(&wasted);
+        }
+        let edit = match got {
+            Ok(r) => {
+                self.add_usage(&r.usage);
+                r.object
+            }
+            Err(err) => {
+                if ctx.aborted() {
+                    return Err(err);
+                }
+                self.add_usage(&usage_of_error(&err));
+                // An editor that fails is "keep": the run goes on, and says so.
+                let message = err.to_string();
+                ctx.warn(&format!(
+                    "[orchestrator] the graph editor failed, the graph goes on as it is: {message}"
+                ));
+                ctx.emit(AgentEvent::Error {
+                    phase: "replan".into(),
+                    error: message,
+                    code: None,
+                });
+                return Ok(None);
+            }
+        };
+        let mode = s(&edit, "mode");
+        let reason = s(&edit, "reason").to_string();
+        let ops: Vec<Value> = edit
+            .get("ops")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let announce = |mode: &str, ops: &[Value], status: &str, more: Announced| {
+            ctx.emit(AgentEvent::OrchestratorEdit {
+                version: self.version_now(),
+                mode: if mode == "finish" { "finish" } else { "edit" }.into(),
+                ops: ops.to_vec(),
+                reason: reason.clone(),
+                trigger: trigger.as_str().into(),
+                status: status.into(),
+                graph: more.graph,
+                definition: more.definition,
+                diff: more.diff,
+                issues: more.issues,
+                widens: more.widens,
+                tainted: more.tainted,
+            })
+        };
+        if mode == "keep" {
+            return Ok(None);
+        }
+        if mode == "finish" {
+            announce("finish", &[], "applied", Announced::default());
+            return Ok(Some(PipelineRevision {
+                finish: true,
+                reason: Some(reason),
+                ..Default::default()
+            }));
+        }
+        let applied = apply_graph_edit(
+            &current,
+            &ops,
+            &view.visits,
+            &self.resources,
+            settings.max_total_nodes,
+            settings.max_node_visits,
+        );
+        for message in &applied.warnings {
+            ctx.warn(&format!("[orchestrator] {message}"));
+        }
+        let mut issues = messages(&applied.issues);
+        if graph_secret_kind(&reason).is_some() {
+            issues.push("the reason of the edit looks like it holds a secret".into());
+        }
+        if ops.is_empty() {
+            issues.push("an edit with no operations".into());
+        }
+        if !issues.is_empty() {
+            self.state.lock().unwrap().refused = Some(issues.clone());
+            announce(
+                "edit",
+                &ops,
+                "refused",
+                Announced {
+                    issues: Some(issues),
+                    ..Default::default()
+                },
+            );
+            return Ok(None);
+        }
+        let widens = graph_edit_widens(
+            &current,
+            &applied.graph,
+            &applied.enqueue,
+            &self.resources,
+            settings.max_node_visits,
+            settings.default_tools,
+        );
+        let since = self.untrusted_since.lock().unwrap().clone();
+        let tainted = !since.is_empty();
+        let diff = render_graph_diff(&graph_diff(&current, &applied.graph));
+        if !widens.is_empty() || tainted {
+            announce(
+                "edit",
+                &ops,
+                "pending-approval",
+                Announced {
+                    diff: Some(diff.clone()),
+                    widens: Some(widens.clone()).filter(|w| !w.is_empty()),
+                    tainted: tainted.then_some(true),
+                    ..Default::default()
+                },
+            );
+            let mut input = json!({"reason": reason, "diff": diff});
+            if !widens.is_empty() {
+                input["widens"] = json!(widens);
+            }
+            if tainted {
+                input["tainted"] = json!(true);
+                input["after"] = json!(since);
+            }
+            if let Err(err) = self.approve(input).await {
+                if ctx.aborted() {
+                    return Err(err);
+                }
+                let refused = vec![format!("the edit was not allowed: {err}")];
+                self.state.lock().unwrap().refused = Some(refused.clone());
+                announce(
+                    "edit",
+                    &ops,
+                    "refused",
+                    Announced {
+                        issues: Some(refused),
+                        diff: Some(diff),
+                        ..Default::default()
+                    },
+                );
+                return Ok(None);
+            }
+        }
+        let definition =
+            graph_to_pipeline(&applied.graph, settings.max_node_visits, settings.max_runs);
+        {
+            let mut state = self.state.lock().unwrap();
+            let version = state
+                .versions
+                .last()
+                .and_then(|v| v["version"].as_u64())
+                .unwrap_or(1)
+                + 1;
+            state.versions.push(json!({
+                "version": version,
+                "graph": applied.graph,
+                "ops": ops,
+                "reason": reason,
+                "trigger": trigger.as_str(),
+                "atWave": view.wave,
+                "by": "editor",
+            }));
+            state.current = applied.graph.clone();
+            state.refused = None;
+        }
+        self.untrusted_since.lock().unwrap().clear();
+        announce(
+            "edit",
+            &ops,
+            "applied",
+            Announced {
+                graph: Some(applied.graph),
+                definition: Some(definition.clone()),
+                diff: Some(diff),
+                ..Default::default()
+            },
+        );
+        Ok(Some(PipelineRevision {
+            definition: Some(definition),
+            enqueue: applied.enqueue,
+            finish: false,
+            reason: Some(reason),
+        }))
+    }
+}
+
+/// The visits a graph made, by node, in the order they finished.
+pub(crate) fn visited_nodes(log: &[GraphVisit]) -> Vec<String> {
+    log.iter()
+        .map(|v| s(&v.record, "nodeId").to_string())
+        .collect()
+}
+
+/// A node's visits so far, for the failure note.
+pub(crate) fn failure_parts(error: &PipelineError) -> (Option<&str>, Option<u32>, Option<&str>) {
+    match error {
+        PipelineError::Node {
+            node_id,
+            visit,
+            message,
+        } => (Some(node_id), Some(*visit), Some(message)),
+        _ => (None, None, None),
+    }
+}
