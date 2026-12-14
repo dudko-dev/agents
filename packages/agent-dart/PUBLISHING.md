@@ -41,8 +41,8 @@ name is taken for good.
    - Tag pattern: `dudko_agent-v{{version}}`;
    - "Require GitHub Actions environment": `pub.dev`.
 
-   If the form offers a choice of events, keep publishing from tag pushes on and from
-   `workflow_dispatch` off: the workflow has no manual trigger.
+   Turn on publishing from BOTH `push` events and `workflow_dispatch` events: a release's tag is
+   made by `tag-pub-release.yml`, which starts the publish on that tag by a dispatch (below).
 
 4. The Flutter package, once `dudko_agent` is on pub.dev:
 
@@ -64,7 +64,8 @@ name is taken for good.
    rules `dudko_agent-v*` and `dudko_agent_flutter-v*`.
 
 7. Optional: tag what was published by hand, so the history has it. The workflow sees the version
-   on pub.dev and publishes nothing:
+   on pub.dev and publishes nothing ("Tag a pub.dev release", run by hand on `main`, does the same
+   for a version that has no tag):
 
    ```bash
    git tag dudko_agent-v0.1.0 <the published commit> && git push origin dudko_agent-v0.1.0
@@ -82,17 +83,18 @@ name is taken for good.
      1.0.0 a caret stops at the next MINOR: `^0.1.0` does not accept `0.2.0`, so a core 0.2.0 needs
      a Flutter release that asks for `^0.2.0`.
 2. Merge it once CI is green.
-3. Tag the merge commit on `main` and push the tag - the core first:
+3. Nothing by hand: `.github/workflows/tag-pub-release.yml` sees the merged `pubspec.yaml`, tags
+   the merge commit (`dudko_agent-v0.2.0`, `dudko_agent_flutter-v0.2.0`) and starts
+   `publish-pub.yml` on the tag - the core first; the Flutter package's run starts when the
+   core's has finished (it is checked against the core on pub.dev). Each run waits in the
+   `pub.dev` environment for its approval, where the owner set reviewers.
 
-   ```bash
-   git tag dudko_agent-v0.2.0 <merge commit> && git push origin dudko_agent-v0.2.0
-   ```
-
-   When that run is done and the version is on pub.dev, the Flutter package:
-
-   ```bash
-   git tag dudko_agent_flutter-v0.2.0 <merge commit> && git push origin dudko_agent_flutter-v0.2.0
-   ```
+   For this, each package's Admin tab on pub.dev needs "Enable publishing from
+   `workflow_dispatch` events" ON as well: a tag made by a workflow starts no workflow, so the
+   publish is started on the tag by a dispatch. A tag pushed by hand still works
+   (`git tag dudko_agent-v0.2.0 <merge commit> && git push origin dudko_agent-v0.2.0`), and so
+   does running "Publish to pub.dev" from the Actions tab on a tag (a run that failed for a
+   passing reason, or a Flutter tag whose core was not listed yet).
 
 The workflow refuses a tag whose version is not the pubspec's, that has no changelog entry, or
 that is not on `main`; runs the package's analyze, format check and tests (the Flutter package also
