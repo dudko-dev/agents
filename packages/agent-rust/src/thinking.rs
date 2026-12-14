@@ -151,3 +151,38 @@ pub fn reasons_by_default(model_id: &str) -> bool {
         || (id.starts_with("gemini-2.5-flash") && !id.starts_with("gemini-2.5-flash-lite"))
         || (GROK.is_match(&id) && !id.contains("non-reasoning"))
 }
+
+/// Thinking in Anthropic's MANUAL mode (`thinking: {type: enabled, budget}`): the turn a tool
+/// loop continues must start with its thinking block, so the step's history stays append-only
+/// (no tool result is cleared). This crate's Anthropic provider turns a reasoning level into a
+/// budget, so a level on an Anthropic model is manual thinking too.
+pub fn is_manual_thinking(
+    model: &dyn crate::llm::model::LanguageModel,
+    reasoning: Option<&str>,
+    provider_options: &Map<String, Value>,
+) -> bool {
+    let enabled = |provider: &str, key: &str| {
+        provider_options
+            .get(provider)
+            .and_then(|p| p.get(key))
+            .and_then(|t| t.get("type"))
+            .and_then(Value::as_str)
+            == Some("enabled")
+    };
+    enabled("anthropic", "thinking")
+        || enabled("bedrock", "reasoningConfig")
+        || (model.provider().starts_with("anthropic")
+            && reasoning
+                .and_then(crate::providers::anthropic::anthropic_level_budget)
+                .is_some())
+}
+
+/// Whether a stage wants its thoughts streamed (`step.reasoning-delta` /
+/// `final.reasoning-delta`): not when its setting says `include_thoughts: Some(false)`.
+pub fn stage_emits_thoughts(
+    stage: Stage,
+    top: Option<&ThinkingConfig>,
+    per_stage: &HashMap<Stage, Option<ThinkingConfig>>,
+) -> bool {
+    thinking_for(stage, top, per_stage).and_then(|t| t.include_thoughts) != Some(false)
+}

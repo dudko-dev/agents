@@ -15,6 +15,7 @@
 //! ```
 
 pub mod agent;
+pub mod attachments;
 pub mod config;
 pub mod error;
 pub mod events;
@@ -35,6 +36,7 @@ pub mod skills;
 pub mod subagent;
 mod texts;
 pub mod thinking;
+pub mod tiers;
 pub mod tools;
 pub mod util;
 
@@ -44,7 +46,11 @@ pub use agent::{
     RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot, RunStatus, SubagentInfo,
     UserUpdate, create_agent, create_run_control,
 };
-pub use config::{AgentConfig, Planning, ReplanAfter, Synthesize, ToolSelectionStrategy};
+pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
+pub use config::{
+    AgentConfig, ExecutorTiersConfig, LoggerSink, Planning, PromptCacheOptions, ReplanAfter,
+    Synthesize, ToolSelectionStrategy,
+};
 pub use error::{Error, Result};
 pub use events::{AgentEvent, EventEnvelope, NodeTag};
 pub use learning::{LearningConfig, MemorySkillStore, SkillStore};
@@ -65,11 +71,14 @@ pub use providers::anthropic::AnthropicModel;
 pub use providers::google::GoogleModel;
 pub use providers::openai_compatible::OpenAICompatibleModel;
 pub use providers::registry::{
-    CredentialStore, MapCredentialStore, ModelRef, ProviderModelSpec, StageModel, StageOverride,
+    CredentialStore, MapCredentialStore, ModelRef, ProviderBuild, ProviderFactory,
+    ProviderModelSpec, StageModel, StageOverride, provider_types, register_provider,
+    unregister_provider,
 };
 pub use skills::Skill;
 pub use subagent::DynamicSubagentsConfig;
 pub use thinking::{Stage, ThinkingConfig};
+pub use tiers::{EscalationConfig, ModelTier, StepEscalation};
 pub use tools::approval::{
     ToolApprovalConfig, ToolApprovalDecision, ToolApprovalMode, ToolApprovalRequest, ToolPermission,
 };
