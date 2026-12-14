@@ -1,9 +1,10 @@
 // The reasoning efforts each OpenAI model takes, and what a portable level becomes on it: a port
-// of `@ai-sdk/openai` 4.0.134 (`openai-model-catalog.ts`'s `reasoningEfforts` column,
-// `resolve-openai-reasoning-effort.ts`, the Chat Completions rule of
-// `openai-chat-language-model.ts`). The table is the SDK's, row for row: change it only together
-// with the SDK's.
+// of `@ai-sdk/openai` 4.0.134 (`openai-model-catalog.ts`'s `reasoningEfforts` and
+// `chatFunctionToolsWithReasoning` columns, `resolve-openai-reasoning-effort.ts`, the Chat
+// Completions rules of `openai-chat-language-model.ts`). The tables are the SDK's, row for row:
+// change them only together with the SDK's.
 
+import '../abort.dart';
 import 'reasoning.dart';
 
 // The listed models, by exact id: the efforts each accepts, null for a model that does not reason.
@@ -91,6 +92,28 @@ const _listed = <String, List<String>?>{
   'gpt-3.5-turbo-instruct-0914': null,
 };
 
+// The listed models whose `chatFunctionToolsWithReasoning` is false: Chat Completions refuses
+// their function tools unless reasoning is off. Exact ids - the dated snapshots the SDK lists
+// (`gpt-5.4-2026-03-05`, `gpt-5.5-2026-04-23`, ...) have true in their own rows.
+const _noFunctionToolsWithReasoning = <String>{
+  'gpt-6.3-astra',
+  'gpt-6.2-astra',
+  'gpt-6.2-sol',
+  'gpt-6-astra',
+  'gpt-6.1-sol',
+  'gpt-6.1-terra',
+  'gpt-6-luna',
+  'gpt-6-sol',
+  'gpt-5.6',
+  'gpt-5.6-luna',
+  'gpt-5.6-sol',
+  'gpt-5.6-terra',
+  'gpt-5.5',
+  'gpt-5.4',
+  'gpt-5.4-mini',
+  'gpt-5.4-nano',
+};
+
 // A reasoning model that is not listed yet: the newest listed ones' efforts.
 const _unlistedReasoning = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -108,19 +131,65 @@ bool _unlistedReasoningModel(String modelId) {
       !(gpt.group(2) == null && (gpt.group(3)?.startsWith('chat') ?? false));
 }
 
+// The row of [modelId] (`getOpenAILanguageModelEntry`): its own, else - for a dated snapshot
+// that is not listed - its base model's; null for an id that is not listed either way.
+String? _listedRow(String modelId) {
+  if (_listed.containsKey(modelId)) return modelId;
+  final base = modelId.replaceFirst(_dated, '');
+  return base != modelId && _listed.containsKey(base) ? base : null;
+}
+
+/// Whether Chat Completions takes [modelId]'s function tools together with reasoning (the
+/// catalog's `chatFunctionToolsWithReasoning`). A dated snapshot that is not listed goes by its
+/// base model; an id that is not listed at all can (both of the SDK's generic rows say so).
+bool openaiChatFunctionToolsWithReasoning(String modelId) {
+  final row = _listedRow(modelId);
+  return row == null || !_noFunctionToolsWithReasoning.contains(row);
+}
+
+/// What the AI SDK throws for a request a model cannot serve (`UnsupportedFunctionalityError`).
+class UnsupportedFunctionalityError extends NamedError {
+  UnsupportedFunctionalityError(this.functionality);
+  final String functionality;
+  @override
+  String get name => 'AI_UnsupportedFunctionalityError';
+  @override
+  String get message => "'$functionality' functionality not supported.";
+}
+
+/// The `reasoning_effort` of a Chat Completions request to OpenAI's [modelId]
+/// (`openai-chat-language-model.ts`). [ownEffort] is `providerOptions.openai.reasoningEffort`
+/// and wins, unchanged. Without it, a model that refuses function tools together with reasoning
+/// ([openaiChatFunctionToolsWithReasoning]) is sent `'none'` whenever the request carries a
+/// function tool - whatever [reasoning] is, a level or nothing at all, and whatever the tool
+/// choice - and [UnsupportedFunctionalityError] is thrown when it has no `'none'` effort. Every
+/// other request: [resolveOpenAIReasoningEffort].
+String? resolveOpenAIChatReasoningEffort({
+  required String modelId,
+  String? reasoning,
+  String? ownEffort,
+  bool hasFunctionTools = false,
+}) {
+  if (ownEffort != null) return ownEffort;
+  if (hasFunctionTools && !openaiChatFunctionToolsWithReasoning(modelId)) {
+    if (openaiReasoningEfforts(modelId)?.contains('none') == false) {
+      throw UnsupportedFunctionalityError(
+        'function tools with $modelId in the Chat Completions API; use the Responses API instead',
+      );
+    }
+    return 'none';
+  }
+  return resolveOpenAIReasoningEffort(reasoning, modelId);
+}
+
 /// The efforts [modelId] accepts over Chat Completions (`'max'` is the Responses API's only, so
 /// it is never one of them), or null when none are declared: a model that does not reason, or
 /// one that is not OpenAI's. A dated snapshot of a listed model has that model's efforts.
 List<String>? openaiReasoningEfforts(String modelId) {
-  final List<String>? efforts;
-  if (_listed.containsKey(modelId)) {
-    efforts = _listed[modelId];
-  } else {
-    final base = modelId.replaceFirst(_dated, '');
-    efforts = base != modelId && _listed.containsKey(base)
-        ? _listed[base]
-        : (_unlistedReasoningModel(modelId) ? _unlistedReasoning : null);
-  }
+  final row = _listedRow(modelId);
+  final efforts = row != null
+      ? _listed[row]
+      : (_unlistedReasoningModel(modelId) ? _unlistedReasoning : null);
   if (efforts == null) return null;
   return [
     for (final effort in efforts)

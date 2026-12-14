@@ -361,6 +361,206 @@ void main() {
       expect(body['user'], 'u');
     });
 
+    // Function tools together with reasoning (`chatFunctionToolsWithReasoning`): the SDK's rule
+    // of openai-chat-language-model.ts.
+    const lookup = ToolSpec(
+      name: 'lookup',
+      inputSchema: {'type': 'object', 'properties': <String, Object?>{}},
+    );
+    Map<String, Object?> toolBody(
+      String modelId,
+      String? level, {
+      List<ToolSpec>? tools = const [lookup],
+      String? toolChoice,
+      Map<String, Object?>? options,
+      String providerName = 'openai',
+    }) =>
+        OpenAICompatibleModel(
+          modelId: modelId,
+          baseURL: 'http://127.0.0.1:1',
+          providerName: providerName,
+        ).requestBody(
+          ModelCallOptions(
+            messages: [ModelMessage.user('x')],
+            reasoning: level,
+            tools: tools,
+            toolChoice: toolChoice,
+            providerOptions: options == null ? null : {providerName: options},
+          ),
+          stream: false,
+        );
+    Object? toolEffort(
+      String modelId,
+      String? level, {
+      List<ToolSpec>? tools = const [lookup],
+      String? toolChoice,
+      Map<String, Object?>? options,
+      String providerName = 'openai',
+    }) {
+      final body = toolBody(
+        modelId,
+        level,
+        tools: tools,
+        toolChoice: toolChoice,
+        options: options,
+        providerName: providerName,
+      );
+      return body.containsKey('reasoning_effort') ? body['reasoning_effort'] : '(not sent)';
+    }
+
+    const lookupSent = [
+      {
+        'type': 'function',
+        'function': {
+          'name': 'lookup',
+          'parameters': {'type': 'object', 'properties': <String, Object?>{}},
+        },
+      },
+    ];
+
+    test("openai tools: a model that refuses function tools with reasoning is sent 'none', "
+        'the exact request body', () {
+      expect(toolBody('gpt-5.5', 'high', toolChoice: 'auto'), {
+        'model': 'gpt-5.5',
+        'reasoning_effort': 'none',
+        'messages': [
+          {'role': 'user', 'content': 'x'},
+        ],
+        'tools': lookupSent,
+        'tool_choice': 'auto',
+      });
+      // Nothing asked: 'none' is sent all the same (the model reasons by default and refuses).
+      expect(toolBody('gpt-5.5', null), {
+        'model': 'gpt-5.5',
+        'reasoning_effort': 'none',
+        'messages': [
+          {'role': 'user', 'content': 'x'},
+        ],
+        'tools': lookupSent,
+      });
+      expect(toolEffort('gpt-5.5', 'provider-default'), 'none');
+      expect(toolEffort('gpt-5.5', 'none'), 'none');
+      // Every level, and whatever the tool choice is - 'none' too: the tools are in the body.
+      for (final level in all) {
+        expect(toolEffort('gpt-6-sol', level), 'none', reason: level);
+      }
+      for (final choice in ['auto', 'none', 'required', 'lookup']) {
+        expect(toolEffort('gpt-5.4', 'xhigh', toolChoice: choice), 'none', reason: choice);
+      }
+    });
+
+    test('openai tools: no tools, no rule - the level the model has', () {
+      expect(toolEffort('gpt-5.5', 'high', tools: null), 'high');
+      expect(toolEffort('gpt-5.5', 'high', tools: const []), 'high');
+      expect(toolEffort('gpt-5.5', null, tools: const []), '(not sent)');
+      expect(toolEffort('gpt-6.3-astra', 'max', tools: null), 'xhigh');
+      expect(toolEffort('gpt-6.3-astra', null, tools: const []), '(not sent)');
+      expect(toolBody('gpt-5.5', 'high', tools: const []), {
+        'model': 'gpt-5.5',
+        'reasoning_effort': 'high',
+        'messages': [
+          {'role': 'user', 'content': 'x'},
+        ],
+      });
+    });
+
+    test("openai tools: the options' reasoningEffort wins over the rule, unchanged", () {
+      expect(toolBody('gpt-5.5', 'low', options: {'reasoningEffort': 'high'}), {
+        'model': 'gpt-5.5',
+        'reasoning_effort': 'high',
+        'messages': [
+          {'role': 'user', 'content': 'x'},
+        ],
+        'tools': lookupSent,
+      });
+      expect(toolEffort('gpt-5.5', null, options: {'reasoningEffort': 'medium'}), 'medium');
+      // Also on a model with no 'none' effort: nothing is thrown, the option is sent.
+      expect(toolEffort('gpt-6.3-astra', 'low', options: {'reasoningEffort': 'high'}), 'high');
+    });
+
+    test("openai tools: a model that refuses them and has no 'none' effort throws", () {
+      for (final id in ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-astra']) {
+        for (final level in <String?>[null, 'none', 'high']) {
+          expect(
+            () => toolBody(id, level),
+            throwsA(
+              isA<UnsupportedFunctionalityError>()
+                  .having((e) => e.name, 'name', 'AI_UnsupportedFunctionalityError')
+                  .having(
+                    (e) => e.message,
+                    'message',
+                    "'function tools with $id in the Chat Completions API; use the Responses "
+                        "API instead' functionality not supported.",
+                  ),
+            ),
+            reason: '$id $level',
+          );
+        }
+      }
+      // A dated snapshot of one that is not listed goes by its base model.
+      expect(() => toolBody('gpt-6.1-sol-2099-01-01', 'low'), throwsA(isA<NamedError>()));
+    });
+
+    test('openai tools: which models - the catalog column, row for row', () {
+      const refuse = [
+        'gpt-6.3-astra',
+        'gpt-6.2-astra',
+        'gpt-6.2-sol',
+        'gpt-6-astra',
+        'gpt-6.1-sol',
+        'gpt-6.1-terra',
+        'gpt-6-luna',
+        'gpt-6-sol',
+        'gpt-5.6',
+        'gpt-5.6-luna',
+        'gpt-5.6-sol',
+        'gpt-5.6-terra',
+        'gpt-5.5',
+        'gpt-5.4',
+        'gpt-5.4-mini',
+        'gpt-5.4-nano',
+      ];
+      for (final id in refuse) {
+        expect(openaiChatFunctionToolsWithReasoning(id), isFalse, reason: id);
+      }
+      // Models that take tools with reasoning: the level the model has, as without tools.
+      expect(toolEffort('gpt-5', 'max'), 'high');
+      expect(toolEffort('gpt-5.2', 'xhigh'), 'xhigh');
+      expect(toolEffort('gpt-5.4-pro', 'low'), 'medium');
+      expect(toolEffort('o3', null), '(not sent)');
+      expect(toolEffort('gpt-4o', 'high'), 'high');
+      for (final id in ['gpt-5', 'gpt-5.2', 'gpt-5.4-pro', 'gpt-5.1-codex-max', 'o4-mini']) {
+        expect(openaiChatFunctionToolsWithReasoning(id), isTrue, reason: id);
+      }
+      // The dated snapshots the SDK lists have their own rows, and those say true.
+      for (final id in [
+        'gpt-5.4-2026-03-05',
+        'gpt-5.4-mini-2026-03-17',
+        'gpt-5.4-nano-2026-03-17',
+        'gpt-5.5-2026-04-23',
+      ]) {
+        expect(openaiChatFunctionToolsWithReasoning(id), isTrue, reason: id);
+        expect(toolEffort(id, 'high'), 'high', reason: id);
+      }
+      // A dated snapshot that is not listed: its base model's row.
+      expect(openaiChatFunctionToolsWithReasoning('gpt-5.5-2099-01-01'), isFalse);
+      expect(toolEffort('gpt-5.5-2099-01-01', 'high'), 'none');
+      expect(openaiChatFunctionToolsWithReasoning('gpt-5-2099-01-01'), isTrue);
+      // Not listed at all - a new reasoning model, a fine-tune: no rule.
+      for (final id in ['gpt-7', 'gpt-5.5-mini', 'gpt-6-sol-preview', 'ft:gpt-5.5:acme', 'omni']) {
+        expect(openaiChatFunctionToolsWithReasoning(id), isTrue, reason: id);
+      }
+      expect(toolEffort('gpt-7', 'max'), 'xhigh');
+    });
+
+    test('openai tools: the rule is OpenAI\'s own - another endpoint gets the level as it is', () {
+      for (final name in ['xai', 'deepseek', 'my-server']) {
+        expect(toolEffort('gpt-5.5', 'high', providerName: name), 'high', reason: name);
+        expect(toolEffort('gpt-6.3-astra', 'max', providerName: name), 'max', reason: name);
+        expect(toolEffort('gpt-5.5', null, providerName: name), '(not sent)', reason: name);
+      }
+    });
+
     test('the level rule: the level, else the nearest lower, else the nearest higher', () {
       expect(mapReasoningToProviderEffort('medium', ['low', 'high']), 'low');
       expect(mapReasoningToProviderEffort('medium', ['minimal', 'low', 'high']), 'low');

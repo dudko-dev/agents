@@ -12,9 +12,18 @@
   model has it, else its lowest effort). `providerOptions.openai.reasoningEffort` wins;
   `reasoningSummary` no longer goes into a Chat Completions body. Other OpenAI-compatible
   endpoints are sent the level as before.
+- OpenAI (the provider type `openai`): the AI SDK's rule for function tools together with
+  reasoning over Chat Completions. A model that refuses the two together (GPT-5.4, 5.4 mini /
+  nano, 5.5, 5.6, the GPT-6 models - the SDK's `chatFunctionToolsWithReasoning` column) is sent
+  `reasoning_effort: 'none'` in every request with a tool, whatever the level and also when none
+  was asked; one that has no `'none'` effort (`gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6.2-sol`,
+  `gpt-6-astra`, `gpt-6.1-sol`) throws the new `UnsupportedFunctionalityError`.
+  `providerOptions.openai.reasoningEffort` turns the rule off. Before, these models were sent the
+  level (or nothing) beside the tools, which the API refuses by the SDK's account.
 - New exports: `mapReasoningToProviderEffort`, `mapReasoningToProviderBudget`,
   `googleThinkingModel`, `resolveGoogleThinking`, `openaiReasoningEfforts`,
-  `resolveOpenAIReasoningEffort`.
+  `resolveOpenAIReasoningEffort`, `resolveOpenAIChatReasoningEffort`,
+  `openaiChatFunctionToolsWithReasoning`, `UnsupportedFunctionalityError`.
 
 ## 0.1.0
 
