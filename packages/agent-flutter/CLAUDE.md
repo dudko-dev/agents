@@ -141,7 +141,10 @@ pnpm nx run agent-flutter:flutter:conformance # the traces + the reference scena
 
 The targets are named `flutter:*` ON PURPOSE: the machines that run `pnpm check` have no Flutter.
 CI runs them in `ci.yml`'s "Flutter" job (Flutter pinned there, `FLUTTER_VERSION`, from the SDK's
-own archive). Dart's formatter, page width 100; `flutter analyze --fatal-infos` clean.
+own archive), which also builds the demo for the web and Linux; `flutter-platforms.yml` builds the
+demo for Android, iOS, macOS and Windows (a job per platform, the same pin - bump both; not a
+required check) when this package, the Dart core or the demo changes: a plugin added or bumped
+here is proved to build on every platform there. Dart's formatter, page width 100; `flutter analyze --fatal-infos` clean.
 
 ## Conformance
 

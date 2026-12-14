@@ -1,0 +1,149 @@
+name: Flutter platform builds
+
+# apps/flutter-demo built for the platforms ci.yml's "Flutter" job does not build: Android, iOS,
+# macOS and Windows (web and Linux stay there). It proves that `dudko_agent_flutter`, its plugins
+# and the app's platform folders still BUILD on each one; nothing is run, signed, uploaded or
+# deployed, and there are no secrets in this workflow (none must be added: no keystore, no signing
+# identity). Not a required check: a runner image that moved (Xcode, the Android SDK, Visual
+# Studio) can turn it red with no change of ours.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/agent-dart/**'
+      - 'packages/agent-flutter/**'
+      - 'apps/flutter-demo/**'
+      - '.github/workflows/flutter-platforms.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/agent-dart/**'
+      - 'packages/agent-flutter/**'
+      - 'apps/flutter-demo/**'
+      - '.github/workflows/flutter-platforms.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The same pin as ci.yml's "Flutter" job: bump both together.
+  FLUTTER_VERSION: 3.50.2
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # `build` is the command of the app's nx target `flutter:build-<platform>`
+        # (apps/flutter-demo/project.json): run directly, so that the macOS and Windows runners
+        # need no Node and no pnpm install. Keep the two the same.
+        include:
+          - platform: android
+            name: Android (apk, debug)
+            os: ubuntu-latest
+            timeout: 30
+            build: flutter build apk --debug
+          - platform: ios
+            name: iOS (no codesign)
+            os: macos-latest
+            timeout: 40
+            build: flutter build ios --no-codesign
+          - platform: macos
+            name: macOS
+            os: macos-latest
+            timeout: 40
+            build: flutter build macos
+          - platform: windows
+            name: Windows
+            os: windows-latest
+            timeout: 40
+            build: flutter build windows
+    defaults:
+      run:
+        working-directory: apps/flutter-demo
+    steps:
+      - uses: actions/checkout@v7
+
+      # Flutter from the SDK's own archive (no third-party action), the archive of this runner's
+      # system and processor.
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          case "$RUNNER_OS" in
+            Linux)
+              curl -sSfL --retry 3 -o flutter.tar.xz "$base/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+              tar -xf flutter.tar.xz
+              rm flutter.tar.xz
+              ;;
+            macOS)
+              arch=""
+              if [ "$RUNNER_ARCH" = "ARM64" ]; then arch="arm64_"; fi
+              curl -sSfL --retry 3 -o flutter.zip "$base/macos/flutter_macos_${arch}${FLUTTER_VERSION}-stable.zip"
+              unzip -q flutter.zip
+              rm flutter.zip
+              ;;
+            Windows)
+              curl -sSfL --retry 3 -o flutter.zip "$base/windows/flutter_windows_${FLUTTER_VERSION}-stable.zip"
+              7z x flutter.zip -bso0 -bsp0
+              rm flutter.zip
+              # The archive's checkout belongs to another user than the runner's.
+              git config --global --add safe.directory '*'
+              git config --global core.longpaths true
+              ;;
+            *)
+              echo "No Flutter archive for $RUNNER_OS" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "$(cygpath -w "$PWD/flutter/bin")" >> "$GITHUB_PATH"
+            echo "PUB_CACHE=$(cygpath -w "$PWD/pub-cache")" >> "$GITHUB_ENV"
+          else
+            echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+            echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
+          fi
+
+      # Pub's packages (the plugins' sources): by the lockfiles, per system.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: flutter-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/flutter-demo/pubspec.lock', 'packages/agent-flutter/pubspec.yaml', 'packages/agent-dart/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
+      # Gradle's distribution and the Android dependencies.
+      - if: matrix.platform == 'android'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: flutter-gradle-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/flutter-demo/android/**/*.kts', 'apps/flutter-demo/android/gradle.properties', 'apps/flutter-demo/android/gradle/wrapper/gradle-wrapper.properties', 'apps/flutter-demo/pubspec.lock') }}
+          restore-keys: |
+            flutter-gradle-${{ env.FLUTTER_VERSION }}-
+
+      # The pods' downloads (the plugins without a Swift package).
+      - if: matrix.platform == 'ios' || matrix.platform == 'macos'
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: flutter-pods-${{ matrix.platform }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/flutter-demo/pubspec.lock') }}
+          restore-keys: |
+            flutter-pods-${{ matrix.platform }}-${{ env.FLUTTER_VERSION }}-
+
+      - run: flutter --disable-analytics
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Build (${{ matrix.build }})
+        run: ${{ matrix.build }}

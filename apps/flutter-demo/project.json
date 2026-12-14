@@ -40,6 +40,30 @@
       "options": { "cwd": "apps/flutter-demo" },
       "dependsOn": ["flutter:get"],
       "cache": false
+    },
+    "flutter:build-android": {
+      "command": "flutter build apk --debug",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
+    "flutter:build-ios": {
+      "command": "flutter build ios --no-codesign",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
+    "flutter:build-macos": {
+      "command": "flutter build macos",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
+    "flutter:build-windows": {
+      "command": "flutter build windows",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
     }
   }
 }

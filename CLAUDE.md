@@ -102,7 +102,8 @@ package, six private apps and private examples (with their shared package):
   device, the key in the vault) or an agent-protocol server's URL, then the chat with saved chats,
   the presets, light / dark and the 33 languages; start-up options (`backend`, `ask`, `preset`,
   `theme`, `lang`) from the web's query string or `--dart-define`. Its nx targets are `flutter:*`;
-  CI's "Flutter" job runs its tests and builds web and Linux.
+  CI's "Flutter" job runs its tests and builds web and Linux; `flutter-platforms.yml` builds
+  Android, iOS, macOS and Windows.
 - `apps/demo` — the Vite demo of the React package (private, never published), at `/demo/`. The
   pipeline editor page it had (`/pipeline/`) is Pipeline Studio now; `/pipeline/` redirects there.
 - `apps/studio` — `studio` (private, never published): Pipeline Studio at
@@ -591,6 +592,11 @@ nobody looks for an hour, hand-off, push again).
   `fmt` / `validate` - local only, no Google credentials, it never deploys); `swarm-aws.yml` (the AWS
   port's unit and end-to-end tests against DynamoDB Local, its image built without a push,
   Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys);
+  `flutter-platforms.yml` (the Flutter demo built for Android - a debug apk -, iOS - no codesign -,
+  macOS and Windows, a job per platform on its own runner, on changes to `packages/agent-dart`,
+  `packages/agent-flutter` or `apps/flutter-demo`; Flutter from the SDK's own archive with
+  `ci.yml`'s `FLUTTER_VERSION` - bump both together; no secrets, no signing, nothing uploaded; not
+  a required check);
   `pipelines.yml` (the pipelines executor's end-to-end tests against `wrangler dev` with a scripted
   model, on changes to it, the ui package's format, swarm-cloudflare, swarm-shared or
   `packages/agent` - local only, no Cloudflare secret, it never deploys);
