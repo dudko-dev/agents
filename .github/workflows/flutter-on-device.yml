@@ -183,7 +183,7 @@ jobs:
           fi
 
   tool-call:
-    name: Real tool call (${{ matrix.name }})
+    name: Real tool call (${{ matrix.name }}, run ${{ matrix.attempt }})
     needs: tool-call-gate
     if: needs.tool-call-gate.outputs.run == 'true'
     runs-on: ubuntu-latest
@@ -191,6 +191,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        attempt: [1, 2, 3, 4, 5]
+        name:
+          - Phi-4-mini-instruct Q4_K_M
+          - granite-3.3-2b-instruct Q4_K_M
+          - Qwen2.5-1.5B-Instruct Q4_K_M
         include:
           # MEASUREMENT (temporary): three candidates, each a permissively licensed instruct model
           # in a 4-bit quantisation, pinned by revision and SHA-256.
