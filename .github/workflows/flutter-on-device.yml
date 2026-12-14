@@ -52,9 +52,9 @@ jobs:
         include:
           - name: Linux x64, CPU
             os: ubuntu-latest
-          # Apple silicon: the same run, the engine on the CPU (`gpuLayers: 0` in the test).
-          - name: macOS arm64, CPU
-            os: macos-latest
+          # A macOS arm64 entry (`os: macos-latest`) needs nothing else here - the install step and
+          # the test take it as they are. It is left out: a macOS runner was not handed out within
+          # a quarter of an hour, twice, and this job must not wait in that queue.
     defaults:
       run:
         working-directory: packages/agent-flutter-llamadart
