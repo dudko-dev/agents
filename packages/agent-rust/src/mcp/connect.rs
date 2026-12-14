@@ -6,6 +6,11 @@
 //! passed on with a note; an `isError` result is a failed call; structured content reaches the
 //! model once. `refresh_server` re-lists one server; `close` ends every stream and session.
 
+use crate::mcp::elicitation::{
+    MCP_ELICITATION_TIMEOUT_MAX_MS, McpElicitationCallInfo, McpElicitationDeps,
+    McpElicitationHandler, McpElicitationOptions, McpElicitationSession, McpToolCallLeg,
+    resolve_mcp_elicitation_options,
+};
 use crate::mcp::enterprise::{McpEnterpriseOAuthProvider, McpEnterpriseTransportAuth};
 use crate::mcp::listen::{McpListenOpen, McpListenSupervisor};
 use crate::mcp::oauth::{
@@ -144,6 +149,14 @@ pub struct ConnectMcpOptions {
     pub on_tools_changed: Option<Arc<dyn Fn(&str) + Send + Sync>>,
     /// Per-server deadline for connect + listing (default 30 000 ms).
     pub connect_timeout_ms: Option<u64>,
+    /// MCP elicitation: a server may ask the user for input in the middle of a tool call (a
+    /// form, or - with `elicitation.url` - a link), and this callback answers. The HOST decides,
+    /// never the model. Without it the capability is NOT declared and no server can ask. The
+    /// events `mcp.elicitation-requested` / `mcp.elicitation-answered` are emitted into the run
+    /// (the answered one names the fields sent, never their values).
+    pub on_elicitation: Option<McpElicitationHandler>,
+    /// The limits of `on_elicitation` (see [`McpElicitationOptions`]).
+    pub elicitation: Option<McpElicitationOptions>,
 }
 
 /// Hard stop for a server whose pagination never ends.
@@ -256,6 +269,8 @@ struct Shared {
     closed: AtomicBool,
     seq: AtomicU64,
     m: Mutex<Maps>,
+    /// Per server, the elicitation side of its connection. Empty without a handler.
+    sessions: Mutex<HashMap<String, Arc<McpElicitationSession>>>,
 }
 
 impl Shared {
@@ -278,6 +293,30 @@ impl Shared {
     fn transport(&self, name: &str) -> Option<McpTransport> {
         let m = self.m.lock().unwrap();
         m.transports.get(name).map(|(_, t)| t.clone())
+    }
+
+    /// The elicitation session of a server: `None` without `on_elicitation` - then nothing is
+    /// declared and nobody is asked.
+    fn session_of(&self, name: &str) -> Option<Arc<McpElicitationSession>> {
+        let handler = self.opts.on_elicitation.clone()?;
+        let mut sessions = self.sessions.lock().unwrap();
+        Some(
+            sessions
+                .entry(name.to_string())
+                .or_insert_with(|| {
+                    Arc::new(McpElicitationSession::new(
+                        name,
+                        McpElicitationDeps {
+                            handler,
+                            options: resolve_mcp_elicitation_options(
+                                self.opts.elicitation.as_ref(),
+                            ),
+                            log: self.log.clone(),
+                        },
+                    ))
+                })
+                .clone(),
+        )
     }
 
     fn warn_truncated(&self, name: &str) {
@@ -427,8 +466,12 @@ async fn attempt(
     if skills_wanted {
         extensions.insert(MCP_SKILLS_EXTENSION.to_string(), json!({}));
     }
-    // Elicitation is never declared: this client answers no question of a server.
+    // Elicitation is declared only with a handler: without one a server cannot ask.
+    let session = shared.session_of(name);
     let mut capabilities = Json::new();
+    if let Some(session) = &session {
+        capabilities.insert("elicitation".into(), session.capability());
+    }
     if !extensions.is_empty() {
         capabilities.insert("extensions".into(), Value::Object(extensions));
     }
@@ -456,6 +499,21 @@ async fn attempt(
     tc.sse = cfg.transport == McpHttpTransport::Sse;
     tc.reconnection = mcp_sse_reconnection_of(cfg.reconnection.as_ref());
     let t = McpTransport::new(tc);
+    // 2025 revisions: the server's question is a request of its own.
+    if let Some(session) = session {
+        t.set_request_handler(Arc::new(move |method: String, params: Value| {
+            let session = session.clone();
+            Box::pin(async move {
+                if method != "elicitation/create" {
+                    return Err((-32601, "Method not found".to_string()));
+                }
+                session
+                    .on_request(Some(&params))
+                    .await
+                    .map_err(|_| (-32603, "the client could not answer".to_string()))
+            })
+        }));
+    }
     {
         // A drop of the current transport's stream; a stale one's (a connect that failed, one
         // already replaced) is nobody's business. The connector is told first (it counts the
@@ -668,10 +726,12 @@ async fn open(shared: &Arc<Shared>, name: &str, cfg: &McpHttpServerConfig) -> Se
 async fn call_tool(
     shared: &Shared,
     server: &str,
+    key: &str,
     tool_name: &str,
     args: Value,
-    cancel: Option<CancellationToken>,
+    ctx: &ToolCallContext,
 ) -> Result<Json, McpError> {
+    let cancel = Some(ctx.cancel.clone());
     // HTTP+SSE: wait while the server reconnects; a drop while this call is in flight fails it
     // - never sent again.
     let reconnector = shared.reconnector(server);
@@ -683,16 +743,71 @@ async fn call_tool(
         .filter(|t| !t.is_closed())
         .ok_or_else(|| McpError::Other(format!("MCP server \"{server}\" is not connected")))?;
     let drops = reconnector.as_ref().map(McpSseReconnector::drops);
-    let sent = transport
-        .request(
-            "tools/call",
-            Some(json!({"name": tool_name, "arguments": args})),
-            McpRequestOptions {
-                cancel,
-                timeout_ms: None,
-            },
-        )
-        .await;
+    let sent = match shared.session_of(server) {
+        // The server may ask the user something during this call; the session answers it and
+        // keeps the caps (see elicitation.rs).
+        Some(session) => {
+            let run = ctx.run.as_ref();
+            let modern = transport.era() == "modern";
+            let send = |leg: McpToolCallLeg| -> BoxFuture<'_, Result<Json, McpError>> {
+                let mut params = Json::new();
+                params.insert("name".into(), json!(tool_name));
+                params.insert("arguments".into(), args.clone());
+                params.extend(leg.retry.unwrap_or_default());
+                let transport = &transport;
+                Box::pin(async move {
+                    transport
+                        .request(
+                            "tools/call",
+                            Some(Value::Object(params)),
+                            McpRequestOptions {
+                                cancel: leg.cancel,
+                                // The session keeps the call's own pausable clock (2025): the
+                                // request waits for it.
+                                timeout_ms: leg
+                                    .own_timeout
+                                    .then_some(MCP_ELICITATION_TIMEOUT_MAX_MS),
+                                allow_input_required: modern,
+                            },
+                        )
+                        .await
+                })
+            };
+            session
+                .call(
+                    modern,
+                    McpElicitationCallInfo {
+                        tool: key.to_string(),
+                        tool_name: tool_name.to_string(),
+                        cancel: cancel.clone(),
+                        emit: run.map(|r| {
+                            let r = r.clone();
+                            Arc::new(move |e| r.emit(e)) as Arc<dyn Fn(_) + Send + Sync>
+                        }),
+                        run_id: run.map(|r| r.run_id.clone()),
+                        step: run.and_then(|r| r.step.clone()),
+                        subagent: run.and_then(|r| r.subagent.clone()),
+                        // One count of the questions asked of the user per run the HOST started.
+                        run: run.map(|r| r.shared.elicitations.clone()),
+                        clock: run.map(|r| r.shared.clock.clone()),
+                    },
+                    &send,
+                )
+                .await
+        }
+        None => {
+            transport
+                .request(
+                    "tools/call",
+                    Some(json!({"name": tool_name, "arguments": args})),
+                    McpRequestOptions {
+                        cancel,
+                        ..Default::default()
+                    },
+                )
+                .await
+        }
+    };
     match sent {
         Ok(res) => Ok(res),
         Err(McpError::InputRequired) => Err(McpError::Other(mcp_input_required_message(tool_name))),
@@ -723,7 +838,7 @@ async fn execute(
     ctx: ToolCallContext,
 ) -> crate::error::Result<Value> {
     let args = if input.is_object() { input } else { json!({}) };
-    let res = call_tool(&shared, &server, &tool_name, args, Some(ctx.cancel.clone())).await?;
+    let res = call_tool(&shared, &server, &key, &tool_name, args, &ctx).await?;
     let mut note = None;
     if let Some(schema) = &output_schema
         && let Some(violation) = output_schema_violation(&tool_name, &res, schema)
@@ -1042,6 +1157,7 @@ pub async fn connect_mcp_http(
         closed: AtomicBool::new(false),
         seq: AtomicU64::new(0),
         m: Mutex::new(Maps::default()),
+        sessions: Mutex::default(),
     });
     let connects = join_all(
         shared

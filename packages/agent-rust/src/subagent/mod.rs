@@ -516,6 +516,10 @@ pub(crate) struct SpawnSeed {
     pub clock: Arc<WaitClock>,
     /// The MCP skills the run that spawned this helper acts on.
     pub mcp_skills: Arc<dyn Fn() -> Vec<String> + Send + Sync>,
+    /// The count of the MCP servers' questions in the run the HOST started.
+    pub elicitations: Arc<AtomicU32>,
+    /// The control of the run the host started: helpers at any depth register there.
+    pub control: Option<crate::agent::RunControl>,
 }
 
 /// What the agent that mounts `spawn_subagent` hands its helpers.
@@ -645,6 +649,8 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             config.session_id = None;
             config.ask_user = None;
             config.learning = None;
+            // A helper writes no checkpoint of its own: the run that started it does.
+            config.persistence = None;
             config.mode = Default::default();
             config.orchestrator = None;
             if let Some(thinking) = &scope.thinking {
@@ -669,6 +675,8 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                     let shared = run.shared.clone();
                     Arc::new(move || shared.mcp_skills_acting())
                 },
+                elicitations: run.shared.elicitations.clone(),
+                control: run.shared.control.clone(),
             });
             scope.running.lock().unwrap().push(reservation.clone());
             run.emit(AgentEvent::SubagentStart {
@@ -683,6 +691,27 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             });
             let cancel = ctx.cancel.child_token();
             let timed_out = Arc::new(AtomicBool::new(false));
+            // `control.stop_subagent(id)`: this helper stops, the run goes on.
+            let stopped_by_user = Arc::new(AtomicBool::new(false));
+            let _registered = run.shared.control.as_ref().map(|control| {
+                let (flag, token) = (stopped_by_user.clone(), cancel.clone());
+                control.register_subagent(
+                    crate::agent::SubagentInfo {
+                        id: id.clone(),
+                        name: name.clone(),
+                        task: input.task.clone(),
+                        started_at: crate::util::now_ms(),
+                        parent_id: run.subagent.as_ref().map(|s| s.id.clone()),
+                        depth: Some(depth),
+                        dynamic: true,
+                        role: input.role.clone(),
+                    },
+                    Arc::new(move || {
+                        flag.store(true, Ordering::SeqCst);
+                        token.cancel();
+                    }),
+                )
+            });
             let run_error: Arc<Mutex<Option<String>>> = Arc::default();
             let work = async {
                 let agent = crate::agent::create_agent(config).await?;
@@ -742,6 +771,7 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                 r = work => r,
                 _ = timer => unreachable!(),
             };
+            drop(_registered);
             scope
                 .running
                 .lock()
@@ -761,7 +791,12 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                 }
                 Err(err) => {
                     let timed_out = timed_out.load(Ordering::SeqCst);
-                    let message = if timed_out {
+                    // The user's stop wins over a deadline that fired at the same moment; a
+                    // stop of the whole run is the run's, not this helper's.
+                    let stopped = stopped_by_user.load(Ordering::SeqCst) && !ctx.cancel.is_cancelled();
+                    let message = if stopped {
+                        "the helper was stopped by the user before it finished - carry on without its result, or take another approach".to_string()
+                    } else if timed_out {
                         format!("the helper timed out after {}ms", settings.timeout_ms)
                     } else {
                         err.to_string()
@@ -770,10 +805,10 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                         id,
                         name,
                         error: message.clone(),
-                        stopped: None,
+                        stopped: stopped.then_some(true),
                         usage: Some(spent),
                     });
-                    if timed_out {
+                    if stopped || timed_out {
                         return Err(spawn_error(message));
                     }
                     Err(err)
