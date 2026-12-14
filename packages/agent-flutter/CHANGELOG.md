@@ -1,10 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- Tests: the reducer's and the remote controller's guards that the person's message keeps its id
-  and place from the send to the answer (the web UI's remote-flicker fix, already in the reducer).
-
 ## 0.1.0
 
 The first release on pub.dev.
@@ -22,3 +17,5 @@ The first release on pub.dev.
 - A model on the device (`LocalModelController`, `ModelLoadBar`) and the composer's dictation
   button behind a recognizer you give (the browser's own on the web). No engine, speech plugin or
   permission comes with this package.
+- The thinking level on both controllers (`thinking`, `thinkingLevels`, `setThinking`) and an
+  opt-in chip in the composer (`showThinking`).

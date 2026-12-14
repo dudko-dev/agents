@@ -30,8 +30,18 @@ abstract interface class SecretVault {
 
 /// The platform's vault: secure storage on mobile and desktop, the WebCrypto vault on the web.
 /// [namespace] separates apps that share an origin (the web) or a keychain group.
-SecretVault defaultVault({String namespace = 'dudko-agent'}) =>
-    platform.createPlatformVault(namespace);
+///
+/// [macOsDataProtectionKeychain] is for macOS only. flutter_secure_storage keeps its values in the
+/// data protection keychain by default, which needs the `keychain-access-groups` entitlement (and
+/// so a provisioning profile); `false` is the legacy keychain, which needs neither. The two
+/// keychains do not see each other's values: choose once.
+SecretVault defaultVault({
+  String namespace = 'dudko-agent',
+  bool macOsDataProtectionKeychain = true,
+}) => platform.createPlatformVault(
+  namespace,
+  macOsDataProtectionKeychain: macOsDataProtectionKeychain,
+);
 
 /// A vault in memory, for TESTS only: nothing is encrypted, nothing outlives the process.
 class MemoryVaultForTests implements SecretVault {

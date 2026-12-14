@@ -18,7 +18,8 @@ import 'package:web/web.dart' as web;
 import 'vault.dart';
 
 /// The platform's vault for this build.
-SecretVault createPlatformVault(String namespace) => WebCryptoVault(dbName: '$namespace-vault');
+SecretVault createPlatformVault(String namespace, {bool macOsDataProtectionKeychain = true}) =>
+    WebCryptoVault(dbName: '$namespace-vault');
 
 const _keysStore = 'keys';
 const _secretsStore = 'secrets';
