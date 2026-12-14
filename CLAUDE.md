@@ -75,6 +75,17 @@ package, six private apps and private examples (with their shared package):
   scenarios. A change to what the browser core does that the port has is made there too. Its nx
   targets are `dart:*` (never `test` / `format:check`: the machines that run `pnpm check` have no
   Dart); CI runs them in `ci.yml`'s "Dart core" job. Its own `CLAUDE.md` has the rules.
+- `packages/agent-rust` — `agent-rust` (the Rust crate `dudko-agent`, the library `dudko_agent`; no
+  `package.json`, never on npm, not in `release-plan.mjs`, `publish = false` until the owner sets up
+  crates.io): the 1:1 port of the core to Rust, made from the Dart port - tokio, serde, no
+  `unsafe`; the same config fields (snake_case in Rust, the same names on the wire), event names
+  and shapes, prompts (`src/texts.rs` is GENERATED from the Dart port's strings; its `--check` is
+  part of `rust:format-check`) and decisions; providers over plain HTTP (OpenAI-compatible,
+  Anthropic, Gemini), its own conformance harness for agent-protocol's core scenarios. Stage 1 is
+  the core loop: no MCP, no Orchestrator mode, no gateway yet (its README's "Not yet"). A change
+  to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
+  `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
+  `ci.yml`'s "Rust core" job. Its own `CLAUDE.md` has the rules.
 - `packages/agent-flutter` — `agent-flutter` (the Flutter package `dudko_agent_flutter`, on the Dart
   core; no `package.json`, never on npm, not in `release-plan.mjs`; on pub.dev through
   `publish-pub.yml` only, on a `dudko_agent_flutter-v<version>` tag; it asks for the hosted
@@ -475,7 +486,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-flutter`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-rust`, `agent-flutter`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -571,7 +582,7 @@ nobody looks for an hour, hand-off, push again).
 - Do not push to `main` directly; work on a branch and open a pull request.
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
-- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its demo (`apps/flutter-demo`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
+- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Rust core (`packages/agent-rust`: clippy, rustfmt, the dependencies' licences, tests, the core scenarios it has ported), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its demo (`apps/flutter-demo`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
   under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb), Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `codeql.yml` (CodeQL's advanced setup: what it scans is `.github/codeql/codeql-config.yml` - the shipped sources, not tests, e2e, scripts or fixtures; GitHub's default setup must stay off for it); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via

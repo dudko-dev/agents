@@ -45,7 +45,6 @@ pub(crate) struct RunCtx {
     pub history: Vec<HistoryMessage>,
     /// The stages whose model was seen to reason: they get no default output cap.
     pub reasoning: Arc<Mutex<HashSet<Stage>>>,
-    pub usage: Arc<Mutex<Usage>>,
 }
 
 impl RunCtx {

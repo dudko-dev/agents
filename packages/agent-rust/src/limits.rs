@@ -41,7 +41,7 @@ pub fn check_limits(usage: &Usage, limits: Option<&TokenLimits>) -> Option<Limit
         ("reasoning", usage.reasoning_tokens, l.max_reasoning_tokens),
     ];
     checks.into_iter().find_map(|(kind, tokens, cap)| {
-        let cap = cap?;
+        let cap = cap.filter(|c| *c > 0)?;
         (tokens >= cap).then(|| LimitBreach {
             kind: kind.to_string(),
             tokens,

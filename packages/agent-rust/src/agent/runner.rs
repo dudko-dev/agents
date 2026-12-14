@@ -644,7 +644,6 @@ impl Agent {
             shared,
             history: vec![],
             reasoning: core.reasoning.clone(),
-            usage: usage.clone(),
         };
         let mut run = Run {
             core,

@@ -3,11 +3,12 @@ name = "dudko-agent"
 version = "0.0.1"
 edition = "2024"
 rust-version = "1.97"
-description = "A tool-using planning agent (plan -> execute -> replan -> synthesize): the Rust port of @dudko.dev/agent"
+description = "A tool-using planning agent (plan -> execute -> replan -> synthesize): the Rust port of the @dudko.dev agent core"
 license = "MIT"
 repository = "https://github.com/dudko-dev/agents"
 authors = ["dudko.dev"]
 publish = false
+readme = "README.md"
 
 [lib]
 name = "dudko_agent"
@@ -33,3 +34,8 @@ uuid = { version = "1", features = ["v4"] }
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[lints.clippy]
+# Callbacks (`Arc<dyn Fn(...) + Send + Sync>`) are this crate's seams; an alias for each hides the
+# signature a host has to write.
+type_complexity = "allow"

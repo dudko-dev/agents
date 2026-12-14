@@ -243,6 +243,11 @@ port of the browser core has its own, `packages/agent-dart/bin/conformance_harne
 `dart`; `pnpm nx run agent-dart:dart:conformance`, run by CI's "Dart core" job): it passes every
 scenario too, and where the cores differ it does what the browser core does (each `expect.cores.dart`
 is the `web` entry).
+The Rust port, `packages/agent-rust/src/bin/conformance_harness.rs` (core `rust`;
+`pnpm nx run agent-rust:rust:conformance`, run by CI's "Rust core" job), is at its stage 1: it
+passes the 14 scenarios that need neither MCP nor the Orchestrator mode (the target names them
+with `--only`; the other seven are in its README's "Not yet"), and behaves as the browser core in
+the rows below.
 
 | Scenario | What it pins |
 | --- | --- |

@@ -1,5 +1,5 @@
 //! `dudko-agent`: a tool-using planning agent (plan -> execute -> replan -> synthesize), the Rust
-//! port of `@dudko.dev/agent`. See the README for what is in it and what is not yet.
+//! port of the `@dudko.dev` agent core. See the README for what is in it and what is not yet.
 //!
 //! ```no_run
 //! use dudko_agent::{AgentConfig, ProviderModelSpec, RunOptions, create_agent};
@@ -58,3 +58,8 @@ pub use tools::approval::{
 pub use tools::ask_user::{AskUserAnswer, AskUserConfig, AskUserRequest};
 pub use tools::mode::ToolMode;
 pub use tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
+
+/// The README's example, compiled with the doc tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
