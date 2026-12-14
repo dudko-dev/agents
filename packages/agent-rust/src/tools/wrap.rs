@@ -1,0 +1,224 @@
+//! What every tool of a run is wrapped in (`tool-wrap.ts`): the consent gate, the run's
+//! tool-call budget and the cap on what the model reads of a result. Built-in tools (`ask_user`,
+//! `find_tools`, …) skip the gate and the budget. The wrapper also hands the tool its run.
+
+use crate::error::{Error, Result};
+use crate::events::{AgentEvent, SubagentRef};
+use crate::limits::tool_budget_message;
+use crate::llm::model::{OutputKind, ToolResultOutput};
+use crate::loop_types::{PlanStep, Usage};
+use crate::tools::approval::{
+    ApprovalEvents, ApprovalState, GatedCall, ToolPermission, gate_tool_call,
+};
+use crate::tools::ask_user::AskUserChannel;
+use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, default_model_output};
+use crate::tools::wait_clock::WaitClock;
+use crate::util::{len16, take16};
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
+use tokio_util::sync::CancellationToken;
+
+pub type Emit = Arc<dyn Fn(AgentEvent) + Send + Sync>;
+
+fn truncated(s: &str, max: usize) -> String {
+    let n = len16(s);
+    if n > max {
+        format!("{}… [truncated {} chars]", take16(s, max), n - max)
+    } else {
+        s.to_string()
+    }
+}
+
+/// A tool result as the MODEL reads it, at most `max_chars` long (0 = no cap). The trace and the
+/// events keep the whole result.
+pub fn limit_model_output(output: &serde_json::Value, max_chars: usize) -> ToolResultOutput {
+    let base = default_model_output(output);
+    if max_chars == 0 {
+        return base;
+    }
+    if base.kind == OutputKind::Text {
+        return ToolResultOutput {
+            kind: base.kind,
+            value: truncated(&base.text(), max_chars).into(),
+        };
+    }
+    let text = base.value.to_string();
+    if len16(&text) <= max_chars {
+        return base;
+    }
+    ToolResultOutput {
+        kind: OutputKind::Text,
+        value: truncated(&text, max_chars).into(),
+    }
+}
+
+/// Counts a run's tool calls against `max_tool_calls` (0 = unlimited). A helper's counter has
+/// its parent's: a call of a helper is a call of the run that started it.
+#[derive(Debug, Default)]
+pub struct CallCounter {
+    cap: u32,
+    calls: AtomicU32,
+    parent: Option<Arc<CallCounter>>,
+}
+
+impl CallCounter {
+    pub fn new(cap: u32, parent: Option<Arc<CallCounter>>) -> Self {
+        CallCounter {
+            cap,
+            calls: AtomicU32::new(0),
+            parent,
+        }
+    }
+
+    pub fn calls(&self) -> u32 {
+        self.calls.load(Ordering::Relaxed)
+    }
+
+    pub fn exhausted(&self) -> bool {
+        (self.cap > 0 && self.calls() >= self.cap)
+            || self.parent.as_ref().is_some_and(|p| p.exhausted())
+    }
+
+    /// Count one call, or fail with [`Error::ToolBudget`] when the budget is spent.
+    pub fn count(&self) -> Result<()> {
+        if self.cap > 0 && self.calls() >= self.cap {
+            return Err(Error::ToolBudget(tool_budget_message(self.cap)));
+        }
+        if let Some(parent) = &self.parent {
+            parent.count()?;
+        }
+        self.calls.fetch_add(1, Ordering::Relaxed);
+        Ok(())
+    }
+}
+
+/// The part of a run its tools share.
+pub struct RunShared {
+    pub(crate) emit: Emit,
+    pub(crate) step: Mutex<Option<PlanStep>>,
+    pub(crate) cancel: CancellationToken,
+    pub(crate) run_id: String,
+    pub(crate) approval: Arc<ApprovalState>,
+    pub(crate) counter: Arc<CallCounter>,
+    pub(crate) clock: Arc<WaitClock>,
+    pub(crate) ask_user: Option<AskUserChannel>,
+    pub(crate) subagent: Option<SubagentRef>,
+    pub(crate) add_usage: Arc<dyn Fn(&Usage, &str) + Send + Sync>,
+    pub(crate) builtins: HashSet<String>,
+    pub(crate) discovered: Mutex<Vec<String>>,
+    pub(crate) spawn: Option<Arc<crate::subagent::SpawnRun>>,
+    pub(crate) skills: Option<Arc<crate::skills::SkillRunState>>,
+}
+
+/// The run a tool call belongs to, as the tool sees it.
+pub struct ToolRun {
+    pub run_id: String,
+    /// The step that made the call.
+    pub step: Option<PlanStep>,
+    /// Set when the run is a helper of another run.
+    pub subagent: Option<SubagentRef>,
+    pub(crate) shared: Arc<RunShared>,
+}
+
+impl ToolRun {
+    /// Emit an event into the run's stream.
+    pub fn emit(&self, event: AgentEvent) {
+        (self.shared.emit)(event)
+    }
+
+    /// Count tokens a tool spent on a model of its own (phase `subagent`).
+    pub fn add_usage(&self, usage: &Usage) {
+        (self.shared.add_usage)(usage, "subagent")
+    }
+
+    /// Cancelled when the run stops.
+    pub fn cancel(&self) -> &CancellationToken {
+        &self.shared.cancel
+    }
+}
+
+/// `tools` wrapped for one run.
+pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
+    tools
+        .iter()
+        .map(|(name, t)| {
+            let builtin = shared.builtins.contains(name);
+            let read_only = builtin || t.read_only;
+            let (name, inner, shared) = (name.clone(), t.execute.clone(), shared.clone());
+            let key = name.clone();
+            let execute = move |input: serde_json::Value, ctx: ToolCallContext| {
+                let (name, inner, shared) = (name.clone(), inner.clone(), shared.clone());
+                let fut: crate::tools::tool::ToolFuture = Box::pin(async move {
+                    let step = shared.step.lock().unwrap().clone();
+                    if !builtin {
+                        if shared.approval.permission(&name, read_only) != ToolPermission::Allow {
+                            let emit = shared.emit.clone();
+                            let emit2 = shared.emit.clone();
+                            let _pause = shared.clock.pause();
+                            gate_tool_call(
+                                &shared.approval,
+                                GatedCall {
+                                    tool_name: &name,
+                                    input: &input,
+                                    read_only,
+                                    step: step.clone(),
+                                    subagent: shared.subagent.clone(),
+                                    tool_call_id: Some(ctx.tool_call_id.clone()),
+                                },
+                                ApprovalEvents {
+                                    requested: &move |req| {
+                                        emit(AgentEvent::ToolApprovalRequested {
+                                            id: req.id.clone(),
+                                            name: req.tool_name.clone(),
+                                            input: req.input.clone(),
+                                            read_only: req.read_only,
+                                            step: req.step.clone(),
+                                            subagent: req.subagent.clone(),
+                                            rule: req.rule.clone(),
+                                            summary: None,
+                                        })
+                                    },
+                                    resolved: &move |id, name, approved, reason, automatic| {
+                                        emit2(AgentEvent::ToolApprovalResolved {
+                                            id: id.to_string(),
+                                            name: name.to_string(),
+                                            approved,
+                                            reason: reason.map(str::to_string),
+                                            automatic,
+                                        })
+                                    },
+                                },
+                                &ctx.cancel,
+                            )
+                            .await?;
+                        }
+                        shared.counter.count()?;
+                    }
+                    let run = Arc::new(ToolRun {
+                        run_id: shared.run_id.clone(),
+                        step,
+                        subagent: shared.subagent.clone(),
+                        shared: shared.clone(),
+                    });
+                    inner(
+                        input,
+                        ToolCallContext {
+                            run: Some(run),
+                            ..ctx
+                        },
+                    )
+                    .await
+                });
+                fut
+            };
+            (
+                key,
+                AgentTool {
+                    execute: Arc::new(execute),
+                    ..t.clone()
+                },
+            )
+        })
+        .collect()
+}

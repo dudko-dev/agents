@@ -139,6 +139,12 @@ them (the person's settings, not state folded from the frames) - the snapshot ha
 
 - **Android, iOS, macOS, Linux, Windows**: the platform's secure storage (`flutter_secure_storage`:
   Keystore-backed, Keychain, libsecret, DPAPI).
+  On **macOS** `flutter_secure_storage` keeps its values in the data protection keychain by
+  default, which needs the `keychain-access-groups` entitlement and so a provisioning profile (its
+  README has the details). An app without one asks for the legacy keychain:
+  `defaultVault(macOsDataProtectionKeychain: false)`. The two keychains do not see each other's
+  values, so choose once. The option reaches the plugin (`vault_test.dart`); neither keychain has
+  been tried on a signed macOS build by this package's tests.
 - **Web**: the design of `@dudko.dev/agent-web`'s `IndexedDBVault` - an AES-GCM key generated
   **non-extractable** by WebCrypto and kept as a live `CryptoKey` in IndexedDB; each secret
   encrypted under it with a fresh 96-bit IV. An IndexedDB dump yields ciphertext.

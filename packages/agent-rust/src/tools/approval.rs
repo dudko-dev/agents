@@ -1,0 +1,350 @@
+//! The consent gate (`approval.ts`): which tool calls run by themselves, which a person is asked
+//! about and which are refused. A security boundary: every rule here has a test in
+//! `tests/approval.rs`.
+
+use crate::error::{Error, Result};
+use crate::events::SubagentRef;
+use crate::loop_types::PlanStep;
+use futures::future::BoxFuture;
+use indexmap::IndexMap;
+use serde_json::Value;
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use tokio_util::sync::CancellationToken;
+
+/// How much the agent may do without asking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ToolApprovalMode {
+    /// Every call runs.
+    #[default]
+    Autopilot,
+    /// Read-only tools run; a person is asked about the rest.
+    AskWrites,
+    /// A person is asked about every call.
+    AskAll,
+    /// Read-only tools run; the rest are refused.
+    ReadOnly,
+}
+
+impl ToolApprovalMode {
+    pub fn parse(v: &str) -> Result<Self> {
+        Ok(match v {
+            "autopilot" => Self::Autopilot,
+            "ask-writes" => Self::AskWrites,
+            "ask-all" => Self::AskAll,
+            "read-only" => Self::ReadOnly,
+            other => {
+                return Err(Error::Config(format!(
+                    "unknown tool approval mode \"{other}\""
+                )));
+            }
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolPermission {
+    Allow,
+    Ask,
+    Deny,
+}
+
+/// What a person is asked.
+#[derive(Debug, Clone)]
+pub struct ToolApprovalRequest {
+    pub id: String,
+    pub tool_name: String,
+    pub input: Value,
+    pub read_only: bool,
+    pub step: Option<PlanStep>,
+    pub subagent: Option<SubagentRef>,
+    /// The rule that asked, when an explicit `ask` rule did.
+    pub rule: Option<String>,
+    pub tool_call_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolApprovalDecision {
+    pub approved: bool,
+    pub reason: Option<String>,
+    /// Allow this tool for the rest of the agent's life without asking again.
+    pub remember: bool,
+}
+
+impl ToolApprovalDecision {
+    pub fn allow() -> Self {
+        Self {
+            approved: true,
+            reason: None,
+            remember: false,
+        }
+    }
+
+    pub fn deny(reason: impl Into<String>) -> Self {
+        Self {
+            approved: false,
+            reason: Some(reason.into()),
+            remember: false,
+        }
+    }
+}
+
+/// The host's answer to a request. The token is cancelled when the answer is no longer wanted
+/// (the run stopped, the time ran out).
+pub type ToolApprovalHandler = Arc<
+    dyn Fn(
+            ToolApprovalRequest,
+            CancellationToken,
+        ) -> BoxFuture<'static, Result<ToolApprovalDecision>>
+        + Send
+        + Sync,
+>;
+
+/// Per tool name: what the gate does with a call.
+pub type ToolRules = IndexMap<String, ToolPermission>;
+
+#[derive(Clone, Default)]
+pub struct ToolApprovalConfig {
+    pub mode: ToolApprovalMode,
+    /// Per tool name (exact, or a `*` glob): the rule wins over the mode.
+    pub rules: IndexMap<String, ToolPermission>,
+    pub on_request: Option<ToolApprovalHandler>,
+    /// How long a person has, in ms. `None` = 300000; `0` = no limit.
+    pub timeout_ms: Option<u64>,
+}
+
+pub const TOOL_APPROVAL_TIMEOUT_MS: u64 = 300_000;
+
+fn glob_matches(glob: &str, name: &str) -> bool {
+    let parts: Vec<&str> = glob.split('*').collect();
+    let (first, last) = (parts[0], parts[parts.len() - 1]);
+    if parts.len() == 1 {
+        return glob == name;
+    }
+    if !name.starts_with(first) || name.len() < first.len() + last.len() {
+        return false;
+    }
+    let mut rest = &name[first.len()..name.len() - last.len()];
+    if !name[first.len()..].ends_with(last) {
+        return false;
+    }
+    for mid in &parts[1..parts.len() - 1] {
+        match rest.find(mid) {
+            Some(i) => rest = &rest[i + mid.len()..],
+            None => return false,
+        }
+    }
+    true
+}
+
+/// The rule for `tool_name`: its exact entry, else the matching glob with the most literal text.
+pub fn match_rule_entry(
+    rules: &IndexMap<String, ToolPermission>,
+    tool_name: &str,
+) -> Option<(String, ToolPermission)> {
+    if let Some(p) = rules.get(tool_name) {
+        return Some((tool_name.to_string(), *p));
+    }
+    let mut best: Option<(usize, &String, ToolPermission)> = None;
+    for (pattern, permission) in rules {
+        if !pattern.contains('*') || !glob_matches(pattern, tool_name) {
+            continue;
+        }
+        let len = pattern.replace('*', "").len();
+        if best.is_none_or(|(b, _, _)| len > b) {
+            best = Some((len, pattern, *permission));
+        }
+    }
+    best.map(|(_, pattern, permission)| (pattern.clone(), permission))
+}
+
+fn mode_decision(mode: ToolApprovalMode, read_only: bool) -> ToolPermission {
+    match (mode, read_only) {
+        (ToolApprovalMode::Autopilot, _) => ToolPermission::Allow,
+        (ToolApprovalMode::ReadOnly, true) | (ToolApprovalMode::AskWrites, true) => {
+            ToolPermission::Allow
+        }
+        (ToolApprovalMode::ReadOnly, false) => ToolPermission::Deny,
+        (ToolApprovalMode::AskWrites, false) | (ToolApprovalMode::AskAll, _) => ToolPermission::Ask,
+    }
+}
+
+/// What happens to a call: a rule first, then a refusal by the mode, then what a person
+/// remembered ("always allow"), then the mode.
+pub fn decide_tool_permission(
+    tool_name: &str,
+    read_only: bool,
+    mode: ToolApprovalMode,
+    rules: &IndexMap<String, ToolPermission>,
+    remembered: &HashSet<String>,
+) -> ToolPermission {
+    if let Some((_, rule)) = match_rule_entry(rules, tool_name) {
+        return rule;
+    }
+    let by_mode = mode_decision(mode, read_only);
+    if by_mode == ToolPermission::Deny {
+        return ToolPermission::Deny;
+    }
+    if remembered.contains(tool_name) {
+        ToolPermission::Allow
+    } else {
+        by_mode
+    }
+}
+
+/// The gate's state for an agent (and for every helper of its runs: one consent state a tree).
+pub struct ApprovalState {
+    pub config: ToolApprovalConfig,
+    mode: Mutex<ToolApprovalMode>,
+    remembered: Mutex<HashSet<String>>,
+    pub timeout_ms: u64,
+}
+
+impl ApprovalState {
+    pub fn new(config: Option<ToolApprovalConfig>) -> Self {
+        let config = config.unwrap_or_default();
+        ApprovalState {
+            mode: Mutex::new(config.mode),
+            timeout_ms: config.timeout_ms.unwrap_or(TOOL_APPROVAL_TIMEOUT_MS),
+            remembered: Mutex::new(HashSet::new()),
+            config,
+        }
+    }
+
+    pub fn mode(&self) -> ToolApprovalMode {
+        *self.mode.lock().unwrap()
+    }
+
+    pub fn set_mode(&self, mode: ToolApprovalMode) {
+        *self.mode.lock().unwrap() = mode;
+    }
+
+    pub fn permission(&self, tool_name: &str, read_only: bool) -> ToolPermission {
+        decide_tool_permission(
+            tool_name,
+            read_only,
+            self.mode(),
+            &self.config.rules,
+            &self.remembered.lock().unwrap(),
+        )
+    }
+}
+
+/// What the model reads when a call was refused.
+pub fn tool_denied(reason: Option<&str>) -> Error {
+    Error::ToolDenied(format!(
+        "Tool call denied by the user{}. Do not retry it; continue without it, or report what is blocked.",
+        reason.map(|r| format!(": {r}")).unwrap_or_default()
+    ))
+}
+
+static SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// What the gate reports while it works.
+pub struct ApprovalEvents<'a> {
+    pub requested: &'a (dyn Fn(&ToolApprovalRequest) + Send + Sync),
+    /// (id, name, approved, reason, automatic)
+    pub resolved: &'a (dyn Fn(&str, &str, bool, Option<&str>, bool) + Send + Sync),
+}
+
+/// The call the gate judges.
+pub struct GatedCall<'a> {
+    pub tool_name: &'a str,
+    pub input: &'a Value,
+    pub read_only: bool,
+    pub step: Option<PlanStep>,
+    pub subagent: Option<SubagentRef>,
+    pub tool_call_id: Option<String>,
+}
+
+/// Let the call through, or fail with [`Error::ToolDenied`]. A call that needs a person waits
+/// for the host's `on_request`: no handler, a handler that fails, no answer in time and a stop
+/// of the run are all refusals.
+pub async fn gate_tool_call(
+    state: &ApprovalState,
+    call: GatedCall<'_>,
+    events: ApprovalEvents<'_>,
+    cancel: &CancellationToken,
+) -> Result<()> {
+    let permission = state.permission(call.tool_name, call.read_only);
+    if permission == ToolPermission::Allow {
+        return Ok(());
+    }
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+    let id = format!(
+        "approval-{}-{seq}",
+        crate::util::base36(crate::util::now_ms())
+    );
+    let refuse = |reason: &str| {
+        (events.resolved)(&id, call.tool_name, false, Some(reason), true);
+        Err(tool_denied(Some(reason)))
+    };
+    let by_rule = match_rule_entry(&state.config.rules, call.tool_name);
+    if permission == ToolPermission::Deny {
+        return refuse(
+            if state.mode() == ToolApprovalMode::ReadOnly && by_rule.is_none() {
+                "the agent is in read-only mode"
+            } else {
+                "blocked by policy"
+            },
+        );
+    }
+    let Some(on_request) = state.config.on_request.clone() else {
+        return refuse("no approval handler configured");
+    };
+    let req = ToolApprovalRequest {
+        id: id.clone(),
+        tool_name: call.tool_name.to_string(),
+        input: call.input.clone(),
+        read_only: call.read_only,
+        step: call.step,
+        subagent: call.subagent,
+        rule: by_rule
+            .filter(|(_, p)| *p == ToolPermission::Ask)
+            .map(|(pattern, _)| pattern),
+        tool_call_id: call.tool_call_id,
+    };
+    (events.requested)(&req);
+    let asked = CancellationToken::new();
+    let answer = on_request(req, asked.clone());
+    let timeout = async {
+        if state.timeout_ms > 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(state.timeout_ms)).await
+        } else {
+            futures::future::pending::<()>().await
+        }
+    };
+    let decision = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(Error::Aborted("the run was stopped while waiting for approval".into())),
+        d = answer => d,
+        _ = timeout => Err(Error::Timeout(format!("no approval decision within {} ms", state.timeout_ms))),
+    };
+    let decision = match decision {
+        Ok(d) => d,
+        Err(err) => {
+            asked.cancel();
+            return refuse(&err.to_string());
+        }
+    };
+    if decision.approved && decision.remember {
+        state
+            .remembered
+            .lock()
+            .unwrap()
+            .insert(call.tool_name.to_string());
+    }
+    (events.resolved)(
+        &id,
+        call.tool_name,
+        decision.approved,
+        decision.reason.as_deref(),
+        false,
+    );
+    if decision.approved {
+        Ok(())
+    } else {
+        Err(tool_denied(decision.reason.as_deref()))
+    }
+}

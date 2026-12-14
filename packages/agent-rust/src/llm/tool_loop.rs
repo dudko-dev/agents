@@ -1,0 +1,459 @@
+//! The tool loop (`llm/tool-loop.ts`): the model calls tools, reads the results and goes on,
+//! round after round, until it answers in words. Two modes over one tool shape: native function
+//! calling, and the prompted JSON protocol (`parse.rs`) for a model that has none.
+
+use crate::error::{Error, Result};
+use crate::llm::generate::guarded;
+use crate::llm::model::{
+    CallOptions, ContentPart, FinishReason, LanguageModel, ModelMessage, ModelToolCall, OutputKind,
+    Role, StreamPart, ToolChoice, ToolResultOutput, ToolSpec,
+};
+use crate::loop_types::{BLOCKER_TOKEN, ToolCall, Usage};
+use crate::parse::parse_executor_response;
+use crate::prompts::render_user_messages;
+use crate::tools::schema::{strip_unknown, validate_json_schema};
+use crate::tools::tool::{ToolCallContext, ToolSet, dispatch, render_catalog};
+use crate::tools::wrap::limit_model_output;
+use crate::util::clip;
+use futures::StreamExt;
+use serde_json::{Map, Value, json};
+use tokio_util::sync::CancellationToken;
+
+/// What the loop reports while it works.
+pub trait ToolLoopObserver: Send {
+    fn text_delta(&mut self, _delta: &str) {}
+    fn reasoning_delta(&mut self, _delta: &str) {}
+    fn tool_call(&mut self, _name: &str, _input: &Value) {}
+    fn tool_result(&mut self, _name: &str, _output: &Value, _ok: bool) {}
+}
+
+/// An observer that ignores everything.
+pub struct NoObserver;
+impl ToolLoopObserver for NoObserver {}
+
+pub struct ToolLoopOptions<'a> {
+    /// `true`: the prompted JSON protocol; `false`: native function calling.
+    pub prompted: bool,
+    pub system: Option<String>,
+    pub cache_system: bool,
+    pub prompt: String,
+    pub tools: &'a ToolSet,
+    /// The names the model may call in the coming round; `None` = all of `tools`. Asked before
+    /// every round, so a tool found mid-step becomes callable.
+    pub active_tools: Option<&'a (dyn Fn() -> Vec<String> + Send + Sync)>,
+    /// Rounds of model calls (default 4).
+    pub max_steps: u32,
+    pub max_output_tokens: Option<u32>,
+    pub temperature: Option<f64>,
+    pub reasoning: Option<String>,
+    pub provider_options: Map<String, Value>,
+    pub cancel: CancellationToken,
+    pub timeout_ms: Option<u64>,
+    /// Asked after every round with the usage so far: `true` ends the loop (a run-level limit).
+    pub should_stop: Option<&'a (dyn Fn(&Usage) -> bool + Send + Sync)>,
+    /// Messages the user sent since the last round.
+    pub take_updates: Option<&'a (dyn Fn() -> Vec<String> + Send + Sync)>,
+    /// Cap on what the model reads of one tool result, in characters (0 = none).
+    pub max_tool_output_chars: usize,
+}
+
+impl<'a> ToolLoopOptions<'a> {
+    pub fn new(prompt: impl Into<String>, tools: &'a ToolSet) -> Self {
+        ToolLoopOptions {
+            prompted: false,
+            system: None,
+            cache_system: false,
+            prompt: prompt.into(),
+            tools,
+            active_tools: None,
+            max_steps: 4,
+            max_output_tokens: None,
+            temperature: None,
+            reasoning: None,
+            provider_options: Map::new(),
+            cancel: CancellationToken::new(),
+            timeout_ms: None,
+            should_stop: None,
+            take_updates: None,
+            max_tool_output_chars: 0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolLoopResult {
+    /// Everything the model said, the rounds joined.
+    pub text: String,
+    pub tool_calls: Vec<ToolCall>,
+    pub usage: Usage,
+    /// The loop ended because `should_stop` said so.
+    pub stopped_by_budget: bool,
+    pub finish_reason: Option<FinishReason>,
+}
+
+fn active_of(o: &ToolLoopOptions<'_>) -> Option<Vec<String>> {
+    o.active_tools.map(|f| f())
+}
+
+/// Run the loop in the mode `options.prompted` names.
+pub async fn run_tool_loop(
+    model: &dyn LanguageModel,
+    options: ToolLoopOptions<'_>,
+    observer: &mut dyn ToolLoopObserver,
+) -> Result<ToolLoopResult> {
+    let (cancel, timeout) = (options.cancel.clone(), options.timeout_ms);
+    if options.prompted {
+        guarded(&cancel, timeout, run_prompted(model, options, observer)).await
+    } else {
+        guarded(&cancel, timeout, run_native(model, options, observer)).await
+    }
+}
+
+struct Parsed {
+    call: ModelToolCall,
+    input: Value,
+    error: Option<Error>,
+}
+
+async fn run_native(
+    model: &dyn LanguageModel,
+    o: ToolLoopOptions<'_>,
+    observer: &mut dyn ToolLoopObserver,
+) -> Result<ToolLoopResult> {
+    let mut messages = vec![ModelMessage::user(o.prompt.clone())];
+    let mut out = ToolLoopResult {
+        text: String::new(),
+        tool_calls: vec![],
+        usage: Usage::default(),
+        stopped_by_budget: false,
+        finish_reason: None,
+    };
+    for round in 1..=o.max_steps.max(1) {
+        if o.cancel.is_cancelled() {
+            return Err(Error::aborted());
+        }
+        if round > 1
+            && let Some(said) = o.take_updates.map(|f| f()).filter(|s| !s.is_empty())
+        {
+            messages.push(ModelMessage::user(render_user_messages(&said)));
+        }
+        let active = active_of(&o);
+        let offered: Vec<ToolSpec> = o
+            .tools
+            .iter()
+            .filter(|(name, _)| active.as_ref().is_none_or(|a| a.contains(name)))
+            .map(|(name, t)| ToolSpec {
+                name: name.clone(),
+                description: t.description.clone(),
+                input_schema: t.input_schema.clone(),
+            })
+            .collect();
+        let call = CallOptions {
+            system: o.system.clone(),
+            cache_system: o.cache_system,
+            messages: messages.clone(),
+            tool_choice: (!offered.is_empty()).then_some(ToolChoice::Auto),
+            tools: offered.clone(),
+            max_output_tokens: o.max_output_tokens,
+            temperature: o.temperature,
+            reasoning: o.reasoning.clone(),
+            provider_options: o.provider_options.clone(),
+            cancel: o.cancel.clone(),
+            ..Default::default()
+        };
+        let (mut round_text, mut reasoning, mut signature) = (String::new(), String::new(), None);
+        let mut calls: Vec<ModelToolCall> = vec![];
+        let mut stream = model.do_stream(call).await?;
+        while let Some(part) = stream.next().await {
+            match part? {
+                StreamPart::TextDelta(d) if !d.is_empty() => {
+                    observer.text_delta(&d);
+                    round_text.push_str(&d);
+                }
+                StreamPart::ReasoningDelta(d) if !d.is_empty() => {
+                    observer.reasoning_delta(&d);
+                    reasoning.push_str(&d);
+                }
+                StreamPart::ReasoningSignature(s) => signature = Some(s),
+                StreamPart::ToolCall(c) => calls.push(c),
+                StreamPart::Finish {
+                    finish_reason,
+                    usage,
+                } => {
+                    out.finish_reason = Some(finish_reason);
+                    out.usage.add(&usage);
+                }
+                _ => {}
+            }
+        }
+        drop(stream);
+        out.text.push_str(&round_text);
+        let mut parsed: Vec<Parsed> = vec![];
+        for c in calls {
+            let text = if c.input_text.is_empty() {
+                "{}"
+            } else {
+                c.input_text.as_str()
+            };
+            let decoded = serde_json::from_str::<Value>(text).ok();
+            let tool = o.tools.get(&c.tool_name);
+            let allowed = active.as_ref().is_none_or(|a| a.contains(&c.tool_name));
+            let (input, error) = if tool.is_none() || !allowed {
+                let names: Vec<&str> = offered.iter().map(|t| t.name.as_str()).collect();
+                let available = if names.is_empty() {
+                    "No tools are available.".to_string()
+                } else {
+                    format!("Available tools: {}.", names.join(", "))
+                };
+                (
+                    decoded.unwrap_or(Value::String(c.input_text.clone())),
+                    Some(Error::NoSuchTool(format!(
+                        "Model tried to call unavailable tool '{}'. {available}",
+                        c.tool_name
+                    ))),
+                )
+            } else {
+                match (tool, decoded) {
+                    (_, None) => (
+                        Value::String(c.input_text.clone()),
+                        Some(Error::InvalidToolInput(format!(
+                            "Invalid input for tool {}: the arguments are not JSON: {}",
+                            c.tool_name,
+                            clip(&c.input_text, 200)
+                        ))),
+                    ),
+                    (Some(tool), Some(input)) if !tool.raw_input => {
+                        match validate_json_schema(&tool.input_schema, &input, "") {
+                            Some(problem) => (
+                                input,
+                                Some(Error::InvalidToolInput(format!(
+                                    "Invalid input for tool {}: {problem}",
+                                    c.tool_name
+                                ))),
+                            ),
+                            None => (strip_unknown(&tool.input_schema, input), None),
+                        }
+                    }
+                    (_, Some(input)) => (input, None),
+                }
+            };
+            observer.tool_call(&c.tool_name, &input);
+            parsed.push(Parsed {
+                call: c,
+                input,
+                error,
+            });
+        }
+        let results = futures::future::join_all(parsed.iter().map(|p| async {
+            if let Some(err) = &p.error {
+                return Err(err.clone());
+            }
+            let tool = &o.tools[&p.call.tool_name];
+            let ctx = ToolCallContext {
+                tool_call_id: p.call.tool_call_id.clone(),
+                cancel: o.cancel.clone(),
+                run: None,
+            };
+            (tool.execute)(p.input.clone(), ctx).await
+        }))
+        .await;
+        let mut result_parts = vec![];
+        for (p, r) in parsed.iter().zip(results) {
+            let (output, ok, shown) = match r {
+                Ok(v) => {
+                    let shown = limit_model_output(&v, o.max_tool_output_chars);
+                    (v, true, shown)
+                }
+                Err(err) => {
+                    let message = Value::String(err.to_string());
+                    let shown = ToolResultOutput {
+                        kind: OutputKind::ErrorText,
+                        value: message.clone(),
+                    };
+                    (message, false, shown)
+                }
+            };
+            observer.tool_result(&p.call.tool_name, &output, ok);
+            out.tool_calls.push(ToolCall {
+                name: p.call.tool_name.clone(),
+                input: p.input.clone(),
+                output,
+                ok,
+            });
+            result_parts.push(ContentPart::ToolResult {
+                tool_call_id: p.call.tool_call_id.clone(),
+                tool_name: p.call.tool_name.clone(),
+                output: shown,
+            });
+        }
+        if o.cancel.is_cancelled() {
+            return Err(Error::aborted());
+        }
+        if parsed.is_empty() {
+            break;
+        }
+        let mut content = vec![];
+        if !reasoning.is_empty() || signature.is_some() {
+            content.push(ContentPart::Reasoning {
+                text: reasoning,
+                signature,
+            });
+        }
+        if !round_text.is_empty() {
+            content.push(ContentPart::Text(round_text));
+        }
+        content.extend(parsed.into_iter().map(|p| ContentPart::ToolCall {
+            tool_call_id: p.call.tool_call_id,
+            tool_name: p.call.tool_name,
+            input: p.input,
+            signature: p.call.signature,
+        }));
+        messages.push(ModelMessage {
+            role: Role::Assistant,
+            content,
+        });
+        messages.push(ModelMessage {
+            role: Role::Tool,
+            content: result_parts,
+        });
+        if o.should_stop.is_some_and(|f| f(&out.usage)) {
+            out.stopped_by_budget = true;
+            break;
+        }
+    }
+    out.text = out.text.trim().to_string();
+    Ok(out)
+}
+
+fn tool_results_prompt(results: &[ToolCall], new_tools: &str, said: &[String]) -> String {
+    let lines: Vec<String> = results
+        .iter()
+        .map(|r| {
+            format!(
+                "- {} {} → {}: {}",
+                r.name,
+                clip(&r.input.to_string(), 160),
+                if r.ok { "ok" } else { "FAILED" },
+                clip(&r.output.to_string(), 400)
+            )
+        })
+        .collect();
+    let mut out = format!("TOOL RESULTS:\n{}\n", lines.join("\n"));
+    if !new_tools.is_empty() {
+        out.push_str(&format!(
+            "\nTOOLS NOW AVAILABLE (call them by these exact names):\n{new_tools}\n"
+        ));
+    }
+    if !said.is_empty() {
+        out.push_str(&format!("\n{}\n", render_user_messages(said)));
+    }
+    out.push_str(
+        "\nContinue THIS step using the results above. Reply with a single JSON object, nothing else:\n\
+{ \"reply\": string, \"actions\": [ { \"tool\": string, \"args\": object } ] }\n\
+- If the step is now complete: \"actions\": [] and a short outcome in \"reply\".\n\
+- Otherwise emit ONLY the remaining or corrective calls — never repeat a successful call.",
+    );
+    out
+}
+
+async fn run_prompted(
+    model: &dyn LanguageModel,
+    o: ToolLoopOptions<'_>,
+    observer: &mut dyn ToolLoopObserver,
+) -> Result<ToolLoopResult> {
+    let max_rounds = o.max_steps.max(1);
+    let callable = || -> ToolSet {
+        match active_of(&o) {
+            None => o.tools.clone(),
+            Some(active) => o
+                .tools
+                .iter()
+                .filter(|(name, _)| active.contains(name))
+                .map(|(name, t)| (name.clone(), t.clone()))
+                .collect(),
+        }
+    };
+    let mut messages = vec![ModelMessage::user(o.prompt.clone())];
+    let mut out = ToolLoopResult {
+        text: String::new(),
+        tool_calls: vec![],
+        usage: Usage::default(),
+        stopped_by_budget: false,
+        finish_reason: None,
+    };
+    let mut seen = std::collections::HashSet::new();
+    for round in 1..=max_rounds {
+        if o.cancel.is_cancelled() {
+            break;
+        }
+        if o.should_stop.is_some_and(|f| f(&out.usage)) {
+            out.stopped_by_budget = true;
+            break;
+        }
+        let before: Vec<String> = callable().keys().cloned().collect();
+        let result = model
+            .do_generate(CallOptions {
+                system: o.system.clone(),
+                cache_system: o.cache_system,
+                messages: messages.clone(),
+                max_output_tokens: o.max_output_tokens,
+                temperature: o.temperature,
+                reasoning: o.reasoning.clone(),
+                provider_options: o.provider_options.clone(),
+                cancel: o.cancel.clone(),
+                ..Default::default()
+            })
+            .await?;
+        out.usage.add(&result.usage);
+        out.finish_reason = Some(result.finish_reason);
+        let parsed = parse_executor_response(&result.text);
+        out.text = parsed.reply.clone();
+        if parsed.reply.contains(BLOCKER_TOKEN) || parsed.actions.is_empty() {
+            break;
+        }
+        let batch: Vec<Value> = parsed
+            .actions
+            .iter()
+            .map(|a| json!({"tool": a.tool, "args": a.args}))
+            .collect();
+        if !seen.insert(Value::Array(batch).to_string()) {
+            break; // the same calls again: the model is going in circles
+        }
+        let mut results = vec![];
+        for action in &parsed.actions {
+            if o.cancel.is_cancelled() {
+                break;
+            }
+            observer.tool_call(&action.tool, &Value::Object(action.args.clone()));
+            let rec = dispatch(action, &callable(), &o.cancel, None).await;
+            observer.tool_result(&rec.name, &rec.output, rec.ok);
+            out.tool_calls.push(rec.clone());
+            results.push(rec);
+        }
+        if round == max_rounds || o.cancel.is_cancelled() {
+            break;
+        }
+        let now = callable();
+        let added: ToolSet = now
+            .into_iter()
+            .filter(|(n, _)| !before.contains(n))
+            .collect();
+        let new_tools = if added.is_empty() {
+            String::new()
+        } else {
+            render_catalog(&added)
+        };
+        let said = o.take_updates.map(|f| f()).unwrap_or_default();
+        messages.push(ModelMessage {
+            role: Role::Assistant,
+            content: vec![ContentPart::Text(result.text)],
+        });
+        messages.push(ModelMessage::user(tool_results_prompt(
+            &results, &new_tools, &said,
+        )));
+    }
+    if !out.text.is_empty() {
+        observer.text_delta(&out.text);
+    }
+    Ok(out)
+}
