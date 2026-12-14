@@ -5,8 +5,8 @@ use dudko_agent::config::{AgentConfig, OutputCap, output_cap_notice, stage_outpu
 use dudko_agent::limits::check_limits;
 use dudko_agent::memory::compress::{estimate_tokens, resolve_compaction};
 use dudko_agent::parse::{
-    looks_like_json, parse_executor_response, parse_plain_text, parse_planner_response,
-    parse_replanner_response, strip_thinking,
+    looks_like_json, normalize_steps, parse_executor_response, parse_plain_text,
+    parse_planner_response, parse_replanner_response, strip_thinking,
 };
 use dudko_agent::providers::reasoning::{
     map_reasoning_to_provider_budget, map_reasoning_to_provider_effort, resolve_google_thinking,
@@ -49,6 +49,85 @@ fn planner_steps_are_distinct_non_empty_strings() {
     let r =
         parse_planner_response(r#"{"plan": ["look it up", " Look it up ", 7, "", "write it"]}"#);
     assert_eq!(r.plan, vec!["look it up", "write it"]);
+}
+
+// Phi-4-mini-instruct on the device (temperature 0) answered the planner's
+// `"plan": ["step text"]` with objects. Each is one step, not nothing: an empty plan cost a second
+// planner call.
+#[test]
+fn an_object_item_is_one_step_from_its_string_and_number_values() {
+    let steps = |v: serde_json::Value| normalize_steps(Some(&v), 12);
+    // One string.
+    assert_eq!(
+        steps(json!([{"step": " Look up the order "}])),
+        vec!["Look up the order"]
+    );
+    // Several strings (the measured reply).
+    assert_eq!(
+        steps(json!([{"step": "lookup_order", "detail": "!lookup_order(order_id: 'A-1042')"}])),
+        vec!["lookup_order: !lookup_order(order_id: 'A-1042')"]
+    );
+    // Numbers: an integer without a fraction, a fraction as it is; an exponent-sized one left out.
+    assert_eq!(
+        steps(json!([
+            {"id": 1, "step": "Look up", "weight": 2.5, "whole": 3.0, "big": 1e21, "tiny": 1e-9}
+        ])),
+        vec!["1: Look up: 2.5: 3"]
+    );
+    // Nested objects and arrays, booleans, nulls and blank strings are ignored.
+    assert_eq!(
+        steps(json!([{
+            "step": "Call the tool",
+            "args": {"id": "A-1042"},
+            "tools": ["lookup"],
+            "done": false,
+            "x": null,
+            "y": " "
+        }])),
+        vec!["Call the tool"]
+    );
+    // Nothing usable: dropped, as are an array item and a bare number.
+    assert!(steps(json!([{}, {"args": {"a": "b"}}, {"ok": true}, ["a"], 5, null])).is_empty());
+}
+
+#[test]
+fn steps_of_strings_and_objects_mixed_keep_order_dedupe_and_cap() {
+    assert_eq!(
+        normalize_steps(
+            Some(
+                &json!(["First", {"step": "Second"}, {"step": "first"}, " third ", {"a": "x", "b": "y"}])
+            ),
+            12
+        ),
+        vec!["First", "Second", "third", "x: y"]
+    );
+    assert_eq!(
+        normalize_steps(Some(&json!([{"step": "a"}, "b", {"step": "c"}, "d"])), 2),
+        vec!["a", "b"]
+    );
+    let many: Vec<serde_json::Value> = (0..20).map(|i| json!({"step": format!("s{i}")})).collect();
+    assert_eq!(normalize_steps(Some(&json!(many)), 12).len(), 12);
+    // Strings alone behave as before.
+    assert_eq!(
+        normalize_steps(Some(&json!(["a", " a ", "b", 5, null, ""])), 2),
+        vec!["a", "b"]
+    );
+}
+
+#[test]
+fn a_plan_of_objects_is_a_plan_and_skills_stay_names() {
+    let r = parse_planner_response(
+        r#"{ "reply": "", "plan": [ { "step": "lookup_order", "detail": "!lookup_order(order_id: 'A-1042')" } ], "skills": [ { "name": "orders" }, "billing" ] }"#,
+    );
+    assert_eq!(
+        r.plan,
+        vec!["lookup_order: !lookup_order(order_id: 'A-1042')"]
+    );
+    assert_eq!(r.skills, vec!["billing"]);
+    let re = parse_replanner_response(
+        r#"{ "decision": "revise", "reason": "r", "plan": [ { "step": "Retry", "n": 2 }, "Report" ] }"#,
+    );
+    assert_eq!(re.plan, vec!["Retry: 2", "Report"]);
 }
 
 #[test]

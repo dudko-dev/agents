@@ -100,14 +100,38 @@ const asObject = (text: string): Record<string, unknown> | undefined => {
     : undefined
 }
 
-/** Trim, drop empties, de-duplicate (case-insensitive), cap length. */
-export const normalizeSteps = (arr: unknown, cap = 12): string[] => {
+// A number a step may carry, written the same way by every port of the core: an integer without
+// a fraction, anything else as it is. Outside this range the languages print exponents their own
+// way, so such a number is left out.
+const stepNumber = (n: number): string =>
+  Number.isFinite(n) && Math.abs(n) < 1e15 && (n === 0 || Math.abs(n) >= 1e-6) ? String(n) : ''
+
+/**
+ * A step a small model wrote as an object (`{ "step": "lookup_order", "detail": "…" }`) instead
+ * of a string: its string and number values, in order, as one line. Nested objects and arrays,
+ * booleans and nulls are left out; an object with no text is no step.
+ */
+const stepOfObject = (obj: Record<string, unknown>): string => {
+  const parts: string[] = []
+  for (const key of Object.keys(obj)) {
+    const v = obj[key]
+    const part = typeof v === 'string' ? v.trim() : typeof v === 'number' ? stepNumber(v) : ''
+    if (part) parts.push(part)
+  }
+  return parts.join(': ')
+}
+
+const normalizeItems = (arr: unknown, cap: number, objects: boolean): string[] => {
   if (!Array.isArray(arr)) return []
   const seen: Record<string, boolean> = {}
   const out: string[] = []
   for (const s of arr) {
-    if (out.length >= cap || typeof s !== 'string') continue
-    const step = s.trim()
+    if (out.length >= cap) continue
+    let step: string
+    if (typeof s === 'string') step = s.trim()
+    else if (objects && s && typeof s === 'object' && !Array.isArray(s)) {
+      step = stepOfObject(s as Record<string, unknown>)
+    } else continue
     const key = step.toLowerCase()
     if (!step || seen[key]) continue
     seen[key] = true
@@ -115,6 +139,15 @@ export const normalizeSteps = (arr: unknown, cap = 12): string[] => {
   }
   return out
 }
+
+/**
+ * Trim, drop empties, de-duplicate (case-insensitive), cap length. An item that is an object
+ * becomes one step from its string and number values (see `stepOfObject`).
+ */
+export const normalizeSteps = (arr: unknown, cap = 12): string[] => normalizeItems(arr, cap, true)
+
+/** Names (the planner's `skills`): strings only - an object is never read as a name. */
+const normalizeNames = (arr: unknown, cap = 12): string[] => normalizeItems(arr, cap, false)
 
 /** Decode a JSON string body (\" \\n \\uXXXX …); falls back to the raw text. */
 const decodeJsonString = (body: string): string => {
@@ -183,13 +216,13 @@ export const parsePlannerResponse = (raw: string): PlannerResult => {
   const obj = asObject(text)
   if (obj) {
     const reply = typeof obj.reply === 'string' ? obj.reply.trim() : ''
-    return { reply, plan: normalizeSteps(obj.plan), skills: normalizeSteps(obj.skills) }
+    return { reply, plan: normalizeSteps(obj.plan), skills: normalizeNames(obj.skills) }
   }
   if (/"plan"\s*:/.test(text)) {
     return {
       reply: salvageString(text, 'reply'),
       plan: normalizeSteps(salvageStringArray(text, 'plan')),
-      skills: normalizeSteps(salvageStringArray(text, 'skills')),
+      skills: normalizeNames(salvageStringArray(text, 'skills')),
     }
   }
   return { reply: looksLikeJson(text) ? '' : text.trim(), plan: [], skills: [] }
