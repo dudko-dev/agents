@@ -81,8 +81,8 @@ void main() {
     expect(find.text('Apache-2.0 · 386 MB'), findsOneWidget);
     expect(find.text('Qwen2.5 1.5B Instruct'), findsOneWidget);
     expect(find.text('Apache-2.0 · 1.1 GB'), findsOneWidget);
-    expect(find.text('Phi-3 mini 4k Instruct'), findsOneWidget);
-    expect(find.text('MIT · 2.4 GB'), findsOneWidget);
+    expect(find.text('Phi-4 mini Instruct'), findsOneWidget);
+    expect(find.text('MIT · 2.5 GB'), findsOneWidget);
     expect(find.text('Download 386 MB'), findsOneWidget);
     expect(find.text('A file on this device'), findsOneWidget);
     expect(find.text('Choose a GGUF file'), findsOneWidget);
