@@ -5,6 +5,11 @@
 //! event of the run, then the result (or an error). Nothing here knows a scenario by name: the
 //! file only maps the scenario's fields onto the agent's config.
 
+use dudko_agent::mcp::{
+    ConnectMcpOptions, ConnectedMcp, EnterpriseClientCredential, EnterpriseIdTokenSource,
+    EnterpriseIdpOptions, McpAuth, McpEnterpriseOAuthOptions, McpEnterpriseOAuthProvider,
+    McpHttpServerConfig, McpHttpTransport, McpProtocolMode, McpSkillsOptions, connect_mcp_http,
+};
 use dudko_agent::tools::approval::ToolApprovalHandler;
 use dudko_agent::tools::ask_user::AskUserHandler;
 use dudko_agent::{
@@ -15,6 +20,7 @@ use dudko_agent::{
     ToolApprovalConfig, ToolApprovalDecision, ToolApprovalMode, ToolMode, ToolPermission,
     ToolSelectionStrategy, create_agent, define_tool,
 };
+use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::io::{Read, Write};
 use std::sync::Arc;
@@ -56,9 +62,109 @@ async fn run(scenario: &Value) -> Result<Value, Error> {
         .ok_or_else(|| bad("AGENT_CONFORMANCE_MODEL_URL is not set"))?;
     let model_id =
         std::env::var("AGENT_CONFORMANCE_MODEL").unwrap_or_else(|_| "conformance".to_string());
-    let servers = std::env::var("AGENT_CONFORMANCE_MCP_SERVERS").unwrap_or_default();
-    if !servers.is_empty() && servers != "{}" {
-        return Err(bad("the Rust core has no MCP client yet (stage 1)"));
+    // The scenario's MCP servers the runner started, through the core's own connector; their
+    // tools mounted as `<server>__<tool>`.
+    let servers: Value = match std::env::var("AGENT_CONFORMANCE_MCP_SERVERS") {
+        Ok(raw) if !raw.is_empty() => serde_json::from_str(&raw)
+            .map_err(|e| bad(format!("AGENT_CONFORMANCE_MCP_SERVERS is not JSON: {e}")))?,
+        _ => json!({}),
+    };
+    let mut mcp_servers = IndexMap::new();
+    for (name, s) in servers.as_object().into_iter().flatten() {
+        let url = text(s, "url")?;
+        let mut cfg = McpHttpServerConfig::new(url.clone());
+        if s.get("protocol").and_then(Value::as_str) == Some("modern") {
+            cfg.protocol = McpProtocolMode::Modern;
+        }
+        if s.get("transport").and_then(Value::as_str) == Some("sse") {
+            cfg.transport = McpHttpTransport::Sse;
+        }
+        if s.get("skills") == Some(&Value::Bool(true)) {
+            cfg.skills = Some(McpSkillsOptions::default());
+        }
+        if let Some(ent) = s.get("enterprise").filter(|e| e.is_object()) {
+            cfg.auth = Some(McpAuth::Enterprise(Arc::new(enterprise_provider(
+                &url, ent,
+            )?)));
+        }
+        mcp_servers.insert(name.clone(), cfg);
+    }
+    let mcp = if mcp_servers.is_empty() {
+        None
+    } else {
+        Some(connect_mcp_http(mcp_servers, ConnectMcpOptions::default()).await)
+    };
+    let outcome = run_agent(scenario, base_url, model_id, mcp.as_ref()).await;
+    if let Some(mcp) = &mcp {
+        mcp.close().await;
+    }
+    outcome
+}
+
+fn text(v: &Value, key: &str) -> Result<String, Error> {
+    v.get(key)
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .ok_or_else(|| bad(format!("the MCP server's \"{key}\" is missing")))
+}
+
+fn enterprise_provider(url: &str, ent: &Value) -> Result<McpEnterpriseOAuthProvider, Error> {
+    let (idp, auth_server) = (&ent["idp"], &ent["as"]);
+    let secret = |of: &Value| -> Result<EnterpriseClientCredential, Error> {
+        Ok(EnterpriseClientCredential {
+            client_secret: Some(text(of, "clientSecret")?),
+            ..Default::default()
+        })
+    };
+    // The single sign-on a harness cannot perform: a fresh ID token from the test IdP.
+    let endpoint = text(ent, "idTokenEndpoint")?;
+    let get_id_token: EnterpriseIdTokenSource = Arc::new(move || {
+        let endpoint = endpoint.clone();
+        Box::pin(async move {
+            let res = reqwest::get(&endpoint).await.map_err(|e| e.to_string())?;
+            let body: Value = res.json().await.map_err(|e| e.to_string())?;
+            body.get("id_token")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .ok_or_else(|| "the test IdP sent no id_token".to_string())
+        })
+    });
+    Ok(McpEnterpriseOAuthProvider::new(
+        McpEnterpriseOAuthOptions {
+            server_url: url.to_string(),
+            client_id: text(auth_server, "clientId")?,
+            credential: secret(auth_server)?,
+            idp: EnterpriseIdpOptions {
+                token_endpoint: text(idp, "tokenEndpoint")?,
+                issuer: Some(text(idp, "issuer")?),
+                client_id: text(idp, "clientId")?,
+                credential: secret(idp)?,
+            },
+            get_id_token,
+            expected_issuer: Some(text(auth_server, "issuer")?),
+            scope: None,
+            storage: None,
+            expiry_skew_seconds: 30,
+            on_log: None,
+            now: None,
+        },
+    )?)
+}
+
+async fn run_agent(
+    scenario: &Value,
+    base_url: String,
+    model_id: String,
+    mcp: Option<&ConnectedMcp>,
+) -> Result<Value, Error> {
+    for r in mcp.map(ConnectedMcp::results).unwrap_or_default() {
+        if !r.connected {
+            return Err(bad(format!(
+                "MCP server {}: {}",
+                r.name,
+                r.error.unwrap_or_default()
+            )));
+        }
     }
     let agent = scenario.get("agent").cloned().unwrap_or(json!({}));
     let mut config =
@@ -142,6 +248,9 @@ async fn run(scenario: &Value) -> Result<Value, Error> {
         )
         .read_only(t.get("readOnly") == Some(&Value::Bool(true)));
         config.tools.insert(name.to_string(), tool);
+    }
+    if let Some(mcp) = mcp {
+        config.tools.extend(mcp.tools());
     }
 
     let memory = Arc::new(MemoryStore::new());
