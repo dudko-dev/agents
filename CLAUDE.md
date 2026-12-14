@@ -83,7 +83,9 @@ package, six private apps and private examples (with their shared package):
   and shapes, prompts (`src/texts.rs` is GENERATED from the Dart port's strings; its `--check` is
   part of `rust:format-check`) and decisions; providers over plain HTTP (OpenAI-compatible,
   Anthropic, Gemini), its own conformance harness for agent-protocol's core scenarios. Stage 1 is
-  the core loop: no MCP, no Orchestrator mode, no gateway yet (its README's "Not yet"). A change
+  the core loop, stage 2a the MCP client (`src/mcp/`: both protocol revisions, HTTP+SSE, OAuth,
+  enterprise authorization, MCP skills - a security boundary, its guards in the crate's
+  `CLAUDE.md`): no Orchestrator mode, no gateway yet (its README's "Not yet"). A change
   to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
   `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
   `ci.yml`'s "Rust core" job. Its own `CLAUDE.md` has the rules.

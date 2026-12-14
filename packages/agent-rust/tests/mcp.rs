@@ -604,11 +604,16 @@ async fn guard_a_request_never_answered_fails_at_its_deadline_a_connect_at_its_o
     cfg.request_timeout_ms = 300;
     let t = McpTransport::new(cfg);
     t.connect(McpProtocolMode::Legacy, None).await.unwrap();
+    let started = std::time::Instant::now();
     let err = t
         .request("tools/list", None, McpRequestOptions::default())
         .await
         .unwrap_err();
     assert!(matches!(err, McpError::Timeout(_)), "{err:?}");
+    assert!(
+        started.elapsed() < Duration::from_secs(3),
+        "at ITS deadline (300 ms)"
+    );
     // A call that is stopped fails as stopped, at once.
     let cancel = tokio_util::sync::CancellationToken::new();
     let stop = cancel.clone();
@@ -631,7 +636,7 @@ async fn guard_a_request_never_answered_fails_at_its_deadline_a_connect_at_its_o
             .error
             .as_deref()
             .unwrap()
-            .contains("timed out")
+            .contains("connect timed out after 500 ms")
     );
 }
 

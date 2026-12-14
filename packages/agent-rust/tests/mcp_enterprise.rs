@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use base64::Engine;
 use dudko_agent::mcp::*;
 use indexmap::IndexMap;
-use mcp_support::{LocalMcp, call_tool};
+use mcp_support::{LocalMcp, Resp, call_tool, fake};
 use ring::signature::{ECDSA_P256_SHA256_FIXED, ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair};
 use serde_json::{Map, Value, json};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -751,4 +751,92 @@ async fn a_signer_that_fails_the_same_short_error_through_the_provider() {
     );
     assert!(!err.message.contains("hsm-pin"), "{}", err.message);
     assert_eq!(count(&s.state(), "tokenRequests"), 0);
+}
+
+#[tokio::test]
+async fn guard_only_the_access_token_is_stored_whatever_the_authorization_server_sends() {
+    let base: Arc<Mutex<String>> = Arc::default();
+    let at = base.clone();
+    let refresh = format!("refresh-{}", 7);
+    let extra = refresh.clone();
+    let f = fake(move |req| {
+        let base = at.lock().unwrap().clone();
+        if req
+            .path
+            .starts_with("/.well-known/oauth-protected-resource")
+        {
+            Resp::Json(
+                200,
+                json!({"resource": format!("{base}/mcp"), "authorization_servers": [base]}),
+            )
+        } else if req.path.starts_with("/.well-known/") {
+            Resp::Json(
+                200,
+                json!({"issuer": base, "token_endpoint": format!("{base}/token")}),
+            )
+        } else if req.path == "/idp" {
+            Resp::Json(
+                200,
+                json!({
+                    "issued_token_type": "urn:ietf:params:oauth:token-type:id-jag",
+                    "access_token": "the-id-jag",
+                    "token_type": "N_A",
+                }),
+            )
+        } else if req.path == "/token" {
+            // A server that sends more than the grant allows.
+            Resp::Json(
+                200,
+                json!({
+                    "access_token": "access-1",
+                    "token_type": "Bearer",
+                    "expires_in": 3600,
+                    "refresh_token": extra,
+                    "id_token": "an-id-token",
+                    "anything": "else",
+                }),
+            )
+        } else {
+            Resp::Status(404, vec![])
+        }
+    })
+    .await;
+    *base.lock().unwrap() = f.url.clone();
+    let storage = Arc::new(MemoryOAuthStorage::new());
+    let p = McpEnterpriseOAuthProvider::new(McpEnterpriseOAuthOptions {
+        server_url: format!("{}/mcp", f.url),
+        client_id: "c".into(),
+        credential: Default::default(),
+        idp: EnterpriseIdpOptions {
+            token_endpoint: format!("{}/idp", f.url),
+            issuer: None,
+            client_id: "c".into(),
+            credential: Default::default(),
+        },
+        get_id_token: fixed_token("the-id-token"),
+        expected_issuer: None,
+        scope: None,
+        storage: Some(storage.clone()),
+        expiry_skew_seconds: 30,
+        on_log: None,
+        now: None,
+    })
+    .unwrap();
+    authorize(&p).await.unwrap();
+    let stored: String = storage
+        .keys()
+        .iter()
+        .filter_map(|k| storage.peek(k))
+        .collect();
+    assert!(stored.contains("access-1"), "{stored}");
+    for never in [
+        refresh.as_str(),
+        "refresh_token",
+        "an-id-token",
+        "the-id-jag",
+        "the-id-token",
+        "anything",
+    ] {
+        assert!(!stored.contains(never), "{never} is stored: {stored}");
+    }
 }
