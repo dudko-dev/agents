@@ -28,7 +28,13 @@ avoided goes in the README.
 - `lib/src/controller/` — `controller.dart` (`AgentController`, `AgentSnapshot`, answers),
   `remote_controller.dart` (agent-protocol: sessions, messages, answers, stop, SSE with
   `Last-Event-ID`, the restore hold, steering, questions, the protocol version), `sse.dart`,
-  `local_controller.dart` (the Dart core), `queues.dart` (consent + question queues).
+  `local_controller.dart` (the Dart core), `queues.dart` (consent + question queues),
+  `thinking.dart` (a port of agent-web-ui's `thinking.ts`: the levels a chat offers, `'auto'` =
+  nothing sent, `'off'` = `'none'`; `AgentController` keeps the state for both controllers -
+  `setThinking`, `setThinkingLevels`, the snapshot's `thinking` / `thinkingLevels`; the local one
+  passes it as `RunOptions.thinking`, the remote one as the message's `thinking`. A change to that
+  TypeScript file or to the controllers' use of it is made here too: `test/thinking_test.dart`,
+  the controllers' tests).
 - `lib/src/vault/` — `vault.dart` (`SecretVault`, `ProviderCredentialStore`), `vault_io.dart`
   (flutter_secure_storage), `vault_web.dart` (WebCrypto + IndexedDB), picked by a conditional
   export (`vault_platform.dart`).
@@ -77,7 +83,8 @@ avoided goes in the README.
   `--check`; every condition is mutation-checked against those cases. A change to those
   TypeScript files is made here too. Widgets: `widgets/composer.dart` (`AgentComposer`,
   `agentCommands`, `composerMessage`), `widgets/model_menu.dart` (the model chip / menu / picker,
-  the thinking chip); `test/composer_test.dart` (what a person does, 320 / 390 px, the guidelines).
+  the thinking chip; `thinkingChipOf` makes it from the controller for `AgentChat.showThinking` -
+  off by default, a host's `thinking` chip wins, `/think` only with a chip); `test/composer_test.dart` (what a person does, 320 / 390 px, the guidelines).
 - `lib/src/files/` — `html_preview.dart` (agent-web-ui's `html-preview.ts`: the sandboxed frame's
   security core - the policy, the tokens, the policy first, the shell; `buildSandboxedHostPage`, a
   device WebView's page around the same shell), `named_files.dart` (`named-files.ts` +
@@ -149,7 +156,10 @@ own archive). Dart's formatter, page width 100; `flutter analyze --fatal-infos` 
 ## Conformance
 
 - The traces are the web UI's snapshot after each frame; this controller must reach the same JSON
-  (minus the event log). Never edit a trace; when agent-protocol regenerates them (a known gap
+  (minus the event log, and minus `thinking` / `thinkingLevels`, which agent-protocol's `stateOf`
+  leaves out of a trace: the test's `stateOf` drops the same two and checks that the snapshot has
+  them). A trace whose scenario's first message carries a `thinking` is replayed with that level
+  picked, and the POST is compared. Never edit a trace; when agent-protocol regenerates them (a known gap
   fixed upstream, a reducer change), this port follows main in the same pull request.
 - The reference test plays `conformance/scenarios/*.json` through the controller; a step the
   runner does not know fails it - a new scenario step is added to the runner here.

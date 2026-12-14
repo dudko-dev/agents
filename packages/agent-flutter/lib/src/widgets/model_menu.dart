@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../composer/composer_logic.dart';
 import '../composer/model_search.dart';
+import '../controller/controller.dart';
 import '../l10n/labels.dart';
 import '../theme/theme.dart';
 import 'parts.dart';
@@ -78,11 +79,35 @@ class ComposerThinkingChip {
   final ValueChanged<String> onChange;
 }
 
-/// The default thinking levels, named in the labels' language.
+/// The default thinking levels of a host's own chip, named in the labels' language (the
+/// catalogs' `thinking.*`: `off` = the provider's default, `none` = thinking switched off).
 List<({String id, String label})> defaultThinkingLevels(AgentLabels l) => [
   for (final id in const ['off', 'none', 'low', 'medium', 'high'])
-    (id: id, label: l.t('thinkingLevel.$id')),
+    (id: id, label: l.t('thinking.$id')),
 ];
+
+/// The name of one of the controller's thinking levels (`ThinkingChoice`): 'auto' reads as the
+/// labels' "Default" (`thinking.off`), 'off' as "No thinking" (`thinking.none`), the others as
+/// their own (`thinking.low` … `thinking.xhigh`, `thinking.max`).
+String thinkingChoiceLabel(AgentLabels l, String id) => switch (id) {
+  'auto' => l.t('thinking.off'),
+  'off' => l.t('thinking.none'),
+  _ => l.has('thinking.$id') ? l.t('thinking.$id') : id,
+};
+
+/// The composer's thinking chip from the agent's own level (the snapshot's `thinking` /
+/// `thinkingLevels`, `setThinking`) - `AgentChat.showThinking`. Null when fewer than two levels
+/// are offered: there is nothing to pick.
+ComposerThinkingChip? thinkingChipOf(AgentController controller, AgentLabels l) {
+  final snapshot = controller.value;
+  final levels = snapshot.thinkingLevels;
+  if (levels.length < 2) return null;
+  return ComposerThinkingChip(
+    value: snapshot.thinking,
+    options: [for (final id in levels) (id: id, label: thinkingChoiceLabel(l, id))],
+    onChange: controller.setThinking,
+  );
+}
 
 PickerModel _pickerModelOf(ComposerModelOption o) => PickerModel(
   provider: o.provider ?? o.section ?? '',

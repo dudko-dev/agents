@@ -49,6 +49,11 @@ bool matchesWhen(J req, J? when) {
       )) {
     return false;
   }
+  // The request's `reasoning_effort` (the thinking the run asked for: a turn's `thinking`);
+  // null = the request carries none.
+  if (when.containsKey('reasoningEffort') && req['reasoning_effort'] != when['reasoningEffort']) {
+    return false;
+  }
   return true;
 }
 

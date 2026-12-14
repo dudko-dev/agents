@@ -4,7 +4,7 @@
 
 import 'llm/model.dart';
 
-/// 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh'
+/// 'provider-default' | 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 typedef ThinkingLevel = String;
 
 /// `true` -> 'medium'; a level -> that level; a [ThinkingConfig] -> full control.

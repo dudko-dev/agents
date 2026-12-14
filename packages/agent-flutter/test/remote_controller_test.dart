@@ -178,4 +178,180 @@ void main() {
     c.dispose();
     await gw.stream.close();
   });
+
+  // A whole turn on the stream: the run it started ends.
+  void turn(Gateway gw, int n, String id, String input) {
+    gw.frame('$n:0:0', {
+      'type': 'turn.started',
+      'turn': n,
+      'messageIds': [id],
+      'input': input,
+    });
+    gw.frame('$n:1:1', {'type': 'turn.ended', 'turn': n, 'status': 'completed', 'text': 'ok'});
+  }
+
+  test(
+    "thinking: each message carries the person's level (off = none, auto = nothing); a level not offered is refused",
+    () async {
+      final gw = Gateway();
+      final c = RemoteAgentController(
+        baseUrl: 'http://gw.invalid',
+        client: gw.client,
+        newMessageId: () => 'm${gw.posts.length}',
+        thinking: 'high',
+        thinkingLevels: const ['auto', 'off', 'high'],
+      );
+      expect(c.value.thinking, 'high');
+      expect(c.value.thinkingLevels, ['auto', 'off', 'high']);
+      // POST /sessions: the first message.
+      var run = c.run('hello');
+      await settle();
+      expect(gw.posts.last.path, '/sessions');
+      expect(gw.posts.last.body, {'message': 'hello', 'id': 'm0', 'thinking': 'high'});
+      turn(gw, 1, 'm0', 'hello');
+      await run;
+      // POST /messages: 'off' is the protocol's 'none'.
+      expect(c.setThinking('off'), isTrue);
+      expect(c.value.thinking, 'off');
+      run = c.run('again');
+      await settle();
+      expect(gw.posts.last.path, '/sessions/S/messages');
+      expect(gw.posts.last.body, {'text': 'again', 'id': 'm1', 'thinking': 'none'});
+      // A steer carries the level too (a message that becomes the next turn takes it).
+      gw.frame('2:0:0', {
+        'type': 'turn.started',
+        'turn': 2,
+        'messageIds': ['m1'],
+        'input': 'again',
+      });
+      await settle();
+      expect(c.setThinking('high'), isTrue);
+      expect(c.send('and this'), isTrue);
+      await settle();
+      expect(gw.posts.last.body, {
+        'text': 'and this',
+        'id': 'm2',
+        'thinking': 'high',
+        'steer': true,
+      });
+      gw.frame('2:1:1', {'type': 'message.delivered', 'messageId': 'm2', 'text': 'and this'});
+      gw.frame('2:2:2', {'type': 'turn.ended', 'turn': 2, 'status': 'completed', 'text': 'ok'});
+      await run;
+      // 'auto' sends nothing: the server's config decides.
+      expect(c.setThinking('auto'), isTrue);
+      run = c.run('once more');
+      await settle();
+      expect(gw.posts.last.body, {'text': 'once more', 'id': 'm3'});
+      expect(c.send('nor here'), isTrue);
+      await settle();
+      expect(gw.posts.last.body.containsKey('thinking'), isFalse);
+      // Not offered, not a level, the protocol's own word: refused, the snapshot the same object.
+      final before = c.value;
+      expect(c.setThinking('low'), isFalse);
+      expect(c.setThinking('none'), isFalse);
+      expect(c.setThinking('very hard'), isFalse);
+      expect(identical(c.value, before), isTrue);
+      expect(c.value.thinking, 'auto');
+      c.dispose();
+      expect(c.setThinking('high'), isFalse);
+      await gw.stream.close();
+    },
+  );
+
+  test('thinking: every level goes out under its own name; a gateway that only queues gets it '
+      'on the ordinary message too', () async {
+    for (final level in ['low', 'medium', 'high', 'xhigh', 'max']) {
+      final gw = Gateway(steerAllowed: false);
+      final c = RemoteAgentController(
+        baseUrl: 'http://gw.invalid',
+        client: gw.client,
+        newMessageId: () => 'm${gw.posts.length}',
+        thinking: level,
+      );
+      expect(c.value.thinkingLevels, thinkingChoices);
+      unawaited(c.run('go'));
+      await settle();
+      expect(gw.posts.single.body['thinking'], level);
+      gw.frame('1:0:0', {
+        'type': 'turn.started',
+        'turn': 1,
+        'messageIds': ['m0'],
+        'input': 'go',
+      });
+      await settle();
+      expect(c.send('more'), isTrue);
+      await settle();
+      final messages = gw.posts.where((p) => p.path.endsWith('/messages')).toList();
+      expect(messages, hasLength(2));
+      expect(messages.first.body, containsPair('steer', true));
+      expect(messages.last.body, {'text': 'more', 'id': 'm1', 'thinking': level});
+      c.dispose();
+      await gw.stream.close();
+    }
+  });
+
+  test('setThinkingLevels - a live chat offers other levels: the same session, a level no longer '
+      'offered becomes auto, nothing posted until the next message', () async {
+    final gw = Gateway();
+    final c = RemoteAgentController(
+      baseUrl: 'http://gw.invalid',
+      client: gw.client,
+      newMessageId: () => 'm${gw.posts.length}',
+      thinking: 'high',
+      thinkingLevels: const ['auto', 'low', 'high'],
+    );
+    var run = c.run('hello');
+    await settle();
+    turn(gw, 1, 'm0', 'hello');
+    await run;
+    final posts = gw.posts.length;
+    var told = 0;
+    c.addListener(() => told += 1);
+    c.setThinkingLevels(['auto', 'off', 'high']);
+    expect(c.value.thinking, 'high', reason: 'still offered: kept');
+    expect(c.value.thinkingLevels, ['auto', 'off', 'high']);
+    expect(told, 1);
+    // The same levels again (another order, an unknown entry): nothing changes.
+    final same = c.value;
+    c.setThinkingLevels(['high', 'off', 'auto', 'bogus']);
+    expect(identical(c.value, same), isTrue);
+    expect(told, 1);
+    c.setThinkingLevels(['auto', 'low']);
+    expect(c.value.thinking, 'auto');
+    expect(c.value.thinkingLevels, ['auto', 'low']);
+    expect(gw.posts.length, posts, reason: 'nothing sent');
+    expect(c.value.sessionId, 'S');
+    expect(c.setThinking('high'), isFalse, reason: 'refused now');
+    expect(c.setThinking('low'), isTrue);
+    run = c.run('again');
+    await settle();
+    expect(gw.posts.last.path, '/sessions/S/messages', reason: 'the same session');
+    expect(gw.posts.last.body['thinking'], 'low');
+    // Without 'auto' among them: the first level offered.
+    c.setThinkingLevels(['medium', 'high']);
+    expect(c.value.thinking, 'medium');
+    c.dispose();
+    final frozen = c.value;
+    c.setThinkingLevels(['off']);
+    expect(identical(c.value, frozen), isTrue, reason: 'nothing after dispose');
+    await gw.stream.close();
+  });
+
+  test('thinking: the level is told at once while a session is read back', () async {
+    final gw = Gateway();
+    final c = RemoteAgentController(
+      baseUrl: 'http://gw.invalid',
+      client: gw.client,
+      sessionId: 'S',
+    );
+    expect(c.value.restoring, isTrue);
+    var told = 0;
+    c.addListener(() => told += 1);
+    expect(c.setThinking('max'), isTrue);
+    expect(told, 1);
+    expect(c.value.thinking, 'max');
+    expect(c.value.restoring, isTrue);
+    c.dispose();
+    await gw.stream.close();
+  });
 }

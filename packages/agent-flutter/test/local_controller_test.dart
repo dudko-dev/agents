@@ -450,4 +450,155 @@ void main() {
     expect(c.disposed, isTrue);
     expect(await c.run('again'), isNull);
   });
+
+  group('thinking', () {
+    void plain() => model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'ok'},
+    });
+    List<Object?> efforts() => [for (final r in model.requests) r['reasoning_effort']];
+
+    test("the person's level reaches the NEXT run (off = none, auto = nothing); a level not "
+        'offered is refused', () async {
+      plain();
+      final c = LocalAgentController(
+        config().copyWith(thinking: 'medium'),
+        thinkingLevels: const ['auto', 'off', 'high'],
+      );
+      await _until(() => c.value.isReady, 'the agent to be built');
+      expect(c.value.thinking, 'auto');
+      expect(c.value.thinkingLevels, ['auto', 'off', 'high']);
+      // 'auto': the config's thinking decides.
+      await c.run('one');
+      expect(efforts(), isNotEmpty);
+      expect(efforts(), everyElement('medium'), reason: 'the config');
+      var told = 0;
+      c.addListener(() => told += 1);
+      expect(c.setThinking('high'), isTrue);
+      expect(c.value.thinking, 'high');
+      expect(told, 1, reason: 'a change of the snapshot');
+      expect(c.setThinking('high'), isTrue);
+      expect(told, 1, reason: 'the same level changes nothing');
+      plain();
+      await c.run('two');
+      expect(efforts(), isNotEmpty);
+      expect(efforts(), everyElement('high'), reason: 'the run asked for high');
+      expect(c.setThinking('off'), isTrue);
+      plain();
+      await c.run('three');
+      // 'off' is the core's 'none': over Chat Completions no effort is asked for at all - and
+      // the config's 'medium' is not sent either.
+      expect(efforts(), isNotEmpty);
+      expect(efforts(), everyElement(isNull), reason: "'off' is the core's 'none'");
+      // Not offered (and not a level at all): refused, nothing changes.
+      final before = c.value;
+      expect(c.setThinking('low'), isFalse);
+      expect(c.setThinking('max'), isFalse);
+      expect(c.setThinking('none'), isFalse);
+      expect(identical(c.value, before), isTrue);
+      // Other levels offered: the current one stays while it is among them, else the start rule.
+      c.update(
+        c.config,
+        rebuild: false,
+        options: const ThinkingOptions(thinkingLevels: ['auto', 'low']),
+      );
+      expect(c.value.thinking, 'auto');
+      expect(c.value.thinkingLevels, ['auto', 'low']);
+      c.dispose();
+      expect(c.setThinking('low'), isFalse, reason: 'nothing after dispose');
+    });
+
+    test('every level goes to the run under its own name; the initial level is the option when '
+        'offered', () async {
+      plain();
+      final c = LocalAgentController(config(), thinking: 'low');
+      expect(c.value.thinking, 'low');
+      expect(c.value.thinkingLevels, thinkingChoices);
+      await _until(() => c.value.isReady, 'the agent to be built');
+      for (final level in ['low', 'medium', 'high', 'xhigh', 'max']) {
+        expect(c.setThinking(level), isTrue);
+        plain();
+        await c.run('go');
+        expect(efforts(), isNotEmpty);
+        expect(efforts(), everyElement(level));
+      }
+      // 'auto' with nothing in the config: nothing about thinking is sent.
+      expect(c.setThinking('auto'), isTrue);
+      plain();
+      await c.run('go');
+      expect(model.requests.every((r) => !r.containsKey('reasoning_effort')), isTrue);
+      c.dispose();
+      final other = LocalAgentController(
+        config(),
+        autoStart: false,
+        thinking: 'low',
+        thinkingLevels: const ['off', 'high'],
+      );
+      expect(other.value.thinking, 'off', reason: 'not offered, no auto: the first level');
+      other.dispose();
+    });
+
+    test('setThinkingLevels - a live chat offers other levels: no rebuild, a level no longer '
+        'offered becomes auto, nothing sent until the next run', () async {
+      plain();
+      final c = LocalAgentController(config(), thinkingLevels: const ['auto', 'low', 'high']);
+      await _until(() => c.value.isReady, 'the agent to be built');
+      final agent = c.agent;
+      expect(agent, isNotNull);
+      expect(c.setThinking('high'), isTrue);
+      var told = 0;
+      c.addListener(() => told += 1);
+      // Still offered: kept.
+      c.setThinkingLevels(['auto', 'off', 'high']);
+      expect(c.value.thinkingLevels, ['auto', 'off', 'high']);
+      expect(c.value.thinking, 'high');
+      expect(told, 1);
+      // The same levels again (another order, an unknown entry): nothing changes.
+      final same = c.value;
+      c.setThinkingLevels(['high', 'off', 'auto', 'bogus']);
+      expect(identical(c.value, same), isTrue);
+      expect(told, 1);
+      // No longer offered: 'auto'. Nothing was run, the agent is the same one.
+      c.setThinkingLevels(['auto', 'low']);
+      expect(c.value.thinking, 'auto');
+      expect(c.value.thinkingLevels, ['auto', 'low']);
+      expect(model.requests, isEmpty, reason: 'nothing sent');
+      expect(identical(c.agent, agent), isTrue, reason: 'no rebuild');
+      expect(c.setThinking('high'), isFalse, reason: 'the old level is refused now');
+      // Without 'auto' among them: the first level offered.
+      c.setThinkingLevels(['medium', 'high']);
+      expect(c.value.thinking, 'medium');
+      // An update whose options carry the SAME levels as before does not undo it.
+      c.update(
+        c.config,
+        rebuild: false,
+        options: const ThinkingOptions(thinkingLevels: ['auto', 'low', 'high']),
+      );
+      expect(c.value.thinkingLevels, ['medium', 'high']);
+      // A new value of the option is followed.
+      c.update(
+        c.config,
+        rebuild: false,
+        options: const ThinkingOptions(thinkingLevels: ['auto', 'off']),
+      );
+      expect(c.value.thinkingLevels, ['auto', 'off']);
+      expect(c.value.thinking, 'auto');
+      // One level offered at a time (`thinking` + `[thinking]`): taken live.
+      c.update(
+        c.config,
+        rebuild: false,
+        options: const ThinkingOptions(thinking: 'high', thinkingLevels: ['high']),
+      );
+      expect(c.value.thinking, 'high');
+      expect(c.value.thinkingLevels, ['high']);
+      expect(identical(c.agent, agent), isTrue, reason: 'no rebuild');
+      await c.run('go');
+      expect(efforts(), isNotEmpty);
+      expect(efforts(), everyElement('high'));
+      c.dispose();
+      final frozen = c.value;
+      c.setThinkingLevels(['low']);
+      expect(identical(c.value, frozen), isTrue, reason: 'nothing after dispose');
+    });
+  });
 }

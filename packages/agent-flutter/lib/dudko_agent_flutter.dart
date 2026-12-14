@@ -18,6 +18,7 @@ export 'src/controller/local_controller.dart';
 export 'src/controller/queues.dart';
 export 'src/controller/remote_controller.dart';
 export 'src/controller/sse.dart';
+export 'src/controller/thinking.dart';
 export 'src/state/json.dart';
 export 'src/state/pipeline_state.dart';
 export 'src/state/questions.dart';

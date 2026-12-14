@@ -25,7 +25,31 @@ Future<void> settle() async {
 }
 
 /// The trace replayed: the snapshot after the send, then after each frame.
-Future<({Json initial, List<Json> states})> replay(Json trace) async {
+/// What a trace records of the controller's snapshot (agent-protocol's `stateOf`): everything but
+/// the raw event log and the person's settings for the next turn (`thinking`, `thinkingLevels`:
+/// the controller's options, not state folded from the frames).
+Json stateOf(AgentSnapshot snapshot) =>
+    without(snapshot.toJson(), const ['thinking', 'thinkingLevels']);
+
+/// The `thinking` of the message that starts a trace's scenario (its `create` step), if any.
+String? thinkingOf(Json trace) {
+  final file = Directory('../agent-protocol/conformance/scenarios')
+      .listSync()
+      .whereType<File>()
+      .where((f) => f.path.endsWith('.json'))
+      .map((f) => (jsonDecode(f.readAsStringSync()) as Map).cast<String, Object?>())
+      .where((s) => s['name'] == trace['scenario']);
+  if (file.isEmpty) return null;
+  for (final step in (file.first['steps'] as List).cast<Map<String, Object?>>()) {
+    if (step['do'] == 'create') return (step['message'] as Map?)?['thinking'] as String?;
+  }
+  return null;
+}
+
+Future<({Json initial, List<Json> states, List<Json> posts, List<AgentSnapshot> snapshots})> replay(
+  Json trace, {
+  String? thinking,
+}) async {
   final steps = (trace['steps'] as List).cast<Map<String, Object?>>();
   final frames = [for (final s in steps) (s['frame'] as Map).cast<String, Object?>()];
   var firstId = 'm-1';
@@ -37,8 +61,14 @@ Future<({Json initial, List<Json> states})> replay(Json trace) async {
     }
   }
   final body = StreamController<List<int>>();
-  final client = MockClient.streaming((request, _) async {
+  final posts = <Json>[];
+  final snapshots = <AgentSnapshot>[];
+  final client = MockClient.streaming((request, sent) async {
     final url = request.url.toString();
+    if (request.method == 'POST') {
+      final text = await sent.bytesToString();
+      posts.add((jsonDecode(text.isEmpty ? '{}' : text) as Map).cast<String, Object?>());
+    }
     if (request.method == 'POST' && url.endsWith('/sessions')) {
       return http.StreamedResponse(
         Stream.value(utf8.encode(jsonEncode({'sessionId': 'SESSION', 'messageId': firstId}))),
@@ -63,21 +93,25 @@ Future<({Json initial, List<Json> states})> replay(Json trace) async {
     reconnectMaxMs: 60000,
     now: () => traceEpoch + tick * 1000,
     newMessageId: () => firstId,
+    // The person's pick for the turn ('none' is the chat's 'off').
+    thinking: thinking == 'none' ? 'off' : thinking,
   );
   final run = controller.run(trace['input'] as String);
   await settle();
-  final initial = controller.value.toJson();
+  snapshots.add(controller.value);
+  final initial = stateOf(controller.value);
   final states = <Json>[];
   for (final f in frames) {
     tick += 1;
     body.add(utf8.encode('id: ${f['id']}\ndata: ${f['data']}\n\n'));
     await settle();
-    states.add(controller.value.toJson());
+    snapshots.add(controller.value);
+    states.add(stateOf(controller.value));
   }
   await body.close();
   controller.dispose();
   await run;
-  return (initial: initial, states: states);
+  return (initial: initial, states: states, posts: posts, snapshots: snapshots);
 }
 
 void main() {
@@ -98,7 +132,21 @@ void main() {
     final trace = (jsonDecode(file.readAsStringSync()) as Map).cast<String, Object?>();
     test('trace ${trace['scenario']}: the state after the send and after every frame', () async {
       expect(trace['protocolVersion'], '1');
-      final got = await replay(trace);
+      // Sent as the scenario's message was: its `thinking` is the person's level in the chat.
+      final thinking = thinkingOf(trace);
+      final got = await replay(trace, thinking: thinking);
+      expect(got.posts.first, {
+        'message': trace['input'],
+        'id': got.posts.first['id'],
+        'thinking': ?thinking,
+      }, reason: 'what the first message carries');
+      // The snapshot HAS the person's settings (the traces leave them out, see `stateOf`): the
+      // level sent with the message, and every level offered - the same after every frame.
+      for (final s in got.snapshots) {
+        expect(s.thinking, thinking == null ? 'auto' : (thinking == 'none' ? 'off' : thinking));
+        expect(s.thinkingLevels, thinkingChoices);
+        expect(s.toJson().keys, containsAll(['thinking', 'thinkingLevels']));
+      }
       final diff0 = jsonDiff(got.initial, trace['initial']);
       expect(diff0, isNull, reason: 'initial: $diff0');
       final steps = (trace['steps'] as List).cast<Map<String, Object?>>();
@@ -116,5 +164,19 @@ void main() {
     final got = await replay(trace);
     final broken = Json.of(got.states.last)..remove('finalText');
     expect(jsonDiff(broken, (trace['steps'] as List).last['state']), isNotNull);
+  });
+
+  test('the thinking trace is sent with its level (and a trace without one sends none)', () async {
+    final file = files.firstWhere((f) => f.path.endsWith('thinking.json'));
+    final trace = (jsonDecode(file.readAsStringSync()) as Map).cast<String, Object?>();
+    expect(thinkingOf(trace), 'high');
+    final got = await replay(trace, thinking: thinkingOf(trace));
+    expect(got.posts.first['thinking'], 'high');
+    final plain =
+        (jsonDecode(files.firstWhere((f) => f.path.endsWith('tool-call.json')).readAsStringSync())
+                as Map)
+            .cast<String, Object?>();
+    expect(thinkingOf(plain), isNull);
+    expect((await replay(plain)).posts.first.containsKey('thinking'), isFalse);
   });
 }

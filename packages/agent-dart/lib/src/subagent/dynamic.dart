@@ -100,6 +100,7 @@ class SpawnRun {
     required this.toolCalls,
     required this.countCall,
     required this.stepWrites,
+    this.thinking,
   });
 
   /// The helper's id; null for the run the host started.
@@ -122,6 +123,9 @@ class SpawnRun {
 
   /// The writes of the step in flight, while it may be escalated (see `tiers.dart`).
   final StepWrites? Function() stepWrites;
+
+  /// The run's own thinking (`RunOptions.thinking`): its helpers think as it does.
+  final Object? thinking;
 }
 
 SpawnRun createSpawnRun(
@@ -132,6 +136,7 @@ SpawnRun createSpawnRun(
   required int Function() toolCalls,
   required void Function() countCall,
   required StepWrites? Function() stepWrites,
+  Object? thinking,
 }) => SpawnRun(
   id: seed?.subagent.id,
   depth: seed?.subagent.depth ?? 0,
@@ -141,6 +146,7 @@ SpawnRun createSpawnRun(
   toolCalls: toolCalls,
   countCall: countCall,
   stepWrites: stepWrites,
+  thinking: thinking,
 );
 
 /// The slice of an agent a helper runs through.
@@ -314,6 +320,8 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
           maxIterations: budget.maxIterations,
           limits: _mergeLimits(deps.config.limits, budget.limits),
           maxToolCalls: budget.maxToolCalls,
+          // The run's thinking (`RunOptions.thinking`), when it set one, in place of the config's.
+          thinking: scope.thinking,
           skills: deps.skills?.call(),
           // A helper starts from the task alone: no memory, no session; it asks the person
           // only through its caller's channel (the seed); the notebook is the caller's.

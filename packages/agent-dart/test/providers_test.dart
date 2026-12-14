@@ -182,6 +182,20 @@ void main() {
       expect((parts.last as FinishPart).finishReason, 'length');
       expect(parts.whereType<TextDeltaPart>().map((p) => p.text).join(), 'abc');
     });
+
+    test("thinking: a level is the request's reasoning_effort as it is, 'max' included", () {
+      final m = OpenAICompatibleModel(modelId: 'm', baseURL: 'http://127.0.0.1:1');
+      Map<String, Object?> body(String? level) => m.requestBody(
+        ModelCallOptions(messages: [ModelMessage.user('x')], reasoning: level),
+        stream: false,
+      );
+      for (final level in ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']) {
+        expect(body(level)['reasoning_effort'], level);
+      }
+      expect(body('none').containsKey('reasoning_effort'), isFalse);
+      expect(body('provider-default').containsKey('reasoning_effort'), isFalse);
+      expect(body(null).containsKey('reasoning_effort'), isFalse);
+    });
   });
 
   group('anthropic', () {
@@ -352,6 +366,26 @@ void main() {
       expect(body['thinking'], {'type': 'enabled', 'budget_tokens': 2000});
       expect(body['max_tokens'], 3000);
       expect(body.containsKey('temperature'), isFalse);
+    });
+
+    test("thinking: every level has a budget, 'xhigh' and 'max' the largest", () {
+      final m = AnthropicModel(modelId: 'c');
+      int? budget(String level) =>
+          ((m.requestBody(
+                        ModelCallOptions(messages: [ModelMessage.user('x')], reasoning: level),
+                        stream: false,
+                      )['thinking']
+                      as Map?)?['budget_tokens']
+                  as num?)
+              ?.toInt();
+      final budgets = [
+        for (final l in ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']) budget(l),
+      ];
+      expect(budgets, everyElement(isNotNull));
+      expect(budgets, [...budgets]..sort());
+      expect(budgets.toSet().length, 6);
+      expect(budget('none'), isNull);
+      expect(budget('provider-default'), isNull);
     });
   });
 

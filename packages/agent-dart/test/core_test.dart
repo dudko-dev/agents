@@ -3,6 +3,7 @@
 // and history compaction.
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent/src/config.dart' show withRunThinking;
 import 'package:test/test.dart';
 
 class FakeModel extends LanguageModel {
@@ -139,6 +140,37 @@ void main() {
         'thinking': {'type': 'enabled', 'budgetTokens': 2000},
       });
       expect(thinkingFor('executor', true, {'executor': false}), false);
+      expect(resolveThinking('max').reasoning, 'max');
+      expect(resolveThinking(const ThinkingConfig(level: 'xhigh')).reasoning, 'xhigh');
+    });
+
+    test("a run's view of the config: its thinking on top, a stage's own entry kept", () {
+      final c = AgentConfig(
+        model: FakeModel('x'),
+        thinking: 'low',
+        stageThinking: const {'synthesizer': 'medium'},
+      );
+      // Nothing set: the config itself.
+      expect(identical(withRunThinking(c, null), c), isTrue);
+      final high = withRunThinking(c, 'high');
+      expect(thinkingFor('executor', high.thinking, high.stageThinking), 'high');
+      expect(thinkingFor('synthesizer', high.thinking, high.stageThinking), 'medium');
+      // false: the provider's own default - the config's level is not sent either.
+      final off = withRunThinking(c, false);
+      expect(off.thinking, isNull);
+      expect(
+        resolveThinking(thinkingFor('executor', off.thinking, off.stageThinking)).reasoning,
+        isNull,
+      );
+      expect(thinkingFor('synthesizer', off.thinking, off.stageThinking), 'medium');
+      // The config is not changed by a view.
+      expect(c.thinking, 'low');
+      // What the agent learnt about a stage (it reasons) is shared with every view of its config.
+      final plain = AgentConfig(model: FakeModel('x'));
+      final view = withRunThinking(plain, false);
+      expect(observeReasoning(view, 'executor', 128000, 'length', 10), isTrue);
+      expect(stageReasons(plain, 'executor'), isTrue);
+      expect(stageReasons(withRunThinking(plain, 'none'), 'executor'), isTrue);
     });
 
     test('reasonsByDefault', () {

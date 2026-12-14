@@ -18,7 +18,9 @@ Dart port differs").
 ## Layout
 
 - `lib/src/` — `events` (sealed `AgentEvent`), `loop_types`, `config` (+ the output caps),
-  `limits`, `parse`, `prompts`, `thinking`, `tiers`, `run_errors`, `wait_clock`, `abort` (the
+  `limits`, `parse`, `prompts`, `thinking` (the levels up to `'xhigh'` / `'max'`; a run's own level is
+  `RunOptions.thinking`, laid over the config by `config.dart`'s `withRunThinking` - a stage's
+  `stageThinking` entry kept, the run's helpers given it through `SpawnRun.thinking`), `tiers`, `run_errors`, `wait_clock`, `abort` (the
   port's AbortController / AbortSignal), `json`, `logger`.
 - `lib/src/llm/` — `model` (THE seam: `LanguageModel`, messages, stream parts), `generate`
   (text, stream, structured output), `tool_loop` (native + prompted), `context_editing`.
