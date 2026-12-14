@@ -632,8 +632,10 @@ nobody looks for an hour, hand-off, push again).
   `release` environment; a version already published, in review or staged is skipped,
   `.github/scripts/chrome-store.mjs` decides - and the zip on a `chrome-v<version>` release);
   `package-chrome.yml` (by hand, from `main`: the same zip on that release, no store submission;
-  both build it with `.github/actions/chrome-store-zip`); `publish-pub.yml` (ONLY on a
-  `dudko_agent-v<version>` or `dudko_agent_flutter-v<version>` tag: the one Dart package the tag
+  both build it with `.github/actions/chrome-store-zip`); `tag-pub-release.yml` (a push to `main` that changes a Dart package's `pubspec.yaml`: tags a
+  version that has a changelog entry and no tag yet, and starts `publish-pub.yml` on the tag - the
+  core first, the Flutter package after it; it publishes nothing itself); `publish-pub.yml` (ONLY on a
+  `dudko_agent-v<version>` or `dudko_agent_flutter-v<version>` tag, pushed or dispatched on: the one Dart package the tag
   names to pub.dev through GitHub OIDC, no stored token - the tag's version must be the pubspec's,
   on `main`, with a changelog entry; the package's analyze and tests, the Flutter package also
   against the Dart core on pub.dev; pub.dev's Admin tab of each package names this repository, the

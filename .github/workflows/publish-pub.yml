@@ -5,9 +5,11 @@ name: Publish to pub.dev
 #   dudko_agent-v<version>          packages/agent-dart     (the Dart core)
 #   dudko_agent_flutter-v<version>  packages/agent-flutter  (the Flutter package)
 #
-# A tag is the only trigger, on purpose: pub.dev refuses a publish from GitHub Actions that a tag
-# push did not start, and nothing else in this repository (a push to main, CI, release.yml) may
-# ever publish a Dart package. No token is stored: pub.dev takes this job's GitHub OIDC token. On
+# It runs on a TAG only: a pushed tag, or a `workflow_dispatch` whose ref is such a tag (how
+# tag-pub-release.yml starts it: a tag made with the workflow token starts no workflow by itself).
+# pub.dev refuses a publish from GitHub Actions whose ref is not a tag of the package's pattern,
+# and nothing else in this repository (a push to main, CI, release.yml) may ever publish a Dart
+# package. No token is stored: pub.dev takes this job's GitHub OIDC token. On
 # pub.dev each package's Admin tab names this repository (`dudko-dev/agents`), its tag pattern
 # (`dudko_agent-v{{version}}` / `dudko_agent_flutter-v{{version}}`) and the environment `pub.dev` -
 # rename none of them here without changing them there.
@@ -29,6 +31,10 @@ on:
       - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+-*'
       - 'dudko_agent_flutter-v[0-9]+.[0-9]+.[0-9]+'
       - 'dudko_agent_flutter-v[0-9]+.[0-9]+.[0-9]+-*'
+  # Run it on a tag ("Use workflow from" a tag; `ref` = the tag over the API). Any other ref is
+  # refused by the plan job. pub.dev accepts it only with "Enable publishing from
+  # workflow_dispatch events" on, in each package's Admin tab.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -64,6 +70,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::Run this workflow on a tag (dudko_agent-v<version> or dudko_agent_flutter-v<version>), not on $GITHUB_REF."; exit 1
+          fi
           # The longer name first: `dudko_agent-v*` never matches a `dudko_agent_flutter-v…` tag,
           # but the order keeps that true if a pattern is ever loosened.
           case "$TAG" in
@@ -242,3 +251,42 @@ jobs:
           else
             dart pub publish --force
           fi
+
+  # After the core: the Flutter package's tag of the same commit, if tag-pub-release.yml left one
+  # waiting (the Flutter package is checked against the core ON pub.dev, so it cannot go first).
+  flutter-next:
+    name: Then the Flutter package
+    needs: [plan, publish]
+    if: needs.plan.outputs.package == 'dudko_agent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -n 's/^version:[[:space:]]*//p' packages/agent-flutter/pubspec.yaml)
+          TAG="dudko_agent_flutter-v$VERSION"
+          if [ "$(git rev-parse -q --verify "refs/tags/$TAG^{commit}" || true)" != "$GITHUB_SHA" ]; then
+            echo "No tag $TAG on this commit: nothing to start."; exit 0
+          fi
+          STATUS=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/dudko_agent_flutter/versions/$VERSION")
+          if [ "$STATUS" = 200 ]; then echo "dudko_agent_flutter $VERSION is on pub.dev already."; exit 0; fi
+          # pub.dev lists a new version a little after the upload.
+          for _ in $(seq 1 30); do
+            CORE=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/dudko_agent/versions/$CORE_VERSION")
+            [ "$CORE" = 200 ] && break
+            sleep 20
+          done
+          if [ "$CORE" != 200 ]; then
+            echo "::error::dudko_agent $CORE_VERSION is not listed on pub.dev yet. Run this workflow on the tag $TAG later."; exit 1
+          fi
+          gh workflow run publish-pub.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+          echo "::notice::Started the publish of dudko_agent_flutter $VERSION on the tag $TAG."
