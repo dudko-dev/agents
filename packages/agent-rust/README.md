@@ -138,7 +138,7 @@ failure, the step is reported as blocked and the replanner decides what is next.
   picks the mode for one run and `RunOptions.thinking` its thinking level (all seven levels;
   nodes and spawned helpers inherit it).
 - `src/bin/conformance_harness.rs`: the harness of agent-protocol's core conformance scenarios
-  (core `rust`). All 22 scenarios pass.
+  (core `rust`). All 21 scenarios pass.
 
 ## MCP
 

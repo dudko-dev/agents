@@ -22,8 +22,8 @@ import 'internal.dart';
 
 /// Split the executor's reply into a clean summary and the `blocked` flag.
 ({String summary, bool blocked}) splitBlocker(String raw) {
-  final read = readBlocker(raw);
-  return (summary: read.text.trim(), blocked: read.blocked);
+  if (!raw.contains(blockerToken)) return (summary: raw.trim(), blocked: false);
+  return (summary: raw.split(blockerToken).join().trim(), blocked: true);
 }
 
 List<String>? _activeToolNames(AgentContext ctx, PlanStep step) {

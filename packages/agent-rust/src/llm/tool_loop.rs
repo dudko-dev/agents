@@ -8,7 +8,7 @@ use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelMessage, ModelToolCall, OutputKind,
     Role, StreamPart, ToolChoice, ToolResultOutput, ToolSpec,
 };
-use crate::loop_types::{ToolCall, Usage, read_blocker};
+use crate::loop_types::{BLOCKER_TOKEN, ToolCall, Usage};
 use crate::parse::parse_executor_response;
 use crate::prompts::render_user_messages;
 use crate::tools::schema::{strip_unknown, validate_json_schema};
@@ -408,7 +408,7 @@ async fn run_prompted(
         out.finish_reason = Some(result.finish_reason);
         let parsed = parse_executor_response(&result.text);
         out.text = parsed.reply.clone();
-        if read_blocker(&parsed.reply).0 || parsed.actions.is_empty() {
+        if parsed.reply.contains(BLOCKER_TOKEN) || parsed.actions.is_empty() {
             break;
         }
         let batch: Vec<Value> = parsed
