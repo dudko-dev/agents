@@ -1,58 +1,106 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
+  <!-- `flutter build web --base-href` writes the base here: "/" by default, "/demo-flutter/" on
+       https://agent.dudko.dev (apps/site/scripts/flutter-demo.mjs). Every address below is
+       relative to it. -->
   <base href="$FLUTTER_BASE_HREF">
 
-  <meta charset="UTF-8">
-  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="The demo of dudko_agent_flutter: the agent chat on your own provider key or an agent-protocol server.">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Flutter demo · dudko.dev agents</title>
+  <meta name="description" content="Try the agent chat as a Flutter app compiled to WebAssembly: connect your own provider key or an agent server, add your MCP servers, chat in 33 languages.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://agent.dudko.dev/demo-flutter/">
 
-  <!--
-    Uncomment the tag below to lay the app out underneath the parts of the
-    screen that the device obstructs, such as a display cutout, the rounded
-    corners of the screen, or a home indicator.
-
-    Without it, the browser keeps the app clear of them, and `SafeArea` and
-    `MediaQuery.paddingOf` report no padding. With it, the app covers the whole
-    screen, and it is up to the app to keep its own content out of the way,
-    which is what `SafeArea` is for.
-  -->
-  <!-- <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"> -->
-
-  <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Agent">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>Agent - Flutter demo</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.png" type="image/png">
   <link rel="manifest" href="manifest.json">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="dudko.dev agents">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Flutter demo · dudko.dev agents">
+  <meta property="og:description" content="Try the agent chat as a Flutter app compiled to WebAssembly: connect your own provider key or an agent server, add your MCP servers, chat in 33 languages.">
+  <meta property="og:url" content="https://agent.dudko.dev/demo-flutter/">
+  <!-- The card is apps/site/public/og/demo-flutter.png, drawn by apps/site/scripts/og-cards.mjs. -->
+  <meta property="og:image" content="https://agent.dudko.dev/og/demo-flutter.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Flutter demo of dudko.dev agents: the agent chat as a Flutter app, connect a provider key or a server">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "Flutter demo of dudko.dev agents",
+      "url": "https://agent.dudko.dev/demo-flutter/",
+      "description": "Try the agent chat as a Flutter app compiled to WebAssembly: connect your own provider key or an agent server, add your MCP servers, chat in 33 languages.",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "Any (a web browser)",
+      "browserRequirements": "Requires JavaScript and WebAssembly",
+      "isAccessibleForFree": true,
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "inLanguage": "en",
+      "isPartOf": { "@type": "WebSite", "name": "dudko.dev agents", "url": "https://agent.dudko.dev/" },
+      "author": { "@type": "Person", "name": "Siarhei Dudko", "url": "https://dudko.dev" }
+    }
+  </script>
+
+  <!-- The first paint, before Flutter's: what this page is, in words (Flutter draws a canvas - a
+       crawler, a link preview and a reader without JavaScript see only this), and that the app
+       is loading. flutter_bootstrap.js removes it at Flutter's first frame. The two backgrounds
+       are the app's own (light and dark, by the system's scheme), so nothing flashes then. -->
+  <style>
+    html, body { height: 100%; margin: 0; }
+    body { background: #ffffff; color: #1a1c1e; }
+    .intro { box-sizing: border-box; max-width: 40rem; margin: 0 auto; padding: 2.5rem 1.25rem;
+      font: 400 1rem/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      overflow-wrap: anywhere; }
+    .intro h1 { margin: 0 0 1rem; font-size: 1.6rem; line-height: 1.25; }
+    .intro ul { padding-left: 1.25rem; }
+    .intro a { color: #0b63b6; }
+    .intro code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+    .intro__status { display: flex; align-items: center; gap: 0.6rem; margin: 1.5rem 0; font-weight: 600; }
+    .intro__status::before { content: ''; flex: none; width: 1rem; height: 1rem; border-radius: 50%;
+      border: 2px solid currentColor; border-right-color: transparent; animation: intro-spin 0.9s linear infinite; }
+    .intro__status[data-state='failed']::before { display: none; }
+    @keyframes intro-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .intro__status::before { animation: none; } }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0f1115; color: #e2e2e6; }
+      .intro a { color: #9ecaff; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+  <main class="intro" id="intro">
+    <h1>Flutter demo: the agent chat as a Flutter app</h1>
+    <p class="intro__status" id="intro-status" role="status">Loading the demo…</p>
+    <p>
+      The chat of <code>dudko_agent_flutter</code>, the Flutter package of dudko.dev agents,
+      compiled to WebAssembly: the same app runs on Android, iOS, macOS, Linux and Windows.
+    </p>
+    <ul>
+      <li><strong>On this device</strong>: pick a provider and enter your own API key - the agent runs in this tab and every call goes straight to the provider. The key stays in this browser, encrypted.</li>
+      <li><strong>A server</strong>: the address of an agent that speaks agent-protocol - no key in the page.</li>
+      <li><strong>MCP servers</strong>: add your own, with a header or an OAuth sign-in, and set a rule per tool.</li>
+      <li>Saved chats on the device, seven presets, light and dark, 33 languages.</li>
+    </ul>
+    <p>
+      Free and open source.
+      <a href="https://pub.dev/packages/dudko_agent_flutter">The Flutter package on pub.dev</a> ·
+      <a href="https://github.com/dudko-dev/agents/tree/main/apps/flutter-demo">The source of this demo</a> ·
+      <a href="https://agent.dudko.dev/demo/">The web demo</a> ·
+      <a href="https://agent.dudko.dev/">dudko.dev agents</a>
+    </p>
+    <noscript><p>The demo needs JavaScript and WebAssembly: the app is drawn by Flutter in your browser.</p></noscript>
+  </main>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

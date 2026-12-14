@@ -22,6 +22,7 @@ import 'connect.dart';
 import 'engines/prompt_api.dart';
 import 'engines/speech_plugin.dart';
 import 'mcp_screen.dart';
+import 'oauth_client.dart';
 
 /// Where the MCP OAuth sign-in comes back: the web build's `auth.html` on this origin, an app
 /// scheme elsewhere (registered by the platform's flutter_web_auth_2 set-up).
@@ -78,6 +79,8 @@ class _DemoAppState extends State<DemoApp> {
   final McpServers _mcp = McpServers(
     vault: defaultVault(namespace: 'dudko-agent-demo-mcp'),
     redirectUrl: _mcpRedirect(),
+    // On the site the demo has a client document (oauth_client.dart); elsewhere it registers.
+    clientMetadataUrl: demoClientMetadataUrlFor(_mcpRedirect()),
   );
   // A model ON this device, where this build has an engine for one (the browser's built-in
   // model on the web): loaded on the connect screen after a tap, kept while the app lives.

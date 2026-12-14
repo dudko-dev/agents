@@ -31,7 +31,8 @@ permissions:
   contents: read
 
 env:
-  # The same pin as ci.yml's "Flutter" job: bump both together.
+  # The pin is apps/flutter-demo/flutter-sdk.json (CI's Linux jobs and the site's build read it):
+  # bump this with it - apps/site/tests/flutter-demo.test.ts fails while they differ.
   FLUTTER_VERSION: 3.50.2
 
 jobs:

@@ -120,7 +120,12 @@ package, six private apps and private examples (with their shared package):
   platform's speech recognition (`speech_to_text`, BSD-3-Clause; the microphone / speech entries
   in the Android manifest and the Apple plists are its). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
-  Android, iOS, macOS and Windows.
+  Android, iOS, macOS and Windows. Its web build is a page of the site, https://agent.dudko.dev/demo-flutter/,
+  compiled by the SITE's build (`apps/site/scripts/flutter-demo.mjs`, below): `web/index.html` is
+  that page's head and its words before / without the canvas, `web/flutter_bootstrap.js` starts
+  the app with no service worker, `web/auth.html` is the MCP sign-in's redirect page (listed in
+  the site's `oauth/client.json`; `lib/oauth_client.dart` names that document for that address
+  only). `flutter-sdk.json` there is THE pin of the Flutter SDK (version, the archive's SHA-256).
 - `apps/demo` — the Vite demo of the React package (private, never published), at `/demo/`. The
   pipeline editor page it had (`/pipeline/`) is Pipeline Studio now; `/pipeline/` redirects there.
 - `apps/studio` — `studio` (private, never published): Pipeline Studio at
@@ -188,7 +193,23 @@ package, six private apps and private examples (with their shared package):
   built demo mounted under `/demo/`, the app under `/app/` and Pipeline Studio under `/studio/`
   (`scripts/assemble.mjs` copies them from `apps/demo/dist`, `apps/app/dist` and
   `apps/studio/dist` and adds `/demo/`, `/app/` and `/studio/` to the sitemap; it refuses a build in
-  which one of them is `noindex` or lacks its own canonical). Every public page - the landing page,
+  which one of them is `noindex` or lacks its own canonical), and the FLUTTER demo under
+  `/demo-flutter/`: the site's nx target `flutter-demo` (`scripts/flutter-demo.mjs`, which `build`
+  depends on) runs `flutter build web --wasm --release --base-href /demo-flutter/
+  --no-web-resources-cdn` into `apps/flutter-demo/build/site` with the PINNED Flutter
+  (`scripts/flutter-sdk.mjs`: `flutter` on PATH when it is the version of
+  `apps/flutter-demo/flutter-sdk.json`, else the SDK's own archive downloaded into
+  `~/.cache/dudko-agents/flutter-sdk` - or `$FLUTTER_SDK_CACHE` - and checked against the pinned
+  SHA-256 before it is unpacked: Cloudflare's build machine has no Flutter), and `assemble.mjs`
+  mounts it. The build FAILS when the demo cannot be compiled - never a site without it, never
+  built Flutter output in git, never an artefact built elsewhere. Flutter's files have no hash in
+  their names: `/demo-flutter/*` is revalidated, never `immutable`; no COOP / COEP there
+  (`_headers` says why); no service worker; its manifest's scope is `/demo-flutter/`; its
+  `auth.html` (the MCP sign-in's redirect, served at `/demo-flutter/auth` after Cloudflare's 307)
+  is the one page besides the 404 that is `noindex` and out of the sitemap; an unknown path under
+  it is the site's 404 (no rewrite). It draws its own Flutter header, not the service bar; the
+  footer, the docs' sidebar, the 404 page and `llms.txt` link it (the header does not: no room at
+  320 px). `tests/flutter-demo.test.ts` and `e2e/demo-flutter.spec.ts` hold all of it. Every public page - the landing page,
   the docs, the app, the demo, the Studio - is indexable, in `sitemap.xml` (robots.txt names it),
   with its own title (≤ 60), description (120-160, unique), canonical, Open Graph with its part's
   card, JSON-LD and one h1 in the HTML; the app, the demo and the Studio carry a static description
@@ -235,7 +256,7 @@ package, six private apps and private examples (with their shared package):
   (`scrollbar-gutter: stable`). `e2e/service-bar.spec.ts` holds them equal at 1280 and 390 -
   change the bar everywhere or nowhere. Width tests at phone widths run as phones (touch).
   The link-preview cards (`public/og.png` for the landing page, and `public/og/<part>.png` for
-  the docs, the demo, the app, the Studio, support, the terms and the licence: a card per part)
+  the docs, the demo, the Flutter demo, the app, the Studio, support, the terms and the licence: a card per part)
   are rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`
   (`--only og/app.png,...` for some; Chromium and the Inter font; not part of the Cloudflare
   build) - run it after a visible change to one of those pages and commit the PNGs. A card's words
@@ -611,9 +632,12 @@ nobody looks for an hour, hand-off, push again).
   Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys);
   `flutter-platforms.yml` (the Flutter demo built for Android - a debug apk -, iOS - no codesign -,
   macOS and Windows, a job per platform on its own runner, on changes to `packages/agent-dart`,
-  `packages/agent-flutter` or `apps/flutter-demo`; Flutter from the SDK's own archive with
-  `ci.yml`'s `FLUTTER_VERSION` - bump both together; no secrets, no signing, nothing uploaded; not
-  a required check);
+  `packages/agent-flutter` or `apps/flutter-demo`; Flutter from the SDK's own archive with its own
+  `FLUTTER_VERSION`, as `publish-pub.yml` has: the pin is `apps/flutter-demo/flutter-sdk.json`
+  (`ci.yml`'s Linux jobs install it through `.github/actions/flutter-sdk`, the site's build
+  reads it) - bump the file (version, archive path, SHA-256 and size from the SDK's
+  `releases_linux.json`) and those two together, `apps/site/tests/flutter-demo.test.ts` fails
+  while they differ; no secrets, no signing, nothing uploaded; not a required check);
   `pipelines.yml` (the pipelines executor's end-to-end tests against `wrangler dev` with a scripted
   model, on changes to it, the ui package's format, swarm-cloudflare, swarm-shared or
   `packages/agent` - local only, no Cloudflare secret, it never deploys);
@@ -644,7 +668,13 @@ nobody looks for an hour, hand-off, push again).
   `release.yml` unless asked: npm's Trusted Publisher setting names that file and the `release`
   environment; the same goes for `publish-vscode.yml`'s and `publish-chrome.yml`'s names and environment, and for `publish-pub.yml`'s tag patterns and its `pub.dev` environment.
 - The site and the demo are built and deployed by Cloudflare (Workers Builds: `pnpm nx build site`,
-  then `wrangler.jsonc` publishes `apps/site/dist`), not by a workflow here. The site is static
+  then `wrangler.jsonc` publishes `apps/site/dist`), not by a workflow here. That build compiles
+  the Flutter demo too, on a machine with no Flutter: it downloads the pinned SDK (1.5 GB, from
+  storage.googleapis.com; `curl`, `tar` with xz or `python3`) and the demo's packages (pub.dev)
+  on every build - nothing of it is in Workers Builds' cache - which adds minutes to a build
+  whose limit is 20. Every job here that builds the site (`Checks`, `Browser (site)`, `Browser
+  (app under the site's headers)`) installs the same SDK first (`.github/actions/flutter-sdk`,
+  cached). The site is static
   assets, served without a script; there IS a Worker script (`main`: `apps/worker/dist/index.js`,
   built by `pnpm nx build site` through `site`'s dev dependency on `worker`), and
   `assets.run_worker_first: ["/mcp/*"]` runs it for those paths ONLY - every other path, the 404

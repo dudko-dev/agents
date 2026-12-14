@@ -1,5 +1,7 @@
 // The BUILT site (apps/site/dist), served as Cloudflare serves it, for the site's own browser
-// tests (e2e/support-chat.spec.ts): files by path (a directory's index.html), the rules of
+// tests (e2e/support-chat.spec.ts): files by path (a directory's index.html; a directory asked
+// without its slash and a page asked with `.html` answer the 307 Cloudflare's static assets
+// answer - `html_handling: auto-trailing-slash`, the query kept), the rules of
 // public/_redirects (exact paths, `:name` segments, a trailing `*`; 200 rewrites), and the headers of public/_headers applied
 // rule by rule. Every CSP gets `report-uri /__csp-report` for the tests
 // only (`GET /__csp-reports` lists what was reported); the policy is otherwise the one deployed.
@@ -78,6 +80,8 @@ const TYPES = {
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml',
 }
@@ -115,6 +119,26 @@ createServer((req, res) => {
   const path = normalize(decodeURIComponent(moved ? moved.to : url.pathname))
   let file = join(SITE, path)
   if (!file.startsWith(SITE)) return res.writeHead(400).end()
+  const isFile = (f) => existsSync(f) && statSync(f).isFile()
+  if (!moved) {
+    // Cloudflare's `auto-trailing-slash`: /folder -> /folder/, /page.html -> /page (and
+    // /folder/index.html -> /folder/), each a 307 that keeps the query; /page serves page.html.
+    const to = path.endsWith('/index.html')
+      ? path.slice(0, -'index.html'.length)
+      : path.endsWith('.html') && path !== '/404.html'
+        ? path.slice(0, -'.html'.length)
+        : !path.endsWith('/') && isFile(join(file, 'index.html'))
+          ? `${path}/`
+          : undefined
+    if (
+      to !== undefined &&
+      isFile(join(SITE, to.endsWith('/') ? `${to}index.html` : `${to}.html`))
+    ) {
+      res.writeHead(307, { location: `${to}${url.search}` })
+      return res.end()
+    }
+    if (!existsSync(file) && isFile(`${file}.html`)) file = `${file}.html`
+  }
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html')
   if (!existsSync(file) || !statSync(file).isFile()) {
     // A path that is not a file: the site's 404 page, as Cloudflare answers.

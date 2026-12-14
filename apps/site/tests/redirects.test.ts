@@ -88,6 +88,12 @@ test('guard: nothing else is redirected or rewritten - an unknown path stays a 4
     `/studio/import/${UUID}/x`,
     '/studio/assets/missing.js',
     '/demo/chat/x',
+    '/demo-flutter/',
+    '/demo-flutter',
+    '/demo-flutter/x',
+    '/demo-flutter/chat/x',
+    '/demo-flutter/auth.html',
+    '/demo-flutter/assets/missing.js',
   ])
     assert.equal(target(path), undefined, path)
   for (const r of rules) {

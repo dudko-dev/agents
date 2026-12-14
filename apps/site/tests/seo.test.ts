@@ -1,6 +1,6 @@
 // What a crawler, a link preview and an assistant find in the BUILT site (apps/site/dist: nx builds
-// it before `test`): every public page - the landing page, the docs, the app, the demo and
-// Pipeline Studio - is indexable under one address, carries its head (title, description,
+// it before `test`): every public page - the landing page, the docs, the app, the demo, the
+// Flutter demo and Pipeline Studio - is indexable under one address, carries its head (title, description,
 // canonical, Open Graph with a card of its own part, Twitter, JSON-LD that parses, one h1, lang)
 // and is in the sitemap; robots.txt names the sitemap; llms.txt's links resolve; the 404 page is
 // the one page kept out. A public page that gets `noindex` or loses its canonical fails here.
@@ -88,12 +88,16 @@ const pages = walk(dist)
   .filter((f) => f.endsWith('.html'))
   .map(parse)
 const notFound = pages.find((p) => p.path === '/404.html')
-const indexable = pages.filter((p) => p !== notFound)
+// Not a page to find: the Flutter demo's OAuth redirect (the MCP sign-in comes back to it).
+const OAUTH_REDIRECT = '/demo-flutter/auth.html'
+const oauthRedirect = pages.find((p) => p.path === OAUTH_REDIRECT)
+const indexable = pages.filter((p) => p !== notFound && p !== oauthRedirect)
 
 /** The parts of the site, each with its own link-preview card. */
 const PARTS: [prefix: string, card: string][] = [
   ['/app/', '/og/app.png'],
   ['/demo/', '/og/demo.png'],
+  ['/demo-flutter/', '/og/demo-flutter.png'],
   ['/studio/', '/og/studio.png'],
   ['/docs/', '/og/docs.png'],
   ['/support/', '/og/support.png'],
@@ -114,8 +118,17 @@ const locs = [
   ...readFileSync(join(dist, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g),
 ].map((m) => m[1]!)
 
-test('the public parts are all there: the landing page, the docs, the app, the demo, the Studio', () => {
-  for (const path of ['/', '/docs/', '/app/', '/demo/', '/studio/', '/support/', '/terms/'])
+test('the public parts are all there: the landing page, the docs, the app, the demos, the Studio', () => {
+  for (const path of [
+    '/',
+    '/docs/',
+    '/app/',
+    '/demo/',
+    '/demo-flutter/',
+    '/studio/',
+    '/support/',
+    '/terms/',
+  ])
     assert.ok(
       indexable.some((p) => p.path === path),
       `${path} is not built`,
@@ -214,7 +227,8 @@ test('guard: the sitemap lists exactly the public pages, and robots.txt names it
     'sitemap.xml and the public pages differ',
   )
   assert.equal(new Set(locs).size, locs.length, 'a URL is listed twice')
-  for (const path of ['/app/', '/demo/', '/studio/']) assert.ok(locs.includes(`${SITE}${path}`))
+  for (const path of ['/app/', '/demo/', '/demo-flutter/', '/studio/'])
+    assert.ok(locs.includes(`${SITE}${path}`))
   const robots = readFileSync(join(dist, 'robots.txt'), 'utf8')
   assert.match(robots, /^Sitemap: https:\/\/agent\.dudko\.dev\/sitemap\.xml$/m)
   assert.match(robots, /^User-agent: \*$/m)
@@ -230,10 +244,19 @@ test('the 404 page stays out of search: noindex, no canonical', () => {
   assert.ok(!locs.some((l) => l.includes('404')))
 })
 
+test('guard: the one other page kept out is the Flutter demo’s OAuth redirect: noindex, unlisted', () => {
+  assert.ok(oauthRedirect, `${OAUTH_REDIRECT} is not built`)
+  assert.equal(oauthRedirect.noindex, true)
+  assert.equal(oauthRedirect.canonical, undefined)
+  assert.ok(!locs.some((l) => l.includes('auth')))
+  // Nothing else is exempt: every other .html file of the build is a public page checked above.
+  assert.equal(pages.length, indexable.length + 2)
+})
+
 test('llms.txt names the parts, and every link of the site in it resolves to the build', () => {
   const llms = readFileSync(join(dist, 'llms.txt'), 'utf8')
   assert.match(llms, /^# dudko\.dev agents\n\n> /)
-  for (const path of ['/app/', '/demo/', '/studio/', '/docs/']) {
+  for (const path of ['/app/', '/demo/', '/demo-flutter/', '/studio/', '/docs/']) {
     assert.ok(llms.includes(`](${SITE}${path})`), `llms.txt does not link ${path}`)
   }
   for (const [, url] of llms.matchAll(/\]\((https:\/\/agent\.dudko\.dev[^)\s]*)\)/g)) {
