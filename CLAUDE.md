@@ -74,7 +74,8 @@ package, six private apps and private examples (with their shared package):
   (OpenAI-compatible, Anthropic, Gemini), its own conformance harness for agent-protocol's core
   scenarios. A change to what the browser core does that the port has is made there too. Its nx
   targets are `dart:*` (never `test` / `format:check`: the machines that run `pnpm check` have no
-  Dart); CI runs them in `ci.yml`'s "Dart core" job. Its own `CLAUDE.md` has the rules.
+  Dart); a model on the device is a SEAM there (`OnDeviceRuntime`), never an engine or a native
+  dependency; CI runs them in `ci.yml`'s "Dart core" job. Its own `CLAUDE.md` has the rules.
 - `packages/agent-rust` — `agent-rust` (the Rust crate `dudko-agent`, the library `dudko_agent`; no
   `package.json`, never on npm, not in `release-plan.mjs`, `publish = false` until the owner sets up
   crates.io): the 1:1 port of the core to Rust, made from the Dart port - tokio, serde, no
@@ -113,8 +114,12 @@ package, six private apps and private examples (with their shared package):
   web (CanvasKit / skwasm, `flutter build web --wasm`) - connect a provider key (an agent on the
   device, the key in the vault) or an agent-protocol server's URL, then the chat with saved chats,
   the presets, light / dark and the 33 languages; start-up options (`backend`, `ask`, `preset`,
-  `theme`, `lang`) from the web's query string or `--dart-define`. Its nx targets are `flutter:*`;
-  CI's "Flutter" job runs its tests and builds web and Linux; `flutter-platforms.yml` builds
+  `theme`, `lang`) from the web's query string or `--dart-define`. The ENGINES live here, never in
+  the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one
+  (the Prompt API, no package; none on the other platforms yet) - and dictation through the
+  platform's speech recognition (`speech_to_text`, BSD-3-Clause; the microphone / speech entries
+  in the Android manifest and the Apple plists are its). Its nx targets are `flutter:*`;
+  CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
   Android, iOS, macOS and Windows.
 - `apps/demo` — the Vite demo of the React package (private, never published), at `/demo/`. The
   pipeline editor page it had (`/pipeline/`) is Pipeline Studio now; `/pipeline/` redirects there.

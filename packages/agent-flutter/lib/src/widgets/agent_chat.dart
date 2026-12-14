@@ -213,6 +213,8 @@ class AgentChat extends StatefulWidget {
     this.onAttach,
     this.onRemoveAttachment,
     this.textOnly = false,
+    this.showMic = true,
+    this.speech,
     this.composerToolbar,
     this.model,
     this.thinking,
@@ -297,6 +299,11 @@ class AgentChat extends StatefulWidget {
   final VoidCallback? onAttach;
   final void Function(ComposerAttachment)? onRemoveAttachment;
   final bool textOnly;
+
+  /// The composer's speech-to-text mic (on by default: drawn only where there is a recognizer -
+  /// the browser's on Flutter web, or [speech]'s `createRecognizer`). Never with [textOnly].
+  final bool showMic;
+  final ComposerSpeechOptions? speech;
   final Widget? composerToolbar;
 
   /// The composer's model chip (and switcher: a menu, or the picker for a long list) and thinking
@@ -831,6 +838,8 @@ class _AgentChatState extends State<AgentChat> {
       onAttach: widget.onAttach,
       onRemoveAttachment: widget.onRemoveAttachment,
       textOnly: textOnly,
+      showMic: widget.showMic,
+      speech: widget.speech,
       toolbar: widget.composerToolbar,
       showAgents: widget.showAgents,
       subagents: s.subagents,

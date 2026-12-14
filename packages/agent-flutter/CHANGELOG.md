@@ -19,3 +19,6 @@ The first release on pub.dev.
   and run checkpoints in a sembast database.
 - MCP servers of the person's own (OAuth through the platform's browser), elicitation, MCP Apps.
 - Seven presets, light and dark, labels in 33 languages.
+- A model on the device (`LocalModelController`, `ModelLoadBar`) and the composer's dictation
+  button behind a recognizer you give (the browser's own on the web). No engine, speech plugin or
+  permission comes with this package.

@@ -29,6 +29,12 @@
       "dependsOn": ["flutter:get"],
       "cache": false
     },
+    "flutter:test-web": {
+      "command": "flutter test --platform chrome test/web",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
     "flutter:build-web": {
       "command": "flutter build web --wasm",
       "options": { "cwd": "apps/flutter-demo" },

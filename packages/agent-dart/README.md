@@ -274,6 +274,27 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   query), a helper never given the notebook. `Agent.skills`, `listLearnedSkills`, `forgetSkill`,
   `reloadLearnedSkills`; events `skill.learned` (never the instructions) and `skill.forgotten`;
   `SkillStore` (`MemorySkillStore` here; the Flutter package keeps lessons on the device).
+- **A model on the device** (`providers/on_device.dart`; what `createWebLLMModel` is on the web):
+  `createOnDeviceModel(runtime, modelId, onProgress:, preload:, contextWindowTokens:)` gives a
+  `LanguageModel` over an `OnDeviceRuntime` - the seam a host implements for its engine
+  (llama.cpp, LiteRT-LM, MLC, the browser's built-in model): `load(modelId, options)` with
+  progress and an abort signal, a session's `generate(request)` as a stream of pieces (the runtime
+  applies the model's chat template), `contextWindowTokens`, `unload()`, `supported` /
+  `unsupportedMessage`. **This package brings no engine and no native code**: nothing is
+  downloaded until the host calls `load()` (or the first call, with `preload: false`).
+  `preloadOnDeviceModel`, `unloadOnDeviceModel`. What the agent makes of such a model, as on the
+  web: tools through the prompt (`selectToolMode` → `'prompted'`), no pictures or PDFs assumed,
+  and - `contextWindowOf`, `fitCompactionToWindow` - the SMALLEST window among the stages' models
+  governs compaction, the tool search and the context meter (a 4k model is never planned for as
+  128k): the threshold, one tool result's size and the point where old results are cleared all
+  shrink with it. One generation runs at a time (a
+  second call waits); a stop cancels the runtime's stream; usage is the runtime's, or the core's
+  estimate when it counts none, so the token limits hold either way.
+
+  ```dart
+  final model = await createOnDeviceModel(myRuntime, 'qwen3-0.6b', onProgress: (p) => print(p.progress));
+  final agent = createAgent(AgentConfig(model: model));
+  ```
 
 ## Not yet (later stages)
 
@@ -282,7 +303,8 @@ a graph's `skills` and a node of kind `human` (the Orchestrator mode names
 none of them yet); `chooseMode` (the triage
 alone, for a host that runs the stages itself); media tools (images, speech, transcription; an audio attachment is not
 transcribed); web fetch / web search; the sandbox (`run_js`); page
-context; the action record; on-device models (the WebLLM equivalents); the vault - keys go
+context; the action record; an on-device ENGINE (the seam is here - `OnDeviceRuntime`; an engine is
+the host's, see the Flutter demo); the vault - keys go
 through a `CredentialStore` the host gives, and the Flutter package will add one on the platform's
 secure storage; the client of the swarm gateway (HTTP + SSE).
 
@@ -378,6 +400,13 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   `generateEs256PrivateJwk` / `publicJwkOf` make a key for such a store. The flow is written out (the browser core leans on the MCP SDK's `auth()` for
   discovery and the grant): the same requests, the same checks.
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
+- **Models on the device**: the browser core has one engine built in (WebLLM, `web-llm` in the
+  registry) and recognises on-device models by their provider id; the port has the seam instead
+  (`OnDeviceRuntime`, no `web-llm` provider type) and recognises them by type - a model that
+  implements `OnDeviceModel` (its `contextWindowTokens` is what `contextWindowOf` reads) - as well
+  as by the same provider ids. Its provider id is `on-device.<runtime name>`. Structured output is
+  asked through the prompt and checked by the agent; `OnDeviceRequest.jsonSchema` is a hint for a
+  runtime with constrained decoding.
 
 ## Develop
 

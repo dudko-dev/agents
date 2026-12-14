@@ -243,6 +243,16 @@ abstract class LanguageModel implements StageInput {
   Future<ModelResponse> doGenerate(ModelCallOptions options) => collectStream(doStream(options));
 }
 
+/// A model that runs ON THE DEVICE (`providers/on_device.dart`, or a host's own class). The
+/// TypeScript core tells one by its provider id (WebLLM, the browser's built-in model); Dart has
+/// neither, so a model says it itself. It gets the prompted tool mode by default
+/// (`selectToolMode`), reads no pictures unless its id names a vision model (`supportsImages`),
+/// and its own window bounds the run's (`contextWindowOf`).
+abstract interface class OnDeviceModel {
+  /// The window the model is loaded with, in tokens, when the runtime says (null: unknown).
+  int? get contextWindowTokens;
+}
+
 /// Collect a stream into a [ModelResponse].
 Future<ModelResponse> collectStream(Stream<StreamPart> stream) async {
   final text = StringBuffer();

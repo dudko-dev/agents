@@ -24,6 +24,10 @@ final _deepseek = RegExp('deepseek', caseSensitive: false);
 final _moonshot = RegExp('moonshot', caseSensitive: false);
 final _flash = RegExp('flash', caseSensitive: false);
 
+/// A local / on-device runtime: by its provider id (the TypeScript core's rule), or because the
+/// model says so itself ([OnDeviceModel]).
+bool _isLocal(LanguageModel model) => model is OnDeviceModel || _local.hasMatch(model.provider);
+
 /// Whether a model accepts image input: true (expected to), false (known not to), null
 /// (unknown: the agent tries and turns a provider refusal into a clear error). [model] is a
 /// [LanguageModel] or a gateway id string ("provider/model").
@@ -39,7 +43,7 @@ bool? supportsImages(Object? model) {
   if (model is! LanguageModel) return null;
   final provider = model.provider;
   final id = model.modelId;
-  if (_local.hasMatch(provider)) return _localVision.hasMatch(id);
+  if (_isLocal(model)) return _localVision.hasMatch(id);
   // DeepSeek's Flash line reads images; the rest of DeepSeek is text-only.
   if (_deepseek.hasMatch(provider)) return _flash.hasMatch(id);
   if (_textOnlyModel.hasMatch(id)) return false;
@@ -55,6 +59,8 @@ bool? supportsPdf(Object? model) {
       ? model.split('/').first
       : (model is LanguageModel ? model.provider : '');
   // A local vision model reads images, not PDFs; Kimi's API takes no PDF parts.
-  if (_local.hasMatch(provider) || _moonshot.hasMatch(provider)) return false;
+  if (model is OnDeviceModel || _local.hasMatch(provider) || _moonshot.hasMatch(provider)) {
+    return false;
+  }
   return _pdfProvider.hasMatch(provider) ? true : null;
 }
