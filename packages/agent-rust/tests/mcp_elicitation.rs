@@ -991,7 +991,7 @@ async fn guard_url_mode_is_not_offered_unless_asked_for() {
 }
 
 #[tokio::test]
-async fn guard_a_link_is_handed_to_the_host_and_never_opened_here() {
+async fn guard_a_link_is_handed_to_the_host_as_the_server_sent_it() {
     both(|modern| async move {
         let mcp = start(modern);
         let s = connect(
@@ -1013,13 +1013,7 @@ async fn guard_a_link_is_handed_to_the_host_and_never_opened_here() {
         let url = asked[0].url.clone().unwrap();
         assert!(url.starts_with("http://127.0.0.1:"), "{url}");
         assert!(asked[0].requested_schema.is_none());
-        // Nothing here fetched the page: the server saw no request for it.
-        let path = url::Url::parse(&url).unwrap().path().to_string();
-        let fetched = mcp.state()["requests"]
-            .as_array()
-            .map(|r| r.iter().any(|r| r.to_string().contains(&path)))
-            .unwrap_or(false);
-        assert!(!fetched, "the client opened the link");
+        // (That nothing here opens it: `guard_the_link_of_a_question_is_never_fetched`.)
         s.c.close().await;
     })
     .await;
@@ -1261,4 +1255,589 @@ async fn guard_an_input_request_that_is_not_an_elicitation_fails_the_call_unaske
     assert!(call(&c, "ask", CancellationToken::new()).await.is_err());
     assert_eq!(calls_of(&empty), 1);
     c.close().await;
+}
+
+// ── the clocks while a person is asked ───────────────────────────────────
+
+/// A handler that takes `wait` to answer (tokio's clock), then accepts the profile.
+fn slow_handler(wait: Duration) -> McpElicitationHandler {
+    Arc::new(move |_: McpElicitationRequest, _: CancellationToken| {
+        Box::pin(async move {
+            tokio::time::sleep(wait).await;
+            Ok(McpElicitationResult::Accept(Some(profile())))
+        })
+    })
+}
+
+fn deps_of(handler: McpElicitationHandler) -> McpElicitationDeps {
+    McpElicitationDeps {
+        handler,
+        // No time limit on the person: the clocks under test are the call's and the run's.
+        options: resolve_mcp_elicitation_options(Some(&McpElicitationOptions {
+            timeout_ms: Some(0),
+            ..Default::default()
+        })),
+        log: Arc::new(|_: &str, _: &str| {}),
+    }
+}
+
+fn call_info() -> McpElicitationCallInfo {
+    McpElicitationCallInfo {
+        tool: "s__ask".into(),
+        tool_name: "ask".into(),
+        ..Default::default()
+    }
+}
+
+/// One 2025 call through `session`: the server works for `before`, asks its question (or not),
+/// works for `after` and answers.
+async fn legacy_call(
+    session: &McpElicitationSession,
+    info: McpElicitationCallInfo,
+    before: Duration,
+    ask: bool,
+    after: Duration,
+) -> Result<serde_json::Map<String, Value>, McpError> {
+    let send = move |_leg: McpToolCallLeg| -> futures::future::BoxFuture<'_, _> {
+        Box::pin(async move {
+            tokio::time::sleep(before).await;
+            let mut out = serde_json::Map::new();
+            if ask {
+                let answer = session.on_request(Some(&form_params())).await?;
+                out.insert("answer".into(), answer);
+            }
+            tokio::time::sleep(after).await;
+            Ok(out)
+        })
+    };
+    session.call(false, info, &send).await
+}
+
+#[tokio::test(start_paused = true)]
+async fn guard_the_calls_own_clock_stands_still_while_a_person_is_asked() {
+    let limit = Duration::from_millis(MCP_TOOL_CALL_TIMEOUT_MS);
+    let working = limit / 3;
+    // The person takes ten times the call's limit; the server works for two thirds of it.
+    let session = McpElicitationSession::new("s", deps_of(slow_handler(limit * 10)));
+    let started = tokio::time::Instant::now();
+    let out = legacy_call(&session, call_info(), working, true, working)
+        .await
+        .expect("the time the person took is not the call's");
+    assert_eq!(out["answer"]["action"], "accept");
+    assert!(started.elapsed() >= limit * 10 + working * 2);
+
+    // The clock itself runs: the same call with a server that works past the limit ends at
+    // the limit, question or not - only the wait for the person is left out.
+    for ask in [false, true] {
+        let session = McpElicitationSession::new("s", deps_of(slow_handler(limit * 10)));
+        let started = tokio::time::Instant::now();
+        let err = legacy_call(&session, call_info(), working * 2, ask, working * 2)
+            .await
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("timed out after 60000 ms"),
+            "{err}"
+        );
+        let waited = if ask { limit * 10 } else { Duration::ZERO };
+        let took = started.elapsed();
+        assert!(
+            took >= limit + waited && took < limit + waited + Duration::from_secs(1),
+            "ask={ask}: {took:?}"
+        );
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn guard_the_runs_clock_stands_still_while_a_person_is_asked() {
+    use dudko_agent::tools::wait_clock::WaitClock;
+    let wait = Duration::from_secs(300);
+    for modern in [false, true] {
+        let session = Arc::new(McpElicitationSession::new("s", deps_of(slow_handler(wait))));
+        // The run's clock, as a step's time limit reads it: ten seconds of the step's own time.
+        let clock = Arc::new(WaitClock::new());
+        let started = tokio::time::Instant::now();
+        let step = {
+            let clock = clock.clone();
+            tokio::spawn(async move {
+                clock.sleep(10_000).await;
+                started.elapsed()
+            })
+        };
+        let mut info = call_info();
+        info.clock = Some(clock);
+        let asked = if modern {
+            // 2026-07-28: the question comes as an `input_required` result, four seconds in.
+            let send = |leg: McpToolCallLeg| -> futures::future::BoxFuture<'_, _> {
+                Box::pin(async move {
+                    let mut out = serde_json::Map::new();
+                    if leg.retry.is_none() {
+                        tokio::time::sleep(Duration::from_secs(4)).await;
+                        out.insert("resultType".into(), json!("input_required"));
+                        out.insert(
+                            "inputRequests".into(),
+                            json!({"q": {"method": "elicitation/create", "params": form_params()}}),
+                        );
+                    }
+                    Ok::<_, McpError>(out)
+                })
+            };
+            session.call(true, info, &send).await.map(|_| ())
+        } else {
+            legacy_call(&session, info, Duration::from_secs(4), true, Duration::ZERO)
+                .await
+                .map(|_| ())
+        };
+        asked.expect("the call ends");
+        // Four seconds of the step had passed when the person was asked, six were left when
+        // they answered: the limit comes after the whole wait, not in the middle of it.
+        let fired = step.await.unwrap();
+        assert!(
+            fired >= wait + Duration::from_secs(10) && fired < wait + Duration::from_secs(11),
+            "modern={modern}: the step's limit came after {fired:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_steps_time_limit_does_not_run_out_while_the_person_answers_a_servers_question() {
+    both(|modern| async move {
+        let mcp = start(modern);
+        let mut cfg = McpHttpServerConfig::new(mcp.url());
+        if modern {
+            cfg.protocol = McpProtocolMode::Modern;
+        }
+        // The person takes three times the step's limit.
+        let c = connect_mcp_http(
+            IndexMap::from([("s".to_string(), cfg)]),
+            ConnectMcpOptions {
+                on_elicitation: Some(slow_handler(Duration::from_millis(2400))),
+                ..Default::default()
+            },
+        )
+        .await;
+        assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
+        let model = common::serve_with(|_, seen| {
+            let results = seen.body["messages"]
+                .as_array()
+                .map(|m| m.iter().filter(|m| m["role"] == "tool").count())
+                .unwrap_or(0);
+            if common::system_of(seen).contains("You are the EXECUTOR") && results == 0 {
+                common::openai_tool_call("s__elicit_form", json!({}))
+            } else if seen.body["stream"] == json!(true) {
+                common::openai_text("done")
+            } else {
+                common::openai_json("done")
+            }
+        })
+        .await;
+        let mut config = AgentConfig::new(
+            ProviderModelSpec::new("openai-compatible", "test-model")
+                .base_url(format!("{}/v1", model.url))
+                .api_key("test"),
+        );
+        config.tool_mode = ToolMode::Native;
+        config.planning = dudko_agent::Planning::Off;
+        config.chat_timeout_ms = Some(800);
+        config.tools = c.tools();
+        let agent = create_agent(config).await.unwrap();
+        let events: Arc<Mutex<Vec<Value>>> = Arc::default();
+        let sink = events.clone();
+        let result = agent
+            .run(
+                "ask me",
+                RunOptions {
+                    on_event: Some(Arc::new(move |e: &EventEnvelope| {
+                        sink.lock().unwrap().push(serde_json::to_value(e).unwrap())
+                    })),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let events = events.lock().unwrap().clone();
+        let answered: Vec<&Value> = events
+            .iter()
+            .filter(|e| e["type"] == "mcp.elicitation-answered")
+            .collect();
+        assert_eq!(answered.len(), 1, "modern={modern}");
+        assert_eq!(answered[0]["action"], "accept", "{}", answered[0]);
+        assert_eq!(result.applied, 1, "modern={modern}: {}", result.final_text);
+        assert!(
+            !events.iter().any(|e| e["type"] == "error"),
+            "modern={modern}: {events:?}"
+        );
+        c.close().await;
+    })
+    .await;
+}
+
+// ── a 2025 server that sends requests of its own (a hand-made one) ───────
+
+fn rpc(id: &Value, result: Value) -> mcp_support::Resp {
+    mcp_support::Resp::Json(200, json!({"jsonrpc": "2.0", "id": id, "result": result}))
+}
+
+/// A 2025 server with one tool, `ask`: its call is answered as an event stream that first
+/// carries `requests` - requests of the SERVER to the client - and, once the client has
+/// answered every one of them, the call's result.
+async fn requesting_server(requests: Vec<Value>) -> mcp_support::Fake {
+    let answered = Arc::new(AtomicU32::new(0));
+    let all_answered = Arc::new(tokio::sync::Notify::new());
+    mcp_support::fake(move |req| {
+        if req.method != "POST" {
+            return mcp_support::Resp::Status(405, vec![]);
+        }
+        let msg = req.json();
+        let id = &msg["id"];
+        match msg["method"].as_str() {
+            Some("initialize") => rpc(id, mcp_support::init_result()),
+            Some("tools/list") => rpc(
+                id,
+                json!({"tools": [{"name": "ask", "inputSchema": {"type": "object"}}]}),
+            ),
+            Some("tools/call") => {
+                let mut first = String::new();
+                for request in &requests {
+                    first.push_str(&format!("event: message\ndata: {request}\n\n"));
+                }
+                let result = json!({
+                    "jsonrpc": "2.0", "id": id,
+                    "result": {"content": [{"type": "text", "text": "done"}]},
+                });
+                mcp_support::Resp::StreamWhen(
+                    first,
+                    all_answered.clone(),
+                    format!("event: message\ndata: {result}\n\n"),
+                )
+            }
+            // The client's answer to one of the server's requests ...
+            None if !id.is_null() => {
+                if answered.fetch_add(1, Ordering::SeqCst) + 1 == requests.len() as u32 {
+                    all_answered.notify_one();
+                }
+                mcp_support::Resp::Status(202, vec![])
+            }
+            // ... or a notification.
+            _ => mcp_support::Resp::Status(202, vec![]),
+        }
+    })
+    .await
+}
+
+async fn connect_legacy(
+    server: &mcp_support::Fake,
+    handler: Option<McpElicitationHandler>,
+    url: bool,
+) -> ConnectedMcp {
+    let c = connect_mcp_http(
+        IndexMap::from([(
+            "s".to_string(),
+            McpHttpServerConfig::new(format!("{}/mcp", server.url)),
+        )]),
+        ConnectMcpOptions {
+            on_elicitation: handler,
+            elicitation: Some(McpElicitationOptions {
+                url,
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
+    c
+}
+
+/// The client's answers to the server's own requests, by id, once `count` of them are in.
+async fn answers_to_the_server(server: &mcp_support::Fake, count: usize) -> Vec<Value> {
+    for _ in 0..300 {
+        let answers: Vec<Value> = server
+            .requests()
+            .iter()
+            .map(|r| r.json())
+            .filter(|m| m.get("method").is_none() && m.get("id").is_some())
+            .collect();
+        if answers.len() >= count {
+            return answers;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("the client did not answer the server's requests")
+}
+
+#[tokio::test]
+async fn guard_a_server_request_this_client_does_not_serve_is_answered_method_not_found() {
+    let requests = vec![
+        json!({"jsonrpc": "2.0", "id": "q1", "method": "sampling/createMessage",
+               "params": {"messages": [], "maxTokens": 10}}),
+        json!({"jsonrpc": "2.0", "id": "q2", "method": "roots/list"}),
+        // Shaped like a question, under another name: still not one.
+        json!({"jsonrpc": "2.0", "id": "q3", "method": "elicitation/form", "params": form_params()}),
+        json!({"jsonrpc": "2.0", "id": "q4", "method": "ping"}),
+    ];
+    // With a handler: the connection answers elicitation - and nothing else.
+    let server = requesting_server(requests.clone()).await;
+    let (handler, asked) = handler_of(|_| Ok(McpElicitationResult::Accept(Some(profile()))));
+    let c = connect_legacy(&server, Some(handler), false).await;
+    let out = call(&c, "ask", CancellationToken::new()).await.unwrap();
+    assert_eq!(out, json!("done"));
+    let answers = answers_to_the_server(&server, 4).await;
+    let of = |id: &str| answers.iter().find(|a| a["id"] == id).cloned().unwrap();
+    for id in ["q1", "q2", "q3"] {
+        let answer = of(id);
+        assert_eq!(answer["error"]["code"], -32601, "{id}: {answer}");
+        assert!(answer.get("result").is_none(), "{id}: {answer}");
+    }
+    // `ping` is the one request every client answers.
+    assert_eq!(of("q4")["result"], json!({}));
+    // Nobody was asked anything, and the call was made once.
+    assert!(asked.lock().unwrap().is_empty());
+    assert_eq!(
+        server
+            .requests()
+            .iter()
+            .filter(|r| r.json()["method"] == "tools/call")
+            .count(),
+        1
+    );
+    c.close().await;
+
+    // Without a handler the question itself is a method this client does not have.
+    let mut requests = requests;
+    requests.push(
+        json!({"jsonrpc": "2.0", "id": "q5", "method": "elicitation/create", "params": form_params()}),
+    );
+    let server = requesting_server(requests).await;
+    let c = connect_legacy(&server, None, false).await;
+    call(&c, "ask", CancellationToken::new()).await.unwrap();
+    let answers = answers_to_the_server(&server, 5).await;
+    for id in ["q1", "q2", "q3", "q5"] {
+        let answer = answers.iter().find(|a| a["id"] == id).unwrap();
+        assert_eq!(answer["error"]["code"], -32601, "{id}: {answer}");
+        assert!(answer.get("result").is_none(), "{id}: {answer}");
+    }
+    c.close().await;
+}
+
+// ── the pacing of rounds that carry no question ──────────────────────────
+
+#[tokio::test]
+async fn guard_rounds_that_only_carry_a_state_are_paced() {
+    // Three rounds of "not yet" (a state to send back, no question), then the result.
+    let times: Arc<Mutex<Vec<std::time::Instant>>> = Arc::default();
+    let seen = times.clone();
+    let server = mcp_support::fake_mcp(move |msg, _| {
+        Some(match msg["method"].as_str() {
+            Some("server/discover") => json!({
+                "supportedVersions": ["2026-07-28"],
+                "capabilities": {"tools": {}},
+            }),
+            Some("tools/list") => {
+                json!({"tools": [{"name": "ask", "inputSchema": {"type": "object"}}]})
+            }
+            _ => {
+                let mut times = seen.lock().unwrap();
+                times.push(std::time::Instant::now());
+                if times.len() <= 3 {
+                    json!({"resultType": "input_required", "requestState": format!("s{}", times.len())})
+                } else {
+                    json!({"content": [{"type": "text", "text": "done"}]})
+                }
+            }
+        })
+    })
+    .await;
+    let (c, asked) = connect_fake(&server).await;
+    let out = call(&c, "ask", CancellationToken::new()).await.unwrap();
+    assert_eq!(out, json!("done"));
+    let times = times.lock().unwrap().clone();
+    assert_eq!(times.len(), 4);
+    // Every round after a state-only answer waits the pacing first (a little under it is the
+    // clocks' slack, never a fraction of it).
+    let pace = Duration::from_millis(MCP_INPUT_REQUIRED_PACING_MS);
+    for pair in times.windows(2) {
+        let gap = pair[1] - pair[0];
+        assert!(gap >= pace - Duration::from_millis(30), "{gap:?}");
+        assert!(gap < pace * 4, "{gap:?}");
+    }
+    // Each round carried the state of the answer before it, and nobody was asked.
+    let states: Vec<Value> = server
+        .requests()
+        .iter()
+        .map(|r| r.json())
+        .filter(|m| m["method"] == "tools/call")
+        .map(|m| m["params"]["requestState"].clone())
+        .collect();
+    assert_eq!(states, [Value::Null, json!("s1"), json!("s2"), json!("s3")]);
+    assert!(asked.lock().unwrap().is_empty());
+    c.close().await;
+
+    // A stop during the wait ends the call, and no further round is sent. (The wait's own
+    // stop only ends it up to a pacing sooner: the next round would be refused by the same
+    // token. That part has no mutation check - it would be a test of 150 ms.)
+    let server = asking_server(json!({"resultType": "input_required", "requestState": "s"})).await;
+    let (c, _) = connect_fake(&server).await;
+    let cancel = CancellationToken::new();
+    let stopper = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        stopper.cancel();
+    });
+    assert!(call(&c, "ask", cancel).await.is_err());
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(calls_of(&server), 1);
+    c.close().await;
+}
+
+// ── the link of a question ───────────────────────────────────────────────
+
+/// A loopback server that counts every connection made to it and keeps every byte it is sent.
+struct Recorder {
+    url: String,
+    connections: Arc<AtomicU32>,
+    bytes: Arc<Mutex<Vec<u8>>>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for Recorder {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+async fn recorder() -> Recorder {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/consent?page=1", listener.local_addr().unwrap());
+    let (connections, bytes) = (
+        Arc::new(AtomicU32::new(0)),
+        Arc::<Mutex<Vec<u8>>>::default(),
+    );
+    let (count, kept) = (connections.clone(), bytes.clone());
+    let task = tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            count.fetch_add(1, Ordering::SeqCst);
+            let kept = kept.clone();
+            tokio::spawn(async move {
+                let mut chunk = [0u8; 4096];
+                while let Ok(n) = socket.read(&mut chunk).await {
+                    if n == 0 {
+                        break;
+                    }
+                    kept.lock().unwrap().extend_from_slice(&chunk[..n]);
+                    let answer =
+                        b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok";
+                    let _ = socket.write_all(answer).await;
+                }
+            });
+        }
+    });
+    Recorder {
+        url,
+        connections,
+        bytes,
+        task,
+    }
+}
+
+#[tokio::test]
+async fn guard_the_link_of_a_question_is_never_fetched() {
+    let page = recorder().await;
+    let link = page.url.clone();
+    let url_question = json!({"method": "elicitation/create", "params": url_params(&link)});
+
+    // Every answer a host can give, through the one function that asks.
+    for answer in [
+        McpElicitationResult::Accept(None),
+        McpElicitationResult::Decline,
+        McpElicitationResult::Cancel,
+    ] {
+        let a = Asking::new(
+            McpElicitationOptions {
+                url: true,
+                ..Default::default()
+            },
+            move |_| Ok(answer.clone()),
+        );
+        answer_mcp_elicitation(&a.deps, &a.call(), Some(&url_params(&link)))
+            .await
+            .unwrap();
+        assert_eq!(a.asked.lock().unwrap()[0].url.as_deref(), Some(&*link));
+    }
+    // A link the client was not offered to take (URL mode off) is not looked at either.
+    let off = Asking::new(Default::default(), |_| Ok(McpElicitationResult::Decline));
+    answer_mcp_elicitation(&off.deps, &off.call(), Some(&url_params(&link)))
+        .await
+        .unwrap();
+    assert_eq!(off.asked(), 0);
+
+    // A whole call on 2026-07-28: the link comes in an `input_required` result ...
+    let rounds = Arc::new(AtomicU32::new(0));
+    let (n, question) = (rounds.clone(), url_question.clone());
+    let server = mcp_support::fake_mcp(move |msg, _| {
+        Some(match msg["method"].as_str() {
+            Some("server/discover") => json!({
+                "supportedVersions": ["2026-07-28"],
+                "capabilities": {"tools": {}},
+            }),
+            Some("tools/list") => {
+                json!({"tools": [{"name": "ask", "inputSchema": {"type": "object"}}]})
+            }
+            _ if n.fetch_add(1, Ordering::SeqCst) == 0 => {
+                json!({"resultType": "input_required", "inputRequests": {"q": question}})
+            }
+            _ => json!({"content": [{"type": "text", "text": "done"}]}),
+        })
+    })
+    .await;
+    let (handler, asked) = handler_of(|_| Ok(McpElicitationResult::Accept(None)));
+    let mut cfg = McpHttpServerConfig::new(format!("{}/mcp", server.url));
+    cfg.protocol = McpProtocolMode::Modern;
+    let c = connect_mcp_http(
+        IndexMap::from([("s".to_string(), cfg)]),
+        ConnectMcpOptions {
+            on_elicitation: Some(handler),
+            elicitation: Some(McpElicitationOptions {
+                url: true,
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
+    assert_eq!(
+        call(&c, "ask", CancellationToken::new()).await.unwrap(),
+        json!("done")
+    );
+    assert_eq!(asked.lock().unwrap()[0].url.as_deref(), Some(&*link));
+    c.close().await;
+
+    // ... and on a 2025 revision, as a request of the server's.
+    let mut request = url_question.clone();
+    request["jsonrpc"] = json!("2.0");
+    request["id"] = json!("q1");
+    let server = requesting_server(vec![request]).await;
+    let (handler, asked) = handler_of(|_| Ok(McpElicitationResult::Accept(None)));
+    let c = connect_legacy(&server, Some(handler), true).await;
+    call(&c, "ask", CancellationToken::new()).await.unwrap();
+    let answers = answers_to_the_server(&server, 1).await;
+    assert_eq!(answers[0]["result"]["action"], "accept", "{}", answers[0]);
+    assert_eq!(asked.lock().unwrap()[0].url.as_deref(), Some(&*link));
+    c.close().await;
+
+    // The host was handed the link six times, and the page was never touched: not a request,
+    // not a connection.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(page.connections.load(Ordering::SeqCst), 0);
+    assert!(page.bytes.lock().unwrap().is_empty());
+    // The page is really there and really counts: the test's own visit is seen.
+    let body = reqwest::get(&link).await.unwrap().text().await.unwrap();
+    assert_eq!(body, "ok");
+    assert_eq!(page.connections.load(Ordering::SeqCst), 1);
+    let sent = String::from_utf8_lossy(&page.bytes.lock().unwrap()).to_string();
+    assert!(sent.starts_with("GET /consent?page=1 "), "{sent}");
 }

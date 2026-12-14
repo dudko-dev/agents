@@ -875,7 +875,13 @@ impl LanguageModel for JournaledModel {
         let scope = self.scope.clone();
         let stream = async_stream::stream! {
             let mut seen = ModelResponse::default();
-            // Held until the response is complete and on record.
+            // Held until the response is complete and on record: whoever reads this stream
+            // never learns of a tool call the journal does not have. The crate's own tool loop
+            // runs a reply's calls only after its stream ended, so a whole RUN behaves the same
+            // with or without this hold - which is why its test is of this stream itself (the
+            // tests below), not of a run. It is kept as the wrapper's contract: a reader that
+            // starts a call as its part arrives (as the AI SDK's stream does in the Node core)
+            // would otherwise run a tool before its reply is on record.
             let mut held: Vec<StreamPart> = vec![];
             let mut finish: Option<StreamPart> = None;
             while let Some(part) = inner.next().await {
@@ -925,5 +931,135 @@ impl LanguageModel for JournaledModel {
         let response = self.inner.do_generate(options).await?;
         self.scope.record_model(&at, "generate", &response).await?;
         Ok(response)
+    }
+}
+
+/// The model wrapper by itself: what its stream hands on, and when.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    /// A model whose every reply is some text, a tool call, more text and the end.
+    struct Scripted;
+
+    #[async_trait]
+    impl LanguageModel for Scripted {
+        fn provider(&self) -> &str {
+            "test"
+        }
+
+        fn model_id(&self) -> &str {
+            "scripted"
+        }
+
+        async fn do_stream(&self, _options: CallOptions) -> Result<PartStream> {
+            let parts = vec![
+                StreamPart::TextDelta("I will look. ".into()),
+                StreamPart::ToolCall(ModelToolCall {
+                    tool_call_id: "call_1".into(),
+                    tool_name: "look".into(),
+                    input_text: "{}".into(),
+                    signature: None,
+                }),
+                StreamPart::TextDelta("One moment.".into()),
+                StreamPart::Finish {
+                    finish_reason: FinishReason::ToolCalls,
+                    usage: Usage::default(),
+                },
+            ];
+            Ok(futures::stream::iter(parts.into_iter().map(Ok)).boxed())
+        }
+    }
+
+    /// A journal that can be told to refuse every entry.
+    #[derive(Default)]
+    struct Journal {
+        kept: MemoryRunJournal,
+        full: AtomicBool,
+    }
+
+    #[async_trait]
+    impl RunJournal for Journal {
+        async fn append(&self, run_id: &str, entry: &JournalEntry) -> Result<()> {
+            if self.full.load(Ordering::SeqCst) {
+                return Err(Error::msg("the disk is full"));
+            }
+            self.kept.append(run_id, entry).await
+        }
+
+        async fn load(&self, run_id: &str) -> Result<Vec<Value>> {
+            self.kept.load(run_id).await
+        }
+    }
+
+    fn journaled(journal: &Arc<Journal>) -> JournaledModel {
+        JournaledModel {
+            inner: Arc::new(Scripted),
+            stage: "executor",
+            scope: Arc::new(JournalScope::new(
+                journal.clone(),
+                "run",
+                1,
+                vec![],
+                CancellationToken::new(),
+            )),
+        }
+    }
+
+    #[tokio::test]
+    async fn guard_a_tool_call_leaves_the_stream_only_once_its_reply_is_on_record() {
+        let journal = Arc::new(Journal::default());
+        let model = journaled(&journal);
+        let mut stream = model.do_stream(CallOptions::default()).await.unwrap();
+        let mut order = vec![];
+        while let Some(part) = stream.next().await {
+            match part.unwrap() {
+                StreamPart::ToolCall(call) => {
+                    // The reader could start the call here: the journal has the reply already,
+                    // with this call in it.
+                    let entries = journal.kept.entries("run");
+                    assert_eq!(entries.len(), 1, "a tool call ahead of its record");
+                    assert_eq!(entries[0]["kind"], "model");
+                    assert!(
+                        entries[0]["response"]["content"]
+                            .to_string()
+                            .contains(&call.tool_call_id),
+                        "{}",
+                        entries[0]
+                    );
+                    order.push("call");
+                }
+                StreamPart::TextDelta(_) => {
+                    // Text is not held: it is shown as it comes, before anything is recorded.
+                    assert!(journal.kept.entries("run").is_empty());
+                    order.push("text");
+                }
+                StreamPart::Finish { .. } => order.push("finish"),
+                _ => {}
+            }
+        }
+        assert_eq!(order, ["text", "text", "call", "finish"]);
+        assert_eq!(journal.kept.entries("run").len(), 1);
+    }
+
+    #[tokio::test]
+    async fn guard_a_reply_that_cannot_be_recorded_hands_no_tool_call_on() {
+        let journal = Arc::new(Journal::default());
+        journal.full.store(true, Ordering::SeqCst);
+        let model = journaled(&journal);
+        let mut stream = model.do_stream(CallOptions::default()).await.unwrap();
+        let (mut calls, mut failed) = (0, None);
+        while let Some(part) = stream.next().await {
+            match part {
+                Ok(StreamPart::ToolCall(_)) => calls += 1,
+                Ok(StreamPart::Finish { .. }) => panic!("the reply ended as if it were recorded"),
+                Ok(_) => {}
+                Err(err) => failed = Some(err),
+            }
+        }
+        assert_eq!(calls, 0, "a reader saw a call the journal does not have");
+        assert!(matches!(failed, Some(Error::Journal(_))), "{failed:?}");
+        assert!(model.scope.fatal().is_some());
     }
 }
