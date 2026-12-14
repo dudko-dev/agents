@@ -1,0 +1,143 @@
+name: Flutter on-device model
+
+# packages/agent-flutter-llamadart (`dudko_agent_flutter_llamadart`: the Dart core's on-device
+# runtime over llamadart / llama.cpp) - its analyze, format and unit tests, and then THE REAL
+# RUNTIME: a small GGUF model, pinned by revision and SHA-256, fetched through the package's own
+# guarded download, loaded by the real llama.cpp on the runner's CPU, a streamed generation, a stop
+# mid-stream, a JSON schema, the `dudko_agent` loop with one tool in prompted mode, the unload.
+# Mechanics only, never wording.
+#
+# All of the package's checks are here and none in ci.yml: llamadart's build hook downloads
+# prebuilt native libraries from GitHub releases on every `dart test`, and a required check must
+# not hang on a third party's release assets. Not a required check, for the same reason. No
+# secrets here, and none must be added.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/agent-flutter-llamadart/**'
+      - 'packages/agent-dart/**'
+      - '.github/workflows/flutter-on-device.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/agent-flutter-llamadart/**'
+      - 'packages/agent-dart/**'
+      - '.github/workflows/flutter-on-device.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The same pin as ci.yml's "Flutter" job: bump both together.
+  FLUTTER_VERSION: 3.50.2
+  # SmolLM2-360M-Instruct (Apache-2.0), GGUF q8_0, 386 MB: the address names a revision, and the
+  # package checks the SHA-256 before the engine sees the file. Bump them together, on purpose.
+  MODEL_URL: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f/smollm2-360m-instruct-q8_0.gguf
+  MODEL_SHA256: 48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201
+
+jobs:
+  real:
+    name: Real model (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64, CPU
+            os: ubuntu-latest
+          # A macOS arm64 entry (`os: macos-latest`) needs nothing else here - the install step and
+          # the test take it as they are. It is left out: a macOS runner was not handed out within
+          # a quarter of an hour, twice, and this job must not wait in that queue.
+    defaults:
+      run:
+        working-directory: packages/agent-flutter-llamadart
+    steps:
+      - uses: actions/checkout@v7
+
+      # Flutter from the SDK's own archive (no third-party action); its Dart runs everything here.
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            arch=""
+            if [ "$RUNNER_ARCH" = "ARM64" ]; then arch="arm64_"; fi
+            curl -sSfL --retry 3 -o flutter.zip "$base/macos/flutter_macos_${arch}${FLUTTER_VERSION}-stable.zip"
+            unzip -q flutter.zip
+            rm flutter.zip
+          else
+            curl -sSfL --retry 3 -o flutter.tar.xz "$base/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+            tar -xf flutter.tar.xz
+            rm flutter.tar.xz
+          fi
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+          echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
+          "$PWD/flutter/bin/flutter" --disable-analytics
+          "$PWD/flutter/bin/flutter" --version
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: on-device-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('packages/agent-flutter-llamadart/pubspec.lock', 'packages/agent-dart/pubspec.yaml') }}
+          restore-keys: |
+            on-device-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
+      # The commands of the package's nx targets (`dart:*` in its project.json), run directly: no
+      # Node and no pnpm install for a Dart package. Keep the two the same.
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart format --output=none --set-exit-if-changed lib test
+
+      # The first `dart test` runs llamadart's build hook: the native libraries are downloaded here.
+      - name: Unit tests (a fake engine, a scripted HTTP client)
+        run: dart test test/download_test.dart test/runtime_test.dart
+
+      # The model, by its hash: a rerun downloads nothing. A miss is the package's own download.
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/models
+          key: on-device-model-${{ env.MODEL_SHA256 }}
+
+      - name: The real model
+        env:
+          LLAMADART_TEST_MODEL_URL: ${{ env.MODEL_URL }}
+          LLAMADART_TEST_MODEL_SHA256: ${{ env.MODEL_SHA256 }}
+          LLAMADART_TEST_MODEL_DIR: ${{ runner.temp }}/models
+          LLAMADART_TEST_REQUIRED: '1'
+          LLAMADART_TEST_REPORT: ${{ runner.temp }}/real-model.md
+        run: dart test test/real_model_test.dart --reporter expanded --concurrency=1
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "## The real model on ${RUNNER_OS} ${RUNNER_ARCH}"
+            echo
+            if [ -f "$RUNNER_TEMP/real-model.md" ]; then cat "$RUNNER_TEMP/real-model.md"; else echo "No report: the run did not reach the model."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # What the build hook put on this machine: the evidence for the README's "Licences".
+      - name: The native files the build hook brought
+        if: always() && runner.os == 'Linux'
+        run: |
+          set +e
+          echo "::group::native libraries and archives under .dart_tool"
+          find .dart_tool \( -name '*.so' -o -name '*.so.*' -o -name '*.tar.gz' -o -name '*.zip' \) -type f -printf '%10s  %p\n' | sort -k2
+          echo "::endgroup::"
+          echo "::group::licence files"
+          find .dart_tool -type f \( -iname '*licen*' -o -iname '*notice*' -o -iname '*copying*' \) -printf '%10s  %p\n' | sort -k2
+          echo "::endgroup::"
+          echo "::group::what each archive holds"
+          find .dart_tool -name '*.tar.gz' -type f | while read -r f; do echo "== $f"; tar -tzvf "$f" | awk '{print $3, $6}'; done
+          echo "::endgroup::"
+          echo "::group::what the libraries link"
+          find .dart_tool -name '*.so*' -type f | sort | while read -r f; do echo "== $f"; objdump -p "$f" 2>/dev/null | awk '/NEEDED/ {print "   ", $2}'; done
+          echo "::endgroup::"

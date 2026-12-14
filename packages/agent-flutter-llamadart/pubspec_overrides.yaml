@@ -1,0 +1,7 @@
+# Inside the monorepo the Dart core is the local copy, not the one on pub.dev. pub never puts this
+# file in a published archive, and it is read only when this package is the root of the resolution:
+# an app that depends on dudko_agent_flutter_llamadart gets the hosted dudko_agent that
+# pubspec.yaml asks for.
+dependency_overrides:
+  dudko_agent:
+    path: ../agent-dart
