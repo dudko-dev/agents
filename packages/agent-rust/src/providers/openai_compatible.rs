@@ -141,7 +141,12 @@ impl OpenAICompatibleModel {
             body.insert("stream_options".into(), json!({"include_usage": true}));
         }
         for (k, v) in opts {
-            if k != "reasoningEffort" && k != "reasoningSummary" {
+            if k == "promptCacheKey" {
+                // OpenAI's own API only: another endpoint may refuse a field it does not know.
+                if self.provider_name == "openai" {
+                    body.insert("prompt_cache_key".into(), v.clone());
+                }
+            } else if k != "reasoningEffort" && k != "reasoningSummary" {
                 body.insert(k.clone(), v.clone());
             }
         }

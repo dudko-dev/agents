@@ -28,6 +28,12 @@ pub struct CompactionConfig {
     pub summary_max_tokens: Option<u32>,
     /// Cap on what the model reads of one tool result, in characters. Default 20000; 0 = none.
     pub max_tool_output_chars: Option<usize>,
+    /// Inside one step's tool loop: once its conversation passes this many tokens, the oldest
+    /// tool results become one-line stubs (context editing). Default: a quarter of the window;
+    /// 0 = never.
+    pub clear_tool_results_after_tokens: Option<u64>,
+    /// Most recent tool results kept verbatim when clearing. Default 3.
+    pub keep_tool_results: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -38,6 +44,8 @@ pub struct ResolvedCompaction {
     pub keep_recent_steps: usize,
     pub auto: bool,
     pub max_tool_output_chars: usize,
+    pub clear_tool_results_after_tokens: u64,
+    pub keep_tool_results: usize,
 }
 
 pub fn resolve_compaction(c: Option<&CompactionConfig>) -> ResolvedCompaction {
@@ -60,6 +68,8 @@ pub fn resolve_compaction(c: Option<&CompactionConfig>) -> ResolvedCompaction {
         keep_recent_steps: c.keep_recent_steps.unwrap_or(3),
         auto: c.auto != Some(false),
         max_tool_output_chars: c.max_tool_output_chars.unwrap_or(20_000),
+        clear_tool_results_after_tokens: c.clear_tool_results_after_tokens.unwrap_or(window / 4),
+        keep_tool_results: c.keep_tool_results.unwrap_or(3),
     }
 }
 

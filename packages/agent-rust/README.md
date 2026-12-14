@@ -96,6 +96,38 @@ failure, the step is reported as blocked and the replanner decides what is next.
   a checked answer, a cap per run). Waiting for a person does not count against a step's time.
 - **Memory**: `ContextStore` (`MemoryStore`), compaction of the history and of a long run's trace
   (`compaction`, `context.compacted`).
+- **Attachments** (`RunOptions.images`, `RunOptions.files`: a `RunFile` of bytes, base64, a data
+  URL or an http(s) URL): the planner, the executor and the synthesizer see them, each provider
+  in its own shape (OpenAI `image_url` / `file`, Anthropic `image` / `document`, Gemini
+  `inlineData` / `fileData`). Checked before anything is emitted or spent: at most 20 per run,
+  20 MiB each and 32 MiB together, the media types `image/png|jpeg|gif|webp`, `application/pdf`,
+  `application/json` and `text/*` only, base64 decoded strictly, a URL well-formed and without
+  credentials - and passed to the provider, never fetched here. `inputs` / `vision` say what the
+  executor model takes; a kind it does not take ends the run before a token is spent
+  (`ImagesNotSupportedError` / `AttachmentsNotSupportedError`), and a provider's own refusal
+  becomes the same error. Memory keeps `[attached: names]`, a snapshot the count, never a file.
+- **Executor tiers and escalation** (`executor_tiers: { light, standard, strong }`, `escalation:
+  { enabled, max_per_step, max_per_run }`): the planner marks each step `low | medium | high`,
+  the step runs on that tier's model (`step.start` with `tier`, `model`, `tierReason`), and a
+  step that was blocked, said nothing, failed its tools or broke on an error is tried once more
+  on the next stronger tier (`step.escalated`; `StepResult.tier` / `model` / `escalations`, the
+  snapshot's `escalations`). The stronger model is told what was done; a write that already
+  succeeded in an earlier attempt is not made again whatever it decides. A refusal by the
+  person, a budget, a stop, a 401 / 403 / 429 never escalate. Triage runs on the light tier.
+- **Context editing** (`compaction.clear_tool_results_after_tokens`, default a quarter of the
+  window, 0 = never; `keep_tool_results`, default 3): inside one step's tool loop the oldest
+  tool results become one-line stubs once the conversation passes the threshold
+  (`context.compacted` with `scope: "tool-results"`); the step's record keeps them whole.
+- **Prompt caching** (`prompt_caching`, on by default; `prompt_cache: { ttl, key }`): the
+  system prompt of every stage is a cache breakpoint, a step's tool loop rolls a second one
+  over its newest message (Anthropic), and OpenAI gets a `prompt_cache_key` per stage
+  (`<client name>:<stage>`). System prompts stay run-stable: what changes per call is in the
+  user prompt.
+- **For hosts**: `register_provider(type, factory)` adds a provider type the registry builds
+  (a built-in type cannot be replaced); `ProviderModelSpec.provider_options` /
+  `StageOverride.provider_options` go into every call of that model, under the call's own;
+  `logger` + `log_level` (`silent | error | warn | info | debug`) take the agent's log lines
+  beside `on_warning`, and a run emits `log` events where the Node core does.
 - **Helpers**: `subagents` (the `spawn_subagent` tool: a helper on the run's models with a subset
   of its tools, a share of its budgets, its consent state and its call count; its events arrive
   as `subagent.event`).
@@ -404,10 +436,17 @@ Nothing of these is in the public API, half-made or as a stub:
   shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
   an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
-- Model tiers and escalation, the decision model, images and attachments, context editing
-  (stale tool results cleared inside a step), static subagents (`createSubagentTool`), files of
-  a host's own skill (`read_skill_file` reads an MCP skill's), a provider registry for hosts (`registerProvider`), provider
-  options passed through, a logger (there is `on_warning`).
+- The decision model (`decisionModel` / `decision`: a closed question asked before the
+  replanner, triage and a pipeline's route call; the `decision` event, `usage.decisionCalls`),
+  static subagents (`createSubagentTool`), files of a host's own skill (`read_skill_file`
+  reads an MCP skill's).
+- Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
+  `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
+  not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a
+  tier's own output cap and context window, tiers for helpers and graph nodes (they run on the
+  agent's own executor model). Of prompt caching: Bedrock's cache points. Of the logger: the
+  Node core's `log` events for every stage (this crate emits them for an escalation and for
+  cleared tool results only).
 - A tool that fetches URLs or runs code: the crate ships none, so it has no egress guard to get
   wrong. On-device models, any UI, crates.io.
 
@@ -421,7 +460,23 @@ Nothing of these is in the public API, half-made or as a stub:
 - **Errors** are one enum (`Error`) whose `name()` gives the TypeScript error's name where the
   wire carries one.
 - **Schemas are JSON Schema values** (`serde_json::Value`), as in the Dart port: there is no zod.
-- **A custom provider** is the host's own `LanguageModel` given as `ModelRef::Model`.
+- **A custom provider** is the host's own `LanguageModel` given as `ModelRef::Model`, or a
+  type added with `register_provider` (the browser core's `registerProvider`; the Node core has
+  none). The factory gets the spec, the resolved key and the client's name and HTTP settings.
+  `provider_options` on a spec are CALL options keyed by provider, as the browser core passes
+  them; the Node core's `providerOptions` are options of an AI SDK provider's constructor,
+  which have no counterpart over plain HTTP.
+- **Attachments follow the browser core** (`images` / `files` of any supported kind, `inputs`,
+  `vision`); the Node core's `files` are audio only. The caps (count, size, total), the media
+  type allow-list, the strict base64 and the URL rules are this crate's own: the other cores
+  pass what they are given to the AI SDK. A bad attachment is an `Err` of `run` before any
+  event. On a resume the attachments are the ones passed to that call; a snapshot stores their
+  count.
+- **A reasoning level on an Anthropic model is manual thinking here** (the provider turns the
+  level into a budget), so a step's tool results are not cleared for it; the Node core's
+  adaptive thinking allows the edit.
+- **The logger is a function** `(level, message)` with `log_level`, as in the Dart port; a
+  warning goes to `on_warning` and to the logger.
 - **Optional config fields are `Option`s**; enums replace the TypeScript unions of strings and
   booleans (`Planning::Auto` for `planning: 'auto'`, `Synthesize`, `ToolSelectionStrategy`,
   `ToolApprovalMode`); their wire names are unchanged.
@@ -431,9 +486,7 @@ Nothing of these is in the public API, half-made or as a stub:
   `on_run_resume` defaults to `on_step_complete`: the other cores' "resumeFromRunId requires
   persistence.loadRun" arises here only with no persistence at all, and their warning for a
   store with neither resume hook does not exist. `RunOptions.run_id` is checked (1-128 of
-  `[A-Za-z0-9_-]`) on every run that gives one, with or without a store. `RunSnapshot`'s
-  `attachments` and `escalations` are kept for the wire and never set (images and tiers are not
-  ported). `SubagentInfo` has no `profile` (static subagents are not ported).
+  `[A-Za-z0-9_-]`) on every run that gives one, with or without a store. `SubagentInfo` has no `profile` (static subagents are not ported).
 - **The call journal** records `model` and `tool` entries only; a model entry's stage is the
   model slot (`planner`, `executor`, `synthesizer`); a tool's whole result is kept; `spawn_subagent`
   is a built-in here and runs again on a resume. `RunSnapshot.history` (the conversation, written
@@ -450,7 +503,11 @@ Nothing of these is in the public API, half-made or as a stub:
   `PipelineResult` is a plain struct, not serializable; `node_resolver` names the registered
   models and tools in sorted order in its "unknown name" error. The engine's event callback gets
   the node tag as a second argument (`NodeTag`) where the other cores set fields on the event.
-- **`RunOptions.thinking`** is a level; there is no "false = the provider's default" form.
+- **`RunOptions.thinking`** is a level; there is no "false = the provider's default" form, and
+  no bare `true` / level string: a `ThinkingConfig` (`level`, `budget_tokens`,
+  `include_thoughts`) is the one form. `provider-default` is a level like the others (nothing
+  is sent). `include_thoughts: Some(false)` keeps a stage's `step.reasoning-delta` /
+  `final.reasoning-delta` back, as in the Node core.
 - **A helper sees the skills as they were when it started**, lessons included, as plain skills;
   it never gets the notebook's tools.
 - **MCP is hand-written** on `reqwest`, as in the Dart port: no MCP SDK crate. The 2026-07-28

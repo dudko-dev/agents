@@ -6,13 +6,15 @@ use super::context::{
 use crate::config::ToolSelectionStrategy;
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
+use crate::llm::context_editing::ToolResultClearing;
 use crate::llm::generate::{generate_structured, generate_text, stream_text};
 use crate::llm::model::{FinishReason, StreamPart};
 use crate::llm::tool_loop::{ToolLoopObserver, ToolLoopOptions, run_tool_loop};
-use crate::loop_types::{BLOCKER_TOKEN, Plan, PlanStep, StepResult, Usage};
+use crate::loop_types::{BLOCKER_TOKEN, Plan, PlanStep, StepResult, ToolCall, Usage};
 use crate::memory::store::StoredMessage;
 use crate::parse::{
     looks_like_json, parse_plain_text, parse_planner_response, parse_replanner_response,
+    split_complexity_tag,
 };
 use crate::prompts::{
     ExecutorPromptContext, PlannerPromptContext, PromptParts, ReplannerPromptContext,
@@ -24,14 +26,24 @@ use crate::texts::{
     EXECUTOR__CUT_STEP_NOTE, TRIAGE__GRAPH_PROMPT, TRIAGE__PROMPT,
 };
 use crate::thinking::Stage;
+use crate::tiers::{AttemptOutcome, EarlierAttempt, ModelTier, render_earlier_attempts};
 use crate::tools::search::FIND_TOOLS_NAME;
 use crate::tools::tool::render_catalog;
 use crate::util::clip;
 use regex::Regex;
 use serde_json::{Value, json};
 use std::sync::LazyLock;
+use std::sync::{Arc, Mutex};
 
 // ── planner ──────────────────────────────────────────────────────────────────────────────────
+
+/// The plan's schema with a `complexity` on every step (executor tiers).
+pub(crate) fn tiered_plan_schema() -> Value {
+    let mut schema = plan_schema();
+    schema["properties"]["steps"]["items"]["properties"]["complexity"] =
+        json!({"type": "string", "enum": crate::tiers::STEP_COMPLEXITIES});
+    schema
+}
 
 pub(crate) fn plan_schema() -> Value {
     json!({
@@ -99,7 +111,11 @@ fn to_steps(raw: Vec<Value>, cap: usize) -> Vec<PlanStep> {
                     .collect()
             }),
             requires_tools: None,
-            complexity: None,
+            complexity: s
+                .get("complexity")
+                .and_then(Value::as_str)
+                .filter(|c| crate::tiers::is_step_complexity(c))
+                .map(str::to_string),
             direct: None,
         })
         .collect()
@@ -138,20 +154,26 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
             ask_user: ctx
                 .ask_user
                 .then(|| ASK_USER__ASK_USER_PLANNER_NOTE.to_string()),
+            attachments: ctx.attachments_note.clone(),
+            tiers: ctx.tiers.is_some(),
         });
         (stage_call(ctx, Stage::Planner, &parts.system), parts.prompt)
     };
     let model = &*ctx.planner_model;
     let mut wasted = Usage::default();
     if !ctx.planner_prompted {
-        let schema = plan_schema();
+        let schema = if ctx.tiers.is_some() {
+            tiered_plan_schema()
+        } else {
+            plan_schema()
+        };
         let tried = with_reasoning_room(
             ctx,
             Stage::Planner,
             "plan",
             || async {
                 let (call, prompt) = common(false);
-                generate_structured(model, &call.generate(ctx, prompt), &schema, "plan").await
+                generate_structured(model, &call.generate_seen(ctx, prompt), &schema, "plan").await
             },
             |r| (finish(r.finish_reason), r.usage),
             &mut wasted,
@@ -180,8 +202,11 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
                 if ctx.aborted() || err.is_abort() {
                     return Err(err);
                 }
-                let err = context_overflow_of(err, model);
-                if matches!(err, Error::ContextWindowExceeded(_)) {
+                let err = context_overflow_of(ctx.image_refusal(err, model), model);
+                if matches!(
+                    err,
+                    Error::ContextWindowExceeded(_) | Error::AttachmentsNotSupported { .. }
+                ) {
                     return Err(err);
                 }
                 wasted.add(&usage_of_error(&err));
@@ -203,13 +228,13 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
         "plan",
         || async {
             let (call, prompt) = common(true);
-            generate_text(model, &call.generate(ctx, prompt)).await
+            generate_text(model, &call.generate_seen(ctx, prompt)).await
         },
         |r| (finish(r.finish_reason), r.usage),
         &mut wasted,
     )
     .await
-    .map_err(|e| context_overflow_of(e, model))?;
+    .map_err(|e| context_overflow_of(ctx.image_refusal(e, model), model))?;
     let parsed = parse_planner_response(&result.text);
     let cut = result.finish_reason == FinishReason::Length;
     let failed = (parsed.plan.is_empty() && (cut || result.text.trim().is_empty())).then(|| {
@@ -234,7 +259,14 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
                 parsed
                     .plan
                     .into_iter()
-                    .map(|d| json!({"description": d}))
+                    .map(|d| {
+                        if ctx.tiers.is_some() {
+                            let (description, complexity) = split_complexity_tag(&d);
+                            json!({"description": description, "complexity": complexity})
+                        } else {
+                            json!({"description": d})
+                        }
+                    })
                     .collect(),
                 cap,
             ),
@@ -319,6 +351,11 @@ fn active_tool_names(ctx: &RunCtx, step: &PlanStep) -> Option<Vec<String>> {
 struct StepObserver<'a> {
     ctx: &'a RunCtx,
     step: &'a PlanStep,
+    /// The calls of this attempt as they finish (kept when the attempt fails).
+    calls: Option<Arc<Mutex<Vec<ToolCall>>>>,
+    in_flight: Vec<(String, Value)>,
+    /// The stage streams its thoughts (not with `include_thoughts: Some(false)`).
+    thoughts: bool,
 }
 
 impl ToolLoopObserver for StepObserver<'_> {
@@ -329,6 +366,9 @@ impl ToolLoopObserver for StepObserver<'_> {
         })
     }
     fn reasoning_delta(&mut self, delta: &str) {
+        if !self.thoughts {
+            return;
+        }
         self.ctx.emit(AgentEvent::StepReasoningDelta {
             step: self.step.clone(),
             delta: delta.into(),
@@ -339,9 +379,36 @@ impl ToolLoopObserver for StepObserver<'_> {
             step: self.step.clone(),
             name: name.into(),
             input: input.clone(),
-        })
+        });
+        if self.calls.is_some() {
+            self.in_flight.push((name.to_string(), input.clone()));
+        }
+    }
+    fn tool_results_cleared(&mut self, info: &crate::llm::context_editing::ClearedInfo) {
+        self.ctx.log(
+            "info",
+            &format!(
+                "cleared {} stale tool result(s) from the step's context",
+                info.cleared
+            ),
+        );
+        self.ctx.emit(AgentEvent::ContextCompacted {
+            scope: "tool-results".into(),
+            before_tokens: info.before_tokens,
+            after_tokens: info.after_tokens,
+        });
     }
     fn tool_result(&mut self, name: &str, output: &Value, ok: bool) {
+        if let Some(calls) = &self.calls {
+            let at = self.in_flight.iter().position(|(n, _)| n == name);
+            let input = at.map_or(Value::Null, |i| self.in_flight.remove(i).1);
+            calls.lock().unwrap().push(ToolCall {
+                name: name.to_string(),
+                input,
+                output: output.clone(),
+                ok,
+            });
+        }
         self.ctx.emit(AgentEvent::StepToolResult {
             step: self.step.clone(),
             name: name.into(),
@@ -354,17 +421,31 @@ impl ToolLoopObserver for StepObserver<'_> {
 pub(crate) struct StepOutcome {
     pub result: StepResult,
     pub usage: Usage,
+    /// What the escalation rule reads.
+    pub outcome: AttemptOutcome,
 }
 
+/// One attempt at a step on a given tier.
+#[derive(Default)]
+pub(crate) struct StepAttempt {
+    pub tier: Option<ModelTier>,
+    pub earlier: Vec<EarlierAttempt>,
+    pub calls: Option<Arc<Mutex<Vec<ToolCall>>>>,
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn execute_step(
-    ctx: &RunCtx,
+    base: &RunCtx,
     goal: &str,
     step: &PlanStep,
     index: usize,
     total: usize,
     done: &[String],
     over_budget: &(dyn Fn(&Usage) -> bool + Send + Sync),
+    attempt: StepAttempt,
 ) -> Result<StepOutcome> {
+    let tiered = attempt.tier.and_then(|t| base.for_tier(t));
+    let ctx = tiered.as_ref().unwrap_or(base);
     let direct = step.direct == Some(true);
     *ctx.shared.step.lock().unwrap() = Some(step.clone());
     let initial = active_tool_names(ctx, step);
@@ -399,7 +480,17 @@ pub(crate) async fn execute_step(
         ask_user: ctx
             .ask_user
             .then(|| ASK_USER__ASK_USER_EXECUTOR_NOTE.to_string()),
+        attachments: ctx.attachments_note.clone(),
     });
+    let prompt = if attempt.earlier.is_empty() {
+        parts.prompt
+    } else {
+        format!(
+            "{}\n\n{}",
+            parts.prompt,
+            render_earlier_attempts(&attempt.earlier)
+        )
+    };
     let call = stage_call(ctx, Stage::Executor, &parts.system);
     let shared = ctx.shared.clone();
     let active = move || -> Vec<String> {
@@ -410,7 +501,25 @@ pub(crate) async fn execute_step(
         dedup(names)
     };
     let narrowed = active_tool_names(ctx, step).is_some();
-    let mut options = ToolLoopOptions::new(parts.prompt, &ctx.tools);
+    let mut options = ToolLoopOptions::new(prompt, &ctx.tools);
+    options.attachments = ctx.attachments.to_vec();
+    options.cache_messages = call.cache_system;
+    let model = &*ctx.executor_model;
+    let clearing = &ctx.r.compaction;
+    // Anthropic refuses a conversation whose thinking blocks were edited: with manual thinking
+    // on, the results stay as they are.
+    if clearing.clear_tool_results_after_tokens > 0
+        && !crate::thinking::is_manual_thinking(
+            model,
+            call.reasoning.as_deref(),
+            &call.provider_options,
+        )
+    {
+        options.clear_tool_results = Some(ToolResultClearing {
+            trigger_tokens: clearing.clear_tool_results_after_tokens,
+            keep: Some(clearing.keep_tool_results),
+        });
+    }
     options.prompted = ctx.executor_prompted;
     options.system = Some(call.system);
     options.cache_system = call.cache_system;
@@ -425,8 +534,13 @@ pub(crate) async fn execute_step(
     options.temperature = ctx.config.temperature;
     options.cancel = ctx.cancel.clone();
     options.max_tool_output_chars = ctx.r.compaction.max_tool_output_chars;
-    let mut observer = StepObserver { ctx, step };
-    let model = &*ctx.executor_model;
+    let mut observer = StepObserver {
+        ctx,
+        step,
+        calls: attempt.calls.clone(),
+        in_flight: vec![],
+        thoughts: ctx.emits_thoughts(Stage::Executor),
+    };
     // The step's time limit runs on the wait clock: time spent waiting for a person is not the
     // model's.
     let limit = ctx.r.chat_timeout_ms;
@@ -436,7 +550,7 @@ pub(crate) async fn execute_step(
             if limit > 0 { ctx.shared.clock.sleep(limit).await } else { futures::future::pending().await }
         } => Err(Error::Timeout(format!("The operation timed out after {limit} ms"))),
     };
-    let looped = looped.map_err(|e| context_overflow_of(e, model))?;
+    let looped = looped.map_err(|e| context_overflow_of(ctx.image_refusal(e, model), model))?;
     let finish_reason = looped.finish_reason.map(FinishReason::as_str);
     if let Some(cut) = ctx.cap_notice(Stage::Executor, finish_reason) {
         ctx.warn(&cut);
@@ -444,6 +558,13 @@ pub(crate) async fn execute_step(
     ctx.cut_while_reasoning(Stage::Executor, finish_reason, &looped.usage);
     let (summary, blocked) = split_blocker(&looped.text);
     let is_cut = finish_reason == Some("length");
+    let outcome = AttemptOutcome {
+        tool_calls: looped.tool_calls.clone(),
+        blocked,
+        empty: summary.is_empty(),
+        cut: is_cut,
+        stopped: looped.stopped_by_budget,
+    };
     let said = if !summary.is_empty() {
         summary
     } else if looped.tool_calls.is_empty() {
@@ -466,6 +587,7 @@ pub(crate) async fn execute_step(
             escalations: None,
         },
         usage: looped.usage,
+        outcome,
     })
 }
 
@@ -501,6 +623,7 @@ pub(crate) async fn decide_replan(
             new_updates: if updates.is_empty() { 0 } else { new_updates },
             updates: updates.clone(),
             answered,
+            tiers: ctx.tiers.is_some(),
         });
         (
             stage_call(ctx, Stage::Replanner, &parts.system),
@@ -625,8 +748,9 @@ async fn stream_answer(ctx: &RunCtx, parts: &PromptParts) -> Result<Streamed> {
     let call = stage_call(ctx, Stage::Synthesizer, &parts.system);
     let (mut text, mut shown, mut verdict) = (String::new(), false, 0u8);
     let model = &*ctx.synthesizer_model;
+    let thoughts = ctx.emits_thoughts(Stage::Synthesizer);
     let mut on_part = |part: &StreamPart| match part {
-        StreamPart::ReasoningDelta(t) if !t.is_empty() => {
+        StreamPart::ReasoningDelta(t) if !t.is_empty() && thoughts => {
             ctx.emit(AgentEvent::FinalReasoningDelta { delta: t.clone() })
         }
         StreamPart::TextDelta(delta) => {
@@ -665,11 +789,11 @@ async fn stream_answer(ctx: &RunCtx, parts: &PromptParts) -> Result<Streamed> {
     };
     let result = stream_text(
         model,
-        &call.generate(ctx, parts.prompt.clone()),
+        &call.generate_seen(ctx, parts.prompt.clone()),
         &mut on_part,
     )
     .await
-    .map_err(|e| context_overflow_of(e, model))?;
+    .map_err(|e| context_overflow_of(ctx.image_refusal(e, model), model))?;
     let finish_reason = finish(result.finish_reason);
     Ok(Streamed {
         text,
@@ -698,6 +822,7 @@ pub(crate) async fn synthesize_answer(
         direct,
         history: if direct { ctx.history.clone() } else { vec![] },
         effects: effects.map(str::to_string),
+        attachments: ctx.attachments_note.clone(),
     });
     let first = stream_answer(ctx, &parts).await?;
     let mut usage = first.usage;
@@ -811,8 +936,13 @@ pub(crate) async fn triage(
     }
     blocks.push(format!("The request:\n{}", clip(goal, 4000)));
     let prompt = blocks.join("\n\n");
-    let model = &*ctx.planner_model;
-    let prompted = ctx.planner_prompted;
+    // The light tier when `executor_tiers` names one, else the planner's model.
+    let light = ctx
+        .tiers
+        .as_ref()
+        .and_then(|t| t.by_tier.get(&ModelTier::Light));
+    let model = light.map_or(&*ctx.planner_model, |t| &*t.model);
+    let prompted = light.map_or(ctx.planner_prompted, |t| t.prompted);
     let call = stage_call(ctx, Stage::Planner, &triage_system(prompted, graph));
     let options = call.generate(ctx, prompt);
     let decided: Result<(String, String, Usage)> = if prompted {
