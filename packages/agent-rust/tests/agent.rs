@@ -165,47 +165,6 @@ async fn a_run_streams_numbered_events_with_the_wire_names() {
     assert_eq!(raw["trace"][0]["toolCalls"][0]["ok"], json!(true));
 }
 
-/// The defect as it was seen: a prompted-mode model answers the step with the bare word in its
-/// JSON envelope. The step is blocked and the replanner is asked - the run does not go on as if
-/// the step had produced an answer.
-#[tokio::test]
-async fn a_step_whose_reply_is_the_bare_blocker_is_blocked_and_reaches_the_replanner() {
-    let (server, mut config) =
-        scripted(|seen| say(seen, r#"{"reply": "BLOCKER", "actions": []}"#)).await;
-    config.tool_mode = ToolMode::Prompted;
-    let (result, _) = run(config, None).await;
-
-    assert!(result.trace[0].blocked);
-    assert!(!result.trace[0].summary.contains("BLOCKER"));
-    let replanner = server
-        .requests()
-        .iter()
-        .filter(|seen| system_of(seen).contains("You are the REPLANNER"))
-        .count();
-    assert_eq!(replanner, 1, "the replanner was asked");
-}
-
-/// The bare word is as authoritative as the bracketed one inside the prompted loop: the round's
-/// speculative action is not dispatched.
-#[tokio::test]
-async fn a_bare_blocker_stops_the_prompted_loop_without_dispatching() {
-    let calls = Arc::new(AtomicU32::new(0));
-    let (_server, mut config) = scripted(|seen| {
-        say(
-            seen,
-            r#"{"reply": "BLOCKER: cannot find the file", "actions": [{"tool": "note", "args": {"text": "hi"}}]}"#,
-        )
-    })
-    .await;
-    config.tool_mode = ToolMode::Prompted;
-    config.tools.insert("note".into(), counting_tool(&calls));
-    let (result, _) = run(config, None).await;
-
-    assert_eq!(calls.load(Ordering::Relaxed), 0);
-    assert!(result.trace[0].blocked);
-    assert_eq!(result.trace[0].summary, "cannot find the file");
-}
-
 #[tokio::test]
 async fn a_cancelled_run_ends_stopped() {
     let (_server, config) = scripted(|_| Reply::hang()).await;

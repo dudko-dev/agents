@@ -69,71 +69,20 @@ export const buildActiveToolSet = (ctx: IAgentInternalContext, step: IPlanStep):
 
 const BLOCKER_SENTINEL = '[BLOCKER]'
 
-// The sentinel's word, as a model that drops the brackets writes it.
-const BLOCKER_WORD = 'BLOCKER'
-
-// What a model plausibly wraps the leading word in: `**BLOCKER**`, `(BLOCKER)`, a half-bracket.
-const BLOCKER_WRAPS: readonly (readonly [string, string])[] = [
-  ['**', '**'],
-  ['`', '`'],
-  ['(', ')'],
-  ['<', '>'],
-  ['[', ''],
-  ['', ']'],
-  ['', ''],
-]
-
-// What may follow the leading word for it to be the sentinel (or the reply ends there).
-const BLOCKER_FOLLOWS = ' \t\n\r:-.,'
-
-// What is dropped between the leading word and the reason after it.
-const BLOCKER_SEPARATORS = `${BLOCKER_FOLLOWS}\u2013\u2014`
-
-// How many characters of `text` (already trimmed at the start) the bare sentinel takes, or 0. A
-// small model writes the word without its brackets (`BLOCKER`, `BLOCKER: no such file`). It
-// counts only in UPPERCASE and only as the reply's LEADING token: the word in a sentence ("the
-// main BLOCKER is ..."), in another case, or as part of a longer one (`BLOCKERS`, `BLOCKER_X`)
-// is ordinary text - a false positive turns a good answer into a blocked step.
-const leadingBlockerLength = (text: string): number => {
-  for (const [open, close] of BLOCKER_WRAPS) {
-    const token = `${open}${BLOCKER_WORD}${close}`
-    if (!text.startsWith(token)) continue
-    const next = text.charAt(token.length)
-    if (next === '' || BLOCKER_FOLLOWS.includes(next)) return token.length
-  }
-  return 0
-}
-
-// THE test for the sentinel (the same rule as the browser core's `readBlocker`): whether the
-// executor said it could not complete the step, and the reply without the sentinel. Blocked on
-// the exact `[BLOCKER]` anywhere, or on the bare word leading the reply (see
-// `leadingBlockerLength`). The text comes back trimmed, without any copy of the sentinel and
-// without the separator after a leading bare word, so the reason reads cleanly; a reply that is
-// not blocked comes back as is.
-export const readBlocker = (raw: string): { blocked: boolean; text: string } => {
-  const start = raw.trimStart()
-  const lead = leadingBlockerLength(start)
-  if (lead === 0 && !raw.includes(BLOCKER_SENTINEL)) return { blocked: false, text: raw }
-  let rest = start
-  if (lead > 0) {
-    let end = lead
-    while (end < start.length && BLOCKER_SEPARATORS.includes(start.charAt(end))) end++
-    rest = start.slice(end)
-  }
-  // Strip every occurrence: the executor occasionally emits the sentinel
-  // twice (e.g. once mid-narrative and once at the end as required) and
-  // leaving stray copies in the summary leaks into downstream prompts.
-  return { blocked: true, text: rest.split(BLOCKER_SENTINEL).join('').trim() }
-}
-
 // Splits the executor's raw reply into a clean summary + a structural blocked
 // flag. The sentinel is removed from the surfaced summary so it does not
 // pollute downstream prompts (planner/replanner/synthesizer); the boolean
 // drives runner.ts's decision to invoke the replanner. Language-agnostic by
 // construction - works regardless of which language the executor wrote in.
 export const splitBlockerSentinel = (raw: string): { summary: string; blocked: boolean } => {
-  const { blocked, text } = readBlocker(raw)
-  return { summary: text, blocked }
+  if (!raw.includes(BLOCKER_SENTINEL)) {
+    return { summary: raw, blocked: false }
+  }
+  // Strip every occurrence: the executor occasionally emits the sentinel
+  // twice (e.g. once mid-narrative and once at the end as required) and
+  // leaving stray copies in the summary leaks into downstream prompts.
+  const cleaned = raw.split(BLOCKER_SENTINEL).join('').trim()
+  return { summary: cleaned, blocked: true }
 }
 
 const SUMMARY_MAX_CHARS = 4000
