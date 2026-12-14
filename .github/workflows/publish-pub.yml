@@ -23,8 +23,12 @@ name: Publish to pub.dev
 on:
   push:
     tags:
-      - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+*'
-      - 'dudko_agent_flutter-v[0-9]+.[0-9]+.[0-9]+*'
+      # pub.dev's tag patterns: `dudko_agent-v{{version}}`, `dudko_agent_flutter-v{{version}}`.
+      # The second line of each pair is a pre-release (`-v1.0.0-beta.1`).
+      - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent-v[0-9]+.[0-9]+.[0-9]+-*'
+      - 'dudko_agent_flutter-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko_agent_flutter-v[0-9]+.[0-9]+.[0-9]+-*'
 
 permissions:
   contents: read
