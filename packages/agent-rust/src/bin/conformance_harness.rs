@@ -8,9 +8,10 @@
 use dudko_agent::tools::approval::ToolApprovalHandler;
 use dudko_agent::tools::ask_user::AskUserHandler;
 use dudko_agent::{
-    AgentConfig, AskUserAnswer, AskUserConfig, CompactionConfig, ContextStore,
-    DynamicSubagentsConfig, Error, EventEnvelope, LearningConfig, MemoryStore, PerCallLimits,
-    Planning, ProviderModelSpec, ReplanAfter, RunOptions, StoredMessage, Synthesize, TokenLimits,
+    AgentConfig, AgentMode, AskUserAnswer, AskUserConfig, CompactionConfig, ContextStore,
+    DynamicSubagentsConfig, Error, EventEnvelope, GraphEditTrigger, LearningConfig, MemoryStore,
+    NodePlanning, OrchestratorConfig, OrchestratorDefaultTools, PerCallLimits, Planning,
+    ProviderModelSpec, ReplanAfter, RunOptions, StoredMessage, Synthesize, TokenLimits,
     ToolApprovalConfig, ToolApprovalDecision, ToolApprovalMode, ToolMode, ToolPermission,
     ToolSelectionStrategy, create_agent, define_tool,
 };
@@ -60,15 +61,54 @@ async fn run(scenario: &Value) -> Result<Value, Error> {
         return Err(bad("the Rust core has no MCP client yet (stage 1)"));
     }
     let agent = scenario.get("agent").cloned().unwrap_or(json!({}));
-    if let Some(mode) = agent.get("mode").and_then(Value::as_str)
-        && mode != "plan"
-    {
-        return Err(bad(format!(
-            "the Rust core has no \"{mode}\" mode yet (stage 1)"
-        )));
-    }
     let mut config =
         AgentConfig::new(ProviderModelSpec::new("openai-compatible", model_id).base_url(base_url));
+    config.mode = match agent.get("mode").and_then(Value::as_str) {
+        None | Some("plan") => AgentMode::Plan,
+        Some("orchestrator") => AgentMode::Orchestrator,
+        Some("auto") => AgentMode::Auto,
+        Some(other) => return Err(bad(format!("unknown mode \"{other}\""))),
+    };
+    if let Some(o) = agent.get("orchestrator").filter(|o| o.is_object()) {
+        let int = |key: &str| o.get(key).and_then(Value::as_u64).map(|n| n as u32);
+        let word = |key: &str| o.get(key).and_then(Value::as_str);
+        config.orchestrator = Some(OrchestratorConfig {
+            max_nodes: int("maxNodes"),
+            max_total_nodes: int("maxTotalNodes"),
+            max_edits: int("maxEdits"),
+            max_node_visits: int("maxNodeVisits"),
+            max_runs: int("maxRuns"),
+            max_concurrent: int("maxConcurrent"),
+            node_budget_share: o.get("nodeBudgetShare").and_then(Value::as_f64),
+            default_tools: match word("defaultTools") {
+                None => None,
+                Some("read-only") => Some(OrchestratorDefaultTools::ReadOnly),
+                Some("all") => Some(OrchestratorDefaultTools::All),
+                Some(other) => return Err(bad(format!("unknown defaultTools \"{other}\""))),
+            },
+            node_planning: match o.get("nodePlanning") {
+                None | Some(Value::Null) => None,
+                Some(Value::Bool(false)) => Some(NodePlanning::Off),
+                Some(Value::Bool(true)) => Some(NodePlanning::On),
+                Some(v) if v == "auto" => Some(NodePlanning::Auto),
+                Some(other) => return Err(bad(format!("unknown nodePlanning {other}"))),
+            },
+            revise_on: match o.get("reviseOn").and_then(Value::as_array) {
+                None => None,
+                Some(list) => Some(
+                    list.iter()
+                        .map(|v| match v.as_str() {
+                            Some("failure") => Ok(GraphEditTrigger::Failure),
+                            Some("review") => Ok(GraphEditTrigger::Review),
+                            Some("message") => Ok(GraphEditTrigger::Message),
+                            Some("wave") => Ok(GraphEditTrigger::Wave),
+                            _ => Err(bad(format!("unknown reviseOn entry {v}"))),
+                        })
+                        .collect::<Result<_, _>>()?,
+                ),
+            },
+        });
+    }
     config.tool_mode = ToolMode::Native;
     config.client_name = Some("core-conformance".into());
     config.session_id = Some(SESSION.into());

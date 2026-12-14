@@ -9,7 +9,7 @@ use crate::config::{
     resolve_config,
 };
 use crate::error::{Error, Result};
-use crate::events::{AgentEvent, EventEnvelope};
+use crate::events::{AgentEvent, EventEnvelope, NodeTag, TaggedEmit};
 use crate::learning::Notebook;
 use crate::limits::{LimitBreach, check_limits};
 use crate::llm::model::LanguageModel;
@@ -18,6 +18,12 @@ use crate::memory::compress::{
     CompressOptions, compact_steps, compress_history, estimate_messages_tokens, estimate_tokens,
 };
 use crate::memory::store::{ContextStore, StoredMessage};
+use crate::orchestrator::{
+    AgentMode, GraphPlan, GraphReviser, GraphVisit, NodeDeps, NodeRun, OrchestratedRun,
+    ResolvedOrchestrator, create_graph_plan, failure_parts, graph_as_plan, orchestrator_resources,
+    render_graph_failure, resolve_orchestrator, run_orchestrated_graph, single_terminal,
+    visited_nodes,
+};
 use crate::prompts::HistoryMessage;
 use crate::providers::registry::{build_model, resolve_stage};
 use crate::skills::{LOAD_SKILL_TOOL, SkillBook, SkillRunState, create_load_skill_tool};
@@ -27,7 +33,7 @@ use crate::subagent::{
 use crate::texts::{
     EXECUTOR__TIMED_OUT_STEP_NOTE, RUNNER__ACTION_NO_TOOLS, RUNNER__ACTION_NOTHING_DONE,
 };
-use crate::thinking::{Stage, reasons_by_default};
+use crate::thinking::{Stage, ThinkingConfig, reasons_by_default};
 use crate::tools::approval::ApprovalState;
 use crate::tools::ask_user::{ASK_USER_TOOL, AskUserChannel, create_ask_user_tool};
 use crate::tools::mode::{ToolMode, select_tool_mode};
@@ -81,6 +87,11 @@ pub struct RunOptions {
     /// This run's `planning`, over the config's.
     pub planning: Option<Planning>,
     pub run_id: Option<String>,
+    /// This run's `mode`, over the config's.
+    pub mode: Option<AgentMode>,
+    /// This run's thinking, in place of the config's top-level `thinking` (a stage's own entry
+    /// in `stage_thinking` is kept). The run's helpers and graph nodes think as it does.
+    pub thinking: Option<ThinkingConfig>,
 }
 
 struct Core {
@@ -104,6 +115,9 @@ struct Core {
     book: Option<Arc<SkillBook>>,
     learning_nudge: bool,
     usage: Mutex<Usage>,
+    orchestrator: ResolvedOrchestrator,
+    /// What the nodes of this agent's graphs are built from (a helper lays out no graph).
+    node_deps: Option<Arc<NodeDeps>>,
 }
 
 /// A configured agent. Cheap to clone; runs may overlap.
@@ -132,6 +146,7 @@ fn filter_tools(tools: ToolSet, only: Option<&[String]>, never: Option<&[String]
 /// Build an agent: resolve the models, mount the tools, check the config.
 pub async fn create_agent(config: AgentConfig) -> Result<Agent> {
     let r = resolve_config(&config)?;
+    let orchestrator = resolve_orchestrator(config.orchestrator.as_ref())?;
     let warn = config.on_warning.clone();
     let warn = move |m: &str| {
         if let Some(w) = &warn {
@@ -320,6 +335,20 @@ pub async fn create_agent(config: AgentConfig) -> Result<Agent> {
         })),
         _ => None,
     };
+    let node_deps = seed.is_none().then(|| {
+        Arc::new(NodeDeps {
+            config: config.clone(),
+            limits: r.limits,
+            max_tool_calls: r.max_tool_calls,
+            max_iterations: r.max_iterations,
+            tools: base.clone(),
+            implicit: builtins.clone(),
+            executor: executor_model.clone(),
+            planner: planner_model.clone(),
+            synthesizer: synthesizer_model.clone(),
+            approval: approval.clone(),
+        })
+    });
     let mut tools = base;
     tools.extend(builtin);
     Ok(Agent {
@@ -345,6 +374,8 @@ pub async fn create_agent(config: AgentConfig) -> Result<Agent> {
             learning_nudge: learning.as_ref().is_some_and(|l| l.nudge),
             book,
             usage: Mutex::new(Usage::default()),
+            orchestrator,
+            node_deps,
         }),
     })
 }
@@ -413,6 +444,8 @@ struct Run<'a> {
     person_answers: Arc<AtomicU64>,
     fixed: u64,
     summary_input: u64,
+    mode: AgentMode,
+    thinking: Option<ThinkingConfig>,
 }
 
 impl Run<'_> {
@@ -492,6 +525,26 @@ impl Agent {
         self.core.strategy
     }
 
+    /// What a pipeline's route call takes from the node's agent: its config, its planner's
+    /// model and what the agent learnt about its stages' reasoning.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn route_parts(
+        &self,
+    ) -> (
+        Arc<AgentConfig>,
+        Arc<ResolvedConfig>,
+        Arc<dyn LanguageModel>,
+        Arc<Mutex<HashSet<Stage>>>,
+    ) {
+        let core = &self.core;
+        (
+            core.config.clone(),
+            core.r.clone(),
+            core.planner_model.clone(),
+            core.reasoning.clone(),
+        )
+    }
+
     /// The gate's state: read or change the approval mode between runs.
     pub fn approval(&self) -> &Arc<ApprovalState> {
         &self.core.approval
@@ -500,7 +553,17 @@ impl Agent {
     /// Carry out `goal`. Never fails: a failure is an `error` event and the result's text.
     pub async fn run(&self, goal: &str, options: RunOptions) -> Result<RunResult> {
         let core = &*self.core;
-        let config = &core.config;
+        // The run's thinking in place of the config's: every stage without an entry of its own.
+        let viewed;
+        let config = match &options.thinking {
+            Some(thinking) => {
+                let mut view = (*core.config).clone();
+                view.thinking = Some(thinking.clone());
+                viewed = Arc::new(view);
+                &viewed
+            }
+            None => &core.config,
+        };
         let run_id = options.run_id.clone().unwrap_or_else(random_uuid);
         let mut result = RunResult {
             run_id: run_id.clone(),
@@ -522,9 +585,9 @@ impl Agent {
         let seed = config.seed.clone();
         let person_answers = Arc::new(AtomicU64::new(0));
         let seq = Arc::new(AtomicU64::new(0));
-        let emit: Emit = {
+        let emit_tagged: TaggedEmit = {
             let (on_event, answers) = (options.on_event.clone(), person_answers.clone());
-            Arc::new(move |event: AgentEvent| {
+            Arc::new(move |event: AgentEvent, tag: Option<&NodeTag>| {
                 if let AgentEvent::UserQuestionAnswered {
                     automatic: false,
                     action,
@@ -534,15 +597,16 @@ impl Agent {
                 {
                     answers.fetch_add(1, Ordering::SeqCst);
                 }
-                let envelope = EventEnvelope {
-                    event,
-                    seq: seq.fetch_add(1, Ordering::SeqCst) + 1,
-                    attempt: 1,
-                };
+                let envelope = EventEnvelope::new(event, seq.fetch_add(1, Ordering::SeqCst) + 1, 1)
+                    .tagged(tag);
                 if let Some(f) = &on_event {
                     f(&envelope)
                 }
             })
+        };
+        let emit: Emit = {
+            let tagged = emit_tagged.clone();
+            Arc::new(move |event: AgentEvent| tagged(event, None))
         };
         let usage = Arc::new(Mutex::new(Usage::default()));
         let add_usage: Arc<dyn Fn(&Usage, &str) + Send + Sync> = {
@@ -574,6 +638,7 @@ impl Agent {
                 deps,
                 seed.as_ref(),
                 Arc::new(move || *usage.lock().unwrap()),
+                options.thinking.clone(),
             ))
         });
         let shared = Arc::new(RunShared {
@@ -640,6 +705,7 @@ impl Agent {
             book: core.book.clone(),
             active_skills,
             emit: emit.clone(),
+            emit_tagged,
             cancel: cancel.clone(),
             shared,
             history: vec![],
@@ -655,6 +721,12 @@ impl Agent {
             person_answers,
             fixed,
             summary_input: (core.r.compaction.context_window_tokens as f64 * 0.6).floor() as u64,
+            // A helper never orchestrates.
+            mode: match (&seed, &core.node_deps) {
+                (None, Some(_)) => options.mode.unwrap_or(config.mode),
+                _ => AgentMode::Plan,
+            },
+            thinking: options.thinking.clone(),
         };
         emit(AgentEvent::RunStart {
             goal: goal.to_string(),
@@ -746,10 +818,13 @@ impl Run<'_> {
             .collect();
         self.remember("user", goal).await;
 
-        let mut plan_first = planning != Planning::Off;
-        if planning == Planning::Auto {
+        let mode = self.mode;
+        let mut plan_first = mode != AgentMode::Plan || planning != Planning::Off;
+        let mut graph_first = mode == AgentMode::Orchestrator;
+        if mode == AgentMode::Auto || (mode == AgentMode::Plan && planning == Planning::Auto) {
             let names: Vec<String> = core.tools.keys().cloned().collect();
-            let decided = triage(&self.ctx, goal, &history, &names).await?;
+            let decided =
+                triage(&self.ctx, goal, &history, &names, mode == AgentMode::Auto).await?;
             if decided.usage.total_tokens > 0 {
                 self.bump(&decided.usage, "plan");
             }
@@ -757,13 +832,48 @@ impl Run<'_> {
                 planning: decided.planning,
                 reason: decided.reason,
                 by: decided.by.into(),
-                mode: None,
+                mode: decided.mode.map(str::to_string),
             });
             plan_first = decided.planning;
+            graph_first = decided.mode == Some("orchestrator");
         }
         self.check_abort()?;
 
-        let plan = if plan_first {
+        // The Orchestrator mode: the graph this run runs, laid out here.
+        let resources = orchestrator_resources(&core.tools, &core.builtins);
+        let mut graph: Option<(serde_json::Value, serde_json::Value)> = None;
+        let mut laid_out: Option<Plan> = None;
+        if graph_first {
+            let (outcome, spent) =
+                create_graph_plan(&self.ctx, goal, &resources, &core.orchestrator).await?;
+            self.bump(&spent, "plan");
+            self.check_abort()?;
+            match outcome {
+                GraphPlan::Graph {
+                    graph: laid,
+                    definition,
+                } => {
+                    laid_out = Some(graph_as_plan(&laid));
+                    graph = Some((laid, definition));
+                }
+                GraphPlan::Empty { thought } => {
+                    laid_out = Some(Plan {
+                        thought,
+                        steps: vec![],
+                    });
+                }
+                GraphPlan::Fallback { reason, issues } => {
+                    self.ctx.warn(&format!(
+                        "orchestrator: falling back to the plan mode - {reason}"
+                    ));
+                    emit(AgentEvent::OrchestratorFallback { reason, issues });
+                }
+            }
+        }
+
+        let plan = if let Some(plan) = laid_out {
+            plan
+        } else if plan_first {
             let planned = create_plan(&self.ctx, goal).await?;
             self.bump(&planned.usage, "plan");
             if let Some(why) = planned.failed {
@@ -820,6 +930,15 @@ impl Run<'_> {
             result.final_text = direct.text;
             return Ok(());
         }
+        if let Some((laid, definition)) = &graph {
+            emit(AgentEvent::OrchestratorGraph {
+                version: 1,
+                graph: laid.clone(),
+                definition: definition.clone(),
+                thought: laid["thought"].as_str().unwrap_or_default().to_string(),
+                max_edits: Some(core.orchestrator.max_edits),
+            });
+        }
         emit(AgentEvent::PlanCreated { plan: plan.clone() });
         for (index, step) in plan.steps.iter().enumerate() {
             emit(AgentEvent::PlanStepAdded {
@@ -829,10 +948,95 @@ impl Run<'_> {
         }
 
         let max_iterations = r.max_iterations;
-        let mut remaining: Vec<PlanStep> = plan.steps.clone();
+        let mut remaining: Vec<PlanStep> = if graph.is_some() {
+            vec![]
+        } else {
+            plan.steps.clone()
+        };
         let mut done: Vec<String> = vec![];
         let mut findings: Vec<String> = vec![];
         let (mut iter, mut revisions, mut revised) = (0u32, 0u32, false);
+
+        // The Orchestrator mode: the graph runs on the pipeline engine instead of the step loop.
+        // Each finished visit is a step of the trace. A node that fails ends the graph, not the
+        // run: the answer is written from what was done.
+        let mut graph_run: Option<OrchestratedRun> = None;
+        if let (Some((laid, definition)), Some(deps)) = (&graph, &core.node_deps) {
+            let shared = &self.ctx.shared;
+            let usage = self.usage.clone();
+            let node_run = Arc::new(NodeRun {
+                deps: deps.clone(),
+                settings: core.orchestrator.clone(),
+                resources: resources.clone(),
+                run_id: shared.run_id.clone(),
+                root: shared
+                    .spawn
+                    .as_ref()
+                    .map(|s| s.root.clone())
+                    .unwrap_or_default(),
+                counter: self.counter.clone(),
+                usage: Arc::new(move || *usage.lock().unwrap()),
+                add_usage: shared.add_usage.clone(),
+                ask_user: shared.ask_user.clone(),
+                clock: shared.clock.clone(),
+                thinking: self.thinking.clone(),
+                running: Mutex::new(vec![]),
+            });
+            let log: Arc<Mutex<Vec<GraphVisit>>> = Arc::default();
+            let reviser = Arc::new(GraphReviser::new(
+                Arc::new(self.ctx.clone()),
+                laid.clone(),
+                goal,
+                resources.clone(),
+                core.orchestrator.clone(),
+            ));
+            let ran =
+                run_orchestrated_graph(&self.ctx, goal, definition, node_run, log.clone(), reviser)
+                    .await;
+            let visits = std::mem::take(&mut *log.lock().unwrap());
+            let visited = visited_nodes(&visits);
+            for GraphVisit { step, .. } in visits {
+                iter += 1;
+                result.applied += step.tool_calls.iter().filter(|c| c.ok).count() as u32;
+                done.push(format!(
+                    "{} — {}",
+                    step.step.description,
+                    clip_for_log(&step.summary, 600)
+                ));
+                for c in step.tool_calls.iter().filter(|c| c.ok) {
+                    if core.builtins.contains(&c.name) {
+                        continue;
+                    }
+                    findings.push(format!(
+                        "- {}: {}",
+                        c.name,
+                        clip_for_log(&c.output.to_string(), 600)
+                    ));
+                }
+                while findings.len() > 1 && len16(&findings.join("\n")) > 6000 {
+                    findings.remove(0);
+                }
+                result.trace.push(step);
+                result.steps = result.trace.len() as u32;
+            }
+            let ran = ran?;
+            if let Some(failure) = &ran.error {
+                let message = failure.to_string();
+                self.ctx
+                    .warn(&format!("orchestrator: the graph failed - {message}"));
+                emit(AgentEvent::Error {
+                    phase: "execute".into(),
+                    error: message.clone(),
+                    code: None,
+                });
+                // The answer says plainly which node failed, why, and what was never made.
+                let (node_id, visit, cause) = failure_parts(failure);
+                done.push(render_graph_failure(
+                    definition, &visited, &message, node_id, visit, cause,
+                ));
+            }
+            graph_run = Some(ran);
+        }
         let mut seen_answers = self.person_answers.load(Ordering::SeqCst);
         while !remaining.is_empty() && iter < max_iterations {
             self.check_abort()?;
@@ -1034,7 +1238,14 @@ impl Run<'_> {
             .map(|t| t.summary.trim().to_string())
             .filter(|s| !s.is_empty() && !STOCK.is_match(s))
             .collect();
-        let mut summary = if step_words.is_empty() {
+        let graph_text = graph_run
+            .as_ref()
+            .and_then(|g| g.result.as_ref())
+            .map(|r| r.text.clone())
+            .filter(|t| !t.is_empty());
+        let mut summary = if let Some(text) = graph_text {
+            text
+        } else if step_words.is_empty() {
             "Done — the changes have been applied.".to_string()
         } else {
             step_words.join("\n\n")
@@ -1043,10 +1254,13 @@ impl Run<'_> {
             && !revised
             && plan.steps.len() == 1
             && plan.steps[0].direct == Some(true);
-        let own_words_only = match core.config.synthesize {
-            Synthesize::Off => true,
-            Synthesize::Auto => direct_only && !step_words.is_empty(),
-            Synthesize::On => false,
+        let own_words_only = match (core.config.synthesize, &graph, &graph_run) {
+            (Synthesize::Off, ..) => true,
+            (Synthesize::On, ..) => false,
+            (Synthesize::Auto, Some((_, definition)), Some(ran)) => {
+                single_terminal(ran, definition)
+            }
+            (Synthesize::Auto, ..) => direct_only && !step_words.is_empty(),
         };
         if !own_words_only {
             let acted = result
@@ -1054,7 +1268,8 @@ impl Run<'_> {
                 .iter()
                 .flat_map(|t| &t.tool_calls)
                 .any(|c| c.ok && !QUIET_TOOLS.contains(&c.name.as_str()));
-            let effects = (!acted).then_some(RUNNER__ACTION_NOTHING_DONE);
+            // A graph's nodes say what they did themselves.
+            let effects = (!acted && graph_run.is_none()).then_some(RUNNER__ACTION_NOTHING_DONE);
             match synthesize_answer(&self.ctx, goal, &done, &findings, false, effects).await {
                 Ok(answer) => {
                     self.bump(&answer.usage, "synthesize");

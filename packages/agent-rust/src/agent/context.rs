@@ -19,6 +19,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio_util::sync::CancellationToken;
 
+#[derive(Clone)]
 pub(crate) struct RunCtx {
     pub config: Arc<AgentConfig>,
     pub r: Arc<ResolvedConfig>,
@@ -40,6 +41,7 @@ pub(crate) struct RunCtx {
     pub book: Option<Arc<crate::skills::SkillBook>>,
     pub active_skills: Arc<dyn Fn() -> Option<String> + Send + Sync>,
     pub emit: Emit,
+    pub emit_tagged: crate::events::TaggedEmit,
     pub cancel: CancellationToken,
     pub shared: Arc<RunShared>,
     pub history: Vec<HistoryMessage>,

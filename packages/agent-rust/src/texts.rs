@@ -184,3 +184,7 @@ pub const ORCHESTRATOR_SHARED__CUT_MARK: &str = r#"[cut off: this step's output 
 pub const ORCHESTRATOR_SHARED__NODE_PARTIAL_NOTE: &str = r#"[This step said it could not do all of its job: what it wrote above may be incomplete - work with it, and say what is missing rather than fill it in.]"#;
 /// `agent/orchestrator_shared.dart`
 pub const ORCHESTRATOR_SHARED__NODE_CUT_NOTE: &str = r#"[This step's answer was cut off at the output limit: it may end mid-way - work with what is there, and say what is missing.]"#;
+/// `pipeline/engine.dart`
+pub const ENGINE__ALLOWED_FLAGS: &str = r#"imsu"#;
+/// `pipeline/engine.dart`
+pub const ENGINE__PIPELINE_ROUTER_SYSTEM: &str = r#"You are the Router of one step in a pipeline of agents. The step has answered. Pick the ONE route label that fits its answer, from the list you are given. You read the decision, you do not judge the work again: when the answer states its decision with one of the labels (a closing "Verdict: <label>", say), that label is the route, even where findings it lists as notes would fit another route's description; the descriptions decide only when the answer names no label. Answer with a label exactly as it is written in the list, and nothing else. Where the answer has a `reason` field, say in it, in one short sentence, what in the step's answer decided the route."#;

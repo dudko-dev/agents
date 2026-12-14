@@ -21,7 +21,7 @@ use crate::prompts::{
 use crate::texts::{
     ASK_USER__ASK_USER_EXECUTOR_NOTE, ASK_USER__ASK_USER_PLANNER_NOTE,
     DYNAMIC_SHARED__SPAWN_EXECUTOR_NOTE, DYNAMIC_SHARED__SPAWN_PLANNER_NOTE,
-    EXECUTOR__CUT_STEP_NOTE, TRIAGE__PROMPT,
+    EXECUTOR__CUT_STEP_NOTE, TRIAGE__GRAPH_PROMPT, TRIAGE__PROMPT,
 };
 use crate::thinking::Stage;
 use crate::tools::search::FIND_TOOLS_NAME;
@@ -116,7 +116,7 @@ fn strings(v: Option<&Value>) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn finish(r: FinishReason) -> Option<&'static str> {
+pub(crate) fn finish(r: FinishReason) -> Option<&'static str> {
     Some(r.as_str())
 }
 
@@ -735,13 +735,26 @@ pub(crate) struct TriageOutcome {
     pub planning: bool,
     pub reason: String,
     pub by: &'static str,
+    /// `mode: Auto` only: `orchestrator` (a graph of agents; then `planning` is true).
+    pub mode: Option<&'static str>,
     pub usage: Usage,
 }
 
 static WS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
 static ROUTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(direct|plan)\b").unwrap());
+static GRAPH_ROUTE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b(direct|plan|graph)\b").unwrap());
 
-fn triage_system(prompted: bool) -> String {
+fn triage_system(prompted: bool, graph: bool) -> String {
+    if graph {
+        let mut s = format!(
+            "You are the Triage of an agent. You do not answer the request and you call no tools: you only decide how it will be carried out.\n{TRIAGE__GRAPH_PROMPT}\n- \"direct\": One piece of work: a question to answer, a lookup, a greeting, or one action - at most a few tool calls in a row, with nothing to lay out in advance.\n- \"plan\": Several distinct pieces of work, or work whose parts depend on each other: it needs a plan of steps before it starts.\n- \"graph\": Work for SEVERAL agents: parts that run in parallel, work that is checked by a reviewer and sent back for changes, or parts that need different tools or models - a graph of agents.\nA graph costs more than a plan: choose it only when the work really splits into parts for different agents, or needs a reviewer. When in doubt between \"plan\" and \"graph\", answer \"plan\"."
+        );
+        if prompted {
+            s.push_str("\nAnswer with ONE word and nothing else: direct, plan or graph.");
+        }
+        return s;
+    }
     let mut s = format!(
         "You are the Triage of an agent. You do not answer the request and you call no tools: you only decide how it will be carried out.\n{TRIAGE__PROMPT}\n- \"direct\": One piece of work: a question to answer, a lookup, a greeting, or one action - at most a few tool calls in a row, with nothing to lay out in advance.\n- \"plan\": Several distinct pieces of work, or work whose parts depend on each other: it needs a plan of steps before it starts.\nWhen in doubt, answer \"plan\"."
     );
@@ -758,6 +771,7 @@ pub(crate) async fn triage(
     goal: &str,
     history: &[StoredMessage],
     tool_names: &[String],
+    graph: bool,
 ) -> Result<TriageOutcome> {
     let turns: Vec<String> = history
         .iter()
@@ -795,25 +809,26 @@ pub(crate) async fn triage(
     let prompt = blocks.join("\n\n");
     let model = &*ctx.planner_model;
     let prompted = ctx.planner_prompted;
-    let call = stage_call(ctx, Stage::Planner, &triage_system(prompted));
+    let call = stage_call(ctx, Stage::Planner, &triage_system(prompted, graph));
     let options = call.generate(ctx, prompt);
-    let decided: Result<(bool, String, Usage)> = if prompted {
+    let decided: Result<(String, String, Usage)> = if prompted {
         generate_text(model, &options).await.and_then(|r| {
-            let word = ROUTE
+            let word = if graph { &GRAPH_ROUTE } else { &ROUTE }
                 .find(&r.text)
                 .map(|m| m.as_str().to_lowercase())
                 .ok_or_else(|| Error::msg("the model named no route"))?;
-            Ok((
-                word == "plan",
-                format!("the model answered \"{word}\""),
-                r.usage,
-            ))
+            let reason = format!("the model answered \"{word}\"");
+            Ok((word, reason, r.usage))
         })
     } else {
         let schema = json!({
             "type": "object",
             "properties": {
-                "route": {"type": "string", "enum": ["direct", "plan"], "description": "direct = one piece of work; plan = needs a plan"},
+                "route": if graph {
+                    json!({"type": "string", "enum": ["direct", "plan", "graph"], "description": "direct = one piece of work; plan = needs a plan; graph = work for several agents"})
+                } else {
+                    json!({"type": "string", "enum": ["direct", "plan"], "description": "direct = one piece of work; plan = needs a plan"})
+                },
                 "reason": {"type": "string", "description": "One short sentence"},
             },
             "required": ["route", "reason"],
@@ -823,19 +838,23 @@ pub(crate) async fn triage(
             .await
             .map(|r| {
                 (
-                    r.object["route"] == "plan",
+                    r.object["route"].as_str().unwrap_or("").to_string(),
                     r.object["reason"].as_str().unwrap_or("").to_string(),
                     r.usage,
                 )
             })
     };
     match decided {
-        Ok((planning, reason, usage)) => Ok(TriageOutcome {
-            planning,
-            reason,
-            by: "model",
-            usage,
-        }),
+        Ok((choice, reason, usage)) => {
+            let graph = graph && choice == "graph";
+            Ok(TriageOutcome {
+                planning: graph || choice == "plan",
+                reason,
+                by: "model",
+                mode: graph.then_some("orchestrator"),
+                usage,
+            })
+        }
         Err(err) => {
             if ctx.aborted() || err.is_abort() {
                 return Err(err);
@@ -844,6 +863,7 @@ pub(crate) async fn triage(
                 planning: true,
                 reason: format!("could not decide: {}", clip(&err.to_string(), 300)),
                 by: "fallback",
+                mode: None,
                 usage: usage_of_error(&err),
             })
         }
