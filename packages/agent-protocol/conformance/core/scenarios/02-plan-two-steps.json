@@ -197,6 +197,30 @@
             "type": "replan.decision"
           }
         ]
+      },
+      "rust": {
+        "note": "The Rust core (packages/agent-rust) ports the browser core and does what it does here. The browser core emits `plan.step-added` AFTER `plan.created` (one per step) and no `replan.decision` for the replanner it skipped.",
+        "events": [
+          {
+            "type": "run.start"
+          },
+          {
+            "type": "plan.created"
+          },
+          {
+            "type": "plan.step-added",
+            "index": 0
+          },
+          {
+            "type": "plan.step-added",
+            "index": 1
+          }
+        ],
+        "absent": [
+          {
+            "type": "replan.decision"
+          }
+        ]
       }
     }
   }

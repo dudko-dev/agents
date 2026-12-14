@@ -23,7 +23,9 @@ pub mod limits;
 pub mod llm;
 pub mod loop_types;
 pub mod memory;
+pub mod orchestrator;
 pub mod parse;
+pub mod pipeline;
 pub mod prompts;
 pub mod providers;
 pub mod skills;
@@ -36,13 +38,21 @@ pub mod util;
 pub use agent::{Agent, RunOptions, RunResult, create_agent};
 pub use config::{AgentConfig, Planning, ReplanAfter, Synthesize, ToolSelectionStrategy};
 pub use error::{Error, Result};
-pub use events::{AgentEvent, EventEnvelope};
+pub use events::{AgentEvent, EventEnvelope, NodeTag};
 pub use learning::{LearningConfig, MemorySkillStore, SkillStore};
 pub use limits::{LimitBreach, PerCallLimits, TokenLimits};
 pub use llm::model::LanguageModel;
 pub use loop_types::{Plan, PlanStep, StepResult, ToolCall, Usage};
 pub use memory::compress::CompactionConfig;
 pub use memory::store::{ContextStore, MemoryStore, StoredMessage};
+pub use orchestrator::{
+    AgentMode, GraphEditTrigger, NodePlanning, OrchestratorConfig, OrchestratorDefaultTools,
+};
+pub use pipeline::{
+    Pipeline, PipelineError, PipelineNodeInput, PipelineNodeOutput, PipelineOptions,
+    PipelineResult, PipelineRunOptions, create_pipeline, node_resolver, prepare_pipeline,
+    run_pipeline_graph, validate_pipeline,
+};
 pub use providers::anthropic::AnthropicModel;
 pub use providers::google::GoogleModel;
 pub use providers::openai_compatible::OpenAICompatibleModel;

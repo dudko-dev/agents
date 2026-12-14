@@ -18,6 +18,7 @@ FILES = [
     'agent/internal.dart', 'tools/ask_user.dart', 'tools/search.dart', 'tools/approval.dart',
     'subagent/dynamic_shared.dart', 'subagent/dynamic.dart', 'learning.dart', 'skills.dart',
     'memory/compress.dart', 'config.dart', 'mcp/shared.dart', 'agent/orchestrator_shared.dart',
+    'pipeline/engine.dart',
 ]
 DECL = re.compile(r'^(?:const|final)\s+(?:String\s+)?(_?[a-zA-Z][A-Za-z0-9]*)\s*=\s*', re.M)
 
