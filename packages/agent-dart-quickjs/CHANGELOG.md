@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0
+
+- The first version: QuickJS (quickjs-ng 0.18.0, MIT) as the engine of `dudko_agent`'s `run_js`
+  sandbox on the Dart VM - `quickJsSandboxWorker()` for `SandboxConfig.worker` (an isolate per
+  run through the core's `sandboxIsolateWorker`), `loadQuickJsEngine`, `runQuickJsGuest`.
+  Compiled from source by a build hook (`native_toolchain_c`), no prebuilt binary.
+- The browser core's guest, behaviour for behaviour: its bootstrap (console, the printer, the
+  result's serializer, timers, `fs`, `require`) copied character for character, scripts and ES
+  modules, top-level await, workspace modules by path, the clock that stops while a file call
+  waits.
+- The limits held by the engine itself: the memory limit (QuickJS's and a counting allocator's),
+  the stack limit, the time limit through QuickJS's interrupt handler, the output cap, no blocking
+  `Atomics.wait`, no `std` / `os` module. The guest's host functions are C, never a call back into
+  Dart: the run's isolate can be killed at any moment.
