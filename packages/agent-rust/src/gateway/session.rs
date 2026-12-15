@@ -1757,3 +1757,152 @@ impl CloneRecOpt for Option<RunningRec> {
         self.as_ref().map(RunningRec::clone_rec)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agent::{MemoryRunStore, ParkedItem, ParkedRun};
+    use futures::FutureExt;
+
+    fn session() -> Arc<Session> {
+        let env = Env {
+            agent_of: Arc::new(|_| {
+                async { Err(Error::Config("no agent in these tests".into())) }.boxed()
+            }),
+            subagents: HashSet::from(["research".to_string()]),
+            runs: Arc::new(MemoryRunStore::with_journal()),
+            persist: None,
+            limits: SessionLimits {
+                max_queued_messages: 8,
+                history_max_chars: 10_000,
+                max_events: 100,
+                max_event_bytes: 100_000,
+                subagents_per_round: 4,
+                subagents_per_session: 50,
+            },
+        };
+        Session::new("s-1".into(), Arc::new(env))
+    }
+
+    fn running(turn: u32) -> RunningRec {
+        serde_json::from_value(json!({
+            "turn": turn, "messageIds": ["m"], "startedAt": 1, "input": "hi",
+            "runId": format!("run-s-1-{turn}"), "runNo": 1,
+        }))
+        .unwrap()
+    }
+
+    fn approval(id: &str) -> ParkedItem {
+        ParkedItem::Approval {
+            id: id.into(),
+            request: json!({"toolName": "write_note", "input": {}}),
+        }
+    }
+
+    fn park(session: &Session, turn: u32, items: Vec<ParkedItem>) {
+        let mut s = session.state.lock().unwrap();
+        let parked = ParkedRun {
+            run_id: format!("run-s-1-{turn}"),
+            items,
+            at: 1,
+        };
+        session.park(&mut s, running(turn), &parked, vec![], vec![]);
+    }
+
+    fn answer(v: Value) -> Map<String, Value> {
+        v.as_object().unwrap().clone()
+    }
+
+    fn with_running_turn(session: &Session) {
+        session.state.lock().unwrap().running = Some(running(1));
+    }
+
+    #[test]
+    fn guard_a_held_answer_of_the_wrong_kind_is_dropped_when_the_turn_parks() {
+        let s = session();
+        with_running_turn(&s);
+        // Held while the turn runs: checked by its own shape only.
+        let (kind, held) = s
+            .accept_answer("a-1", answer(json!({"output": {"x": 1}})))
+            .unwrap();
+        assert_eq!((kind, held), (ParkedKind::Tool, true));
+        s.accept_answer("a-2", answer(json!({"approved": true})))
+            .unwrap();
+        park(&s, 1, vec![approval("a-1"), approval("a-2")]);
+        let st = s.state.lock().unwrap();
+        // The tool-shaped answer to an approval answers nothing; the approval one is taken.
+        assert_eq!(st.items["a-1"].state, ItemState::Pending);
+        assert!(!st.answers.contains_key("a-1"));
+        assert_eq!(st.items["a-2"].state, ItemState::Answered);
+    }
+
+    #[test]
+    fn guard_an_early_answer_never_answers_a_subagent_s_call() {
+        let s = session();
+        with_running_turn(&s);
+        s.accept_answer("t-1", answer(json!({"output": "mine"})))
+            .unwrap();
+        park(
+            &s,
+            1,
+            vec![ParkedItem::Tool {
+                id: "t-1".into(),
+                tool_name: "research".into(),
+                input: json!({"task": "look it up"}),
+                note: None,
+                step: None,
+                subagent: None,
+            }],
+        );
+        let st = s.state.lock().unwrap();
+        assert_eq!(st.items["t-1"].by, By::Subagent);
+        assert_eq!(st.items["t-1"].state, ItemState::Pending);
+        assert!(!st.answers.contains_key("t-1"));
+    }
+
+    #[test]
+    fn guard_at_most_sixteen_answers_are_held() {
+        let s = session();
+        with_running_turn(&s);
+        for i in 0..HELD_MAX {
+            s.accept_answer(&format!("h-{i}"), answer(json!({"approved": true})))
+                .unwrap();
+        }
+        let refused = s
+            .accept_answer("h-more", answer(json!({"approved": true})))
+            .unwrap_err();
+        assert_eq!(refused.status, 404);
+        // The same id again replaces its own answer: no new place taken.
+        s.accept_answer("h-0", answer(json!({"approved": false})))
+            .unwrap();
+        // Held answers the park does not name are dropped with it.
+        park(&s, 1, vec![approval("h-3")]);
+        let st = s.state.lock().unwrap();
+        assert_eq!(st.answers.len(), 1);
+        assert!(st.answers.contains_key("h-3"));
+    }
+
+    #[test]
+    fn guard_no_answer_is_held_without_a_running_turn() {
+        let s = session();
+        let refused = s
+            .accept_answer("x", answer(json!({"approved": true})))
+            .unwrap_err();
+        assert_eq!(refused.status, 404);
+    }
+
+    #[test]
+    fn guard_the_items_kept_are_bounded_and_a_waiting_one_is_never_dropped() {
+        let s = session();
+        park(&s, 1, vec![approval("first")]);
+        for turn in 2..(ITEMS_KEPT as u32 + 40) {
+            let id = format!("i-{turn}");
+            park(&s, turn, vec![approval(&id)]);
+            s.state.lock().unwrap().items[&id].state = ItemState::Answered;
+        }
+        let st = s.state.lock().unwrap();
+        assert!(st.items.len() <= ITEMS_KEPT, "{}", st.items.len());
+        assert_eq!(st.items["first"].state, ItemState::Pending);
+        assert!(!st.items.contains_key("i-2"));
+    }
+}

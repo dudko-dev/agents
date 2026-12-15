@@ -9,22 +9,36 @@
 //! POST /sessions/:id/stop                 { end? }
 //! GET  /sessions/:id                      the session's state
 //! GET  /sessions/:id/events               SSE: replay from the log, then live
-//! GET  /sessions/:id/subagents | /pipelines   (always empty: no static children here)
+//! GET  /sessions/:id/subagents             the static subagents' children (their own streams)
+//! GET  /sessions/:id/subagents/:item/events   SSE: one child's stream
+//! GET  /sessions/:id/pipelines              (always empty: no pipelines here)
 //! GET  /healthz  /readyz                  no auth
 //! ```
 //!
-//! Everything is IN MEMORY and in this process: sessions, their event logs and the turns (one
-//! `Agent::run` per turn). A turn that waits for a person (a tool approval, `ask_user`) stays a
-//! running `Agent::run` whose handler waits for the answers route; the state shows it as
-//! `parked`. Nothing survives a restart, and one process serves one gateway.
+//! One `Agent::run` per turn. A turn that needs a person (a tool approval, `ask_user`, a static
+//! subagent's call) PARKS: its run ends `parked` with the core's call journal, the items wait in
+//! the session, and once each has its answer the SAME run is resumed (`resume_from_run_id`,
+//! `answers`) as its next attempt - the swarm's `planTurn` / `takeTurn`. Static subagents
+//! ([`GatewaySubagent`]) run as children of the session, each on a stream of its own; a child's
+//! answer is the call's. A message may carry the page's context (`context`), kept only under
+//! `context_keys`.
 //!
-//! The guards (each with a `guard_*` test in `tests/gateway.rs`, or beside the session's code in
-//! `session.rs`): loopback only without a token; the bearer check (constant time, health routes
-//! open); a request's head and its body each read under a deadline ([`serve`]: a head that does
-//! not arrive is answered 408 and the connection closed); bodies bounded before and while they
-//! are read; ids in routes and bodies (never a path - the gateway reads no file at all); the
-//! caps on message length, queued messages, sessions, open streams, held answers, kept items
-//! and a session's event log; the cursor; an answer checked per kind, once, for its own session.
+//! The sessions, their event logs, the runs (snapshots + journal) and the conversations live in a
+//! [`GatewayStore`]: this process's memory by default, or files ([`FileGatewayStore`]) that a
+//! gateway opened again ([`GatewayBuilder::open`]) goes on from - a parked turn still waits, a
+//! turn or a child that was running is resumed from its run's snapshot (or started again when it
+//! had no plan yet). One process serves one store.
+//!
+//! The guards (each with a `guard_*` test in `tests/gateway.rs`, or beside the code in
+//! `session.rs` / `store.rs`): loopback only without a token; the bearer check (constant time,
+//! health routes open); a request's head and its body each read under a deadline ([`serve`]: a
+//! head that does not arrive is answered 408 and the connection closed); bodies bounded before
+//! and while they are read; ids in routes and bodies (never a path; the file store takes only
+//! ids for names); the caps on message length, queued messages, sessions, open streams, held
+//! answers, kept items, subagent calls per round and per session, and a session's event log; the
+//! cursor; an answer checked per kind, once, for its own session and never for an item a
+//! subagent answers; a child's stream only for a child of THAT session; the page context only
+//! under its allowed keys.
 
 mod rules;
 mod serving;

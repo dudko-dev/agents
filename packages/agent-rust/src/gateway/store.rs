@@ -407,3 +407,101 @@ impl ContextStore for FileMemory {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(tag: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "dudko-agent-store-{tag}-{}",
+            crate::util::random_uuid()
+        ))
+    }
+
+    fn row(stream: Option<&str>) -> StoredRow {
+        StoredRow {
+            stream: stream.map(str::to_string),
+            cursor: (1, 0, 0),
+            event: json!({"type": "turn.started"}).to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn guard_the_file_store_takes_only_ids_for_names() {
+        let root = dir("names");
+        let store = FileGatewayStore::new(&root).unwrap();
+        for bad in ["../x", "a/b", "", ".", "..", "a b", &"x".repeat(65)] {
+            assert!(
+                store.save_session(bad, &json!({})).await.is_err(),
+                "{bad:?}"
+            );
+            assert!(
+                store.append_event(bad, &row(None)).await.is_err(),
+                "{bad:?}"
+            );
+            assert!(store.remove_session(bad).await.is_err(), "{bad:?}");
+            assert!(store.memory().load(bad).await.is_err(), "{bad:?}");
+        }
+        // A child's stream never takes the session's own file, nor a name that is not an id.
+        for item in ["events", "state", "../../runs/x", "a.b"] {
+            assert!(
+                store.append_event("s-1", &row(Some(item))).await.is_err(),
+                "{item:?}"
+            );
+        }
+        // A run's id is checked as the core checks it.
+        let runs = store.runs();
+        assert!(runs.load_run("../sessions/s-1/state").await.is_err());
+        assert!(runs.journal().unwrap().load("../x").await.is_err());
+        // Nothing was written outside the store.
+        let mut names: Vec<String> = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["memory", "runs", "sessions"]);
+        assert_eq!(std::fs::read_dir(root.join("sessions")).unwrap().count(), 0);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn guard_a_store_loads_only_what_the_gateway_could_have_written() {
+        let root = dir("load");
+        let store = FileGatewayStore::new(&root).unwrap();
+        store
+            .save_session("s-1", &json!({"turn": 1}))
+            .await
+            .unwrap();
+        store.append_event("s-1", &row(None)).await.unwrap();
+        store
+            .append_event("s-1", &row(Some("item-1")))
+            .await
+            .unwrap();
+        // A line a crash cut short, a file and a directory that are not the gateway's.
+        let s1 = root.join("sessions/s-1");
+        let mut text = std::fs::read_to_string(s1.join("events.jsonl")).unwrap();
+        text.push_str("{\"cursor\":\"2:0");
+        std::fs::write(s1.join("events.jsonl"), text).unwrap();
+        std::fs::write(s1.join("not an id.jsonl"), "{}\n").unwrap();
+        std::fs::create_dir_all(root.join("sessions/not an id")).unwrap();
+        std::fs::write(root.join("sessions/not an id/state.json"), "{}").unwrap();
+        let loaded = store.load_sessions().await.unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].id, "s-1");
+        assert_eq!(loaded[0].state, json!({"turn": 1}));
+        let mut streams: Vec<Option<String>> =
+            loaded[0].rows.iter().map(|r| r.stream.clone()).collect();
+        streams.sort();
+        assert_eq!(streams, [None, Some("item-1".to_string())]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode(&s1), 0o700);
+            assert_eq!(mode(&s1.join("state.json")), 0o600);
+            assert_eq!(mode(&s1.join("item-1.jsonl")), 0o600);
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}
