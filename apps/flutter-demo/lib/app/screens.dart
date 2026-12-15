@@ -46,11 +46,15 @@ class StartScreen extends StatelessWidget {
     required this.connected,
     required this.onPick,
     this.tools = const [],
+    this.restore,
   });
   final List<DemoProvider> providers;
   final Set<String> connected;
   final ValueChanged<DemoProvider> onPick;
   final List<Widget> tools;
+
+  /// "Restore from a backup", under the providers (a new copy of the app).
+  final Widget? restore;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +94,7 @@ class StartScreen extends StatelessWidget {
           ],
         ),
         const Lead('You can connect more providers later in Settings.'),
+        ?restore,
       ],
     );
   }

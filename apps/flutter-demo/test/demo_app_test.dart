@@ -15,6 +15,8 @@ import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
 import 'package:dudko_agent_demo/app/empty_state.dart';
 import 'package:dudko_agent_demo/app/screens.dart';
+import 'package:dudko_agent_demo/backup/backup_section.dart';
+import 'package:dudko_agent_demo/backup/keys.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/device_models.dart';
 import 'package:dudko_agent_demo/settings/agent_config.dart';
@@ -73,6 +75,8 @@ Future<DemoAppState> pumpApp(
   LocalModelController<OnDeviceLanguageModel>? device,
   Map<String, String> options = const {},
   PickSkillFile? pickSkillFile,
+  SaveBackupFile? saveBackup,
+  PickBackupFile? pickBackup,
   http.Client? remoteClient,
   McpServers? servers,
   bool listOnOpen = true,
@@ -96,6 +100,10 @@ Future<DemoAppState> pumpApp(
         device: device,
         options: options,
         pickSkillFile: pickSkillFile,
+        saveBackup: saveBackup,
+        pickBackup: pickBackup,
+        // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
+        backupDerive: (p, salt, _) => pbkdf2Sha256(p, salt, 1),
         remoteClient: remoteClient,
         openLink: (_) async {},
         listingClient: h.listings.client,
@@ -328,6 +336,91 @@ void main() {
     expect('${h.config}', isNot(contains(fakeKey)));
     await tap(tester, find.byKey(const ValueKey('search-on')));
     expect(h.config.search, isNull);
+  });
+
+  testWidgets('backup: made under a passphrase, restored into a new copy of the app', (
+    tester,
+  ) async {
+    const passphrase = 'correct horse battery staple';
+    final h = await harness(tester);
+    Uint8List? file;
+    await pumpApp(
+      tester,
+      h,
+      saveBackup: (name, bytes) async {
+        expect(name, endsWith('.zip'));
+        file = bytes;
+        return true;
+      },
+    );
+    await openSettings(tester, 'app');
+    // A setting of the person's own, to see it come back.
+    await tap(tester, find.text('Autopilot'));
+    expect(find.text('Last backup: never'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('backup-open')));
+    expect(find.textContaining('Without a passphrase the keys are not'), findsOneWidget);
+    await tester.enterText(_secret('backup-passphrase'), passphrase);
+    await tester.enterText(_secret('backup-passphrase-again'), 'something else entirely');
+    await settle(tester);
+    expect(find.textContaining('encrypted with this passphrase'), findsOneWidget);
+    expect(find.text('Strength: strong'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('backup-download')));
+    expect(find.text('The two passphrases are not the same.'), findsOneWidget);
+    expect(file, isNull);
+    await tester.enterText(_secret('backup-passphrase-again'), passphrase);
+    await tap(tester, find.byKey(const ValueKey('backup-download')));
+    await settle(tester);
+    expect(file, isNotNull);
+    expect(find.byKey(const ValueKey('backup-saved')), findsOneWidget);
+    // The passphrase leaves its fields.
+    expect(tester.widget<EditableText>(_secret('backup-passphrase')).controller.text, isEmpty);
+    await tap(tester, find.byKey(const ValueKey('backup-cancel')));
+    expect(find.text('Last backup: never'), findsNothing);
+    expect(find.textContaining('Last backup: '), findsOneWidget);
+
+    // A new copy: nothing connected, the start screen offers the restore.
+    final h2 = await harness(tester, googleKey: false);
+    final app2 = await pumpApp(tester, h2, pickBackup: () async => file);
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('restore-start-open')));
+    await tap(tester, find.byKey(const ValueKey('restore-choose')));
+    expect(find.byKey(const ValueKey('restore-made')), findsOneWidget);
+    expect(find.text('Settings (yours are replaced)'), findsOneWidget);
+    expect(find.text('Keys are in this backup, under a passphrase.'), findsOneWidget);
+    // A wrong passphrase: refused, and nothing written.
+    await tester.enterText(_secret('restore-passphrase'), 'not the passphrase');
+    await tap(tester, find.byKey(const ValueKey('restore-now')));
+    expect(
+      find.text('This passphrase does not open the keys of this backup. Nothing was restored.'),
+      findsOneWidget,
+    );
+    expect(await tester.runAsync(h2.keys.bindings), isEmpty);
+    expect(
+      await tester.runAsync(() => StoreRef<String, Object?>.main().record('settings').get(h2.db)),
+      isNull,
+    );
+    await tester.enterText(_secret('restore-passphrase'), passphrase);
+    await tap(tester, find.byKey(const ValueKey('restore-now')));
+    await settle(tester);
+    expect(find.text('Restored. Restart the app to see everything.'), findsOneWidget);
+    expect(find.text('Keys: 1 restored, 0 kept (this device has its own).'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('restore-restart')));
+    await settle(tester);
+    // The key is here again: the chat, not the start screen.
+    expect(find.byKey(const ValueKey('start-screen')), findsNothing);
+    expect(app2.settings.approvalMode, 'autopilot');
+    expect(await tester.runAsync(() => h2.keys.keyFor('google', providerType: 'google')), fakeKey);
+  });
+
+  testWidgets('delete everything offers "Back up first"', (tester) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h, saveBackup: (_, _) async => true);
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('delete-all')));
+    await tap(tester, find.byKey(const ValueKey('confirm-first')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('backup-dialog')), findsOneWidget);
+    expect(await tester.runAsync(h.keys.bindings), hasLength(1));
   });
 
   testWidgets('SQL tables: on by default, the app\'s words; off means absent', (tester) async {
@@ -1271,7 +1364,14 @@ void main() {
       final report = FlutterError.onError;
       FlutterError.onError = (details) => problems.add('$details');
       addTearDown(() => FlutterError.onError = report);
-      final app = await pumpApp(tester, h, size: size, pickSkillFile: _pick('tone.md', _toneMd));
+      final app = await pumpApp(
+        tester,
+        h,
+        size: size,
+        pickSkillFile: _pick('tone.md', _toneMd),
+        saveBackup: (_, _) async => true,
+        pickBackup: () async => null,
+      );
       void inside(String where) {
         for (final finder in [find.byType(AppCard), find.byType(ProviderCard)]) {
           for (final e in finder.evaluate()) {
@@ -1297,11 +1397,23 @@ void main() {
         if (tab == 'skills') await tap(tester, find.byKey(const ValueKey('skill-add')));
         inside(tab);
       }
+      // The backup's two dialogs.
+      await tap(tester, find.byKey(const ValueKey('backup-open')));
+      await tester.enterText(_secret('backup-passphrase'), 'a' * 40);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('backup-dialog')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('dialog-close')));
+      await tap(tester, find.byKey(const ValueKey('restore-open')));
+      expect(find.byKey(const ValueKey('restore-dialog')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('dialog-close')));
       FlutterError.onError = report;
       expect(problems, isEmpty);
     });
   }
 }
+
+Finder _secret(String key) =>
+    find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText));
 
 const _toneMd = '---\nname: tone\ndescription: Be brief.\n---\nShort answers.';
 
