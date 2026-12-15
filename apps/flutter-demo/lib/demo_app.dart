@@ -879,8 +879,8 @@ class DemoAppState extends State<DemoApp> {
       context,
       title: 'Delete everything on this device',
       text:
-          'Your keys, settings, chats, files, the lessons and the MCP servers are deleted from '
-          'this device. This cannot be undone.',
+          'Your keys, settings, chats, files, notes, lessons and MCP servers are deleted from this '
+          'device. This cannot be undone.',
       confirm: 'Delete everything',
       danger: true,
     );

@@ -683,7 +683,7 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w.key is ValueKey<String> &&
-            '${(w.key! as ValueKey<String>).value}'.startsWith('memory-delete-'),
+            (w.key! as ValueKey<String>).value.startsWith('memory-delete-'),
       ),
     );
     expect(find.text('I use metric units'), findsNothing);
