@@ -19,7 +19,7 @@ use super::engine::{
     PipelinePlan, PipelineResult, PipelineRunSettings, PipelineStart, prepare_pipeline,
     run_pipeline_graph,
 };
-use crate::agent::{Agent, RunOptions, RunResult, create_agent};
+use crate::agent::{Agent, RunControl, RunOptions, RunResult, create_agent, create_run_control};
 use crate::config::{AgentConfig, stage_output_cap};
 use crate::decision::{
     ask_decision_model, decision_event_of, decision_usage_of, route_decision_question,
@@ -35,6 +35,97 @@ use crate::tools::tool::ToolSet;
 use crate::util::take16;
 
 const NOTE_MAX_CHARS: usize = 4000;
+
+/// The longest note a visit is given (characters).
+pub const PIPELINE_NOTE_MAX_CHARS: usize = NOTE_MAX_CHARS;
+
+/// The visit about to start, for `before_node` (`PipelineVisitStart`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PipelineVisitStart {
+    pub node_id: String,
+    /// 1 for the node's first visit in this run, 2 for the next (a loop), ...
+    pub visit: u32,
+}
+
+/// Asked before every visit of a node, and the visit waits for it: a pause between steps
+/// (`PipelineBeforeNode`). A text it resolves with is the person's note for that visit, put under
+/// the request it is given (`with_pipeline_note`). An error fails the node; the run's cancel ends
+/// the wait.
+pub type PipelineBeforeNode = Arc<
+    dyn Fn(PipelineVisitStart, CancellationToken) -> BoxFuture<'static, Result<Option<String>>>
+        + Send
+        + Sync,
+>;
+
+#[derive(Default)]
+struct PipelineControlState {
+    seq: u64,
+    visits: Vec<(u64, String, RunControl)>,
+}
+
+/// Messages to the node agents of a run while they work - the pipeline's `RunControl`
+/// (`PipelineControl`). Give it as `PipelineRunOptions::control`; `send` reaches every visit in
+/// flight (or the visits of one node) the way `RunControl::send` reaches a run: between the
+/// agent's steps.
+#[derive(Clone, Default)]
+pub struct PipelineControl(Arc<Mutex<PipelineControlState>>);
+
+/// A control for one run of a pipeline (`createPipelineControl`).
+pub fn create_pipeline_control() -> PipelineControl {
+    PipelineControl::default()
+}
+
+/// Ends a visit's place in its pipeline's control when dropped.
+struct Attached(PipelineControl, u64);
+
+impl Drop for Attached {
+    fn drop(&mut self) {
+        let id = self.1;
+        self.0.0.lock().unwrap().visits.retain(|(n, _, _)| *n != id);
+    }
+}
+
+impl PipelineControl {
+    /// Whether a visit in flight took it (false: none at work, an empty text, another node).
+    pub fn send(&self, text: &str, node_id: Option<&str>) -> bool {
+        // Outside the lock: a control's `send` announces itself through the run's events.
+        let targets: Vec<RunControl> = {
+            let s = self.0.lock().unwrap();
+            s.visits
+                .iter()
+                .filter(|(_, n, _)| node_id.is_none_or(|id| id == n))
+                .map(|(_, _, c)| c.clone())
+                .collect()
+        };
+        let mut taken = false;
+        for control in targets {
+            if control.send(text) {
+                taken = true;
+            }
+        }
+        taken
+    }
+
+    /// The nodes at work right now, each once.
+    pub fn active(&self) -> Vec<String> {
+        let s = self.0.lock().unwrap();
+        let mut out: Vec<String> = vec![];
+        for (_, n, _) in &s.visits {
+            if !out.contains(n) {
+                out.push(n.clone());
+            }
+        }
+        out
+    }
+
+    fn attach(&self, node_id: &str, control: RunControl) -> Attached {
+        let mut s = self.0.lock().unwrap();
+        s.seq += 1;
+        let id = s.seq;
+        s.visits.push((id, node_id.to_string(), control));
+        Attached(self.clone(), id)
+    }
+}
 
 /// A node's request with a note from the person running the pipeline (`withPipelineNote`).
 pub fn with_pipeline_note(request: &str, note: &str) -> String {
@@ -291,6 +382,10 @@ pub struct PipelineRunOptions {
     pub start: Option<PipelineStart>,
     /// The `pipeline.*` events (no tag) and the nodes' own (tagged with the node and its visit).
     pub on_event: Option<Arc<dyn Fn(&AgentEvent, Option<&NodeTag>) + Send + Sync>>,
+    /// Asked before every visit (a pause between steps; its text is the visit's note).
+    pub before_node: Option<PipelineBeforeNode>,
+    /// Messages to the node agents at work in this run (`create_pipeline_control`).
+    pub control: Option<PipelineControl>,
 }
 
 struct AgentNodes {
@@ -329,7 +424,12 @@ impl AgentNodes {
             .clone())
     }
 
-    async fn ask(agent: &Agent, request: &str, ctx: &PipelineNodeContext) -> Result<RunResult> {
+    async fn ask(
+        agent: &Agent,
+        request: &str,
+        ctx: &PipelineNodeContext,
+        control: Option<&RunControl>,
+    ) -> Result<RunResult> {
         let failure: Arc<Mutex<Option<String>>> = Arc::default();
         let (seen, emit) = (failure.clone(), ctx.emit.clone());
         let result = agent
@@ -345,6 +445,7 @@ impl AgentNodes {
                         }
                         emit(e.event.clone())
                     })),
+                    control: control.cloned(),
                     ..Default::default()
                 },
             )
@@ -367,9 +468,22 @@ impl PipelineNodeRunner for AgentNodes {
         input: PipelineNodeInput,
         ctx: PipelineNodeContext,
     ) -> Result<PipelineNodeOutput> {
+        self.run_with(node, input, ctx, None).await
+    }
+}
+
+impl AgentNodes {
+    /// One visit, its agent's run under `control` when the pipeline's run has one.
+    async fn run_with(
+        &self,
+        node: &Value,
+        input: PipelineNodeInput,
+        ctx: PipelineNodeContext,
+        control: Option<&RunControl>,
+    ) -> Result<PipelineNodeOutput> {
         let agent = self.agent_of(node).await?;
         let request = render_pipeline_node_input(&input);
-        let first = Self::ask(&agent, &request, &ctx).await?;
+        let first = Self::ask(&agent, &request, &ctx, control).await?;
         let (mut text, mut usage) = (first.final_text, first.usage);
         if let Some(check) = &self.check {
             let mut attempt = 1u32;
@@ -407,6 +521,7 @@ impl PipelineNodeRunner for AgentNodes {
                     &agent,
                     &render_pipeline_check_request(&request, &problems),
                     &ctx,
+                    control,
                 )
                 .await?;
                 text = again.final_text;
@@ -445,12 +560,77 @@ impl PipelineNodeRunner for AgentNodes {
 pub struct Pipeline {
     plan: Arc<PipelinePlan>,
     runner: Arc<dyn PipelineNodeRunner>,
+    /// The agents' runner, when the nodes are this crate's agents (not the host's `run_node`).
+    agents: Option<Arc<AgentNodes>>,
+}
+
+/// One visit of a run with `before_node` or a `control`: the pause before it, its note under the
+/// request, then the node - with a control of its own the run's control reaches while it works.
+struct Visits {
+    runner: Arc<dyn PipelineNodeRunner>,
+    agents: Option<Arc<AgentNodes>>,
+    before_node: Option<PipelineBeforeNode>,
+    control: Option<PipelineControl>,
+}
+
+#[async_trait]
+impl PipelineNodeRunner for Visits {
+    async fn run_node(
+        &self,
+        node: &Value,
+        mut input: PipelineNodeInput,
+        ctx: PipelineNodeContext,
+    ) -> Result<PipelineNodeOutput> {
+        let node_id = str_of(node, "id").unwrap_or_default().to_string();
+        if let Some(before) = &self.before_node {
+            if ctx.cancel.is_cancelled() {
+                return Err(Error::aborted());
+            }
+            let asked = before(
+                PipelineVisitStart {
+                    node_id: node_id.clone(),
+                    visit: input.visit,
+                },
+                ctx.cancel.clone(),
+            );
+            let note = tokio::select! {
+                biased;
+                _ = ctx.cancel.cancelled() => return Err(Error::aborted()),
+                note = asked => note?,
+            };
+            if let Some(note) = note.filter(|n| !n.trim().is_empty()) {
+                input.request = with_pipeline_note(&input.request, &note);
+            }
+        }
+        match (&self.agents, &self.control) {
+            (Some(agents), Some(port)) => {
+                let control = create_run_control();
+                let _attached = port.attach(&node_id, control.clone());
+                agents.run_with(node, input, ctx, Some(&control)).await
+            }
+            _ => self.runner.run_node(node, input, ctx).await,
+        }
+    }
 }
 
 impl Pipeline {
     /// The definition, normalized.
     pub fn definition(&self) -> &Value {
         &self.plan.definition
+    }
+
+    /// Close the nodes' agents (`close`): each is created on its node's first visit and kept
+    /// until here - its MCP servers connected. A later run creates them again.
+    pub async fn close(&self) {
+        let Some(nodes) = &self.agents else { return };
+        let open: Vec<Agent> = nodes
+            .agents
+            .lock()
+            .unwrap()
+            .drain()
+            .map(|(_, a)| a)
+            .collect();
+        futures::future::join_all(open.iter().map(Agent::close)).await;
     }
 
     /// Run the graph on `input`. A cancelled run ends with what it has and
@@ -460,9 +640,20 @@ impl Pipeline {
         input: &str,
         options: PipelineRunOptions,
     ) -> std::result::Result<PipelineResult, PipelineError> {
+        let runner: Arc<dyn PipelineNodeRunner> =
+            if options.before_node.is_some() || options.control.is_some() {
+                Arc::new(Visits {
+                    runner: self.runner.clone(),
+                    agents: self.agents.clone(),
+                    before_node: options.before_node,
+                    control: options.control,
+                })
+            } else {
+                self.runner.clone()
+            };
         run_pipeline_graph(
             self.plan.clone(),
-            self.runner.clone(),
+            runner,
             PipelineRunSettings {
                 input: input.to_string(),
                 cancel: options.cancel,
@@ -479,14 +670,19 @@ impl Pipeline {
 /// A pipeline of agents from a definition (`createPipeline`). The definition is validated here.
 pub fn create_pipeline(definition: &Value, options: PipelineOptions) -> Result<Pipeline> {
     let plan = prepare_pipeline(definition).map_err(|e| Error::Config(e.to_string()))?;
+    let mut agents: Option<Arc<AgentNodes>> = None;
     let runner: Arc<dyn PipelineNodeRunner> = match (options.run_node, options.resolve_node) {
         (Some(own), _) => own,
-        (None, Some(resolve)) => Arc::new(AgentNodes {
-            resolve,
-            check: options.check_node,
-            retries: options.check_retries.unwrap_or(1).min(5),
-            agents: Mutex::default(),
-        }),
+        (None, Some(resolve)) => {
+            let nodes = Arc::new(AgentNodes {
+                resolve,
+                check: options.check_node,
+                retries: options.check_retries.unwrap_or(1).min(5),
+                agents: Mutex::default(),
+            });
+            agents = Some(nodes.clone());
+            nodes
+        }
         (None, None) => {
             return Err(Error::Config(
                 "createPipeline needs `resolveNode` (or `runNode`)".into(),
@@ -496,10 +692,16 @@ pub fn create_pipeline(definition: &Value, options: PipelineOptions) -> Result<P
     Ok(Pipeline {
         plan: Arc::new(plan),
         runner,
+        agents,
     })
 }
 
-/// The registries [`node_resolver`] looks a node's names up in.
+/// The last word on a node's config (`configure`): the place to read `node.settings`, which is
+/// never applied by itself (it comes from the definition, and a definition is not trusted).
+pub type ConfigureNode = Arc<dyn Fn(AgentConfig, &Value) -> Result<AgentConfig> + Send + Sync>;
+
+/// The registries [`node_resolver`] looks a node's names up in. A name that is not registered
+/// fails the node: a definition cannot reach anything the host did not put here.
 #[derive(Clone)]
 pub struct NodeResolverOptions {
     /// What every node starts from.
@@ -508,6 +710,26 @@ pub struct NodeResolverOptions {
     pub models: HashMap<String, ModelRef>,
     /// A node's `tools` groups by name.
     pub tools: HashMap<String, ToolSet>,
+    /// A node's `skills` by name (a named skill replaces a base skill of the same name).
+    pub skills: HashMap<String, crate::skills::Skill>,
+    /// A node's `mcpServers` by name: connected by the node's agent (`create_agent`) and closed
+    /// with it (`Pipeline::close`).
+    pub mcp_servers: HashMap<String, crate::mcp::McpServerConfig>,
+    pub configure: Option<ConfigureNode>,
+}
+
+impl NodeResolverOptions {
+    /// Registries that are empty: every node is `base` (plus its instructions).
+    pub fn new(base: AgentConfig) -> Self {
+        NodeResolverOptions {
+            base,
+            models: HashMap::new(),
+            tools: HashMap::new(),
+            skills: HashMap::new(),
+            mcp_servers: HashMap::new(),
+            configure: None,
+        }
+    }
 }
 
 fn unknown(node: &Value, kind: &str, key: &str, known: Vec<&String>) -> Error {
@@ -524,7 +746,8 @@ fn unknown(node: &Value, kind: &str, key: &str, known: Vec<&String>) -> Error {
     ))
 }
 
-/// A `resolve_node` over registries of models and tool groups (`nodeResolver`).
+/// A `resolve_node` over registries (`nodeResolver`): a node's `model`, `tools`, `skills` and
+/// `mcpServers` names are looked up and added to `base`; `configure` has the last word.
 pub fn node_resolver(options: NodeResolverOptions) -> ResolveNode {
     Arc::new(move |node: &Value| {
         let mut config = options.base.clone();
@@ -533,10 +756,12 @@ pub fn node_resolver(options: NodeResolverOptions) -> ResolveNode {
                 .models
                 .get(model)
                 .ok_or_else(|| unknown(node, "model", model, options.models.keys().collect()))?;
-            // Another model: the base's per-stage overrides were written for the base model.
+            // Another model: the base's per-stage overrides - and its executor tiers - were
+            // written for the base model.
             config.model = found.clone();
             config.planner = None;
             config.synthesizer = None;
+            config.executor_tiers = None;
         }
         for key in node
             .get("tools")
@@ -551,6 +776,40 @@ pub fn node_resolver(options: NodeResolverOptions) -> ResolveNode {
                 .ok_or_else(|| unknown(node, "tool group", &key, options.tools.keys().collect()))?;
             config.tools.extend(group.clone());
         }
+        let names = |key: &str| -> Vec<String> {
+            node.get(key)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(crate::util::value_text)
+                .collect()
+        };
+        let skill_keys = names("skills");
+        if !skill_keys.is_empty() {
+            let mut named = vec![];
+            for key in &skill_keys {
+                let skill = options
+                    .skills
+                    .get(key)
+                    .ok_or_else(|| unknown(node, "skill", key, options.skills.keys().collect()))?;
+                named.push(skill.clone());
+            }
+            config
+                .skills
+                .retain(|s| !named.iter().any(|n| n.name == s.name));
+            config.skills.extend(named);
+        }
+        for key in names("mcpServers") {
+            let server = options.mcp_servers.get(&key).ok_or_else(|| {
+                unknown(
+                    node,
+                    "MCP server",
+                    &key,
+                    options.mcp_servers.keys().collect(),
+                )
+            })?;
+            config.mcp_servers.insert(key, server.clone());
+        }
         // A node keeps its own conversation across visits; two nodes must not share one.
         if config.memory.is_some() {
             config.session_id = Some(format!(
@@ -559,6 +818,9 @@ pub fn node_resolver(options: NodeResolverOptions) -> ResolveNode {
                 str_of(node, "id").unwrap_or_default()
             ));
         }
-        Ok(config)
+        match &options.configure {
+            Some(configure) => configure(config, node),
+            None => Ok(config),
+        }
     })
 }

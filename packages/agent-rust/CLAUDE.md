@@ -90,12 +90,17 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/pipeline/` — the graph engine: `limits` (the caps and ceilings), `matcher` (the
   linear-time pattern matcher of a `matches` edge), `definition` (the `version: 1` definition and
   its validator), `engine` (`run_pipeline_graph`: waves, routing, caps, failures, the reviser),
-  `agents` (`create_pipeline`, `node_resolver`, the route call).
+  `agents` (`create_pipeline`, `node_resolver`, the route call; a run's `before_node` and
+  `PipelineControl`: the `Visits` runner wraps each visit - the pause, the note, a `RunControl`
+  of its own attached to the pipeline's control while it works).
 - `src/orchestrator/` — the Orchestrator mode: `shared` (the pure rules: config and its
   ceilings, a planned graph normalized, an edit checked, the failure text) and `mod` (the graph
   plan, a node as a helper, the run on the engine, the graph editor). With executor tiers the
-  catalogue lists them as workers (`tier_workers`); a node that names one runs on it, any other
-  on the run's tiers. A node is a helper: the
+  catalogue lists them as workers (`tier_workers`), and the run's skills (its own, lessons,
+  its servers') under SKILLS; a node that names one runs on it, any other
+  on the run's tiers. The graph editor takes the run's messages at each wave's end
+  (`GraphReviser::take_messages`, the runner's `deliver("step")`: the `message` trigger). A node
+  is a helper: the
   subagents' privilege rules apply, and a node never orchestrates.
 - `src/skills.rs`, `src/learning.rs` — skills (`load_skill`) and the notebook (`save_skill` /
   `forget_skill`, the guards, `SkillStore`).
@@ -147,7 +152,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   at test time, brotli bytes made by Node, and a probe that runs this test binary again in a
   child process with proxy variables set), `web_search.rs` (the search tool against a loopback
   imitation of a grounded Gemini answer), `subagent_tool.rs` (host-defined subagents, and the
-  tiers of a helper and a graph node). `mcp.rs` (the
+  tiers of a helper and a graph node), `pipeline_control.rs` (`PipelineControl`, `before_node`,
+  a message into an orchestrated run). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
   `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
   token file, a held key - its keys made by Node at test time -, `mcp_servers` in the config):
@@ -251,6 +257,19 @@ settled) and its usage (once, from the answer, the total at least input + output
 from its events); the host's `stop_subagent`; a child that may ask asks through the calling run
 (its channel, marked with the child); a helper and a graph node on the run's tiers, a node on the
 tier it names, the tiers in the graph's catalogue. A change to one needs its mutation check again.
+
+Steering a running graph (`pipeline/agents.rs`, `orchestrator/mod.rs`, `tests/pipeline_control.rs`,
+`guard_*`): a pipeline's `send` reaches only the visits at work, and only the node named; a visit
+leaves the control when it ends (nothing taken after the run); the node's agent runs under its
+visit's control; `before_node` is asked before every visit and its note goes under that visit's
+request only; its error fails the node and the run's cancel ends its wait (two layers: the engine's race
+against the run's cancel, and the visit's own select on its token, which the engine's stop
+reaches only after it - a mutation check removes both, and the engine's alone); an Orchestrator-mode
+run takes the messages at each wave's end, asks the editor on them and tells it what the person
+wrote. `node_resolver`'s registries (`tests/pipeline_agent.rs`): a node's skills and MCP servers
+only by a name the host registered; another model drops the base's tiers; `configure` has the
+last word; an Orchestrator graph names only the run's skills (`tests/orchestrator.rs`). A change
+to one needs its mutation check again.
 
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a

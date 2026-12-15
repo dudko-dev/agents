@@ -993,6 +993,9 @@ pub(crate) struct GraphReviser {
     system: String,
     state: Mutex<EditorState>,
     pub untrusted_since: Arc<Mutex<Vec<String>>>,
+    /// The messages the host sent the run (`RunControl::send`), delivered at each wave's
+    /// boundary (`at: step`).
+    pub take_messages: Option<Arc<dyn Fn() -> Vec<String> + Send + Sync>>,
 }
 
 impl GraphReviser {
@@ -1019,6 +1022,7 @@ impl GraphReviser {
                 refused: None,
             }),
             untrusted_since: Arc::default(),
+            take_messages: None,
         }
     }
 
@@ -1101,6 +1105,9 @@ impl PipelineReviser for GraphReviser {
         let on = &settings.revise_on;
         let mut events: Vec<String> = vec![];
         let mut trigger: Option<GraphEditTrigger> = None;
+        // The person's words are taken at every boundary (delivered, recorded), asked about or
+        // not.
+        let wrote = self.take_messages.as_ref().map(|t| t()).unwrap_or_default();
         if on.contains(&GraphEditTrigger::Failure) && !view.failed.is_empty() {
             trigger = Some(GraphEditTrigger::Failure);
             for f in &view.failed {
@@ -1142,6 +1149,12 @@ impl PipelineReviser for GraphReviser {
                         format!(": {reason}")
                     }
                 ));
+            }
+        }
+        if on.contains(&GraphEditTrigger::Message) && !wrote.is_empty() {
+            trigger.get_or_insert(GraphEditTrigger::Message);
+            for m in &wrote {
+                events.push(format!("the person wrote: {m}"));
             }
         }
         if trigger.is_none() && on.contains(&GraphEditTrigger::Wave) {

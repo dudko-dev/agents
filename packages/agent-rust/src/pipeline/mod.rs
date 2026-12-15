@@ -16,9 +16,10 @@ pub mod limits;
 pub mod matcher;
 
 pub use agents::{
-    CheckNode, NodeResolverOptions, Pipeline, PipelineCheckInput, PipelineOptions,
-    PipelineRouteResult, PipelineRunOptions, ResolveNode, create_pipeline, node_resolver,
-    pick_pipeline_route, with_pipeline_note,
+    CheckNode, ConfigureNode, NodeResolverOptions, PIPELINE_NOTE_MAX_CHARS, Pipeline,
+    PipelineBeforeNode, PipelineCheckInput, PipelineControl, PipelineOptions, PipelineRouteResult,
+    PipelineRunOptions, PipelineVisitStart, ResolveNode, create_pipeline, create_pipeline_control,
+    node_resolver, pick_pipeline_route, with_pipeline_note,
 };
 pub use definition::{
     ClosedRoute, NodeSource, PipelineIssue, PipelineNodeInput, PipelineValidation,

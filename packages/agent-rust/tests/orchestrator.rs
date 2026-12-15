@@ -1157,3 +1157,43 @@ async fn guard_a_graphs_node_writes_no_record_of_its_own() {
     }
     assert_eq!(store.inner.run_ids(), vec![result.run_id.clone()]);
 }
+
+#[tokio::test]
+async fn guard_a_graph_names_only_the_agents_skills_and_a_node_is_told_to_load_them() {
+    let mut graph = review_graph();
+    graph["nodes"][0]["skills"] = json!(["house-style", "made-up"]);
+    let (server, mut config) = scripted(Script {
+        graph,
+        ..Default::default()
+    })
+    .await;
+    config.skills = vec![dudko_agent::skills::Skill::new(
+        "house-style",
+        "How we write pages.",
+        "Short sentences.",
+    )];
+    let (_result, events) = run_with(config, RunOptions::default()).await;
+    assert_eq!(visits(&events), ["draft#1", "review#1", "build#1"]);
+    let requests = server.requests();
+    // The catalogue lists the agent's skills.
+    let planner = requests
+        .iter()
+        .find(|r| system_of(r).contains("You are the Orchestrator"))
+        .unwrap();
+    assert!(
+        planner.body["messages"]
+            .to_string()
+            .contains("- house-style: How we write pages."),
+    );
+    // The node is told to load the one the agent has; a name it has not is dropped.
+    let draft = requests
+        .iter()
+        .find(|r| {
+            system_of(r).contains("You are the EXECUTOR")
+                && user_of(r).contains("You are the node \\\"draft\\\"")
+        })
+        .unwrap();
+    let told = draft.body["messages"].to_string();
+    assert!(told.contains("Load these skills before you start (load_skill): house-style."));
+    assert!(!told.contains("made-up"));
+}

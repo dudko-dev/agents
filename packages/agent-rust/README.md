@@ -187,16 +187,27 @@ failure, the step is reported as blocked and the replanner decides what is next.
   pattern runs on the crate's own linear-time matcher, never on a backtracking engine), run by
   `run_pipeline_graph` (waves, routing, loops under their caps, a failed node, skipped nodes with
   the reason, a stop) or as agents by `create_pipeline` + `node_resolver` (each node an agent
-  with its own models and tools by name; a `route` edge picked by a structured call). The
-  `pipeline.*` events; a node's own events carry `nodeId` / `visit` on the envelope.
+  with its own models, tools, skills and MCP servers by name - `NodeResolverOptions`'s
+  registries, a name not registered fails the node, `configure` has the last word and is where
+  `node.settings` is read; another model drops the base's stage overrides and tiers; each node's
+  agent kept until `Pipeline::close`; a `route` edge picked by the decision model, else by a
+  structured call). The `pipeline.*` events; a node's own events carry `nodeId` / `visit` on the
+  envelope. A run of `create_pipeline` takes `before_node` (asked before every visit, the visit
+  waits for it - a pause between steps; its text is the person's note for that visit, under the
+  request: `with_pipeline_note`; an error fails the node, the run's cancel ends the wait) and
+  `control` (`create_pipeline_control()`: `send(text, node_id)` reaches the node agents at work -
+  all, or one node's - between their steps, as `RunControl::send` reaches a run; `active()` names
+  the nodes at work).
 - **The Orchestrator mode** (`mode: AgentMode::Orchestrator | Auto`, `orchestrator`:
   `max_nodes`, `max_total_nodes`, `max_edits`, `max_node_visits`, `max_runs`, `max_concurrent`,
   `node_budget_share`, `default_tools`, `node_planning`, `revise_on`): the planner lays the
   request out as a graph (`orchestrator.graph`, or `orchestrator.fallback` and the plain loop),
   the engine runs it with each node a helper (`subagent.*` events, a share of the run's budgets,
   a subset of its tools, its consent state), a reviewer's last pass goes on, the graph is edited
-  between waves or after a failure (`orchestrator.edit`; an edit that widens what the run may do
-  asks the person first), and a failed graph is told to the synthesizer. `RunOptions.mode`
+  between waves (`orchestrator.edit`) after a failure, a review that sent the work back or a
+  message the host sent the run (`RunControl::send`: delivered at the wave's end, `at: step`,
+  and given to the graph editor as "the person wrote: ..."); an edit that widens what the run
+  may do asks the person first; and a failed graph is told to the synthesizer. `RunOptions.mode`
   picks the mode for one run and `RunOptions.thinking` its thinking level (all seven levels;
   nodes and spawned helpers inherit it).
 - `src/bin/conformance_harness.rs`: the harness of agent-protocol's core conformance scenarios
@@ -675,10 +686,10 @@ Nothing of these is in the public API, half-made or as a stub:
 - **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
   "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
   `settings.human` - the ui package's `pipeline-format`; the Dart port has none either: a host
-  converts a document to the engine's definition), so a graph's MCP servers, skills and human
-  nodes (the planner is told there is no person to hand a node to); a node's route by the
-  decision model; notes and messages into a running graph (`PipelineControl`, the `message` edit
-  trigger never fires); resume of a graph (replay of recorded visits and edits); a host-defined
+  converts a document to the engine's definition; a node's `skills` and `mcpServers` names ARE
+  looked up by `node_resolver`, and an Orchestrator graph names the run's skills and the MCP
+  servers behind its tools), human nodes (the planner is told there is no
+  person to hand a node to - as in the Node core); resume of a graph (replay of recorded visits and edits); a host-defined
   subagent as a node's worker (a node names a tier: `light` / `standard` / `strong`).
 - **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
   (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node
@@ -689,7 +700,7 @@ Nothing of these is in the public API, half-made or as a stub:
   is the graph resume named above), compaction calls. Of persistence: the run lease and
   shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
   an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
-  to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
+  to resume a snapshot that has one).
 - Of the decision model: the Node core's `typesafe` provider (TypeSafe's own API) and
   `decisionModelFromAiSdk` (a decision model from a model object).
 - Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):

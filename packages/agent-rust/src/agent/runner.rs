@@ -1633,6 +1633,19 @@ impl Run<'_> {
         // The Orchestrator mode: the graph this run runs, laid out here.
         let mut resources = orchestrator_resources(&core.tools, &core.builtins);
         resources.workers = crate::orchestrator::tier_workers(core.tiers.as_deref());
+        // The skills a node may load (the agent's own, its lessons and its servers'): a graph names
+        // them, a node is told to load them.
+        resources.skills = core
+            .book
+            .as_ref()
+            .map(|b| b.list())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|s| crate::orchestrator::shared::NamedResource {
+                name: s.name,
+                description: s.description,
+            })
+            .collect();
         let mut graph: Option<(serde_json::Value, serde_json::Value)> = None;
         let mut laid_out: Option<Plan> = None;
         if graph_first {
@@ -1843,13 +1856,19 @@ impl Run<'_> {
                 running: Mutex::new(vec![]),
             });
             let log: Arc<Mutex<Vec<GraphVisit>>> = Arc::default();
-            let reviser = Arc::new(GraphReviser::new(
+            let mut reviser = GraphReviser::new(
                 Arc::new(self.ctx.clone()),
                 laid.clone(),
                 goal,
                 resources.clone(),
                 core.orchestrator.clone(),
-            ));
+            );
+            // Edits while it runs: the person's messages are taken at each pause between waves.
+            if self.ctx.take_round_updates.is_some() {
+                let deliver = self.deliver.clone();
+                reviser.take_messages = Some(Arc::new(move || deliver("step")));
+            }
+            let reviser = Arc::new(reviser);
             let ran =
                 run_orchestrated_graph(&self.ctx, goal, definition, node_run, log.clone(), reviser)
                     .await;
