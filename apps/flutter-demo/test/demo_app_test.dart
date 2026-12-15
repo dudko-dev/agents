@@ -770,6 +770,31 @@ void main() {
     expect(find.text('Notes: 1 of 100'), findsOneWidget);
     // The agent is built again on the new instruction (between runs).
     expect(h.config.systemPrompt, contains('- I use metric units'));
+    expect(find.text('Lessons: 0 of 50'), findsOneWidget);
+    // Edit in place, through the same checks: a key refused, a correction kept.
+    Finder byPrefix(String prefix) => find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(prefix),
+    );
+    await tap(tester, byPrefix('memory-edit-'));
+    final edit = byPrefix('memory-edit-input-');
+    await tester.enterText(
+      find.descendant(of: edit, matching: find.byType(TextField)),
+      'sk-${'q7Wx' * 10}',
+    );
+    await settle(tester);
+    await tap(tester, byPrefix('memory-edit-save-'));
+    expect(
+      find.text('This looks like a password or a key. Memory never keeps one.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.descendant(of: byPrefix('memory-edit-input-'), matching: find.byType(TextField)),
+      'I use metric units and Celsius',
+    );
+    await settle(tester);
+    await tap(tester, byPrefix('memory-edit-save-'));
+    expect(find.text('I use metric units and Celsius'), findsOneWidget);
+    expect(h.config.systemPrompt, contains('- I use metric units and Celsius'));
     await tap(
       tester,
       find.byWidgetPredicate(
