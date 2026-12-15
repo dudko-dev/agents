@@ -7,11 +7,15 @@
 
 import '../events.dart';
 import '../json.dart';
+import '../page_context.dart';
 
 class QueuedMessage {
-  const QueuedMessage(this.id, this.text);
+  const QueuedMessage(this.id, this.text, {this.context});
   final String id;
   final String text;
+
+  /// The page context sent with it, as given (the run cleans it against its config).
+  final Map<String, Object?>? context;
 }
 
 /// One running subagent, as the host sees it (`SubagentInfo`).
@@ -70,12 +74,13 @@ class RunControl {
   final Map<String, ({SubagentInfo info, void Function() stop})> _children = {};
 
   /// Queue a message for the run. false when there is nothing to deliver it to (an empty text,
-  /// or the run is over).
-  bool send(String text) {
+  /// or the run is over). [context]: the page context sent with the message (what the screen
+  /// shows now) - it replaces the run's when the message is delivered.
+  bool send(String text, {Map<String, Object?>? context}) {
     final clean = text.trim();
     if (clean.isEmpty || _ended) return false;
     _seq += 1;
-    final m = QueuedMessage('msg-$_seq', clean);
+    final m = QueuedMessage('msg-$_seq', clean, context: copyPageContext(context));
     _queue.add(m);
     _emit?.call(MessageQueuedEvent(m.id, m.text));
     return true;

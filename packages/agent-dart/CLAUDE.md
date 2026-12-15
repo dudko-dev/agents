@@ -34,6 +34,27 @@ Dart port differs").
   Completions' rule) - COPIES of the SDK's tables, each file's header names the version: update
   them from the SDK's source when the browser core's SDK version moves, never by hand from
   memory; `test/providers_test.dart` pins the request bodies, every branch mutation-checked.
+- `lib/src/providers/` (the app's providers, `apps/app/src/providers/`) — `model_info`
+  (`ModelInfo`, `Listing`, provider ids: a built-in one or a server's `local:<id>`, `ProviderError`
+  with the app's codes), `server` (`ServerSpec`: the person's own OpenAI-compatible servers -
+  `checkLocalUrl`, `isUnderBase`, the header rules, `ServerClient`; the port of `local.ts`,
+  `local-url.ts`, `servers.ts`), `listing` (`listModels`, `ListingConfig`, the parsers of
+  `list/*.ts` with zod's rules, `requestListingJson`: no redirect, the size cap, JSON only - a
+  security boundary, `test/providers_listing_test.dart`). `registry`'s `openrouter` / `qwen` /
+  `kimi` types and `openai_compatible`'s `ReasoningHistory` (`reasoning_content` as each AI SDK
+  package sends it - `@ai-sdk/deepseek` 3.0.94, `@ai-sdk/moonshotai` 3.0.100,
+  `@ai-sdk/openai-compatible` 3.0.100: update from their source when the browser core's SDK moves)
+  (`test/providers_app_test.dart`).
+- `lib/src/models/` — the app's model choice (`apps/app/src/models/{families,classify,tiers,rank,
+  roles,fitness,quick}.ts`), pure: `families`, `classify` (each provider's `classify` / `isChat`),
+  `fitness`, `tiers`, `rank`, `roles`, `quick`, `choice` (`ModelChoiceConfig`: the host's
+  switches), `order` (JavaScript's stable sort, `||` and `localeCompare`). `data.g.dart` is
+  GENERATED from the app's TypeScript by `tool/gen_model_data.mjs`, with the app's recorded
+  listings and `test/fixtures/models/golden.json` (what the app's own functions give on them):
+  never edit them by hand - change the app, run the script; `dart:gen-check` (in CI) fails while
+  they are stale. `test/models_golden_test.dart` holds the port to the golden field for field,
+  `test/models_choice_test.dart` is the app's own tests ported. A change to the app's model
+  choice or listings is made here too (the golden goes red until it is).
 - `lib/src/providers/on_device.dart` — a model ON the device (the port of `providers/webllm.ts`
   as a seam: `OnDeviceRuntime` / `OnDeviceSession`, `OnDeviceLanguageModel`, `createOnDeviceModel`,
   `preloadOnDeviceModel`, `unloadOnDeviceModel`). NO engine and no native dependency here, ever: an
@@ -94,6 +115,21 @@ Dart port differs").
   drivers), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
   cores' own test servers (`test/mcp_test.dart`, `test/helpers/mcp_servers.ts` - Node starts
   `packages/test-servers`).
+- `lib/src/tools/media.dart` (`config.media`: `generate_image`, `speak`, `transcribe`, the
+  attachments' transcripts - the port of `tools/media.ts`), `tools/media_shared.dart` (a port of
+  `media-shared.ts`, word for word: the caps, the byte checks, the file names, the picture shown
+  once), `tools/media_fit.dart` (the reference fitter on `package:image` (MIT): in an `Isolate` on
+  the VM, in the calling isolate on the web - `media_fit_runner_io.dart` / `_stub.dart`) and
+  `providers/media_models.dart` (the image, speech and transcription models over HTTP, OpenAI and
+  Google: the key read at each call from the `CredentialStore`, in a header only, a provider's
+  error reduced to its status, the response capped). `lib/src/page_context.dart` (a port of
+  `page-context.ts`: `RunOptions.context`, `RunControl.send(text, context:)`, the cleaning, the
+  caps, the framing as data in the user prompt, `page.context` with the keys only).
+  `llm/preserved_thinking.dart` also holds the signed-thinking guard of ADAPTIVE thinking
+  (`createSignedThinkingGuard`: the blocks before an edited message dropped; manual thinking stays
+  append-only), `caching.dart` `withRollingBreakpoint`, `decision_provider.dart`
+  `decisionModelFromLanguageModel` (the decision model from the run's own `LanguageModel`).
+  Tests: `test/media_test.dart`, `test/page_context_test.dart`, `test/caching_test.dart`.
 - `lib/src/skills.dart` (`Skill`, `defineSkill`, SKILL.md, the index and the active instructions,
   `load_skill` / `read_skill_file`) and `lib/src/learning.dart` (the notebook: `save_skill` /
   `forget_skill`, the guards, `SkillStore`) - ports of `skills.ts` (its non-MCP part) and
@@ -113,6 +149,7 @@ Dart port differs").
 ```bash
 pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-dart
 pnpm nx run agent-dart:dart:conformance     # agent-protocol's core scenarios, harness `dart`
+pnpm nx run agent-dart:dart:gen-check       # the model choice's generated data and golden
 ```
 
 The targets are named `dart:*` ON PURPOSE: `pnpm check` and the Checks job run `typecheck`,
@@ -175,6 +212,22 @@ the caps on query and count, results cleaned, capped, de-duplicated and filtered
 usage shape, exactly one of `engine` / `provider`, a helper without the tool) and the action
 record's (`test/action_record_test.dart`: only the runner's record has the mark's shape - the
 user's, the model's and a summary's look-alikes made harmless -, one line, no bracket, nothing
-invisible, the caps, never a person's words) and the signed-thinking rule of the tool loop
-(`test/caching_test.dart`):
+invisible, the caps, never a person's words) and media's (`test/media_test.dart`: the key read at each call, in a header only - never the
+URL, an event, an error -, an inline `apiKey` refused, the provider's error text never passed on,
+the response cap, the budget charged on a failure, the time limit, the prompt's checks, the
+written bytes checked against their type, the folder and the file name, never an overwrite, a
+reference picture's size, kind and path (a text file, an escape, a missing file) before the call is
+paid for, the transcript fenced and its fence never closable, audio that only claims to be audio
+refused, the picture made shown once and never to a text adapter, a helper without the tools) and
+page context's (`test/page_context_test.dart`: invisible characters, key names, value types, the
+caps, include / exclude, `maxChars`'s range, every line prefixed as data, the user prompt never
+the system prompt, the event with the keys only) and the signed-thinking rule of the tool loop
+and the adaptive guard (`test/caching_test.dart`) and the listings' (`test/providers_listing_test.dart`, every test named
+`guard: ...`: the key in a header only - never in a URL, a body or an error -, read at each call,
+no redirect followed, the body capped declared and streamed, JSON only and no HTML, a page that
+does not fit refused and an item dropped, Google's page loop bounded, a server's 5,000 models,
+a region or a provider not enabled refused before anything is read or sent) and the person's
+servers' (`test/providers_app_test.dart`, `guard: ...`: the base URL's rules, what is under the
+base, the window, the server id, no key no header, the header names and values and their count,
+`ServerClient` refusing outside the base, a region not the provider's):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

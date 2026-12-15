@@ -1143,3 +1143,96 @@ async fn an_agent_run_calls_an_mcp_tool_the_instructions_reach_the_planner_as_da
     );
     c.close().await;
 }
+
+// ── the host's HTTP client (the Node core's `fetch`) ──
+
+fn host_client(follow: bool) -> McpHttpClientBuilder {
+    Arc::new(move |b: reqwest::ClientBuilder| {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("x-host-client", "yes".parse().unwrap());
+        let b = b.default_headers(headers);
+        if follow {
+            b.redirect(reqwest::redirect::Policy::limited(10))
+        } else {
+            b
+        }
+    })
+}
+
+#[tokio::test]
+async fn the_host_s_http_client_carries_every_request_to_its_server() {
+    let server = fake_mcp(|msg, _| {
+        Some(match msg["method"].as_str() {
+            Some("initialize") => init_result(),
+            Some("tools/list") => {
+                json!({"tools": [{"name": "t", "inputSchema": {"type": "object"}}]})
+            }
+            _ => json!({"content": []}),
+        })
+    })
+    .await;
+    let mut cfg = McpHttpServerConfig::new(format!("{}/mcp", server.url));
+    cfg.http_client = Some(host_client(false));
+    let c = connect("s", cfg).await;
+    assert!(c.results()[0].connected, "{:?}", c.results());
+    call_tool(&c, "s__t", json!({})).await.unwrap();
+    let seen = server.requests();
+    assert!(seen.len() >= 3, "{seen:?}");
+    assert!(
+        seen.iter()
+            .all(|r| r.header("x-host-client") == Some("yes")),
+        "{seen:?}"
+    );
+    c.close().await;
+}
+
+#[tokio::test]
+async fn the_host_s_http_client_carries_the_oauth_flow() {
+    let server = fake(|r| {
+        if r.method == "POST" {
+            Resp::Status(401, vec![("www-authenticate".into(), "Bearer".into())])
+        } else {
+            Resp::Status(404, vec![])
+        }
+    })
+    .await;
+    let mut cfg = McpHttpServerConfig::new(format!("{}/mcp", server.url));
+    cfg.auth = Some(McpAuth::OAuth(Arc::new(provider(
+        &format!("{}/mcp", server.url),
+        "http://127.0.0.1/callback",
+    ))));
+    cfg.http_client = Some(host_client(false));
+    cfg.connect_timeout_ms = Some(5000);
+    let c = connect("s", cfg).await;
+    assert!(!c.results()[0].connected);
+    let seen = server.requests();
+    // Discovery after the 401 went through the host's client too.
+    assert!(seen.iter().any(|r| r.method == "GET"), "{seen:?}");
+    assert!(
+        seen.iter()
+            .all(|r| r.header("x-host-client") == Some("yes")),
+        "{seen:?}"
+    );
+}
+
+#[tokio::test]
+async fn guard_a_host_s_http_client_still_follows_no_redirect() {
+    let other = fake(|_| Resp::Json(200, json!({}))).await;
+    let to = format!("{}/mcp", other.url);
+    let server = fake(move |_| Resp::Status(307, vec![("location".into(), to.clone())])).await;
+    let mut cfg = McpHttpServerConfig::new(format!("{}/mcp", server.url));
+    cfg.headers = Some(vec![("Authorization".into(), format!("Bearer {}", "held"))]);
+    // The host's builder asks for redirects to be followed: it is overruled.
+    cfg.http_client = Some(host_client(true));
+    cfg.connect_timeout_ms = Some(5000);
+    let c = connect("s", cfg).await;
+    assert!(!c.results()[0].connected);
+    assert!(!server.requests().is_empty());
+    assert!(
+        server
+            .requests()
+            .iter()
+            .all(|r| r.header("x-host-client") == Some("yes"))
+    );
+    assert!(other.requests().is_empty(), "{:?}", other.requests());
+}
