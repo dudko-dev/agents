@@ -7,7 +7,7 @@ mod common;
 
 use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with};
 use dudko_agent::gateway::{
-    AdmitError, AdmitHook, AdmitRoute, AnonymousVisitors, BearerCheck, CheckContextHook,
+    AdmitError, AdmitHook, AdmitRoute, AnonymousVisitors, BearerCheck, CheckContextHook, ChildAsk,
     FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, GatewaySubagent, HttpError, ParkedKind,
     RateDecision, RateLimiter, RateRule, Route, VisitorAuth, VisitorClaims, bind, check_bind,
     constant_time_equal, is_id, match_route, parse_cursor, serve, sign_anonymous_cookie,
@@ -19,6 +19,7 @@ use dudko_agent::{
 };
 use futures::{FutureExt, StreamExt};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -74,6 +75,8 @@ struct Setup {
     check_context: Option<CheckContextHook>,
     /// The planner on (the tests' agents run without it).
     planning: bool,
+    /// `research` has `write_note` too (asked): a child that asks.
+    child_asks: bool,
 }
 
 async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
@@ -98,6 +101,14 @@ async fn served_with(change: impl FnOnce(&mut GatewayOptions), setup: Setup) -> 
             )
         } else if text.contains("ASK-A-COLOUR") {
             say(seen, &format!("the answer was {}", last_tool_result(seen)))
+        } else if text.contains("DELEGATE-NOTE") && tool_results(seen) == 0 {
+            openai_tool_call("research", json!({"task": "CHILD-NOTE please"}))
+        } else if text.contains("DELEGATE-NOTE") {
+            say(seen, &format!("research said {}", last_tool_result(seen)))
+        } else if text.contains("CHILD-NOTE") && tool_results(seen) == 0 {
+            openai_tool_call("write_note", json!({"text": "from the child"}))
+        } else if text.contains("CHILD-NOTE") {
+            say(seen, &format!("child wrote it: {}", last_tool_result(seen)))
         } else if text.contains("ASK-RESEARCH") && tool_results(seen) == 0 {
             openai_tool_call("research", json!({"task": "look up CHILD-TASK"}))
         } else if text.contains("ASK-RESEARCH") {
@@ -154,23 +165,7 @@ async fn start(
     if setup.planning {
         config.planning = Planning::On;
     }
-    let count = notes.clone();
-    config.tools.insert(
-        "write_note".into(),
-        define_tool(
-            "Write a note.",
-            json!({"type": "object", "properties": {"text": {"type": "string"}}}),
-            move |_input, _ctx| {
-                count.fetch_add(1, Ordering::SeqCst);
-                async { Ok(json!({"saved": true})) }
-            },
-        ),
-    );
-    let mut approval = ToolApprovalConfig::default();
-    approval
-        .rules
-        .insert("write_note".into(), ToolPermission::Ask);
-    config.tool_approval = Some(approval);
+    with_note(&mut config, &notes);
     config.ask_user = Some(AskUserConfig {
         on_question: Arc::new(|_, _| async { Ok(AskUserAnswer::Declined) }.boxed()),
         timeout_ms: None,
@@ -182,10 +177,14 @@ async fn start(
     let url = format!("http://{}", listener.local_addr().unwrap());
     let mut builder = Gateway::builder(config, options);
     if setup.research {
+        let mut child = config_of(&model);
+        if setup.child_asks {
+            with_note(&mut child, &notes);
+        }
         builder = builder.subagent(GatewaySubagent::new(
             "research",
             "Research one question.",
-            config_of(&model),
+            child,
         ));
     }
     if let Some(admit) = &setup.admit {
@@ -208,6 +207,27 @@ async fn start(
         shutdown,
         model,
     }
+}
+
+/// `write_note`, asked every time, counted in `notes`.
+fn with_note(config: &mut AgentConfig, notes: &Arc<AtomicU32>) {
+    let count = notes.clone();
+    config.tools.insert(
+        "write_note".into(),
+        define_tool(
+            "Write a note.",
+            json!({"type": "object", "properties": {"text": {"type": "string"}}}),
+            move |_input, _ctx| {
+                count.fetch_add(1, Ordering::SeqCst);
+                async { Ok(json!({"saved": true})) }
+            },
+        ),
+    );
+    let mut approval = ToolApprovalConfig::default();
+    approval
+        .rules
+        .insert("write_note".into(), ToolPermission::Ask);
+    config.tool_approval = Some(approval);
 }
 
 /// The same gateway after a restart: this one closed, its writes done, another opened on the
@@ -2613,6 +2633,214 @@ async fn guard_a_turn_started_again_after_a_restart_tells_the_conversation_its_m
         .filter(|m| m["role"] == "user")
         .collect();
     assert_eq!(said.len(), 1, "{memory}");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ── a child that asks the person (CHILD_ASK=park) ─────────────────────
+
+fn child_setup() -> Setup {
+    Setup {
+        research: true,
+        child_asks: true,
+        ..Setup::default()
+    }
+}
+
+/// A session whose `research` child waits for the approval of its `write_note`: the session,
+/// the child's item and the item the child waits for.
+async fn child_waiting(s: &Served) -> (String, Value) {
+    let id = create(s, "DELEGATE-NOTE").await;
+    let view = state_when(s, &id, |v| {
+        v["parked"]["waiting"]
+            .as_array()
+            .is_some_and(|w| !w.is_empty())
+    })
+    .await;
+    (id, view["parked"]["waiting"][0].clone())
+}
+
+#[tokio::test]
+async fn a_child_that_asks_parks_and_the_person_answers_it_through_the_session() {
+    let s = served_with(|_| {}, child_setup()).await;
+    let (id, waiting) = child_waiting(&s).await;
+    assert_eq!(waiting["kind"], "subagent");
+    assert_eq!(waiting["name"], "research");
+    let item = waiting["itemId"].as_str().unwrap().to_string();
+    let asked = waiting["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(waiting["requests"][0]["kind"], "approval");
+    assert_eq!(
+        waiting["events"],
+        json!(format!("/sessions/{id}/subagents/{item}/events"))
+    );
+    // Nothing ran while it waits.
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+    // The child's own item is not the call's: the call is still the subagent's to answer.
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"output": "made up"}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("answered_by_subagent"))
+    );
+    // The answer of the wrong kind is refused, the right one taken - and names the child.
+    let answers = format!("{}/sessions/{id}/answers/{asked}", s.url);
+    let (status, _) = post(&answers, json!({"output": "x"})).await;
+    assert_eq!(status, 400);
+    let (status, body) = post(&answers, json!({"approved": true})).await;
+    assert_eq!(status, 202, "{body}");
+    assert_eq!(body["kind"], "approval");
+    assert_eq!(body["child"]["itemId"], json!(item));
+    assert_eq!(waiting["workflowId"], body["child"]["workflowId"]);
+    let (status, body) = post(&answers, json!({"approved": true})).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("already_answered"))
+    );
+    // The SAME child run goes on and answers the turn.
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("child wrote it"),
+        "{last}"
+    );
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+    let types: Vec<&str> = events.iter().filter_map(|e| e["type"].as_str()).collect();
+    let at = |t: &str| {
+        types
+            .iter()
+            .position(|x| *x == t)
+            .unwrap_or_else(|| panic!("{t}: {types:?}"))
+    };
+    assert!(at("subagent.started") < at("subagent.waiting"));
+    assert!(at("subagent.waiting") < at("subagent.resumed"));
+    assert!(at("subagent.resumed") < at("subagent.ended"));
+    let resumed = &events[at("subagent.resumed")];
+    assert_eq!(resumed["answered"], json!([asked]));
+    // The child's run was resumed, not started again: one run id in its stream.
+    let child = events_until(
+        &format!("{}/sessions/{id}/subagents/{item}/events", s.url),
+        |e| e["type"] == "turn.ended",
+    )
+    .await;
+    let runs: HashSet<&str> = child.iter().filter_map(|e| e["runId"].as_str()).collect();
+    assert_eq!(runs.len(), 1, "{runs:?}");
+    assert!(child.iter().any(|e| e["type"] == "run.parked"));
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert!(view.get("parked").is_none());
+}
+
+#[tokio::test]
+async fn guard_a_child_s_item_is_answered_only_in_its_session_and_a_refusal_runs_nothing() {
+    let s = served_with(|_| {}, child_setup()).await;
+    let (id, waiting) = child_waiting(&s).await;
+    let asked = waiting["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // Another session knows nothing of it.
+    let other = create(&s, "hi").await;
+    state_when(&s, &other, |v| v["status"] == "idle").await;
+    let (status, _) = post(
+        &format!("{}/sessions/{other}/answers/{asked}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 404);
+    // Refused: the child goes on without the call.
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{asked}", s.url),
+        json!({"approved": false, "reason": "no"}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events.last().unwrap()["status"], "completed");
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn guard_a_stop_ends_a_waiting_child_and_its_item_takes_no_answer() {
+    let s = served_with(|_| {}, child_setup()).await;
+    let (id, waiting) = child_waiting(&s).await;
+    let item = waiting["itemId"].as_str().unwrap().to_string();
+    let asked = waiting["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (status, _) = post(&format!("{}/sessions/{id}/stop", s.url), json!({})).await;
+    assert_eq!(status, 202);
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{asked}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 404);
+    let child = events_until(
+        &format!("{}/sessions/{id}/subagents/{item}/events", s.url),
+        |e| e["type"] == "turn.ended",
+    )
+    .await;
+    assert_eq!(child.last().unwrap()["status"], "stopped");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn guard_with_child_ask_deny_a_child_s_question_is_refused_inside_it() {
+    let s = served_with(|o| o.child_ask = ChildAsk::Deny, child_setup()).await;
+    let id = create(&s, "DELEGATE-NOTE").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events.last().unwrap()["status"], "completed");
+    assert!(!events.iter().any(|e| e["type"] == "subagent.waiting"));
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_waiting_child_outlives_a_restart_and_takes_its_answer_after_it() {
+    let dir = store_dir("child-waits");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..child_setup()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    let (id, waiting) = child_waiting(&s).await;
+    let asked = waiting["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let s = restarted(s, setup).await;
+    let view = state_when(&s, &id, |v| {
+        v["parked"]["waiting"]
+            .as_array()
+            .is_some_and(|w| !w.is_empty())
+    })
+    .await;
+    assert_eq!(
+        view["parked"]["waiting"][0]["requests"][0]["requestId"],
+        json!(asked)
+    );
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{asked}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("child wrote it"),
+        "{last}"
+    );
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
     drop(s);
     let _ = std::fs::remove_dir_all(&dir);
 }

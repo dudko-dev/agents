@@ -222,6 +222,21 @@ pub struct GatewayOptions {
     /// call beyond them is answered with an error the model reads.
     pub subagents_per_round: usize,
     pub subagents_per_session: usize,
+    /// What a static subagent's questions (an approval to ask, `ask_user`) do (swarm's
+    /// `CHILD_ASK`, default [`ChildAsk::Park`]).
+    pub child_ask: ChildAsk,
+}
+
+/// What a child's questions do (swarm's `CHILD_ASK`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ChildAsk {
+    /// The child's run parks; its items are the session's, owned by the child, answered by the
+    /// person through the same answers route as the turn's; it resumes the same run once every
+    /// one has its answer. The turn's stream says so (`subagent.waiting` / `subagent.resumed`).
+    #[default]
+    Park,
+    /// Nobody is asked inside a child: an approval to ask is refused, `ask_user` is off.
+    Deny,
 }
 
 impl Default for GatewayOptions {
@@ -248,6 +263,7 @@ impl Default for GatewayOptions {
             steer: true,
             subagents_per_round: 4,
             subagents_per_session: 50,
+            child_ask: ChildAsk::Park,
         }
     }
 }
@@ -508,11 +524,18 @@ impl GatewayBuilder {
                 Some(sub.name.clone()),
                 child.memory.clone().unwrap_or_else(|| memory.clone()),
             );
-            // Nobody to ask inside a child: its questions are refused.
-            if let Some(approval) = child.tool_approval.as_mut() {
-                approval.on_request = None;
-            }
-            child.ask_user = None;
+            let child = match options.child_ask {
+                // Its questions park the child's run: the person answers them.
+                ChildAsk::Park => park_questions(child),
+                // Nobody to ask inside a child: its questions are refused.
+                ChildAsk::Deny => {
+                    if let Some(approval) = child.tool_approval.as_mut() {
+                        approval.on_request = None;
+                    }
+                    child.ask_user = None;
+                    child
+                }
+            };
             children.insert(sub.name, child);
         }
         let config = park_questions(config);
@@ -543,6 +566,7 @@ impl GatewayBuilder {
                 max_event_bytes: options.max_session_event_bytes,
                 subagents_per_round: options.subagents_per_round,
                 subagents_per_session: options.subagents_per_session,
+                child_ask_park: options.child_ask == ChildAsk::Park,
             },
         });
         Ok(Gateway(Arc::new(Inner {
@@ -1125,10 +1149,13 @@ async fn route(
                 (Principal::Visitor { .. }, Some(v)) => Some(&v.answer_kinds[..]),
                 _ => None,
             };
-            let (kind, held) = session.accept_answer(&request_id, value, allowed)?;
-            let mut answer = json!({"requestId": request_id, "kind": kind.as_str()});
-            if held {
+            let accepted = session.accept_answer(&request_id, value, allowed)?;
+            let mut answer = json!({"requestId": request_id, "kind": accepted.kind.as_str()});
+            if accepted.held {
                 answer["held"] = json!(true);
+            }
+            if let Some(child) = accepted.child {
+                answer["child"] = child;
             }
             Ok(json_response(202, &answer, cors))
         }
