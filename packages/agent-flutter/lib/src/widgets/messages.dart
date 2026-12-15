@@ -218,9 +218,11 @@ class _MessageListState extends State<MessageList> {
     final padding = phone
         ? EdgeInsets.fromLTRB(t.gap(10), t.gap(12), t.gap(10), t.gap(12))
         : EdgeInsets.all(t.gap(16));
-    if (messages.isEmpty && after.isEmpty) {
-      // `.awr-messages__empty`: at the top of the body, centred, muted.
-      return Align(
+    if (messages.isEmpty && widget.footer == null) {
+      // `.awr-messages__empty`: at the top of the body, centred, muted. A prompt waiting below it
+      // (the MCP questions' card is there whenever servers are, empty until one asks) does not
+      // take its place.
+      final empty = Align(
         alignment: Alignment.topCenter,
         child: Padding(
           padding: padding + const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
@@ -232,6 +234,14 @@ class _MessageListState extends State<MessageList> {
                 style: t.text(color: t.muted),
               ),
         ),
+      );
+      if (widget.trailing.isEmpty) return empty;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: empty),
+          for (final w in widget.trailing) Padding(padding: padding.copyWith(top: 0), child: w),
+        ],
       );
     }
     return ListView.builder(

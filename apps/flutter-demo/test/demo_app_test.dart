@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
+import 'package:dudko_agent_demo/app/empty_state.dart';
 import 'package:dudko_agent_demo/app/screens.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/device_models.dart';
@@ -622,6 +623,35 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the empty chat: three things to try, each sent; a failure in the app\'s words', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    expect(find.text('How can I help?'), findsOneWidget);
+    for (final words in chatSuggestions) {
+      expect(find.text(words), findsOneWidget);
+    }
+    final c = chatOf(tester).controller;
+    expect(c.value.isReady, isTrue);
+    await tap(tester, find.byKey(const ValueKey('try-0')));
+    // The provider is not reachable from a test (every request answers 400): the run fails.
+    for (var i = 0; i < 20 && c.value.isRunning; i++) {
+      await settle(tester);
+    }
+    expect(find.text(chatSuggestions[0]), findsOneWidget, reason: 'sent as the message');
+    expect(find.text('How can I help?'), findsNothing);
+    final failed = c.value.messages.lastWhere((m) => !m.isUser);
+    expect(failed.error, isTrue);
+    final said = find.byKey(ValueKey('run-error-${failed.id}'));
+    expect(said, findsOneWidget);
+    expect(tester.widget<Text>(said).data, startsWith('The answer could not be finished.'));
+    expect(find.textContaining('Error: '), findsNothing, reason: 'never the raw text');
+    expect(tester.takeException(), isNull);
+    // The model calls' own time limits run out with the test's clock.
+    await tester.pump(const Duration(minutes: 3));
+  });
 
   testWidgets('the settings and the model are kept across a restart', (tester) async {
     final h = await harness(tester);

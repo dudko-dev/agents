@@ -44,4 +44,38 @@ void main() {
     expect(find.byType(AgentMarkdown), findsOneWidget);
     expect(seen, ['All **done**.', 'Error: raw provider text']);
   });
+
+  testWidgets('no messages: the empty state stays above a prompt waiting below it', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MessageList(
+            state: AgentUiState(createInitialAgentState()),
+            emptyState: const Text('Things to try'),
+            trailing: const [Text('A card that waits')],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Things to try'), findsOneWidget);
+    expect(find.text('A card that waits'), findsOneWidget);
+    // Messages take its place.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: MessageList(
+            state: AgentUiState(
+              _fold([
+                {'type': 'run.start', 'goal': 'One'},
+              ]),
+            ),
+            emptyState: const Text('Things to try'),
+            trailing: const [Text('A card that waits')],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Things to try'), findsNothing);
+    expect(find.text('A card that waits'), findsOneWidget);
+  });
 }

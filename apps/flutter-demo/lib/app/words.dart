@@ -111,3 +111,63 @@ const keyPages = {
   ),
   'kimi': (url: 'https://platform.kimi.ai/console/api-keys', placeholder: 'sk-…'),
 };
+
+/// A run's error in the app's words (`toRunError`, `err.run*`): the core's own failures
+/// (`runErrorOf`: the prompt did not fit, no plan, a plan cut off, no answer) each its sentence
+/// naming [model]; anything else - a provider's error, whose text is the provider's - the app's
+/// general sentence, never that text. [tune]: the error is about the window or the output cap,
+/// so the model's fine settings answer it (`TUNE_FOR`).
+({String text, bool tune}) runErrorWords(
+  String content, {
+  String? model,
+  int? window,
+  bool windowAssumed = false,
+  bool firstTurn = false,
+}) {
+  final raw = content.startsWith('Error: ') ? content.substring(7) : content;
+  final info = runErrorOf(raw);
+  final name = model ?? info?.model ?? '—';
+  const general =
+      'The answer could not be finished. Try again; if it keeps happening, check the provider '
+      'and its models in Settings.';
+  if (info == null) return (text: general, tune: false);
+  switch (info.kind) {
+    case 'context-window':
+      if (firstTurn) {
+        return (
+          text:
+              "The agent's instructions and tools alone need about "
+              '${info.promptTokens == null ? '—' : compactTokens(info.promptTokens!)} tokens, more '
+              'than the window of $name holds. Pick a model with a larger window, or turn off some '
+              'MCP servers and skills.',
+          tune: true,
+        );
+      }
+      final w = info.windowTokens ?? (windowAssumed ? null : window);
+      return (
+        text: w == null
+            ? 'This conversation is too long for the window of $name, even with the earlier part '
+                  'summarised. Start a new chat, or pick a model with a larger window.'
+            : 'This conversation is too long for $name (its window is ~${compactTokens(w)} '
+                  'tokens), even with the earlier part summarised. Start a new chat, or pick a '
+                  'model with a larger window.',
+        tune: true,
+      );
+    case 'no-answer':
+      return (text: '$name wrote no answer. Try again, or pick a stronger model.', tune: false);
+  }
+  if (info.cut != true) {
+    return (
+      text:
+          "$name did not follow the agent's format: it wrote no plan the agent could read. Try "
+          'again, or pick a stronger model.',
+      tune: false,
+    );
+  }
+  return (
+    text:
+        '$name was cut off at ${info.capTokens ?? '—'} tokens before it finished its plan. Pick a '
+        'stronger model, or one with a larger window.',
+    tune: true,
+  );
+}

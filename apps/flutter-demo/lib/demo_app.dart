@@ -16,6 +16,7 @@ import 'package:sembast/sembast.dart' hide Field;
 import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import 'app/controls.dart';
+import 'app/empty_state.dart';
 import 'app/key_form.dart';
 import 'app/listings.dart';
 import 'app/look.dart';
@@ -1611,6 +1612,43 @@ class DemoAppState extends State<DemoApp> {
 
   // ── the chat ──────────────────────────────────────────────────────────────
 
+  /// A failed answer's words (the app's `RunError`): named after the model that plans and
+  /// answers (the Smart role's), with its known window.
+  Widget _runError(BuildContext context, AgentController c, ChatMessageView m) {
+    final look = DemoLook.read(context);
+    final smart = _roles?.smart;
+    final messages = c.value.messages;
+    final at = messages.indexWhere((x) => x.id == m.id);
+    final firstTurn = !messages.take(at < 0 ? 0 : at).any((x) => !x.isUser);
+    final window = smart?.model.contextWindow;
+    final said = runErrorWords(
+      m.content,
+      model: smart?.model.label,
+      window: window != null && window > 0 ? window : null,
+      firstTurn: firstTurn,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          said.text,
+          key: ValueKey('run-error-${m.id}'),
+          style: look.text(color: look.danger),
+        ),
+        if (said.tune && smart != null) ...[
+          const SizedBox(height: 8),
+          AppButton(
+            key: const ValueKey('run-error-tune'),
+            label: 'Fine-tune ${smart.model.label}',
+            small: true,
+            onPressed: () => _openTune(smart.provider, smart.model),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _chat(BuildContext context, Map<String, String> tokens) {
     final look = DemoLook.read(context);
     final c = _controller;
@@ -1676,6 +1714,18 @@ class DemoAppState extends State<DemoApp> {
         // A link of an answer opens in the platform's browser (a new tab on the web), as the
         // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
         onOpenLink: (href) => _openLink(href, mail: true),
+        // A run that failed says so in the app's words (`RunError`), never the provider's text;
+        // one about the window or the output cap leads to that model's fine settings.
+        contentBuilder: (context, m, fallback) => m.error ? _runError(context, c, m) : fallback,
+        // Before the first message, the app's empty state: a greeting and three things to try,
+        // each sent as the message (`EmptyState`); dimmed until the agent is ready.
+        emptyState: ValueListenableBuilder<AgentSnapshot>(
+          valueListenable: c,
+          builder: (context, v, _) => ChatEmptyState(
+            enabled: v.isReady && !v.isRunning,
+            onPick: (words) => unawaited(c.run(words)),
+          ),
+        ),
         controller: c,
         headerStart: brand,
         headerEnd: gear,
