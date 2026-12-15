@@ -719,7 +719,7 @@ async fn the_agent_connects_its_mcp_servers_mounts_their_tools_and_closes_them()
     assert!(names.contains(&"remote__echo".to_string()), "{names:?}");
     let mcp = agent.mcp().expect("the agent's connection");
     assert_eq!(
-        call_tool(mcp, "local__echo", json!({"text": "hi"}))
+        call_tool(&mcp, "local__echo", json!({"text": "hi"}))
             .await
             .unwrap(),
         json!("hi")
