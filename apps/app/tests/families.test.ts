@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { classify, isChatModel } from '../src/models/classify.ts'
-import { FAMILY_DATA } from '../src/models/families.ts'
+import { FAMILY_DATA, anthropicWindow } from '../src/models/families.ts'
 import {
   parseAnthropicModels,
   parseDeepSeekModels,
@@ -45,6 +45,12 @@ const newest = (provider: ProviderId, models: ModelInfo[], only?: (m: ModelInfo)
 
 test('the tables carry the day they were checked', () => {
   assert.match(FAMILY_DATA.asOf, /^\d{4}-\d{2}-\d{2}$/)
+})
+
+test("Anthropic's windows: every family from version 5 on has 1M, Haiku 5.5 too", () => {
+  assert.equal(anthropicWindow('claude-haiku-5-5'), 1_000_000)
+  assert.equal(anthropicWindow('claude-fable-5-2'), 1_000_000)
+  assert.equal(anthropicWindow('claude-haiku-4-5'), 200_000)
 })
 
 for (const [provider, models, only] of [

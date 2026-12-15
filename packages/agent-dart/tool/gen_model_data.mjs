@@ -135,6 +135,11 @@ out(
 )
 out(`final googleNonChat = ${dartRe(FAMILY_DATA.google.nonChat)};`)
 out(`const openaiVariants = <String, (String, String)>${pairMap(FAMILY_DATA.openai.variants)};`)
+out(
+  `const openaiVariantPriority = <String, int>{${Object.entries(FAMILY_DATA.openai.variantPriority)
+    .map(([k, v]) => `${dartStr(k)}: ${assertInt(v)}`)
+    .join(', ')}};`,
+)
 out(`final openaiNonChat = ${dartRe(FAMILY_DATA.openai.nonChat)};`)
 out(
   `const openaiWindows = <String, int>{${Object.entries(FAMILY_DATA.openai.windows)

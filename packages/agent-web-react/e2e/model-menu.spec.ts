@@ -103,6 +103,8 @@ const REMOVED = [
   'local-llama-3b',
   'tjs-smolvlm',
   'tjs-gemma4-e2b',
+  'kimi-k2_6',
+  'mistral-medium',
 ]
 
 test('a stored model the list no longer has: the default model, not a blank picker', async ({
@@ -118,8 +120,8 @@ test('a stored model the list no longer has: the default model, not a blank pick
     // The picker is on a model that exists - the default - and says its name.
     const select = page.locator('.settings__select').first()
     await expect(select, id).toHaveValue('google-flash')
-    await expect(page.locator('.settings__summary-value'), id).toHaveText(/^Gemini 3\.8 Flash/)
-    await expect(chip(page).locator('.awr-tchip__label'), id).toHaveText('Gemini 3.8 Flash')
+    await expect(page.locator('.settings__summary-value'), id).toHaveText(/^Gemini 4 Hydrogen/)
+    await expect(chip(page).locator('.awr-tchip__label'), id).toHaveText('Gemini 4 Hydrogen')
     // The id that names nothing is forgotten, so it cannot come back.
     expect(await page.evaluate((key) => localStorage.getItem(key), MODEL_KEY), id).toBeNull()
   }

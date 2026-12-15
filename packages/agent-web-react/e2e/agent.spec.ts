@@ -464,14 +464,14 @@ test('cloud providers: Kimi and a typed OpenRouter model are called with the use
   }
   await page.goto('/')
   const picker = page.locator('.settings select').first()
-  await picker.selectOption('kimi-k2_6')
+  await picker.selectOption('kimi-k3')
   await page.getByPlaceholder('sk-…').fill('sk-kimi-test')
   await page.getByRole('button', { name: 'Save' }).click()
   await send(page, 'hello')
   await expect.poll(() => seen.length).toBeGreaterThan(0)
   expect(seen[0].url).toContain('api.moonshot.ai/v1')
   expect(seen[0].auth).toBe('Bearer sk-kimi-test')
-  expect(seen[0].model).toBe('kimi-k2.6')
+  expect(seen[0].model).toBe('kimi-k3')
   await expect(page.locator('.awr-msg--error, .awr-msg__error').first()).toBeVisible()
 
   seen.length = 0

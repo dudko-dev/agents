@@ -42,7 +42,7 @@ export const DEFAULT_WINDOW = 128_000
  * family is for.
  */
 export const FAMILY_DATA = {
-  asOf: '2026-11-30',
+  asOf: '2026-12-15',
   anthropic: {
     families: {
       opus: ['smart', 'Opus'],
@@ -51,7 +51,7 @@ export const FAMILY_DATA = {
       fable: ['premium', 'Fable'],
     } as Record<string, [FamilyKind, string]>,
     /** Families whose version 5 and later have a 1M-token window; the rest 200k. */
-    millionFrom5: ['Opus', 'Sonnet', 'Fable'],
+    millionFrom5: ['Opus', 'Sonnet', 'Fable', 'Haiku'],
   },
   google: {
     /**
@@ -106,9 +106,16 @@ export const FAMILY_DATA = {
       astra: ['smart', 'GPT Astra'],
       mini: ['medium', 'GPT mini'],
       sol: ['medium', 'GPT Sol'],
+      terra: ['medium', 'GPT Terra'],
       nano: ['cheap', 'GPT nano'],
       luna: ['cheap', 'GPT Luna'],
     } as Record<string, [Tier, string]>,
+    /**
+     * Families of one tier ordered after another (0 when absent). GPT-6.1 Terra ("fast,
+     * efficient", $1 / $5, developers.openai.com/api/docs/models/gpt-6.1-terra, read 2026-12-15)
+     * is a Balanced model below Sol ($2 / $10): Sol plays Balanced, Terra only without it.
+     */
+    variantPriority: { terra: 1 } as Record<string, number>,
     nonChat:
       /(audio|realtime|tts|transcribe|whisper|embedding|image|dall-e|moderation|search|computer-use|babbage|davinci|sora|codex)/,
     /** Windows by GPT major version (the listing has none). */
@@ -266,7 +273,7 @@ export const googleClass = (id: string, vendor = 'google'): Found | undefined =>
 // ── OpenAI ──────────────────────────────────────────────────────────────────
 
 /**
- * gpt-<v>[o][-mini|-nano|-astra|-sol|-luna][-YYYY-MM-DD] (GPT-5's names and GPT-6's), the o-series
+ * gpt-<v>[o][-mini|-nano|-astra|-sol|-terra|-luna][-YYYY-MM-DD] (GPT-5's names and GPT-6's), the o-series
  * as smart candidates after GPT, and the "pro" models as premium.
  */
 export const openaiClass = (id: string, vendor = 'openai'): Found | undefined => {
@@ -283,7 +290,9 @@ export const openaiClass = (id: string, vendor = 'openai'): Found | undefined =>
     }
   }
   const gpt =
-    /^gpt-(\d+(?:\.\d+)?)o?(?:-(mini|nano|astra|sol|luna))?(?:-(\d{4})-(\d{2})-(\d{2}))?$/.exec(id)
+    /^gpt-(\d+(?:\.\d+)?)o?(?:-(mini|nano|astra|sol|terra|luna))?(?:-(\d{4})-(\d{2})-(\d{2}))?$/.exec(
+      id,
+    )
   if (gpt) {
     const [kind, family] = FAMILY_DATA.openai.variants[gpt[2] ?? '']
     return {
@@ -293,7 +302,7 @@ export const openaiClass = (id: string, vendor = 'openai'): Found | undefined =>
       version: num(gpt[1]),
       preview: false,
       date: ymd(gpt[3], gpt[4], gpt[5]),
-      priority: 0,
+      priority: FAMILY_DATA.openai.variantPriority[gpt[2] ?? ''] ?? 0,
     }
   }
   const o = /^o(\d+)(-mini)?(?:-(\d{4})-(\d{2})-(\d{2}))?$/.exec(id)
