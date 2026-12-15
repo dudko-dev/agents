@@ -108,6 +108,21 @@ pub fn log_passes(log_level: Option<&str>, level: &str) -> bool {
     rank(level).is_some_and(|r| r > 0 && r <= max)
 }
 
+/// The host's redaction of what a tool hands the model (`outputSanitizer`): the tool's name
+/// and its output in, the output the model may see out. It must be idempotent. An `Err`
+/// replaces the output with [`OUTPUT_SANITIZER_PLACEHOLDER`].
+pub type OutputSanitizer = Arc<
+    dyn Fn(
+            &str,
+            serde_json::Value,
+        ) -> futures::future::BoxFuture<'static, Result<serde_json::Value>>
+        + Send
+        + Sync,
+>;
+
+/// What a sanitizer that failed leaves in place of the output (the Node core's words).
+pub const OUTPUT_SANITIZER_PLACEHOLDER: &str = "[output redacted: sanitizer failed]";
+
 /// Everything an agent is made of. Only `model` is required.
 #[derive(Clone)]
 pub struct AgentConfig {
@@ -242,6 +257,12 @@ pub struct AgentConfig {
     pub on_elicitation: Option<crate::mcp::McpElicitationHandler>,
     /// The caps and the time limit of those questions (`elicitation`).
     pub elicitation: Option<crate::mcp::McpElicitationOptions>,
+    /// The host's redaction of tool output (`outputSanitizer`, see [`OutputSanitizer`]): an MCP
+    /// tool's result (its content and its structured content, each in a call of its own, before
+    /// the content is flattened) and a parked call's answer (after it is cleaned, before it is
+    /// recorded and shown). Native tools bypass it, as in the Node core. A failure replaces the
+    /// output with [`OUTPUT_SANITIZER_PLACEHOLDER`]; an MCP failure stays a failure.
+    pub output_sanitizer: Option<OutputSanitizer>,
     /// How the built-in providers send requests (the HTTP client, the retries).
     pub http: HttpSettings,
     /// Warnings of the agent (`None`: dropped).
@@ -341,6 +362,7 @@ impl AgentConfig {
             fail_on_no_tools: false,
             on_elicitation: None,
             elicitation: None,
+            output_sanitizer: None,
             http: HttpSettings::default(),
             on_warning: None,
             mode: Default::default(),

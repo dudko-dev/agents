@@ -307,6 +307,12 @@ only by a name the host registered; another model drops the base's tiers; `confi
 last word; an Orchestrator graph names only the run's skills (`tests/orchestrator.rs`). A change
 to one needs its mutation check again.
 
+The host's `output_sanitizer` (`tests/parking.rs`, `tests/mcp.rs`, `guard_*`): a parked call's
+answer (and an `ask_user` answer's words) goes through it before it is recorded and shown; an MCP
+result's raw content and structured content each go through it, the failure read first; a
+sanitizer that fails leaves the placeholder, never the output, and an MCP failure stays one. A
+change to one needs its mutation check again.
+
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a
 test named `guard_*` in `tests/mcp*.rs` and a mutation check - no redirect followed (the
