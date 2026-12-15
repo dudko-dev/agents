@@ -277,11 +277,11 @@ const shootApp = shootPage('/app/', (page) =>
 )
 
 /**
- * /demo-flutter/: the Flutter demo's first screen, in the dark (its `theme` start-up option) like
+ * /app-flutter/: the Flutter demo's first screen, in the dark (its `theme` start-up option) like
  * the other cards. Flutter draws a canvas: the page's own words go at its first frame, and its
  * semantics tree (turned on as a screen reader does) says when the screen is laid out.
  */
-const shootFlutterDemo = shootPage('/demo-flutter/?theme=dark', async (page) => {
+const shootFlutterDemo = shootPage('/app-flutter/?theme=dark', async (page) => {
   await page.waitForFunction(() => !document.getElementById('intro'), null, {
     timeout: RUN_TIMEOUT,
   })
@@ -307,10 +307,10 @@ const CARDS = [
     shoot: shootDemo,
   },
   {
-    file: 'og/demo-flutter.png',
+    file: 'og/app-flutter.png',
     title: 'Flutter demo',
     line: 'The agent chat as a Flutter app, on your key or a server.',
-    url: 'agent.dudko.dev/demo-flutter',
+    url: 'agent.dudko.dev/app-flutter',
     shoot: shootFlutterDemo,
   },
   {

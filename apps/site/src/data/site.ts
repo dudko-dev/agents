@@ -87,7 +87,7 @@ export const SUPPORT_LINK_HOSTS = [
 export const APPS = [
   { path: '/app/', html: 'apps/app/index.html' },
   { path: '/demo/', html: 'apps/demo/index.html' },
-  { path: '/demo-flutter/', html: 'apps/flutter-demo/web/index.html' },
+  { path: '/app-flutter/', html: 'apps/flutter-demo/web/index.html' },
   { path: '/studio/', html: 'apps/studio/index.html' },
 ] as const
 

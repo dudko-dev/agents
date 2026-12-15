@@ -116,7 +116,7 @@ on, a newer one is not guessed at); a key never is - keys are only in the vault.
 
 ## On the web
 
-The web build is published at **https://agent.dudko.dev/demo-flutter/**. `web/index.html` says
+The web build is published at **https://agent.dudko.dev/app-flutter/**. `web/index.html` says
 what the page is before the app's first frame and to a reader that runs no script;
 `web/flutter_bootstrap.js` starts the app (no service worker); `web/auth.html` is where an MCP
 server's OAuth sign-in comes back. Served under another path, build it with that path:

@@ -89,7 +89,7 @@ const pages = walk(dist)
   .map(parse)
 const notFound = pages.find((p) => p.path === '/404.html')
 // Not a page to find: the Flutter demo's OAuth redirect (the MCP sign-in comes back to it).
-const OAUTH_REDIRECT = '/demo-flutter/auth.html'
+const OAUTH_REDIRECT = '/app-flutter/auth.html'
 const oauthRedirect = pages.find((p) => p.path === OAUTH_REDIRECT)
 const indexable = pages.filter((p) => p !== notFound && p !== oauthRedirect)
 
@@ -97,7 +97,7 @@ const indexable = pages.filter((p) => p !== notFound && p !== oauthRedirect)
 const PARTS: [prefix: string, card: string][] = [
   ['/app/', '/og/app.png'],
   ['/demo/', '/og/demo.png'],
-  ['/demo-flutter/', '/og/demo-flutter.png'],
+  ['/app-flutter/', '/og/app-flutter.png'],
   ['/studio/', '/og/studio.png'],
   ['/docs/', '/og/docs.png'],
   ['/support/', '/og/support.png'],
@@ -124,7 +124,7 @@ test('the public parts are all there: the landing page, the docs, the app, the d
     '/docs/',
     '/app/',
     '/demo/',
-    '/demo-flutter/',
+    '/app-flutter/',
     '/studio/',
     '/support/',
     '/terms/',
@@ -227,7 +227,7 @@ test('guard: the sitemap lists exactly the public pages, and robots.txt names it
     'sitemap.xml and the public pages differ',
   )
   assert.equal(new Set(locs).size, locs.length, 'a URL is listed twice')
-  for (const path of ['/app/', '/demo/', '/demo-flutter/', '/studio/'])
+  for (const path of ['/app/', '/demo/', '/app-flutter/', '/studio/'])
     assert.ok(locs.includes(`${SITE}${path}`))
   const robots = readFileSync(join(dist, 'robots.txt'), 'utf8')
   assert.match(robots, /^Sitemap: https:\/\/agent\.dudko\.dev\/sitemap\.xml$/m)
@@ -256,7 +256,7 @@ test('guard: the one other page kept out is the Flutter demo’s OAuth redirect:
 test('llms.txt names the parts, and every link of the site in it resolves to the build', () => {
   const llms = readFileSync(join(dist, 'llms.txt'), 'utf8')
   assert.match(llms, /^# dudko\.dev agents\n\n> /)
-  for (const path of ['/app/', '/demo/', '/demo-flutter/', '/studio/', '/docs/']) {
+  for (const path of ['/app/', '/demo/', '/app-flutter/', '/studio/', '/docs/']) {
     assert.ok(llms.includes(`](${SITE}${path})`), `llms.txt does not link ${path}`)
   }
   for (const [, url] of llms.matchAll(/\]\((https:\/\/agent\.dudko\.dev[^)\s]*)\)/g)) {

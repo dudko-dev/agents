@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('the site page signs in with the site\'s client document', () {
     expect(
-      demoClientMetadataUrlFor('https://agent.dudko.dev/demo-flutter/auth.html'),
+      demoClientMetadataUrlFor('https://agent.dudko.dev/app-flutter/auth.html'),
       'https://agent.dudko.dev/oauth/client.json',
     );
   });
@@ -16,15 +16,17 @@ void main() {
     for (final redirect in [
       'dudkoagent://oauth',
       'http://localhost:8080/auth.html',
-      'http://127.0.0.1:4195/demo-flutter/auth.html',
+      'http://127.0.0.1:4195/app-flutter/auth.html',
       'https://agent.dudko.dev/auth.html',
       'https://agent.dudko.dev/demo/auth.html',
-      'https://agent.dudko.dev/demo-flutter/',
-      'https://agent.dudko.dev/demo-flutter/auth.html?x=1',
-      'https://agent.dudko.dev:8443/demo-flutter/auth.html',
-      'http://agent.dudko.dev/demo-flutter/auth.html',
-      'https://agent.dudko.dev.example.com/demo-flutter/auth.html',
-      'https://preview.agent.dudko.dev/demo-flutter/auth.html',
+      // The page's old address, which no longer exists (no redirect from it).
+      'https://agent.dudko.dev/demo-flutter/auth.html',
+      'https://agent.dudko.dev/app-flutter/',
+      'https://agent.dudko.dev/app-flutter/auth.html?x=1',
+      'https://agent.dudko.dev:8443/app-flutter/auth.html',
+      'http://agent.dudko.dev/app-flutter/auth.html',
+      'https://agent.dudko.dev.example.com/app-flutter/auth.html',
+      'https://preview.agent.dudko.dev/app-flutter/auth.html',
     ]) {
       expect(demoClientMetadataUrlFor(redirect), isNull, reason: redirect);
     }
