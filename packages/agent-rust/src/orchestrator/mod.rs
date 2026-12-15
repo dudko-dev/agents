@@ -674,8 +674,15 @@ async fn run_agent_node(
             .and_then(Value::as_array)
             .is_some_and(|r| !r.is_empty())
         {
-            let picked =
-                pick_pipeline_route(node, &answer.text, &agent, cancel, Some(input)).await?;
+            let picked = pick_pipeline_route(
+                node,
+                &answer.text,
+                &agent,
+                cancel,
+                Some(input),
+                Some(&**emit),
+            )
+            .await?;
             (run.add_usage)(&picked.usage, "replan");
             answer.reason = picked.route.as_ref().and(picked.reason);
             answer.route = picked.route;

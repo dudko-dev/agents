@@ -89,8 +89,20 @@ failure, the step is reported as blocked and the replanner decides what is next.
   (0.8), within `timeout_ms` (5000; 0 = none); anything else - `revise`, an error, a timeout -
   leaves it to the ordinary model call. The `decision` event says what it answered and why it
   was or was not used; `usage.decision_calls` counts the questions (phase `decision`);
-  `replan.decision` carries `cause: decision-model` and its `confidence`. Never a security
+  `replan.decision` carries `cause: decision-model` and its `confidence`. A pipeline node with
+  two or more routes asks its agent's decision model for the route first (`decision.route`,
+  default on); the route call runs when it is not confident of a label. Never a security
   control: nothing that approves or widens anything asks it.
+- **Decision-model specs** (`decision_model_spec`: a `DecisionModelSpec`, built by
+  `create_agent` - a spec that cannot work fails there): Google's (`google`), OpenAI's
+  (`openai`) and OpenRouter's (`openrouter`) Decisions APIs, and a server of yours that returns
+  token logprobs (`openai-compatible`: the question as a lettered choice cut to one token; a
+  server without logprobs is said so once and never asked again). The key by `credential_ref`
+  (the agent's `CredentialStore`) or `api_key`; `parse_decision_model_spec` reads the one-line
+  form (`google:<model>`, `openai-compatible:<base URL>#<model>`). Every request goes through
+  the safe fetch under `decision_egress_policy`: exactly the API's host, scheme and port, POST
+  only, no redirect, 1 MB and 15 s, no private address unless `allow_private_network` -
+  whatever `egress` is.
 - **Providers over plain HTTP** (`reqwest`, rustls with the system's roots): OpenAI-compatible
   Chat Completions (`openai`, `xai`, `deepseek`, `openai-compatible`), Anthropic Messages, Google
   Gemini - streaming, tool calls, structured output, thinking (a level mapped per model: the
@@ -597,11 +609,8 @@ Nothing of these is in the public API, half-made or as a stub:
   shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
   an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
-- Of the decision model: the Node core's provider specs (`decisionModel` given as `{ providerType,
-  model, ... }`: Google's / OpenAI's / OpenRouter's decision APIs and an OpenAI-compatible
-  server's logprobs, behind their own guarded post) - here a decision model is the host's own
-  `DecisionModel` -, and a pipeline node's route by it (`decision.route` is read by nothing yet).
-  Static subagents (`createSubagentTool`).
+- Of the decision model: the Node core's `typesafe` provider (TypeSafe's own API) and
+  `decisionModelFromAiSdk` (a decision model from a model object). Static subagents (`createSubagentTool`).
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
   not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a
@@ -611,11 +620,15 @@ Nothing of these is in the public API, half-made or as a stub:
   cleared tool results only).
 - Of web access: `web_search` (the Node core's `config.search` and its providers), a host's own
   fetch for `web_fetch` (`IWebFetchOptions.fetch`: the tool always fetches through its own
-  `SafeFetch`), the decision model's guarded posts (`decisionEgressPolicy`). A tool that runs
+  `SafeFetch`). A tool that runs
   code (the sandbox): none. On-device models, any UI, crates.io.
 
 ## Where the Rust port differs
 
+- A decision model given as a spec is its own field, `decision_model_spec` (the cores take a
+  model or a spec in `decisionModel`); both at once is a configuration error. Its key comes
+  from `credential_ref` (the Dart port's way) or `api_key` (the Node core's); it is built when
+  the agent is, not on the first question.
 - **A tool reaches its run through its context**, not through ambient state: `execute` gets a
   `ToolCallContext` with `run: Option<Arc<ToolRun>>` (the run's id, the current step, `emit`,
   `add_usage`, the cancel token). There is no AsyncLocalStorage / Zone in Rust.

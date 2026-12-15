@@ -21,6 +21,9 @@ use super::engine::{
 };
 use crate::agent::{Agent, RunOptions, RunResult, create_agent};
 use crate::config::{AgentConfig, stage_output_cap};
+use crate::decision::{
+    ask_decision_model, decision_event_of, decision_usage_of, route_decision_question,
+};
 use crate::error::{Error, Result};
 use crate::events::{AgentEvent, EventEnvelope, NodeTag};
 use crate::llm::generate::{GenerateOptions, generate_structured, generate_text};
@@ -75,11 +78,90 @@ pub async fn pick_pipeline_route(
     agent: &Agent,
     cancel: &CancellationToken,
     input: Option<&PipelineNodeInput>,
+    emit: Option<&(dyn Fn(AgentEvent) + Send + Sync)>,
 ) -> Result<PipelineRouteResult> {
     let labels = labels_of(node);
     if labels.is_empty() {
         return Ok(PipelineRouteResult::default());
     }
+    let (config, ..) = agent.route_parts();
+    let quick = pick_route_with_decision_model(node, text, &config, cancel, input, emit).await?;
+    if let Some(quick) = quick {
+        if quick.route.is_some() {
+            return Ok(quick);
+        }
+        let mut slow = pick_route_with_model(node, text, agent, cancel, input).await?;
+        let mut usage = quick.usage;
+        usage.add(&slow.usage);
+        slow.usage = usage;
+        return Ok(slow);
+    }
+    pick_route_with_model(node, text, agent, cancel, input).await
+}
+
+/// The node's decision model, asked before the route call (`pickRouteWithDecisionModel`):
+/// `None` when it is not asked (no decision model, `decision.route` off, fewer than two routes);
+/// otherwise its cost, and the route when it was confident of a label. A `decision` event says
+/// what happened.
+async fn pick_route_with_decision_model(
+    node: &Value,
+    text: &str,
+    config: &AgentConfig,
+    cancel: &CancellationToken,
+    input: Option<&PipelineNodeInput>,
+    emit: Option<&(dyn Fn(AgentEvent) + Send + Sync)>,
+) -> Result<Option<PipelineRouteResult>> {
+    let Some(model) = config.decision_model.clone() else {
+        return Ok(None);
+    };
+    let routes: Vec<(String, Option<String>)> = node
+        .get("routes")
+        .and_then(Value::as_array)
+        .map(|routes| {
+            routes
+                .iter()
+                .filter_map(|r| {
+                    let label = r.get("label")?.as_str()?.to_string();
+                    let description = r
+                        .get("description")
+                        .and_then(Value::as_str)
+                        .map(str::to_string);
+                    Some((label, description))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let decision = config.decision.as_ref();
+    if decision.and_then(|d| d.route) == Some(false) || routes.len() < 2 {
+        return Ok(None);
+    }
+    let question =
+        route_decision_question(&routes, &render_pipeline_route_prompt(node, text, input));
+    let outcome = ask_decision_model(&*model, &question, decision, Some(cancel)).await?;
+    let usage = decision_usage_of(&outcome);
+    if let Some(emit) = emit {
+        emit(AgentEvent::Usage {
+            phase: "decision".into(),
+            usage,
+        });
+        emit(decision_event_of("route", &outcome, Some(&*model)));
+    }
+    Ok(Some(PipelineRouteResult {
+        route: outcome.choice.filter(|_| outcome.accepted),
+        reason: None,
+        usage,
+    }))
+}
+
+/// The route call itself: the node's agent's planner model.
+async fn pick_route_with_model(
+    node: &Value,
+    text: &str,
+    agent: &Agent,
+    cancel: &CancellationToken,
+    input: Option<&PipelineNodeInput>,
+) -> Result<PipelineRouteResult> {
+    let labels = labels_of(node);
     let (config, r, model, reasoning) = agent.route_parts();
     let window = r.compaction.context_window_tokens;
     // The node's thinking governs its route call too (the replanner stage).
@@ -339,7 +421,15 @@ impl PipelineNodeRunner for AgentNodes {
                 ..Default::default()
             });
         }
-        let picked = pick_pipeline_route(node, &text, &agent, &ctx.cancel, Some(&input)).await?;
+        let picked = pick_pipeline_route(
+            node,
+            &text,
+            &agent,
+            &ctx.cancel,
+            Some(&input),
+            Some(&*ctx.emit),
+        )
+        .await?;
         usage.add(&picked.usage);
         Ok(PipelineNodeOutput {
             text,
