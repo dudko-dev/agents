@@ -306,6 +306,7 @@ class AppButton extends StatelessWidget {
     this.danger = false,
     this.ghost = false,
     this.small = false,
+    this.muted = false,
   });
   final String label;
   final VoidCallback? onPressed;
@@ -313,6 +314,9 @@ class AppButton extends StatelessWidget {
   final bool danger;
   final bool ghost;
   final bool small;
+
+  /// The words in the muted colour (the memory's quiet "Tell the assistant…").
+  final bool muted;
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
@@ -356,16 +360,19 @@ class AppButton extends StatelessWidget {
                     child: Text(
                       label,
                       textAlign: TextAlign.center,
+                      // `.btn`: 550, the body's 1.55 lines (46.8 px tall, 35.7 small).
                       style: bodyText(
                         look,
                         size: small ? 14 : 16,
-                        weight: FontWeight.w600,
+                        weight: const FontWeight(550),
                         color: primary
                             ? look.onAccent
                             : danger
                             ? look.danger
+                            : muted
+                            ? look.muted
                             : look.fg,
-                      ),
+                      ).copyWith(height: 1.55),
                     ),
                   ),
                 ],
@@ -495,11 +502,12 @@ class PillTabs extends StatelessWidget {
                       widthFactor: 1,
                       child: Text(
                         t.label,
+                        // The body's 1.55 lines: the pill is 41.25 px, as the web's.
                         style: bodyText(
                           look,
                           size: 15,
                           color: on || hovered ? look.fg : look.muted,
-                        ),
+                        ).copyWith(height: 1.55),
                       ),
                     ),
                   );

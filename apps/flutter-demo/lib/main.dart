@@ -21,6 +21,7 @@ import 'demo_app.dart';
 import 'device_models.dart';
 import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
+import 'engines/sql.dart';
 import 'engines/speech_plugin.dart';
 import 'oauth_client.dart';
 import 'backup/pick.dart';
@@ -61,6 +62,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The native model engine's notices, in the app's licence page (nothing on the web).
   registerEngineLicences();
+  registerSqlEngineLicences();
   final db = await openAgentDatabase(name: 'dudko-agent-demo.db');
   final redirect = _mcpRedirect();
   final host = nativeDeviceHost();

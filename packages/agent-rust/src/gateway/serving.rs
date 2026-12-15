@@ -118,8 +118,8 @@ pub(crate) async fn serve(
         };
         // The connections that ended are forgotten.
         while connections.try_join_next().is_some() {}
-        let stream = match accepted {
-            Ok((stream, _)) => stream,
+        let (stream, peer) = match accepted {
+            Ok(accepted) => accepted,
             Err(_) => {
                 // Out of descriptors, or the peer gave up while it waited: not this loop's end.
                 tokio::time::sleep(Duration::from_millis(50)).await;
@@ -135,8 +135,10 @@ pub(crate) async fn serve(
             inner: stream,
             activity: activity.clone(),
         });
-        let connection =
-            graceful.watch(http.serve_connection(io, TowerToHyperService::new(router.clone())));
+        let connection = graceful.watch(http.serve_connection(
+            io,
+            TowerToHyperService::new(router.clone().layer(axum::Extension(super::PeerAddr(peer)))),
+        ));
         connections.spawn(async move {
             let ended = connection.await;
             if ended.is_err_and(|err| err.is_timeout()) && activity.request_was_due() {

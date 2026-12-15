@@ -88,7 +88,7 @@ package, six private apps and private examples (with their shared package):
   `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode, stage 3 MCP elicitation,
   run persistence (snapshots, resume) and `RunControl`, stage 4 the call journal of a resume and
   agent-protocol's HTTP + SSE gateway (the cargo feature `gateway`: turns that park and
-  resume, static subagent children on their own streams, the page context, a file store a
+  resume, static subagent children on their own streams, the page context, visitor auth, a file store a
   restart goes on from; held to the protocol's gateway scenarios by `rust:server-conformance`). Its README's "Not yet" has the rest. A change
   to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
   `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
@@ -138,6 +138,19 @@ package, six private apps and private examples (with their shared package):
   test per guard, mutation-checked. Its own package so that `agent-dart` carries no native code.
   Its nx targets are `dart:*`; its checks run in `dart-quickjs.yml` (Linux, not required), none in
   `ci.yml`. Its own `CLAUDE.md` has the rules.
+- `packages/agent-dart-sqlite` — `agent-dart-sqlite` (the Dart package `dudko_agent_sqlite`, pure
+  Dart on the Dart core; no `package.json`, never on npm, not in `release-plan.mjs` or
+  `publish-pub.yml`, `publish_to: none`): the app's SQL tools (`run_sql`, `sql_tables`,
+  `sql_load_file`, `apps/app/src/tools/sql` ported - descriptions and sentences word for word, a
+  test compares them with the app's sources) over a worker seam (`SqlWorkerPort`). On the VM the
+  engine is SQLite (the official amalgamation, public domain, vendored UNMODIFIED in
+  `third_party/sqlite`, compiled by its build hook with `native_toolchain_c`; no prebuilt binary,
+  nothing downloaded) by FFI, one in-memory database per run in an isolate
+  (`sqliteIsolateWorker()`); on the web a host gives the app's own SQL Web Worker
+  (`@sqlite.org/sqlite-wasm`). A security boundary: the authorizer, the limits and the deadline
+  are C (native code never calls into Dart), extensions compiled out - a `guard:` test per guard,
+  mutation-checked. Its nx targets are `dart:*`; its checks run in `dart-sqlite.yml` (Linux, not
+  required), none in `ci.yml`. Its own `CLAUDE.md` has the rules.
 - `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
   no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
   web (CanvasKit / skwasm, `flutter build web --wasm`) - drawn as `apps/app`'s shell
@@ -575,7 +588,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -682,7 +695,7 @@ nobody looks for an hour, hand-off, push again).
   that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
   (`release-source.mjs`: the dependant would pin a version without the code it was built against;
   element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
-  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `dart-quickjs.yml` (`packages/agent-dart-quickjs`: analyze, format and its tests - the build hook compiles QuickJS from the vendored C sources on a Linux runner - on changes to it, to `packages/agent-dart` or to `agent-web`'s `sandbox/engine.ts`; not required); `live-model.yml`
+  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `dart-quickjs.yml` (`packages/agent-dart-quickjs`: analyze, format and its tests - the build hook compiles QuickJS from the vendored C sources on a Linux runner - on changes to it, to `packages/agent-dart` or to `agent-web`'s `sandbox/engine.ts`; not required); `dart-sqlite.yml` (`packages/agent-dart-sqlite`: analyze, format and its tests - the build hook compiles SQLite from the vendored amalgamation on a Linux runner - on changes to it, to `packages/agent-dart` or to the app's `src/tools/sql`; not required); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /

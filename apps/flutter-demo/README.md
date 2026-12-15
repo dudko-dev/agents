@@ -101,7 +101,8 @@ has (the app's Images and Voice are not here yet):
   agent on this device; their questions show as a card in the chat.
 - **App and data**: the language (the chat's 33), the appearance - the app's four looks,
   Standard, Glass, Paper and High contrast, each a combination of the package's presets, skin
-  and light / dark -, tool consent (Autopilot / Ask before changes / Ask always / Read-only,
+  and light / dark -, Tools ("SQL tables", below: on until you switch it off - off, the assistant
+  does not get the tools at all), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
   applied at once, mid-run even; the composer's own switch is the same setting; this demo starts
   on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
   usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
@@ -138,6 +139,27 @@ what the page is before the app's first frame and to a reader that runs no scrip
 `web/flutter_bootstrap.js` starts the app (no service worker); `web/auth.html` is where an MCP
 server's OAuth sign-in comes back. Served under another path, build it with that path:
 `flutter build web --wasm --base-href /your/path/`.
+
+## SQL tables
+
+`run_sql`, `sql_tables` and `sql_load_file`, as the app has them: SQL over an in-memory SQLite
+database that lasts for one task (a run), for data in rows and columns - totals, grouping,
+ranking -, and a CSV, TSV, JSON or JSON Lines file of the workspace loaded into a table. Read-only
+for consent (nothing outside the task's own database changes). The guards are the app's: no
+ATTACH, no extensions, no temporary tables, pragmas from a short list, a 64 MB database, a 10 s
+call (a call past it ends the task's database), 200 rows and 32,000 characters of answer.
+
+- Off the web: SQLite compiled from source when the app is built, by
+  [`dudko_agent_sqlite`](../../packages/agent-dart-sqlite)'s build hook (a C compiler, nothing
+  downloaded), each task's database in an isolate of its own.
+- On the web: the app's own SQL worker (`apps/app/src/tools/sql/sql.worker.ts` on
+  `@sqlite.org/sqlite-wasm`), bundled into `web/sqlite/` by `node tool/sql_worker.mjs` (the nx
+  target `flutter:build-web` and the site's build run it first; it needs the monorepo's
+  `pnpm install`, and the folder is not committed). A call past its time terminates the worker.
+
+Built and tested: the package's tests on Linux (a test per guard), the switch and the tools in
+this app's tests, the web build. Not built here: Android, iOS, macOS and Windows (the same hook
+and sources; `flutter-platforms.yml` builds them).
 
 ## A model on this device
 
@@ -242,6 +264,10 @@ llamadart-native (the prebuilt libraries) and llama.cpp (`lib/engines/llama_lice
 registered with Flutter's `LicenseRegistry`): the libraries carry no licence file of their own.
 A model's licence is the model's - the table above, and the consent names it.
 
+SQLite (public domain) is named there too, and on the web the licence of `@sqlite.org/sqlite-wasm`
+(Apache-2.0), read from `sqlite/sqlite-wasm-LICENSE.md` next to the worker
+(`lib/engines/sql_licences.dart`).
+
 ### What was run, and what was not
 
 - Run: the picker, the consent, the progress, Stop, a failure, Delete and the own-file path as
@@ -282,6 +308,8 @@ What the platforms need for it (already in this app):
 ```bash
 flutter pub get
 flutter run -d chrome      # or linux, macos, windows, an emulator, a device
+node tool/sql_worker.mjs   # web/sqlite/: the SQL worker of the web build (once, and when the
+                           # app's SQL sources change)
 flutter build web --wasm   # build/web
 flutter test               # the shell and its settings, the model picker, the engines against scripted
                            # platforms (it runs llamadart's build hook: see below)
