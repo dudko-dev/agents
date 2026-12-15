@@ -1,7 +1,9 @@
 // Which thinking request a Claude model takes, and what a portable level becomes on it: a port of
 // `@ai-sdk/anthropic` 4.0.115 (`anthropic-model-catalog.ts`'s thinking, effort, sampling and
-// output columns and its family rules for unlisted ids; `resolveAnthropicReasoningConfig` and the
-// thinking checks of `getArgs` in `anthropic-language-model.ts`), without its warnings.
+// output columns - and its structured-output and forced-tool-use columns, which
+// `anthropic_structured.dart` reads - and its family rules for unlisted ids;
+// `resolveAnthropicReasoningConfig` and the thinking checks of `getArgs` in
+// `anthropic-language-model.ts`), without its warnings.
 //
 // Claude 4.6 and later take adaptive thinking (`thinking: {type: 'adaptive'}`) with
 // `output_config.effort`; the models before them take a budget (`{type: 'enabled',
@@ -48,6 +50,8 @@ class AnthropicThinkingModel {
     required this.maxOutputTokens,
     required this.rejectsSampling,
     this.known = true,
+    this.nativeStructuredOutput = true,
+    this.forcedToolUse = true,
   });
 
   /// Takes `thinking: {type: 'adaptive'}` (with `output_config.effort`).
@@ -73,12 +77,29 @@ class AnthropicThinkingModel {
   /// A model of a known family: `max_tokens` is kept within [maxOutputTokens].
   final bool known;
 
+  /// Takes native structured output (`output_config.format`, a JSON schema).
+  final bool nativeStructuredOutput;
+
+  /// Takes a forced `tool_choice` (`any` / `tool`); Opus 5.5, Sonnet 5.5 and Fable 5.1 / 5.2
+  /// answer 400.
+  final bool forcedToolUse;
+
   bool get supportsXhighEffort => efforts?.contains('xhigh') ?? false;
 }
 
 const _five = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 const _adaptiveOnly = AnthropicThinkingModel(
+  adaptive: true,
+  budget: false,
+  off: AnthropicThinkingOff.never,
+  efforts: _five,
+  maxOutputTokens: 128000,
+  rejectsSampling: true,
+  forcedToolUse: false,
+);
+
+const _fable5 = AnthropicThinkingModel(
   adaptive: true,
   budget: false,
   off: AnthropicThinkingOff.never,
@@ -104,6 +125,7 @@ const _sonnet55 = AnthropicThinkingModel(
   efforts: _five,
   maxOutputTokens: 128000,
   rejectsSampling: true,
+  forcedToolUse: false,
 );
 
 const _haiku55 = _opus5;
@@ -126,15 +148,19 @@ const _four6 = AnthropicThinkingModel(
   rejectsSampling: false,
 );
 
-AnthropicThinkingModel _budget(int maxOutputTokens, List<String>? efforts) =>
-    AnthropicThinkingModel(
-      adaptive: false,
-      budget: true,
-      off: AnthropicThinkingOff.always,
-      efforts: efforts,
-      maxOutputTokens: maxOutputTokens,
-      rejectsSampling: false,
-    );
+AnthropicThinkingModel _budget(
+  int maxOutputTokens,
+  List<String>? efforts, {
+  bool nativeStructuredOutput = true,
+}) => AnthropicThinkingModel(
+  adaptive: false,
+  budget: true,
+  off: AnthropicThinkingOff.always,
+  efforts: efforts,
+  maxOutputTokens: maxOutputTokens,
+  rejectsSampling: false,
+  nativeStructuredOutput: nativeStructuredOutput,
+);
 
 /// An id of no listed family that names a Claude model (the SDK's `unknownClaudeModel`).
 const _unknownClaude = AnthropicThinkingModel(
@@ -156,6 +182,7 @@ const _legacy = AnthropicThinkingModel(
   maxOutputTokens: 4096,
   rejectsSampling: false,
   known: false,
+  nativeStructuredOutput: false,
 );
 
 // The SDK's family rules, in its order: the first match decides. A listed id matches its own row.
@@ -166,7 +193,7 @@ final _families = <(bool Function(String id), AnthropicThinkingModel)>[
   ((id) => id.contains('claude-opus-5'), _opus5),
   ((id) => id.contains('claude-fable-5-2'), _adaptiveOnly),
   ((id) => id.contains('claude-fable-5-1'), _adaptiveOnly),
-  ((id) => id.contains('claude-fable-5'), _adaptiveOnly),
+  ((id) => id.contains('claude-fable-5'), _fable5),
   ((id) => id.contains('claude-opus-4-8'), _adaptiveCanBeOff),
   ((id) => id.contains('claude-opus-4-7'), _adaptiveCanBeOff),
   ((id) => id.contains('claude-sonnet-5'), _adaptiveCanBeOff),
@@ -176,9 +203,15 @@ final _families = <(bool Function(String id), AnthropicThinkingModel)>[
   ((id) => id.contains('claude-opus-4-5'), _budget(64000, const ['low', 'medium', 'high'])),
   ((id) => id.contains('claude-haiku-4-5'), _budget(64000, const [])),
   ((id) => id.contains('claude-opus-4-1'), _budget(32000, null)),
-  ((id) => RegExp(r'claude-sonnet-4(?:-|@)').hasMatch(id), _budget(64000, null)),
-  ((id) => RegExp(r'claude-opus-4(?:-|@)').hasMatch(id), _budget(32000, null)),
-  ((id) => id.contains('claude-3-haiku'), _budget(4096, null)),
+  (
+    (id) => RegExp(r'claude-sonnet-4(?:-|@)').hasMatch(id),
+    _budget(64000, null, nativeStructuredOutput: false),
+  ),
+  (
+    (id) => RegExp(r'claude-opus-4(?:-|@)').hasMatch(id),
+    _budget(32000, null, nativeStructuredOutput: false),
+  ),
+  ((id) => id.contains('claude-3-haiku'), _budget(4096, null, nativeStructuredOutput: false)),
   ((id) => RegExp(r'claude-(?:instant(?:-|$)|v?2(?=$|[-.:])|3(?=$|[-.]))').hasMatch(id), _legacy),
   ((id) => id.contains('claude-'), _unknownClaude),
 ];

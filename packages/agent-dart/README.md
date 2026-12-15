@@ -509,7 +509,17 @@ core is here, or has an analogue under "Where the Dart port differs".
   model is shown - as the SDK does.
 - **OpenAI** is spoken over Chat Completions (the AI SDK's OpenAI provider defaults to the
   Responses API).
-- **Anthropic structured output** is a forced `json` tool.
+- **Anthropic structured output and tool choice** follow `@ai-sdk/anthropic` 4.0.115
+  (`anthropic_structured.dart`): a model that takes native structured output gets
+  `output_config.format` (the schema relaxed as the SDK relaxes it: objects closed, `oneOf` as
+  `anyOf`, unsupported formats and constraints moved into the description); a schema it would
+  refuse or lose data from (a `$ref` cycle, an open object, more than 10 optional properties - the
+  Orchestrator's graph schemas) or a model without it gets a forced `json` tool (`any`, no
+  parallel use). Opus 5.5, Sonnet 5.5 and Fable 5.1 / 5.2 refuse a forced `tool_choice`, and so
+  does any model thinking with a budget: there the `json` tool, `required` and a named tool are
+  sent with `auto` (a named tool offered alone), and structured output goes native whenever the
+  schema fits. `providerOptions.anthropic.structuredOutputMode` (`auto`, `outputFormat`,
+  `jsonTool`) is read as the SDK reads it.
 - **Anthropic thinking** follows `@ai-sdk/anthropic` 4.0.115 (`anthropic_thinking.dart`: its
   catalog's thinking, effort, sampling and output columns and its family rules for an unlisted
   id). Claude 4.6 and later (every Claude 5) get adaptive thinking for a level -

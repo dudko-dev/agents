@@ -726,7 +726,7 @@ void main() {
       expect((r.text, r.finishReason), ('{"a":1}', 'stop'));
       expect(r.toolCalls, isEmpty);
       final sent = jsonDecode(m0.requests.single.body) as Map<String, Object?>;
-      expect(sent['tool_choice'], {'type': 'tool', 'name': 'json'});
+      expect(sent['tool_choice'], {'type': 'any', 'disable_parallel_tool_use': true});
     });
 
     test('thinking: a budget becomes thinking.budget_tokens, temperature dropped', () {

@@ -1,7 +1,8 @@
 // Anthropic Messages over plain HTTP: `system` as blocks (a cache breakpoint when prompt caching
 // is on), alternating user / assistant turns with `tool_use` / `tool_result` blocks, signed
 // `thinking` blocks sent back as they came, tools with `input_schema`, and structured output as
-// a forced `json` tool (what `@ai-sdk/anthropic` does for a model without native output).
+// `output_config.format`, or a forced `json` tool where the model or the schema does not take
+// native output (`anthropic_structured.dart`, as `@ai-sdk/anthropic` decides).
 
 import 'dart:convert';
 
@@ -14,6 +15,7 @@ import '../llm/model.dart';
 import '../llm/preserved_thinking.dart';
 import '../loop_types.dart';
 import '../thinking.dart';
+import 'anthropic_structured.dart';
 import 'anthropic_thinking.dart';
 import 'http_util.dart';
 
@@ -84,6 +86,23 @@ class AnthropicModel extends LanguageModel implements ThinkingModeModel {
     return null;
   }
 
+  /// How a call asks for structured output and which tool choice it sends
+  /// (`anthropic_structured.dart`).
+  AnthropicToolPlan toolPlan(ModelCallOptions o) {
+    final row = anthropicThinkingModel(modelId);
+    final thinking = thinkingRequest(reasoning: o.reasoning, providerOptions: o.providerOptions);
+    final mode = o.providerOptions?['anthropic']?['structuredOutputMode'];
+    return planAnthropicTools(
+      nativeStructuredOutput: row.nativeStructuredOutput,
+      forcedToolUse: row.forcedToolUse,
+      budgetThinking: thinking.type == 'enabled',
+      responseSchema: o.responseFormat?.schema,
+      toolChoice: o.toolChoice,
+      structuredOutputMode: mode is String ? mode : null,
+      hasTools: o.tools?.isNotEmpty ?? false,
+    );
+  }
+
   /// The request body (public for tests).
   Map<String, Object?> requestBody(ModelCallOptions o, {required bool stream}) {
     final thinking = thinkingRequest(reasoning: o.reasoning, providerOptions: o.providerOptions);
@@ -98,7 +117,8 @@ class AnthropicModel extends LanguageModel implements ThinkingModeModel {
     var maxTokens =
         (o.maxOutputTokens ?? (adaptive ? row.maxOutputTokens : defaultMaxTokens)) + (budget ?? 0);
     if (row.known && maxTokens > row.maxOutputTokens) maxTokens = row.maxOutputTokens;
-    final json = o.responseFormat != null;
+    final plan = toolPlan(o);
+    final json = plan.jsonTool;
     // The cache lifetime the agent asked for (`promptCaching.ttl`), on every breakpoint.
     final asked = asObject(o.providerOptions?['anthropic']?['cacheControl'])?['ttl'];
     final breakpoint = cacheBreakpoint(asked is String ? asked : null);
@@ -119,7 +139,8 @@ class AnthropicModel extends LanguageModel implements ThinkingModeModel {
     }
     final tools = [
       for (final t in o.tools ?? const <ToolSpec>[])
-        compact({'name': t.name, 'description': t.description, 'input_schema': t.inputSchema}),
+        if (!plan.noTools && (plan.onlyTool == null || t.name == plan.onlyTool))
+          compact({'name': t.name, 'description': t.description, 'input_schema': t.inputSchema}),
       if (json)
         {
           'name': _jsonTool,
@@ -130,10 +151,15 @@ class AnthropicModel extends LanguageModel implements ThinkingModeModel {
     final extra = Map<String, Object?>.of(o.providerOptions?['anthropic'] ?? const {})
       ..remove('thinking')
       ..remove('effort')
+      ..remove('structuredOutputMode')
       ..remove('cacheControl');
-    final outputConfig = thinking.effort == null
+    final outputConfig = thinking.effort == null && plan.nativeFormat == null
         ? null
-        : {...?asObject(extra.remove('output_config')), 'effort': thinking.effort};
+        : {
+            ...?asObject(extra.remove('output_config')),
+            'effort': ?thinking.effort,
+            'format': ?plan.nativeFormat,
+          };
     return compact({
       'model': modelId,
       'max_tokens': maxTokens,
@@ -151,21 +177,12 @@ class AnthropicModel extends LanguageModel implements ThinkingModeModel {
             ],
       'messages': messages,
       'tools': tools.isEmpty ? null : tools,
-      'tool_choice': json
-          ? {'type': 'tool', 'name': _jsonTool}
-          : (tools.isEmpty ? null : _toolChoice(o.toolChoice)),
+      'tool_choice': plan.toolChoice,
       if (stream) 'stream': true,
       ...extra,
       'output_config': outputConfig,
     });
   }
-
-  Object? _toolChoice(String? c) => switch (c) {
-    null || 'auto' => null,
-    'required' => {'type': 'any'},
-    'none' => {'type': 'none'},
-    _ => {'type': 'tool', 'name': c},
-  };
 
   List<Map<String, Object?>> _messages(ModelCallOptions o) {
     final out = <Map<String, Object?>>[];
@@ -258,7 +275,7 @@ class AnthropicModel extends LanguageModel implements ThinkingModeModel {
 
   @override
   Future<ModelResponse> doGenerate(ModelCallOptions options) async {
-    final json = options.responseFormat != null;
+    final json = toolPlan(options).jsonTool;
     final res = await postJson(
       _http,
       _url,
@@ -307,7 +324,7 @@ class AnthropicModel extends LanguageModel implements ThinkingModeModel {
   @override
   Stream<StreamPart> doStream(ModelCallOptions options) async* {
     final signal = options.abortSignal;
-    final json = options.responseFormat != null;
+    final json = toolPlan(options).jsonTool;
     final res = await postJson(
       _http,
       _url,
