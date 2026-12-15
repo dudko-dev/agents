@@ -253,6 +253,11 @@ void main() {
     expect(find.text('MCP servers'), findsOneWidget);
     expect(find.textContaining('No MCP server yet'), findsOneWidget);
     expect(find.text('Header value'), findsNothing);
+    // The form opens on "Add a server" (closed at first, as the app's).
+    expect(find.byKey(const ValueKey('mcp-name')), findsNothing);
+    await guidelines(tester);
+    await tester.tap(find.byKey(const ValueKey('mcp-add-open')));
+    await tester.pump();
     await guidelines(tester);
     // An address that is not one: said, nothing saved.
     await tester.enterText(find.byKey(const ValueKey('mcp-name')), 'docs');

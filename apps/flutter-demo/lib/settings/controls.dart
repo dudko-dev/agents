@@ -3,6 +3,7 @@
 // its sizes are that rule's.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/gestures.dart';
@@ -222,24 +223,32 @@ class LinkLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    return Semantics(
-      link: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: DecoratedBox(
-            position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: look.accentStrong)),
-            ),
-            child: Text.rich(
-              TextSpan(
-                text: _withoutArrow(text),
-                children: [if (_hasArrow(text)) _arrowSpan(look.accentStrong, size)],
+    // An `<a>` is inline: its underline is as wide as its words, never the line's.
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      child: Semantics(
+        link: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: look.accentStrong)),
               ),
-              style: look.text(size: size, color: look.accentStrong),
+              child: Text.rich(
+                TextSpan(
+                  text: _withoutArrow(text),
+                  children: [
+                    if (_hasArrow(text))
+                      _arrowSpan(look.accentStrong, size, outward: _outward(text)),
+                  ],
+                ),
+                style: look.text(size: size, color: look.accentStrong),
+              ),
             ),
           ),
         ),
@@ -250,13 +259,18 @@ class LinkLine extends StatelessWidget {
 
 /// A link's closing arrow is DRAWN: the glyph is in no font the app carries, and on the web the
 /// engine would fetch a fallback font for it from another host.
-bool _hasArrow(String text) => text.endsWith(' \u2192');
+/// `→` across, `↗` (a link that leaves the app) the same arrow turned up.
+bool _hasArrow(String text) => text.endsWith(' \u2192') || text.endsWith(' \u2197');
+bool _outward(String text) => text.endsWith('\u2197');
 String _withoutArrow(String text) => _hasArrow(text) ? text.substring(0, text.length - 1) : text;
 
-WidgetSpan _arrowSpan(Color color, double size) => WidgetSpan(
-  alignment: PlaceholderAlignment.middle,
-  child: CustomPaint(size: Size(size * 0.85, size * 0.7), painter: _ArrowPainter(color)),
-);
+WidgetSpan _arrowSpan(Color color, double size, {bool outward = false}) {
+  final arrow = CustomPaint(size: Size(size * 0.85, size * 0.7), painter: _ArrowPainter(color));
+  return WidgetSpan(
+    alignment: PlaceholderAlignment.middle,
+    child: outward ? Transform.rotate(angle: -math.pi / 4, child: arrow) : arrow,
+  );
+}
 
 class _ArrowPainter extends CustomPainter {
   const _ArrowPainter(this.color);
@@ -289,7 +303,7 @@ TextSpan linkSpan(BuildContext context, String text, VoidCallback onTap) {
   final look = DemoLook.read(context);
   return TextSpan(
     text: _withoutArrow(text),
-    children: [if (_hasArrow(text)) _arrowSpan(look.accentStrong, 13)],
+    children: [if (_hasArrow(text)) _arrowSpan(look.accentStrong, 13, outward: _outward(text))],
     style: TextStyle(
       color: look.accentStrong,
       decoration: TextDecoration.underline,

@@ -737,7 +737,7 @@ class McpServersPanel extends StatefulWidget {
 }
 
 class _McpServersPanelState extends State<McpServersPanel> {
-  /// "Add a server" pressed: the form is open (with no server yet it always is).
+  /// "Add a server" pressed: the form is open, with its Cancel (closed at first, as the app's).
   bool _adding = false;
 
   @override
@@ -747,7 +747,7 @@ class _McpServersPanelState extends State<McpServersPanel> {
       final t = AgentChatTheme.of(context);
       final l = AgentLabels.of(context);
       final list = widget.servers.servers;
-      final formOpen = widget.showAdd && (_adding || list.isEmpty);
+      final formOpen = widget.showAdd && _adding;
       return ListView(
         padding: EdgeInsets.all(t.gap(12)),
         children: [
@@ -775,7 +775,7 @@ class _McpServersPanelState extends State<McpServersPanel> {
             McpServerForm(
               servers: widget.servers,
               offerApps: widget.offerApps,
-              onDone: list.isEmpty ? null : () => setState(() => _adding = false),
+              onDone: () => setState(() => _adding = false),
             )
           else if (widget.showAdd)
             Align(

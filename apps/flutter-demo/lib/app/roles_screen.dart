@@ -50,7 +50,7 @@ RoleModel? _choiceOf(String value) {
 String _reasonLine(TierPick pick) {
   final window = pick.model.contextWindow;
   final reason = reasonText(pick.reason);
-  return window == null ? reason : '$reason · ${groupedNumber(window)} tokens of context';
+  return window == null ? reason : '$reason · ${compactTokens(window)} tokens of context';
 }
 
 /// `.tier__head`: the role (accent-strong, 650), what it does, and a badge at its end.

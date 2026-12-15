@@ -63,14 +63,18 @@ String reasonText(PickReason r) => switch (r.code) {
 };
 
 /// A count of tokens the way the app writes it (`1,048,576`).
-String groupedNumber(int n) {
-  final s = n.toString();
-  final out = StringBuffer();
-  for (var i = 0; i < s.length; i++) {
-    if (i > 0 && (s.length - i) % 3 == 0) out.write(',');
-    out.write(s[i]);
+/// A count of tokens as the app says it (`formatTokens`: `Intl.NumberFormat`'s compact notation,
+/// one decimal at most): 1,048,576 → "1M", 131,072 → "131.1K", 900 → "900".
+String compactTokens(int n) {
+  String one(double v) {
+    final s = v.toStringAsFixed(1);
+    return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
   }
-  return out.toString();
+
+  if (n < 1000) return '$n';
+  if (n < 999950) return '${one(n / 1000)}K';
+  if (n < 999950000) return '${one(n / 1e6)}M';
+  return '${one(n / 1e9)}B';
 }
 
 const _months = [
