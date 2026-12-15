@@ -255,11 +255,23 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             'An agent on a server: what it can do, its models, its limits and its skills are the '
             'server’s. The consent mode and the thinking level go with each message.',
           ),
-        if (local) KeyedSubtree(key: const ValueKey('group-caps'), child: _capabilities(context)),
-        if (local) KeyedSubtree(key: const ValueKey('group-tiers'), child: _tiers(context)),
+        // What the server decides stays in its place, saying so - it does not disappear.
+        KeyedSubtree(
+          key: const ValueKey('group-caps'),
+          child: local
+              ? _capabilities(context)
+              : _byServer('What the agent can do — all on by default'),
+        ),
+        KeyedSubtree(
+          key: const ValueKey('group-tiers'),
+          child: local ? _tiers(context) : _byServer('Model tiers'),
+        ),
         KeyedSubtree(key: const ValueKey('group-loop'), child: _loop(context)),
         KeyedSubtree(key: const ValueKey('group-chatui'), child: _chatUi(context)),
-        if (local) KeyedSubtree(key: const ValueKey('group-skills'), child: _skills(context)),
+        KeyedSubtree(
+          key: const ValueKey('group-skills'),
+          child: local ? _skills(context) : _byServer('Skills'),
+        ),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: PanelButton(label: 'Reset settings', ghost: true, onPressed: widget.onReset),
@@ -267,6 +279,9 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       ],
     );
   }
+
+  Widget _byServer(String label) =>
+      Gapped(gap: 6, children: [FieldLabel(label), const Note('Set by the server.')]);
 
   // ── Tool consent ──────────────────────────────────────────────────────────
 
@@ -678,6 +693,11 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       gap: 6,
       children: [
         const FieldLabel('The loop'),
+        if (widget.remote)
+          const Note(
+            'The budgets, the steps and the window: set by the server. The thinking level goes '
+            'with each message.',
+          ),
         FieldGrid(
           columns: columns,
           children: [
@@ -777,13 +797,31 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       ('history', 'Saved chats (on this device)'),
       ('filesPanel', 'Files panel'),
       ('messageLimit', 'Message limit (4,000 characters)'),
+      ('thinkingChip', 'Thinking chip'),
+      ('attachments', 'Attachments'),
+      ('dictation', 'Dictation'),
+      ('commands', 'Slash commands'),
+      ('orchestrate', '/orchestrate'),
+      ('contextMeter', 'Context meter'),
+      ('mcp', 'MCP servers'),
+      ('mcpApps', 'MCP apps'),
     ];
+    // What an agent on a server decides itself: its files, its servers, its graph of agents.
+    const serverOwned = {'filesPanel', 'orchestrate', 'mcp', 'mcpApps'};
     bool on(String key) => switch (key) {
       'showThoughts' => s.showThoughts,
       'showToolCalls' => s.showToolCalls,
       'showUsage' => s.showUsage,
       'history' => s.history,
       'filesPanel' => s.filesPanel,
+      'thinkingChip' => s.thinkingChip,
+      'attachments' => s.attachments,
+      'dictation' => s.dictation,
+      'commands' => s.commands,
+      'orchestrate' => s.orchestrate,
+      'contextMeter' => s.contextMeter,
+      'mcp' => s.mcp,
+      'mcpApps' => s.mcpApps,
       _ => s.messageLimit,
     };
     return Gapped(
@@ -795,14 +833,20 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
           runSpacing: 14,
           children: [
             for (final (key, label) in checks)
-              CheckLabel(
-                key: ValueKey('check-$key'),
-                checked: on(key),
-                onChanged: (v) => _set(key, v),
-                label: label,
-              ),
+              if (!(widget.remote && serverOwned.contains(key)))
+                CheckLabel(
+                  key: ValueKey('check-$key'),
+                  checked: on(key),
+                  onChanged: (v) => _set(key, v),
+                  label: label,
+                ),
           ],
         ),
+        if (widget.remote)
+          const Note(
+            'Files, MCP servers and their apps, /orchestrate: set by the server.',
+            key: ValueKey('chatui-by-server'),
+          ),
         FieldGrid(
           columns: columns,
           children: [

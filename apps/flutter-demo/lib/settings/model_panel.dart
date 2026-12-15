@@ -329,6 +329,24 @@ class _ModelPanelState extends State<ModelPanel> {
           ],
         ),
       ),
+      const Note(
+        'https, or http on this computer. The chat, its tools and its models run there; this '
+        'page only shows them.',
+      ),
+      // The server's access token, when it asks for one: in the vault, bound to this address,
+      // sent as `Authorization: Bearer` to it and to nothing else.
+      if (serverOriginOf(choice.backend) != null)
+        ApiKeyForm(
+          key: ValueKey('token-${serverOriginOf(choice.backend)}'),
+          credentials: widget.credentials,
+          credentialRef: serverCredentialRef,
+          providerType: serverCredentialType,
+          baseURL: choice.backend,
+          label: 'Access token (when the server asks for one)',
+          placeholder: 'token',
+          present: widget.savedKeys?.contains(serverCredentialRef) ?? false,
+          onChange: (_) => widget.onKeyChange(),
+        ),
     ];
   }
 }

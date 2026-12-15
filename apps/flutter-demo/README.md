@@ -19,7 +19,12 @@ same list: switching a model mid-chat keeps the conversation):
   IndexedDB), bound to that provider and endpoint - several providers' keys side by side.
 - **A model on this device** - no key, nothing you write leaves the device (below).
 - **An agent on a server** - the address of an agent that speaks agent-protocol (the swarm
-  gateway on any platform, the reference backend, your own). No key in the app.
+  gateway on any platform, the reference backend, your own). No key in the app. The address is
+  https (http only for this computer). A server that asks for one takes an access token: it is
+  kept in the vault, bound to that server's address, and sent as `Authorization: Bearer` to that
+  server only - never in the address, the settings or a log. The session the server opened is
+  remembered per address and asked for again when the app is reopened. What the server decides
+  (models, tools, skills, MCP, the files) stays in the settings as "Set by the server".
 
 **Agent settings** - the web demo's panel, section for section:
 
@@ -39,8 +44,11 @@ same list: switching a model mid-chat keeps the conversation):
 - **The loop**: thinking, tokens / run, tool calls / run, steps / run, rounds / step, the context
   window, auto-compact, and "skip the replanner and the final answer".
 - **Chat UI**: thoughts, tool calls, token usage, saved chats, the files panel, the message
-  limit - each the chat's own prop -, the chat's 33 languages, its skin, and (here only) the
-  seven presets and light / dark.
+  limit - each the chat's own prop -, a switch for every other feature of the chat (the thinking
+  chip, attachments, dictation, slash commands, `/orchestrate`, the context meter, MCP servers
+  and their apps: off takes the feature away, MCP off takes its tools out of the agent too), the
+  chat's 33 languages, its skin, and (here only) the seven presets and light / dark. The record
+  is versioned: an older one is read with the new switches on, a newer one is not guessed at.
 - **Skills**: switch a skill on or off, paste a `SKILL.md` or import one from an https address.
   An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
   names is read, and a text with a credential in it is refused.

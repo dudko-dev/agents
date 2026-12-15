@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart';
 
@@ -37,6 +38,7 @@ class DemoDeps {
     this.createAgentWith,
     this.fetchSkill,
     this.openLink,
+    this.remoteClient,
   });
 
   /// The demo's database: saved chats, the core's memory, the notebook, the workspace - and
@@ -66,6 +68,9 @@ class DemoDeps {
 
   /// Fetches a SKILL.md from an address.
   final Future<String> Function(Uri url)? fetchSkill;
+
+  /// The HTTP client of an agent on a server (a test's; null: the platform's).
+  final http.Client? remoteClient;
 
   /// Opens a link in the platform's browser.
   final Future<void> Function(Uri url)? openLink;
@@ -184,6 +189,17 @@ class DemoAppState extends State<DemoApp> {
         found.add(m.credentialRef!);
       }
     }
+    // The server's access token: there for the address typed, by its origin.
+    final server = serverOriginOf(_choice.backend);
+    if (server != null &&
+        bindings.any(
+          (b) =>
+              b.ref == serverCredentialRef &&
+              b.providerType == serverCredentialType &&
+              b.origin == server,
+        )) {
+      found.add(serverCredentialRef);
+    }
     return found;
   }
 
@@ -264,7 +280,7 @@ class DemoAppState extends State<DemoApp> {
       notebook: SembastSkillStore(_deps.db),
       onDevice: onDevice,
     );
-    return _deps.mcp.applyTo(config);
+    return _settings.mcp ? _deps.mcp.applyTo(config) : config;
   }
 
   /// Bring the agent in line with the settings: build it again when something baked in at its
@@ -281,7 +297,7 @@ class DemoAppState extends State<DemoApp> {
     final current = _controller;
     final key = stage == null
         ? ''
-        : '${rebuildKeyOf(_settings, _effect, model, _choice)}|mcp${_deps.mcp.version}'
+        : '${rebuildKeyOf(_settings, _effect, model, _choice)}|mcp${_settings.mcp ? _deps.mcp.version : 'off'}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -367,7 +383,9 @@ class DemoAppState extends State<DemoApp> {
   }
 
   void _setChoice(ModelChoice next) {
-    final endpointChanged = next.ownServerUrl != _choice.ownServerUrl;
+    final endpointChanged =
+        next.ownServerUrl != _choice.ownServerUrl ||
+        serverOriginOf(next.backend) != serverOriginOf(_choice.backend);
     setState(() {
       _choice = next;
       _problem = null;
@@ -405,17 +423,45 @@ class DemoAppState extends State<DemoApp> {
 
   void _connectServer(String address, {String? ask}) {
     final url = address.trim();
-    final uri = Uri.tryParse(url);
-    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http') || uri.host.isEmpty) {
-      setState(() => _problem = 'The server is an http(s) address.');
+    // https; http only for this computer (a token would cross the network in the clear).
+    if (serverOriginOf(url) == null) {
+      setState(() => _problem = 'The server is an https address (http only for this computer).');
       return;
     }
     setState(() => _problem = null);
-    final created = RemoteAgentController(baseUrl: url);
+    final created = RemoteAgentController(
+      baseUrl: url,
+      client: _deps.remoteClient,
+      // The session last open on this server: the conversation is there after a restart.
+      sessionId: _choice.sessions[url],
+      onSessionId: (id) => _sessionChanged(url, id),
+      // The access token, asked of the vault before each request and answered only for this
+      // address's origin. It goes in a header: never in the address, a log line or an error.
+      headers: () async {
+        final token = await _keys.keyFor(
+          serverCredentialRef,
+          providerType: serverCredentialType,
+          baseURL: url,
+        );
+        return token == null ? const {} : {'authorization': 'Bearer $token'};
+      },
+    );
     _built = '';
     _swap(created, source: url);
     _live();
     if (ask != null) unawaited(created.run(ask));
+  }
+
+  void _sessionChanged(String url, String? id) {
+    if (!mounted || _choice.sessions[url] == id) return;
+    final sessions = {..._choice.sessions};
+    if (id == null || id.isEmpty) {
+      sessions.remove(url);
+    } else {
+      sessions[url] = id;
+    }
+    _choice = _choice.copyWith(sessions: sessions);
+    unawaited(_store.saveModel(_choice));
   }
 
   void _disconnectServer() {
@@ -525,7 +571,7 @@ class DemoAppState extends State<DemoApp> {
       final width = box.maxWidth;
       // --svc-bar-inset: 12px, 20px from 641px.
       final inset = width >= 641 ? 20.0 : 12.0;
-      final header = _Header(onMcp: _openMcp, narrow: width <= 520);
+      final header = _Header(onMcp: _settings.mcp ? _openMcp : null, narrow: width <= 520);
       final setup = _setup(context);
       final chat = _chat(context, tokens);
       final footer = _Footer(onOpenLink: _openLink);
@@ -565,7 +611,14 @@ class DemoAppState extends State<DemoApp> {
                               ),
                             ),
                             const SizedBox(width: 16),
-                            Expanded(child: _ServersCard(servers: _deps.mcp)),
+                            Expanded(
+                              child: !_settings.mcp
+                                  ? const SizedBox.shrink()
+                                  : _ServersCard(
+                                      servers: _deps.mcp,
+                                      remote: _controller is RemoteAgentController,
+                                    ),
+                            ),
                           ],
                         );
                       },
@@ -714,16 +767,24 @@ class DemoAppState extends State<DemoApp> {
             ),
             // The thinking chip: the controller's level for the NEXT run - the same setting as
             // the panel's Thinking select.
-            showThinking: true,
-            commands: chatCommands(c, onDevice: c is LocalAgentController ? c.config.model : null),
+            showThinking: s.thinkingChip,
+            showCommands: s.commands,
+            commands: s.orchestrate
+                ? chatCommands(c, onDevice: c is LocalAgentController ? c.config.model : null)
+                : const [],
+            textOnly: !s.attachments,
             longText: s.messageLimit
                 ? const ComposerLongText(maxInputChars: 4000, excerptChars: 4000)
                 : null,
-            speech: recognizer == null ? null : ComposerSpeechOptions(createRecognizer: recognizer),
+            showMic: s.dictation,
+            speech: recognizer == null || !s.dictation
+                ? null
+                : ComposerSpeechOptions(createRecognizer: recognizer),
             files: c is LocalAgentController ? _files : null,
             showFiles: s.filesPanel,
             // Their questions come here; an agent on a server has its own servers.
-            mcp: _source == null ? _deps.mcp : null,
+            mcp: _source == null && s.mcp ? _deps.mcp : null,
+            showApps: s.mcp && s.mcpApps,
             onOpenElicitationLink: openElicitationLink,
             history: s.history ? ChatStore(_deps.db) : null,
             historySource: _source,
@@ -733,7 +794,7 @@ class DemoAppState extends State<DemoApp> {
               showUsage: s.showUsage,
             ),
             showTotalUsage: s.showUsage,
-            showContext: s.maxTotalTokens > 0 ? s.maxTotalTokens : null,
+            showContext: s.contextMeter && s.maxTotalTokens > 0 ? s.maxTotalTokens : null,
             preset: s.preset == 'default' ? null : s.preset,
             theme: s.theme,
             skin: s.skin,
@@ -784,7 +845,9 @@ class _MarkPainter extends CustomPainter {
 /// `.app__header`: the service bar - the same pill as the site's (62px, the mark 24px, 16px in).
 class _Header extends StatelessWidget {
   const _Header({required this.onMcp, required this.narrow});
-  final VoidCallback onMcp;
+
+  /// Null: no MCP here (the switch is off).
+  final VoidCallback? onMcp;
   final bool narrow;
 
   @override
@@ -823,23 +886,24 @@ class _Header extends StatelessWidget {
             ),
           ),
           // `.app__links a`: 14px, 500, muted, padding 7px 12px (8px on a phone).
-          Semantics(
-            button: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onMcp,
-              child: MouseRegion(
-                cursor: SystemMouseCursors.click,
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 12, vertical: 14),
-                  child: Text(
-                    'MCP servers',
-                    style: look.text(size: 14, weight: FontWeight.w500, color: look.muted),
+          if (onMcp != null)
+            Semantics(
+              button: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onMcp,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 12, vertical: 14),
+                    child: Text(
+                      'MCP servers',
+                      style: look.text(size: 14, weight: FontWeight.w500, color: look.muted),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -848,8 +912,11 @@ class _Header extends StatelessWidget {
 
 /// The wide screen's second column: the person's MCP servers, in a card.
 class _ServersCard extends StatelessWidget {
-  const _ServersCard({required this.servers});
+  const _ServersCard({required this.servers, this.remote = false});
   final McpServers servers;
+
+  /// An agent on a server uses the server's own MCP servers.
+  final bool remote;
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
@@ -861,7 +928,16 @@ class _ServersCard extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(look.radius),
-        child: McpServersPanel(servers: servers),
+        child: remote
+            ? const Padding(
+                key: ValueKey('mcp-by-server'),
+                padding: EdgeInsets.all(15),
+                child: Gapped(
+                  gap: 6,
+                  children: [FieldLabel('MCP servers'), Note('Set by the server.')],
+                ),
+              )
+            : McpServersPanel(servers: servers),
       ),
     );
   }

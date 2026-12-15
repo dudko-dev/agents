@@ -15,7 +15,10 @@ import 'package:dudko_agent_demo/settings/agent_config.dart';
 import 'package:dudko_agent_demo/settings/controls.dart';
 import 'package:dudko_agent_demo/settings/models.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_demo/settings/demo_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart' hide Finder;
 
@@ -23,6 +26,7 @@ import 'helpers/fake_device.dart';
 
 // Shaped like a key, made here: no real credential is in this file.
 final fakeKey = 'AIza${'Zz09' * 9}';
+final fakeToken = 'tok-${'q7Wx' * 8}';
 
 class Harness {
   Harness(this.db, this.vault);
@@ -59,11 +63,14 @@ Future<DemoAppState> pumpApp(
   LocalModelController<OnDeviceLanguageModel>? device,
   Map<String, String> options = const {},
   Future<String> Function(Uri)? fetchSkill,
+  http.Client? remoteClient,
+  McpServers? servers,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final mcp = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth');
+  final mcp =
+      servers ?? McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth');
   final print = debugPrint;
   debugPrint = (String? message, {int? wrapWidth}) => h.logs.add('$message');
   addTearDown(() => debugPrint = print);
@@ -78,6 +85,7 @@ Future<DemoAppState> pumpApp(
         device: device,
         options: options,
         fetchSkill: fetchSkill,
+        remoteClient: remoteClient,
         openLink: (_) async {},
         createAgentWith: (config) {
           h.built.add(config);
@@ -507,8 +515,191 @@ void main() {
     await tap(tester, find.text('Connect'));
     expect(app.controller, isA<RemoteAgentController>());
     await openAgentSettings(tester);
-    expect(find.text('MODEL TIERS'), findsNothing, reason: 'the server\'s own');
+    // What the server decides stays in its place and says so.
     expect(find.text('TOOL CONSENT'), findsOneWidget);
+    for (final group in ['MODEL TIERS', 'SKILLS', 'WHAT THE AGENT CAN DO — ALL ON BY DEFAULT']) {
+      expect(find.text(group), findsOneWidget, reason: group);
+    }
+    expect(find.text('Set by the server.'), findsNWidgets(3));
+    expect(find.byKey(const ValueKey('select-tierLight')), findsNothing);
+    expect(find.byKey(const ValueKey('check-orchestrate')), findsNothing);
+    expect(find.byKey(const ValueKey('chatui-by-server')), findsOneWidget);
+    expect(find.byKey(const ValueKey('select-thinking')), findsOneWidget);
+  });
+
+  testWidgets('a server: http only on this computer', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    chatOf(tester).model!.onSelect!(serverModelOptionId);
+    await settle(tester);
+    await type(tester, 'backend', 'http://agents.example/api');
+    await tap(tester, find.text('Connect'));
+    expect(app.controller, isA<LocalAgentController>(), reason: 'a token would go in the clear');
+    expect(find.textContaining('http only for this computer'), findsOneWidget);
+    await type(tester, 'backend', 'http://127.0.0.1:8787');
+    await tap(tester, find.text('Connect'));
+    expect(app.controller, isA<RemoteAgentController>());
+  });
+
+  testWidgets('a server\'s token: in the vault, in the header, nowhere else', (tester) async {
+    final h = await harness(tester);
+    final seen = <http.BaseRequest>[];
+    final client = MockClient((request) async {
+      seen.add(request);
+      return http.Response('{"error":{"code":"unauthorized","message":"no"}}', 401);
+    });
+    final app = await pumpApp(tester, h, remoteClient: client);
+    chatOf(tester).model!.onSelect!(serverModelOptionId);
+    await settle(tester);
+    const url = 'https://agents.example/api';
+    await type(tester, 'backend', url);
+    // The token is typed into the page, like a key.
+    await tester.enterText(
+      find.descendant(of: find.byType(ApiKeyForm), matching: find.byType(TextField)),
+      fakeToken,
+    );
+    await tester.pump();
+    await tap(tester, find.text('Save'));
+    expect(h.vault.raw.values.join('\n'), contains(fakeToken), reason: 'the vault has it');
+    await tap(tester, find.text('Connect'));
+    final remote = app.controller! as RemoteAgentController;
+    await tester.runAsync(() async {
+      try {
+        await remote.run('hello');
+      } on Object catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await settle(tester);
+    expect(seen, isNotEmpty);
+    for (final request in seen) {
+      expect(request.headers['authorization'], 'Bearer $fakeToken');
+      expect('${request.url}', isNot(contains(fakeToken)), reason: 'never in the address');
+    }
+    expect(await tester.runAsync(h.dump), isNot(contains(fakeToken)), reason: 'the database');
+    expect(h.logs.join('\n'), isNot(contains(fakeToken)), reason: 'the log');
+    expect('${remote.value.error}', isNot(contains(fakeToken)));
+    expect(find.textContaining(fakeToken, findRichText: true), findsNothing, reason: 'the screen');
+    for (final field in tester.widgetList<EditableText>(find.byType(EditableText))) {
+      expect(field.controller.text, isNot(contains(fakeToken)));
+    }
+  });
+
+  testWidgets('a server\'s token goes to its own server only', (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(
+      ref: serverCredentialRef,
+      providerType: serverCredentialType,
+      baseURL: 'https://agents.example/api',
+      apiKey: fakeToken,
+    );
+    final seen = <http.BaseRequest>[];
+    final client = MockClient((request) async {
+      seen.add(request);
+      return http.Response('{}', 500);
+    });
+    final app = await pumpApp(tester, h, remoteClient: client);
+    chatOf(tester).model!.onSelect!(serverModelOptionId);
+    await settle(tester);
+    await type(tester, 'backend', 'https://other.example/api');
+    await tap(tester, find.text('Connect'));
+    final remote = app.controller! as RemoteAgentController;
+    await tester.runAsync(() async {
+      try {
+        await remote.run('hello');
+      } on Object catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    expect(seen, isNotEmpty);
+    for (final request in seen) {
+      expect(request.headers.containsKey('authorization'), isFalse);
+    }
+  });
+
+  testWidgets('a server: the session last open is asked for again', (tester) async {
+    final h = await harness(tester);
+    const url = 'https://agents.example/api';
+    await tester.runAsync(
+      () => SettingsStore(h.db).saveModel(
+        const ModelChoice(id: serverModelOptionId, backend: url, sessions: {url: 'sess-1'}),
+      ),
+    );
+    final seen = <String>[];
+    final client = MockClient((request) async {
+      seen.add(request.url.path);
+      return http.Response('{}', 500);
+    });
+    final app = await pumpApp(tester, h, remoteClient: client);
+    await tap(tester, find.text('Connect'));
+    expect(app.controller, isA<RemoteAgentController>());
+    await settle(tester);
+    expect(seen.where((p) => p.contains('/sessions/sess-1/')), isNotEmpty);
+  });
+
+  testWidgets('every feature of the chat has a switch that takes it away', (tester) async {
+    final h = await harness(tester);
+    // A server of the person's with a rule for one of its tools: the rule is in the agent's
+    // consent gate while MCP is on.
+    final servers = McpServers(
+      vault: MemoryVaultForTests(),
+      redirectUrl: 'dudkoagent://oauth',
+      httpClient: MockClient((_) async => http.Response('', 500)),
+    );
+    await tester.runAsync(() async {
+      try {
+        await servers.add(
+          const McpServerSpec(
+            name: 'notes',
+            url: 'https://mcp.example/mcp',
+            toolPermissions: {'notes__write': ToolPermission.ask},
+          ),
+        );
+      } on Object catch (_) {}
+    });
+    await pumpApp(tester, h, size: const Size(1280, 800), servers: servers);
+    expect(h.config.toolApproval?.rules?.keys, contains('notes__write'));
+    await openAgentSettings(tester);
+    await choose(tester, 'select-maxTotalTokens', '20k');
+    var chat = chatOf(tester);
+    expect(chat.showThinking, isTrue);
+    expect(chat.textOnly, isFalse);
+    expect(chat.showMic, isTrue);
+    expect(chat.showCommands, isTrue);
+    expect(chat.commands.map((c) => c.name), contains('orchestrate'));
+    expect(chat.showContext, 20000);
+    expect(chat.mcp, isNotNull);
+    expect(chat.showApps, isTrue);
+    expect(find.byType(McpServersPanel), findsOneWidget);
+    expect(find.text('MCP servers'), findsWidgets);
+    final built = h.built.length;
+    for (final key in [
+      'thinkingChip',
+      'attachments',
+      'dictation',
+      'commands',
+      'orchestrate',
+      'contextMeter',
+      'mcpApps',
+    ]) {
+      await tap(tester, find.byKey(ValueKey('check-$key')));
+    }
+    chat = chatOf(tester);
+    expect(chat.showThinking, isFalse);
+    expect(chat.textOnly, isTrue);
+    expect(chat.showMic, isFalse);
+    expect(chat.speech, isNull);
+    expect(chat.showCommands, isFalse);
+    expect(chat.commands, isEmpty);
+    expect(chat.showContext, isNull);
+    expect(chat.showApps, isFalse);
+    expect(h.built.length, built, reason: 'the chat\'s parts: the agent is not built again');
+    // MCP off: no questions, no panel, no link, and the agent is built without its servers.
+    await tap(tester, find.byKey(const ValueKey('check-mcp')));
+    chat = chatOf(tester);
+    expect(chat.mcp, isNull);
+    expect(find.byType(McpServersPanel), findsNothing);
+    expect(find.text('MCP servers'), findsNothing, reason: 'the header\'s link is gone');
+    expect(h.built.length, built + 1);
+    expect(h.config.toolApproval?.rules?.keys ?? const <String>[], isNot(contains('notes__write')));
   });
 
   for (final size in const [Size(320, 640), Size(390, 844), Size(1280, 800)]) {

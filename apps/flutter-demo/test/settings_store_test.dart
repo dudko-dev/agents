@@ -49,7 +49,7 @@ void main() {
     await SettingsStore(db).save(DemoSettings({'maxIterations': 9}));
     final raw = await StoreRef<String, Object?>.main().record('settings').get(db);
     expect(raw, {
-      'v': 1,
+      'v': settingsVersion,
       'set': {'maxIterations': 9},
     });
   });
@@ -64,6 +64,51 @@ void main() {
     // And not through the settings object either.
     await SettingsStore(db).save(DemoSettings({'apiKey': fakeKey, 'lang': 'de'}));
     expect(await dump(db), isNot(contains(fakeKey)));
+  });
+
+  test('a version 1 record is read: what it lacks follows the defaults', () async {
+    await StoreRef<String, Object?>.main().record('settings').put(db, {
+      'v': 1,
+      'set': {'maxIterations': 9, 'history': false},
+    });
+    final s = await SettingsStore(db).load();
+    expect(s.maxIterations, 9);
+    expect(s.history, isFalse);
+    expect(s.thinkingChip && s.attachments && s.dictation && s.commands, isTrue);
+    expect(s.orchestrate && s.contextMeter && s.mcp && s.mcpApps, isTrue);
+    // Saved again, it is this version's record, the new switches kept.
+    await SettingsStore(db).save(DemoSettings({...s.overrides, 'mcp': false}));
+    final stored = await StoreRef<String, Object?>.main().record('settings').get(db) as Map;
+    expect(stored['v'], settingsVersion);
+    final again = await SettingsStore(db).load();
+    expect(again.mcp, isFalse);
+    expect(again.maxIterations, 9);
+  });
+
+  test('a record of a newer version is not guessed at', () async {
+    await StoreRef<String, Object?>.main().record('settings').put(db, {
+      'v': settingsVersion + 1,
+      'set': {'maxIterations': 9},
+    });
+    expect((await SettingsStore(db).load()).maxIterations, defaultSettings['maxIterations']);
+  });
+
+  test('a server\'s session is kept by its address; a credential in its place is not', () async {
+    const url = 'https://agents.example/api';
+    final store = SettingsStore(db);
+    await store.saveModel(const ModelChoice(backend: url, sessions: {url: 'sess-1'}));
+    expect((await store.loadModel()).sessions, {url: 'sess-1'});
+    await store.saveModel(ModelChoice(backend: url, sessions: {url: fakeKey}));
+    expect((await store.loadModel()).sessions, isEmpty);
+    expect(await dump(db), isNot(contains(fakeKey)));
+  });
+
+  test('a server\'s token is bound to https, or http on this computer', () {
+    expect(serverOriginOf('https://agents.example/api'), 'https://agents.example');
+    expect(serverOriginOf('http://127.0.0.1:8787'), 'http://127.0.0.1:8787');
+    expect(serverOriginOf('http://agents.example'), isNull);
+    expect(serverOriginOf('https://user:pass@agents.example'), isNull);
+    expect(serverOriginOf('ftp://agents.example'), isNull);
   });
 
   test('a key pasted into the allowed hosts is not written', () async {

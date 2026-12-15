@@ -9,7 +9,7 @@
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
-    show agentLabelLocales, chatPresetIds, thinkingChoices;
+    show agentLabelLocales, chatPresetIds, credentialOriginOf, thinkingChoices;
 import 'package:sembast/sembast.dart';
 
 import 'models.dart';
@@ -147,6 +147,30 @@ class DemoSettings {
   /// The agent writes lessons down as skills of its own (the notebook).
   bool get learning => _v('learning');
 
+  /// The composer's thinking chip.
+  bool get thinkingChip => _v('thinkingChip');
+
+  /// Files and pictures attached to a message.
+  bool get attachments => _v('attachments');
+
+  /// The composer's microphone (the platform's speech recognition).
+  bool get dictation => _v('dictation');
+
+  /// The composer's slash commands.
+  bool get commands => _v('commands');
+
+  /// `/orchestrate`: a message run as a graph of agents.
+  bool get orchestrate => _v('orchestrate');
+
+  /// The context meter (shown when a token budget is set).
+  bool get contextMeter => _v('contextMeter');
+
+  /// The person's MCP servers: their tools, their questions, their panel.
+  bool get mcp => _v('mcp');
+
+  /// The apps of MCP servers, drawn in the chat.
+  bool get mcpApps => _v('mcpApps');
+
   /// The model may fetch from the network (`web_fetch`), from [egressHosts] only.
   bool get egress => _v('egress');
 
@@ -201,7 +225,20 @@ class DemoSettings {
   Map<String, Object?> toStored() => {'v': settingsVersion, 'set': storableSettings(_set)};
 }
 
-const settingsVersion = 1;
+/// 2: the chat's feature switches (the thinking chip, attachments, dictation, commands,
+/// `/orchestrate`, the context meter, MCP and its apps). A version 1 record is read as it is: what
+/// it does not have follows the defaults ([migrateSettings]).
+const settingsVersion = 2;
+
+/// A stored record of any version this build knows, as this version's settings map - or null
+/// (another shape, a newer version): then the defaults.
+Map<String, Object?>? migrateSettings(Object? raw) {
+  if (raw is! Map || raw['set'] is! Map) return null;
+  final v = raw['v'];
+  if (v != 1 && v != settingsVersion) return null;
+  // 1 -> 2 added fields only: every one of them has a default, nothing is renamed.
+  return Map<String, Object?>.from(raw['set'] as Map);
+}
 
 /// The demo shows the most the library can do, so every capability the Dart core has is ON by
 /// default (the web demo's rule). Consent stays as this demo had it: ask before a change.
@@ -231,6 +268,15 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   'history': true,
   'filesPanel': true,
   'messageLimit': true,
+  // The chat's own features, each a switch (version 2 of the record).
+  'thinkingChip': true,
+  'attachments': true,
+  'dictation': true,
+  'commands': true,
+  'orchestrate': true,
+  'contextMeter': true,
+  'mcp': true,
+  'mcpApps': true,
   'lang': 'en',
   'skin': 'default',
   'preset': 'default',
@@ -314,6 +360,7 @@ class ModelChoice {
     this.customModelIds = const {},
     this.ownServerUrl = '',
     this.backend = '',
+    this.sessions = const {},
   });
 
   /// A [ModelOption.id].
@@ -328,16 +375,22 @@ class ModelChoice {
   /// An agent-protocol server's address.
   final String backend;
 
+  /// The session last open on each server, by the server's address: reopened after a restart.
+  /// An id, never a credential.
+  final Map<String, String> sessions;
+
   ModelChoice copyWith({
     String? id,
     Map<String, String>? customModelIds,
     String? ownServerUrl,
     String? backend,
+    Map<String, String>? sessions,
   }) => ModelChoice(
     id: id ?? this.id,
     customModelIds: customModelIds ?? this.customModelIds,
     ownServerUrl: ownServerUrl ?? this.ownServerUrl,
     backend: backend ?? this.backend,
+    sessions: sessions ?? this.sessions,
   );
 
   Map<String, Object?> toStored() => {
@@ -345,6 +398,10 @@ class ModelChoice {
     'customModelIds': {for (final e in customModelIds.entries) e.key: ?storableText(e.value)},
     'ownServerUrl': storableAddress(ownServerUrl) ?? '',
     'backend': storableAddress(backend) ?? '',
+    'sessions': {
+      for (final e in sessions.entries)
+        if (storableAddress(e.key) != null) e.key: ?storableText(e.value),
+    },
   };
 
   static ModelChoice fromStored(Object? raw) {
@@ -359,9 +416,23 @@ class ModelChoice {
       },
       ownServerUrl: raw['ownServerUrl'] is String ? raw['ownServerUrl'] as String : '',
       backend: raw['backend'] is String ? raw['backend'] as String : '',
+      sessions: {
+        if (raw['sessions'] case final Map<Object?, Object?> sessions)
+          for (final e in sessions.entries)
+            if (e.key is String && e.value is String) e.key as String: e.value as String,
+      },
     );
   }
 }
+
+/// The access token of an agent on a server: its name in the vault and the kind it is saved as.
+/// The vault binds it to the server's origin and answers it for no other.
+const serverCredentialRef = 'agent-server';
+const serverCredentialType = 'agent-server';
+
+/// The origin a server's token is bound to - null when [address] is not an address a token may
+/// go to: https, or http on this computer only, no `user:password@`.
+String? serverOriginOf(String address) => credentialOriginOf(serverCredentialType, address);
 
 /// A typed id as it may be stored: short, and not a credential (a key pasted into the wrong box
 /// is not written down).
@@ -390,10 +461,8 @@ class SettingsStore {
 
   Future<DemoSettings> load() async {
     final raw = await _records.record('settings').get(db);
-    if (raw is Map && raw['v'] == settingsVersion && raw['set'] is Map) {
-      return DemoSettings(Map<String, Object?>.from(raw['set'] as Map));
-    }
-    return DemoSettings();
+    final set = migrateSettings(raw);
+    return set == null ? DemoSettings() : DemoSettings(set);
   }
 
   Future<void> save(DemoSettings settings) =>
