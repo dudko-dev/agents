@@ -175,6 +175,14 @@ pub struct AgentConfig {
     /// the model starts, or a graph node, never mounts a `web_fetch` of its own: it reaches the
     /// network only through its caller's tools, picked by name.
     pub egress: Option<crate::tools::safe_fetch::EgressPolicy>,
+    /// Let the model SEARCH the web (the `web_search` tool: a short list of title / url /
+    /// snippet). Off (`None`) unless set. The library ships no key: pass a function (`engine` -
+    /// any search API) or name the built-in provider (`google`: Google Search through Gemini
+    /// grounding, its key named by `credential_ref` in `credentials`, read at each call). Its
+    /// request goes through the safe fetch, pinned to the search API; results the model could
+    /// not fetch under `egress` are left out. A tool of the same name in `tools` wins; a helper
+    /// or a graph node never mounts one of its own.
+    pub search: Option<crate::tools::web_search::SearchConfig>,
     pub prompts: Prompts,
     /// Mark the system prompt as a cache breakpoint, roll one over a step's tool loop and send
     /// OpenAI a prompt cache key per stage (default true).
@@ -284,6 +292,7 @@ impl AgentConfig {
             skills: vec![],
             learning: None,
             egress: None,
+            search: None,
             prompts: Prompts::default(),
             prompt_caching: None,
             prompt_cache: None,

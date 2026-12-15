@@ -171,6 +171,45 @@ pub struct ToolRun {
 }
 
 impl ToolRun {
+    /// A run of its own for a tool executed by the host, outside an agent (the Dart port's
+    /// `ToolRunContext`): its events go to `emit`, the tokens it spends to `add_usage` with
+    /// their phase. No gate, no budget, no helpers.
+    pub fn standalone(
+        run_id: impl Into<String>,
+        emit: impl Fn(AgentEvent) + Send + Sync + 'static,
+        add_usage: impl Fn(&Usage, &str) + Send + Sync + 'static,
+    ) -> Arc<ToolRun> {
+        let run_id = run_id.into();
+        Arc::new(ToolRun {
+            run_id: run_id.clone(),
+            step: None,
+            subagent: None,
+            shared: Arc::new(RunShared {
+                emit: Arc::new(emit),
+                step: Mutex::new(None),
+                cancel: CancellationToken::new(),
+                run_id,
+                approval: Arc::new(crate::tools::approval::ApprovalState::new(None)),
+                counter: Arc::new(CallCounter::new(0, None)),
+                clock: Arc::new(crate::tools::wait_clock::WaitClock::new()),
+                ask_user: None,
+                subagent: None,
+                add_usage: Arc::new(add_usage),
+                builtins: HashSet::new(),
+                discovered: Mutex::new(vec![]),
+                spawn: None,
+                skills: None,
+                elicitations: Arc::new(AtomicU32::new(0)),
+                control: None,
+                parent_mcp_skills: None,
+                journal: None,
+                max_tool_output_chars: usize::MAX,
+                step_writes: Mutex::new(None),
+                fetched: Mutex::new(vec![]),
+            }),
+        })
+    }
+
     /// Emit an event into the run's stream.
     pub fn emit(&self, event: AgentEvent) {
         (self.shared.emit)(event)
@@ -179,6 +218,11 @@ impl ToolRun {
     /// Count tokens a tool spent on a model of its own (phase `subagent`).
     pub fn add_usage(&self, usage: &Usage) {
         (self.shared.add_usage)(usage, "subagent")
+    }
+
+    /// Count tokens a tool spent, under the phase it names (`search` for a grounded web search).
+    pub fn add_usage_as(&self, usage: &Usage, phase: &str) {
+        (self.shared.add_usage)(usage, phase)
     }
 
     /// Cancelled when the run stops.

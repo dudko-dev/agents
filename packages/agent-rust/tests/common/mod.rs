@@ -65,6 +65,7 @@ impl Reply {
 
 #[derive(Clone, Debug)]
 pub struct Seen {
+    pub method: String,
     pub path: String,
     pub headers: Vec<(String, String)>,
     pub body: Value,
@@ -147,13 +148,9 @@ pub async fn serve_with(pick: impl Fn(usize, &Seen) -> Reply + Send + Sync + 'st
                 }
                 let head = String::from_utf8_lossy(&buf[..head_end]).to_string();
                 let mut lines = head.lines();
-                let path = lines
-                    .next()
-                    .unwrap_or("")
-                    .split(' ')
-                    .nth(1)
-                    .unwrap_or("")
-                    .to_string();
+                let first = lines.next().unwrap_or("");
+                let method = first.split(' ').next().unwrap_or("").to_string();
+                let path = first.split(' ').nth(1).unwrap_or("").to_string();
                 let headers = lines
                     .filter_map(|l| l.split_once(':'))
                     .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
@@ -161,6 +158,7 @@ pub async fn serve_with(pick: impl Fn(usize, &Seen) -> Reply + Send + Sync + 'st
                 let body = serde_json::from_slice(&buf[head_end..head_end + length])
                     .unwrap_or(Value::Null);
                 let request = Seen {
+                    method,
                     path,
                     headers,
                     body,

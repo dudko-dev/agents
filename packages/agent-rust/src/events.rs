@@ -150,7 +150,7 @@ pub enum AgentEvent {
     FinalReasoningDelta { delta: String },
     #[serde(rename = "final")]
     Final { text: String },
-    /// `phase`: `plan` | `execute` | `replan` | `synthesize` | `compact` | `subagent`
+    /// `phase`: `plan` | `execute` | `replan` | `synthesize` | `compact` | `subagent` | `search`
     #[serde(rename = "usage")]
     Usage { phase: String, usage: Usage },
     /// A call that is being made again. The retry's own number is not on the wire (the
