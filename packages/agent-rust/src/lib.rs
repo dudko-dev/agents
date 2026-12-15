@@ -113,7 +113,8 @@ pub use tools::safe_fetch::{
 };
 pub use tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
 pub use tools::web_fetch::{
-    WEB_FETCH_TOOL, WebFetchOptions, create_egress_tools, create_web_fetch_tool, html_to_text,
+    WEB_FETCH_TOOL, WebFetchFn, WebFetchOptions, create_egress_tools, create_web_fetch_tool,
+    html_to_text,
 };
 pub use tools::web_search::{
     SearchConfig, SearchEngine, SearchFreshness, SearchOptions, SearchResult, WEB_SEARCH_TOOL,

@@ -1699,6 +1699,19 @@ impl Agent {
                 remaining_steps: r.remaining.len(),
             }),
         });
+        if let Some(r) = &run.resumed {
+            run.ctx.log(
+                "info",
+                &format!(
+                    "[resume] continuing run {} from step {}/{} (iterations={}, revisions={})",
+                    r.run_id,
+                    r.trace.len(),
+                    r.trace.len() + r.remaining.len(),
+                    r.iterations,
+                    r.revisions
+                ),
+            );
+        }
         if let Some(port) = &port {
             port.attach(emit.clone());
         }

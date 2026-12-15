@@ -140,6 +140,17 @@ impl RunCtx {
         }
     }
 
+    /// A warning the Node core's stages emit as a `log` event (and this crate's browser-core
+    /// behaviour does not have): `on_warning`, the logger and the run's `log` event. The
+    /// warnings the browser core says to its logger only stay `warn` (agent-protocol's core
+    /// scenarios pin that).
+    pub fn warn_event(&self, message: &str) {
+        if let Some(w) = &self.config.on_warning {
+            w(message)
+        }
+        self.log("warn", message);
+    }
+
     /// A log line (`config.logger`, when `config.log_level` lets it through) and the `log`
     /// event of the run.
     pub fn log(&self, level: &str, message: &str) {

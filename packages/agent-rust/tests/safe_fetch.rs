@@ -1453,7 +1453,10 @@ fn open(port: u16) -> EgressPolicy {
 /// The tool outside a run: its result and the events it emitted (through a run's context, which
 /// a direct call has none of - see the agent tests below for the events).
 async fn run_tool(policy: EgressPolicy, input: Value) -> Result<Value, dudko_agent::Error> {
-    let tool = create_web_fetch_tool(&WebFetchOptions { policy });
+    let tool = create_web_fetch_tool(&WebFetchOptions {
+        policy,
+        fetch: None,
+    });
     (tool.execute)(input, ToolCallContext::outside_run()).await
 }
 
@@ -1521,7 +1524,12 @@ async fn guard_web_fetch_reads_text_only() {
 #[test]
 fn guard_web_fetch_is_read_only_only_when_the_policy_names_its_hosts() {
     // An open-internet GET is a way to leak data through the URL, so it asks like a write.
-    let tool = |policy| create_web_fetch_tool(&WebFetchOptions { policy });
+    let tool = |policy| {
+        create_web_fetch_tool(&WebFetchOptions {
+            policy,
+            fetch: None,
+        })
+    };
     assert!(!tool(policy()).read_only);
     assert!(
         !tool(EgressPolicy {
@@ -2004,5 +2012,45 @@ async fn a_lesson_records_the_pages_web_fetch_read_and_the_note_names_web_fetch(
     let systems = executor_systems.lock().unwrap();
     assert!(
         systems[0].contains("look for it before giving up (web_fetch can read documentation).")
+    );
+}
+
+#[tokio::test]
+async fn web_fetch_a_hosts_own_fetch_is_used_instead_of_the_safe_fetch() {
+    let asked: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+    let seen = asked.clone();
+    let fetch: dudko_agent::WebFetchFn = Arc::new(move |url: String, _init| {
+        seen.lock().unwrap().push(url.clone());
+        Box::pin(async move {
+            Ok(dudko_agent::SafeResponse::from_parts(
+                200,
+                url,
+                vec![("Content-Type".into(), "text/html; charset=utf-8".into())],
+                b"<html><head><title>Mine</title></head><body><p>from the host</p></body></html>"
+                    .to_vec(),
+            ))
+        })
+    });
+    // The policy names hosts: the tool is read-only; the request never reaches the policy.
+    let tool = create_web_fetch_tool(&WebFetchOptions {
+        policy: EgressPolicy {
+            allow: vec!["docs.example".into()],
+            ..policy()
+        },
+        fetch: Some(fetch),
+    });
+    assert!(tool.read_only);
+    let out = (tool.execute)(
+        json!({"url": "https://elsewhere.example/p"}),
+        ToolCallContext::outside_run(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(out["title"], "Mine");
+    assert!(out["text"].as_str().unwrap().contains("from the host"));
+    assert_eq!(out["untrusted"], json!(true));
+    assert_eq!(
+        asked.lock().unwrap().clone(),
+        vec!["https://elsewhere.example/p".to_string()]
     );
 }

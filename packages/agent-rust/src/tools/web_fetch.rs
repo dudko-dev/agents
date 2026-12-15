@@ -8,6 +8,7 @@ use crate::error::{Error, Result};
 use crate::events::AgentEvent;
 use crate::tools::safe_fetch::{EgressPolicy, FetchError, FetchInit, SafeFetch, SafeResponse};
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
+use futures::future::BoxFuture;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -364,11 +365,32 @@ pub fn describe_url(raw: &str) -> String {
     }
 }
 
+/// A fetch of the host's own for `web_fetch` (the Node core's `IWebFetchOptions.fetch`): the
+/// URL and the request in, a response out (`SafeResponse::from_parts` builds one). It is the
+/// host's to bound it - already bound to a policy: the tool does not apply `policy` to it.
+pub type WebFetchFn = Arc<
+    dyn Fn(String, FetchInit) -> BoxFuture<'static, std::result::Result<SafeResponse, FetchError>>
+        + Send
+        + Sync,
+>;
+
 /// What `create_web_fetch_tool` takes (`IWebFetchOptions`).
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct WebFetchOptions {
-    /// The policy the tool fetches under.
+    /// The policy the tool fetches under; with `fetch`, only what makes the tool read-only (a
+    /// policy that names its hosts).
     pub policy: EgressPolicy,
+    /// A fetch of your own (already bound to a policy), used instead of the safe fetch.
+    pub fetch: Option<WebFetchFn>,
+}
+
+impl std::fmt::Debug for WebFetchOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("WebFetchOptions")
+            .field("policy", &self.policy)
+            .field("fetch", &self.fetch.as_ref().map(|_| "<fn>"))
+            .finish()
+    }
 }
 
 fn input_schema() -> Value {
@@ -396,7 +418,7 @@ fn emit(ctx: &ToolCallContext, event: AgentEvent) {
     }
 }
 
-async fn web_fetch(fetch: Arc<SafeFetch>, input: Value, ctx: ToolCallContext) -> Result<Value> {
+async fn web_fetch(fetch: WebFetchFn, input: Value, ctx: ToolCallContext) -> Result<Value> {
     let url = input
         .get("url")
         .and_then(Value::as_str)
@@ -415,15 +437,14 @@ async fn web_fetch(fetch: Arc<SafeFetch>, input: Value, ctx: ToolCallContext) ->
     };
     let shown = describe_url(&url);
     let outcome = async {
-        let mut res = fetch
-            .fetch(
-                &url,
-                FetchInit {
-                    cancel: Some(ctx.cancel.clone()),
-                    ..FetchInit::default()
-                },
-            )
-            .await?;
+        let mut res = fetch(
+            url.clone(),
+            FetchInit {
+                cancel: Some(ctx.cancel.clone()),
+                ..FetchInit::default()
+            },
+        )
+        .await?;
         let content_type = res.header("content-type").unwrap_or_default();
         let bare_type = content_type.split(';').next().unwrap_or("").to_string();
         if !is_textual(&content_type) {
@@ -509,8 +530,15 @@ async fn web_fetch(fetch: Arc<SafeFetch>, input: Value, ctx: ToolCallContext) ->
 
 /// The `web_fetch` tool under `options.policy` (`createWebFetchTool`).
 pub fn create_web_fetch_tool(options: &WebFetchOptions) -> AgentTool {
-    let fetch = Arc::new(SafeFetch::new(&options.policy));
-    let read_only = !fetch.policy().allow.is_empty();
+    let safe = Arc::new(SafeFetch::new(&options.policy));
+    let read_only = !safe.policy().allow.is_empty();
+    let fetch: WebFetchFn = match &options.fetch {
+        Some(own) => own.clone(),
+        None => Arc::new(move |url: String, init: FetchInit| {
+            let safe = safe.clone();
+            Box::pin(async move { safe.fetch(&url, init).await })
+        }),
+    };
     define_tool(DESCRIPTION, input_schema(), move |input, ctx| {
         web_fetch(fetch.clone(), input, ctx)
     })
@@ -525,6 +553,7 @@ pub fn create_egress_tools(egress: Option<&EgressPolicy>) -> Option<ToolSet> {
         WEB_FETCH_TOOL.to_string(),
         create_web_fetch_tool(&WebFetchOptions {
             policy: policy.clone(),
+            fetch: None,
         }),
     );
     Some(tools)
