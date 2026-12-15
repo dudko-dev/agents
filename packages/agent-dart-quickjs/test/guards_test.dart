@@ -203,6 +203,14 @@ void main() {
       final r = await guest('"y".repeat(100000)', maxOutputChars: 1000);
       expect((r['result']! as String).length, lessThanOrEqualTo(1000));
       expect(r['truncated'], isTrue);
+      // Many small values: the serialized whole is what is capped (then it is text).
+      final many = await guest(
+        'Array.from({ length: 5000 }, (_, i) => "item " + i)',
+        maxOutputChars: 1000,
+      );
+      expect(many['result'], isA<String>(), reason: show(many));
+      expect((many['result']! as String).length, lessThanOrEqualTo(1000));
+      expect(many['truncated'], isTrue);
     });
   });
 
