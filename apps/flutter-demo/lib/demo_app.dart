@@ -7,6 +7,7 @@
 // live.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
@@ -17,12 +18,15 @@ import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import 'app/controls.dart';
 import 'app/empty_state.dart';
+import 'app/helpers.dart';
 import 'app/key_form.dart';
 import 'app/listings.dart';
 import 'app/look.dart';
 import 'app/providers.dart';
 import 'app/roles_screen.dart';
 import 'app/screens.dart';
+import 'app/tune_screen.dart';
+import 'app/tuning.dart';
 import 'app/unsaved.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
@@ -274,7 +278,9 @@ class DemoAppState extends State<DemoApp> {
         if (_listings.of(p) != null) p,
     ];
     if (connected.isEmpty) return null;
-    final listings = _listings.listingsOf(connected);
+    // The models as the person tuned them (a window, the way they call tools): the roles, the
+    // run's window and the helpers see them so (`tunedListings`).
+    final listings = tunedListings(_listings.listingsOf(connected), _listings.tunings);
     final m = _model;
     final operator = m.listed && connected.contains(_inUseId(m)) ? _inUseId(m)! : connected.first;
     final across = acrossOn(_listings.across, connected.length);
@@ -473,7 +479,7 @@ class DemoAppState extends State<DemoApp> {
     );
     final memory = _settings.learning ? _withMemory(config) : config;
     final roles = _roles;
-    final withRoles = roles == null || onDevice ? memory : _withRoles(memory, roles);
+    final withRoles = roles == null || onDevice ? memory : _withHelpers(_withRoles(memory, roles));
     return _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
   }
 
@@ -527,9 +533,20 @@ class DemoAppState extends State<DemoApp> {
   AgentConfig _withRoles(AgentConfig config, RolePicks roles) {
     ProviderModelSpec spec(RolePick p) => _specOn(p.provider, p.model.id)!;
     final window = windowOfModels([roles.smart.model, roles.medium.model, roles.cheap.model]);
-    return config.copyWith(
+    final tuned = tuneConfig(
+      config,
+      picks: roles,
+      tunings: _listings.tunings,
+      window: window > 0 ? window : null,
+      chatThinking: _settings.thinking != 'off',
+    );
+    // A role that calls tools through instructions makes the run prompted: the core's tool mode
+    // is one per run (`runFacts().prompted`).
+    final prompted = tiers.any((t) => !roles[t].model.tools);
+    return tuned.copyWith(
       model: spec(roles.medium),
       planner: spec(roles.smart),
+      toolMode: prompted ? 'prompted' : null,
       synthesizer: spec(roles.smart),
       executorTiers: roles.distinct > 1
           ? {ModelTier.light: spec(roles.cheap), ModelTier.strong: spec(roles.smart)}
@@ -543,6 +560,26 @@ class DemoAppState extends State<DemoApp> {
             ),
       clear: {if (roles.distinct <= 1) 'executorTiers'},
     );
+  }
+
+  /// The helpers on other providers' models (`ask_model`, `app/helpers.dart`): with more than
+  /// one provider connected, a profile per model the agent may hand a task to.
+  List<HelperProfile> get _helperProfiles {
+    final input = _rolesInput;
+    return input == null ? const [] : helperProfiles(input.listings, _nameOf);
+  }
+
+  /// [config] with `ask_model`: the run's workspace tools as the helpers' host tools (each call
+  /// through this run's consent gate); nothing of the memory - a helper gets no notes or lessons.
+  AgentConfig _withHelpers(AgentConfig config) {
+    final tool = helperToolOf(
+      _helperProfiles,
+      specOf: (p) => _specOn(p.provider, p.model.id),
+      credentials: _keys,
+      tools: createFileTools(_files),
+    );
+    if (tool == null) return config;
+    return config.copyWith(tools: {...?config.tools, helperTool: tool});
   }
 
   /// The notes changed (the assistant's tools, Settings, an Undo): the agent takes the new
@@ -570,6 +607,8 @@ class DemoAppState extends State<DemoApp> {
         : '${rebuildKeyOf(_settings, _effect, model, _choice)}|mcp${_settings.mcp ? _deps.mcp.version : 'off'}'
               '|roles${[for (final t in tiers) ?_roles?[t].key].join(',')}'
               '|mem${_settings.learning ? _facts.rev : 'off'}'
+              '|tune${_tuneKey()}'
+              '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -1005,6 +1044,10 @@ class DemoAppState extends State<DemoApp> {
   /// Whether a screen above the chat is open (a test reads it).
   List<String> get screens => [for (final e in _stack) e.name];
 
+  /// The listings, the roles' choices and the models' fine settings (a test reads them).
+  @visibleForTesting
+  ModelListings get listings => _listings;
+
   /// The provider's own model becomes the chat's (unless the chat already is on one of its).
   void _useProvider(DemoProvider p) {
     if (p.modelsIn(_options).any((m) => m.id == _choice.id)) return;
@@ -1388,51 +1431,42 @@ class DemoAppState extends State<DemoApp> {
   }
 
   /// A model's fine settings (the app's `tune` screen, "Fine settings"): its entry carries
-  /// `provider|model id`. A STUB for now - the model and what the app sets by itself; the
-  /// fields (window, thinking, output cap) are a later stage's.
+  /// `provider|model id`.
   void _openTune(String provider, ModelInfo model) =>
       _open2((name: 'tune', provider: '$provider|${model.id}'));
+
+  /// What of the fine settings is baked into the agent: the roles' models' overrides, and
+  /// whether the chat's thinking chip overrides theirs.
+  String _tuneKey() {
+    final roles = _roles;
+    if (roles == null || _listings.tunings.isEmpty) return '';
+    return [
+      for (final t in tiers)
+        jsonEncode(_listings.tunings[tuningKey(roles[t].provider, roles[t].model.id)]?.toJson()),
+      _settings.thinking != 'off',
+    ].join(',');
+  }
 
   Widget _tuneScreen(BuildContext context, String entry) {
     final cut = entry.indexOf('|');
     final provider = entry.substring(0, cut);
     final id = entry.substring(cut + 1);
-    final model = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
-    final window = model?.contextWindow;
+    final model =
+        _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull ??
+        ModelInfo(id: id, label: id, tools: true);
     return AppScreen(
       key: ValueKey('tune-$entry'),
       title: 'Fine settings',
       onBack: () => unawaited(_leave()),
       onClose: () => unawaited(_leave(all: true)),
       children: [
-        const Lead(
-          'Advanced. The app sets all of this by itself: change a field only when this model '
-          'does not run well. Each field says what Auto gives.',
-        ),
-        AppCard(
-          key: const ValueKey('tune-model'),
-          child: Gapped(
-            gap: 6,
-            children: [
-              Text(
-                model?.label ?? id,
-                style: DemoLook.read(context).text(size: 18, weight: FontWeight.w600),
-              ),
-              Text(
-                [
-                  _nameOf(provider),
-                  if (window != null && window > 0)
-                    'Auto: ~${compactTokens(window)} tokens of context (from the provider)',
-                ].join(' · '),
-                style: DemoLook.read(context).text(size: 14, color: DemoLook.read(context).muted),
-              ),
-            ],
-          ),
-        ),
-        const AppNote(
-          'This demo runs every model on Auto: its context window, thinking and output cap are '
-          'set by the app. Changing them here comes in a later version.',
-          key: ValueKey('tune-later'),
+        TuneFields(
+          provider: provider,
+          providerName: _nameOf(provider),
+          model: model,
+          tuning: _listings.tuningOf(provider, id),
+          onTune: (patch) => unawaited(_listings.tune(provider, id, patch)),
+          onReset: () => unawaited(_listings.resetTuning(provider, id)),
         ),
       ],
     );
