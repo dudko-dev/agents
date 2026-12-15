@@ -33,9 +33,12 @@ class ScriptedReply {
 typedef Script = ScriptedReply Function(Map<String, Object?> request);
 
 class LocalOpenAI {
-  LocalOpenAI._(this._server, this.requests);
+  LocalOpenAI._(this._server, this.requests, this.authorizations);
   final HttpServer _server;
   final List<Map<String, Object?>> requests;
+
+  /// The `authorization` header of each request, in the order of [requests].
+  final List<String?> authorizations;
   String get baseURL => 'http://127.0.0.1:${_server.port}/v1';
   Future<void> close() => _server.close(force: true);
 }
@@ -163,6 +166,7 @@ String _jsonBody(ScriptedReply r) {
 /// Start the endpoint on an ephemeral port; [script] decides each answer.
 Future<LocalOpenAI> startLocalOpenAI(Script script) async {
   final requests = <Map<String, Object?>>[];
+  final authorizations = <String?>[];
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((req) async {
     final body = await utf8.decoder.bind(req).join();
@@ -173,6 +177,7 @@ Future<LocalOpenAI> startLocalOpenAI(Script script) async {
     }
     final parsed = (jsonDecode(body.isEmpty ? '{}' : body) as Map).cast<String, Object?>();
     requests.add(parsed);
+    authorizations.add(req.headers.value('authorization'));
     final reply = script(parsed);
     if (reply.after != null) await reply.after;
     final res = req.response;
@@ -201,7 +206,7 @@ Future<LocalOpenAI> startLocalOpenAI(Script script) async {
       // The client went away (a stop).
     }
   });
-  return LocalOpenAI._(server, requests);
+  return LocalOpenAI._(server, requests, authorizations);
 }
 
 /// The system prompt of a request ('' when none).

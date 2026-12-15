@@ -101,6 +101,17 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `dynamic`, `role`, `tools`), `subagent.event` (the child's events nested, at any depth),
   `subagent.complete`, `subagent.error` (`stopped` when the host stopped it); the child's tokens
   charged to the parent (`usage`, phase `subagent`).
+  A subagent the host defines can run in ANOTHER ISOLATE on the Dart VM (the browser core's
+  `isolation: 'worker'`): `createSubagentTool(worker: subagentIsolateWorker(resolveModel: ...),
+  workerConfig: SubagentWorkerConfig(model: ..., ...))` instead of `config`. The isolate runs
+  `serveSubagentWorker` and speaks the browser core's worker protocol message for message (`run`,
+  `abort`, `tool-result`, `tool-wait` in; `event`, `tool-call`, `done`, `error` out). Only data
+  crosses: the config (no functions, the toJson shape), the API key - read from the PARENT's
+  `credentials` at each call, the isolate holds no store - and the host tools as names and
+  schemas. Every call of a host tool runs back here behind the parent's consent gate and budgets;
+  the child's own gate allows only `autopilot` (any other mode is `read-only`: it cannot ask), and
+  only `allow` / `deny` rules reach it. A stop posts `abort` and kills the isolate; the time a
+  person spends answering a host tool's question stops the child's clock (`tool-wait`).
 - **The decision model** (`decisionModel`, `decision`): a [DecisionModel] of yours, or a
   `DecisionModelSpec` the agent resolves - Google's, OpenAI's and OpenRouter's Decisions APIs, or an
   OpenAI-compatible server of yours that returns token logprobs (the question as a lettered
@@ -364,8 +375,7 @@ What the browser core has and this package does not:
   checkpoints through `ContextStore` / `RunPersistence` (`MemoryStore`, `MemoryRunStore` here).
 - **An on-device ENGINE** (WebLLM, the `web-llm` provider type): the seam is here
   (`OnDeviceRuntime`); an engine is the host's.
-- **A subagent in a Web Worker** (`isolation: 'worker'`, `serveSubagentWorker`) and the media
-  fitter's worker.
+- **The media fitter's worker**.
 - **The Decisions API through the AI SDK** (`decisionModelFromAiSdk`) and a model given as a bare
   AI SDK object or gateway model id: a model is a `LanguageModel` of this package or a spec.
 - **The signed-thinking guard that DROPS blocks** (`createSignedThinkingGuard`): this port sends
@@ -424,8 +434,12 @@ What the browser core has and this package does not:
   The SDK's warnings (a level was mapped) are not reported. There is no WebLLM switch
   (`extra_body.enable_thinking`): the port runs no model on the device.
 - **Errors in events** are their messages (the TypeScript core's errors serialise the same way).
-- **Subagents run in this isolate**: the browser core can also run a subagent in a Web Worker
-  (`worker`, `workerConfig`); here every child is in-process. A profile is a function over the
+- **Subagents in a worker**: on the Dart VM the worker is an isolate (`subagentIsolateWorker`,
+  the same protocol messages); on the web a child runs in-process, because a Web Worker there is
+  a second compiled program (`dart compile js` of the host's own entry with `serveSubagentWorker`)
+  the package cannot ship for the host - a host that builds one gives it as its own
+  `SubagentWorkerPort`. A profile's `apply` is refused with a worker (a function cannot cross);
+  its `workerConfig` overlay is used instead. A profile is a function over the
   base config (`SubagentProfile.apply`) rather than a partial config object. The subagent tools'
   input reaches them unchecked (`AgentTool.rawInput`, as the AI SDK's `jsonSchema()` without a
   validator), so `spawn_subagent` REFUSES an unknown key instead of the schema check dropping it.
