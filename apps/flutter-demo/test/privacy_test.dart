@@ -275,22 +275,45 @@ void main() {
       final base = {...baseSettings, 'runJs': true};
       final s = store(TargetPlatform.android).defaultsOver(base);
       expect(s['mcpApps'], isFalse);
-      expect(s['runJs'], isFalse, reason: 'applies once the app has run_js');
+      expect(s['runJs'], isFalse);
       expect(s['runSql'], base['runSql']);
-      expect(
-        store(TargetPlatform.android).defaultsOver(baseSettings).containsKey('runJs'),
-        baseSettings.containsKey('runJs'),
-      );
+      // The app has run_js, so the store default is real, not a name nobody reads.
+      expect(baseSettings['runJs'], isTrue);
+      expect(store(TargetPlatform.android).defaultsOver(baseSettings)['runJs'], isFalse);
       if (!storeBuild) {
         expect(
           const Distribution(store: false, platform: TargetPlatform.android).defaultsOver(base),
           same(base),
         );
         expect(defaultSettings['mcpApps'], baseSettings['mcpApps']);
+        expect(defaultSettings['runJs'], isTrue);
       } else {
         expect(defaultSettings['mcpApps'], isFalse);
+        expect(defaultSettings['runJs'], isFalse);
       }
     });
+
+    testWidgets(
+      'GUARD: run_js is off by default in the store build, on otherwise; the switch turns '
+      'it on',
+      (tester) async {
+        final h = await harness(tester);
+        final app = await pumpApp(tester, h);
+        if (storeBuild) {
+          expect(app.settings.runJs, isFalse);
+          expect(h.config.sandbox, isNull, reason: 'no sandbox at all');
+          expect(h.config.excludedTools, contains(runJsTool));
+          await openSettings(tester, 'app');
+          await tap(tester, find.byKey(const ValueKey('runjs-switch')));
+          expect(app.settings.runJs, isTrue);
+          expect(h.config.sandbox, isNotNull);
+        } else {
+          expect(app.settings.runJs, isTrue);
+          expect(h.config.sandbox, isNotNull);
+          expect(h.config.excludedTools ?? const <String>[], isNot(contains(runJsTool)));
+        }
+      },
+    );
 
     testWidgets('GUARD: no agent on a server - no card, its start-up option ignored', (
       tester,
