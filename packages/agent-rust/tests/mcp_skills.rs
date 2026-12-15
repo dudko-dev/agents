@@ -197,38 +197,38 @@ fn guard_consent_never_refused_in_the_run_allowed_the_server_the_skill_in_that_o
     let mut grants = McpSkillGrants::default();
     let mut run = McpSkillRunConsent::default();
     assert_eq!(
-        decide_mcp_skill_consent(Never, "s", "k", &grants, &run),
+        decide_mcp_skill_consent(Never, "s", "k", false, &grants, &run),
         McpSkillDecision::Allow
     );
     assert_eq!(
-        decide_mcp_skill_consent(OncePerSkill, "s", "k", &grants, &run),
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run),
         McpSkillDecision::Ask
     );
     record_mcp_skill_consent(OncePerSkill, "s", "k", true, false, &mut grants, &mut run);
     assert_eq!(
-        decide_mcp_skill_consent(OncePerSkill, "s", "k", &grants, &run),
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run),
         McpSkillDecision::Allow
     );
     // A new run: once-per-skill holds, ask does not.
     let mut run2 = McpSkillRunConsent::default();
     assert_eq!(
-        decide_mcp_skill_consent(OncePerSkill, "s", "k", &grants, &run2),
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run2),
         McpSkillDecision::Allow
     );
     assert_eq!(
-        decide_mcp_skill_consent(Ask, "s", "k", &grants, &run2),
+        decide_mcp_skill_consent(Ask, "s", "k", false, &grants, &run2),
         McpSkillDecision::Ask
     );
     // "Always for this server".
     grants.servers.insert("s".into());
     assert_eq!(
-        decide_mcp_skill_consent(Ask, "s", "k", &grants, &run2),
+        decide_mcp_skill_consent(Ask, "s", "k", false, &grants, &run2),
         McpSkillDecision::Allow
     );
     // A no in this run outranks every grant.
     run2.denied.insert("k".into());
     assert_eq!(
-        decide_mcp_skill_consent(OncePerSkill, "s", "k", &grants, &run2),
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run2),
         McpSkillDecision::Deny
     );
     // A refusal is recorded for the run only; a yes under `ask` is not kept past it.
@@ -349,7 +349,10 @@ async fn connect(
 ) -> ConnectedMcp {
     let mut cfg = McpHttpServerConfig::new(s.url());
     cfg.protocol = McpProtocolMode::Modern;
-    cfg.skills = Some(McpSkillsOptions { consent });
+    cfg.skills = Some(McpSkillsOptions {
+        consent,
+        dynamic: false,
+    });
     let opts = ConnectMcpOptions {
         on_log: logs.map(|l| -> McpLog {
             Arc::new(move |level: &str, m: &str| l.lock().unwrap().push(format!("{level} {m}")))
@@ -430,13 +433,13 @@ async fn guard_verified_a_digest_a_frontmatter_that_differs_a_file_changed_nothi
     }
     assert!(logs.lock().unwrap().join("\n").contains("refused"));
     let err = cat
-        .load(&uri_of(&cat, "tampered"), None)
+        .load(&uri_of(&cat, "tampered"), None, None)
         .await
         .unwrap_err()
         .to_string();
     assert!(err.contains("(digest)"), "{err}");
     let err = cat
-        .load(&uri_of(&cat, "drifted"), None)
+        .load(&uri_of(&cat, "drifted"), None, None)
         .await
         .unwrap_err()
         .to_string();
@@ -444,7 +447,7 @@ async fn guard_verified_a_digest_a_frontmatter_that_differs_a_file_changed_nothi
     // An honest skill, then one of its files changes on the server: refused against the entry
     // the skill was loaded with.
     let loaded = cat
-        .load(&uri_of(&cat, "pdf-processing"), None)
+        .load(&uri_of(&cat, "pdf-processing"), None, None)
         .await
         .unwrap();
     assert!(loaded.body.contains("PDF-PROCESSING-BODY"));

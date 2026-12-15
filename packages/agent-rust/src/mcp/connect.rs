@@ -734,11 +734,22 @@ async fn attempt(
                 &format!("[mcp] {name}: the server does not offer skills ({MCP_SKILLS_EXTENSION})"),
             );
         } else {
+            let directory_read = mcp_skills_capability_of(&hs.capabilities)
+                .and_then(|c| c.get("directoryRead"))
+                == Some(&Value::Bool(true));
+            // A skill that changed on the server (a directory read showed it): the host lists
+            // the server's skills again between runs, as for a tool list change.
+            let on_changed = shared.opts.on_tools_changed.clone().map(|notify| {
+                let name = name.to_string();
+                Arc::new(move || notify(&name)) as Arc<dyn Fn() + Send + Sync>
+            });
             let catalog = Arc::new(McpSkillCatalog::new(
                 name,
                 t.clone(),
                 shared.log.clone(),
-                skills_setting.and_then(|s| s.consent),
+                skills_setting.unwrap_or_default(),
+                directory_read,
+                on_changed,
             ));
             catalog.refresh().await;
             skills = Some(catalog);

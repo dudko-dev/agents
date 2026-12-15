@@ -386,9 +386,7 @@ async fn build_agent(
     };
     // The skills of the MCP servers behind the mounted tools (`skills` on a server's config).
     let skill_sources = crate::mcp::shared::collect_mcp_skill_sources(&config.tools);
-    let book = if config.skills.is_empty()
-        && config.learning.is_none()
-        && skill_sources.iter().all(|s| s.skills().is_empty())
+    let book = if config.skills.is_empty() && config.learning.is_none() && skill_sources.is_empty()
     {
         None
     } else {
@@ -396,6 +394,7 @@ async fn build_agent(
             config.skills.clone(),
             &skill_sources,
             config.mcp_skills.and_then(|m| m.consent),
+            Arc::new(crate::mcp::McpSkillSnapshotMemory::default()),
             &warn,
         )?))
     };
@@ -485,7 +484,7 @@ async fn build_agent(
             create_load_skill_tool(book.clone()),
         ));
         // A file of a skill: only an MCP server's skills bundle any here.
-        if book.has_mcp() {
+        if book.has_files() {
             builtin.push((
                 READ_SKILL_FILE_TOOL.to_string(),
                 create_read_skill_file_tool(book.clone()),
@@ -892,6 +891,9 @@ impl Agent {
     /// agent without `mcp_servers` has nothing to close. Dropping the last handle of the agent
     /// ends a stdio server's process too, without the orderly goodbye.
     pub async fn close(&self) {
+        if let Some(book) = &self.core.book {
+            book.release_mcp();
+        }
         if let Some(mcp) = &self.core.mcp {
             mcp.close().await;
         }
