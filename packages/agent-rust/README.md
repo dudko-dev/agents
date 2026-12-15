@@ -133,10 +133,12 @@ failure, the step is reported as blocked and the replanner decides what is next.
   as `subagent.event`).
 - **Skills and lessons**: `skills` (`load_skill`) and `learning` (`save_skill` / `forget_skill`
   behind the gate, a secret scan, caps, a `SkillStore`).
-- **MCP** (`dudko_agent::mcp`, see [MCP](#mcp) below): `connect_mcp_http` mounts the tools of
-  remote MCP servers - Streamable HTTP in both protocol revisions, the legacy HTTP+SSE transport,
-  OAuth 2.1, enterprise-managed authorization, MCP skills, elicitation (a server's question to
-  the person in the middle of a tool call).
+- **MCP** (`dudko_agent::mcp`, see [MCP](#mcp) below): `mcp_servers` in the config (the
+  agent connects and closes them), or `connect_mcp_http` / `connect_mcp_servers` for a host that
+  mounts the tools itself - remote servers over Streamable HTTP in both protocol revisions and
+  the legacy HTTP+SSE transport, local servers as child processes over stdio, OAuth 2.1 (tokens
+  in memory or in a 0600 file), enterprise-managed authorization, MCP skills, elicitation (a
+  server's question to the person in the middle of a tool call).
 - **Run persistence** (`AgentConfig.persistence`: a host's `RunPersistence`, `MemoryRunStore`
   here): a `RunSnapshot` at the start, after every step and at the end
   (`on_run_start` / `on_step_complete` / `on_run_complete`), and
@@ -195,7 +197,72 @@ mcp.close().await;
 ```
 
 A server that fails does not fail the others: `results()` says which connected, why one did not,
-and whether it needs an authorization. What `McpHttpServerConfig` takes (the cores' fields):
+and whether it needs an authorization.
+
+Or let the agent connect them itself (`mcp_servers`, the Node core's `mcpServers`) - remote
+servers over HTTP and local ones started as child processes (stdio):
+
+```rust,no_run
+# use dudko_agent::{AgentConfig, ProviderModelSpec, create_agent};
+# async fn demo() -> dudko_agent::Result<()> {
+use dudko_agent::mcp::{McpHttpServerConfig, McpStdioServerConfig};
+
+let mut config = AgentConfig::new(ProviderModelSpec::new("anthropic", "claude-sonnet-4-5"));
+config.mcp_servers.insert(
+    "docs".into(),
+    McpHttpServerConfig::new("https://mcp.example/mcp").into(),
+);
+let mut files = McpStdioServerConfig::new("npx", ["-y", "@modelcontextprotocol/server-filesystem", "."]);
+files.env = Some(vec![("LOG_LEVEL".into(), "warn".into())]);
+config.mcp_servers.insert("files".into(), files.into());
+let agent = create_agent(config).await?;
+for server in agent.mcp_results() {
+    println!("{}: connected {} {:?}", server.name, server.connected, server.error);
+}
+// ... agent.run(...) ...
+agent.close().await; // sessions ended, the stdio server's process ended
+# Ok(())
+# }
+```
+
+`create_agent` connects them (each under `connect_timeout_ms`, or `mcp_connect_timeout_ms`,
+default 30 s), mounts their tools as `server__tool` beside `tools` (a host's own tool under the
+same name is a configuration error), and `Agent::close` closes them. `fail_on_no_tools` fails
+`create_agent` when servers are named and none connected; `on_elicitation` / `elicitation` are
+the questions' handler and caps (below). A helper and a graph node use the mounted tools: they
+never connect, or start a server's process, again. `connect_mcp_servers` is the same connector
+for a host that wants the connection itself (`connect_mcp_http` takes HTTP servers only).
+
+**A stdio server** (`McpStdioServerConfig`: `command`, `args`, `env`, `cwd`, `connect_timeout_ms`,
+`request_timeout_ms`, `stderr`, `protocol`, `skills`) is a child process; the messages are
+JSON-RPC, one a line, on its stdin and stdout (a line that is not JSON - a banner, a debug line -
+is passed over). Its stderr is inherited by default, so its log shows in the host's terminal;
+`stderr: McpStdioStderr::Discard` drops it, and `McpStdioStderr::Log` (for a host without a
+terminal) says it through `on_log` at `info`, bounded: the pipe is read to its end (a full pipe
+would stop the server), each line clipped to 2 KiB as it comes (never held whole) with its control
+characters taken out, and at most 200 lines a process, then one note. What starting a process
+keeps:
+
+- `command` is an executable and `args` its argv, handed to the system as they are - never a line
+  for a shell;
+- the process does NOT get this process's environment: only `HOME`, `LOGNAME`, `PATH`, `SHELL`,
+  `TERM` and `USER` (the MCP SDK's list; its Windows list on Windows; a value that is a shell
+  function is left out), with `env` over them. A key in the host's environment reaches a server
+  only when `env` names it;
+- a line of its stdout is read up to 10 MB and refused past it (the process is then ended); its
+  stderr, when it is logged, is bounded as said above;
+  every request and the connect have their deadlines, as over HTTP;
+- the process is ended when the connection closes (its stdin is closed; after 2 s it is killed)
+  and killed when the connection, or the agent, is dropped without a close;
+- a process that ends is NOT started again: a call in flight fails (it is never sent twice - a
+  tool call may not be safe to repeat) and every later call fails at once, until the host builds
+  the connection, or the agent, again;
+- `protocol` `Auto` / `Modern` ask `server/discover` of a SECOND, short-lived process started
+  from the same command (a server that exits on a request it does not know must not take the
+  session's process with it; its stderr is discarded): the command runs twice per connect. A
+  server that does not answer within 5 s (or half the connect's time) is a 2025 one.
+
+What `McpHttpServerConfig` takes (the cores' fields):
 
 - `protocol`: `Legacy` (2025-11-25 and older, the default), `Modern` (2026-07-28: stateless, one
   request per call, `server/discover`) or `Auto` (the newest the server answers).
@@ -210,21 +277,42 @@ and whether it needs an authorization. What `McpHttpServerConfig` takes (the cor
   registration or a client ID metadata document, PKCE (S256), a single-use `state`, the `iss`
   check (RFC 9207), the resource indicator (RFC 8707) and refresh. The host opens the browser
   (`McpOAuthProviderOptions.on_redirect`) and hands the callback back (`finish_mcp_oauth`); tokens
-  live in the host's `McpOAuthStorage` (`MemoryOAuthStorage` here: persistence is a later
-  stage), under a namespace bound to the server's origin, path and query. Or
+  live in the host's `McpOAuthStorage` - `MemoryOAuthStorage`, or `FileOAuthStorage` (a JSON
+  file, the Node core's `FileOAuthStore`: mode 0600 in a directory made 0700, every write through
+  a temporary file and a rename, so a reader never sees a part of it and a crash loses no token;
+  `FileOAuthStorage::default_path()` is `~/.agent/mcp-oauth.json`; writes are serialized in one
+  process only - two processes sharing a file can lose an update) - under a namespace bound to
+  the server's origin, path and query, so servers sharing one file never share a token. Or
   `McpAuth::Enterprise(provider)` - enterprise-managed authorization (ID-JAG): the host's
   `get_id_token`, the IdP's token exchange, the JWT-bearer grant at the MCP authorization
-  server, each hop with a client secret or a `private_key_jwt` assertion signed by the host's
-  `EnterpriseAssertionSigner` (the crate never holds a private key).
+  server, each hop with a client secret or a `private_key_jwt` assertion signed by an
+  `EnterpriseAssertionSigner`: the host's own (a keystore, a KMS - the key is never read), or a
+  key held here, `EnterprisePrivateKey::from_jwk` / `from_pem` (PKCS#8, SEC1 `EC PRIVATE KEY`
+  or PKCS#1 `RSA PRIVATE KEY`; `from_pkcs8_pem` takes PKCS#8 only): an EC P-256, P-384 or P-521
+  key, or an RSA key (signed by `ring`; P-521 by `p521`). A held key signs only under an
+  algorithm it is a key for (ES256, ES384, ES512, RS* / PS*), is refused when it is not a fitting private key, and nothing of it
+  appears in an error, in `Debug` or in a log (its private members are struck out of what a
+  server answers, on both hops, as the Node core's are).
 - `skills`: the server's skills (the `io.modelcontextprotocol/skills` extension, 2026-07-28
   only) listed into the agent's skills as `<server>/<skill>`. A skill's `SKILL.md` is read only
   when the model loads it, verified against the listing (size, SHA-256 digest, frontmatter), and
   enters the context only after the person allowed it through `tool_approval.on_request` (the
   request carries `skill`, with the very text) - `consent`: `OncePerSkill` (the default), `Ask`
   (every run) or `Never` (a server the host vetted); `AgentConfig.mcp_skills` sets the agent's
-  default. Its files are read with `read_skill_file`, by a path its entry lists. While a run
-  acts on an MCP skill, a tool marked `code_execution(true)` is asked every time, whatever the
-  mode says.
+  default. Its files are read with `read_skill_file`, by a path its entry lists, and a
+  directory's listing by its path when the server declares `directoryRead` (bounded: depth 8,
+  64 directories, 512 files). While a run acts on an MCP skill, a tool marked
+  `code_execution(true)` is asked every time, whatever the mode says.
+  `load_skill` also takes a `uri` (`skill://...`, of a server connected with `skills`): the
+  skill is got by `skills/get` from the server that serves it (or the one named), counted
+  against the same caps, and asked about like a listed one. A NESTED skill (its URI inside
+  another skill's) is asked about on its own: a grant of the enclosing skill or of the server
+  does not cover it, and the card names the skill it is nested in. `skills.dynamic` takes a
+  server's GENERATED skills (`"resources": "dynamic"`, refused by default): the agent reads all
+  of one - `SKILL.md` and its directories, within the limits -, computes every digest itself
+  and holds that snapshot in memory (16 MiB a skill, 64 MiB an agent); the person approves that
+  copy and the model is given only that copy, never a later read. A server's live listing that
+  drifts from the snapshot is said, never served.
 
 - `ConnectMcpOptions.on_elicitation` (for all the servers of the connection): a server may ask
   the person for input in the middle of a tool call - a form (a flat object of strings, numbers,
@@ -247,7 +335,19 @@ and whether it needs an authorization. What `McpHttpServerConfig` takes (the cor
 Tools are mounted as `server__tool` (sanitized; `_2` on a clash; a name over 64 characters is
 skipped and said), `readOnlyHint` becomes `read_only`, `tools/list` is followed through its pages
 (at most 100, a repeated cursor ends it), a `list_changed` notice calls
-`ConnectMcpOptions.on_tools_changed` and `ConnectedMcp::refresh_server` lists again. A server's
+`ConnectMcpOptions.on_tools_changed` and `ConnectedMcp::refresh_server` lists again (a
+2026-07-28 server says it on a `subscriptions/listen` stream - over HTTP, and over a stdio
+server's pipe too). For the agent's own `mcp_servers` the new list is taken BETWEEN runs: never
+under a run, which keeps the tools it started with; a run waits for a refresh in flight.
+`Agent::reconnect()` connects every server afresh (only with no run in flight; the agent's
+approvals, usage, reasoning and memory are kept) and closes the old connections after the new
+ones are in place; a failed reconnect leaves the agent as it was. `Agent::close_with`
+(`CloseOptions { wait_for_runs, timeout_ms }`, default `false` / 30 s): no run starts after it;
+with `wait_for_runs` the runs in flight are waited for, and the MCP teardown gets what is left of
+the one budget - past it, the transports are abandoned, saying so.
+`McpHttpServerConfig.http_client` is a host's hand in the HTTP client of that server's requests
+and of its OAuth / enterprise flow (the Node core's `fetch`: a proxy, mTLS, root certificates,
+instrumentation); a redirect is still never followed. A server's
 `instructions` reach the planner and the executor as quoted data (`AgentConfig.mcp_instructions`:
 `None` renders them from the tools, `Some("")` turns them off).
 
@@ -262,7 +362,14 @@ stored; elicitation: only a flat form reaches a host, a server's text is cleaned
 what the form asked goes back (checked: types, limits, options, required), the caps per call and
 per run, the time limit, a helper's call refused, URL mode only when offered and only a safe
 link, events and logs with field names only, a handler's error reported by its kind only, no
-capability without a handler.
+capability without a handler; stdio (`tests/mcp_stdio.rs`): an argv and never a shell's line,
+the child's environment (the inherited list and the config, nothing else), the line bound, a
+logged stderr drained, clipped, cleaned and capped, the deadlines, the process ended on close and killed on drop, a process that exits fails its calls
+and is neither started nor sent to again; a refused agent config leaves no server process; the
+token file (`tests/mcp_parity.rs`: owner-only, a wider file replaced, written through a rename,
+its keys under the server's namespace, no token, key or path in its errors); a held key (signs
+only under its own algorithm, refused unless a fitting private key, never shown, struck out of
+what a server says back).
 
 ## Persistence and RunControl
 
@@ -412,12 +519,10 @@ deadline for the whole request).
 
 Nothing of these is in the public API, half-made or as a stub:
 
-- **Of MCP**: MCP Apps, an `input_required` request other than an elicitation (sampling,
-  roots: the call fails, saying so - as in the other cores), a skill loaded by URI, nested skills, generated
-  (`dynamic`) skills and their snapshots, directory reads of a skill, a private JWK given to the
-  enterprise provider (a signer only), token persistence (an in-memory store only), a stdio
-  transport, `mcp_servers` in the agent's config (a host calls `connect_mcp_http`, as in the
-  browser core).
+- **Of MCP**: an `input_required` request other than an elicitation (sampling, roots) fails
+  the call, saying so - as in the Node core, which serves neither. An encrypted PEM key and the
+  Node core's `KeyObject` (a held key is a JWK or an unencrypted PEM here). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
+  core's headless code has no part of it.
 - **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
   "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
   `settings.human` - the ui package's `pipeline-format`; the Dart port has none either: a host
@@ -438,8 +543,7 @@ Nothing of these is in the public API, half-made or as a stub:
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
 - The decision model (`decisionModel` / `decision`: a closed question asked before the
   replanner, triage and a pipeline's route call; the `decision` event, `usage.decisionCalls`),
-  static subagents (`createSubagentTool`), files of a host's own skill (`read_skill_file`
-  reads an MCP skill's).
+  static subagents (`createSubagentTool`).
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
   not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a
@@ -518,10 +622,22 @@ Nothing of these is in the public API, half-made or as a stub:
   a boolean or a string.
 - **One consent question at a time per run**: a second MCP skill asked about while a person
   decides waits for that answer (the other cores hold one pending question per skill).
-- **Enterprise assertions are signed by a host's `EnterpriseAssertionSigner`**; the other cores
-  also take a private JWK and sign with WebCrypto.
-- **The MCP client's HTTP client is the crate's own** (`mcp_http_client`: no redirects, rustls);
-  a host cannot pass its own `fetch`.
+- **Enterprise assertions are signed through `EnterpriseAssertionSigner`**: a host's own, or
+  `EnterprisePrivateKey` (a JWK, or a PEM in PKCS#8, SEC1 or PKCS#1; signed by `ring`, and a
+  P-521 key - ES512 - by RustCrypto's `p521`, which `ring` has not) where the Node core takes
+  `privateKey` (a JWK, any PEM, a `KeyObject`) and signs with `node:crypto`. An encrypted PEM is
+  refused.
+- **A stdio server's process is ended as the MCP SDK ends it** - its stdin closed, 2 s, `SIGTERM`
+  (Unix, through the `nix` crate), 2 s, a kill - and a dropped connection kills it at once; the
+  SDK has no such notion. On Windows there is no `SIGTERM`: the kill follows the first grace. A stdout line is bounded (10 MB, the
+  SDK's read buffer) per line here, per buffer there. A stdio server takes `request_timeout_ms`
+  and `stderr` (the Node core's stdio config has neither: its stderr is always inherited).
+- **`mcp_servers` is empty by default** (the Node core requires the field). `Agent::close()`
+  is `close_with(CloseOptions::default())` (the Node core's `close(opts?)`).
+- **A host's `fetch` is a builder hook**: `McpHttpServerConfig.http_client` gets reqwest's
+  `ClientBuilder` (a proxy, a client certificate, root certificates, headers) and returns it;
+  the crate sets "no redirect" after it, so a host cannot turn redirects back on (a Node host's
+  `fetch` can).
 
 ## Develop
 

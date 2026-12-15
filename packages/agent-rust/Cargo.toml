@@ -41,16 +41,30 @@ hyper-util = { version = "0.1", default-features = false, features = ["tokio", "
 subtle = { version = "2", default-features = false, optional = true }
 futures = "0.3"
 regex = "1"
+# A private key as the signer of an enterprise client assertion (`mcp/enterprise_key.rs`). In the
+# tree already through rustls: no new crate, only direct use.
+ring = "0.17"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "stream", "json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 thiserror = "2"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "io-util", "io-std", "net"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync", "io-util", "io-std", "net", "process"] }
 tokio-util = "0.7"
 indexmap = "2"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
+
+# SIGTERM to a stdio MCP server's process before it is killed (Unix): a safe wrapper of
+# `kill(2)`, as this crate forbids `unsafe`. MIT.
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", default-features = false, features = ["signal"] }
+
+# A held P-521 key for ES512 client assertions (`ring` has no P-521). RustCrypto, Apache-2.0 OR MIT.
+[dependencies.p521]
+version = "0.13"
+default-features = false
+features = ["ecdsa", "getrandom", "pkcs8", "std"]
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -61,7 +75,5 @@ unsafe_code = "forbid"
 type_complexity = "allow"
 
 [dev-dependencies]
-# The test ES256 key of the enterprise tests (already in the tree through rustls).
-ring = "0.17"
 # Paused time: the clocks of a call are tested without waiting a minute.
 tokio = { version = "1", features = ["test-util"] }
