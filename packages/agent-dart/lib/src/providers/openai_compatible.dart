@@ -26,6 +26,7 @@ class OpenAICompatibleModel extends LanguageModel {
     this.providerName = 'openai-compatible',
     http.Client? client,
     this.maxRetries = defaultMaxRetries,
+    this.reasoningHistory = ReasoningHistory.none,
   }) : baseURL = baseURL.replaceAll(RegExp(r'/+$'), ''),
        _client = client;
 
@@ -39,6 +40,10 @@ class OpenAICompatibleModel extends LanguageModel {
   final String providerName;
   final int maxRetries;
   final http.Client? _client;
+
+  /// Whether an assistant turn's reasoning goes back as `reasoning_content` (the AI SDK's
+  /// packages differ: see [ReasoningHistory]).
+  final ReasoningHistory reasoningHistory;
 
   @override
   String get provider => '$providerName.chat';
@@ -73,7 +78,7 @@ class OpenAICompatibleModel extends LanguageModel {
     return compact({
       'model': modelId,
       'max_tokens': o.maxOutputTokens,
-      'temperature': o.temperature,
+      'temperature': _fixedSampling ? null : o.temperature,
       'reasoning_effort': effort,
       // OpenAI's cache routing key (`promptCaching`): OpenAI's own API only - another endpoint
       // may refuse a field it does not know.
@@ -128,12 +133,27 @@ class OpenAICompatibleModel extends LanguageModel {
     },
   };
 
+  /// Moonshot's models whose sampling is fixed (`@ai-sdk/moonshotai`'s catalog, `sampling:
+  /// false`): a temperature is left out, as the SDK leaves it out.
+  bool get _fixedSampling =>
+      reasoningHistory == ReasoningHistory.moonshot && moonshotFixedSampling.contains(modelId);
+
   List<Map<String, Object?>> _messages(ModelCallOptions o) {
     final out = <Map<String, Object?>>[];
+    var lastUser = -1;
+    for (var i = o.messages.length - 1; i >= 0; i--) {
+      if (o.messages[i].role == 'user') {
+        lastUser = i;
+        break;
+      }
+    }
+    final deepseekV4 = !deepseekLegacyModel.hasMatch(modelId);
+    var index = -1;
     if (o.system != null && o.system!.isNotEmpty) {
       out.add({'role': 'system', 'content': o.system});
     }
     for (final m in o.messages) {
+      index++;
       switch (m.role) {
         case 'system':
           out.add({'role': 'system', 'content': m.text});
@@ -156,10 +176,12 @@ class OpenAICompatibleModel extends LanguageModel {
         case 'assistant':
           final text = m.content.whereType<TextPart>().map((p) => p.text).join();
           final calls = m.content.whereType<ToolCallPart>().toList();
+          final reasoning = _reasoningOf(m, before: index <= lastUser, deepseekV4: deepseekV4);
           out.add(
             compact({
               'role': 'assistant',
               'content': text,
+              'reasoning_content': reasoning,
               'tool_calls': calls.isEmpty
                   ? null
                   : [
@@ -183,6 +205,26 @@ class OpenAICompatibleModel extends LanguageModel {
       }
     }
     return out;
+  }
+
+  /// The `reasoning_content` of an assistant turn, as the AI SDK package of this provider sends
+  /// it: `@ai-sdk/openai-compatible` and `@ai-sdk/moonshotai` - the turn's reasoning when there
+  /// is any; `@ai-sdk/deepseek` - V4 and newer: on every turn (an empty one when the turn had
+  /// none), an older model (`deepseek-chat`, `deepseek-reasoner`, v1-v3): never before the last
+  /// user message.
+  String? _reasoningOf(ModelMessage m, {required bool before, required bool deepseekV4}) {
+    final parts = m.content.whereType<ReasoningPart>().toList();
+    switch (reasoningHistory) {
+      case ReasoningHistory.none:
+        return null;
+      case ReasoningHistory.nonEmpty || ReasoningHistory.moonshot:
+        final text = parts.map((p) => p.text).join();
+        return text.isEmpty ? null : text;
+      case ReasoningHistory.deepseek:
+        final kept = before && !deepseekV4 ? const <ReasoningPart>[] : parts;
+        if (kept.isEmpty) return deepseekV4 ? '' : null;
+        return kept.map((p) => p.text).join();
+    }
   }
 
   Map<String, Object?> _filePart(FilePart p) {
@@ -325,3 +367,37 @@ class OpenAICompatibleModel extends LanguageModel {
     yield FinishPart(finishReason: finish, usage: usage);
   }
 }
+
+/// How an assistant turn's reasoning goes back to the provider (`reasoning_content`).
+enum ReasoningHistory {
+  /// Not at all: OpenAI's Chat Completions, xAI, the gateway.
+  none,
+
+  /// When the turn has any (`@ai-sdk/openai-compatible`: your server, Qwen).
+  nonEmpty,
+
+  /// When the turn has any, and the fixed-sampling models without a temperature
+  /// (`@ai-sdk/moonshotai`: Kimi).
+  moonshot,
+
+  /// `@ai-sdk/deepseek`'s rule ([deepseekLegacyModel]).
+  deepseek,
+}
+
+/// The ids `@ai-sdk/deepseek` (3.0.94) gives the pre-V4 protocol (`deepseek-chat`,
+/// `deepseek-reasoner`, v1-v3): their reasoning before the last user message is dropped; every
+/// other id sends `reasoning_content` on every assistant turn.
+final deepseekLegacyModel = RegExp(
+  r'(^|[/.])deepseek-(?:chat|reasoner|v[1-3](?:\.\d+)?)(?=[-/:.]|$)',
+);
+
+/// The models `@ai-sdk/moonshotai` (3.0.100) lists with fixed sampling.
+const moonshotFixedSampling = {
+  'kimi-k2.5',
+  'kimi-k2.6',
+  'kimi-k2.7-code',
+  'kimi-k2.7-code-highspeed',
+  'kimi-k3',
+  'kimi-k3.1-pro',
+  'kimi-k3.1-pro-highspeed',
+};
