@@ -13,11 +13,16 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:sembast/sembast.dart';
 
+import 'tuning.dart';
+
 /// The demo's providers whose roles come from a listing (the app's cloud providers).
 const listedProviders = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi'];
 
 /// The store's key that holds the choices (a provider's id never has an underscore first).
 const _choicesKey = '_roles';
+
+/// The store's key that holds the models' fine settings (`settings.modelTunings`).
+const _tuningsKey = '_tunings';
 
 /// A listing read through [keyOf]: the provider's key, bound to its own endpoint.
 class _BoundKeys implements CredentialStore {
@@ -41,6 +46,7 @@ class ModelListings extends ChangeNotifier {
   Map<String, RoleModel> _choices = const {};
   bool? _across;
   RoleModel? _chatModel;
+  Map<String, ModelTuning> _tunings = const {};
   final Set<String> _reading = {};
   final Map<String, ProviderError> _errors = {};
 
@@ -55,6 +61,31 @@ class ModelListings extends ChangeNotifier {
 
   /// The one model chosen in the chat's menu for everything (`settings.chatModel`); null: Auto.
   RoleModel? get chatModel => _chatModel;
+
+  /// Every model's fine settings, by `provider|id` (empty: every model on Auto).
+  Map<String, ModelTuning> get tunings => _tunings;
+
+  /// One model's fine settings (Auto: empty).
+  ModelTuning tuningOf(String provider, String id) =>
+      _tunings[tuningKey(provider, id)] ?? const ModelTuning();
+
+  /// Change one model's fine settings: a null value is that field back to Auto (`onTune`).
+  Future<void> tune(String provider, String id, Map<String, Object?> patch) async {
+    _tunings = withTuning(_tunings, provider, id, patch);
+    notifyListeners();
+    await _saveTunings();
+  }
+
+  /// "Reset all to Auto" of one model.
+  Future<void> resetTuning(String provider, String id) async {
+    _tunings = {..._tunings}..remove(tuningKey(provider, id));
+    notifyListeners();
+    await _saveTunings();
+  }
+
+  Future<void> _saveTunings() => _store.record(_tuningsKey).put(db, {
+    for (final e in _tunings.entries) e.key: e.value.toJson(),
+  });
 
   bool isReading(String provider) => _reading.contains(provider);
   ProviderError? errorOf(String provider) => _errors[provider];
@@ -71,6 +102,10 @@ class ModelListings extends ChangeNotifier {
     for (final r in records) {
       if (r.key == _choicesKey) {
         _readChoices(r.value);
+        continue;
+      }
+      if (r.key == _tuningsKey) {
+        _tunings = parseTunings(r.value);
         continue;
       }
       final v = r.value;
@@ -210,6 +245,7 @@ class ModelListings extends ChangeNotifier {
     _choices = const {};
     _across = null;
     _chatModel = null;
+    _tunings = const {};
     notifyListeners();
   }
 }
