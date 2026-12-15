@@ -22,6 +22,7 @@ import 'package:dudko_agent_demo/settings/controls.dart';
 import 'package:dudko_agent_demo/settings/models.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_demo/settings/demo_settings.dart';
+import 'package:dudko_agent_demo/skills/skills_section.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -71,7 +72,7 @@ Future<DemoAppState> pumpApp(
   DeviceModels? models,
   LocalModelController<OnDeviceLanguageModel>? device,
   Map<String, String> options = const {},
-  Future<String> Function(Uri)? fetchSkill,
+  PickSkillFile? pickSkillFile,
   http.Client? remoteClient,
   McpServers? servers,
   bool listOnOpen = true,
@@ -94,7 +95,7 @@ Future<DemoAppState> pumpApp(
         models: models,
         device: device,
         options: options,
-        fetchSkill: fetchSkill,
+        pickSkillFile: pickSkillFile,
         remoteClient: remoteClient,
         openLink: (_) async {},
         listingClient: h.listings.client,
@@ -291,19 +292,18 @@ void main() {
     expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('confirm-yes')));
     expect(app.screens, ['settings']);
-    // A skill's draft is typed text too.
+    // A skill's review form is typed text too.
+    await pumpApp(tester, h, pickSkillFile: _pick('tone.md', _toneMd));
     await openSettings(tester, 'skills');
-    await tap(tester, find.text('Add a skill (SKILL.md)'));
-    await type(tester, 'skill-draft', '---\nname: x\n---');
+    await tap(tester, find.byKey(const ValueKey('skill-add')));
+    expect(find.byKey(const ValueKey('skill-review')), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('screen-close')));
     expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
     await tap(tester, find.text('Cancel'));
-    expect(app.screens, ['settings']);
-    // Nothing typed: no question.
-    await type(tester, 'skill-draft', '');
+    // Cancelled form: no question.
+    await tap(tester, find.byKey(const ValueKey('skill-review-cancel')));
     await tap(tester, find.byKey(const ValueKey('screen-close')));
     expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
-    expect(app.screens, isEmpty);
   });
 
   testWidgets('web search: off until turned on, then Google\'s own with its bound key', (
@@ -493,51 +493,35 @@ void main() {
     expect(h.built, hasLength(built), reason: 'the chat\'s look builds no agent');
   });
 
-  testWidgets('skills: switched off, added from a SKILL.md, removed', (tester) async {
+  testWidgets('skills: switched off, added from a file after a review, removed', (tester) async {
     final h = await harness(tester);
-    await pumpApp(tester, h);
+    var picked = _pick('tone.md', _toneMd);
+    await pumpApp(tester, h, pickSkillFile: () => picked());
     expect(h.config.skills?.map((s) => s.name), ['precise-answers']);
     await openSettings(tester, 'skills');
     await tap(tester, find.byKey(const ValueKey('skill-precise-answers')));
     expect(h.config.skills, isNull);
-    await tap(tester, find.text('Add a skill (SKILL.md)'));
-    await type(
-      tester,
-      'skill-draft',
-      '---\nname: tone\ndescription: Be brief.\n---\nShort answers.',
-    );
     await tap(tester, find.byKey(const ValueKey('skill-add')));
+    expect(find.byKey(const ValueKey('skill-review')), findsOneWidget);
+    expect(h.config.skills, isNull, reason: 'nothing added before the review is saved');
+    await tap(tester, find.byKey(const ValueKey('skill-review-save')));
     expect(h.config.skills?.map((s) => s.name), ['tone']);
     expect(h.config.skills!.single.content, 'Short answers.');
-    // A text that is no skill, or holds a key, is refused in words and changes nothing.
-    await type(tester, 'skill-draft', '---\nname: leak\ndescription: x\n---\nUse sk-${'a' * 24}.');
+    // The same name again: not kept until "Replace" is ticked.
     await tap(tester, find.byKey(const ValueKey('skill-add')));
-    expect(find.textContaining('no place for a key'), findsOneWidget);
+    expect(find.byKey(const ValueKey('skill-draft-replace-0')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('skill-review-save')));
+    expect(find.byKey(const ValueKey('skill-review')), findsOneWidget, reason: 'Add is off');
+    await tap(tester, find.byKey(const ValueKey('skill-review-cancel')));
+    // A file that is no skill is refused in words and changes nothing.
+    picked = _pick('notes.txt', 'hello');
+    await tap(tester, find.byKey(const ValueKey('skill-add')));
+    expect(find.byKey(const ValueKey('skill-error')), findsOneWidget);
+    expect(find.text('Choose a .md, .zip or .skill file.'), findsOneWidget);
     expect(h.config.skills?.map((s) => s.name), ['tone']);
-    await tap(tester, find.byKey(const ValueKey('remove-tone')));
+    await tap(tester, find.byKey(const ValueKey('skill-delete-tone')));
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
     expect(h.config.skills, isNull);
-  });
-
-  testWidgets('a skill imported from an address is parsed as data', (tester) async {
-    final h = await harness(tester);
-    final asked = <Uri>[];
-    await pumpApp(
-      tester,
-      h,
-      fetchSkill: (url) async {
-        asked.add(url);
-        return '---\nname: fetched\ndescription: From the web.\n---\nBe kind.';
-      },
-    );
-    await openSettings(tester, 'skills');
-    await tap(tester, find.text('Add a skill (SKILL.md)'));
-    await type(tester, 'skill-url', 'http://example.com/SKILL.md');
-    await tap(tester, find.byKey(const ValueKey('skill-import')));
-    expect(asked, isEmpty, reason: 'not https: never asked for');
-    await type(tester, 'skill-url', 'https://example.com/SKILL.md');
-    await tap(tester, find.byKey(const ValueKey('skill-import')));
-    expect(asked.single.host, 'example.com');
-    expect(h.config.skills?.map((s) => s.name), ['precise-answers', 'fetched']);
   });
 
   testWidgets('reset brings the defaults back', (tester) async {
@@ -1287,7 +1271,7 @@ void main() {
       final report = FlutterError.onError;
       FlutterError.onError = (details) => problems.add('$details');
       addTearDown(() => FlutterError.onError = report);
-      final app = await pumpApp(tester, h, size: size);
+      final app = await pumpApp(tester, h, size: size, pickSkillFile: _pick('tone.md', _toneMd));
       void inside(String where) {
         for (final finder in [find.byType(AppCard), find.byType(ProviderCard)]) {
           for (final e in finder.evaluate()) {
@@ -1310,11 +1294,18 @@ void main() {
       for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'app']) {
         await openSettings(tester, tab);
         if (tab == 'models') await tap(tester, find.text('Advanced'));
-        if (tab == 'skills') await tap(tester, find.text('Add a skill (SKILL.md)'));
+        if (tab == 'skills') await tap(tester, find.byKey(const ValueKey('skill-add')));
         inside(tab);
       }
       FlutterError.onError = report;
       expect(problems, isEmpty);
     });
   }
+}
+
+const _toneMd = '---\nname: tone\ndescription: Be brief.\n---\nShort answers.';
+
+PickSkillFile _pick(String name, String text) {
+  final bytes = Uint8List.fromList(utf8.encode(text));
+  return () async => PickedSkillFile(name: name, length: bytes.length, read: () async => bytes);
 }

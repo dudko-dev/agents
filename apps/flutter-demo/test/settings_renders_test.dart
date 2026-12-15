@@ -149,7 +149,6 @@ void main() {
             vault: vault,
             mcp: McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth'),
             device: device,
-            fetchSkill: (_) async => '',
             openLink: (_) async {},
           ),
         ),

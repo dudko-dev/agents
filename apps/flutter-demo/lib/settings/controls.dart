@@ -526,6 +526,8 @@ class TextBox extends StatefulWidget {
     this.app = false,
     this.trailing,
     this.invalid = false,
+    this.mono = false,
+    this.lines = 1,
   });
   final String value;
   final ValueChanged<String> onChanged;
@@ -549,6 +551,12 @@ class TextBox extends StatefulWidget {
 
   /// `.input[aria-invalid='true']`: the danger colour for the border (the app's field only).
   final bool invalid;
+
+  /// `.input.mono`: the text in the mono face (the app's field only).
+  final bool mono;
+
+  /// `textarea.input` with `rows`: that many lines, growing no further (the app's field only).
+  final int lines;
 
   @override
   State<TextBox> createState() => _TextBoxState();
@@ -639,9 +647,13 @@ extension on _TextBoxState {
         obscureText: widget.obscure,
         autocorrect: false,
         enableSuggestions: false,
-        keyboardType: widget.keyboardType ?? TextInputType.text,
+        keyboardType:
+            widget.keyboardType ??
+            (widget.lines > 1 ? TextInputType.multiline : TextInputType.text),
+        minLines: widget.lines,
+        maxLines: widget.lines,
         // The body's 1.55 lines: the field is 46.8 px, as the web's `.input`.
-        style: look.text(size: 16).copyWith(height: 1.55),
+        style: look.text(size: 16, mono: widget.mono).copyWith(height: 1.55),
         cursorColor: look.fg,
         onChanged: widget.onChanged,
         onSubmitted: (_) => widget.onSubmitted?.call(),
