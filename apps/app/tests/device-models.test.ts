@@ -415,7 +415,7 @@ describe('SHA-256, piece by piece', () => {
     }
     const big = randomBytes(1_000_003)
     const h = new Sha256()
-    for (let at = 0; at < big.length;) {
+    for (let at = 0; at < big.length; ) {
       const step = 1 + Math.floor(Math.random() * 9_000)
       h.update(big.subarray(at, at + step))
       at += step

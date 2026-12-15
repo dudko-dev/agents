@@ -10,7 +10,7 @@
     "num_key_value_heads": 4,
     "head_dim": 256,
     "num_hidden_layers": 26,
-    "rms_norm_eps": 1e-06,
+    "rms_norm_eps": 1e-6,
     "vocab_size": 256000,
     "hidden_activation": "gelu_pytorch_tanh",
     "position_embedding_base": 10000.0,
@@ -34,11 +34,7 @@
   "frequency_penalty": 0.0,
   "repetition_penalty": 1.0,
   "top_p": 0.9,
-  "tokenizer_files": [
-    "tokenizer.model",
-    "tokenizer.json",
-    "tokenizer_config.json"
-  ],
+  "tokenizer_files": ["tokenizer.model", "tokenizer.json", "tokenizer_config.json"],
   "tokenizer_info": {
     "token_postproc_method": "byte_fallback",
     "prepend_space_in_encode": false,
@@ -48,9 +44,7 @@
     "name": "gemma_instruction",
     "system_template": "<bos>{system_message}",
     "system_message": "",
-    "system_prefix_token_ids": [
-      2
-    ],
+    "system_prefix_token_ids": [2],
     "add_role_after_system_message": true,
     "roles": {
       "user": "<start_of_turn>user",
@@ -62,25 +56,15 @@
       "tool": "{tool_message}"
     },
     "messages": [],
-    "seps": [
-      "<end_of_turn>\n"
-    ],
+    "seps": ["<end_of_turn>\n"],
     "role_content_sep": "\n",
     "role_empty_sep": "\n",
-    "stop_str": [
-      "<end_of_turn>"
-    ],
-    "stop_token_ids": [
-      1,
-      107
-    ],
+    "stop_str": ["<end_of_turn>"],
+    "stop_token_ids": [1, 107],
     "function_string": "",
     "use_function_calling": false
   },
   "pad_token_id": 0,
   "bos_token_id": 2,
-  "eos_token_id": [
-    1,
-    107
-  ]
+  "eos_token_id": [1, 107]
 }

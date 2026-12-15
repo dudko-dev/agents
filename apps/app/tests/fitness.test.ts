@@ -120,10 +120,7 @@ describe('the chat lists of the gateway (a listing that says nothing of what its
       'm2m100-1.2b',
     ])
       assert.equal(
-        unfitReason(
-          'local:cf',
-          models.find((m) => m.id.endsWith(`/${id}`))!,
-        ),
+        unfitReason('local:cf', models.find((m) => m.id.endsWith(`/${id}`))!),
         'not-chat',
         id,
       )
