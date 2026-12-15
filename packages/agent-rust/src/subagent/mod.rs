@@ -670,6 +670,9 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             config.search = None;
             // A helper writes no checkpoint of its own: the run that started it does.
             config.persistence = None;
+            // A helper runs under its caller's lease, and is spent for the run the host started.
+            config.run_lease = None;
+            config.outer_run = Some(run.shared.outer.clone());
             // A helper runs on the run's models, its tiers (and their escalation) included.
             config.executor_tiers = deps.tiers.as_deref().map(|t| t.as_config());
             config.mode = Default::default();

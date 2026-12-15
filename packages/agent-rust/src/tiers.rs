@@ -238,6 +238,8 @@ pub fn is_escalatable_error(err: &Error) -> bool {
         | Error::AttachmentsNotSupported { .. }
         | Error::InvalidAttachment(_)
         | Error::Journal(_)
+        | Error::RunLease { .. }
+        | Error::ModelCallRefused(_)
         | Error::Config(_) => false,
         Error::Api { status, .. } => !matches!(status, Some(401 | 403 | 429)),
         other => {

@@ -150,6 +150,10 @@ pub struct RunSnapshot {
         deserialize_with = "attempt_as_given"
     )]
     pub attempt: Option<i64>,
+    /// With `config.run_lease`: the owner whose run wrote it (a store can refuse a write of
+    /// anyone else - fencing).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lease_owner: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

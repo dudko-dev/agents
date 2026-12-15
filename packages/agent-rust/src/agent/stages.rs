@@ -696,7 +696,7 @@ pub(crate) async fn decide_replan(
             parts.prompt,
         )
     };
-    let model = &*ctx.planner_model;
+    let model = &*ctx.replanner_model;
     let mut wasted = Usage::default();
     if !ctx.planner_prompted {
         let schema = replan_schema();

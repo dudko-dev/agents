@@ -65,6 +65,8 @@ pub(crate) struct RunCtx {
     pub config: Arc<AgentConfig>,
     pub r: Arc<ResolvedConfig>,
     pub planner_model: Arc<dyn LanguageModel>,
+    /// The planner's model as the replanner calls it (its own stage for `shared_limits`).
+    pub replanner_model: Arc<dyn LanguageModel>,
     pub executor_model: Arc<dyn LanguageModel>,
     pub synthesizer_model: Arc<dyn LanguageModel>,
     pub planner_prompted: bool,

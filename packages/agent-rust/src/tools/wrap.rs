@@ -132,6 +132,9 @@ pub struct RunShared {
     /// Pages `web_fetch` read in this run (origin + path): provenance for any lesson the run
     /// writes, recorded by the harness, never named by the model.
     pub(crate) fetched: Mutex<Vec<String>>,
+    /// The run the host started and the shared limits in force: what a helper, a graph node or
+    /// an in-process subagent started from this run is spent for.
+    pub(crate) outer: crate::shared_limits::OuterRun,
 }
 
 impl RunShared {
@@ -180,6 +183,7 @@ impl ToolRun {
         add_usage: impl Fn(&Usage, &str) + Send + Sync + 'static,
     ) -> Arc<ToolRun> {
         let run_id = run_id.into();
+        let run_id_for_outer = run_id.clone();
         Arc::new(ToolRun {
             run_id: run_id.clone(),
             step: None,
@@ -206,6 +210,10 @@ impl ToolRun {
                 max_tool_output_chars: usize::MAX,
                 step_writes: Mutex::new(None),
                 fetched: Mutex::new(vec![]),
+                outer: crate::shared_limits::OuterRun {
+                    root_run_id: run_id_for_outer,
+                    shared_limits: None,
+                },
             }),
         })
     }
