@@ -127,6 +127,9 @@ pub struct CallOptions {
     pub system: Option<String>,
     /// Mark the system prompt as a cache breakpoint where the provider has them.
     pub cache_system: bool,
+    /// Mark the LAST message as a cache breakpoint (the rolling breakpoint of a tool loop: every
+    /// round re-sends the rounds before it, and reads them from the cache).
+    pub cache_last_message: bool,
     pub messages: Vec<ModelMessage>,
     pub tools: Vec<ToolSpec>,
     pub tool_choice: Option<ToolChoice>,

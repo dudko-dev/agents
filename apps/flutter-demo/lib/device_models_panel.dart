@@ -14,8 +14,9 @@ import 'device_models.dart';
 /// The demo's own words of the picker (the catalogs' `dm.*` say the rest).
 abstract final class DeviceModelWords {
   static const intro =
-      'Small open models that run on this device with llama.cpp. A small model answers simple '
-      'questions; it is slow on a phone and often does not manage tools.';
+      'An open model that runs on this device with llama.cpp. An agent needs about 4B parameters '
+      'to call tools: this is the one our tests have seen do it. A 2.5 GB download, slow on a '
+      'phone.';
   static const load = 'Load';
   static const unload = 'Unload';
   static const start = 'Start the chat';

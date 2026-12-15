@@ -209,9 +209,6 @@ importers:
       '@browser-ai/core':
         specifier: ^3.0.4
         version: 3.0.4(ai@7.1.5(zod@4.6.7))
-      '@browser-ai/transformers-js':
-        specifier: ^3.0.5
-        version: 3.0.5(@huggingface/transformers@4.3.2(@types/node@26.6.12))(ai@7.1.5(zod@4.6.7))
       '@browser-ai/web-llm':
         specifier: ^3.0.4
         version: 3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))
@@ -221,9 +218,6 @@ importers:
       '@dudko.dev/pdf-to-md-core':
         specifier: ^0.3.6
         version: 0.3.6
-      '@huggingface/transformers':
-        specifier: ^4.3.2
-        version: 4.3.2(@types/node@26.6.12)
       '@mlc-ai/web-llm':
         specifier: ^0.2.89
         version: 0.2.89
@@ -1774,12 +1768,6 @@ packages:
   '@browser-ai/core@3.0.4':
     resolution: {integrity: sha512-9A2a3ddfjeNZeLUTZW5CWeER+wn+JdcQCGRgk4Nv/wLIw5/2jxs+TxStcFMRJ1nB3Uiql/zcQdIyQRQvHxEV5Q==}
     peerDependencies:
-      ai: ^7.0.0
-
-  '@browser-ai/transformers-js@3.0.5':
-    resolution: {integrity: sha512-+3rklqzz9cDQm0vMW3KizIkTldrUoRQG/EfNMVQ2//rkcfPsWudOH3mYdNGgaGzP1KAIwRr/fmcrKOcCvIUcig==}
-    peerDependencies:
-      '@huggingface/transformers': ^3.7.0 || ^4.0.0-next || ^4.0.0
       ai: ^7.0.0
 
   '@browser-ai/web-llm@3.0.4':
@@ -7693,11 +7681,6 @@ snapshots:
       '@mediapipe/tasks-text': 0.10.35
       ai: 7.1.5(zod@4.6.7)
 
-  '@browser-ai/transformers-js@3.0.5(@huggingface/transformers@4.3.2(@types/node@26.6.12))(ai@7.1.5(zod@4.6.7))':
-    dependencies:
-      '@huggingface/transformers': 4.3.2(@types/node@26.6.12)
-      ai: 7.1.5(zod@4.6.7)
-
   '@browser-ai/web-llm@3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.1.5(zod@4.6.7))':
     dependencies:
       '@mlc-ai/web-llm': 0.2.89
@@ -8140,16 +8123,6 @@ snapshots:
       onnxruntime-node: 1.30.0
       onnxruntime-web: 1.31.0-dev.20260914-8d85527a0
       sharp: 0.35.6(@types/node@22.20.7)
-    transitivePeerDependencies:
-      - '@types/node'
-
-  '@huggingface/transformers@4.3.2(@types/node@26.6.12)':
-    dependencies:
-      '@huggingface/jinja': 0.5.13
-      '@huggingface/tokenizers': 0.2.0
-      onnxruntime-node: 1.30.0
-      onnxruntime-web: 1.31.0-dev.20260914-8d85527a0
-      sharp: 0.35.6(@types/node@26.6.12)
     transitivePeerDependencies:
       - '@types/node'
 

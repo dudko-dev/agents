@@ -233,6 +233,38 @@ void main() {
     );
   });
 
+  test(
+    'nodeResolver: a node\'s skills come from the registry, replacing a base skill by name',
+    () async {
+      Skill skill(String name, String content) =>
+          Skill(name: name, description: 'About $name.', content: content);
+      server = await startLocalOpenAI((req) => const ScriptedReply(text: 'x'));
+      final resolve = nodeResolver(
+        base: base().copyWith(skills: [skill('style', 'old'), skill('tone', 'kept')]),
+        skills: {'style': skill('style', 'new'), 'legal': skill('legal', 'l')},
+      );
+      final config = await resolve({
+        'id': 'n1',
+        'skills': ['style', 'legal'],
+      });
+      expect(
+        [for (final s in config.skills!) '${s.name}=${s.content}'],
+        ['tone=kept', 'style=new', 'legal=l'],
+      );
+      // A node that names none keeps the base's list as it is.
+      expect((await resolve({'id': 'n2'})).skills!.map((s) => s.content), ['old', 'kept']);
+      expect(
+        () => resolve({
+          'id': 'n3',
+          'skills': ['secret'],
+        }),
+        throwsA(
+          predicate((e) => '$e'.contains('unknown skill "secret" (registered: style, legal)')),
+        ),
+      );
+    },
+  );
+
   test('a node that fails fails the run with a PipelineNodeError', () async {
     server = await startLocalOpenAI((req) => const ScriptedReply(text: 'x'));
     final pipeline = createPipeline({

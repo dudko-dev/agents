@@ -61,12 +61,33 @@ pub enum AgentEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<String>,
     },
-    #[serde(rename = "step.start")]
+    /// `tier` / `model` / `tier_reason`: only with `executor_tiers` - the tier the step starts
+    /// on, its model id, and why that tier (`planned` | `default` | `fallback`).
+    #[serde(rename = "step.start", rename_all = "camelCase")]
     StepStart {
         step: PlanStep,
         index: usize,
         total: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tier: Option<crate::tiers::ModelTier>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tier_reason: Option<String>,
     },
+    /// The step failed on `from` and goes on on the stronger tier `to` (`escalation`).
+    #[serde(rename = "step.escalated")]
+    StepEscalated {
+        step: PlanStep,
+        from: crate::tiers::ModelTier,
+        to: crate::tiers::ModelTier,
+        model: String,
+        /// `blocked` | `empty-result` | `tool-arguments` | `output-cut` | `error`
+        reason: String,
+    },
+    /// A line for a log (`level`: `debug` | `info` | `warn` | `error`).
+    #[serde(rename = "log")]
+    Log { level: String, message: String },
     #[serde(rename = "step.text-delta")]
     StepTextDelta { step: PlanStep, delta: String },
     #[serde(rename = "step.reasoning-delta")]
@@ -121,7 +142,7 @@ pub enum AgentEvent {
     BudgetExceeded { kind: String, tokens: u64, cap: u64 },
     #[serde(rename = "context.compacted", rename_all = "camelCase")]
     ContextCompacted {
-        /// `history` | `trace`
+        /// `history` | `trace` | `tool-results` (stale results inside a step's tool loop)
         scope: String,
         before_tokens: u64,
         after_tokens: u64,

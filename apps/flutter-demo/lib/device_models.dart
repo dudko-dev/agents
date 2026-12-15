@@ -1,5 +1,5 @@
 // Models ON this device, as the demo offers them where it has a native engine (Android, iOS,
-// macOS, Linux, Windows): a short list of small GGUF models, each pinned by its repository
+// macOS, Linux, Windows): a short list of GGUF models, each pinned by its repository
 // revision, its SHA-256 and its size, and "a file on this device". This file is pure Dart - no
 // engine, no `dart:io` - so the picker (`device_models_panel.dart`) is tested with a scripted
 // runtime; the engine and the disk are behind [DeviceModelHost] (`engines/llama_runtime.dart`).
@@ -52,31 +52,11 @@ const deviceModelHost = 'huggingface.co';
 /// redirects to (a subdomain of hf.co that differs by region).
 const deviceModelHosts = <String>{deviceModelHost, '*.hf.co'};
 
-/// What the demo offers. Each licence was read on the model's card; each hash and size is the
-/// hub's own record of that file at that revision (the README has the table).
+/// What the demo offers: models of about 4B parameters and up, since a smaller one did not call
+/// a tool through the agent's loop when it was measured (`flutter-on-device.yml`; a model is added
+/// here after that check has seen it call one). Each licence was read on the model's card; each
+/// hash and size is the hub's own record of that file at that revision (the README has the table).
 const curatedDeviceModels = <DeviceModelSpec>[
-  DeviceModelSpec(
-    id: 'smollm2-360m-instruct-q8',
-    name: 'SmolLM2 360M Instruct',
-    licence: 'Apache-2.0',
-    licenceUrl: 'https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF',
-    repository: 'HuggingFaceTB/SmolLM2-360M-Instruct-GGUF',
-    revision: '593b5a2e04c8f3e4ee880263f93e0bd2901ad47f',
-    file: 'smollm2-360m-instruct-q8_0.gguf',
-    sha256: '48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201',
-    bytes: 386404992,
-  ),
-  DeviceModelSpec(
-    id: 'qwen2.5-1.5b-instruct-q4',
-    name: 'Qwen2.5 1.5B Instruct',
-    licence: 'Apache-2.0',
-    licenceUrl: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/blob/main/LICENSE',
-    repository: 'Qwen/Qwen2.5-1.5B-Instruct-GGUF',
-    revision: '91cad51170dc346986eccefdc2dd33a9da36ead9',
-    file: 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
-    sha256: '6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e',
-    bytes: 1117320736,
-  ),
   DeviceModelSpec(
     id: 'phi-4-mini-instruct-q4',
     name: 'Phi-4 mini Instruct',

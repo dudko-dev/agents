@@ -75,20 +75,6 @@ const appSandbox = (): Plugin => {
   }
 }
 
-// transformers.js loads the ONNX runtime's wasm from jsDelivr at run time (its default in a
-// page), yet the bundler also emits a copy because onnxruntime-web references it by URL. That copy
-// is never requested, and at 25.6 MiB it is over the 25 MiB a Cloudflare Workers asset may be -
-// the deploy is refused. Leave it out of the bundle.
-const dropOrtWasm = (): Plugin => ({
-  name: 'demo-drop-ort-wasm',
-  apply: 'build',
-  generateBundle(_options, bundle) {
-    for (const name of Object.keys(bundle)) {
-      if (/(^|\/)ort-wasm[^/]*\.wasm$/.test(name)) delete bundle[name]
-    }
-  },
-})
-
 // Cloudflare refuses the whole deploy over one file; say which file here, at build time.
 const MAX_ASSET_BYTES = 25 * 1024 * 1024
 const assetSizeLimit = (): Plugin => ({
@@ -113,7 +99,7 @@ export default defineConfig({
   build: {
     outDir: `dist${base}`.replace(/\/$/, ''),
   },
-  plugins: [react(), siteRoot(), dropOrtWasm(), assetSizeLimit(), demoMcpServer(), appSandbox()],
+  plugins: [react(), siteRoot(), assetSizeLimit(), demoMcpServer(), appSandbox()],
   resolve: {
     // The library's dist sits outside this app; force ONE copy of each (two Reacts break every hook).
     dedupe: ['react', 'react-dom', '@dudko.dev/agent-web', 'ai', 'zod'],
@@ -141,15 +127,13 @@ export default defineConfig({
   // The chess analysts run as module Web Workers (`new Worker(new URL(…), {
   // type: 'module' })`) that import the agent core — they need ES output.
   worker: { format: 'es' },
-  // WebLLM, transformers.js (onnxruntime-web) and the PDF converter ship their
+  // WebLLM and the PDF converter ship their
   // own wasm (found next to their JS via `new URL(…, import.meta.url)`) and
   // must not be pre-bundled.
   optimizeDeps: {
     exclude: [
       '@browser-ai/web-llm',
       '@mlc-ai/web-llm',
-      '@browser-ai/transformers-js',
-      '@huggingface/transformers',
       '@dudko.dev/pdf-to-md-core',
       'quickjs-emscripten',
     ],

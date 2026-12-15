@@ -18,8 +18,21 @@ import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_device.dart';
 
-final smol = curatedDeviceModels[0];
-final qwen = curatedDeviceModels[1];
+final phi = curatedDeviceModels.single;
+
+/// A second row for what needs two (one load at a time, a row of its own): the demo offers one
+/// model, and this one is the tests' alone - it is never loaded.
+const second = DeviceModelSpec(
+  id: 'second-model-q4',
+  name: 'A second model',
+  licence: 'Apache-2.0',
+  licenceUrl: 'https://huggingface.co/example/second-GGUF',
+  repository: 'example/second-GGUF',
+  revision: '0000000000000000000000000000000000000000',
+  file: 'second-q4_k_m.gguf',
+  sha256: '0000000000000000000000000000000000000000000000000000000000000000',
+  bytes: 1117320736,
+);
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
@@ -29,11 +42,12 @@ void main() {
     FakeHost host, {
     double width = 320,
     VoidCallback? onStart,
+    List<DeviceModelSpec> offered = curatedDeviceModels,
   }) async {
     tester.view.physicalSize = Size(width, 900) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final models = DeviceModels(host: host);
+    final models = DeviceModels(host: host, models: offered);
     addTearDown(models.dispose);
     await tester.pumpWidget(
       MaterialApp(
@@ -75,13 +89,13 @@ void main() {
     final host = FakeHost();
     await open(tester, host);
     expect(find.text('Models on this device'), findsOneWidget);
-    expect(find.text('SmolLM2 360M Instruct'), findsOneWidget);
-    expect(find.text('Apache-2.0 · 386 MB'), findsOneWidget);
-    expect(find.text('Qwen2.5 1.5B Instruct'), findsOneWidget);
-    expect(find.text('Apache-2.0 · 1.1 GB'), findsOneWidget);
     expect(find.text('Phi-4 mini Instruct'), findsOneWidget);
     expect(find.text('MIT · 2.5 GB'), findsOneWidget);
-    expect(find.text('Download 386 MB'), findsOneWidget);
+    expect(find.text('Download 2.5 GB'), findsOneWidget);
+    // Nothing under about 4B parameters is offered: the two small models are gone.
+    expect(find.textContaining('SmolLM2'), findsNothing);
+    expect(find.textContaining('Qwen2.5'), findsNothing);
+    expect(find.textContaining('about 4B parameters'), findsOneWidget);
     expect(find.text('A file on this device'), findsOneWidget);
     expect(find.text('Choose a GGUF file'), findsOneWidget);
     expect(host.loads, isEmpty, reason: 'looking at the list loads nothing');
@@ -96,16 +110,16 @@ void main() {
     final handle = tester.ensureSemantics();
     final host = FakeHost()..gate = Completer<void>();
     await open(tester, host);
-    await tester.tap(find.text('Download 386 MB'));
+    await tester.tap(find.text('Download 2.5 GB'));
     await tester.pumpAndSettle();
     // The consent: what, how much, from where, where it stays, how it goes away, its licence.
-    expect(find.text('Download SmolLM2 360M Instruct?'), findsOneWidget);
-    expect(find.textContaining('386 MB will be downloaded from huggingface.co'), findsOneWidget);
+    expect(find.text('Download Phi-4 mini Instruct?'), findsOneWidget);
+    expect(find.textContaining('2.5 GB will be downloaded from huggingface.co'), findsOneWidget);
     expect(find.textContaining('kept in this app\'s own storage on this device'), findsOneWidget);
     expect(find.textContaining('delete the model here'), findsOneWidget);
     expect(find.textContaining('metered connection'), findsOneWidget);
     expect(find.text('From: huggingface.co.'), findsOneWidget);
-    expect(find.textContaining('Apache-2.0'), findsWidgets);
+    expect(find.textContaining('MIT'), findsWidgets);
     expect(host.allowed, isEmpty, reason: 'the question alone allows nothing');
     expect(host.loads, isEmpty, reason: 'the question alone loads nothing');
     expect(tester.takeException(), isNull, reason: 'the consent fits 320 px');
@@ -118,20 +132,20 @@ void main() {
     expect(find.byType(ModelLoadBar), findsNothing);
 
     // Dismissed by a tap outside: the same as a no.
-    await tester.tap(find.text('Download 386 MB'));
+    await tester.tap(find.text('Download 2.5 GB'));
     await tester.pumpAndSettle();
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(host.allowed, isEmpty);
     expect(host.loads, isEmpty);
 
-    await tester.tap(find.text('Download 386 MB'));
+    await tester.tap(find.text('Download 2.5 GB'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(deviceModelConsentOk));
     await tester.pump();
     await tester.pump();
-    expect(host.allowed, [smol.id], reason: 'allowed once, for this model');
-    expect(host.loads, [smol.id]);
+    expect(host.allowed, [phi.id], reason: 'allowed once, for this model');
+    expect(host.loads, [phi.id]);
     handle.dispose();
   });
 
@@ -139,23 +153,23 @@ void main() {
     final handle = tester.ensureSemantics();
     final host = FakeHost()..gate = Completer<void>();
     var started = 0;
-    final models = await open(tester, host, onStart: () => started += 1);
-    await tester.tap(find.text('Download 386 MB'));
+    final models = await open(tester, host, onStart: () => started += 1, offered: [phi, second]);
+    await tester.tap(find.text('Download 2.5 GB'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(deviceModelConsentOk));
     await tester.pump();
     await tester.pump();
     expect(find.byType(ModelLoadBar), findsOneWidget);
     // 0.45 of the bar is half of the download (the last tenth is the engine's start).
-    expect(find.text('Downloading: 193 MB of 386 MB'), findsOneWidget);
+    expect(find.text('Downloading: 1.2 GB of 2.5 GB'), findsOneWidget);
     expect(find.text('Stop the download'), findsOneWidget);
     expect(find.text('Start the chat'), findsNothing);
     // The other models cannot be started meanwhile.
     final other = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Download 1.1 GB'));
     expect(other.onPressed, isNull);
-    await models.load(qwen.id, download: true);
-    expect(host.loads, [smol.id], reason: 'a second load is not started');
-    expect(host.allowed, [smol.id]);
+    await models.load(second.id, download: true);
+    expect(host.loads, [phi.id], reason: 'a second load is not started');
+    expect(host.allowed, [phi.id]);
     expect(tester.takeException(), isNull);
     await guidelines(tester);
 
@@ -164,7 +178,7 @@ void main() {
     expect(models.device.ready, isTrue);
     expect(find.text('The model is loaded: 4096 tokens.'), findsOneWidget);
     expect(find.text('On the device'), findsOneWidget);
-    expect(find.text('On this device: 386 MB'), findsOneWidget);
+    expect(find.text('On this device: 2.5 GB'), findsOneWidget);
     await tester.tap(find.text('Start the chat'));
     expect(started, 1);
     expect(tester.takeException(), isNull);
@@ -177,14 +191,14 @@ void main() {
   ) async {
     final host = FakeHost()..gate = Completer<void>();
     final models = await open(tester, host);
-    await tester.tap(find.text('Download 386 MB'));
+    await tester.tap(find.text('Download 2.5 GB'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(deviceModelConsentOk));
     await tester.pump();
     await tester.pump();
     await tester.tap(find.text('Stop the download'));
     await tester.pumpAndSettle();
-    expect(host.aborted, [smol.id], reason: 'the runtime was told to stop, not only forgotten');
+    expect(host.aborted, [phi.id], reason: 'the runtime was told to stop, not only forgotten');
     expect(models.device.loading, isFalse);
     expect(models.device.ready, isFalse);
     expect(models.device.error, isNull, reason: 'a stop is not an error');
@@ -198,11 +212,11 @@ void main() {
     host.gate = null;
     await tester.tap(find.text('Continue the download'));
     await tester.pumpAndSettle();
-    expect(host.loads, [smol.id], reason: 'not before the yes');
+    expect(host.loads, [phi.id], reason: 'not before the yes');
     await tester.tap(find.byKey(deviceModelConsentOk));
     await tester.pumpAndSettle();
-    expect(host.allowed, [smol.id, smol.id]);
-    expect(host.loads, [smol.id, smol.id]);
+    expect(host.allowed, [phi.id, phi.id]);
+    expect(host.loads, [phi.id, phi.id]);
     expect(models.device.ready, isTrue);
   });
 
@@ -210,7 +224,7 @@ void main() {
     final handle = tester.ensureSemantics();
     final host = FakeHost()..failure = StateError('The model server answered 503.');
     final models = await open(tester, host);
-    await tester.tap(find.text('Download 386 MB'));
+    await tester.tap(find.text('Download 2.5 GB'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(deviceModelConsentOk));
     await tester.pumpAndSettle();
@@ -221,7 +235,7 @@ void main() {
     await guidelines(tester);
 
     host.failure = null;
-    await tester.tap(find.text('Download 386 MB'));
+    await tester.tap(find.text('Download 2.5 GB'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(deviceModelConsentOk));
     await tester.pumpAndSettle();
@@ -234,59 +248,58 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    final host = FakeHost()
-      ..disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
-    final models = await open(tester, host);
+    final host = FakeHost()..disk[phi.id] = DeviceModelOnDisk(DeviceModelPresence.ready, phi.bytes);
+    final models = await open(tester, host, offered: [phi, second]);
     expect(find.text('On the device'), findsOneWidget);
-    expect(inCard(smol.name, find.text('Load')), findsOneWidget);
-    expect(inCard(smol.name, find.text('Delete the model')), findsOneWidget);
-    expect(inCard(qwen.name, find.text('Delete the model')), findsNothing);
+    expect(inCard(phi.name, find.text('Load')), findsOneWidget);
+    expect(inCard(phi.name, find.text('Delete the model')), findsOneWidget);
+    expect(inCard(second.name, find.text('Delete the model')), findsNothing);
     await guidelines(tester);
 
-    await tester.tap(inCard(smol.name, find.text('Load')));
+    await tester.tap(inCard(phi.name, find.text('Load')));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing, reason: 'nothing to fetch, nothing to ask');
     expect(host.allowed, isEmpty, reason: 'and no download is allowed');
-    expect(host.loads, [smol.id]);
+    expect(host.loads, [phi.id]);
     expect(models.device.ready, isTrue);
 
     await tester.tap(find.text('Unload'));
     await tester.pumpAndSettle();
-    await tester.tap(inCard(smol.name, find.text('Load')));
+    await tester.tap(inCard(phi.name, find.text('Load')));
     await tester.pumpAndSettle();
-    expect(models.device.loadedModelId, smol.id);
+    expect(models.device.loadedModelId, phi.id);
 
     // Delete: a question first; a no keeps it.
     await tester.tap(find.text('Unload'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete the model'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Delete SmolLM2 360M Instruct from this device?'), findsOneWidget);
+    expect(find.textContaining('Delete Phi-4 mini Instruct from this device?'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await guidelines(tester);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(host.deleted, isEmpty);
 
-    await tester.tap(inCard(smol.name, find.text('Load')));
+    await tester.tap(inCard(phi.name, find.text('Load')));
     await tester.pumpAndSettle();
     // Deleting the model that is in memory frees it first.
-    await models.delete(smol);
+    await models.delete(phi);
     await tester.pumpAndSettle();
     expect(models.device.loadedModelId, isNull);
-    expect(host.deleted, [smol.id]);
+    expect(host.deleted, [phi.id]);
     expect(find.text('On the device'), findsNothing);
-    expect(find.text('Download 386 MB'), findsOneWidget);
+    expect(find.text('Download 2.5 GB'), findsOneWidget);
 
-    host.disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
+    host.disk[phi.id] = DeviceModelOnDisk(DeviceModelPresence.ready, phi.bytes);
     await models.refresh();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete the model'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
-    expect(host.deleted, [smol.id, smol.id]);
-    expect(find.text('Download 386 MB'), findsOneWidget);
+    expect(host.deleted, [phi.id, phi.id]);
+    expect(find.text('Download 2.5 GB'), findsOneWidget);
     expect(tester.takeException(), isNull);
     handle.dispose();
   });

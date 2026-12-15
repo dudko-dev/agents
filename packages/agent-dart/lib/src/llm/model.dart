@@ -109,6 +109,7 @@ class ModelCallOptions {
   const ModelCallOptions({
     this.system,
     this.cacheSystem = false,
+    this.cacheLastMessage = false,
     required this.messages,
     this.tools,
     this.toolChoice,
@@ -125,6 +126,11 @@ class ModelCallOptions {
 
   /// Prompt caching: mark the system prompt as a cache breakpoint (Anthropic).
   final bool cacheSystem;
+
+  /// Prompt caching in a tool loop: a rolling cache breakpoint on the newest message, so every
+  /// round reads the rounds before it from the cache and writes only the new tail (Anthropic; a
+  /// request then holds two breakpoints - the system prompt's and this one).
+  final bool cacheLastMessage;
   final List<ModelMessage> messages;
   final List<ToolSpec>? tools;
 
@@ -149,6 +155,7 @@ class ModelCallOptions {
   }) => ModelCallOptions(
     system: system,
     cacheSystem: cacheSystem,
+    cacheLastMessage: cacheLastMessage,
     messages: messages ?? this.messages,
     tools: tools ?? this.tools,
     toolChoice: toolChoice,

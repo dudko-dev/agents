@@ -84,9 +84,10 @@ pub struct StepResult {
     pub tool_calls: Vec<ToolCall>,
     pub blocked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tier: Option<String>,
+    pub tier: Option<crate::tiers::ModelTier>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub escalations: Option<u32>,
+    /// The escalations that led to the tier the step finished on, in order.
+    pub escalations: Option<Vec<crate::tiers::StepEscalation>>,
 }

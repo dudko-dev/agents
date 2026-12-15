@@ -8,11 +8,18 @@ encrypted) or an on-device one — everything runs in the browser.
 (Haiku 4.5, Sonnet 5.5, Opus 5.5, Fable 5.1), GPT-6 (Luna, Sol, Astra), Kimi
 (K2.6, K3), Groq and Cerebras for speed (GPT-OSS, Qwen3.8 with images), Mistral
 (Small 4, Medium 3.5) and OpenRouter (type any model id). Every one of them
-answers a page directly with your key (CORS). On the device: WebLLM (Gemma 3 1B,
-Llama 3.2 1B/3B, Qwen3.5 0.8B–9B, Ministral 3 3B, Phi-4 mini, Llama 3.1 8B and
-Phi-3.5 Vision for images), Chrome's built-in Gemini Nano (no download), and
-transformers.js (SmolVLM 256M and Gemma 4 E2B, images). Each provider and
-runtime is fetched the first time you pick one of its models.
+answers a page directly with your key (CORS). On the device: WebLLM (Phi-4 mini
+3.8B, Qwen3.5 4B and 9B, Llama 3.1 8B, and Phi-3.5 Vision for images) and
+Chrome's built-in Gemini Nano (no download; which model that is, is the
+browser's choice). Each provider and runtime is fetched the first time you pick
+one of its models.
+
+The local list starts at about 4B parameters on purpose: an agent has to call
+tools, and in this repository's CI a 360M and a 1.5B model never called one
+through the agent's loop, while Phi-4 mini (3.8B) did (`flutter-on-device.yml`:
+measured through llama.cpp, not in WebLLM). So the smallest download is 2.5 GB. A choice
+of a model the list no longer has, kept in the browser from an earlier visit,
+falls back to the default model (Gemini 3.8 Flash).
 
 The pipeline editor that used to be a second page here (`/pipeline/`) is
 [Pipeline Studio](../studio/README.md) now (`/studio/`; the old address redirects there): the same
@@ -121,7 +128,7 @@ and in total, thoughts, subagents and consent prompts; the composer has
 attachments, "/" commands, a run timer, the running-agents count, the model +
 thinking chip, the consent chip and a speech-to-text mic.
 
-For quick answers: a fast provider (Groq, Cerebras, Flash-Lite), a small local
+For quick answers: a fast provider (Groq, Cerebras, Flash-Lite), a local
 model with Thinking "none", and **Skip the replanner and the final answer** in the agent
 settings (2 model calls per turn instead of 3+; the chess tab always runs this
 way, and without a planner too - `planning: false`, one model loop per turn: the move on the board
@@ -131,8 +138,8 @@ Local models: pick one and press "Download & load". Switching to another one
 shows it as not loaded (the loaded one stays in memory, so switching back is
 instant); loading it frees the previous model's GPU memory first, and
 "Unload" frees it on demand. Each is loaded with its own context window —
-WebLLM's default is 4096 tokens; Qwen3.5 0.8B/2B get 32k, 4B/9B 16k, Llama 3.2
-1B 16k, the rest 8k (each note says the VRAM it takes) — and the agent
+WebLLM's default is 4096 tokens; Qwen3.5 4B/9B get 16k, the rest 8k (each note
+says the VRAM it takes) — and the agent
 fits its runs into it: compaction, tool lists and tool results are sized from
 the window ("Window: auto"). **Phi-3.5 Vision** is a local multimodal model:
 paste or drop an image and ask about it.

@@ -111,11 +111,59 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `allowPrivateNetwork`. Events `decision`, `usage` (phase `decision`, `decisionCalls`).
 - **Triage** (`planning: 'auto'`): one short question first - one piece of work (a direct step, no
   planner) or a plan - to the decision model, else the light tier or the planner's model; whatever
-  fails, it plans. Event `triage.decided`.
+  fails, it plans. Event `triage.decided`. `agent.chooseMode(input:, history:, sessionId:,
+  signal:)` asks the same question alone, for a host that runs the stages itself (`ModeChoice`:
+  `mode`, `planning`, `reason`, `by`, `usage`, `events`).
 - **Tool search** (`toolSelectionStrategy: 'search'`, or `'auto'` above `toolSearchThreshold` (40)
   tools or a quarter of the window): the executor starts with `find_tools` (keyword search over the
   catalogue), the tools it finds are offered from the next round on (`tools.discovered`); the
   planner sees the catalogue grouped and shortened.
+- **Web fetch** (`egress: true` or `EgressPolicy(allow, deny, allowPrivateNetwork, protocols, ports,
+  methods, followRedirects, maxRedirects, maxResponseBytes, timeoutMs, fetch, lookup)`): OFF by
+  default; with it the model has `web_fetch` (`url`, `maxChars`) - a GET of a page as text (HTML
+  becomes text; only textual content types are read), each request reported as an
+  `egress.request` event (the URL without its query, `allowed`, the status or the refusal's
+  reason). The boundary, on the Dart VM (mobile, desktop, server): https and port 443 only, GET
+  only, no credentials in a URL, `allow` / `deny` by host, `*.host`, IP or CIDR (deny wins, an
+  allow list is exclusive); private, loopback and link-local addresses and internal-looking names
+  refused unless `allowPrivateNetwork`, cloud metadata and never-routable ranges refused always
+  (IPv4, IPv6, IPv4-mapped, NAT64 and 6to4 forms); the name is resolved by the package's own
+  lookup and the connection is made TO THE ADDRESS THAT WAS JUDGED (no DNS rebinding; one bad
+  address condemns the name; TLS still verified against the name); every redirect hop judged
+  again, never from https to http, credentials dropped across origins; the body capped after
+  decompression (2 MB) and the whole request timed (15 s). On the web (dart2js / dart2wasm) the
+  browser's `fetch` is the boundary, as for the browser core: the URL rules apply, the address
+  rules are the browser's, and redirects are not followed unless asked. `createGuardedFetch`,
+  `checkEgressUrl`, `classifyAddress` and `createWebFetchTool` are public for a host's own tools;
+  a source a run fetched is recorded in a lesson's `origin.fetched`. A helper the model starts
+  never gets a `web_fetch` of its own.
+- **Web search** (`search: SearchConfig(...)`): OFF by default; with it the model has
+  `web_search` (`query`, `maxResults`). Either the host's `engine` (`(query, options) => results`,
+  or `SearchEngineAnswer(results, usage)`), or the one built-in provider, `provider: 'google'` -
+  Google Search through Gemini grounding, one `generateContent` call per search with the key read
+  from the `CredentialStore` at each call (`credentialRef`; never in the config, a URL, an event,
+  an error or a result). The request goes through the guarded fetch under a policy of its own:
+  that API's host only, POST, no redirect, 1 MB, 15 s. Results (`title`, `url`, `snippet`,
+  `date`) are untrusted: cleaned of invisible characters, capped, de-duplicated, and - when
+  `egress` is set - filtered to links the model could fetch; the provider's tokens are a `usage`
+  event of phase `'search'`. `webSearchTool` is the tool's name.
+- **Prompt caching** (`promptCaching`: `true` - the default -, `false`, or `PromptCaching(ttl:
+  '5m' | '1h', key)`): on Anthropic a breakpoint on the system prompt and a rolling one on the
+  newest message of every round, with the `ttl` asked for; on OpenAI itself a routing key
+  (`prompt_cache_key`: `key`, else `<clientName>:<stage>`) - never sent to another
+  OpenAI-compatible endpoint. With a signed thinking block in a step's history the tool loop is
+  append-only (no stale-result stubs, the tools as they were): Anthropic refuses a request whose
+  earlier messages changed under a signature.
+- **The action record** (`RunResult.actionRecord`, `withActionRecord`, `createActionRecorder`):
+  what a turn DID - `[done: fs_write /notes.md; send_mail failed; spawn_subagent (a reviewer)]` -
+  written by the runner from the run's own events and kept on the last line of the assistant's
+  message in the session memory, so the next turn knows what was done and not only what was said.
+  Each tool by name with `×n`, `failed` / `denied` / `unfinished`, a file tool's paths, a
+  helper's role, whether an `ask_user` question was answered (never the words); 300 characters at
+  most, every name cleaned to one line. A "[done:" anyone else wrote - the user, the model, a
+  summary - is made harmless (`neutralizeActionRecords`); a stopped or failed run keeps its
+  record; a compaction keeps the folded turns' records after its summary. A host that keeps its
+  own conversation stores `withActionRecord(result.finalText, result.actionRecord)`.
 - **Persistence and resume** (`persistence: RunPersistence(...)`, `RunOptions(resumeFromRunId:)`,
   `RunOptions(runId:)`): a `RunSnapshot` when the plan is in hand (`onRunStart`), after every step
   (`onStepComplete`) and when the run resolves (`onRunComplete`: `complete`, `failed`,
@@ -125,14 +173,15 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   the next `attempt`, which goes on record before it emits anything (`onRunResume`; a store that
   cannot record it refuses the resume). Snapshots are JSON both ways (`toJson` /
   `RunSnapshot.fromJson`); what a store returns is checked (the id, the status, steps left, the
-  attempt).
+  attempt). `MemoryRunStore` keeps checkpoints in memory (`resumable`, `latestResumable`); a
+  durable store is the host's.
 - **Pipelines** (`createPipeline`, `runPipelineGraph`, `preparePipeline`, `validatePipeline`): a
   graph of agents with conditions and loops in the browser core's plain JSON definition (nodes
   with roles, routes and `join`, edges with `always` / `contains` / `matches` / `route` /
   `otherwise`, `limits` with `onLimit`) - validated as untrusted input (a `matches` pattern runs
   on a non-backtracking matcher, never `RegExp`), scheduled in waves (joins wait for what can
   still reach them, a loop's next pass is told apart from this one), every node an agent of its
-  own (`resolveNode`, `nodeResolver`'s registries) with the route call after it (the node's
+  own (`resolveNode`, `nodeResolver`'s registries: `models`, `tools`, `mcpServers`, `skills`) with the route call after it (the node's
   decision model, then its planner model), the host's check after a node answered
   (`checkNode`), a pause before every visit with a note (`beforeNode`), messages to the agents
   at work (`createPipelineControl`), a run started at a node (`start`), and the reviser at every
@@ -273,7 +322,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   shadowed by a stored lesson, where a lesson came from recorded (the run, its sources without their
   query), a helper never given the notebook. `Agent.skills`, `listLearnedSkills`, `forgetSkill`,
   `reloadLearnedSkills`; events `skill.learned` (never the instructions) and `skill.forgotten`;
-  `SkillStore` (`MemorySkillStore` here; the Flutter package keeps lessons on the device).
+  `SkillStore`: `MemorySkillStore`, and `VfsSkillStore(vfs, dir)` - a lesson as
+  `<dir>/<name>/SKILL.md` in a workspace, its origin in `.origin.json` beside it (the Flutter
+  package keeps lessons on the device).
 - **A model on the device** (`providers/on_device.dart`; what `createWebLLMModel` is on the web):
   `createOnDeviceModel(runtime, modelId, onProgress:, preload:, contextWindowTokens:)` gives a
   `LanguageModel` over an `OnDeviceRuntime` - the seam a host implements for its engine
@@ -296,17 +347,33 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   final agent = createAgent(AgentConfig(model: model));
   ```
 
-## Not yet (later stages)
+## Not yet
 
-A graph's `mcpServers`; skills
-a graph's `skills` and a node of kind `human` (the Orchestrator mode names
-none of them yet); `chooseMode` (the triage
-alone, for a host that runs the stages itself); media tools (images, speech, transcription; an audio attachment is not
-transcribed); web fetch / web search; the sandbox (`run_js`); page
-context; the action record; an on-device ENGINE (the seam is here - `OnDeviceRuntime`; an engine is
-the host's, see the Flutter demo); the vault - keys go
-through a `CredentialStore` the host gives, and the Flutter package will add one on the platform's
-secure storage; the client of the swarm gateway (HTTP + SSE).
+What the browser core has and this package does not:
+
+- **Media tools** (`media`: `generate_image`, `generate_speech`, `transcribe_audio`, an audio
+  attachment transcribed, `media.viewGenerated`; the `media.*` events).
+- **The sandbox** (`sandbox`: the `run_js` tool).
+- **Page context** (`pageContext`, `RunOptions.context`, `RunControl.send`'s `context`, the
+  `page.context` event, `RunResult.pageNote`).
+- **Tabs** (`sessionLock`, `sessionRelay`, `watchSession`, the storage notices, the
+  `session.acquired` / `session.busy` events): a Dart program has no sibling tabs.
+- **Browser storage**: the vault (`IndexedDBVault`, `VaultCredentialStore`), `IndexedDBStore`,
+  `IndexedDBRunStore`. Keys go through a `CredentialStore` the host gives (`MemoryCredentialStore`
+  here; the Flutter package has the vault on the platform's secure storage), memory and
+  checkpoints through `ContextStore` / `RunPersistence` (`MemoryStore`, `MemoryRunStore` here).
+- **An on-device ENGINE** (WebLLM, the `web-llm` provider type): the seam is here
+  (`OnDeviceRuntime`); an engine is the host's.
+- **A subagent in a Web Worker** (`isolation: 'worker'`, `serveSubagentWorker`) and the media
+  fitter's worker.
+- **The Decisions API through the AI SDK** (`decisionModelFromAiSdk`) and a model given as a bare
+  AI SDK object or gateway model id: a model is a `LanguageModel` of this package or a spec.
+- **The signed-thinking guard that DROPS blocks** (`createSignedThinkingGuard`): this port sends
+  Anthropic thinking with a manual budget only, where the rule is the append-only one above.
+- The `plan.thought-delta` and `model.load` events (the browser core declares them and never
+  emits them).
+- The client of the swarm gateway (HTTP + SSE): the Flutter package has it
+  (`RemoteAgentController`).
 
 ## Where the Dart port differs
 
@@ -400,6 +467,28 @@ secure storage; the client of the swarm gateway (HTTP + SSE).
   `generateEs256PrivateJwk` / `publicJwkOf` make a key for such a store. The flow is written out (the browser core leans on the MCP SDK's `auth()` for
   discovery and the grant): the same requests, the same checks.
 - `RunResult.final` is `finalText` (`final` is a reserved word); `toJson()` writes `final`.
+- **Web fetch is the Node core's boundary on the Dart VM**: the browser core leans on the
+  browser (same-origin, CORS, Private Network Access); a Dart program on a phone, a desktop or a
+  server has none of that, so `egress` there is a port of the Node core's safe fetch (own lookup,
+  the connection pinned to the judged address, every hop re-judged). On the web platform it is
+  the browser core's: `followRedirects` defaults to false there, and with `true` only the final
+  URL is judged, after the fact. Other differences: a host that is not a plain DNS name or a
+  canonical IP literal (a legacy numeric IPv4 such as `0x7f.1` or `2130706433`, a name with a
+  character DNS does not allow) is refused as `bad-url` rather than normalised; text is decoded
+  as UTF-8, or Latin-1 when the content type says so; a private CA is
+  `EgressPolicy.trustedCertificates` (PEM bytes; Node's `ca`); no system proxy is used.
+- **Web search** has no inline `apiKey`: the key is a `credentialRef` into the `CredentialStore`.
+  Google's redirect links are, as in the Node core, never resolved by the search - `web_fetch`
+  follows one with every hop judged (on the web platform a redirect link can be fetched only
+  with `followRedirects: true`).
+- **The `gateway` provider type** speaks the Vercel AI Gateway's OpenAI-compatible endpoint
+  (`https://ai-gateway.vercel.sh/v1`, model ids `provider/model`), not the AI SDK's gateway
+  protocol.
+- **Prompt caching's `ttl`** reaches the Anthropic provider as
+  `providerOptions.anthropic.cacheControl` (the AI SDK takes it per message part).
+- **The action record** has no `run_js` or media tools of this package to describe; it still
+  reads those names (a host's tools) the way the TypeScript file does.
+- **`VfsSkillStore`** tells no other tab (there are none).
 - **Models on the device**: the browser core has one engine built in (WebLLM, `web-llm` in the
   registry) and recognises on-device models by their provider id; the port has the seam instead
   (`OnDeviceRuntime`, no `web-llm` provider type) and recognises them by type - a model that

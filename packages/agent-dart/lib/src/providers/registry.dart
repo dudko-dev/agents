@@ -25,6 +25,17 @@ class MapCredentialStore implements CredentialStore {
   Future<String?> getApiKey(String credentialRef) async => keys[credentialRef];
 }
 
+/// A [CredentialStore] that is not kept anywhere (`MemoryCredentialStore`): tests, an ephemeral
+/// session, a host that keeps keys elsewhere and hands them over at start.
+class MemoryCredentialStore implements CredentialStore {
+  MemoryCredentialStore([Map<String, String>? initial]) : _keys = {...?initial};
+  final Map<String, String> _keys;
+  @override
+  Future<String?> getApiKey(String credentialRef) async => _keys[credentialRef];
+  Future<void> setApiKey(String credentialRef, String key) async => _keys[credentialRef] = key;
+  Future<void> deleteApiKey(String credentialRef) async => _keys.remove(credentialRef);
+}
+
 /// A model described by provider + id (`ProviderModelSpec`).
 class ProviderModelSpec implements StageInput {
   const ProviderModelSpec({
@@ -37,7 +48,8 @@ class ProviderModelSpec implements StageInput {
     this.providerOptions,
   });
 
-  /// 'openai' | 'anthropic' | 'google' | 'openai-compatible' | 'xai' | 'deepseek' | a registered type.
+  /// 'openai' | 'anthropic' | 'google' | 'openai-compatible' | 'xai' | 'deepseek' | 'gateway' | a
+  /// registered type.
   final String providerType;
   final String model;
 
@@ -94,10 +106,12 @@ const _baseUrls = {
   'openai': 'https://api.openai.com/v1',
   'xai': 'https://api.x.ai/v1',
   'deepseek': 'https://api.deepseek.com/v1',
+  // The Vercel AI Gateway's OpenAI-compatible endpoint: model ids are "provider/model".
+  'gateway': 'https://ai-gateway.vercel.sh/v1',
 };
 
 final Map<String, ProviderFactory> _providers = {
-  for (final type in const ['openai', 'xai', 'deepseek', 'openai-compatible'])
+  for (final type in const ['openai', 'xai', 'deepseek', 'gateway', 'openai-compatible'])
     type: (spec, key, {required clientName, client}) => OpenAICompatibleModel(
       modelId: spec.model,
       baseURL: spec.baseURL ?? _baseUrls[type]!,

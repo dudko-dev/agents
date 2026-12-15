@@ -75,6 +75,11 @@ class OpenAICompatibleModel extends LanguageModel {
       'max_tokens': o.maxOutputTokens,
       'temperature': o.temperature,
       'reasoning_effort': effort,
+      // OpenAI's cache routing key (`promptCaching`): OpenAI's own API only - another endpoint
+      // may refuse a field it does not know.
+      'prompt_cache_key': providerName == 'openai'
+          ? o.providerOptions?['openai']?['promptCacheKey']
+          : null,
       'response_format': o.responseFormat == null
           ? null
           : {
@@ -106,7 +111,10 @@ class OpenAICompatibleModel extends LanguageModel {
       // provider): Chat Completions has no such field and refuses a body that carries it.
       ...{
         for (final e in opts.entries)
-          if (e.key != 'reasoningEffort' && e.key != 'reasoningSummary') e.key: e.value,
+          if (e.key != 'reasoningEffort' &&
+              e.key != 'reasoningSummary' &&
+              e.key != 'promptCacheKey')
+            e.key: e.value,
       },
     });
   }

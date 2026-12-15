@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import '../abort.dart';
+import '../caching.dart';
 import '../config.dart';
 import '../context_window.dart';
 import '../images.dart';
@@ -67,7 +68,7 @@ class AgentContext {
     required this.state,
     this.history = const [],
     this.strategy = 'all',
-    this.caching = false,
+    this.caching = ResolvedCaching.off,
     this.askUser = false,
     this.subagents = false,
     this.decisionModel,
@@ -107,7 +108,7 @@ class AgentContext {
 
   /// 'all' | 'plan-narrowed'
   final String strategy;
-  final bool caching;
+  final ResolvedCaching caching;
   final bool askUser;
 
   /// Set while `spawn_subagent` is among the tools (`config.subagents.dynamic`): the planner's
@@ -245,9 +246,12 @@ StageCallOptions stageCall(AgentContext ctx, ThinkingStage stage, String baseSys
       : ctx.config.budgets[stage];
   return StageCallOptions(
     system: system,
-    cacheSystem: ctx.caching,
+    cacheSystem: ctx.caching.enabled,
     reasoning: thinking.reasoning,
-    providerOptions: thinking.providerOptions,
+    providerOptions: mergeProviderOptions([
+      thinking.providerOptions,
+      cachingProviderOptions(ctx.caching, ctx.config.clientName, stage),
+    ]),
     maxOutputTokens: cap > 0 ? cap : null,
   );
 }

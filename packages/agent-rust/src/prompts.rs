@@ -32,6 +32,10 @@ pub struct PlannerPromptContext {
     pub search_mode: bool,
     pub subagents: Option<String>,
     pub ask_user: Option<String>,
+    /// A note about this message's attachments (none now, some earlier).
+    pub attachments: Option<String>,
+    /// Executor tiers are on: every step is marked with a complexity.
+    pub tiers: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -54,6 +58,7 @@ pub struct ExecutorPromptContext {
     pub learning: bool,
     pub subagents: Option<String>,
     pub ask_user: Option<String>,
+    pub attachments: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -67,6 +72,7 @@ pub struct ReplannerPromptContext {
     pub updates: Vec<String>,
     pub new_updates: usize,
     pub answered: bool,
+    pub tiers: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -80,6 +86,7 @@ pub struct SynthesizerPromptContext {
     pub direct: bool,
     pub history: Vec<HistoryMessage>,
     pub effects: Option<String>,
+    pub attachments: Option<String>,
 }
 
 type Builder<C> = Arc<dyn Fn(&C) -> PromptParts + Send + Sync>;
@@ -226,6 +233,13 @@ fn join(parts: Vec<String>) -> String {
         .join("\n\n")
 }
 
+fn note_line(note: &Option<String>) -> String {
+    match note.as_deref().map(str::trim) {
+        Some(n) if !n.is_empty() => format!("\n{n}"),
+        _ => String::new(),
+    }
+}
+
 fn has(text: &Option<String>) -> bool {
     text.as_deref().is_some_and(|s| !s.is_empty())
 }
@@ -239,6 +253,13 @@ pub fn default_planner(ctx: &PlannerPromptContext) -> PromptParts {
     if has(&ctx.skills) {
         system.push_str(PROMPTS__PLANNER_SKILLS);
     }
+    if ctx.tiers {
+        system.push_str(if ctx.prompted {
+            PROMPTS__PLANNER_TIERS_PROMPTED
+        } else {
+            PROMPTS__PLANNER_TIERS_NATIVE
+        });
+    }
     if ctx.search_mode {
         system.push_str(PROMPTS__PLANNER_SEARCH);
     }
@@ -249,8 +270,9 @@ pub fn default_planner(ctx: &PlannerPromptContext) -> PromptParts {
     PromptParts {
         system,
         prompt: format!(
-            "GOAL: {}{}{}",
+            "GOAL: {}{}{}{}",
             ctx.goal,
+            note_line(&ctx.attachments),
             history_block(&ctx.history, 400),
             state_block(&ctx.state)
         ),
@@ -277,7 +299,7 @@ pub fn default_executor(ctx: &ExecutorPromptContext) -> PromptParts {
     system.push_str(&section("SKILLS", &ctx.skills));
     system.push_str(&section("ACTIVE SKILL INSTRUCTIONS", &ctx.active_skills));
     let prompt = join(vec![
-        format!("GOAL: {}", ctx.goal),
+        format!("GOAL: {}{}", ctx.goal, note_line(&ctx.attachments)),
         if ctx.direct {
             history_block(&ctx.history, DIRECT_HISTORY_CHARS)
                 .trim_start()
@@ -312,6 +334,9 @@ pub fn default_replanner(ctx: &ReplannerPromptContext) -> PromptParts {
     } else {
         PROMPTS__REPLANNER_NATIVE
     });
+    if ctx.tiers {
+        system.push_str(PROMPTS__REPLANNER_TIERS);
+    }
     system.push_str(&section("ACTIVE SKILL INSTRUCTIONS", &ctx.active_skills));
     let prompt = join(vec![
         format!("GOAL: {}", ctx.goal),
@@ -344,7 +369,7 @@ pub fn default_synthesizer(ctx: &SynthesizerPromptContext) -> PromptParts {
     let effects = ctx.effects.clone().unwrap_or_default();
     let prompt = if ctx.direct {
         join(vec![
-            format!("GOAL: {}", ctx.goal),
+            format!("GOAL: {}{}", ctx.goal, note_line(&ctx.attachments)),
             history_block(&ctx.history, DIRECT_HISTORY_CHARS)
                 .trim_start()
                 .to_string(),
@@ -355,7 +380,7 @@ pub fn default_synthesizer(ctx: &SynthesizerPromptContext) -> PromptParts {
         ])
     } else {
         join(vec![
-            format!("GOAL: {}", ctx.goal),
+            format!("GOAL: {}{}", ctx.goal, note_line(&ctx.attachments)),
             state_block(&ctx.state).trim_start().to_string(),
             updates,
             format!("What was done:\n{}", numbered(&ctx.done, "(no changes)")),

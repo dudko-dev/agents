@@ -123,14 +123,37 @@ impl AnthropicModel {
                 Some(ToolChoice::Tool(name)) => json!({"type": "tool", "name": name}),
             }
         };
+        // The breakpoint: `{type: ephemeral}`, or the caller's own (`anthropic.cacheControl`,
+        // which carries a `ttl`).
+        let breakpoint = o
+            .provider_options
+            .get("anthropic")
+            .and_then(|a| a.get("cacheControl"))
+            .filter(|c| c.is_object())
+            .cloned()
+            .unwrap_or_else(|| json!({"type": "ephemeral"}));
         let system = match o.system.as_deref().filter(|s| !s.is_empty()) {
             None => Value::Null,
             Some(s) => json!([compact(json!({
                 "type": "text",
                 "text": s,
-                "cache_control": if o.cache_system { json!({"type": "ephemeral"}) } else { Value::Null },
+                "cache_control": if o.cache_system { breakpoint.clone() } else { Value::Null },
             }))]),
         };
+        let mut messages = messages(o);
+        // The rolling breakpoint of a tool loop: on the last block of the newest message, so a
+        // round reads every round before it from the cache. A request holds two at most.
+        if o.cache_last_message
+            && let Some(block) = messages
+                .last_mut()
+                .and_then(|m| m.get_mut("content"))
+                .and_then(Value::as_array_mut)
+                .and_then(|c| c.last_mut())
+                .and_then(Value::as_object_mut)
+            && block.get("type").and_then(Value::as_str) != Some("thinking")
+        {
+            block.insert("cache_control".into(), breakpoint);
+        }
         let mut body = Map::new();
         body.insert("model".into(), json!(self.model_id));
         body.insert(
@@ -153,7 +176,7 @@ impl AnthropicModel {
             ),
         );
         body.insert("system".into(), system);
-        body.insert("messages".into(), Value::Array(messages(o)));
+        body.insert("messages".into(), Value::Array(messages));
         body.insert(
             "tools".into(),
             if tools.is_empty() {

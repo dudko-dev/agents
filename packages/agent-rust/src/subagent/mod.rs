@@ -651,6 +651,9 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             config.learning = None;
             // A helper writes no checkpoint of its own: the run that started it does.
             config.persistence = None;
+            // A helper runs on the agent's own executor model: no tiers, no escalation of its own.
+            config.executor_tiers = None;
+            config.escalation = None;
             config.mode = Default::default();
             config.orchestrator = None;
             if let Some(thinking) = &scope.thinking {

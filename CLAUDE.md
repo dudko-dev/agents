@@ -141,8 +141,10 @@ package, six private apps and private examples (with their shared package):
   the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one
   (the Prompt API, no package), on Android / iOS / macOS / Linux / Windows llama.cpp through
   `agent-flutter-llamadart` behind a conditional import (`engines/llama.dart`: nothing of it in the
-  web build) with a picker of small GGUF models pinned by commit, SHA-256 and size
-  (`lib/device_models.dart`), a consent before a byte is fetched, the download's progress with
+  web build) with a picker of GGUF models pinned by commit, SHA-256 and size
+  (`lib/device_models.dart`: about 4B parameters and up, and only a model `flutter-on-device.yml`
+  has seen call a tool through the agent's loop - one today, Phi-4 mini; the web demo's local list
+  in `apps/demo/src/models.ts` starts at 4B for the same reason), a consent before a byte is fetched, the download's progress with
   Stop, Delete, a file of the person's own, the files under the app's support directory, and the
   engine's MIT notices in the app's licences; `lib/engines/llama_runtime.dart` is the DOWNLOAD
   POLICY the demo hands the engine package (only an offered model, only after the consent and

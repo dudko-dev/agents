@@ -412,7 +412,7 @@ const local = useLocalModel(option.model, option.builtIn ? builtIn : webllm, {
 })
 ```
 
-The demo runs WebLLM, Chrome's Gemini Nano and transformers.js this way — see
+The demo runs WebLLM and Chrome's Gemini Nano this way — see
 [`apps/demo/src/local-engines.ts`](https://github.com/dudko-dev/agents/blob/main/apps/demo/src/local-engines.ts).
 
 ## Models in a bundler (Vite, Next, CRA)

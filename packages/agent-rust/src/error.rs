@@ -47,6 +47,13 @@ pub enum Error {
     /// A config value is wrong.
     #[error("{0}")]
     Config(String),
+    /// The model cannot take what was attached to the run (`image`: pictures).
+    #[error("{message}")]
+    AttachmentsNotSupported { image: bool, message: String },
+    /// An attachment of a run cannot be sent: too many, too large, a media type that is not
+    /// allowed, data that is not base64, a URL that is not a plain http(s) one.
+    #[error("{0}")]
+    InvalidAttachment(String),
     /// An append to (or a read of) the call journal failed: the run cannot go on with an exact
     /// record.
     #[error("{0}")]
@@ -81,6 +88,9 @@ impl Error {
             Error::ContextWindowExceeded(_) => "ContextWindowExceededError",
             Error::UnsupportedFunctionality(_) => "AI_UnsupportedFunctionalityError",
             Error::Config(_) => "ConfigError",
+            Error::AttachmentsNotSupported { image: true, .. } => "ImagesNotSupportedError",
+            Error::AttachmentsNotSupported { .. } => "AttachmentsNotSupportedError",
+            Error::InvalidAttachment(_) => "InvalidAttachmentError",
             Error::Journal(_) => "JournalError",
             Error::Other(_) => "Error",
         }

@@ -16,6 +16,7 @@ import '../tools/schema.dart';
 import '../tools/tool.dart';
 import '../util.dart';
 import 'context_editing.dart';
+import 'preserved_thinking.dart';
 import 'model.dart';
 
 class ToolLoopCallbacks {
@@ -145,6 +146,8 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
   var stoppedByBudget = false;
   String? finishReason;
   final text = StringBuffer();
+  // The active tools of the last round: what an append-only loop keeps offering.
+  List<String>? frozenActive;
 
   for (var step = 0; step < maxSteps; step += 1) {
     // What the user said since the last round goes in as a user turn after the tool results.
@@ -152,16 +155,22 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
       final said = opts.takeUpdates?.call() ?? const [];
       if (said.isNotEmpty) messages.add(ModelMessage.user(renderUserMessages(said)));
     }
-    final active = _activeOf(opts);
+    // Signed thinking in the history: no edit from here on - the tools as they were, no stubs -
+    // or the provider refuses the whole request (preserved_thinking.dart).
+    final appendOnly = hasSignedReasoning(messages);
+    final active = appendOnly ? frozenActive : _activeOf(opts);
+    frozenActive = active;
     final offered = [
       for (final e in opts.tools.entries)
         if (active == null || active.contains(e.key))
           ToolSpec(name: e.key, description: e.value.description, inputSchema: e.value.inputSchema),
     ];
-    final sent = clear != null ? clear(messages) : messages;
+    final sent = clear != null && !appendOnly ? clear(messages) : messages;
     final call = ModelCallOptions(
       system: opts.system,
       cacheSystem: opts.cacheSystem,
+      // The rolling breakpoint: moved to the newest message before every round.
+      cacheLastMessage: opts.cacheSystem,
       messages: sent,
       tools: offered.isEmpty ? null : offered,
       toolChoice: offered.isEmpty ? null : 'auto',
@@ -348,6 +357,7 @@ Future<ToolLoopResult> _runPrompted(LanguageModel model, ToolLoopOptions opts) a
       ModelCallOptions(
         system: opts.system,
         cacheSystem: opts.cacheSystem,
+        cacheLastMessage: opts.cacheSystem,
         messages: List.of(messages),
         maxOutputTokens: opts.maxOutputTokens,
         temperature: opts.temperature,

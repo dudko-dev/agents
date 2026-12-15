@@ -27,11 +27,12 @@ same list: switching a model mid-chat keeps the conversation):
   mid-run even (the composer's own switch is the same setting). This demo starts on "Ask before
   changes"; the web demo on Autopilot.
 - **What the agent can do**: learn (the notebook of lessons, listed with Forget; `save_skill`
-  asks first), start helpers (`spawn_subagent`), ask you a question with buttons (`ask_user`),
-  and Google's small decision model for the replanner's continue / finish (in use when a Google
-  key is saved and the chosen model or a tier is Google's). The web demo's other switches - read
-  the web, run code, search the web, images and speech - are not here: the Dart core has no such
-  tool yet, and a switch that does nothing is not shown.
+  asks first), read the web (`web_fetch`, from the hosts you list: the core's egress policy),
+  start helpers (`spawn_subagent`), ask you a question with buttons (`ask_user`), and Google's
+  small decision model for the replanner's continue / finish (in use when a Google key is saved
+  and the chosen model or a tier is Google's). The web demo's other switches - run code, search
+  the web (it needs a search engine and its key), images and speech - are not here yet: a switch
+  that does nothing is not shown.
 - **Model tiers**: a light and a strong model beside the chosen one (auto: the lightest and the
   strongest of its provider, on the same key; or any model whose key is saved); a failed step is
   retried on the next stronger one.
@@ -98,8 +99,9 @@ Choose **A model on this device** in the Model card's menu:
 3. **Download.** The progress bar (`ModelLoadBar`) with "Stop the download"; a stop keeps the part
    and "Continue the download" takes it up from there (when the server still serves the same
    file). A failure is said in words under the model, and the button is there to try again.
-4. **Start the chat.** The model is loaded, the chat runs on it (the button folds the card): no key, nothing you write leaves
-   the device. Tools go through the core's prompted mode; a small model often does not manage them.
+4. **Start the chat.** The model is loaded, the chat runs on it (the button folds the card): no
+   key, nothing you write leaves the device. Tools go through the core's prompted mode; a model
+   under about 4B parameters often does not manage them, which is why none is offered.
    One answer at a time is the engine's rule: the chat starts no second run while one goes, and a
    model on the device gets no `/orchestrate` (a graph of agents asks for several answers at once).
 5. **Delete.** "Delete the model" on a downloaded model's row (after a question) removes its files;
@@ -109,23 +111,24 @@ The models are kept under `getApplicationSupportDirectory()/models/<the model's 
 
 ### The models offered
 
-Small instruct models in GGUF, each read on its card for the licence of the MODEL (the engine's
+Instruct models in GGUF of about 4B parameters and up - one for now -, each read on its card for the licence of the MODEL (the engine's
 licences are below), and pinned by the repository's commit, the file's SHA-256 and its exact size
 - the hub's own record of that file (`lib/device_models.dart`):
 
 | Model | File | Size | Licence (the model card) | Commit |
 | --- | --- | --- | --- | --- |
-| [SmolLM2 360M Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF) | `smollm2-360m-instruct-q8_0.gguf` | 386 MB | Apache-2.0 | `593b5a2e` |
-| [Qwen2.5 1.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) | `qwen2.5-1.5b-instruct-q4_k_m.gguf` | 1.1 GB | Apache-2.0 | `91cad511` |
 | [Phi-4 mini Instruct](https://huggingface.co/unsloth/Phi-4-mini-instruct-GGUF) | `Phi-4-mini-instruct-Q4_K_M.gguf` | 2.5 GB | MIT | `78eb92a4` |
 
 Phi-4 mini is Microsoft's model under MIT (the LICENSE of `microsoft/Phi-4-mini-instruct`);
 Microsoft publishes no GGUF of it, so the file is unsloth's conversion (its card: `license: mit`).
-It is the one model here that CI has seen drive a tool through the agent's loop
-(`flutter-on-device.yml`, "Real tool call"); the two smaller ones answered without calling it.
+It is the model CI has seen drive a tool through the agent's loop (`flutter-on-device.yml`,
+"Real tool call"). The list had two smaller ones, SmolLM2 360M and Qwen2.5 1.5B: they answered
+without calling the tool, and a demo of an agent does not offer a model that cannot drive it, so
+they are gone. A GGUF of your own, of any size, still loads through "A file on this device".
 
-A model added to the list gets the same: the licence read on its card (permissive only -
-Apache-2.0, MIT, BSD), a commit in the address (never a branch), the SHA-256 and the size.
+A model added to the list gets the same: about 4B parameters or more, a real tool call seen in
+`flutter-on-device.yml` FIRST, the licence read on its card (permissive only - Apache-2.0, MIT,
+BSD), a commit in the address (never a branch), the SHA-256 and the size.
 
 ### What a download may do
 
