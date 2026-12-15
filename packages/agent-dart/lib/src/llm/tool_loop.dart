@@ -16,6 +16,7 @@ import '../tools/schema.dart';
 import '../tools/tool.dart';
 import '../util.dart';
 import 'context_editing.dart';
+import '../tools/media_shared.dart' show GeneratedPictures, hideShownPictures, showWaitingPictures;
 import 'preserved_thinking.dart';
 import 'model.dart';
 
@@ -26,12 +27,16 @@ class ToolLoopCallbacks {
     this.onToolCall,
     this.onToolResult,
     this.onToolResultsCleared,
+    this.onThinkingDropped,
   });
   final void Function(String delta)? onTextDelta;
   final void Function(String delta)? onReasoningDelta;
   final void Function(String name, Object? input)? onToolCall;
   final void Function(String name, Object? output, bool ok)? onToolResult;
   final void Function(ClearedInfo info)? onToolResultsCleared;
+
+  /// Adaptive thinking: signed blocks dropped after an edit of the history (`onThinkingDropped`).
+  final void Function(DroppedThinking info)? onThinkingDropped;
 }
 
 class ToolLoopOptions {
@@ -54,6 +59,7 @@ class ToolLoopOptions {
     this.timeoutMs,
     this.clearToolResults,
     this.takeUpdates,
+    this.pictures,
     this.callbacks = const ToolLoopCallbacks(),
   });
 
@@ -86,6 +92,10 @@ class ToolLoopOptions {
 
   /// At every round boundary, what the user said in the meantime.
   final List<String> Function()? takeUpdates;
+
+  /// Native mode, `media.viewGenerated`: the run's pictures - each one generate_image leaves is
+  /// put into that call's result in the next request, once; one shown before is taken out again.
+  final GeneratedPictures? pictures;
   final ToolLoopCallbacks callbacks;
 }
 
@@ -148,6 +158,14 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
   final text = StringBuffer();
   // The active tools of the last round: what an append-only loop keeps offering.
   List<String>? frozenActive;
+  final pictures = opts.pictures;
+  // Adaptive thinking (the host's provider options): a signed block may be dropped, so the loop
+  // edits its history as ever and the guard drops what an edit invalidated. Manual thinking (this
+  // port's Anthropic provider, or the host's `thinking.type: 'enabled'`) is append-only instead.
+  final adaptive = isAdaptiveThinking(opts.providerOptions);
+  final guard = adaptive && (opts.activeTools != null || clear != null || pictures != null)
+      ? createSignedThinkingGuard(opts.callbacks.onThinkingDropped)
+      : null;
 
   for (var step = 0; step < maxSteps; step += 1) {
     // What the user said since the last round goes in as a user turn after the tool results.
@@ -157,7 +175,8 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
     }
     // Signed thinking in the history: no edit from here on - the tools as they were, no stubs -
     // or the provider refuses the whole request (preserved_thinking.dart).
-    final appendOnly = hasSignedReasoning(messages);
+    final appendOnly =
+        !adaptive && (isManualThinking(opts.providerOptions) || hasSignedReasoning(messages));
     final active = appendOnly ? frozenActive : _activeOf(opts);
     frozenActive = active;
     final offered = [
@@ -165,7 +184,27 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
         if (active == null || active.contains(e.key))
           ToolSpec(name: e.key, description: e.value.description, inputSchema: e.value.inputSchema),
     ];
-    final sent = clear != null && !appendOnly ? clear(messages) : messages;
+    // A picture shown before is out of the request before its size is judged; one that waits
+    // goes in after the clearing - and stays in the history (what was sent is what is kept).
+    var sent = messages;
+    if (pictures != null && !appendOnly) sent = hideShownPictures(sent, pictures);
+    if (clear != null && !appendOnly) sent = clear(sent);
+    if (pictures != null && pictures.waiting.isNotEmpty) {
+      final waiting = {...pictures.waiting};
+      final shownBefore = {...pictures.shown};
+      sent = showWaitingPictures(sent, pictures);
+      final placed = GeneratedPictures()..open = true;
+      for (final e in waiting.entries) {
+        if (!pictures.waiting.containsKey(e.key)) placed.waiting[e.key] = e.value;
+      }
+      if (pictures.shown.length > shownBefore.length) {
+        final kept = showWaitingPictures(messages, placed);
+        messages
+          ..clear()
+          ..addAll(kept);
+      }
+    }
+    if (guard != null) sent = guard(sent, active ?? opts.tools.keys.toList());
     final call = ModelCallOptions(
       system: opts.system,
       cacheSystem: opts.cacheSystem,

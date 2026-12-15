@@ -25,6 +25,7 @@ import '../logger.dart';
 import '../loop_types.dart';
 import '../mcp/shared.dart' show renderMcpInstructions, collectMcpInstructions, mcpToolOriginOf;
 import '../mcp/skills.dart';
+import '../page_context.dart';
 import '../skills.dart';
 import '../learning.dart';
 import '../memory/action_record.dart';
@@ -93,7 +94,15 @@ class RunOptions {
     this.images,
     this.files,
     this.thinking,
+    this.context,
   });
+
+  /// What the user is looking at (`RunOptions.context`): a flat map of strings, numbers and
+  /// bools (`{'route': '/orders/42', 'title': 'Order 42'}`). Cleaned and capped
+  /// (`config.pageContext`), shown to the stages as DATA in the user prompt, fenced and quoted,
+  /// never a system prompt and never an input of a policy. Ignored on resume (the checkpoint's
+  /// is used).
+  final Map<String, Object?>? context;
 
   /// This run's thinking (reasoning effort), in place of `config.thinking`: a level (`'none'`,
   /// `'low'`, `'medium'`, `'high'`, ...), `true`, a [ThinkingConfig], or `false` for the
@@ -173,8 +182,13 @@ class RunResult {
     this.budgetExceeded,
     this.undelivered,
     this.actionRecord,
+    this.pageNote,
   });
   final String runId;
+
+  /// The line the session memory keeps of the run's page context (`(page: <title or path>)`);
+  /// null without one.
+  String? pageNote;
   final String goal;
 
   /// What the run did, as the session memory keeps it on the assistant's message
@@ -210,6 +224,7 @@ class RunResult {
     'budgetExceeded': budgetExceeded?.toJson(),
     'undelivered': undelivered,
     'actionRecord': actionRecord,
+    'pageNote': pageNote,
   });
 }
 
@@ -316,8 +331,12 @@ class Agent implements HelperAgent {
     this.mcpSkillSources = const [],
     this.mcpSkillMemory,
     this.mcpSkillConsent,
+    this.pageContextConfig = const PageContextConfig(maxChars: pageContextDefaultMaxChars),
   }) : _cfg = cfg,
        _skills = skills;
+
+  /// `config.pageContext`, checked at creation.
+  final PageContextConfig pageContextConfig;
 
   /// The skills: the host's and the agent's lessons, LIVE (a lesson written mid-run joins).
   final List<Skill> _skills;
@@ -874,6 +893,12 @@ class Agent implements HelperAgent {
       usage: usage,
     );
     if (text.isEmpty) return result;
+    // The page context: the checkpoint's on resume, else this run's, cleaned against the config.
+    var pageContext = resumed != null
+        ? resumed.pageContext
+        : cleanPageContext(opts.context, pageContextConfig);
+    final pageNote = pageContextNote(pageContext);
+    if (pageNote.isNotEmpty) result.pageNote = pageNote;
     // The skills active in this run (read live: a lesson written mid-run may be picked).
     bool hasSkill(String name) => _skills.any((s) => s.name == name);
     final activeSkillNames = <String>{...?resumed?.skills.where(hasSkill)};
@@ -1116,7 +1141,20 @@ class Agent implements HelperAgent {
         userUpdates.add((text: m.text, reconciled: false));
         emit(MessageDeliveredEvent(m.id, m.text, at));
         log.info('message from the user (delivered at $at):', m.text);
-        unawaited(remember(StoredMessage(role: 'user', content: neutralizeActionRecords(m.text))));
+        // A context sent with the message replaces the run's: only the latest one is shown.
+        final sent = m.context != null ? cleanPageContext(m.context, pageContextConfig) : null;
+        if (sent != null) {
+          pageContext = sent;
+          emit(PageContextEvent(keys: pageContextKeys(sent), at: 'message', dropped: sent.dropped));
+        }
+        unawaited(
+          remember(
+            StoredMessage(
+              role: 'user',
+              content: withPageContextNote(neutralizeActionRecords(m.text), sent),
+            ),
+          ),
+        );
       }
       return [for (final m in taken) m.text];
     }
@@ -1139,6 +1177,16 @@ class Agent implements HelperAgent {
             : (completedSteps: resumed.trace.length, remainingSteps: resumed.remaining.length),
       ),
     );
+    final startContext = pageContext;
+    if (resumed == null && startContext != null) {
+      emit(
+        PageContextEvent(
+          keys: pageContextKeys(startContext),
+          at: 'run',
+          dropped: startContext.dropped,
+        ),
+      );
+    }
     port?.attach(emit);
     final images = [...?opts.images, ...?opts.files];
     final accepts = _accepts;
@@ -1236,6 +1284,7 @@ class Agent implements HelperAgent {
       setCurrentStep: (s) => currentStep = s,
       userUpdates: () => [for (final u in userUpdates) u.text],
       takeRoundUpdates: port != null ? () => deliver('round') : null,
+      pageContext: () => renderPageContext(pageContext),
       mcpInstructions: mcpInstructions.isNotEmpty ? mcpInstructions : null,
       skills: _skills,
       activeSkills: activeSkills,
@@ -1261,8 +1310,8 @@ class Agent implements HelperAgent {
         StoredMessage(
           role: 'user',
           content: images.isNotEmpty
-              ? '${neutralizeActionRecords(text)}\n[attached: ${[for (var i = 0; i < images.length; i++) images[i].name ?? '${attachmentKind(images[i])} ${i + 1}'].join(', ')}]'
-              : neutralizeActionRecords(text),
+              ? '${withPageContextNote(neutralizeActionRecords(text), pageContext)}\n[attached: ${[for (var i = 0; i < images.length; i++) images[i].name ?? '${attachmentKind(images[i])} ${i + 1}'].join(', ')}]'
+              : withPageContextNote(neutralizeActionRecords(text), pageContext),
         ),
       );
     }
@@ -1493,6 +1542,7 @@ class Agent implements HelperAgent {
         text: finalText,
         error: error,
         completedAt: completedAt,
+        pageContext: pageContext,
       );
       Future<void> persist(SnapshotHook? hook, String name, RunSnapshot snapshot) async {
         if (hook == null) return;
@@ -2345,6 +2395,8 @@ Future<Agent> createAgent(AgentConfig config) async {
   // A setting that is not one is refused here, not at the first call.
   resolveCaching(config.promptCaching);
   final decisionModel = await resolveDecisionModel(config.decisionModel, config.credentials);
+  // config.pageContext checked here: a wrong value is a configuration error, said at once.
+  final pageContextConfig = resolvePageContextConfig(config.pageContext);
   for (final name in builtinNames) {
     if (baseTools.containsKey(name)) {
       throw ArgumentError(
@@ -2378,6 +2430,7 @@ Future<Agent> createAgent(AgentConfig config) async {
     mcpSkillSources: mcpSkillSources,
     mcpSkillMemory: mcpSkillMemory,
     mcpSkillConsent: mcpSkillConsent,
+    pageContextConfig: pageContextConfig,
     orchestratorSettings: orchestratorSettings,
     // The Orchestrator mode's nodes run as helpers built from this agent's own pieces.
     // Read from the mounted tools (each MCP tool carries its server), once: a host that

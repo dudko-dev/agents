@@ -17,6 +17,7 @@ import '../tiers.dart';
 import '../wait_clock.dart';
 import 'approval.dart';
 import 'ask_user.dart';
+import 'media_shared.dart' show GeneratedPictures;
 import 'tool.dart';
 
 /// What a tool's `execute` can reach of the run that called it (`ToolRunContext`).
@@ -37,6 +38,7 @@ class ToolRunContext {
     this.elicitations,
     this.mcpSkills,
     this.fetched,
+    this.pictures,
   });
   final void Function(AgentEvent event) emit;
 
@@ -80,6 +82,9 @@ class ToolRunContext {
 
   /// What `web_fetch` read in this run (origin and path): where a lesson written later came from.
   final List<String>? fetched;
+
+  /// The run's pictures for its model (`media.viewGenerated`).
+  final GeneratedPictures? pictures;
 }
 
 /// The run context the agent passes to a tool's execute (null outside a run).
@@ -138,6 +143,7 @@ class WrapToolsOptions {
     this.elicitations,
     this.mcpSkills,
     this.fetched,
+    this.pictures,
   });
   final ApprovalState approval;
 
@@ -175,6 +181,9 @@ class WrapToolsOptions {
 
   /// The run's list of what `web_fetch` read.
   final List<String>? fetched;
+
+  /// The run's pictures for its model (`media.viewGenerated`).
+  final GeneratedPictures? pictures;
 }
 
 /// Wrap every tool for one run: the consent gate, the tool-call budget, the model-facing output
@@ -273,6 +282,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   elicitations: o.elicitations,
                   mcpSkills: o.mcpSkills,
                   fetched: o.fetched,
+                  pictures: o.pictures,
                 );
                 return execute(input, options.withRun(agentRun));
               }
