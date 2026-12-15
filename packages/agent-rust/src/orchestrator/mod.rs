@@ -508,6 +508,8 @@ pub(crate) struct NodeRun {
     pub run_tools: ToolSet,
     /// What a subagent worker's route call is made with: the run's config and planner model.
     pub route: crate::pipeline::agents::RouteParts,
+    /// The run the host started and its shared limits: a node's calls are spent for it.
+    pub outer: crate::shared_limits::OuterRun,
 }
 
 /// One visit's answer (`NodeAnswer`).
@@ -628,6 +630,9 @@ async fn run_agent_node(
     config.search = None;
     // A node writes no checkpoint of its own.
     config.persistence = None;
+    // A node runs under its run's lease, and is spent for it.
+    config.run_lease = None;
+    config.outer_run = Some(run.outer.clone());
     // A tier the graph named, else the run's models (its tiers included).
     let tier = crate::tiers::ModelTier::parse(s(node, "model"));
     match (tier, deps.tiers.as_deref()) {
@@ -1508,7 +1513,7 @@ impl PipelineReviser for GraphReviser {
             ctx,
             Stage::Replanner,
             "replan",
-            || generate_structured(&*ctx.planner_model, &options, &schema, "graph_edit"),
+            || generate_structured(&*ctx.replanner_model, &options, &schema, "graph_edit"),
             |r| (finish(r.finish_reason), r.usage),
             &mut wasted,
         )

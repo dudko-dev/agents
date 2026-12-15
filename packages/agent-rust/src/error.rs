@@ -58,6 +58,21 @@ pub enum Error {
     /// record.
     #[error("{0}")]
     Journal(String),
+    /// `config.run_lease`: the run's lease could not be taken (`lost: false` - nothing ran,
+    /// nothing was persisted) or was lost while it went (`lost: true` - the run was stopped and
+    /// nothing more was persisted). `reason`: `refused` | `error` | `expired`.
+    #[error("{message}")]
+    RunLease {
+        message: String,
+        run_id: String,
+        owner: String,
+        lost: bool,
+        reason: String,
+    },
+    /// `config.shared_limits`: `before_model_call` refused the call. Never retried, never
+    /// escalated to a stronger tier.
+    #[error("{0}")]
+    ModelCallRefused(String),
     /// A tool failed, or anything else: the message is the whole story.
     #[error("{0}")]
     Other(String),
@@ -92,6 +107,8 @@ impl Error {
             Error::AttachmentsNotSupported { .. } => "AttachmentsNotSupportedError",
             Error::InvalidAttachment(_) => "InvalidAttachmentError",
             Error::Journal(_) => "JournalError",
+            Error::RunLease { .. } => "RunLeaseError",
+            Error::ModelCallRefused(_) => "ModelCallRefusedError",
             Error::Other(_) => "Error",
         }
     }

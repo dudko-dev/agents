@@ -652,6 +652,12 @@ async fn run_in_process(
             depth,
         }));
     }
+    // A child runs under the calling run's lease (one in its config is dropped), is spent for
+    // the run the host started, and asks that run's shared limits when its own agent has none.
+    child.run_lease = None;
+    if let Some(r) = run {
+        child.outer_run = Some(r.shared.outer.clone());
+    }
     if cancel.is_cancelled() {
         return Err(Error::aborted());
     }

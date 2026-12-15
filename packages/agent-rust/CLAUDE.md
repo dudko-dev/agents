@@ -107,6 +107,13 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   (`GraphReviser::take_messages`, the runner's `deliver("step")`: the `message` trigger). A node
   is a helper: the
   subagents' privilege rules apply, and a node never orchestrates.
+- `src/run_lease.rs` — `config.run_lease` (the Node core's `run-lease.ts`): the checks at
+  `create_agent`, the hold (acquire, renew every `ttl_ms / 3`, the expiry, release), and
+  `FencedPersistence` - the run's store under its lease (nothing written once it is lost, every
+  snapshot stamped with `leaseOwner`). `src/shared_limits.rs` — `config.shared_limits` (the Node
+  core's `shared-limits.ts`): `LimitedModel`, the wrapper of a stage's model (inside the
+  journal's: a replayed call never asks), and `OuterRun` (the root run's id and the hooks in
+  force, handed to a helper, a node and an in-process subagent).
 - `src/skills.rs`, `src/learning.rs` — skills (`load_skill`) and the notebook (`save_skill` /
   `forget_skill`, the guards, `SkillStore`).
 - `src/memory/` — `store` (`ContextStore`, `MemoryStore`), `compress` (`estimate_tokens`: the
@@ -159,7 +166,7 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   imitation of a grounded Gemini answer), `subagent_tool.rs` (host-defined subagents, and the
   tiers of a helper and a graph node), `pipeline_control.rs` (`PipelineControl`, `before_node`,
   a message into an orchestrated run), `orchestrator_resume.rs` (a graph's resume, a subagent
-  worker). `mcp.rs` (the
+  worker), `scale_out.rs` (the run lease, the shared limits, compaction in the journal). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
   `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
   token file, a held key - its keys made by Node at test time -, `mcp_servers` in the config):
@@ -352,6 +359,18 @@ check - a mutation check removes both; the same pair, with `orchestrator/mod.rs`
 node's snapshot, `tests/orchestrator.rs`). The tool-call parts and the end of a stream are held
 until the reply is recorded: the tool loop runs tools only after the stream ends, so no whole
 run can see it - its tests are at the stream, in `agent/journal.rs`'s own `tests` module.
+
+The scale-out hooks (`run_lease.rs`, `shared_limits.rs`, `tests/scale_out.rs` and
+`run_lease.rs`'s own `tests` module, `guard_*`): a lease not taken runs and writes nothing; a
+lost lease stops the run at once and writes nothing more (no checkpoint or closing snapshot; no
+journal entry or resume record - those two at the store itself, as no whole run can show a
+write after the loss); a renew that never answers loses it when it runs out; a lost lease is
+not released; a lease that cannot work is refused at `create_agent`; a helper, a node and an
+in-process subagent never take one (two layers: the config's `run_lease = None` and `Core`'s
+seed / outer-run check - a mutation check removes both); a refused call is never sent and never
+retried or escalated; a replayed call never reaches the hooks (the journal's wrapper is the
+outer one); an in-process subagent's calls are spent for the root run, under its hooks. A
+change to one needs its mutation check again.
 
 The gateway (`src/gateway/`, `tests/gateway.rs`, `guard_*`) faces a socket: loopback unless a
 token is set; the bearer check on every route but health, exact and constant-time (`subtle`,

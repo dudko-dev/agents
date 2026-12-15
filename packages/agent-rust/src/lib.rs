@@ -35,6 +35,8 @@ pub mod parse;
 pub mod pipeline;
 pub mod prompts;
 pub mod providers;
+pub mod run_lease;
+pub mod shared_limits;
 pub mod skills;
 pub mod subagent;
 mod texts;
@@ -84,6 +86,8 @@ pub use providers::registry::{
     ProviderModelSpec, StageModel, StageOverride, provider_types, register_provider,
     unregister_provider,
 };
+pub use run_lease::{RunLease, RunLeaseLostReason, RunLeaseOptions};
+pub use shared_limits::{ModelCall, SharedLimits};
 pub use skills::Skill;
 pub use subagent::DynamicSubagentsConfig;
 pub use subagent::{
