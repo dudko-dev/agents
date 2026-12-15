@@ -1,5 +1,5 @@
 # The pinned Flutter SDK on a Linux runner, for every job that builds the site (its build compiles
-# the Flutter demo for /demo-flutter/) and for the Flutter job. The pin is ONE file,
+# the Flutter demo for /app-flutter/) and for the Flutter job. The pin is ONE file,
 # apps/flutter-demo/flutter-sdk.json (the version and the SHA-256 of the SDK's own archive);
 # apps/site/scripts/flutter-sdk.mjs downloads the archive from the SDK's own bucket, checks the
 # hash and unpacks it - the same code Cloudflare's build of the site runs, so a broken download

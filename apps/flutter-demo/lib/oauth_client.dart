@@ -1,6 +1,6 @@
 // The demo's OAuth client for MCP servers, on the web.
 //
-// At https://agent.dudko.dev/demo-flutter/ the demo is a client with a fixed identity: its client
+// At https://agent.dudko.dev/app-flutter/ the demo is a client with a fixed identity: its client
 // ID is the address of the client ID metadata document (CIMD) the site serves,
 // apps/site/public/oauth/client.json, which names this page's `auth.html` among its redirect
 // addresses. An authorization server that supports CIMD fetches that document and registers
@@ -13,7 +13,7 @@
 const demoClientMetadataUrl = 'https://agent.dudko.dev/oauth/client.json';
 
 /// The one page whose redirect that document lists.
-const demoSiteRedirect = 'https://agent.dudko.dev/demo-flutter/auth.html';
+const demoSiteRedirect = 'https://agent.dudko.dev/app-flutter/auth.html';
 
 /// The CIMD URL for a sign-in that comes back to [redirectUrl], or null when that address is not
 /// the one the document lists (compared whole: scheme, host, port, path).
