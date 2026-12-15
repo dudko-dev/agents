@@ -113,10 +113,7 @@ test('Flutter starts: the settings over the chat, a model or a server, no error,
   await expect(page.getByRole('button', { name: /Agent settings/ })).toBeAttached()
   // ... or an agent on a server: the same menu has it, and it asks for an address, not a key.
   await model.click()
-  await page
-    .getByText(/An agent on a server/)
-    .last()
-    .click()
+  await page.getByRole('menuitem', { name: /An agent on a server/ }).click()
   await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeAttached()
   // The MCP servers screen opens from the header.
   await expect(page.getByRole('button', { name: 'MCP servers' }).first()).toBeAttached()
