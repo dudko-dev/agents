@@ -40,13 +40,14 @@ class FakeRecorder implements PcmRecorder {
   @override
   Future<void> stop() async {
     calls.add('stop');
-    await _out.close();
+    // Not awaited: an unlistened controller's close never completes.
+    unawaited(_out.close());
   }
 
   @override
   Future<void> cancel() async {
     calls.add('cancel');
-    if (!_out.isClosed) await _out.close();
+    if (!_out.isClosed) unawaited(_out.close());
   }
 
   @override

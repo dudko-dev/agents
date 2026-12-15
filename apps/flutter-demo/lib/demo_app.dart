@@ -2854,7 +2854,7 @@ class DemoAppState extends State<DemoApp> {
         longText: s.messageLimit
             ? const ComposerLongText(maxInputChars: 4000, excerptChars: 4000)
             : null,
-        showMic: route != null,
+        showMic: s.dictation,
         // A Listen button on each answer (Settings → Voice): the device's voices, or a provider's.
         readAloud: _readAloud(),
         speech: recognizer == null || route == null

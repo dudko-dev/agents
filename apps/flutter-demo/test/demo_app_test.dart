@@ -9,7 +9,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/app/images.dart';
