@@ -13,6 +13,7 @@ import '../l10n/labels.dart';
 import '../state/json.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
+import '../voice/read_aloud.dart';
 import 'format.dart';
 import 'graph.dart';
 import 'icons.dart';
@@ -97,6 +98,22 @@ typedef AnswerFilesBuilder = Widget? Function(BuildContext context, ChatMessageV
 typedef AnswerContentBuilder =
     Widget Function(BuildContext context, ChatMessageView message, Widget fallback);
 
+/// Read the answers aloud: a Listen button on each finished answer (`<AgentChat readAloud>`).
+class ReadAloudOptions {
+  const ReadAloudOptions({required this.speak, this.lang, this.textOf});
+
+  /// The engine: [createDeviceSpeaker] (the device's voices) or [createAudioSpeaker] (a
+  /// provider's). Keep it the same object while nothing changes: a new one stops the reading.
+  final SpeakText speak;
+
+  /// The interface's language (BCP-47), the first choice for a text in its script: each answer is
+  /// read in ITS language - the script of its letters decides ([languageOfText]).
+  final String? lang;
+
+  /// What is read of an answer. Default: its Markdown as words ([speakableText], code left out).
+  final String Function(ChatMessageView message)? textOf;
+}
+
 /// The transcript.
 class MessageList extends StatefulWidget {
   const MessageList({
@@ -117,8 +134,12 @@ class MessageList extends StatefulWidget {
     this.appBuilder,
     this.filesBuilder,
     this.contentBuilder,
+    this.readAloud,
   });
   final AgentUiState state;
+
+  /// A Listen button under each finished answer's text (none without it).
+  final ReadAloudOptions? readAloud;
 
   /// An answer's text, the host's way (`AgentChat.contentBuilder`).
   final AnswerContentBuilder? contentBuilder;
@@ -161,10 +182,27 @@ class MessageList extends StatefulWidget {
 class _MessageListState extends State<MessageList> {
   final _scroll = ScrollController();
   bool _following = true;
+  ReadAloudController? _reader;
+
+  /// One reading at a time over the answers; a new engine (another voice chosen) stops it.
+  void _follow(ReadAloudOptions? options) {
+    final reader = _reader;
+    if (reader != null && options != null && identical(reader.speak, options.speak)) {
+      reader.lang = options.lang;
+      return;
+    }
+    _reader = options == null ? null : ReadAloudController(options.speak, lang: options.lang);
+    if (reader != null) {
+      // What is being read stops now; the controller goes once nothing listens to it.
+      reader.stop();
+      WidgetsBinding.instance.addPostFrameCallback((_) => reader.dispose());
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _follow(widget.readAloud);
     _scroll.addListener(() {
       if (!_scroll.hasClients) return;
       final p = _scroll.position;
@@ -194,6 +232,7 @@ class _MessageListState extends State<MessageList> {
   @override
   void didUpdateWidget(MessageList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _follow(widget.readAloud);
     final sent =
         widget.state.messages.length > oldWidget.state.messages.length &&
         (widget.state.messages.lastOrNull?.pending ?? false);
@@ -203,6 +242,7 @@ class _MessageListState extends State<MessageList> {
 
   @override
   void dispose() {
+    _reader?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -211,6 +251,7 @@ class _MessageListState extends State<MessageList> {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
+    final reader = _reader;
     final messages = widget.state.messages;
     final after = [?widget.footer, ...widget.trailing];
     // `.awr-chat__body`: 16 px around the transcript; 12 / 10 / 12 on a phone (`max-width: 480px`).
@@ -271,6 +312,8 @@ class _MessageListState extends State<MessageList> {
                 appBuilder: widget.appBuilder,
                 filesBuilder: widget.filesBuilder,
                 contentBuilder: widget.contentBuilder,
+                reader: reader,
+                readText: widget.readAloud?.textOf,
                 onOpenLink: widget.onOpenLink,
                 onOpenFile: widget.onOpenFile,
                 onStopSubagent: widget.onStopSubagent,
@@ -635,12 +678,16 @@ class _AssistantMessage extends StatefulWidget {
     this.appBuilder,
     this.filesBuilder,
     this.contentBuilder,
+    this.reader,
+    this.readText,
     this.onOpenLink,
     this.onOpenFile,
     this.onOpenGraph,
     this.onStopSubagent,
   });
   final AnswerContentBuilder? contentBuilder;
+  final ReadAloudController? reader;
+  final String Function(ChatMessageView message)? readText;
   final bool phone;
   final void Function(String id)? onStopSubagent;
   final ToolCardBuilder? toolCardBuilder;
@@ -907,6 +954,17 @@ class _AssistantMessageState extends State<_AssistantMessage> {
           // The bubble hugs its words (the Markdown's blocks take the width they are given).
           child: IntrinsicWidth(child: body),
         ),
+      // Listen right under the text it reads - not under a picture, a file or an attachment of
+      // the answer, where it looked like theirs.
+      if (widget.reader case final reader? when m.content.isNotEmpty && !m.pending && !m.error)
+        ReadAloudControl(
+          key: ValueKey('read-aloud-${m.id}'),
+          id: m.id,
+          text: () => widget.readText != null
+              ? widget.readText!(m)
+              : speakableText(m.content, code: l.t('readAloudCode')),
+          reader: reader,
+        ),
       if (widget.filesBuilder?.call(context, m) case final files?)
         SizedBox(width: double.infinity, child: files),
       if (usage.isNotEmpty)
@@ -938,6 +996,96 @@ class _AssistantMessageState extends State<_AssistantMessage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// An answer's Listen button, and Pause / Resume / Stop while it is the one read
+/// (`.awr-readaloud`: a wrapping row, 4 / 14 px apart, 12 px, muted).
+class ReadAloudControl extends StatelessWidget {
+  const ReadAloudControl({super.key, required this.id, required this.text, required this.reader});
+  final String id;
+
+  /// Read at the tap, not at every build.
+  final String Function() text;
+  final ReadAloudController reader;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    // `.awr-readaloud__btn`: 28 px high, 40 for a finger.
+    final height = ChatPointerScope.coarseOf(context) ? 40.0 : 28.0;
+    Widget button(AwrIconData icon, String label, VoidCallback onPressed) => ChatPressable(
+      onPressed: onPressed,
+      semanticLabel: label,
+      excludeSemantics: true,
+      builder: (context, state) => Container(
+        constraints: BoxConstraints(minHeight: height),
+        foregroundDecoration: chatFocusRing(t, state.focused, 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AwrIcon(icon, size: 14, color: t.link),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: t
+                  .text(size: 12, color: t.link)
+                  .copyWith(
+                    decoration: state.hovered ? TextDecoration.underline : null,
+                    decorationColor: t.link,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return ListenableBuilder(
+      listenable: reader,
+      builder: (context, _) {
+        final mine = reader.current == id;
+        final failed = reader.failed?.id == id ? reader.failed : null;
+        return Wrap(
+          spacing: 14,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (!mine)
+              button(AwrIcons.speaker, l.t('readAloud'), () => reader.start(id, text()))
+            else ...[
+              if (reader.state == ReadAloudState.loading)
+                Semantics(
+                  liveRegion: true,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: height),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AwrSpinner(size: 14, color: t.muted),
+                        const SizedBox(width: 5),
+                        Text(l.t('readAloudLoading'), style: t.text(size: 12, color: t.muted)),
+                      ],
+                    ),
+                  ),
+                )
+              else if (reader.state == ReadAloudState.paused)
+                button(AwrIcons.play, l.t('readAloudResume'), reader.resume)
+              else
+                button(AwrIcons.pause, l.t('readAloudPause'), reader.pause),
+              button(AwrIcons.stop, l.t('readAloudStop'), reader.stop),
+            ],
+            if (failed != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  failed.message ?? l.t('readAloudFailed'),
+                  style: t.text(size: 12, color: t.warn),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

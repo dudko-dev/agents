@@ -28,6 +28,13 @@ dependencies:
   sembast: ^3.10.1
   url_launcher: ^6.3.2
   speech_to_text: ^7.5.0
+  # Read aloud (lib/engines/): a provider's voice played by audioplayers (MIT; Android's
+  # MediaPlayer, Apple's AVPlayer, Windows' Media Foundation, Linux's GStreamer, the browser's
+  # <audio>) and the device's voices by flutter_tts (MIT; Android, iOS, macOS, Windows - Linux reads
+  # through speech-dispatcher's spd-say, a separate program; the web through the package's
+  # speechSynthesis).
+  audioplayers: ^6.8.1
+  flutter_tts: ^4.2.5
   # A model ON the device off the web (lib/engines/llama_*.dart, behind a conditional import: the
   # web build compiles none of it): llama.cpp through llamadart. Its build hook downloads prebuilt
   # native libraries when the app is built or tested - `hooks.user_defines` below narrows what.

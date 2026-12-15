@@ -194,7 +194,10 @@ package, six private apps and private examples (with their shared package):
   the app with a model on a real device: its README says what was built and what was run - and
   dictation through the
   platform's speech recognition (`speech_to_text`, BSD-3-Clause; the microphone / speech entries
-  in the Android manifest and the Apple plists are its). Its nx targets are `flutter:*`;
+  in the Android manifest and the Apple plists are its), and Settings → Voice: voice messages
+  through a provider's speech-to-text and a Listen button - the device's voices (`flutter_tts`, MIT;
+  speech-dispatcher's `spd-say` run as a program on Linux) or a provider's voice played by
+  `audioplayers` (MIT). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
   Android, iOS, macOS and Windows. Its web build is a page of the site, https://agent.dudko.dev/app-flutter/,
   compiled by the SITE's build (`apps/site/scripts/flutter-demo.mjs`, below): `web/index.html` is

@@ -264,6 +264,7 @@ const settingsTabs = [
   (id: 'models', label: 'Models'),
   (id: 'images', label: 'Images'),
   (id: 'search', label: 'Web search'),
+  (id: 'voice', label: 'Voice'),
   (id: 'memory', label: 'Memory'),
   (id: 'skills', label: 'Skills'),
   (id: 'mcp', label: 'MCP servers'),

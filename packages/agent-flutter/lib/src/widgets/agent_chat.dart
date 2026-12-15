@@ -288,6 +288,7 @@ class AgentChat extends StatefulWidget {
     this.headerStyle,
     this.messageBuilder,
     this.contentBuilder,
+    this.readAloud,
     this.toolCallBuilder,
     this.approvalBuilder,
     this.questionBuilder,
@@ -403,6 +404,10 @@ class AgentChat extends StatefulWidget {
   /// An answer's text inside its bubble, the host's way (the React package's `renderContent`):
   /// e.g. a run's error in the host's words instead of the core's text. Null: the Markdown.
   final AnswerContentBuilder? contentBuilder;
+
+  /// Read the answers aloud: a Listen button under each finished answer's text, read by the
+  /// engine it names (the React package's `readAloud`). Null: no button.
+  final ReadAloudOptions? readAloud;
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
   final Widget Function(BuildContext context, List<ApprovalView> approvals, Widget fallback)?
   approvalBuilder;
@@ -1063,6 +1068,7 @@ class _AgentChatState extends State<AgentChat> {
             options: widget.transcript,
             messageBuilder: widget.messageBuilder,
             contentBuilder: widget.contentBuilder,
+            readAloud: widget.readAloud,
             toolCallBuilder: widget.toolCallBuilder,
             emptyState: widget.emptyState,
             onOpenLink: widget.onOpenLink,

@@ -493,5 +493,5 @@ jobs:
       - run: pnpm nx run flutter-demo:flutter:test-web
       - run: pnpm nx run flutter-demo:flutter:build-web
       - name: Install the Linux desktop toolchain
-        run: sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - run: pnpm nx run flutter-demo:flutter:build-linux

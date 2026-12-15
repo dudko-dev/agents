@@ -14,6 +14,8 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/app/images.dart';
 import 'package:dudko_agent_demo/app/images_ui.dart';
 import 'package:dudko_agent_demo/app/tools_ui.dart';
+import 'package:dudko_agent_demo/app/voice.dart' show readNotAllowed;
+import 'package:dudko_agent_demo/app/voice_ui.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
 import 'package:dudko_agent_demo/app/empty_state.dart';
@@ -40,6 +42,51 @@ import 'package:sembast/sembast_memory.dart' hide Finder;
 import 'helpers/fake_device.dart';
 import 'helpers/fake_listings.dart';
 import 'helpers/scripted_gemini.dart';
+
+/// The device's voices, scripted: what was read, in order.
+class FakeSpeechEngine implements DeviceSpeechEngine {
+  final said = <String>[];
+  var cancelled = 0;
+  @override
+  Future<List<SpeechVoice>> voices() async => const [
+    SpeechVoice(id: 'Samantha|en-US', name: 'Samantha', lang: 'en-US'),
+    SpeechVoice(id: 'Daniel|en-GB', name: 'Daniel', lang: 'en-GB'),
+  ];
+  @override
+  Future<void> say(
+    String text, {
+    String? lang,
+    SpeechVoice? voice,
+    double rate = 1,
+    void Function()? onStart,
+  }) async {
+    said.add('${voice?.id ?? '-'}: $text');
+    onStart?.call();
+  }
+
+  @override
+  void cancel() => cancelled++;
+  @override
+  bool pause() => false;
+  @override
+  void resume() {}
+}
+
+/// A player that plays nothing (a provider's voice offered).
+class SilentPlayer extends SpeechAudioPlayer {
+  @override
+  Future<void> play(
+    SpeechAudio audio, {
+    required void Function() onEnded,
+    required void Function(Object error) onError,
+  }) async => onEnded();
+  @override
+  void pause() {}
+  @override
+  Future<void> resume() async {}
+  @override
+  Future<void> stop() async {}
+}
 
 // Shaped like a key, made here: no real credential is in this file.
 final fakeKey = 'AIza${'Zz09' * 9}';
@@ -98,6 +145,9 @@ Future<DemoAppState> pumpApp(
   AgentConfig Function(AgentConfig config)? alter,
   Future<void> Function(Uri url)? openLink,
   http.Client? modelClient,
+  DeviceSpeechEngine? speechEngine,
+  SpeechAudioPlayer Function()? audioPlayer,
+  DeviceVoiceWords? voiceWords,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -127,6 +177,9 @@ Future<DemoAppState> pumpApp(
         distribution: distribution,
         listingClient: h.listings.client,
         modelClient: modelClient,
+        speechEngine: speechEngine,
+        audioPlayer: audioPlayer,
+        voiceWords: voiceWords,
         listOnOpen: listOnOpen,
         createAgentWith: (config) {
           h.built.add(config);
@@ -206,14 +259,17 @@ Future<void> connectKey(WidgetTester tester, String key, {bool start = true}) as
 /// wait runs on the test's clock, 100 ms a turn).
 Future<ChatMessageView> runTo(WidgetTester tester, AgentController c, String text) async {
   unawaited(c.run(text));
-  for (var i = 0; i < 600 && (i < 2 || c.value.isRunning); i++) {
+  // At least a few frames after the last consent answered: the next one may follow it.
+  var least = 2;
+  for (var i = 0; i < 600 && (i < least || c.value.isRunning); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
     await tester.pump(const Duration(milliseconds: 100));
-    // The consent before the first message to a provider (privacy_test.dart): Continue.
+    // The consent before the first message to each recipient (privacy_test.dart): Continue.
     final consent = find.byKey(const ValueKey('consent-continue'));
     if (consent.evaluate().isNotEmpty) {
       await tester.tap(consent);
       await tester.pump();
+      least = i + 4;
     }
   }
   expect(c.value.isRunning, isFalse);
@@ -411,7 +467,9 @@ void main() {
     // Off: no generate_image, no rule - the drawing stays - and the choice is kept.
     await choose(tester, 'image-provider', 'Off');
     expect(app.settings.imageGeneration, isFalse);
-    expect(h.config.media, isNull);
+    // The media stays for voice messages (Settings → Voice): only the image model goes.
+    expect(h.config.media?.imageModel, isNull);
+    expect(h.config.media?.transcriptionModel, isNotNull);
     expect(h.config.systemPrompt, isNot(contains('When the user asks for a picture, make it')));
     expect(h.config.systemPrompt, contains(generateSentence));
     expect(find.text(imagesLeadOff), findsOneWidget);
@@ -420,6 +478,215 @@ void main() {
     await choose(tester, 'image-provider', 'Google AI');
     expect(app.settings.imageModel, 'gemini-3-pro-image');
     expect((h.config.media!.imageModel! as ImageModel).modelId, 'gemini-3-pro-image');
+  });
+
+  testWidgets('Voice: voice messages through OpenAI\'s speech-to-text, with its bound key', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final openaiKey = 'sk-${'Hv8r' * 10}';
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: openaiKey);
+    final app = await pumpApp(tester, h, audioPlayer: SilentPlayer.new);
+    // On by default, on the chat's provider: the app's pick of Google's listing.
+    expect(app.settings.voiceMessages, isTrue);
+    final google = h.config.media!.transcriptionModel! as TranscriptionModel;
+    expect((google.provider, google.modelId), ('google.transcription', 'gemini-3.5-transcribe'));
+    await openSettings(tester, 'voice');
+    expect(find.byKey(const ValueKey('stt-none')), findsNothing);
+    // OpenAI chosen: the app's pick of its listing as `media.transcriptionModel`, built again.
+    await choose(tester, 'stt-provider', 'OpenAI');
+    expect(app.settings.sttProvider, 'openai');
+    final stt = h.config.media!.transcriptionModel! as TranscriptionModel;
+    expect((stt.provider, stt.modelId), ('openai.transcription', 'gpt-4o-transcribe'));
+    expect('${h.config}', isNot(contains(openaiKey)));
+    expect(find.text(sttSends('OpenAI')), findsOneWidget);
+    // Another of its models: the agent is built again with it.
+    await choose(tester, 'stt-model', 'whisper-1');
+    expect(app.settings.sttModel, 'whisper-1');
+    expect((h.config.media!.transcriptionModel! as TranscriptionModel).modelId, 'whisper-1');
+    // Off: no transcription model (the image model stays).
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('voice-messages')));
+    expect(app.settings.voiceMessages, isFalse);
+    expect(h.built.length, greaterThan(built));
+    expect(h.config.media?.transcriptionModel, isNull);
+    // Read by OpenAI's voice: the words of what it sends, its voices.
+    await choose(tester, 'tts-provider', readProviderLabel('OpenAI'));
+    expect((app.settings.readAloudEngine, app.settings.ttsProvider), ('provider', 'openai'));
+    expect(find.text(readSends('OpenAI')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tts-voice')), findsOneWidget);
+    expect(chatOf(tester).readAloud, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Voice: a key that turns no speech into text says so; nothing that reads, said so', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    await h.keys.saveKey(
+      ref: 'anthropic',
+      providerType: 'anthropic',
+      apiKey: 'sk-ant-${'Wm5p' * 9}',
+    );
+    await pumpApp(tester, h);
+    await openSettings(tester, 'voice');
+    expect(find.text(sttNone), findsOneWidget);
+    // No device engine and no player: nothing reads, said so.
+    expect(find.text(browserVoiceWords.cannotRead), findsOneWidget);
+    expect(find.byKey(const ValueKey('tts-provider')), findsNothing);
+  });
+
+  testWidgets('Voice: Listen reads the answer with the device voice chosen; off means no button', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final engine = FakeSpeechEngine();
+    final gemini = ScriptedGemini();
+    final app = await pumpApp(
+      tester,
+      h,
+      modelClient: gemini.client,
+      speechEngine: engine,
+      voiceWords: linuxVoiceWords,
+      size: const Size(1280, 900),
+    );
+    // The device's voices are the default; the platform's words about them.
+    await openSettings(tester, 'voice');
+    expect(find.text(linuxVoiceWords.note), findsOneWidget);
+    await choose(tester, 'device-voice', 'Daniel');
+    expect(app.settings.deviceVoice, 'Daniel|en-GB');
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    final speak = chatOf(tester).readAloud!.speak;
+    final c = chatOf(tester).controller;
+    final answer = await runTo(tester, c, 'What is the capital of France?');
+    await settle(tester);
+    // The same speaker while nothing about it changed (a run rebuilds the chat).
+    expect(identical(chatOf(tester).readAloud!.speak, speak), isTrue);
+    await tap(tester, find.byKey(ValueKey('read-aloud-${answer.id}')));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(engine.said, isNotEmpty);
+    expect(engine.said.first, startsWith('Daniel|en-GB: '));
+    expect(engine.said.join(' '), contains('Paris'));
+    // Off: no Listen button at all.
+    await openSettings(tester, 'voice');
+    await tap(tester, find.byKey(const ValueKey('read-aloud')));
+    expect(app.settings.readAloud, isFalse);
+    expect(chatOf(tester).readAloud, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  /// [f] shown, within a few frames of real time (a consent asked from a future).
+  Future<void> waitFor(WidgetTester tester, Finder f) async {
+    for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(f, findsWidgets);
+  }
+
+  Finder askedFor(String name) => find.descendant(
+    of: find.byKey(const ValueKey('consent-dialog')),
+    matching: find.textContaining(name),
+  );
+
+  testWidgets('GUARD: Listen by a provider\'s voice asks first; a no sends it nothing', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
+    final gemini = ScriptedGemini();
+    final hosts = <String>[];
+    final client = MockClient((r) async {
+      hosts.add(r.url.host);
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    final app = await pumpApp(
+      tester,
+      h,
+      modelClient: client,
+      audioPlayer: SilentPlayer.new,
+      size: const Size(1280, 900),
+    );
+    await openSettings(tester, 'voice');
+    await choose(tester, 'tts-provider', readProviderLabel('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    final answer = await runTo(tester, chatOf(tester).controller, 'What is the capital of France?');
+    await settle(tester);
+    // OpenAI's consent (its models help the chat) withdrawn: the next text to it asks again.
+    await openSettings(tester, 'app');
+    if (find.byKey(const ValueKey('withdraw-provider:openai')).evaluate().isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('withdraw-provider:openai')));
+    }
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    hosts.clear();
+    await tap(tester, find.byKey(ValueKey('read-aloud-${answer.id}')));
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    await waitFor(tester, find.text(readNotAllowed('OpenAI')));
+    expect(hosts, isEmpty);
+    // Allowed: the text goes, once, to OpenAI's speech endpoint.
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byKey(ValueKey('read-aloud-${answer.id}')),
+        matching: find.text('Listen'),
+      ),
+    );
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    for (var i = 0; i < 20 && hosts.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(hosts, ['api.openai.com']);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('GUARD: a model on this device - voice messages ask before the first run', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final device = LocalModelController('tiny', createOnDeviceEngine(FakeHost()));
+    addTearDown(device.dispose);
+    final app = await pumpApp(tester, h, device: device, size: const Size(1280, 900));
+    await openConnect(tester, 'device');
+    await tap(tester, find.text('Start the built-in model'));
+    await settle(tester);
+    expect(h.config.model, same(device.model));
+    if (app.screens.isNotEmpty) await tap(tester, find.byKey(const ValueKey('screen-back')));
+    // Voice messages on (the default): a recording would go to Google's speech-to-text.
+    expect(h.config.media?.transcriptionModel, isNotNull);
+    final c = chatOf(tester).controller;
+    unawaited(c.run('Hello'));
+    await waitFor(tester, askedFor('Google AI'));
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    expect(c.value.isRunning, isFalse);
+    // Off: the model on this device sends to nobody - nothing asked.
+    await openSettings(tester, 'voice');
+    await tap(tester, find.byKey(const ValueKey('voice-messages')));
+    while (app.screens.isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+    }
+    final again = chatOf(tester).controller;
+    unawaited(again.run('Hello'));
+    for (var i = 0; i < 100 && (i < 4 || again.value.isRunning); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('consent-dialog')), findsNothing);
+    }
+    expect(again.value.messages.where((m) => !m.isUser), isNotEmpty);
   });
 
   testWidgets('Images: a key that can make none says so', (tester) async {

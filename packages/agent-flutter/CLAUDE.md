@@ -132,7 +132,14 @@ avoided goes in the README.
   `OnDeviceRuntime`); `ModelLoadBar` is in `widgets/parts.dart`. `lib/src/voice/` — dictation:
   `speech_types.dart` (`SpeechRecognizerLike`, the ui package's seam), `recognizer.dart`
   (`SpeechToTextController` = `useSpeechToText`, `micProblemText`), `browser_recognizer*.dart`
-  (the Web Speech API on the web by a conditional import, `dart:js_interop` only; null elsewhere).
+  (the Web Speech API on the web by a conditional import, `dart:js_interop` only; null elsewhere). Read
+  aloud: `speak.dart` (a port of agent-web-ui's `voice/speak.ts`: `speakableText`,
+  `splitForSpeech`, `languageOfText`, `voiceFor`, `createDeviceSpeaker` over a
+  `DeviceSpeechEngine`, `createAudioSpeaker` over a `SynthesizeSpeech` + `SpeechAudioPlayer`; a
+  change to that TypeScript file is made here too), `browser_speaker*.dart` (`speechSynthesis` on
+  the web by a conditional import; null elsewhere), `read_aloud.dart` (`ReadAloudController` =
+  `useReadAloud`); the Listen buttons (`ReadAloudControl`, `AgentChat.readAloud`) in
+  `widgets/messages.dart`. Tests: `test/read_aloud_test.dart` (the TS cases, fake engine and player).
   The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
   `widgets/composer.dart`. NO engine is a dependency of this package - no native LLM runtime, no
   speech plugin, no permission: an engine is the host's (the demo's `lib/engines/`). Tests:

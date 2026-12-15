@@ -14,7 +14,7 @@
 import 'dart:async';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'demo_app.dart';
@@ -23,7 +23,9 @@ import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
 import 'engines/js.dart';
 import 'engines/sql.dart';
+import 'engines/speech_out.dart';
 import 'engines/speech_plugin.dart';
+import 'app/voice_ui.dart';
 import 'oauth_client.dart';
 import 'backup/pick.dart';
 import 'skills/pick.dart';
@@ -91,6 +93,16 @@ Future<void> main() async {
         // Dictation: the platform's own speech recognition where the plugin has one; null leaves
         // the composer its default.
         recognizer: pluginRecognizerFactory(),
+        // Read aloud: the device's voices (the browser's speechSynthesis, flutter_tts, or
+        // speech-dispatcher's spd-say on Linux when it is installed) and a provider's voice
+        // played through audioplayers.
+        speechEngine: platformSpeechEngine(),
+        audioPlayer: platformAudioPlayer,
+        voiceWords: kIsWeb
+            ? browserVoiceWords
+            : defaultTargetPlatform == TargetPlatform.linux
+            ? linuxVoiceWords
+            : deviceVoiceWords,
         options: {for (final name in _optionNames) name: ?_option(name)},
         pickSkillFile: pickSkillFile,
         saveBackup: saveBackupFile,

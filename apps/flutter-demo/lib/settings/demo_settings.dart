@@ -13,6 +13,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
 import 'package:sembast/sembast.dart';
 
 import '../app/images.dart' show imageProviderIds, pictureChoices;
+import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
 import '../distribution.dart';
 import 'models.dart';
 
@@ -158,6 +159,22 @@ class DemoSettings {
   String get imageModel => _v('imageModel');
   String get pictures => _v('pictures');
 
+  /// Voice (Settings → Voice), as the app has it: the provider that turns speech into text and
+  /// its model ('' : the app's pick); voice messages (an attached recording transcribed by that
+  /// model before the assistant reads it); a Listen button on each answer, read by this device's
+  /// voices ('device', the default: free, on the device) or a provider's ('provider': its key,
+  /// its cost) - that provider, model and voice ('' : the app's pick) -, and the device's voice
+  /// ('' : one of the text's language).
+  String get sttProvider => _v('sttProvider');
+  String get sttModel => _v('sttModel');
+  bool get voiceMessages => _v('voiceMessages');
+  bool get readAloud => _v('readAloud');
+  String get readAloudEngine => _v('readAloudEngine');
+  String get ttsProvider => _v('ttsProvider');
+  String get ttsModel => _v('ttsModel');
+  String get ttsVoice => _v('ttsVoice');
+  String get deviceVoice => _v('deviceVoice');
+
   /// The apps of MCP servers, drawn in the chat.
   bool get mcpApps => _v('mcpApps');
 
@@ -280,6 +297,17 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'imageProvider': '',
   'imageModel': '',
   'pictures': 'ask',
+  // Voice, as the app has it (Settings → Voice): voice messages and a Listen button on, read by
+  // this device's voices; the providers, models and voices the app's pick.
+  'sttProvider': '',
+  'sttModel': '',
+  'voiceMessages': true,
+  'readAloud': true,
+  'readAloudEngine': 'device',
+  'ttsProvider': '',
+  'ttsModel': '',
+  'ttsVoice': '',
+  'deviceVoice': '',
   'lang': 'en',
   'skin': 'default',
   'preset': 'default',
@@ -334,6 +362,15 @@ bool _valid(String key, Object? value) => switch (key) {
   'imageProvider' => value == '' || _oneOf(value, imageProviderIds),
   'imageModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'pictures' => _oneOf(value, pictureChoices),
+  'sttProvider' => value == '' || _oneOf(value, sttProviderIds),
+  'ttsProvider' => value == '' || _oneOf(value, ttsProviderIds),
+  'readAloudEngine' => _oneOf(value, const ['device', 'provider']),
+  // A model id, a voice's name or a device voice's id: short, and never a credential pasted
+  // into the wrong box.
+  'sttModel' ||
+  'ttsModel' ||
+  'ttsVoice' ||
+  'deviceVoice' => value is String && value.length <= 200 && findSecret(value) == null,
   'lang' => _oneOf(value, agentLabelLocales),
   'skin' => _oneOf(value, chatSkins),
   'preset' => value == 'default' || _oneOf(value, chatPresetIds),
