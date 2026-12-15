@@ -442,11 +442,7 @@ fn validate(spec: &DecisionModelSpec) -> Result<Url> {
     if spec.model.is_empty() {
         return Err(config_error("decisionModel: `model` is required"));
     }
-    if spec.provider_type == "openai-compatible" && spec.base_url.is_none() {
-        return Err(config_error(
-            "decisionModel: provider \"openai-compatible\" needs a baseURL (your server's /v1)",
-        ));
-    }
+    // `openai-compatible` has no public endpoint: without a base URL this is its error.
     let base = decision_base_url(spec)?;
     let keyed = spec.api_key.as_deref().is_some_and(|k| !k.is_empty())
         || spec
