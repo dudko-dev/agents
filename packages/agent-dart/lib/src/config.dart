@@ -23,6 +23,7 @@ import 'thinking.dart';
 import 'tools/approval.dart';
 import 'tools/ask_user.dart';
 import 'tools/tool.dart';
+import 'tools/web_search.dart';
 
 /// 'failure' | 'always' | a predicate on the step result.
 typedef ReplanPredicate = FutureOr<bool> Function(StepResult result);
@@ -118,6 +119,8 @@ class AgentConfig {
     this.appSampling,
     this.skills,
     this.learning,
+    this.egress,
+    this.search,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -194,8 +197,9 @@ class AgentConfig {
   /// Per-stage thinking; a stage entry wins over [thinking].
   final Map<String, Object?>? stageThinking;
 
-  /// Provider prompt caching (default true).
-  final bool? promptCaching;
+  /// Provider prompt caching (default true): a bool, or a `PromptCaching` with Anthropic's cache
+  /// lifetime (`ttl`: '5m' | '1h') and / or OpenAI's routing key (`key`).
+  final Object? promptCaching;
 
   /// What the executor model takes besides text (`inputs`): a `false` refuses that kind of
   /// attachment before a token is spent; absent = what is known about the model
@@ -273,6 +277,18 @@ class AgentConfig {
   /// The agent's notebook: `true` (in memory, the defaults) or a [LearningConfig]. Off by default.
   final Object? learning;
 
+  /// Let the model fetch from the network (the `web_fetch` tool): `true` (any public https host)
+  /// or an `EgressPolicy` (allow / deny lists, ports, redirects, size and time bounds). Off
+  /// unless set - with it off the model has no way to make a request of its own.
+  final Object? egress;
+
+  /// Let the model SEARCH the web (the `web_search` tool: a short list of title / url / snippet).
+  /// Off unless set. The library ships no key: pass a function (`engine` - any search API) or
+  /// name the built-in provider ('google': Google Search through Gemini grounding, its key by
+  /// `credentialRef` from [credentials]). With [egress] set, results the model could not fetch
+  /// are left out.
+  final SearchConfig? search;
+
   /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
   /// (a helper's config leaves out the caller's memory, session, ...).
   AgentConfig copyWith({
@@ -306,7 +322,7 @@ class AgentConfig {
     double? temperature,
     Object? thinking,
     Map<String, Object?>? stageThinking,
-    bool? promptCaching,
+    Object? promptCaching,
     AgentInputs? inputs,
     bool? vision,
     CompactionConfig? compaction,
@@ -330,6 +346,8 @@ class AgentConfig {
     AppSamplingSettings? appSampling,
     List<Skill>? skills,
     Object? learning,
+    Object? egress,
+    SearchConfig? search,
     Set<String> clear = const {},
   }) => AgentConfig(
     model: model ?? this.model,
@@ -398,6 +416,8 @@ class AgentConfig {
     appSampling: clear.contains('appSampling') ? null : (appSampling ?? this.appSampling),
     skills: clear.contains('skills') ? null : (skills ?? this.skills),
     learning: clear.contains('learning') ? null : (learning ?? this.learning),
+    egress: clear.contains('egress') ? null : (egress ?? this.egress),
+    search: clear.contains('search') ? null : (search ?? this.search),
   );
 }
 

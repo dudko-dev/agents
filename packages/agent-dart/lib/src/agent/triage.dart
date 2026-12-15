@@ -8,6 +8,7 @@
 
 import '../abort.dart';
 import '../decision.dart';
+import '../events.dart';
 import '../llm/generate.dart';
 import '../loop_types.dart';
 import '../memory/store.dart';
@@ -144,6 +145,36 @@ class TriageOutcome {
 
   /// What the decision model's call cost, when it was asked.
   final Usage? decisionUsage;
+}
+
+/// `agent.chooseMode`'s answer (`IModeChoice`).
+class ModeChoice {
+  const ModeChoice({
+    required this.mode,
+    required this.planning,
+    required this.reason,
+    required this.by,
+    required this.usage,
+    required this.events,
+  });
+
+  /// 'orchestrator': lay the request out as a graph; 'plan': run it in the plan mode.
+  final String mode;
+
+  /// false: one piece of work (`mode: 'auto'` then runs one direct step, no planner).
+  final bool planning;
+  final String reason;
+
+  /// Who decided: 'decision-model', 'model', or 'fallback' (it failed: the plan mode).
+  final String by;
+
+  /// What the question cost: the decision model's call (`decisionCalls`) and the language
+  /// model's.
+  final Usage usage;
+
+  /// What a run would have emitted: `decision` (when the decision model was asked) and
+  /// `triage.decided`.
+  final List<AgentEvent> events;
 }
 
 ({bool planning, String? mode}) _decided(String choice) => choice == 'graph'

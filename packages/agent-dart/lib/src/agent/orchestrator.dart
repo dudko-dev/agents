@@ -568,6 +568,9 @@ Future<NodeAnswer> runAgentNode(
       'orchestrator',
       // The notebook is the run's: a node does not write lessons of its own.
       'learning',
+      // The network only through the run's own tool objects, picked by name.
+      'egress',
+      'search',
     },
   );
   final id = randomUuid();

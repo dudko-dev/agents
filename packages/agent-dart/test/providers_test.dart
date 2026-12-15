@@ -1203,5 +1203,58 @@ void main() {
       expect(m.provider, 'mine.chat');
       expect(selectToolMode(m), 'native');
     });
+
+    test('gateway: the AI Gateway\'s endpoint by default, a "provider/model" id, a key from the '
+        'store, native tools', () async {
+      expect(providerTypes, contains('gateway'));
+      final m = await buildModelFromStage(
+        SpecStage(
+          const ProviderModelSpec(
+            providerType: 'gateway',
+            model: 'anthropic/claude-haiku-4-5',
+            credentialRef: 'gw',
+          ),
+        ),
+        credentials: MemoryCredentialStore({'gw': 'gateway-key'}),
+      );
+      expect(m.provider, 'gateway.chat');
+      expect((m as OpenAICompatibleModel).baseURL, 'https://ai-gateway.vercel.sh/v1');
+      expect(m.apiKey, 'gateway-key');
+      expect(selectToolMode(m), 'native');
+      // Its model id goes out as it is, with nothing of OpenAI's own request rules.
+      final body = m.requestBody(
+        ModelCallOptions(
+          messages: [ModelMessage.user('q')],
+          reasoning: 'high',
+          providerOptions: const {
+            'openai': {'promptCacheKey': 'app:executor'},
+          },
+        ),
+        stream: false,
+      );
+      expect(body['model'], 'anthropic/claude-haiku-4-5');
+      expect(body['reasoning_effort'], 'high');
+      expect(body.containsKey('prompt_cache_key'), isFalse);
+      // A gateway of the host's own.
+      final own = await buildModelFromStage(
+        SpecStage(
+          const ProviderModelSpec(
+            providerType: 'gateway',
+            model: 'openai/gpt-4o-mini',
+            baseURL: 'https://gw.example/v1/',
+          ),
+        ),
+      );
+      expect((own as OpenAICompatibleModel).baseURL, 'https://gw.example/v1');
+    });
+
+    test('MemoryCredentialStore: set, read, delete; nothing kept elsewhere', () async {
+      final store = MemoryCredentialStore({'a': 'one'});
+      expect(await store.getApiKey('a'), 'one');
+      await store.setApiKey('b', 'two');
+      expect(await store.getApiKey('b'), 'two');
+      await store.deleteApiKey('a');
+      expect(await store.getApiKey('a'), isNull);
+    });
   });
 }
