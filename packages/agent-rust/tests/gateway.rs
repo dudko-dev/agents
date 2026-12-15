@@ -5,19 +5,21 @@
 
 mod common;
 
-use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with};
+use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with, system_of};
 use dudko_agent::gateway::{
-    AnonymousVisitors, BearerCheck, FileGatewayStore, Gateway, GatewayAuth, GatewayOptions,
-    GatewaySubagent, ParkedKind, RateDecision, RateLimiter, RateRule, Route, VisitorAuth,
-    VisitorClaims, bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
+    AdmitError, AdmitHook, AdmitRoute, AnonymousVisitors, BearerCheck, CheckContextHook, ChildAsk,
+    FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, GatewayPipeline, GatewaySubagent,
+    HttpError, ParkedKind, RateDecision, RateLimiter, RateRule, Route, VisitorAuth, VisitorClaims,
+    bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
     sign_anonymous_cookie, sign_visitor_token,
 };
 use dudko_agent::{
-    AgentConfig, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
+    AgentConfig, AgentMode, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
     ToolApprovalConfig, ToolMode, ToolPermission, define_tool,
 };
 use futures::{FutureExt, StreamExt};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -67,6 +69,55 @@ struct Setup {
     store: Option<PathBuf>,
     /// The static subagent `research`.
     research: bool,
+    /// The host's admission of a write.
+    admit: Option<AdmitHook>,
+    /// The host's check of a page context.
+    check_context: Option<CheckContextHook>,
+    /// The planner on (the tests' agents run without it).
+    planning: bool,
+    /// `research` has `write_note` too (asked): a child that asks.
+    child_asks: bool,
+    /// The pipeline `review` (see [`review`]).
+    review: bool,
+    /// `review`'s `limits.maxRuns`.
+    review_max_runs: Option<u32>,
+}
+
+/// The pipeline `review`: `draft` (no tools) then `polish` (`write_note` only).
+fn review() -> GatewayPipeline {
+    GatewayPipeline::new(
+        "review",
+        "Review a text in two steps.",
+        json!({
+            "version": 1,
+            "entry": "draft",
+            "nodes": [
+                {"id": "draft", "instructions": "You draft."},
+                {"id": "polish", "instructions": "You polish.", "tools": ["write_note"]},
+            ],
+            "edges": [{"from": "draft", "to": "polish"}],
+        }),
+    )
+}
+
+/// The requests the model had from one node of `review` (by its instructions).
+fn node_requests(s: &Served, instructions: &str) -> Vec<Seen> {
+    s.model
+        .requests()
+        .into_iter()
+        .filter(|r| r.body["messages"].to_string().contains(instructions))
+        .collect()
+}
+
+fn tool_names(seen: &Seen) -> Vec<String> {
+    seen.body["tools"]
+        .as_array()
+        .map(|t| {
+            t.iter()
+                .filter_map(|t| t["function"]["name"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
@@ -91,6 +142,24 @@ async fn served_with(change: impl FnOnce(&mut GatewayOptions), setup: Setup) -> 
             )
         } else if text.contains("ASK-A-COLOUR") {
             say(seen, &format!("the answer was {}", last_tool_result(seen)))
+        } else if text.contains("DELEGATE-NOTE") && tool_results(seen) == 0 {
+            openai_tool_call("research", json!({"task": "CHILD-NOTE please"}))
+        } else if text.contains("DELEGATE-NOTE") {
+            say(seen, &format!("research said {}", last_tool_result(seen)))
+        } else if text.contains("CHILD-NOTE") && tool_results(seen) == 0 {
+            openai_tool_call("write_note", json!({"text": "from the child"}))
+        } else if text.contains("CHILD-NOTE") {
+            say(seen, &format!("child wrote it: {}", last_tool_result(seen)))
+        } else if text.contains("ASK-REVIEW") && tool_results(seen) == 0 {
+            openai_tool_call("review", json!({"task": "REVIEW-TASK"}))
+        } else if text.contains("ASK-REVIEW") {
+            say(seen, &format!("review said {}", last_tool_result(seen)))
+        } else if text.contains("You polish.") && held.load(Ordering::SeqCst) {
+            Reply::hang()
+        } else if text.contains("You polish.") {
+            say(seen, "POLISHED")
+        } else if text.contains("You draft.") {
+            say(seen, "DRAFTED")
         } else if text.contains("ASK-RESEARCH") && tool_results(seen) == 0 {
             openai_tool_call("research", json!({"task": "look up CHILD-TASK"}))
         } else if text.contains("ASK-RESEARCH") {
@@ -144,6 +213,62 @@ async fn start(
     setup: Setup,
 ) -> Served {
     let mut config = config_of(&model);
+    if setup.planning {
+        config.planning = Planning::On;
+    }
+    with_note(&mut config, &notes);
+    config.ask_user = Some(AskUserConfig {
+        on_question: Arc::new(|_, _| async { Ok(AskUserAnswer::Declined) }.boxed()),
+        timeout_ms: None,
+        max_per_run: None,
+    });
+    let mut options = GatewayOptions::default();
+    change(&mut options);
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let mut builder = Gateway::builder(config, options);
+    if setup.research {
+        let mut child = config_of(&model);
+        if setup.child_asks {
+            with_note(&mut child, &notes);
+        }
+        builder = builder.subagent(GatewaySubagent::new(
+            "research",
+            "Research one question.",
+            child,
+        ));
+    }
+    if setup.review {
+        let mut p = review();
+        if let Some(n) = setup.review_max_runs {
+            p.definition["limits"] = json!({"maxRuns": n});
+        }
+        builder = builder.pipeline(p);
+    }
+    if let Some(admit) = &setup.admit {
+        builder = builder.admit(admit.clone());
+    }
+    if let Some(check) = &setup.check_context {
+        builder = builder.check_context(check.clone());
+    }
+    if let Some(dir) = &setup.store {
+        builder = builder.store(Arc::new(FileGatewayStore::new(dir).unwrap()));
+    }
+    let gateway = builder.open().await.unwrap();
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    Served {
+        url,
+        notes,
+        hold,
+        gateway,
+        shutdown,
+        model,
+    }
+}
+
+/// `write_note`, asked every time, counted in `notes`.
+fn with_note(config: &mut AgentConfig, notes: &Arc<AtomicU32>) {
     let count = notes.clone();
     config.tools.insert(
         "write_note".into(),
@@ -161,37 +286,6 @@ async fn start(
         .rules
         .insert("write_note".into(), ToolPermission::Ask);
     config.tool_approval = Some(approval);
-    config.ask_user = Some(AskUserConfig {
-        on_question: Arc::new(|_, _| async { Ok(AskUserAnswer::Declined) }.boxed()),
-        timeout_ms: None,
-        max_per_run: None,
-    });
-    let mut options = GatewayOptions::default();
-    change(&mut options);
-    let listener = bind(&options).await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let mut builder = Gateway::builder(config, options);
-    if setup.research {
-        builder = builder.subagent(GatewaySubagent::new(
-            "research",
-            "Research one question.",
-            config_of(&model),
-        ));
-    }
-    if let Some(dir) = &setup.store {
-        builder = builder.store(Arc::new(FileGatewayStore::new(dir).unwrap()));
-    }
-    let gateway = builder.open().await.unwrap();
-    let shutdown = CancellationToken::new();
-    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
-    Served {
-        url,
-        notes,
-        hold,
-        gateway,
-        shutdown,
-        model,
-    }
 }
 
 /// The same gateway after a restart: this one closed, its writes done, another opened on the
@@ -1500,21 +1594,23 @@ async fn guard_the_subagent_calls_of_a_session_are_capped() {
     .await;
     let last = events.last().unwrap();
     assert!(
-        last["text"]
-            .as_str()
-            .unwrap()
-            .contains("at most 1 subagent calls in one session"),
+        last["text"].as_str().unwrap().contains(
+            "refused: this session may start no more subagent calls - carry on without it"
+        ),
         "{last}"
     );
+    // Refused at the dispatch, as the model called it: no item, no child, no second
+    // `subagent.started`.
     let (_, body) = get(&format!("{}/sessions/{id}/subagents", s.url)).await;
-    let started = body["subagents"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|c| c["state"] == "answered")
-        .count();
-    assert_eq!(started, 2);
-    // Only one child ran: the second call was answered by the refusal.
+    assert_eq!(body["subagents"].as_array().unwrap().len(), 1, "{body}");
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| e["type"] == "subagent.started")
+            .count(),
+        1
+    );
+    // Only one child ran.
     let children = s
         .model
         .requests()
@@ -2291,4 +2387,986 @@ async fn guard_visitor_auth_refuses_a_cors_wildcard_and_may_listen_beyond_loopba
         ..VisitorAuth::default()
     }));
     assert!(bind(&options).await.is_err());
+}
+
+// ── the host's hooks: admit, check_context, CORS allow-headers ──────────
+
+#[tokio::test]
+async fn guard_admit_is_asked_after_the_credential_and_its_refusal_reaches_the_client() {
+    let asked: Arc<std::sync::Mutex<Vec<(AdmitRoute, Option<String>)>>> = Arc::default();
+    let seen = asked.clone();
+    let admit: AdmitHook = Arc::new(move |a| {
+        seen.lock().unwrap().push((a.route, a.session_id.clone()));
+        let verdict = match a.headers.get("x-captcha").and_then(|v| v.to_str().ok()) {
+            Some("ok") => Ok(()),
+            Some("break") => Err(AdmitError::Failed("the budget store is down".into())),
+            _ => Err(AdmitError::Refused(HttpError::new(
+                403,
+                "captcha_required",
+                "solve the captcha first",
+            ))),
+        };
+        async move { verdict }.boxed()
+    });
+    let operator = token("admit");
+    let op = operator.clone();
+    let s = served_with(
+        move |o| o.auth = GatewayAuth::Bearer(vec![op]),
+        Setup {
+            admit: Some(admit),
+            ..Setup::default()
+        },
+    )
+    .await;
+    let auth = bearer(&operator);
+    let sessions = format!("{}/sessions", s.url);
+    // No credential: refused before the hook is asked.
+    let a = call("POST", &sessions, &[], Some(json!({"message": "hi"}))).await;
+    assert_eq!(a.status, 401);
+    assert!(asked.lock().unwrap().is_empty());
+    // The hook's refusal reaches the client as it is.
+    let a = call(
+        "POST",
+        &sessions,
+        &[("authorization", &auth)],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (403, &json!("captcha_required"))
+    );
+    // Anything else that goes wrong refuses as an outage that names nothing.
+    let a = call(
+        "POST",
+        &sessions,
+        &[("authorization", &auth), ("x-captcha", "break")],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (503, &json!("unavailable"))
+    );
+    assert_eq!(a.headers["retry-after"], "2");
+    assert!(!a.body.to_string().contains("down"), "{}", a.body);
+    // Nothing was started by a refused write.
+    assert!(s.model.requests().is_empty());
+    let a = call(
+        "POST",
+        &sessions,
+        &[("authorization", &auth), ("x-captcha", "ok")],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(a.status, 201, "{}", a.body);
+    let id = a.body["sessionId"].as_str().unwrap().to_string();
+    // A read is not a write: not asked.
+    let before = asked.lock().unwrap().len();
+    let a = call(
+        "GET",
+        &format!("{sessions}/{id}"),
+        &[("authorization", &auth)],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 200);
+    assert_eq!(asked.lock().unwrap().len(), before);
+    // A message is asked about with its session; refused, it is not taken.
+    let a = call(
+        "POST",
+        &format!("{sessions}/{id}/messages"),
+        &[("authorization", &auth)],
+        Some(json!({"text": "again"})),
+    )
+    .await;
+    assert_eq!(a.status, 403);
+    assert_eq!(
+        asked.lock().unwrap().last().unwrap(),
+        &(AdmitRoute::Message, Some(id.clone()))
+    );
+    // An answer is a write too.
+    let a = call(
+        "POST",
+        &format!("{sessions}/{id}/answers/i-1"),
+        &[("authorization", &auth)],
+        Some(json!({"kind": "approval", "approved": true})),
+    )
+    .await;
+    assert_eq!(a.status, 403, "{}", a.body);
+    assert_eq!(asked.lock().unwrap().last().unwrap().0, AdmitRoute::Answer);
+}
+
+#[tokio::test]
+async fn guard_check_context_only_narrows_and_its_failure_drops_the_context_not_the_message() {
+    let check: CheckContextHook = Arc::new(|context, about| {
+        let page = context.get("page").and_then(Value::as_str).unwrap_or("");
+        if page.contains("BREAK") {
+            return Err("cannot check".into());
+        }
+        let mut out = context.clone();
+        // It may drop a value, and tries to add one under a key that is not allowed.
+        out.remove("drop");
+        out.insert("sneaked".into(), json!("SNEAKED-IN"));
+        out.insert(
+            "page".into(),
+            json!(format!("{page} checked-for-{}", about.session_id.is_some())),
+        );
+        Ok(Some(out))
+    });
+    let s = served_with(
+        |o| o.context_keys = vec!["page".into(), "drop".into()],
+        Setup {
+            check_context: Some(check),
+            ..Setup::default()
+        },
+    )
+    .await;
+    let (status, body) = post(
+        &format!("{}/sessions", s.url),
+        json!({"message": "hi", "context": {"page": "PAGE-ONE", "drop": "DROPPED-VALUE"}}),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let sent: String = s
+        .model
+        .requests()
+        .iter()
+        .map(|r| r.body.to_string())
+        .collect();
+    assert!(sent.contains("PAGE-ONE checked-for-false"), "{sent}");
+    assert!(!sent.contains("DROPPED-VALUE"));
+    assert!(!sent.contains("SNEAKED-IN"));
+    // A message to a session: the check is told which.
+    post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "next", "context": {"page": "PAGE-TWO"}}),
+    )
+    .await;
+    state_when(&s, &id, |v| v["turn"] == 2 && v["status"] == "idle").await;
+    let last = s.model.requests().last().unwrap().body.to_string();
+    assert!(last.contains("PAGE-TWO checked-for-true"), "{last}");
+    // A check that fails: the message goes on, without its context.
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "third", "context": {"page": "PAGE-BREAK"}}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    state_when(&s, &id, |v| v["turn"] == 3 && v["status"] == "idle").await;
+    let last = s.model.requests().last().unwrap().body.to_string();
+    assert!(last.contains("third"));
+    assert!(!last.contains("PAGE-BREAK"), "{last}");
+}
+
+#[tokio::test]
+async fn guard_cors_allow_headers_are_header_names_and_extend_the_preflight() {
+    let model = serve_with(|_, seen| say(seen, "hello")).await;
+    for bad in ["X-Captcha", "x captcha", "-x", "x_captcha", ""] {
+        let options = GatewayOptions {
+            cors_origins: vec!["https://site.example".into()],
+            cors_allow_headers: vec![bad.into()],
+            ..GatewayOptions::default()
+        };
+        assert!(
+            Gateway::builder(config_of(&model), options)
+                .open()
+                .await
+                .is_err(),
+            "{bad:?}"
+        );
+    }
+    let s = served(|o| {
+        o.cors_origins = vec!["https://site.example".into()];
+        o.cors_allow_headers = vec!["x-captcha".into()];
+    })
+    .await;
+    let a = call(
+        "OPTIONS",
+        &format!("{}/sessions", s.url),
+        &[
+            ("origin", "https://site.example"),
+            ("access-control-request-method", "POST"),
+        ],
+        None,
+    )
+    .await;
+    let allowed = a.headers["access-control-allow-headers"].to_str().unwrap();
+    assert_eq!(
+        allowed,
+        "authorization, content-type, last-event-id, x-captcha"
+    );
+    // Without the option: the protocol's three.
+    let s = served(|o| o.cors_origins = vec!["https://site.example".into()]).await;
+    let a = call(
+        "OPTIONS",
+        &format!("{}/sessions", s.url),
+        &[
+            ("origin", "https://site.example"),
+            ("access-control-request-method", "POST"),
+        ],
+        None,
+    )
+    .await;
+    assert_eq!(
+        a.headers["access-control-allow-headers"],
+        "authorization, content-type, last-event-id"
+    );
+}
+
+// ── durability: compaction, a restart's memory ──────────────────────────
+
+#[tokio::test]
+async fn guard_a_streams_stored_copy_is_compacted_to_what_is_kept() {
+    let dir = store_dir("compact");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|o| o.max_session_events = 4, setup.clone()).await;
+    let id = one_turn(&s).await;
+    for turn in 2..=24 {
+        post(
+            &format!("{}/sessions/{id}/messages", s.url),
+            json!({"text": "hi"}),
+        )
+        .await;
+        state_when(&s, &id, |v| v["turn"] == turn && v["status"] == "idle").await;
+    }
+    let kept = frames(&s, &id, "0:0:0").await;
+    s.gateway.flush().await;
+    let file = dir.join("sessions").join(&id).join("events.jsonl");
+    let lines = std::fs::read_to_string(&file).unwrap().lines().count();
+    // The turns wrote more than twice the 32 rows a copy may grow to.
+    let last: u64 = kept
+        .last()
+        .unwrap()
+        .0
+        .split(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(last, 24);
+    assert!(lines <= 2 * 32, "{lines} rows in the file");
+    // After a restart the stream reads as before: what was kept is its end, nothing is lost.
+    let s = restarted(s, setup).await;
+    let again = frames(&s, &id, &kept[0].0).await;
+    assert_eq!(again, kept[1..]);
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn guard_a_turn_started_again_after_a_restart_tells_the_conversation_its_message_once() {
+    // A restart while the planner works: the run's snapshot has no step yet, so the turn starts
+    // afresh - and its first attempt had already told the conversation the message.
+    let dir = store_dir("memory-once");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        planning: true,
+        ..Setup::default()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "HOLD-WHILE-SET").await;
+    for _ in 0..200 {
+        if !s.model.requests().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(!s.model.requests().is_empty());
+    let hold = s.hold.clone();
+    let s = restarted(s, setup).await;
+    hold.store(false, Ordering::SeqCst);
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    s.gateway.flush().await;
+    let memory = std::fs::read_to_string(dir.join("memory").join(format!("{id}.json"))).unwrap();
+    let said: Vec<Value> = serde_json::from_str::<Vec<Value>>(&memory)
+        .unwrap()
+        .into_iter()
+        .filter(|m| m["role"] == "user")
+        .collect();
+    assert_eq!(said.len(), 1, "{memory}");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ── a child that asks the person (CHILD_ASK=park) ─────────────────────
+
+fn child_setup() -> Setup {
+    Setup {
+        research: true,
+        child_asks: true,
+        ..Setup::default()
+    }
+}
+
+/// A session whose `research` child waits for the approval of its `write_note`: the session,
+/// the child's item and the item the child waits for.
+async fn child_waiting(s: &Served) -> (String, Value) {
+    let id = create(s, "DELEGATE-NOTE").await;
+    let view = state_when(s, &id, |v| {
+        v["parked"]["waiting"]
+            .as_array()
+            .is_some_and(|w| !w.is_empty())
+    })
+    .await;
+    (id, view["parked"]["waiting"][0].clone())
+}
+
+#[tokio::test]
+async fn a_child_that_asks_parks_and_the_person_answers_it_through_the_session() {
+    let s = served_with(|_| {}, child_setup()).await;
+    let (id, waiting) = child_waiting(&s).await;
+    assert_eq!(waiting["kind"], "subagent");
+    assert_eq!(waiting["name"], "research");
+    let item = waiting["itemId"].as_str().unwrap().to_string();
+    let asked = waiting["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(waiting["requests"][0]["kind"], "approval");
+    assert_eq!(
+        waiting["events"],
+        json!(format!("/sessions/{id}/subagents/{item}/events"))
+    );
+    // Nothing ran while it waits.
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+    // The child's own item is not the call's: the call is still the subagent's to answer.
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"output": "made up"}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("answered_by_subagent"))
+    );
+    // The answer of the wrong kind is refused, the right one taken - and names the child.
+    let answers = format!("{}/sessions/{id}/answers/{asked}", s.url);
+    let (status, _) = post(&answers, json!({"output": "x"})).await;
+    assert_eq!(status, 400);
+    let (status, body) = post(&answers, json!({"approved": true})).await;
+    assert_eq!(status, 202, "{body}");
+    assert_eq!(body["kind"], "approval");
+    assert_eq!(body["child"]["itemId"], json!(item));
+    assert_eq!(waiting["workflowId"], body["child"]["workflowId"]);
+    let (status, body) = post(&answers, json!({"approved": true})).await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("already_answered"))
+    );
+    // The SAME child run goes on and answers the turn.
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("child wrote it"),
+        "{last}"
+    );
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+    let types: Vec<&str> = events.iter().filter_map(|e| e["type"].as_str()).collect();
+    let at = |t: &str| {
+        types
+            .iter()
+            .position(|x| *x == t)
+            .unwrap_or_else(|| panic!("{t}: {types:?}"))
+    };
+    assert!(at("subagent.started") < at("subagent.waiting"));
+    assert!(at("subagent.waiting") < at("subagent.resumed"));
+    assert!(at("subagent.resumed") < at("subagent.ended"));
+    let resumed = &events[at("subagent.resumed")];
+    assert_eq!(resumed["answered"], json!([asked]));
+    // The child's run was resumed, not started again: one run id in its stream.
+    let child = events_until(
+        &format!("{}/sessions/{id}/subagents/{item}/events", s.url),
+        |e| e["type"] == "turn.ended",
+    )
+    .await;
+    let runs: HashSet<&str> = child.iter().filter_map(|e| e["runId"].as_str()).collect();
+    assert_eq!(runs.len(), 1, "{runs:?}");
+    assert!(child.iter().any(|e| e["type"] == "run.parked"));
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert!(view.get("parked").is_none());
+}
+
+#[tokio::test]
+async fn guard_a_child_s_item_is_answered_only_in_its_session_and_a_refusal_runs_nothing() {
+    let s = served_with(|_| {}, child_setup()).await;
+    let (id, waiting) = child_waiting(&s).await;
+    let asked = waiting["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // Another session knows nothing of it.
+    let other = create(&s, "hi").await;
+    state_when(&s, &other, |v| v["status"] == "idle").await;
+    let (status, _) = post(
+        &format!("{}/sessions/{other}/answers/{asked}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 404);
+    // Refused: the child goes on without the call.
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{asked}", s.url),
+        json!({"approved": false, "reason": "no"}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events.last().unwrap()["status"], "completed");
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn guard_a_stop_ends_a_waiting_child_and_its_item_takes_no_answer() {
+    let s = served_with(|_| {}, child_setup()).await;
+    let (id, waiting) = child_waiting(&s).await;
+    let item = waiting["itemId"].as_str().unwrap().to_string();
+    let asked = waiting["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (status, _) = post(&format!("{}/sessions/{id}/stop", s.url), json!({})).await;
+    assert_eq!(status, 202);
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{asked}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 404);
+    let child = events_until(
+        &format!("{}/sessions/{id}/subagents/{item}/events", s.url),
+        |e| e["type"] == "turn.ended",
+    )
+    .await;
+    assert_eq!(child.last().unwrap()["status"], "stopped");
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn guard_with_child_ask_deny_a_child_s_question_is_refused_inside_it() {
+    let s = served_with(|o| o.child_ask = ChildAsk::Deny, child_setup()).await;
+    let id = create(&s, "DELEGATE-NOTE").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed");
+    // The child went on, refused - it never parked.
+    assert!(
+        last["text"].as_str().unwrap().contains("child wrote it"),
+        "{last}"
+    );
+    assert!(!events.iter().any(|e| e["type"] == "subagent.waiting"));
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_waiting_child_outlives_a_restart_and_takes_its_answer_after_it() {
+    let dir = store_dir("child-waits");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..child_setup()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    let (id, waiting) = child_waiting(&s).await;
+    let asked = waiting["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let s = restarted(s, setup).await;
+    let view = state_when(&s, &id, |v| {
+        v["parked"]["waiting"]
+            .as_array()
+            .is_some_and(|w| !w.is_empty())
+    })
+    .await;
+    assert_eq!(
+        view["parked"]["waiting"][0]["requests"][0]["requestId"],
+        json!(asked)
+    );
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{asked}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 202, "{body}");
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("child wrote it"),
+        "{last}"
+    );
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ── pipelines as children ───────────────────────────────────────────────
+
+fn review_setup() -> Setup {
+    Setup {
+        review: true,
+        research: true,
+        ..Setup::default()
+    }
+}
+
+#[tokio::test]
+async fn a_pipeline_runs_as_a_child_on_its_own_streams_and_answers_the_call() {
+    let s = served_with(|_| {}, review_setup()).await;
+    let id = create(&s, "ASK-REVIEW").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("POLISHED"),
+        "{last}"
+    );
+    let started = events
+        .iter()
+        .find(|e| e["type"] == "pipeline.call.started")
+        .unwrap();
+    let item = started["itemId"].as_str().unwrap().to_string();
+    assert_eq!(
+        (&started["name"], &started["task"], &started["events"]),
+        (
+            &json!("review"),
+            &json!("REVIEW-TASK"),
+            &json!(format!("/sessions/{id}/pipelines/{item}/events"))
+        )
+    );
+    let call_ended = events
+        .iter()
+        .find(|e| e["type"] == "pipeline.call.ended")
+        .unwrap();
+    assert_eq!(
+        (
+            &call_ended["status"],
+            &call_ended["text"],
+            &call_ended["runs"]
+        ),
+        (&json!("completed"), &json!("POLISHED"), &json!(2)),
+        "{call_ended}"
+    );
+    // The listing.
+    let (status, body) = get(&format!("{}/sessions/{id}/pipelines", s.url)).await;
+    assert_eq!(status, 200);
+    let listed = &body["pipelines"][0];
+    assert_eq!(
+        (&listed["itemId"], &listed["name"], &listed["state"]),
+        (&json!(item), &json!("review"), &json!("answered"))
+    );
+    // The call's own stream: the engine's events, a node's with the path of its visit's stream.
+    let own = events_until(
+        &format!("{}/sessions/{id}/pipelines/{item}/events", s.url),
+        |e| e["type"] == "pipeline.finished",
+    )
+    .await;
+    let node = own
+        .iter()
+        .find(|e| e["type"] == "pipeline.node.started" && e["nodeId"] == "polish")
+        .unwrap();
+    assert_eq!(
+        node["events"],
+        format!("/sessions/{id}/pipelines/{item}/nodes/polish/1/events")
+    );
+    // A visit's own stream: the node's run, its input the draft.
+    let visit = events_until(
+        &format!("{}{}", s.url, node["events"].as_str().unwrap()),
+        ended,
+    )
+    .await;
+    assert_eq!(visit[0]["type"], "turn.started");
+    assert!(
+        visit[0]["input"].as_str().unwrap().contains("DRAFTED"),
+        "{}",
+        visit[0]
+    );
+    assert_eq!(
+        (
+            &visit.last().unwrap()["status"],
+            &visit.last().unwrap()["text"]
+        ),
+        (&json!("completed"), &json!("POLISHED"))
+    );
+}
+
+#[tokio::test]
+async fn guard_a_pipeline_node_gets_only_the_tools_it_names() {
+    let s = served_with(|_| {}, review_setup()).await;
+    let id = create(&s, "ASK-REVIEW").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    // The worker has write_note, ask_user, research and review: a node has what it names only.
+    let draft = node_requests(&s, "You draft.");
+    assert!(!draft.is_empty());
+    for r in &draft {
+        assert_eq!(tool_names(r), Vec::<String>::new());
+    }
+    let polish = node_requests(&s, "You polish.");
+    assert!(!polish.is_empty());
+    for r in &polish {
+        assert_eq!(tool_names(r), vec!["write_note".to_string()]);
+    }
+}
+
+#[tokio::test]
+async fn guard_a_pipeline_s_item_takes_no_client_answer_and_a_stop_ends_it() {
+    let s = served_with(|_| {}, review_setup()).await;
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "ASK-REVIEW").await;
+    let view = state_when(&s, &id, |v| v["status"] == "parked").await;
+    let request = &view["parked"]["requests"][0];
+    assert_eq!(request["pipeline"]["name"], "review", "{view}");
+    let item = request["requestId"].as_str().unwrap().to_string();
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"output": "my own answer"}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("answered_by_pipeline"))
+    );
+    // The polish visit runs (its model call held): a stop ends the turn and the visit with it.
+    for _ in 0..400 {
+        if !node_requests(&s, "You polish.").is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let (status, _) = post(&format!("{}/sessions/{id}/stop", s.url), json!({})).await;
+    assert_eq!(status, 202);
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "stopped");
+    let visit = events_until(
+        &format!(
+            "{}/sessions/{id}/pipelines/{item}/nodes/polish/1/events",
+            s.url
+        ),
+        ended,
+    )
+    .await;
+    assert_eq!(visit.last().unwrap()["status"], "stopped");
+}
+
+#[tokio::test]
+async fn guard_a_pipeline_s_streams_are_served_only_for_a_call_of_that_session() {
+    let s = served_with(|_| {}, review_setup()).await;
+    let id = create(&s, "ASK-REVIEW").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let (_, body) = get(&format!("{}/sessions/{id}/pipelines", s.url)).await;
+    let item = body["pipelines"][0]["itemId"].as_str().unwrap().to_string();
+    let ok = |path: String| async move { get(&path).await.0 };
+    // Its own streams are there ...
+    let base = format!("{}/sessions/{id}/pipelines/{item}", s.url);
+    let open = client().get(format!("{base}/events")).send().await.unwrap();
+    assert_eq!(open.status().as_u16(), 200);
+    drop(open);
+    // ... a visit that never ran, a node it does not have, are not.
+    assert_eq!(ok(format!("{base}/nodes/polish/2/events")).await, 404);
+    assert_eq!(ok(format!("{base}/nodes/nothing/1/events")).await, 404);
+    // Another session has no such call.
+    let other = one_turn(&s).await;
+    assert_eq!(
+        ok(format!(
+            "{}/sessions/{other}/pipelines/{item}/events",
+            s.url
+        ))
+        .await,
+        404
+    );
+    // A subagent's item is no pipeline call, and a pipeline's no subagent child.
+    let (rid, children) = researched(&s).await;
+    let child = children[0]["itemId"].as_str().unwrap();
+    assert_eq!(
+        ok(format!("{}/sessions/{rid}/pipelines/{child}/events", s.url)).await,
+        404
+    );
+    assert_eq!(
+        ok(format!("{}/sessions/{id}/subagents/{item}/events", s.url)).await,
+        404
+    );
+}
+
+#[tokio::test]
+async fn guard_the_pipeline_calls_of_a_session_are_capped() {
+    let s = served_with(|o| o.pipelines_per_session = 1, review_setup()).await;
+    let id = create(&s, "ASK-REVIEW").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "ASK-REVIEW again"}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    let view = state_when(&s, &id, |v| v["turn"] == 2 && v["status"] == "idle").await;
+    assert!(
+        view["turns"][1]["text"]
+            .as_str()
+            .unwrap()
+            .contains("refused: this session may start no more pipeline calls"),
+        "{view}"
+    );
+    let (_, body) = get(&format!("{}/sessions/{id}/pipelines", s.url)).await;
+    assert_eq!(body["pipelines"].as_array().unwrap().len(), 1);
+    assert_eq!(view["pipelinesStarted"], 1);
+}
+
+#[tokio::test]
+async fn guard_a_pipeline_names_only_what_the_worker_has() {
+    let model = serve_with(|_, seen| say(seen, "hello")).await;
+    let build = |p: GatewayPipeline| {
+        let mut config = config_of(&model);
+        with_note(&mut config, &Arc::new(AtomicU32::new(0)));
+        Gateway::builder(config, GatewayOptions::default())
+            .subagent(GatewaySubagent::new("research", "R.", config_of(&model)))
+            .pipeline(p)
+    };
+    let graph = |node: Value| json!({"version": 1, "entry": "a", "nodes": [node], "edges": []});
+    let refused = async |p: GatewayPipeline| match build(p).open().await {
+        Ok(_) => panic!("the pipeline was taken"),
+        Err(e) => e.to_string(),
+    };
+    let one = |node: Value| GatewayPipeline::new("flow", "F.", graph(node));
+    assert!(
+        refused(one(json!({"id": "a", "skills": ["s"]})))
+            .await
+            .contains("\"skills\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "settings": {"human": true}})))
+            .await
+            .contains("\"settings\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "tools": ["shell"]})))
+            .await
+            .contains("tool \"shell\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "tools": ["docs__search"]})))
+            .await
+            .contains("tool \"docs__search\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "mcpServers": ["docs"]})))
+            .await
+            .contains("MCP server \"docs\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "model": ""})))
+            .await
+            .contains("\"model\"")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "flow",
+            "F.",
+            json!({"version": 1, "entry": "a.b", "nodes": [{"id": "a.b"}], "edges": []})
+        ))
+        .await
+        .contains("its id must match")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "research",
+            "R.",
+            graph(json!({"id": "a"}))
+        ))
+        .await
+        .contains("already a tool")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "write_note",
+            "W.",
+            graph(json!({"id": "a"}))
+        ))
+        .await
+        .contains("already a tool")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "Flow",
+            "F.",
+            graph(json!({"id": "a"}))
+        ))
+        .await
+        .contains("must match")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "flow",
+            "F.",
+            json!({"version": 1, "entry": "x", "nodes": [], "edges": []})
+        ))
+        .await
+        .contains("not a valid pipeline")
+    );
+    // What the worker has is taken.
+    assert!(
+        build(one(
+            json!({"id": "a", "tools": ["write_note"], "model": "other-model"})
+        ))
+        .open()
+        .await
+        .is_ok()
+    );
+}
+
+#[tokio::test]
+async fn a_pipeline_call_outlives_a_restart_and_its_finished_visits_are_not_run_again() {
+    let dir = store_dir("pipeline-restart");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..review_setup()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "ASK-REVIEW").await;
+    for _ in 0..400 {
+        if !node_requests(&s, "You polish.").is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(node_requests(&s, "You draft.").len(), 1);
+    let hold = s.hold.clone();
+    let s = restarted(s, setup).await;
+    hold.store(false, Ordering::SeqCst);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("POLISHED"),
+        "{last}"
+    );
+    // draft answered from its record; polish ran again, after its first attempt's frames.
+    assert_eq!(node_requests(&s, "You draft.").len(), 1);
+    let (_, body) = get(&format!("{}/sessions/{id}/pipelines", s.url)).await;
+    let item = body["pipelines"][0]["itemId"].as_str().unwrap().to_string();
+    let visit = events_until(
+        &format!(
+            "{}/sessions/{id}/pipelines/{item}/nodes/polish/1/events",
+            s.url
+        ),
+        ended,
+    )
+    .await;
+    assert_eq!(
+        visit.iter().filter(|e| e["type"] == "turn.started").count(),
+        1
+    );
+    assert_eq!(visit.last().unwrap()["text"], "POLISHED");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_pipeline_cut_short_by_its_limit_answers_with_its_last_step_and_says_so() {
+    let s = served_with(
+        |_| {},
+        Setup {
+            review_max_runs: Some(1),
+            ..review_setup()
+        },
+    )
+    .await;
+    let id = create(&s, "ASK-REVIEW").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let call_ended = events
+        .iter()
+        .find(|e| e["type"] == "pipeline.call.ended")
+        .unwrap();
+    assert_eq!(
+        (
+            &call_ended["status"],
+            &call_ended["text"],
+            &call_ended["stoppedBy"]
+        ),
+        (&json!("completed"), &json!("DRAFTED"), &json!("maxRuns")),
+        "{call_ended}"
+    );
+    assert!(node_requests(&s, "You polish.").is_empty());
+    // The parent model read the draft with the note that the pipeline was cut short.
+    let last = events.last().unwrap();
+    assert!(
+        last["text"].as_str().unwrap().contains(
+            "was cut short by its maxRuns limit after 1 node runs: this is the output of its last finished step"
+        ),
+        "{last}"
+    );
+}
+
+// ── the Orchestrator mode over the gateway ─────────────────────────────
+
+#[tokio::test]
+async fn an_orchestrated_turn_runs_its_graph_inside_the_turn_on_the_session_s_stream() {
+    let model = serve_with(|_, seen| {
+        let system = system_of(seen);
+        let user = seen.body["messages"].to_string();
+        if system.contains("You are the Orchestrator") {
+            openai_json(
+                &json!({
+                    "thought": "Draft, then build.",
+                    "entry": "draft",
+                    "nodes": [
+                        {"id": "draft", "role": "Writes the draft", "instructions": "Write a draft."},
+                        {"id": "build", "role": "Builds the page", "instructions": "Build the page."},
+                    ],
+                    "edges": [{"from": "draft", "to": "build"}],
+                })
+                .to_string(),
+            )
+        } else if user.contains("You are the node \\\"build\\\"") {
+            say(seen, "the page is built")
+        } else {
+            say(seen, "drafted")
+        }
+    })
+    .await;
+    let mut config = config_of(&model);
+    config.mode = AgentMode::Orchestrator;
+    config.synthesize = Synthesize::Auto;
+    let options = GatewayOptions::default();
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let gateway = Gateway::new(config, options);
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    let (status, body) = post(
+        &format!("{url}/sessions"),
+        json!({"message": "Write a page."}),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap();
+    let events = events_until(&format!("{url}/sessions/{id}/events"), ended).await;
+    let kinds: Vec<&str> = events.iter().filter_map(|e| e["type"].as_str()).collect();
+    for kind in [
+        "orchestrator.graph",
+        "pipeline.started",
+        "pipeline.node.started",
+        "pipeline.finished",
+    ] {
+        assert!(kinds.contains(&kind), "{kind} in {kinds:?}");
+    }
+    let last = events.last().unwrap();
+    assert_eq!(
+        (&last["status"], &last["text"]),
+        (&json!("completed"), &json!("the page is built")),
+        "{last}"
+    );
+    // The graph ran inside the turn: no pipeline call, no child.
+    let (_, listed) = get(&format!("{url}/sessions/{id}/pipelines")).await;
+    assert_eq!(listed["pipelines"], json!([]));
+    shutdown.cancel();
 }

@@ -83,17 +83,22 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   checks, `check_bind`), `session` (one session's state under one mutex never held across an
   await - the swarm's session reducer and `planTurn` in one place: the queue, turns that PARK
   (the run ends `parked` on the core's journal and is resumed with `answers` as its next
-  attempt), items, static subagent children on their own streams, the bounded event logs, the
-  recovery after a restart; its held answers and kept items are tested in the file's own
+  attempt), items, static subagent children on their own streams (a child that asks parks and
+  waits for the person: `CHILD_ASK=park`), pipeline calls as children (`GatewayNodes`: the core's
+  graph engine, a node visit per stream, finished visits on record for a restart), the dispatch
+  budgets, the bounded event logs and their compaction in the store, the recovery after a
+  restart; its held answers and kept items are tested in the file's own
   `tests` module, on a session without an agent), `store` (`GatewayStore`, `FileGatewayStore`:
-  ids only for names, `0700` / `0600`, whole files renamed into place, lines appended; its own
+  ids only for names, `0700` / `0600`, a node visit's stream `<item>.<node>.<visit>.jsonl`, whole files renamed into place, lines appended; its own
   `tests`), `visitor` (visitor auth, the swarm's `visitor.ts`: signed tokens and cookies
   (HMAC-SHA256 over `ring`, every secret compared with `subtle`), the settings' checks, the rate
   buckets and `MemoryRateLimiter`, the address keys; its own `tests`), `serving` (the accept loop of `serve`: hyper's connection builder with the head
   deadline, the 408 the reference's `node:http` writes, the drain), `mod` (`Gateway`,
   `GatewayBuilder` - the agent's persistence and memory, the subagent tools whose dispatch
   defers, the handlers that park -, `GatewayOptions`, the handler, the SSE stream, `bind`,
-  `serve`, the ordered store writer). `src/bin/gateway.rs` is the conformance profile
+  `serve`, the ordered store writer, the `admit` / `check_context` hooks), `pipelines`
+(`GatewayPipeline`: a pipeline's checks against the worker and a node's narrowed config).
+`src/bin/gateway.rs` is the conformance profile
   (`--store <dir>` for the file store).
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
   tree) and the tool itself: a privilege boundary. A helper runs on the run's models, its
@@ -302,6 +307,12 @@ only by a name the host registered; another model drops the base's tiers; `confi
 last word; an Orchestrator graph names only the run's skills (`tests/orchestrator.rs`). A change
 to one needs its mutation check again.
 
+The host's `output_sanitizer` (`tests/parking.rs`, `tests/mcp.rs`, `guard_*`): a parked call's
+answer (and an `ask_user` answer's words) goes through it before it is recorded and shown; an MCP
+result's raw content and structured content each go through it, the failure read first; a
+sanitizer that fails leaves the placeholder, never the output, and an MCP failure stays one. A
+change to one needs its mutation check again.
+
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a
 test named `guard_*` in `tests/mcp*.rs` and a mutation check - no redirect followed (the
@@ -413,9 +424,14 @@ never dropped) and the held answers (16, only while a turn runs, a wrong kind or
 item dropped at the park); the message length; ids and the undecoded path; the cursor; the caps
 on queued messages, sessions and streams (a closed stream frees its place); the answer checks
 (kind, once, own session, an item of the parked turn only, never a subagent's item); a refusal
-never runs the call; a stopped turn's item; a child's stream only for a child of that session;
-the subagent calls per round and per session; the page context (an object, only its allowed
-keys); the `steer` switch; the file store (ids only for names, only what it wrote is loaded,
+never runs the call; a stopped turn's item; a child's, a pipeline call's and a visit's stream
+only for a child of that session; a subagent's or pipeline's item takes no client answer; the
+subagent and pipeline calls per round and per session (at the call and at the start); a child's
+item answered only in its session, while it waits, once; `admit` (after the credential, a
+refusal as it is, any other failure a bare 503) and `check_context` (only narrows); the CORS
+header names; a pipeline names only what the worker has and a node gets only what it names; the
+stored copy compacted to what is kept; a restarted turn's message remembered once; the page
+context (an object, only its allowed keys); the `steer` switch; the file store (ids only for names, only what it wrote is loaded,
 `0700` / `0600`) and `/readyz` once a write failed. Visitor auth (`visitor.rs` and the
 `guard_*` tests after "Visitors" in `tests/gateway.rs`): the token's fields, signature, every
 secret of a rotation, expiry and lifetime; a duplicated cookie is none; the cookie's origin, a

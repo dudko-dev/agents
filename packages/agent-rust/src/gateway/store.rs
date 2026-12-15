@@ -48,6 +48,18 @@ pub trait GatewayStore: Send + Sync {
     async fn append_event(&self, session_id: &str, row: &StoredRow) -> Result<()>;
     /// The session is gone (made room for another): everything of it.
     async fn remove_session(&self, session_id: &str) -> Result<()>;
+    /// A stream of the session holds exactly `rows` from now on (the gateway keeps the newest
+    /// only, bounded; the rows it dropped need not be kept). A store that keeps no more than it
+    /// is told may leave this as it is: the default does nothing.
+    async fn rewrite_stream(
+        &self,
+        session_id: &str,
+        stream: Option<&str>,
+        rows: &[StoredRow],
+    ) -> Result<()> {
+        let _ = (session_id, stream, rows);
+        Ok(())
+    }
     /// The agent's runs: snapshots and the call journal (a store without a journal cannot park).
     fn runs(&self) -> Arc<dyn RunPersistence>;
     /// The conversations (`config.memory`), by session id.
@@ -189,6 +201,40 @@ fn rows_of(text: &str, stream: Option<&str>) -> Vec<StoredRow> {
         .collect()
 }
 
+/// A child stream's key: an item id (never `events` or `state`), or a pipeline node visit's
+/// `<item>/<node>/<visit>` (ids and a visit number 1-999).
+fn stream_key_ok(key: &str) -> bool {
+    let parts: Vec<&str> = key.split('/').collect();
+    let item_ok = |i: &str| is_id(i) && i != "events" && i != "state";
+    match parts.as_slice() {
+        [item] => item_ok(item),
+        [item, node, visit] => {
+            item_ok(item)
+                && is_id(node)
+                && (1..=3).contains(&visit.len())
+                && !visit.starts_with('0')
+                && visit.bytes().all(|b| b.is_ascii_digit())
+        }
+        _ => false,
+    }
+}
+
+/// The file of a stream: `events.jsonl` for the session's own, `<item>.jsonl` for a child's,
+/// `<item>.<node>.<visit>.jsonl` for a node visit's (no id has a dot).
+fn stream_file(stream: Option<&str>) -> Result<String> {
+    match stream {
+        None => Ok("events.jsonl".to_string()),
+        Some(key) if stream_key_ok(key) => Ok(format!("{}.jsonl", key.replace('/', "."))),
+        Some(key) => Err(Error::Config(format!("not a stream of a session: {key:?}"))),
+    }
+}
+
+fn line_of(row: &StoredRow) -> Result<String> {
+    let event: Value = serde_json::from_str(&row.event)
+        .map_err(|e| Error::msg(format!("gateway store: an event that is not JSON: {e}")))?;
+    Ok(json!({"cursor": format_cursor(row.cursor), "event": event}).to_string())
+}
+
 #[async_trait]
 impl GatewayStore for FileGatewayStore {
     async fn load_sessions(&self) -> Result<Vec<StoredSession>> {
@@ -220,9 +266,10 @@ impl GatewayStore for FileGatewayStore {
                 let Some(stem) = name.strip_suffix(".jsonl") else {
                     continue;
                 };
+                let key = stem.replace('.', "/");
                 let stream = match stem {
                     "events" => None,
-                    item if is_id(item) => Some(item),
+                    _ if stream_key_ok(&key) => Some(key.as_str()),
                     _ => continue,
                 };
                 if let Some(text) = read_text(&file.path()).await? {
@@ -242,19 +289,27 @@ impl GatewayStore for FileGatewayStore {
 
     async fn append_event(&self, session_id: &str, row: &StoredRow) -> Result<()> {
         let dir = self.session_dir(session_id)?;
-        let file = match &row.stream {
-            None => "events.jsonl".to_string(),
-            // `events` is the session's own: a child's item never takes that name.
-            Some(item) if is_id(item) && item != "events" && item != "state" => {
-                format!("{item}.jsonl")
-            }
-            Some(item) => return Err(Error::Config(format!("not an item id: {item:?}"))),
-        };
+        let file = stream_file(row.stream.as_deref())?;
         make_dir(&dir)?;
-        let event: Value = serde_json::from_str(&row.event)
-            .map_err(|e| Error::msg(format!("gateway store: an event that is not JSON: {e}")))?;
-        let line = json!({"cursor": format_cursor(row.cursor), "event": event}).to_string();
-        append_line(&dir.join(file), &line).await
+        append_line(&dir.join(file), &line_of(row)?).await
+    }
+
+    async fn rewrite_stream(
+        &self,
+        session_id: &str,
+        stream: Option<&str>,
+        rows: &[StoredRow],
+    ) -> Result<()> {
+        let dir = self.session_dir(session_id)?;
+        let file = stream_file(stream)?;
+        make_dir(&dir)?;
+        let mut text = String::new();
+        for row in rows {
+            text.push_str(&line_of(row)?);
+            text.push('\n');
+        }
+        // Whole, renamed into place: a crash leaves the old file or the new one.
+        write_whole(&dir.join(file), &text).await
     }
 
     async fn remove_session(&self, session_id: &str) -> Result<()> {
@@ -444,7 +499,22 @@ mod tests {
             assert!(store.memory().load(bad).await.is_err(), "{bad:?}");
         }
         // A child's stream never takes the session's own file, nor a name that is not an id.
-        for item in ["events", "state", "../../runs/x", "a.b"] {
+        // A node visit's is `<item>/<node>/<visit>`: ids and a number 1-999, nothing else.
+        for item in [
+            "events",
+            "state",
+            "../../runs/x",
+            "a.b",
+            "a/b",
+            "a/b/0",
+            "a/b/01",
+            "a/b/1000",
+            "a/b/x",
+            "a/../1",
+            "a/b/c/1",
+            "events/b/1",
+            "a//1",
+        ] {
             assert!(
                 store.append_event("s-1", &row(Some(item))).await.is_err(),
                 "{item:?}"
@@ -478,6 +548,11 @@ mod tests {
             .append_event("s-1", &row(Some("item-1")))
             .await
             .unwrap();
+        store
+            .append_event("s-1", &row(Some("item-1/draft/2")))
+            .await
+            .unwrap();
+        assert!(root.join("sessions/s-1/item-1.draft.2.jsonl").exists());
         // A line a crash cut short, a file and a directory that are not the gateway's.
         let s1 = root.join("sessions/s-1");
         let mut text = std::fs::read_to_string(s1.join("events.jsonl")).unwrap();
@@ -485,6 +560,8 @@ mod tests {
         std::fs::write(s1.join("events.jsonl"), text).unwrap();
         let valid = "{\"cursor\":\"1:0:1\",\"event\":{\"type\":\"x\"}}\n";
         std::fs::write(s1.join("not an id.jsonl"), valid).unwrap();
+        std::fs::write(s1.join("item-1.draft.jsonl"), valid).unwrap();
+        std::fs::write(s1.join("item-1.draft.0.jsonl"), valid).unwrap();
         std::fs::create_dir_all(root.join("sessions/not an id")).unwrap();
         std::fs::write(root.join("sessions/not an id/state.json"), "{}").unwrap();
         let loaded = store.load_sessions().await.unwrap();
@@ -494,7 +571,14 @@ mod tests {
         let mut streams: Vec<Option<String>> =
             loaded[0].rows.iter().map(|r| r.stream.clone()).collect();
         streams.sort();
-        assert_eq!(streams, [None, Some("item-1".to_string())]);
+        assert_eq!(
+            streams,
+            [
+                None,
+                Some("item-1".to_string()),
+                Some("item-1/draft/2".to_string())
+            ]
+        );
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

@@ -296,6 +296,7 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
         connect_timeout_ms: config.mcp_connect_timeout_ms,
         on_elicitation: config.on_elicitation.clone(),
         elicitation: config.elicitation,
+        output_sanitizer: config.output_sanitizer.clone(),
         ..Default::default()
     };
     let mcp = crate::mcp::connect_mcp_servers(servers.clone(), options.clone()).await;
@@ -1377,15 +1378,18 @@ impl Agent {
                     .filter(|r| r.status == RunStatus::Waiting)
                     .and_then(|r| r.parked.as_ref())
                     .map_or(&[][..], |p| p.items.as_slice());
-                Some(Arc::new(JournalScope::open(
-                    hook,
-                    &run_id,
-                    attempt,
-                    recorded,
-                    parked,
-                    options.answers.as_ref(),
-                    cancel.clone(),
-                )?))
+                Some(Arc::new(
+                    JournalScope::open(
+                        hook,
+                        &run_id,
+                        attempt,
+                        recorded,
+                        parked,
+                        options.answers.as_ref(),
+                        cancel.clone(),
+                    )?
+                    .with_output_sanitizer(config.output_sanitizer.clone()),
+                ))
             }
             (None, None) => None,
         };

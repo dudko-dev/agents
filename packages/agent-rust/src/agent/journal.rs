@@ -804,6 +804,8 @@ struct JournalSession {
     st: Mutex<SessionState>,
     /// Stops the run the host started (a failed append).
     root_stop: CancellationToken,
+    /// The host's `output_sanitizer`: a parked call's answer goes through it.
+    output_sanitizer: Option<crate::config::OutputSanitizer>,
 }
 
 impl JournalSession {
@@ -1074,6 +1076,7 @@ impl JournalScope {
                 pending_ids: HashSet::new(),
                 st: Mutex::new(SessionState::default()),
                 root_stop: stop.clone(),
+                output_sanitizer: None,
             }),
             prefix: String::new(),
             parent: None,
@@ -1561,14 +1564,14 @@ impl JournalScope {
             return Ok(Value::String(PENDING_OUTPUT.into()));
         };
         s.st.lock().unwrap().used.insert(id.clone());
-        // The tool words the answer itself (a question: checked, announced); what it makes is
-        // recorded like any result.
+        // The tool words the answer itself (a question: checked, announced); what it makes -
+        // through the host's sanitizer - is recorded like any result.
         if let Some(words) = words {
             let given = match answer.get("error") {
                 Some(_) => answer.clone(),
                 None => json!({"output": clean_json(answer.get("output").unwrap_or(&Value::Null))}),
             };
-            let made = words(&given, &id);
+            let made = self.sanitized(&at.tool, words(&given, &id)).await;
             let model = shown(made.clone()).await;
             self.record_tool_result(at, &Ok(made.clone()), Some(model), 0, true)
                 .await?;
@@ -1585,12 +1588,39 @@ impl JournalScope {
             s.append(JournalEntry::Tool(e)).await?;
             return Err(Error::ToolResult(message));
         }
-        // Untrusted: cleaned, then the tool's output cap - what any tool result goes through.
-        let output = clean_json(answer.get("output").unwrap_or(&Value::Null));
+        // Untrusted: cleaned, then the host's sanitizer, then the tool's output cap - what any
+        // tool result goes through.
+        let output = self
+            .sanitized(
+                &at.tool,
+                clean_json(answer.get("output").unwrap_or(&Value::Null)),
+            )
+            .await;
         let model = shown(output.clone()).await;
         self.record_tool_result(at, &Ok(output.clone()), Some(model), 0, true)
             .await?;
         Ok(output)
+    }
+
+    /// The host's `output_sanitizer` for this run's journal (set when it is opened).
+    pub(crate) fn with_output_sanitizer(
+        mut self,
+        sanitizer: Option<crate::config::OutputSanitizer>,
+    ) -> Self {
+        Arc::get_mut(&mut self.session)
+            .expect("a journal session that is not shared yet")
+            .output_sanitizer = sanitizer;
+        self
+    }
+
+    /// `output` through the host's `output_sanitizer` (a failure: the placeholder).
+    async fn sanitized(&self, tool: &str, output: Value) -> Value {
+        match &self.session.output_sanitizer {
+            None => output,
+            Some(sanitize) => sanitize(tool, output).await.unwrap_or_else(|_| {
+                Value::String(crate::config::OUTPUT_SANITIZER_PLACEHOLDER.into())
+            }),
+        }
     }
 
     /// The journal's view of a question of the approval gate asked inside `call`.

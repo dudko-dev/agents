@@ -78,9 +78,9 @@ pub enum Route {
     Pipelines(String),
     /// A static subagent child's own stream: the session and the item.
     SubagentEvents(String, String),
-    /// A pipeline's or a node visit's own stream: this gateway starts no pipeline, so there is
-    /// never one to serve.
-    PipelineEvents(String),
+    /// A pipeline call's own stream (the session, the item), or one node visit's (and the node
+    /// and the visit).
+    PipelineEvents(String, String, Option<(String, u32)>),
 }
 
 impl Route {
@@ -96,7 +96,7 @@ impl Route {
             | Route::Subagents(id)
             | Route::Pipelines(id)
             | Route::SubagentEvents(id, _)
-            | Route::PipelineEvents(id) => Some(id),
+            | Route::PipelineEvents(id, ..) => Some(id),
         }
     }
 
@@ -104,7 +104,7 @@ impl Route {
     pub fn is_stream(&self) -> bool {
         matches!(
             self,
-            Route::Events(_) | Route::SubagentEvents(..) | Route::PipelineEvents(_)
+            Route::Events(_) | Route::SubagentEvents(..) | Route::PipelineEvents(..)
         )
     }
 }
@@ -143,9 +143,11 @@ pub fn match_route(method: &str, path: &str) -> Result<Route, HttpError> {
             vec![*s, *item],
             Route::SubagentEvents(id(s), id(item)),
         ),
-        ["sessions", s, "pipelines", item, "events"] => {
-            ("GET", vec![*s, *item], Route::PipelineEvents(id(s)))
-        }
+        ["sessions", s, "pipelines", item, "events"] => (
+            "GET",
+            vec![*s, *item],
+            Route::PipelineEvents(id(s), id(item), None),
+        ),
         [
             "sessions",
             s,
@@ -159,7 +161,15 @@ pub fn match_route(method: &str, path: &str) -> Result<Route, HttpError> {
             if !is_visit(visit) && method == "GET" {
                 return Err(missing());
             }
-            ("GET", vec![*s, *item, *node], Route::PipelineEvents(id(s)))
+            (
+                "GET",
+                vec![*s, *item, *node],
+                Route::PipelineEvents(
+                    id(s),
+                    id(item),
+                    Some((id(node), visit.parse().unwrap_or(0))),
+                ),
+            )
         }
         _ => return Err(missing()),
     };

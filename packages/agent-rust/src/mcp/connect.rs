@@ -254,6 +254,10 @@ pub struct ConnectMcpOptions {
     pub on_elicitation: Option<McpElicitationHandler>,
     /// The limits of `on_elicitation` (see [`McpElicitationOptions`]).
     pub elicitation: Option<McpElicitationOptions>,
+    /// The host's redaction of a tool's result (`outputSanitizer`, see
+    /// [`crate::config::OutputSanitizer`]): the raw content and the structured content, each in a
+    /// call of its own, before the content is flattened. Whether the call failed is read first.
+    pub output_sanitizer: Option<crate::config::OutputSanitizer>,
 }
 
 /// Hard stop for a server whose pagination never ends.
@@ -1017,22 +1021,61 @@ async fn execute(
             ),
         );
     }
-    if res.get("isError") == Some(&Value::Bool(true)) {
-        let flat = flatten_content(res.get("content"));
+    // A failure is read BEFORE the sanitizer: one that fails cannot turn it into a success.
+    let is_error = res.get("isError") == Some(&Value::Bool(true));
+    // The structured content of a successful result only: an error reaches the model as text.
+    let mut structured = res
+        .get("structuredContent")
+        .filter(|s| !is_error && is_structured_content(Some(s)))
+        .cloned();
+    // A server that sends the structured content also sends it as text: not twice.
+    let mut raw = match (&structured, res.get("content")) {
+        (Some(s), Some(content)) => Some(drop_structured_duplicates(content, s)),
+        (_, content) => content.cloned(),
+    };
+    if let Some(sanitize) = &shared.opts.output_sanitizer {
+        let sanitized = async {
+            // The structured value is model-facing too: a call of its own, or it would be a way
+            // around the redaction.
+            let emptied = raw
+                .as_ref()
+                .is_some_and(|r| r.as_array().is_some_and(Vec::is_empty));
+            if structured.is_none() || !emptied {
+                raw = Some(sanitize(&key, raw.take().unwrap_or(Value::Null)).await?);
+            }
+            if let Some(s) = structured.take() {
+                structured = Some(sanitize(&key, s).await?);
+            }
+            crate::error::Result::Ok(())
+        }
+        .await;
+        if let Err(e) = sanitized {
+            shared.log(
+                "warn",
+                &format!(
+                    "[mcp] {key}: outputSanitizer threw - {e}; output replaced with placeholder"
+                ),
+            );
+            let placeholder = crate::config::OUTPUT_SANITIZER_PLACEHOLDER;
+            if is_error {
+                return Err(McpError::Tool(placeholder.into()).into());
+            }
+            return Ok(Value::String(placeholder.into()));
+        }
+    }
+    let flat = flatten_content(raw.as_ref());
+    if is_error {
         let text = match flat {
             Value::String(s) => s,
             other => other.to_string(),
         };
         return Err(McpError::Tool(text).into());
     }
-    let structured = res
-        .get("structuredContent")
-        .filter(|s| is_structured_content(Some(s)));
-    let flat = match (structured, res.get("content")) {
-        (Some(s), Some(content)) => flatten_content(Some(&drop_structured_duplicates(content, s))),
-        (_, content) => flatten_content(content),
-    };
-    Ok(with_structured_content(flat, structured, note.as_deref()))
+    Ok(with_structured_content(
+        flat,
+        structured.as_ref(),
+        note.as_deref(),
+    ))
 }
 
 fn mount(shared: &Arc<Shared>, name: &str, descriptors: &[Json]) {

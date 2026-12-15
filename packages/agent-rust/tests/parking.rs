@@ -15,7 +15,9 @@ use dudko_agent::{
     RunSnapshot, SubagentToolOptions, Synthesize, ToolApprovalConfig, ToolApprovalDecision,
     ToolApprovalMode, ToolMode, create_agent, create_subagent_tool, defer_result, define_tool,
 };
-use dudko_agent::{AskUserAnswer, AskUserConfig, LanguageModel};
+use dudko_agent::{
+    AskUserAnswer, AskUserConfig, LanguageModel, OUTPUT_SANITIZER_PLACEHOLDER, OutputSanitizer,
+};
 use futures::FutureExt;
 use futures::StreamExt;
 use serde_json::{Value, json};
@@ -1064,4 +1066,97 @@ async fn a_model_call_inside_a_tool_call_outside_a_journal_is_the_model_itself()
             .contains("PARENT saw: INNER-SUMMARY")
     );
     assert_eq!(inner.load(Ordering::SeqCst), 1);
+}
+
+// ── the host's output sanitizer on a parked call's answer ──
+
+/// Replaces `word` in whatever it is given (counted, with the tool's name); `fail`: an error.
+fn redacting(word: &'static str, seen: &Arc<Mutex<Vec<String>>>, fail: bool) -> OutputSanitizer {
+    let seen = seen.clone();
+    Arc::new(move |tool: &str, output: Value| {
+        seen.lock().unwrap().push(tool.to_string());
+        let text = output.to_string().replace(word, "[redacted]");
+        async move {
+            if fail {
+                return Err(dudko_agent::Error::msg("the sanitizer broke"));
+            }
+            Ok(serde_json::from_str(&text).unwrap())
+        }
+        .boxed()
+    })
+}
+
+#[tokio::test]
+async fn guard_a_parked_calls_answer_goes_through_the_output_sanitizer() {
+    let (server, store, waits, result, _) = parked_run("run-S1").await;
+    let id = result.parked.unwrap().items[0].id().to_string();
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let mut config = resumed_config(&server, &store, &waits);
+    config.output_sanitizer = Some(redacting("Bob", &seen, false));
+    let (resumed, _) = run(
+        config,
+        "",
+        resume("run-S1", json!({ id: {"output": "Bob says yes"} })),
+    )
+    .await;
+    let resumed = resumed.unwrap();
+    assert!(
+        resumed
+            .final_text
+            .contains("PARENT saw: [redacted] says yes"),
+        "{}",
+        resumed.final_text
+    );
+    assert_eq!(*seen.lock().unwrap(), ["wait_for_bob"]);
+    // What is on record is what the model saw: the answer as given is nowhere.
+    let entries = store.run_journal().unwrap().load("run-S1").await.unwrap();
+    let recorded = serde_json::to_string(&entries).unwrap();
+    assert!(!recorded.contains("Bob says yes"), "{recorded}");
+    assert!(recorded.contains("[redacted] says yes"), "{recorded}");
+}
+
+#[tokio::test]
+async fn guard_a_sanitizer_that_fails_leaves_the_placeholder_not_the_answer() {
+    let (server, store, waits, result, _) = parked_run("run-S2").await;
+    let id = result.parked.unwrap().items[0].id().to_string();
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let mut config = resumed_config(&server, &store, &waits);
+    config.output_sanitizer = Some(redacting("Bob", &seen, true));
+    let (resumed, _) = run(
+        config,
+        "",
+        resume("run-S2", json!({ id: {"output": "Bob says yes"} })),
+    )
+    .await;
+    let resumed = resumed.unwrap();
+    assert!(
+        resumed
+            .final_text
+            .contains(&format!("PARENT saw: {OUTPUT_SANITIZER_PLACEHOLDER}")),
+        "{}",
+        resumed.final_text
+    );
+    assert!(!resumed.final_text.contains("Bob says yes"));
+}
+
+#[tokio::test]
+async fn guard_a_parked_questions_worded_answer_goes_through_the_output_sanitizer() {
+    let (server, store, asked, item) = parked_question("run-S3").await;
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let mut config = config_of(&server, Some(store.clone()));
+    config.ask_user = Some(asking(&asked, AskUserAnswer::Declined));
+    config.output_sanitizer = Some(redacting("Red", &seen, false));
+    let (resumed, _) = run(
+        config,
+        "",
+        resume("run-S3", json!({ item: {"output": {"choice": ["Red"]}} })),
+    )
+    .await;
+    let resumed = resumed.unwrap();
+    assert!(
+        resumed.final_text.contains("[redacted]") && !resumed.final_text.contains("Red"),
+        "{}",
+        resumed.final_text
+    );
+    assert_eq!(*seen.lock().unwrap(), ["ask_user"]);
 }
