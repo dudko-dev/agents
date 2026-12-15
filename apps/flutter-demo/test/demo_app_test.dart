@@ -10,6 +10,8 @@
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_demo/app/tools_ui.dart';
+import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
 import 'package:dudko_agent_demo/app/empty_state.dart';
 import 'package:dudko_agent_demo/app/screens.dart';
@@ -422,6 +424,35 @@ void main() {
     expect(await tester.runAsync(h.keys.bindings), hasLength(1));
   });
 
+  testWidgets('SQL tables: on by default, the app\'s words; off means absent', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On: the three tools (sql_load_file on the workspace), read-only, and the app's lines.
+    expect(app.settings.runSql, isTrue);
+    for (final name in sqlTools) {
+      expect(h.config.tools![name]?.readOnly, isTrue, reason: name);
+    }
+    expect(h.config.systemPrompt, contains(sqlInstruction));
+    expect(h.config.tools![runSqlTool]!.description, runSqlDescription());
+    await openSettings(tester, 'app');
+    expect(find.byKey(const ValueKey('tools-setting')), findsOneWidget);
+    expect(find.text(toolsTitle.toUpperCase()), findsOneWidget);
+    expect(find.text(toolsLead), findsOneWidget);
+    expect(find.text(runSqlName), findsOneWidget);
+    expect(find.text(runSqlLead), findsOneWidget);
+    // Off: no tool, no word of it in the instruction - and the agent built again without them.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(app.settings.runSql, isFalse);
+    expect(h.built.length, greaterThan(built));
+    for (final name in sqlTools) {
+      expect(h.config.tools!.containsKey(name), isFalse, reason: name);
+    }
+    expect(h.config.systemPrompt ?? '', isNot(contains('run_sql')));
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(h.config.tools!.keys, containsAll(sqlTools));
+  });
+
   testWidgets('tool consent: applied live, the agent is not built again', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
@@ -467,16 +498,16 @@ void main() {
     expect(h.config.askUser, isNotNull);
     expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
     expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
-    // The search line first, the notes last (data about the person, as the app frames them).
-    expect(h.config.systemPrompt, startsWith(localSearchLine));
+    // The app's order: how it computes, the search line, the notes last (data about the person).
+    expect(h.config.systemPrompt, startsWith('$sqlInstruction\n$localSearchLine\n\n'));
     expect(h.config.systemPrompt, contains('\n\nHow you keep notes:'));
     expect(h.config.toolApproval!.rules!['remember_fact'], ToolPermission.allow);
     await openSettings(tester, 'memory');
     await tap(tester, find.byKey(const ValueKey('check-learning')));
     expect(h.config.learning, isNull);
-    // Off: no notes in the instruction, no note tools.
+    // Off: no notes in the instruction (only the SQL tables' lines and the search's), no note tools.
     expect(h.config.tools!.keys, isNot(contains('remember_fact')));
-    expect(h.config.systemPrompt, localSearchLine);
+    expect(h.config.systemPrompt, '$sqlInstruction\n$localSearchLine');
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
@@ -867,9 +898,36 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('memory-add-save')));
     expect(find.text('I use metric units'), findsOneWidget);
     expect(find.textContaining('Told by you'), findsOneWidget);
+    // The form stays open for the next note, its field cleared (the app's `AddNote`).
+    expect(find.byKey(const ValueKey('memory-add-input')), findsOneWidget);
     expect(find.text('Notes: 1 of 100'), findsOneWidget);
     // The agent is built again on the new instruction (between runs).
     expect(h.config.systemPrompt, contains('- I use metric units'));
+    expect(find.text('Lessons: 0 of 50'), findsOneWidget);
+    // Edit in place, through the same checks: a key refused, a correction kept.
+    Finder byPrefix(String prefix) => find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(prefix),
+    );
+    await tap(tester, byPrefix('memory-edit-'));
+    final edit = byPrefix('memory-edit-input-');
+    await tester.enterText(
+      find.descendant(of: edit, matching: find.byType(TextField)),
+      'sk-${'q7Wx' * 10}',
+    );
+    await settle(tester);
+    await tap(tester, byPrefix('memory-edit-save-'));
+    expect(
+      find.text('This looks like a password or a key. Memory never keeps one.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.descendant(of: byPrefix('memory-edit-input-'), matching: find.byType(TextField)),
+      'I use metric units and Celsius',
+    );
+    await settle(tester);
+    await tap(tester, byPrefix('memory-edit-save-'));
+    expect(find.text('I use metric units and Celsius'), findsOneWidget);
+    expect(h.config.systemPrompt, contains('- I use metric units and Celsius'));
     await tap(
       tester,
       find.byWidgetPredicate(

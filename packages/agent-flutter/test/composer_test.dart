@@ -658,6 +658,33 @@ void main() {
     }
   });
 
+  testWidgets('the chip: the full label while it fits, the short one only when it would be cut', (
+    tester,
+  ) async {
+    Future<void> pump(String label, double width) => pumpChat(
+      tester,
+      AgentChat(
+        controller: FakeController(),
+        model: ComposerModelChip(
+          label: label,
+          shortLabel: 'Auto',
+          options: const [ComposerModelOption(id: 'a', label: 'A')],
+          onSelect: (_) {},
+        ),
+      ),
+      size: Size(width, 760),
+    );
+    // A phone with room for it: the full label, as the web's chip.
+    await pump('Google AI · Auto', 390);
+    expect(find.text('Google AI · Auto'), findsOneWidget);
+    expect(find.text('Auto'), findsNothing);
+    // No room: the short one, never a cut full one.
+    await pump('A provider with a very long name indeed · Auto', 320);
+    expect(find.text('Auto'), findsOneWidget);
+    expect(find.textContaining('very long name'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [320.0, 390.0]) {
     for (final brightness in Brightness.values) {
       testWidgets('${width.round()} px, ${brightness.name}: the palette, notices, chips - a11y', (

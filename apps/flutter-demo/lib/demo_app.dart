@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart' hide Field;
@@ -26,18 +27,20 @@ import 'app/providers.dart';
 import 'app/roles_screen.dart';
 import 'app/search.dart';
 import 'app/search_ui.dart';
+import 'app/tools_ui.dart';
 import 'app/screens.dart';
 import 'app/tune_screen.dart';
 import 'app/tuning.dart';
 import 'app/unsaved.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
-import 'memory/notes_card.dart';
+import 'memory/memory_section.dart';
 import 'memory/store.dart';
 import 'memory/tools.dart';
 import 'memory/facts.dart';
 import 'chat_commands.dart';
 import 'device_models.dart';
+import 'engines/sql.dart';
 import 'mcp_screen.dart';
 import 'search/index.dart';
 import 'search/tools.dart';
@@ -168,6 +171,11 @@ class DemoAppState extends State<DemoApp> {
 
   static SearchChatRecord _searchChat(ChatRecord c) =>
       (id: c.id, title: c.title, updatedAt: c.updatedAt, messages: c.messages);
+
+  /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file` on the workspace): one in-memory
+  /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
+  late final SqlToolSet _sql = createSqlTools(worker: sqlWorker(), files: _files);
+  bool _wasRunning = false;
   late final List<ModelOption> _options = modelOptions(
     device: _deps.models != null
         ? false
@@ -572,6 +580,8 @@ class DemoAppState extends State<DemoApp> {
           ...createFileTools(_files),
           // The assistant's notes, with memory on (the app's `remember_fact` / `forget_fact`).
           if (_settings.learning) ...createMemoryTools(_facts),
+          // SQL tables, unless switched off in Settings → App and data → Tools.
+          if (_settings.runSql) ..._sql.tools,
           // Search my files and chats (read-only, on this device; the chat this run is in left out).
           if (_settings.localSearch)
             ...createLocalSearchTools(_searchIndex, currentChat: _currentChat),
@@ -585,7 +595,13 @@ class DemoAppState extends State<DemoApp> {
       userSkills: _skills.skills,
     );
     if (!_settings.localSearch) _searchIndex.clear();
-    final memory = _withLocalSearch(_settings.learning ? _withMemory(config) : config);
+    final noted = _settings.learning ? _withMemory(config) : config;
+    // The app's order: "How you compute" (only while the tools are there), the line about
+    // searching the files and chats, then the notes.
+    final searched = _withLocalSearch(noted);
+    final memory = _settings.runSql
+        ? searched.copyWith(systemPrompt: [sqlInstruction, ?searched.systemPrompt].join('\n'))
+        : searched;
     final roles = _roles;
     final withRoles = roles == null || onDevice ? memory : _withHelpers(_withRoles(memory, roles));
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
@@ -755,7 +771,7 @@ class DemoAppState extends State<DemoApp> {
       _helperProfiles,
       specOf: (p) => _specOn(p.provider, p.model.id),
       credentials: _keys,
-      tools: createFileTools(_files),
+      tools: {...createFileTools(_files), if (_settings.runSql) ..._sql.tools},
     );
     if (tool == null) return config;
     return config.copyWith(tools: {...?config.tools, helperTool: tool});
@@ -790,6 +806,7 @@ class DemoAppState extends State<DemoApp> {
               '|tune${_tuneKey()}'
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|search${_searchKey()}'
+              '|sql${_settings.runSql}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -860,6 +877,9 @@ class DemoAppState extends State<DemoApp> {
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
     if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
+    // A run ended: its SQL database goes with it, as the app's.
+    if (_wasRunning && !c.value.isRunning) _sql.closeAll();
+    _wasRunning = c.value.isRunning;
   }
 
   void _update(Map<String, Object?> patch, {bool apply = true}) {
@@ -1160,6 +1180,7 @@ class DemoAppState extends State<DemoApp> {
     _skills.dispose();
     _controller?.removeListener(_controllerChanged);
     _controller?.dispose();
+    _sql.closeAll();
     super.dispose();
   }
 
@@ -1889,6 +1910,7 @@ class DemoAppState extends State<DemoApp> {
       lessons: snapshot?.learned ?? const [],
       onForget: c is LocalAgentController ? c.forgetSkill : null,
       facts: remote ? null : _facts,
+      lessonDetails: remote ? null : () async => SembastSkillStore(_deps.db).list(),
       remote: remote,
       onDevice: _model.runtime == ModelRuntime.device,
       userSkills: remote ? null : _skills,
@@ -2101,6 +2123,7 @@ class DemoAppState extends State<DemoApp> {
               ),
             ],
           ),
+          ToolsSection(runSql: _settings.runSql, onRunSql: (on) => _update({'runSql': on})),
           _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
           BackupSection(deps: _backup),

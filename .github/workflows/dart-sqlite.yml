@@ -1,0 +1,58 @@
+name: Dart SQLite engine
+
+# packages/agent-dart-sqlite (`dudko_agent_sqlite`: SQLite as the engine of the SQL tools -
+# `run_sql`, `sql_tables`, `sql_load_file` - on the Dart VM) - its analyze, format and tests. The
+# package's build hook COMPILES SQLite from the amalgamation in the package (`third_party/sqlite`)
+# with the runner's C compiler: nothing is downloaded but pub packages. The tests include a test
+# per guard (the authorizer, the limits, the deadline, the text checks, the output caps, the
+# isolate's kill, the file load) and compare every sentence with the browser app's
+# (`apps/app/src/tools/sql`), run one file at a time (`--concurrency=1`: the deadlines are
+# measured).
+#
+# Linux only, as `dart-quickjs.yml`: the hook's macOS / Windows builds are not exercised here.
+# Not a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/agent-dart-sqlite/**'
+      - 'packages/agent-dart/**'
+      - 'apps/app/src/tools/sql/**'
+      - '.github/workflows/dart-sqlite.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/agent-dart-sqlite/**'
+      - 'packages/agent-dart/**'
+      - 'apps/app/src/tools/sql/**'
+      - '.github/workflows/dart-sqlite.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: SQLite engine (Linux x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/agent-dart-sqlite
+    steps:
+      - uses: actions/checkout@v7
+      # The same pin as ci.yml's "Dart core" job: bump both together.
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.3
+      # The commands of the package's nx targets (`dart:*` in its project.json), run directly: no
+      # Node and no pnpm install for a Dart package. Keep the two the same.
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart format --output=none --set-exit-if-changed lib test hook
+      # The first `dart test` runs the build hook: SQLite is compiled here.
+      - run: dart test --concurrency=1

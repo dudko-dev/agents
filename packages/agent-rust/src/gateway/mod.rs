@@ -44,6 +44,7 @@ mod rules;
 mod serving;
 mod session;
 mod store;
+pub mod visitor;
 
 pub use rules::{
     BearerCheck, Cursor, HttpError, PROTOCOL_VERSION, PROTOCOL_VERSION_HEADER, ParkedKind, Route,
@@ -51,6 +52,11 @@ pub use rules::{
     match_route, parse_body, parse_cursor,
 };
 pub use store::{FileGatewayStore, FileRunStore, GatewayStore, StoredRow, StoredSession};
+pub use visitor::{
+    AnonymousVisitors, ClientIpOf, MemoryRateLimiter, Principal, RateDecision, RateLimiter,
+    RateRule, SameSite, VisitorAuth, VisitorClaims, VisitorRates, sign_anonymous_cookie,
+    sign_visitor_token,
+};
 
 use crate::agent::{Agent, MemoryRunStore, RunPersistence, create_agent, defer_result};
 use crate::config::AgentConfig;
@@ -75,6 +81,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::{OnceCell, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
+use visitor::VisitorSettings;
 
 /// Who may call.
 #[derive(Clone, Default)]
@@ -84,6 +91,9 @@ pub enum GatewayAuth {
     None,
     /// Shared operator tokens (`Authorization: Bearer <token>`; more than one: rotation).
     Bearer(Vec<String>),
+    /// The end users of one website ([`visitor`]): each reaches only the sessions they started;
+    /// operator tokens next to them reach every session.
+    Visitor(Box<VisitorAuth>),
 }
 
 impl std::fmt::Debug for GatewayAuth {
@@ -92,6 +102,7 @@ impl std::fmt::Debug for GatewayAuth {
         f.write_str(match self {
             GatewayAuth::None => "None",
             GatewayAuth::Bearer(_) => "Bearer(..)",
+            GatewayAuth::Visitor(_) => "Visitor(..)",
         })
     }
 }
@@ -224,6 +235,10 @@ fn subagent_name_ok(name: &str) -> bool {
 struct Inner {
     options: GatewayOptions,
     bearer: Option<BearerCheck>,
+    /// Visitor auth: its settings and the operator tokens next to the visitors.
+    visitor: Option<VisitorSettings>,
+    operator: Option<BearerCheck>,
+    limiter: Arc<dyn RateLimiter>,
     env: Arc<Env>,
     sessions: Mutex<indexmap::IndexMap<String, Arc<Session>>>,
     streams: AtomicUsize,
@@ -251,6 +266,7 @@ pub struct GatewayBuilder {
     options: GatewayOptions,
     subagents: Vec<GatewaySubagent>,
     store: Option<Arc<dyn GatewayStore>>,
+    limiter: Option<Arc<dyn RateLimiter>>,
 }
 
 impl GatewayBuilder {
@@ -264,6 +280,12 @@ impl GatewayBuilder {
     /// this process's memory - nothing survives it).
     pub fn store(mut self, store: Arc<dyn GatewayStore>) -> Self {
         self.store = Some(store);
+        self
+    }
+
+    /// Where the visitors' rate buckets live (default: this process's memory).
+    pub fn rate_limiter(mut self, limiter: Arc<dyn RateLimiter>) -> Self {
+        self.limiter = Some(limiter);
         self
     }
 
@@ -297,7 +319,19 @@ impl GatewayBuilder {
             options,
             subagents,
             store,
+            limiter,
         } = self;
+        let visitor = match &options.auth {
+            GatewayAuth::Visitor(auth) => {
+                if options.cors_origins.iter().any(|o| o == "*") {
+                    return Err(Error::Config(
+                        "visitor auth: CORS origins must be listed exactly (no \"*\")".into(),
+                    ));
+                }
+                Some(VisitorSettings::new(auth)?)
+            }
+            _ => None,
+        };
         let runs: Arc<dyn RunPersistence> = match &store {
             Some(store) => store.runs(),
             None => Arc::new(MemoryRunStore::with_journal()),
@@ -365,7 +399,11 @@ impl GatewayBuilder {
         let bearer = match &options.auth {
             GatewayAuth::None => None,
             GatewayAuth::Bearer(tokens) => Some(BearerCheck::new(tokens)),
+            GatewayAuth::Visitor(_) => None,
         };
+        let operator = visitor
+            .as_ref()
+            .map(|v| BearerCheck::new(&v.operator_tokens));
         let store_failed = Arc::new(AtomicBool::new(false));
         let persist = store
             .clone()
@@ -388,6 +426,9 @@ impl GatewayBuilder {
         Ok(Gateway(Arc::new(Inner {
             options,
             bearer,
+            visitor,
+            operator,
+            limiter: limiter.unwrap_or_else(|| Arc::new(MemoryRateLimiter::default())),
             env,
             sessions: Mutex::default(),
             streams: AtomicUsize::new(0),
@@ -478,10 +519,13 @@ impl Gateway {
     /// until the session's answers route has their answers (`on_request` / `on_question` are
     /// the gateway's), a config without `memory` gets the gateway's (a conversation per
     /// session), and one whose `persistence` keeps no journal gets the gateway's runs.
+    ///
+    /// Panics when the options cannot work (visitor settings that are refused - a short secret,
+    /// a CORS `*`; [`bind`] refuses the same first): [`Gateway::builder`] gives the error.
     pub fn new(config: AgentConfig, options: GatewayOptions) -> Self {
         Self::builder(config, options)
             .build()
-            .unwrap_or_else(|e| panic!("a gateway without subagents cannot fail: {e}"))
+            .unwrap_or_else(|e| panic!("the gateway's options are refused: {e}"))
     }
 
     /// A gateway with static subagents and a store (see [`GatewayBuilder`]).
@@ -491,6 +535,7 @@ impl Gateway {
             options,
             subagents: vec![],
             store: None,
+            limiter: None,
         }
     }
 
@@ -535,8 +580,22 @@ impl Gateway {
             .ok_or_else(|| HttpError::not_found(format!("no session {id}")))
     }
 
-    fn create_session(&self) -> std::result::Result<Arc<Session>, HttpError> {
+    fn create_session(
+        &self,
+        id: Option<String>,
+        owner: Option<String>,
+    ) -> std::result::Result<Arc<Session>, HttpError> {
         let mut sessions = self.0.sessions.lock().unwrap();
+        // A session-bound token starts the session it names - once, never one that is there.
+        if let Some(id) = &id
+            && sessions.contains_key(id)
+        {
+            return Err(HttpError::new(
+                409,
+                "session_exists",
+                format!("session {id} exists already"),
+            ));
+        }
         if sessions.len() >= self.0.options.max_sessions {
             // Room is made only by a session nothing runs or waits in; else the new one is
             // refused.
@@ -561,7 +620,7 @@ impl Gateway {
                 }
             }
         }
-        let session = Session::new(random_uuid(), self.0.env.clone());
+        let session = Session::new(id.unwrap_or_else(random_uuid), self.0.env.clone(), owner);
         sessions.insert(session.id.clone(), session.clone());
         Ok(session)
     }
@@ -664,6 +723,7 @@ fn cors_headers(
     origin: Option<&str>,
     allowed: &[String],
     preflight: bool,
+    credentials: bool,
 ) -> Vec<(&'static str, String)> {
     let wildcard = allowed.iter().any(|o| o == "*");
     let Some(origin) = origin.filter(|o| wildcard || allowed.iter().any(|a| a == o)) else {
@@ -680,6 +740,11 @@ fn cors_headers(
         ),
         ("vary", "Origin".into()),
     ];
+    // Visitor auth: the cookie and the credentials go with an exact origin only (a `*` is
+    // refused when the gateway is built).
+    if credentials {
+        out.push(("access-control-allow-credentials", "true".into()));
+    }
     if preflight {
         out.push(("access-control-allow-methods", "GET, POST, OPTIONS".into()));
         out.push((
@@ -699,14 +764,18 @@ fn cors_headers(
 async fn handle(State(gateway): State<Gateway>, request: Request) -> Response<Body> {
     let origin = header(request.headers(), "origin");
     let allowed = &gateway.0.options.cors_origins;
+    let credentials = gateway.0.visitor.is_some();
     if request.method() == axum::http::Method::OPTIONS {
         let response = Response::builder()
             .status(StatusCode::NO_CONTENT)
             .body(Body::empty())
             .unwrap_or_default();
-        return with_headers(response, &cors_headers(origin.as_deref(), allowed, true));
+        return with_headers(
+            response,
+            &cors_headers(origin.as_deref(), allowed, true, credentials),
+        );
     }
-    let cors = cors_headers(origin.as_deref(), allowed, false);
+    let cors = cors_headers(origin.as_deref(), allowed, false, credentials);
     let response = match route(&gateway, request, &cors).await {
         Ok(response) => response,
         Err(err) => error_response(&err, &cors),
@@ -766,12 +835,40 @@ async fn route(
     if let Some(bearer) = &inner.bearer
         && !bearer.check(header(&parts.headers, "authorization").as_deref())
     {
-        return Err(
-            HttpError::new(401, "unauthorized", "a valid bearer token is required")
-                .header("www-authenticate", "Bearer"),
-        );
+        return Err(unauthorized(None));
     }
-    let max_chars = inner.options.message_max_chars;
+    let (principal, set_cookie) = authenticate(inner, &parts, &matched)?;
+    let mut with_cookie;
+    let cors = match set_cookie {
+        Some(cookie) => {
+            with_cookie = cors.to_vec();
+            with_cookie.push(("set-cookie", cookie));
+            &with_cookie[..]
+        }
+        None => cors,
+    };
+    // A visitor reaches only a session it started (and, with a session-bound token, only that
+    // one): checked before anything else of the session is read; someone else's session and
+    // one that does not exist answer the same 404.
+    if let Some(id) = matched.session_id() {
+        own_session(gateway, &principal, id)?;
+    }
+    let visitor = inner.visitor.as_ref();
+    if let (Route::Answer(..), Principal::Visitor { .. }, Some(v)) = (&matched, &principal, visitor)
+        && v.answer_kinds.is_empty()
+    {
+        return Err(visitor::answer_not_allowed(None));
+    }
+    if matches!(
+        matched,
+        Route::Create | Route::Message(_) | Route::Answer(..)
+    ) {
+        rate_limited(inner, &principal, &parts).await?;
+    }
+    let max_chars = match (&principal, visitor.and_then(|v| v.message_max_chars)) {
+        (Principal::Visitor { .. }, Some(limit)) => limit.min(inner.options.message_max_chars),
+        _ => inner.options.message_max_chars,
+    };
     let context = |body: &Map<String, Value>| {
         context_of(
             body.get("context"),
@@ -798,7 +895,15 @@ async fn route(
                 }
                 false => None,
             };
-            let session = gateway.create_session()?;
+            let (id, owner) = match &principal {
+                Principal::Visitor {
+                    user_id,
+                    session_id,
+                    ..
+                } => (session_id.clone(), Some(user_id.clone())),
+                Principal::Operator => (None, None),
+            };
+            let session = gateway.create_session(id, owner)?;
             let mut answer = json!({"sessionId": session.id});
             if let Some(first) = first {
                 answer["messageId"] = json!(first.id);
@@ -833,7 +938,11 @@ async fn route(
         Route::Answer(id, request_id) => {
             let value = object_body(read_json(gateway, &parts.headers, body).await?, true)?;
             let session = gateway.session(&id)?;
-            let (kind, held) = session.accept_answer(&request_id, value)?;
+            let allowed = match (&principal, visitor) {
+                (Principal::Visitor { .. }, Some(v)) => Some(&v.answer_kinds[..]),
+                _ => None,
+            };
+            let (kind, held) = session.accept_answer(&request_id, value, allowed)?;
             let mut answer = json!({"requestId": request_id, "kind": kind.as_str()});
             if held {
                 answer["held"] = json!(true);
@@ -934,6 +1043,267 @@ fn events(
 }
 
 /// Where a stream starts: `Last-Event-ID` (a reconnecting EventSource) over `?after=`.
+fn unauthorized(message: Option<&str>) -> HttpError {
+    HttpError::new(
+        401,
+        "unauthorized",
+        message.unwrap_or("a valid bearer token is required"),
+    )
+    .header("www-authenticate", "Bearer")
+}
+
+fn query_token_rule() -> String {
+    format!(
+        "a token in ?access_token= must be a visitor token bound to one session that expires within {} seconds (a URL ends up in logs); send any other credential in the Authorization header",
+        visitor::QUERY_TOKEN_MAX_SECONDS
+    )
+}
+
+/// One parameter of a URL's query, percent-decoded (`+` a space), its first occurrence.
+fn query_param(parts: &axum::http::request::Parts, name: &str) -> Option<String> {
+    let query = parts.uri.query()?;
+    let raw = query.split('&').find_map(|pair| {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        (k == name).then_some(v)
+    })?;
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let decoded = (bytes[i] == b'%')
+            .then(|| raw.get(i + 1..i + 3))
+            .flatten()
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match (bytes[i], decoded) {
+            (_, Some(b)) => {
+                out.push(b);
+                i += 3;
+            }
+            (b'+', None) => {
+                out.push(b' ');
+                i += 1;
+            }
+            (b, None) => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    Some(String::from_utf8_lossy(&out).into_owned())
+}
+
+fn now_seconds() -> u64 {
+    crate::util::now_ms() / 1000
+}
+
+/// Who calls, and a cookie to set on the answer (swarm-shared's `createAuthenticator`, visitor
+/// mode; the other modes are an operator once the bearer check passed).
+fn authenticate(
+    inner: &Inner,
+    parts: &axum::http::request::Parts,
+    route: &Route,
+) -> std::result::Result<(Principal, Option<String>), HttpError> {
+    let Some(v) = &inner.visitor else {
+        return Ok((Principal::Operator, None));
+    };
+    let stream = route.is_stream();
+    let now = now_seconds();
+    if let Some(given) = header(&parts.headers, "authorization") {
+        // An explicit credential is the one that counts: a bad one is never replaced by the
+        // cookie.
+        let token = rules::bearer_token(&given).ok_or_else(|| unauthorized(None))?;
+        if token.starts_with(&format!("{}.", visitor::VISITOR_TAG)) {
+            let claims = visitor::verify_visitor_credential(
+                &token,
+                visitor::VISITOR_TAG,
+                &v.verify_options(now),
+            )
+            .map_err(|_| unauthorized(None))?;
+            return Ok((
+                Principal::Visitor {
+                    user_id: claims.user_id,
+                    session_id: claims.session_id,
+                    by_cookie: false,
+                },
+                None,
+            ));
+        }
+        let operator = inner
+            .operator
+            .as_ref()
+            .is_some_and(|o| o.check(Some(&given)));
+        if !operator {
+            return Err(unauthorized(None));
+        }
+        return Ok((Principal::Operator, None));
+    }
+    // An EventSource sends no header: a stream takes the token from its URL too - only a
+    // visitor token bound to one session and short-lived (a URL lands in logs).
+    if stream && let Some(query) = query_param(parts, "access_token") {
+        if !query.starts_with(&format!("{}.", visitor::VISITOR_TAG)) {
+            return Err(unauthorized(Some(&query_token_rule())));
+        }
+        let claims = visitor::verify_visitor_credential(
+            &query,
+            visitor::VISITOR_TAG,
+            &v.verify_options(now),
+        )
+        .map_err(|_| unauthorized(None))?;
+        let Some(session_id) = claims.session_id else {
+            return Err(unauthorized(Some(&query_token_rule())));
+        };
+        if claims.expires_at.saturating_sub(now) > visitor::QUERY_TOKEN_MAX_SECONDS {
+            return Err(unauthorized(Some(&query_token_rule())));
+        }
+        return Ok((
+            Principal::Visitor {
+                user_id: claims.user_id,
+                session_id: Some(session_id),
+                by_cookie: false,
+            },
+            None,
+        ));
+    }
+    let Some(anonymous) = &v.anonymous else {
+        return Err(unauthorized(None));
+    };
+    // The cookie goes with ANY request to this host, a cross-site one included: from an origin
+    // that is neither listed nor the gateway's own, it is not taken.
+    if let Some(origin) = header(&parts.headers, "origin")
+        && !inner.options.cors_origins.contains(&origin)
+        && !own_origin(&parts.headers, &origin)
+    {
+        return Err(HttpError::new(
+            403,
+            "origin_not_allowed",
+            "this origin may not use the visitor cookie",
+        ));
+    }
+    let new_cookie = |user_id: &str| -> std::result::Result<String, HttpError> {
+        let value =
+            visitor::sign_anonymous_cookie(&v.signing_secret, user_id, now + anonymous.ttl_seconds)
+                .map_err(|_| HttpError::internal())?;
+        Ok(visitor::set_cookie_header(
+            &anonymous.cookie_name,
+            &value,
+            anonymous.ttl_seconds,
+            anonymous.same_site,
+        ))
+    };
+    let cookie = visitor::cookie_value(
+        header(&parts.headers, "cookie").as_deref(),
+        &anonymous.cookie_name,
+    );
+    let checked = cookie.and_then(|value| {
+        let mut options = v.verify_options(now);
+        options.max_lifetime_seconds = anonymous.ttl_seconds;
+        visitor::verify_visitor_credential(&value, visitor::ANONYMOUS_TAG, &options).ok()
+    });
+    if let Some(claims) = checked {
+        // Past half its life, the cookie is renewed (not on a stream: its headers go early).
+        let renew = !stream && claims.expires_at.saturating_sub(now) < anonymous.ttl_seconds / 2;
+        let set = if renew {
+            Some(new_cookie(&claims.user_id)?)
+        } else {
+            None
+        };
+        return Ok((
+            Principal::Visitor {
+                user_id: claims.user_id,
+                session_id: None,
+                by_cookie: true,
+            },
+            set,
+        ));
+    }
+    // No valid cookie (none, expired, tampered): only a new session names a new visitor.
+    if *route != Route::Create {
+        return Err(unauthorized(None));
+    }
+    let user_id = format!("anon-{}", random_uuid());
+    let set = new_cookie(&user_id)?;
+    Ok((
+        Principal::Visitor {
+            user_id,
+            session_id: None,
+            by_cookie: true,
+        },
+        Some(set),
+    ))
+}
+
+/// Whether `origin` is the gateway's own: the scheme and the `Host` the request came to (a
+/// browser never sends another site's Host with its Origin).
+fn own_origin(headers: &HeaderMap, origin: &str) -> bool {
+    header(headers, "host").is_some_and(|host| {
+        origin == format!("https://{host}") || origin == format!("http://{host}")
+    })
+}
+
+/// A visitor reaches only a session it started; a session-bound token only that one.
+fn own_session(
+    gateway: &Gateway,
+    principal: &Principal,
+    id: &str,
+) -> std::result::Result<(), HttpError> {
+    let Principal::Visitor {
+        user_id,
+        session_id,
+        ..
+    } = principal
+    else {
+        return Ok(());
+    };
+    if session_id.as_deref().is_some_and(|bound| bound != id) {
+        return Err(visitor::not_your_session(id));
+    }
+    let owner = gateway.session(id).ok().and_then(|s| s.owner());
+    if owner.as_deref() != Some(user_id.as_str()) {
+        return Err(visitor::not_your_session(id));
+    }
+    Ok(())
+}
+
+/// A visitor's write that can make the model work: one token of each bucket, or 429. A limiter
+/// that fails refuses (503): never an open door.
+async fn rate_limited(
+    inner: &Inner,
+    principal: &Principal,
+    parts: &axum::http::request::Parts,
+) -> std::result::Result<(), HttpError> {
+    let (Principal::Visitor { user_id, .. }, Some(v)) = (principal, &inner.visitor) else {
+        return Ok(());
+    };
+    let peer = parts.extensions.get::<PeerAddr>().map(|p| p.0).or_else(|| {
+        parts
+            .extensions
+            .get::<axum::extract::ConnectInfo<SocketAddr>>()
+            .map(|c| c.0)
+    });
+    let ip = v.client_ip.as_ref().and_then(|f| f(&parts.headers, peer));
+    for (key, rule) in v.buckets(user_id, ip.as_deref()) {
+        match inner.limiter.take(&key, rule).await {
+            Ok(RateDecision::Ok) => {}
+            Ok(RateDecision::Wait { retry_after_ms }) => {
+                return Err(visitor::too_many_requests(retry_after_ms));
+            }
+            Err(_) => {
+                return Err(HttpError::new(
+                    503,
+                    "unavailable",
+                    "the service is unavailable: try again shortly",
+                )
+                .header("retry-after", "2"));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The address a connection [`serve`] accepted came from (for [`VisitorAuth::client_ip`]).
+#[derive(Debug, Clone, Copy)]
+pub struct PeerAddr(pub SocketAddr);
+
 fn cursor_of(parts: &axum::http::request::Parts) -> std::result::Result<Cursor, HttpError> {
     let last = header(&parts.headers, "last-event-id").filter(|v| !v.trim().is_empty());
     let after = parts.uri.query().and_then(|q| {
@@ -992,7 +1362,15 @@ fn event_stream(
 /// Listen where the options say. A gateway without a bearer token listens on loopback only:
 /// anything else is refused here.
 pub async fn bind(options: &GatewayOptions) -> Result<tokio::net::TcpListener> {
-    let has_token = matches!(&options.auth, GatewayAuth::Bearer(tokens) if tokens.iter().any(|t| !t.is_empty()));
+    let has_token = match &options.auth {
+        GatewayAuth::Bearer(tokens) => tokens.iter().any(|t| !t.is_empty()),
+        // Every request is a visitor's or an operator's: authenticated.
+        GatewayAuth::Visitor(auth) => {
+            VisitorSettings::new(auth)?;
+            true
+        }
+        GatewayAuth::None => false,
+    };
     check_bind(options.host, has_token).map_err(Error::Config)?;
     if let GatewayAuth::Bearer(tokens) = &options.auth
         && tokens.iter().any(|t| t.is_empty())
