@@ -981,6 +981,15 @@ impl McpEnterpriseOAuthProvider {
             client,
         )
         .await
+        // The hop redacts what it sent; a key held here (its private members) is struck out
+        // too, as the Node core's `keySecrets` are.
+        .map_err(|e| match e {
+            McpError::Enterprise(mut e) => {
+                e.message = redact(&e.message, &self.secrets());
+                McpError::Enterprise(e)
+            }
+            other => other,
+        })
     }
 
     /// The client authentication of the grant: an assertion signed here for the issuer discovery

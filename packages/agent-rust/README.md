@@ -234,9 +234,14 @@ never connect, or start a server's process, again. `connect_mcp_servers` is the 
 for a host that wants the connection itself (`connect_mcp_http` takes HTTP servers only).
 
 **A stdio server** (`McpStdioServerConfig`: `command`, `args`, `env`, `cwd`, `connect_timeout_ms`,
-`request_timeout_ms`, `protocol`, `skills`) is a child process; the messages are JSON-RPC, one a
-line, on its stdin and stdout (a line that is not JSON - a banner, a debug line - is passed over);
-its stderr is inherited, so its log shows in the host's terminal. What starting a process keeps:
+`request_timeout_ms`, `stderr`, `protocol`, `skills`) is a child process; the messages are
+JSON-RPC, one a line, on its stdin and stdout (a line that is not JSON - a banner, a debug line -
+is passed over). Its stderr is inherited by default, so its log shows in the host's terminal;
+`stderr: McpStdioStderr::Discard` drops it, and `McpStdioStderr::Log` (for a host without a
+terminal) says it through `on_log` at `info`, bounded: the pipe is read to its end (a full pipe
+would stop the server), each line clipped to 2 KiB as it comes (never held whole) with its control
+characters taken out, and at most 200 lines a process, then one note. What starting a process
+keeps:
 
 - `command` is an executable and `args` its argv, handed to the system as they are - never a line
   for a shell;
@@ -244,7 +249,8 @@ its stderr is inherited, so its log shows in the host's terminal. What starting 
   `TERM` and `USER` (the MCP SDK's list; its Windows list on Windows; a value that is a shell
   function is left out), with `env` over them. A key in the host's environment reaches a server
   only when `env` names it;
-- a line of its stdout is read up to 10 MB and refused past it (the process is then ended);
+- a line of its stdout is read up to 10 MB and refused past it (the process is then ended); its
+  stderr, when it is logged, is bounded as said above;
   every request and the connect have their deadlines, as over HTTP;
 - the process is ended when the connection closes (its stdin is closed; after 2 s it is killed)
   and killed when the connection, or the agent, is dropped without a close;
@@ -284,7 +290,8 @@ What `McpHttpServerConfig` takes (the cores' fields):
   key held here, `EnterprisePrivateKey::from_jwk` / `from_pkcs8_pem` (an EC P-256 or P-384 key,
   or an RSA key; signed by `ring`). A held key signs only under an algorithm it is a key for
   (ES256, ES384, RS* / PS*), is refused when it is not a fitting private key, and nothing of it
-  appears in an error, in `Debug` or in a log.
+  appears in an error, in `Debug` or in a log (its private members are struck out of what a
+  server answers, on both hops, as the Node core's are).
 - `skills`: the server's skills (the `io.modelcontextprotocol/skills` extension, 2026-07-28
   only) listed into the agent's skills as `<server>/<skill>`. A skill's `SKILL.md` is read only
   when the model loads it, verified against the listing (size, SHA-256 digest, frontmatter), and
@@ -332,12 +339,13 @@ what the form asked goes back (checked: types, limits, options, required), the c
 per run, the time limit, a helper's call refused, URL mode only when offered and only a safe
 link, events and logs with field names only, a handler's error reported by its kind only, no
 capability without a handler; stdio (`tests/mcp_stdio.rs`): an argv and never a shell's line,
-the child's environment (the inherited list and the config, nothing else), the line bound, the
-deadlines, the process ended on close and killed on drop, a process that exits fails its calls
+the child's environment (the inherited list and the config, nothing else), the line bound, a
+logged stderr drained, clipped, cleaned and capped, the deadlines, the process ended on close and killed on drop, a process that exits fails its calls
 and is neither started nor sent to again; a refused agent config leaves no server process; the
 token file (`tests/mcp_parity.rs`: owner-only, a wider file replaced, written through a rename,
-its keys under the server's namespace); a held key (signs only under its own algorithm, refused
-unless a fitting private key, never shown).
+its keys under the server's namespace, no token, key or path in its errors); a held key (signs
+only under its own algorithm, refused unless a fitting private key, never shown, struck out of
+what a server says back).
 
 ## Persistence and RunControl
 
@@ -606,7 +614,7 @@ Nothing of these is in the public API, half-made or as a stub:
   SDK sends `SIGTERM` in between (this crate has no `unsafe` and no signal crate). A dropped
   connection kills it at once; the SDK has no such notion. A stdout line is bounded (10 MB, the
   SDK's read buffer) per line here, per buffer there. A stdio server takes `request_timeout_ms`
-  (the Node core's stdio config has none).
+  and `stderr` (the Node core's stdio config has neither: its stderr is always inherited).
 - **The agent's `mcp_servers` are mounted once**, by `create_agent`: there is no `reconnect()`
   and no refresh between runs (see "Not yet"); `Agent::close` takes no options and does not wait
   for runs. `mcp_servers` is empty by default (the Node core requires the field).

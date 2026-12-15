@@ -1361,8 +1361,14 @@ impl McpTransport {
     /// of the transport: when the last one is dropped the process is killed and the task ends.
     fn open_stdio(&self) -> Result<(), McpError> {
         let command = self.inner.cfg.stdio.as_ref().expect("a stdio transport");
-        let (process, stdout) = StdioProcess::spawn(command)?;
+        let (process, stdout, stderr) = StdioProcess::spawn(command)?;
         *self.inner.process.lock().unwrap() = Some(process);
+        if let Some(stderr) = stderr {
+            tokio::spawn(crate::mcp::stdio::drain_stderr(
+                stderr,
+                self.inner.cfg.log.clone(),
+            ));
+        }
         let weak = Arc::downgrade(&self.inner);
         let max = self.inner.cfg.max_message_bytes;
         tokio::spawn(read_stdio(weak, stdout, max));
@@ -1378,7 +1384,7 @@ impl McpTransport {
         if mode != McpProtocolMode::Legacy {
             let mut cfg = self.inner.cfg.clone();
             if let Some(c) = &mut cfg.stdio {
-                c.discard_stderr = true;
+                c.stderr = crate::mcp::stdio::McpStdioStderr::Discard;
             }
             cfg.log = None;
             let wait = cfg.probe_timeout_ms;

@@ -352,6 +352,71 @@ async fn guard_stdio_close_ends_a_process_that_ignores_its_stdin_closing() {
 }
 
 #[tokio::test]
+async fn guard_stdio_stderr_into_the_log_is_drained_clipped_cleaned_and_capped() {
+    let said = Arc::new(Mutex::new(Vec::<String>::new()));
+    let seen = said.clone();
+    let opts = ConnectMcpOptions {
+        on_log: Some(Arc::new(move |_: &str, message: &str| {
+            seen.lock().unwrap().push(message.to_string());
+        })),
+        ..Default::default()
+    };
+    let mut cfg = server(&[("STDIO_STDERR", "flood")]);
+    cfg.stderr = McpStdioStderr::Log;
+    cfg.connect_timeout_ms = Some(10_000);
+    let c = connect_with(cfg, opts).await;
+    // The server wrote far more than a pipe holds before it served: it connected, so the pipe
+    // was drained.
+    assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
+    let echoed = tokio::time::timeout(
+        Duration::from_secs(10),
+        call_tool(&c, "local__echo", json!({"text": "still here"})),
+    )
+    .await
+    .expect("the server answers")
+    .unwrap();
+    assert_eq!(echoed, json!("still here"));
+    let stderr_lines = |all: &[String]| -> Vec<String> {
+        all.iter()
+            .filter(|m| m.contains("stderr: "))
+            .cloned()
+            .collect()
+    };
+    let until = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < until
+        && !stderr_lines(&said.lock().unwrap())
+            .iter()
+            .any(|m| m.contains("the rest is not logged"))
+    {
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    let pid = c.stdio_pid("local").expect("a process");
+    c.close().await;
+    assert!(gone_within(pid, 3000).await);
+    let lines = stderr_lines(&said.lock().unwrap());
+    // Clipped: the 1 MiB line is said in at most the bound (and the prefixes).
+    assert!(lines.iter().any(|m| m.contains("EEEE")), "{}", lines.len());
+    for line in &lines {
+        assert!(
+            line.len() <= MCP_STDIO_STDERR_LINE_MAX_BYTES + 64,
+            "a stderr line of {} bytes was logged",
+            line.len()
+        );
+        assert!(
+            !line.chars().any(char::is_control),
+            "a control character reached the log"
+        );
+    }
+    // Capped: at most the bound of lines, then one note.
+    let notes = lines
+        .iter()
+        .filter(|m| m.contains("the rest is not logged"))
+        .count();
+    assert_eq!(notes, 1);
+    assert_eq!(lines.len(), MCP_STDIO_STDERR_MAX_LINES + 1);
+}
+
+#[tokio::test]
 async fn guard_stdio_a_dropped_connection_leaves_no_process_behind() {
     // The connector's handle dropped without a close, its tools still held by a host.
     let c = connect(server(&[("STDIO_STUBBORN", "1")])).await;

@@ -9,17 +9,27 @@
 //   2026-07-28 and serve that revision (default: 2025, "Method not found").
 // - STDIO_STUBBORN=1: stay alive when stdin closes and ignore SIGTERM (exits by itself after 20 s).
 // - STDIO_CALLS=<file>: append a line per `tools/call` received (its tool's name).
+// - STDIO_STDERR=flood: before serving, write to stderr one line of 1 MiB, then 2000 lines of
+//   about 100 bytes (each with an escape character) - more than a pipe holds unread.
 //
 // Tools: `env` (the named variables of this process), `argv` (its arguments), `echo`, `die`
 // (exit without answering), `hang` (never answer), `big` (answer with a line of `bytes` bytes),
 // `notify` (send tools/list_changed, then answer).
 
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 
 process.stdout.write('stdio-mcp starting...\n')
 if (process.env.STDIO_STARTS) {
   appendFileSync(process.env.STDIO_STARTS, `start ${process.pid}\n`)
+}
+if (process.env.STDIO_STDERR === 'flood') {
+  // Blocking writes to fd 2 (`process.stderr` would queue them in memory instead): an
+  // undrained pipe stops this process here, before it serves anything.
+  writeSync(2, 'E'.repeat(1024 * 1024) + '\n')
+  for (let i = 0; i < 2000; i++) {
+    writeSync(2, `flood ${i} \u001b[31m` + 'f'.repeat(80) + '\n')
+  }
 }
 const DISCOVER = process.env.STDIO_DISCOVER
 const modern = DISCOVER === 'modern'

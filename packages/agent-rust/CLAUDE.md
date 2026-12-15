@@ -194,17 +194,17 @@ only when offered, names-only events and logs, a handler's error by its kind onl
 an answer, no capability without a handler; stdio (`tests/mcp_stdio.rs`, `guard_stdio_*`): the
 command and its arguments are an argv, never a shell's line; the child's environment is the
 inherited list plus the config (`env_clear`, the list, a shell function left out); the line
-bound (two checks that back each other up - a mutation check removes both); the request and
+bound (two checks that back each other up - a mutation check removes both); a logged stderr
+(`McpStdioStderr::Log`) drained to its end, each line clipped and cleaned, the lines capped; the request and
 connect deadlines, and a connect that timed out leaves no process; close ends a process that
 ignores its stdin closing; a dropped connection or transport leaves none (`ConnectedMcp`'s
 `Drop`, `kill_on_drop`); a process that exits fails its calls, later calls fail at once, and
 nothing is started or sent again; `mcp_servers` (`tests/mcp_parity.rs`, `guard_agent_mcp_*`): a
 refused config (a name clash, `fail_on_no_tools`) closes what it connected; the token file
 (`guard_file_storage_*`): 0600 / 0700, a wider file replaced, the rename, the server's namespace
-and one read-modify-write at a time in a process; a held key (`guard_enterprise_key_*`): signs only under an algorithm it is a key for,
+and one read-modify-write at a time in a process, no token, key or path in its errors; a held key (`guard_enterprise_key_*`): signs only under an algorithm it is a key for,
 refused unless a fitting private key, nothing of it in `Debug` or an error, its private members
-given to the provider's redaction list (that the provider strikes them out of its own errors is
-not mutation-checked). A change to one needs its mutation check again. A mutation check that
+struck out of what a server says back, in the provider's errors and log, on both hops. A change to one needs its mutation check again. A mutation check that
 removes "the process is ended" LEAKS that process: run it with `flock -o` (the lock's descriptor
 must not be inherited) and end what it left behind.
 

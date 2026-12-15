@@ -101,7 +101,8 @@ impl McpHttpServerConfig {
 }
 
 /// A local MCP server started as a child process: JSON-RPC over its stdin and stdout, one
-/// message a line. Its stderr is inherited, so the server's log shows in the host's terminal.
+/// message a line. Its stderr is inherited by default, so the server's log shows in the host's
+/// terminal (`stderr`: discarded, or into `on_log`, bounded).
 ///
 /// The command is an executable and `args` its argv, handed to the system as they are - never
 /// a shell's line. The process does NOT get this process's environment: only the short list
@@ -118,6 +119,8 @@ pub struct McpStdioServerConfig {
     pub connect_timeout_ms: Option<u64>,
     /// The deadline of one request (default 60 s).
     pub request_timeout_ms: Option<u64>,
+    /// Where the process's stderr goes (default: inherited, as in the Node core).
+    pub stderr: crate::mcp::McpStdioStderr,
     /// See [`McpHttpServerConfig::protocol`]. `Auto` and `Modern` ask on a SECOND, short-lived
     /// process started from the same command (a server that exits on a request it does not
     /// know must not take the session's process with it): the command runs twice per connect.
@@ -600,7 +603,7 @@ async fn attempt(
                 args: cfg.args.clone(),
                 env: cfg.env.clone().unwrap_or_default(),
                 cwd: cfg.cwd.clone(),
-                discard_stderr: false,
+                stderr: cfg.stderr,
             });
             // A silent server is a 2025 one, after this long.
             let budget = shared.wait_ms_of(name);

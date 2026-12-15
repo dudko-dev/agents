@@ -10,14 +10,14 @@ use base64::Engine;
 use dudko_agent::mcp::*;
 use dudko_agent::{AgentConfig, ProviderModelSpec, create_agent};
 use indexmap::IndexMap;
-use mcp_support::{LocalMcp, call_tool};
+use mcp_support::{LocalMcp, Resp, call_tool, fake};
 use ring::signature::{
     ECDSA_P256_SHA256_FIXED, ECDSA_P384_SHA384_FIXED, RSA_PKCS1_2048_8192_SHA256,
     RSA_PSS_2048_8192_SHA384, UnparsedPublicKey,
 };
 use serde_json::{Value, json};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A directory of this test's own, in the build's temporary directory.
@@ -128,6 +128,46 @@ async fn guard_file_storage_writes_through_a_temporary_file_a_reader_never_sees_
     y.unwrap().unwrap();
     assert_eq!(store.get("first").await.unwrap().as_deref(), Some("1"));
     assert_eq!(store.get("second").await.unwrap().as_deref(), Some("2"));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn guard_file_storage_never_says_a_token_or_the_path_in_an_error() {
+    let dir = scratch("errors");
+    // The store's place is under a FILE: nothing can be made there.
+    let blocker = dir.join("not-a-directory");
+    std::fs::write(&blocker, "x").unwrap();
+    let path = blocker.join("oauth.json");
+    let store = FileOAuthStorage::new(&path);
+    let token = format!("token-{}-must-not-show", std::process::id());
+    let err = store.set("srv:tokens", &token).await.unwrap_err();
+    let said = format!("{err} {err:?}");
+    assert!(said.contains("MCP OAuth storage"), "{said}");
+    assert!(!said.contains(&token), "the token is in the error: {said}");
+    assert!(
+        !said.contains("srv:tokens"),
+        "the key is in the error: {said}"
+    );
+    assert!(
+        !said.contains("not-a-directory"),
+        "the path is in the error: {said}"
+    );
+    // A file it cannot replace (its directory is read-only): the same.
+    use std::os::unix::fs::PermissionsExt;
+    let locked = dir.join("locked");
+    std::fs::create_dir_all(&locked).unwrap();
+    let path = locked.join("oauth.json");
+    std::fs::write(&path, "{}").unwrap();
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let store = FileOAuthStorage::new(&path);
+    let outcome = store.set("srv:tokens", &token).await;
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o700)).unwrap();
+    // (root writes anywhere: then there is no error to look at.)
+    if let Err(err) = outcome {
+        let said = format!("{err} {err:?}");
+        assert!(!said.contains(&token), "{said}");
+        assert!(!said.contains("locked"), "{said}");
+    }
 }
 
 fn query(url: &url::Url, key: &str) -> String {
@@ -403,6 +443,132 @@ async fn guard_enterprise_key_refuses_what_is_not_a_fitting_private_key_and_neve
     let key = EnterprisePrivateKey::from_pkcs8_pem(pem).unwrap();
     let body: String = pem.lines().filter(|l| !l.starts_with("-----")).collect();
     assert!(key.secrets().contains(&body) && key.secrets().contains(&pem.to_string()));
+}
+
+/// A server that says a held key's private member back (none can know it; a broken or hostile
+/// one might, from a key it was given elsewhere): the provider strikes it out of its errors and
+/// its log, on both hops.
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_enterprise_key_private_members_are_struck_out_of_the_providers_errors_and_log() {
+    let keys = generated_keys();
+    let (idp_d, as_d) = (
+        keys["p256"]["d"].as_str().unwrap().to_string(),
+        keys["rsa"]["d"].as_str().unwrap().to_string(),
+    );
+    let base: Arc<Mutex<String>> = Arc::default();
+    let refuse_at: Arc<Mutex<&'static str>> = Arc::new(Mutex::new("idp"));
+    let (at, which, (d1, d2)) = (
+        base.clone(),
+        refuse_at.clone(),
+        (idp_d.clone(), as_d.clone()),
+    );
+    let f = fake(move |req| {
+        let base = at.lock().unwrap().clone();
+        let refuse = *which.lock().unwrap();
+        if req
+            .path
+            .starts_with("/.well-known/oauth-protected-resource")
+        {
+            Resp::Json(
+                200,
+                json!({"resource": format!("{base}/mcp"), "authorization_servers": [base]}),
+            )
+        } else if req.path.starts_with("/.well-known/") {
+            Resp::Json(
+                200,
+                json!({"issuer": base, "token_endpoint": format!("{base}/token")}),
+            )
+        } else if req.path == "/idp" && refuse == "idp" {
+            Resp::Json(
+                400,
+                json!({"error": "invalid_client", "error_description": format!("key {d1} refused")}),
+            )
+        } else if req.path == "/idp" {
+            Resp::Json(
+                200,
+                json!({
+                    "issued_token_type": "urn:ietf:params:oauth:token-type:id-jag",
+                    "access_token": "the-id-jag",
+                    "token_type": "N_A",
+                }),
+            )
+        } else if req.path == "/token" {
+            Resp::Json(
+                400,
+                json!({"error": "invalid_client", "error_description": format!("key {d2} refused")}),
+            )
+        } else {
+            Resp::Status(404, vec![])
+        }
+    })
+    .await;
+    *base.lock().unwrap() = f.url.clone();
+    let lines: Arc<Mutex<Vec<String>>> = Arc::default();
+    let make = |url: &str| {
+        let sink = lines.clone();
+        let credential = |jwk: &Value, algorithm: &str| EnterpriseClientCredential {
+            client_auth_method: Some(EnterpriseClientAuthMethod::PrivateKeyJwt),
+            signer: Some(Arc::new(EnterprisePrivateKey::from_jwk(jwk).unwrap())),
+            algorithm: Some(algorithm.into()),
+            ..Default::default()
+        };
+        McpEnterpriseOAuthProvider::new(McpEnterpriseOAuthOptions {
+            server_url: format!("{url}/mcp"),
+            client_id: "c".into(),
+            credential: credential(&keys["rsa"], "RS256"),
+            idp: EnterpriseIdpOptions {
+                token_endpoint: format!("{url}/idp"),
+                issuer: Some(url.to_string()),
+                client_id: "c".into(),
+                credential: credential(&keys["p256"], "ES256"),
+            },
+            get_id_token: Arc::new(|| Box::pin(async { Ok("the-id-token".to_string()) })),
+            expected_issuer: Some(url.to_string()),
+            scope: None,
+            storage: None,
+            expiry_skew_seconds: 30,
+            on_log: Some(Arc::new(move |_: &str, m: &str| {
+                sink.lock().unwrap().push(m.to_string())
+            })),
+            now: None,
+        })
+        .unwrap()
+    };
+    // Hop 1: the IdP says the IdP key's `d` back.
+    let p = make(&f.url);
+    let err = p
+        .authorize(&mcp_http_client(), None, None, None)
+        .await
+        .unwrap_err();
+    let said = format!("{err} {err:?}");
+    assert!(
+        said.contains("Enterprise IdP token exchange failed"),
+        "{said}"
+    );
+    assert!(
+        !said.contains(&idp_d),
+        "the IdP key's d is in the error: {said}"
+    );
+    // Hop 2: the authorization server says the client key's `d` back.
+    *refuse_at.lock().unwrap() = "as";
+    let p = make(&f.url);
+    let err = p
+        .authorize(&mcp_http_client(), None, None, None)
+        .await
+        .unwrap_err();
+    let said = format!("{err} {err:?}");
+    assert!(
+        !said.contains(&as_d),
+        "the client key's d is in the error: {said}"
+    );
+    let logged = lines.lock().unwrap().join("\n");
+    assert!(logged.contains("[redacted]"), "{logged}");
+    for d in [&idp_d, &as_d] {
+        assert!(
+            !logged.contains(d.as_str()),
+            "a key's d is in the log: {logged}"
+        );
+    }
 }
 
 /// Both hops of enterprise authorization with keys HELD HERE: the test servers check each

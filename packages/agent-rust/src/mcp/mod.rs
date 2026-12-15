@@ -32,6 +32,7 @@ pub use skills::*;
 pub use sse_reconnect::*;
 pub use stdio::{
     MCP_STDIO_CLOSE_GRACE_MS, MCP_STDIO_INHERITED_ENV, MCP_STDIO_MAX_MESSAGE_BYTES,
-    MCP_STDIO_PROBE_TIMEOUT_MS, McpStdioCommand, mcp_stdio_environment,
+    MCP_STDIO_PROBE_TIMEOUT_MS, MCP_STDIO_STDERR_LINE_MAX_BYTES, MCP_STDIO_STDERR_MAX_LINES,
+    McpStdioCommand, McpStdioStderr, mcp_stdio_environment,
 };
 pub use transport::*;

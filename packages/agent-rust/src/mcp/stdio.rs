@@ -10,6 +10,9 @@
 //!   ([`MCP_STDIO_INHERITED_ENV`]) plus what the server's config names
 //!   ([`mcp_stdio_environment`]) - a key in this process's environment does not reach a server;
 //! - a line of its stdout is read up to the bound and refused past it;
+//! - its stderr, when it is taken into the log ([`McpStdioStderr::Log`]), is drained to its end
+//!   (a full pipe would stop the server), each line clipped and control characters taken out, and
+//!   at most [`MCP_STDIO_STDERR_MAX_LINES`] lines said per process;
 //! - the process is killed when the connection is closed and when its last handle is dropped;
 //! - a process that ends fails the calls waiting on it and is not started again - a tool call
 //!   may not be safe to repeat.
@@ -20,7 +23,7 @@ use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::AsyncWriteExt;
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command};
 
 /// The environment variables a stdio server inherits (the SDK's `DEFAULT_INHERITED_ENV_VARS`).
 #[cfg(not(windows))]
@@ -56,6 +59,25 @@ pub const MCP_STDIO_PROBE_TIMEOUT_MS: u64 = 5_000;
 /// On close: how long the process has to end by itself once its stdin is closed, before it is
 /// killed.
 pub const MCP_STDIO_CLOSE_GRACE_MS: u64 = 2_000;
+/// [`McpStdioStderr::Log`]: the most of one stderr line that is said, in bytes (the rest of the
+/// line is read and dropped, never held).
+pub const MCP_STDIO_STDERR_LINE_MAX_BYTES: usize = 2_048;
+/// [`McpStdioStderr::Log`]: how many stderr lines of one process are said; past it, one note,
+/// and the rest is read and dropped.
+pub const MCP_STDIO_STDERR_MAX_LINES: usize = 200;
+
+/// Where a stdio server's stderr goes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum McpStdioStderr {
+    /// The host's own stderr (the MCP SDK's default, and the Node core's): nothing is held here.
+    #[default]
+    Inherit,
+    /// Nowhere.
+    Discard,
+    /// Into the connection's log (`on_log`, level `info`), bounded: see the module's notes. For a
+    /// host without a terminal (a service, the gateway).
+    Log,
+}
 
 /// The environment of a stdio server's process: the inherited list read through `inherited`
 /// (a value that starts with `()` is a shell function and is left out), then `extra` over it.
@@ -88,8 +110,8 @@ pub struct McpStdioCommand {
     /// Added over the inherited list ([`MCP_STDIO_INHERITED_ENV`]).
     pub env: Vec<(String, String)>,
     pub cwd: Option<PathBuf>,
-    /// The process's stderr is discarded instead of inherited (the version probe's process).
-    pub discard_stderr: bool,
+    /// Where its stderr goes (the version probe's process: discarded).
+    pub stderr: McpStdioStderr,
 }
 
 // The values of `env` may be credentials: only its names are printed.
@@ -103,6 +125,7 @@ impl std::fmt::Debug for McpStdioCommand {
                 &self.env.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
             )
             .field("cwd", &self.cwd)
+            .field("stderr", &self.stderr)
             .finish()
     }
 }
@@ -122,10 +145,10 @@ fn command_of(spec: &McpStdioCommand) -> Command {
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(if spec.discard_stderr {
-            Stdio::null()
-        } else {
-            Stdio::inherit()
+        .stderr(match spec.stderr {
+            McpStdioStderr::Inherit => Stdio::inherit(),
+            McpStdioStderr::Discard => Stdio::null(),
+            McpStdioStderr::Log => Stdio::piped(),
         })
         // The last handle dropped without a close: the process does not outlive it.
         .kill_on_drop(true);
@@ -142,7 +165,10 @@ pub(crate) struct StdioProcess {
 }
 
 impl StdioProcess {
-    pub(crate) fn spawn(spec: &McpStdioCommand) -> Result<(Arc<Self>, ChildStdout), McpError> {
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn spawn(
+        spec: &McpStdioCommand,
+    ) -> Result<(Arc<Self>, ChildStdout, Option<ChildStderr>), McpError> {
         if spec.command.is_empty() {
             return Err(McpError::Config(
                 "an MCP stdio server needs a command".into(),
@@ -160,6 +186,7 @@ impl StdioProcess {
                 "the MCP server's process has no stdin or stdout".into(),
             ));
         };
+        let stderr = child.stderr.take();
         let pid = child.id();
         Ok((
             Arc::new(StdioProcess {
@@ -169,6 +196,7 @@ impl StdioProcess {
                 ended: Mutex::new(None),
             }),
             stdout,
+            stderr,
         ))
     }
 
@@ -284,5 +312,57 @@ impl LineReader {
         }
         self.pending.extend_from_slice(rest);
         Ok(lines)
+    }
+}
+
+/// [`McpStdioStderr::Log`]: read a server's stderr to its end and say its lines, bounded - each
+/// clipped to [`MCP_STDIO_STDERR_LINE_MAX_BYTES`] (the rest dropped as it comes, never held),
+/// control characters out, at most [`MCP_STDIO_STDERR_MAX_LINES`] lines. The reading goes on past
+/// the cap: a server whose stderr pipe is full stops.
+pub(crate) async fn drain_stderr(
+    mut stderr: ChildStderr,
+    say: Option<Arc<dyn Fn(&str, &str) + Send + Sync>>,
+) {
+    use tokio::io::AsyncReadExt;
+    let mut chunk = vec![0u8; 8 * 1024];
+    let mut line: Vec<u8> = Vec::with_capacity(256);
+    let mut said = 0usize;
+    let emit = |line: &mut Vec<u8>, said: &mut usize| {
+        if *said < MCP_STDIO_STDERR_MAX_LINES {
+            let text: String = String::from_utf8_lossy(line)
+                .chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .collect();
+            if let Some(say) = &say {
+                say("info", &format!("stderr: {}", text.trim_end()));
+            }
+        } else if *said == MCP_STDIO_STDERR_MAX_LINES
+            && let Some(say) = &say
+        {
+            say(
+                "info",
+                &format!(
+                    "stderr: more than {MCP_STDIO_STDERR_MAX_LINES} lines; the rest is not logged"
+                ),
+            );
+        }
+        *said = said.saturating_add(1);
+        line.clear();
+    };
+    loop {
+        let n = match stderr.read(&mut chunk).await {
+            Ok(0) | Err(_) => break,
+            Ok(n) => n,
+        };
+        for b in &chunk[..n] {
+            if *b == b'\n' {
+                emit(&mut line, &mut said);
+            } else if line.len() < MCP_STDIO_STDERR_LINE_MAX_BYTES {
+                line.push(*b);
+            }
+        }
+    }
+    if !line.is_empty() {
+        emit(&mut line, &mut said);
     }
 }
