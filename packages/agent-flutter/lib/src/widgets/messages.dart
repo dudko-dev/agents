@@ -91,6 +91,12 @@ typedef AppBuilder =
 /// the ones it names); null: nothing.
 typedef AnswerFilesBuilder = Widget? Function(BuildContext context, ChatMessageView message);
 
+/// Draws an answer's TEXT inside its bubble, the bubble and the rest of the answer kept (the
+/// React package's `renderContent`): a host says a run's error in its own words, say. [fallback]
+/// is the chat's own (the Markdown).
+typedef AnswerContentBuilder =
+    Widget Function(BuildContext context, ChatMessageView message, Widget fallback);
+
 /// The transcript.
 class MessageList extends StatefulWidget {
   const MessageList({
@@ -110,8 +116,12 @@ class MessageList extends StatefulWidget {
     this.toolCardBuilder,
     this.appBuilder,
     this.filesBuilder,
+    this.contentBuilder,
   });
   final AgentUiState state;
+
+  /// An answer's text, the host's way (`AgentChat.contentBuilder`).
+  final AnswerContentBuilder? contentBuilder;
 
   /// An answer's files, under its text.
   final AnswerFilesBuilder? filesBuilder;
@@ -250,6 +260,7 @@ class _MessageListState extends State<MessageList> {
                 toolCardBuilder: widget.toolCardBuilder,
                 appBuilder: widget.appBuilder,
                 filesBuilder: widget.filesBuilder,
+                contentBuilder: widget.contentBuilder,
                 onOpenLink: widget.onOpenLink,
                 onOpenFile: widget.onOpenFile,
                 onStopSubagent: widget.onStopSubagent,
@@ -613,11 +624,13 @@ class _AssistantMessage extends StatefulWidget {
     this.toolCardBuilder,
     this.appBuilder,
     this.filesBuilder,
+    this.contentBuilder,
     this.onOpenLink,
     this.onOpenFile,
     this.onOpenGraph,
     this.onStopSubagent,
   });
+  final AnswerContentBuilder? contentBuilder;
   final bool phone;
   final void Function(String id)? onStopSubagent;
   final ToolCardBuilder? toolCardBuilder;
@@ -652,6 +665,16 @@ class _AssistantMessageState extends State<_AssistantMessage> {
     ],
     if (durationMs != null) formatDuration(durationMs),
   ].join(' · ');
+
+  Widget _markdown(AgentChatTheme t, ChatMessageView m) => DefaultTextStyle.merge(
+    style: TextStyle(color: m.error ? t.danger : null),
+    child: AgentMarkdown(
+      m.content,
+      streaming: m.pending,
+      onOpenLink: widget.onOpenLink,
+      onOpenFile: widget.onOpenFile,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -693,15 +716,9 @@ class _AssistantMessageState extends State<_AssistantMessage> {
             (o.showPlan && plan != null && plan.steps.length > 1));
     final content = m.content;
     final Widget? body = content.isNotEmpty
-        ? DefaultTextStyle.merge(
-            style: TextStyle(color: m.error ? t.danger : null),
-            child: AgentMarkdown(
-              content,
-              streaming: m.pending,
-              onOpenLink: widget.onOpenLink,
-              onOpenFile: widget.onOpenFile,
-            ),
-          )
+        ? switch (_markdown(t, m)) {
+            final md => widget.contentBuilder?.call(context, m, md) ?? md,
+          }
         : m.stopped
         ? Text(
             l.t('answerStopped'),

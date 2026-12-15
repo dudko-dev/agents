@@ -10,7 +10,6 @@ import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart' hide Field;
@@ -669,9 +668,13 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
-  void _openLink(String href) {
-    final uri = Uri.tryParse(href);
-    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) return;
+  /// Opens [href] in the platform's browser: http(s) only, and mailto for an answer's links
+  /// ([mail]) - any other scheme (javascript:, file:, an app's own) is never opened.
+  void _openLink(String href, {bool mail = false}) {
+    final uri = Uri.tryParse(href.trim());
+    if (uri == null) return;
+    final web = (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+    if (!web && !(mail && uri.scheme == 'mailto' && uri.path.isNotEmpty)) return;
     unawaited((_deps.openLink ?? openElicitationLink)(uri));
   }
 
@@ -923,6 +926,7 @@ class DemoAppState extends State<DemoApp> {
                     'settings' => _settingsScreen(context),
                     'tiers' => _rolesScreen(context),
                     'models' => _rolesScreen(context, provider: e.provider),
+                    'tune' => _tuneScreen(context, e.provider!),
                     _ => _connectScreen(context, e.provider!),
                   },
                 ),
@@ -955,12 +959,14 @@ class DemoAppState extends State<DemoApp> {
       orElse: () => models.firstWhere((m) => m.id == p.modelId, orElse: () => models.first),
     );
     final connected = _isConnected(p);
+    // Close only once a provider is connected (the app's ScreenHead): before, Back is the way.
+    final VoidCallback? close = _connected.isEmpty ? null : () => unawaited(_leave(all: true));
     if (p.kind == ProviderKind.cloud) {
       return AppScreen(
         key: ValueKey('connect-$id'),
         title: p.connectTitle,
         onBack: () => unawaited(_leave()),
-        onClose: () => unawaited(_leave(all: true)),
+        onClose: close,
         children: [
           if (connected)
             const AppNote(
@@ -981,7 +987,7 @@ class DemoAppState extends State<DemoApp> {
       key: ValueKey('connect-$id'),
       title: p.connectTitle,
       onBack: () => unawaited(_leave()),
-      onClose: () => unawaited(_leave(all: true)),
+      onClose: close,
       children: [
         Lead(p.blurb),
         AppCard(
@@ -1112,6 +1118,7 @@ class DemoAppState extends State<DemoApp> {
             onAcross: (v) => unawaited(_listings.setAcross(v)),
             listingLines: _listingLines(input),
             onContinue: done,
+            onTune: _openTune,
           )
         else
           ...providerModelsScreen(
@@ -1123,7 +1130,59 @@ class DemoAppState extends State<DemoApp> {
             onRoles: () => _open2(const (name: 'tiers', provider: null)),
             listingLines: _listingLines(input, only: provider),
             onContinue: done,
+            onTune: _openTune,
           ),
+      ],
+    );
+  }
+
+  /// A model's fine settings (the app's `tune` screen, "Fine settings"): its entry carries
+  /// `provider|model id`. A STUB for now - the model and what the app sets by itself; the
+  /// fields (window, thinking, output cap) are a later stage's.
+  void _openTune(String provider, ModelInfo model) =>
+      _open2((name: 'tune', provider: '$provider|${model.id}'));
+
+  Widget _tuneScreen(BuildContext context, String entry) {
+    final cut = entry.indexOf('|');
+    final provider = entry.substring(0, cut);
+    final id = entry.substring(cut + 1);
+    final model = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
+    final window = model?.contextWindow;
+    return AppScreen(
+      key: ValueKey('tune-$entry'),
+      title: 'Fine settings',
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
+      children: [
+        const Lead(
+          'Advanced. The app sets all of this by itself: change a field only when this model '
+          'does not run well. Each field says what Auto gives.',
+        ),
+        AppCard(
+          key: const ValueKey('tune-model'),
+          child: Gapped(
+            gap: 6,
+            children: [
+              Text(
+                model?.label ?? id,
+                style: DemoLook.read(context).text(size: 18, weight: FontWeight.w600),
+              ),
+              Text(
+                [
+                  _nameOf(provider),
+                  if (window != null && window > 0)
+                    'Auto: ~${compactTokens(window)} tokens of context (from the provider)',
+                ].join(' · '),
+                style: DemoLook.read(context).text(size: 14, color: DemoLook.read(context).muted),
+              ),
+            ],
+          ),
+        ),
+        const AppNote(
+          'This demo runs every model on Auto: its context window, thinking and output cap are '
+          'set by the app. Changing them here comes in a later version.',
+          key: ValueKey('tune-later'),
+        ),
       ],
     );
   }
@@ -1233,6 +1292,44 @@ class DemoAppState extends State<DemoApp> {
 
   // ── Settings ──────────────────────────────────────────────────────────────
 
+  /// Settings → MCP servers as the app has it: its lead (what a server gets, whose
+  /// responsibility, its questions), then the package's list and form - in English with the
+  /// app's own words for the form (`mcp.url`, `mcp.name`, `mcp.authHeaders`, `key.connect`,
+  /// `mcp.empty`); another language keeps the package's.
+  Widget _mcpPanel(BuildContext context) {
+    final look = DemoLook.read(context);
+    final labels = AgentLabels.of(context);
+    final panel = McpServersPanel(
+      servers: _deps.mcp,
+      showTitle: false,
+      lead: [
+        Text(
+          'Connect your own tool servers (Model Context Protocol, over HTTP). The assistant can '
+          'then call their tools, and what it sends goes to that server. A server you add is '
+          'your responsibility.',
+          key: const ValueKey('mcp-lead'),
+          style: look.text(size: 17),
+        ),
+        Text(
+          'During a tool call a server may ask you to fill in a form. Your answer goes to that '
+          'server only: never to the assistant, and it is not kept.',
+          style: look.text(size: 14, color: look.muted),
+        ),
+      ],
+    );
+    if (!labels.locale.startsWith('en')) return panel;
+    return AgentLabelsScope(
+      labels: labels.withOverrides(const {
+        'mcpUrl': 'Address',
+        'mcpName': 'Name (optional)',
+        'mcpAuth.headers': 'Headers',
+        'mcpSave': 'Connect',
+        'mcpEmpty': 'No servers yet.',
+      }),
+      child: panel,
+    );
+  }
+
   Widget _settingsScreen(BuildContext context) {
     final c = _controller;
     final remote = c is RemoteAgentController;
@@ -1245,7 +1342,7 @@ class DemoAppState extends State<DemoApp> {
       top: [
         PillTabs(tabs: settingsTabs, selected: _tab, onSelect: (id) => setState(() => _tab = id)),
       ],
-      fill: fill ? McpServersPanel(servers: _deps.mcp, showTitle: false) : null,
+      fill: fill ? _mcpPanel(context) : null,
       children: [
         ValueListenableBuilder<AgentSnapshot?>(
           valueListenable: c ?? ValueNotifier<AgentSnapshot?>(null),
@@ -1576,12 +1673,9 @@ class DemoAppState extends State<DemoApp> {
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
-        // No browser plugin here: a link of an answer is copied (only http(s) / mailto ever
-        // reach this).
-        onOpenLink: (href) {
-          unawaited(Clipboard.setData(ClipboardData(text: href)));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Link copied: $href')));
-        },
+        // A link of an answer opens in the platform's browser (a new tab on the web), as the
+        // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
+        onOpenLink: (href) => _openLink(href, mail: true),
         controller: c,
         headerStart: brand,
         headerEnd: gear,

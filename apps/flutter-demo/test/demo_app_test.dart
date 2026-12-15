@@ -836,6 +836,27 @@ void main() {
     }
     await openSettings(tester, 'mcp');
     expect(find.byType(McpServersPanel), findsOneWidget);
+    // The app's lead and its words for the form (English).
+    expect(find.byKey(const ValueKey('mcp-lead')), findsOneWidget);
+    final list = find.descendant(
+      of: find.byType(McpServersPanel),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('mcp-add-open')),
+      200,
+      scrollable: list.first,
+    );
+    await tap(tester, find.byKey(const ValueKey('mcp-add-open')));
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('mcp-save')),
+      200,
+      scrollable: list.first,
+    );
+    expect(find.text('Address'), findsOneWidget);
+    expect(find.text('Name (optional)'), findsOneWidget);
+    expect(find.text('Connect'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('mcp-cancel')));
     await tap(tester, find.byKey(const ValueKey('check-mcpApps')));
     chat = chatOf(tester);
     expect(chat.showThinking, isFalse);
@@ -899,6 +920,9 @@ void main() {
     final h = await harness(tester, googleKey: false);
     final app = await pumpApp(tester, h, size: const Size(1280, 1800));
     await tap(tester, find.byKey(const ValueKey('provider-google')));
+    // No provider yet: no chat to close back to - Back only (the app's ScreenHead).
+    expect(find.byKey(const ValueKey('screen-close')), findsNothing);
+    expect(find.byKey(const ValueKey('screen-back')), findsOneWidget);
     // The key is hidden until the eye shows it.
     await type(tester, 'key-input', fakeKey);
     expect(tester.widget<TextField>(find.byType(TextField).first).obscureText, isTrue);
@@ -917,6 +941,15 @@ void main() {
     }
     expect(find.text('Start chatting'), findsOneWidget);
     expect(find.byKey(const ValueKey('listing-google')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-close')), findsOneWidget);
+    // "Fine-tune <model>" opens that model's fine settings; Back returns to the roles.
+    expect(find.text('Fine-tune ${picks.smart.model.label}'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('tune-smart')));
+    expect(app.screens, ['tiers', 'tune']);
+    expect(find.text('Fine settings'), findsOneWidget);
+    expect(find.text(picks.smart.model.label), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, ['tiers']);
     await tap(tester, find.byKey(const ValueKey('roles-continue')));
     expect(app.screens, isEmpty);
     // Balanced runs the steps, Smart plans and answers, Fast and Smart are the tiers.
@@ -1013,7 +1046,7 @@ void main() {
       inside('start');
       await tap(tester, find.byKey(const ValueKey('provider-qwen')));
       inside('connect');
-      await tap(tester, find.byKey(const ValueKey('screen-close')));
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
       await tap(tester, find.byKey(const ValueKey('provider-google')));
       await connectKey(tester, fakeKey);
       expect(app.screens, isEmpty);
