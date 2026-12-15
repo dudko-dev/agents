@@ -165,6 +165,15 @@ class DemoSettings {
   /// The person's MCP servers: their tools, their questions, their panel.
   bool get mcp => _v('mcp');
 
+  /// The model may search the web (`web_search`) through a connected provider's own search.
+  bool get webSearch => _v('webSearch');
+
+  /// The provider that searches ('' : the chat's own when it can, else the first that can).
+  String get searchProvider => _v('searchProvider');
+
+  /// Its model that searches ('' : the app's pick from its listing).
+  String get searchModel => _v('searchModel');
+
   /// The apps of MCP servers, drawn in the chat.
   bool get mcpApps => _v('mcpApps');
 
@@ -269,6 +278,11 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   'contextMeter': true,
   'mcp': true,
   'mcpApps': true,
+  // Web search, as the app has it: off until the person turns it on (a search costs their
+  // provider), the provider and the model that search ('' : the app's pick).
+  'webSearch': false,
+  'searchProvider': '',
+  'searchModel': '',
   'lang': 'en',
   'skin': 'default',
   'preset': 'default',
@@ -293,6 +307,9 @@ Skill? _skillOf(Object? raw) {
   return Skill(name: name, description: description, content: content);
 }
 
+/// The providers that can search the web (the app's `search` of each; DeepSeek has none).
+const searchProviderIds = ['google', 'anthropic', 'openai', 'openrouter', 'kimi', 'qwen'];
+
 bool _oneOf(Object? v, List<String> allowed) => v is String && allowed.contains(v);
 bool _intIn(Object? v, int min, int max) => v is int && v >= min && v <= max;
 
@@ -314,6 +331,9 @@ bool _valid(String key, Object? value) => switch (key) {
     value is List && value.length <= maxCustomSkills && value.every((s) => _skillOf(s) != null),
   // Host names: short, and never a credential pasted into the wrong box.
   'egressAllow' => value is String && value.length <= 500 && findSecret(value) == null,
+  'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
+  // A model id: short, and never a credential pasted into the wrong box.
+  'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'lang' => _oneOf(value, agentLabelLocales),
   'skin' => _oneOf(value, chatSkins),
   'preset' => value == 'default' || _oneOf(value, chatPresetIds),

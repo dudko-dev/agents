@@ -39,7 +39,7 @@ Switching keeps the conversation; the next run is on the choice.
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
 system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
 and not saved (a key, a token, a skill's draft) is asked about first. The tabs of what the demo
-has (the app's Images, Web search and Voice are not here yet):
+has (the app's Images and Voice are not here yet):
 
 - **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
   Connect / Change and Remove the key (or Disconnect a server).
@@ -64,6 +64,17 @@ has (the app's Images, Web search and Voice are not here yet):
   called with its own provider's key. At most 4 per answer, 2 at once, each with a small loop,
   200,000 tokens and three minutes; a helper reads and writes the files through the chat's own
   consent and gets none of the memory, and cannot ask another model.
+- **Web search** (shown once a connected provider can search): "Search the web", off until you
+  turn it on, as the app's; which connected provider searches (the chat's own when it can) and
+  with which of its models (the app's pick from its listing, or yours); what a search sends to
+  whom and what it costs. The core's `web_search` through that provider's own search, with its
+  own key read from the vault - bound to that provider and its endpoint - at each call
+  (`lib/app/search.dart`): Google's grounding (the core's own provider), Anthropic, OpenAI and
+  Kimi / Qwen (their Responses API, the region's endpoint), OpenRouter (its `web` plugin). Each
+  request goes to that provider's host only, https, POST, no redirect, the answer bounded in size
+  and time. The results show under the search's row (a title opens in the browser; an address
+  that is not http(s) is dropped); a search that did not run says why under the answer, with
+  "Web search settings". DeepSeek has no search.
 - **Memory**: "Remember between chats", one switch for the assistant's notes and its lessons, as
   the app's. Notes (`lib/memory/`): short lines it keeps with `remember_fact` / `forget_fact` (no
   consent card; each change is a card in the chat with Undo), or that you add yourself. They are

@@ -24,6 +24,8 @@ import 'app/listings.dart';
 import 'app/look.dart';
 import 'app/providers.dart';
 import 'app/roles_screen.dart';
+import 'app/search.dart';
+import 'app/search_ui.dart';
 import 'app/screens.dart';
 import 'app/tune_screen.dart';
 import 'app/tuning.dart';
@@ -138,6 +140,9 @@ class DemoAppState extends State<DemoApp> {
 
   /// Settings' tab.
   String _tab = 'providers';
+
+  /// The searches that did not run, per answer (the id of the assistant's message).
+  final Map<String, List<SearchFailure>> _searchFailures = {};
   bool _advancedOpen = false;
 
   DemoSettings _settings = DemoSettings();
@@ -480,7 +485,62 @@ class DemoAppState extends State<DemoApp> {
     final memory = _settings.learning ? _withMemory(config) : config;
     final roles = _roles;
     final withRoles = roles == null || onDevice ? memory : _withHelpers(_withRoles(memory, roles));
-    return _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
+    final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
+    return onDevice ? withMcp : _withSearch(withMcp);
+  }
+
+  /// The provider and model that search (null: web search is off, or nothing connected can).
+  SearchChoice? get _searchChoice {
+    final provider = resolveSearchProvider(
+      enabled: _settings.webSearch,
+      chosen: _settings.searchProvider.isEmpty ? null : _settings.searchProvider,
+      operator: _inUse?.id,
+      connected: _cloudConnected,
+    );
+    if (provider == null) return null;
+    final model = _settings.searchModel.isEmpty ? null : _settings.searchModel;
+    final pick = pickSearchModel(provider, _listings.of(provider)?.models ?? const [], model);
+    if (pick == null) return null;
+    return SearchChoice(provider: provider, label: _nameOf(provider), modelId: pick.model.id);
+  }
+
+  /// Web search on: the core's `web_search` through the chosen provider's own search, with its
+  /// own key - read from the vault bound to that provider and its endpoint, at each call.
+  AgentConfig _withSearch(AgentConfig config) {
+    final choice = _searchChoice;
+    if (choice == null) return config;
+    final spec = _specOn(choice.provider, choice.modelId);
+    final credentialRef = spec?.credentialRef;
+    if (spec == null || credentialRef == null) return config;
+    Future<String?> key() =>
+        _keys.keyFor(credentialRef, providerType: spec.providerType, baseURL: spec.baseURL);
+    final search = searchConfigOf(
+      choice,
+      SearchDeps(key: key, baseUrl: spec.baseURL, report: _searchFailed),
+    );
+    if (search == null) return config;
+    return config.copyWith(
+      search: search,
+      // Google's own search reads its key by name from the run's credentials: the stages' keys
+      // as the controller scopes them, and Google's - bound to Google's endpoint - for it.
+      credentials: choice.provider == 'google'
+          ? SearchKeyStore(_keys.scopedTo(config), key)
+          : config.credentials,
+    );
+  }
+
+  String _searchKey() {
+    final s = _searchChoice;
+    return s == null ? 'off' : '${s.provider}/${s.modelId}';
+  }
+
+  /// A search that did not run: under the answer it was for, with the way to its settings.
+  void _searchFailed(SearchFailure failure) {
+    if (!mounted) return;
+    final messages = _controller?.value.messages ?? const <ChatMessageView>[];
+    final answer = messages.where((m) => !m.isUser).lastOrNull;
+    if (answer == null) return;
+    setState(() => (_searchFailures[answer.id] ??= []).add(failure));
   }
 
   /// Memory on: the notes as the last part of the instruction (data, framed - `memoryInstruction`)
@@ -609,6 +669,7 @@ class DemoAppState extends State<DemoApp> {
               '|mem${_settings.learning ? _facts.rev : 'off'}'
               '|tune${_tuneKey()}'
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
+              '|search${_searchKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -1128,6 +1189,7 @@ class DemoAppState extends State<DemoApp> {
       _built = '';
       _stack = [];
       _tab = 'providers';
+      _searchFailures.clear();
     });
     old?.dispose();
     await _store.save(_settings);
@@ -1630,11 +1692,20 @@ class DemoAppState extends State<DemoApp> {
     final fill = _tab == 'mcp' && !remote && _settings.mcp;
     return AppScreen(
       key: const ValueKey('settings-screen'),
+      // The app's Settings page is its wide column (`Page wide`: 44rem).
+      wide: true,
       title: 'Settings',
       onBack: () => unawaited(_leave()),
       onClose: () => unawaited(_leave(all: true)),
       top: [
-        PillTabs(tabs: settingsTabs, selected: _tab, onSelect: (id) => setState(() => _tab = id)),
+        PillTabs(
+          tabs: [
+            for (final t in settingsTabs)
+              if (t.id != 'search' || _searchTab(remote)) t,
+          ],
+          selected: _tab,
+          onSelect: (id) => setState(() => _tab = id),
+        ),
       ],
       fill: fill ? _mcpPanel(context) : null,
       children: [
@@ -1672,6 +1743,9 @@ class DemoAppState extends State<DemoApp> {
       onOpenLink: _openLink,
     );
   }
+
+  /// Settings → Web search: shown when a connected provider can search (an agent on the device).
+  bool _searchTab(bool remote) => !remote && _cloudConnected.any(canSearch);
 
   List<Widget> _tabBody(BuildContext context, AgentSnapshot? snapshot, bool remote) {
     final connected = _connected;
@@ -1802,6 +1876,27 @@ class DemoAppState extends State<DemoApp> {
               ),
               children: [_group(SettingsGroup.advanced, snapshot, remote)],
             ),
+          ),
+        ];
+      case 'search' when _searchTab(remote):
+        final connected = _cloudConnected;
+        final provider = resolveSearchProvider(
+          enabled: true,
+          chosen: _settings.searchProvider.isEmpty ? null : _settings.searchProvider,
+          operator: _inUse?.id,
+          connected: connected,
+        );
+        return [
+          SearchSection(
+            connected: connected,
+            enabled: _settings.webSearch,
+            onEnabled: (on) => _update({'webSearch': on}),
+            provider: provider,
+            onProvider: (id) => _update({'searchProvider': id, 'searchModel': ''}),
+            listing: provider == null ? null : _listings.of(provider)?.models,
+            model: _settings.searchModel,
+            onModel: (id) => _update({'searchModel': id}),
+            nameOf: _nameOf,
           ),
         ];
       case 'memory':
@@ -2011,7 +2106,40 @@ class DemoAppState extends State<DemoApp> {
         toolCardBuilder: (context, call, _) => _memoryCard(call),
         // A run that failed says so in the app's words (`RunError`), never the provider's text;
         // one about the window or the output cap leads to that model's fine settings.
-        contentBuilder: (context, m, fallback) => m.error ? _runError(context, c, m) : fallback,
+        // A search that did not run: the app's notice under the answer (`SearchFailed`).
+        contentBuilder: (context, m, fallback) {
+          final content = m.error ? _runError(context, c, m) : fallback;
+          final failed = _searchFailures[m.id];
+          if (failed == null || failed.isEmpty) return content;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              content,
+              const SizedBox(height: 8),
+              SearchFailedNotice(
+                failures: failed,
+                nameOf: _nameOf,
+                onSettings: () => openSettings('search'),
+              ),
+            ],
+          );
+        },
+        // A web search's results under its row: the query, each result's title as a link
+        // (opened in the platform's browser), its site and date, its snippet.
+        toolCallBuilder: (context, call, fallback) {
+          if (call.name != 'web_search' || call.calling || call.ok == false) return fallback;
+          final search = webSearchOf(call.output);
+          if (search == null) return fallback;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              fallback,
+              SearchResultsView(search: search, onOpen: _openLink),
+            ],
+          );
+        },
         // Before the first message, the app's empty state: a greeting and three things to try,
         // each sent as the message (`EmptyState`); dimmed until the agent is ready.
         emptyState: ValueListenableBuilder<AgentSnapshot>(

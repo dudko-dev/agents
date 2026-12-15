@@ -225,7 +225,7 @@ class AppScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScreenHead(title: title, onBack: onBack, onClose: onClose),
+          ScreenHead(title: title, onBack: onBack, onClose: onClose, maxWidth: wide ? 704 : 544),
           Expanded(
             child: fill == null
                 ? AppMain(wide: wide, children: [...top, ...children])
@@ -252,11 +252,12 @@ class AppScreen extends StatelessWidget {
   );
 }
 
-/// Settings' tabs, in the app's order; the ones of features the demo does not have (Images, Web
-/// search, Voice) are not there.
+/// Settings' tabs, in the app's order; the ones of features the demo does not have (Images,
+/// Voice) are not there. Web search shows only when a connected provider can search.
 const settingsTabs = [
   (id: 'providers', label: 'Providers'),
   (id: 'models', label: 'Models'),
+  (id: 'search', label: 'Web search'),
   (id: 'memory', label: 'Memory'),
   (id: 'skills', label: 'Skills'),
   (id: 'mcp', label: 'MCP servers'),
