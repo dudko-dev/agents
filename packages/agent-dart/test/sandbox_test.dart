@@ -418,6 +418,14 @@ void main() {
       final all = sandboxFilesOf(createFileTools(vfs))!;
       expect(sandboxHostOps(all), ['readFile', 'writeFile', 'readdir']);
       expect(sandboxFilesOf({'note': defineTool(description: 'x', execute: (_, _) => 1)}), isNull);
+      // A delete tool binds nothing, and never decides which file system the guest gets.
+      final other = VirtualFileSystem();
+      final mixed = sandboxFilesOf({
+        'x_delete': createFileTools(other, const FileToolsOptions(prefix: 'x_'))['x_delete']!,
+        ...createFileTools(vfs, const FileToolsOptions(readOnly: true)),
+      })!;
+      expect(identical(mixed.vfs, vfs), isTrue);
+      expect(sandboxHostOps(mixed), ['readFile', 'readdir']);
     });
 
     test('guard: every file call passes the consent gate under the file tool\'s name', () async {
@@ -497,6 +505,18 @@ void main() {
         );
       }
       expect(sb.tools[runJsTool]!.inputSchema['required'], ['code']);
+      final both = VirtualFileSystem();
+      await both.write('/main.js', '[]');
+      final withFiles = createSandbox(SandboxConfig(worker: fakeWorker), createFileTools(both));
+      await expectLater(
+        Future.sync(
+          () => withFiles.tools[runJsTool]!.execute!({
+            'code': '[]',
+            'entry': '/main.js',
+          }, callOptions()),
+        ),
+        throwsStateError,
+      );
     });
 
     test(

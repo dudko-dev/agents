@@ -91,6 +91,14 @@ Dart port differs").
   drivers), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
   cores' own test servers (`test/mcp_test.dart`, `test/helpers/mcp_servers.ts` - Node starts
   `packages/test-servers`).
+- `lib/src/sandbox/` — `config.sandbox`, `run_js`: `engine` (the agent's side of the TypeScript
+  cores' `sandbox/engine.ts`: limits, prompt sentences word for word, the module resolver,
+  `sanitizeSandboxResult`, the worker protocol - `runInWorker`, `serveSandbox` - message for
+  message), `files` (`sandbox/files.ts`: the binding to the file tools, the gate under their
+  names), `sandbox` (`createSandbox`, the tool), `workers` (`sandboxWebWorker` - the browser
+  core's own sandbox worker through `dart:js_interop` - and `sandboxIsolateWorker` - an isolate per
+  run; a conditional export, `dart:isolate` only in `workers_io.dart`). NO JavaScript engine here,
+  ever: the engine is the host's (a `SandboxGuest`). `test/sandbox_test.dart`.
 - `lib/src/skills.dart` (`Skill`, `defineSkill`, SKILL.md, the index and the active instructions,
   `load_skill` / `read_skill_file`) and `lib/src/learning.dart` (the notebook: `save_skill` /
   `forget_skill`, the guards, `SkillStore`) - ports of `skills.ts` (its non-MCP part) and
@@ -169,6 +177,12 @@ the caps on query and count, results cleaned, capped, de-duplicated and filtered
 usage shape, exactly one of `engine` / `provider`, a helper without the tool) and the action
 record's (`test/action_record_test.dart`: only the runner's record has the mark's shape - the
 user's, the model's and a summary's look-alikes made harmless -, one line, no bracket, nothing
-invisible, the caps, never a person's words) and the signed-thinking rule of the tool loop
+invisible, the caps, never a person's words) and the sandbox's (`test/sandbox_test.dart`: the limits floored and capped, modules only by
+workspace path, never above the root, three extensions, the result bounded and re-parsed on the
+agent's side, the hard kill at `timeoutMs` + the grace, the start bound, the clock stopped while a
+file call is served, a stop, a file call without files refused, a crashed worker, the guest's file
+operations only for mounted tools and through the gate under their names, paths, sizes and kinds,
+code XOR entry and its size, `codeExecution`, the isolate killed, the prompts' sentences only for the
+sandbox's own `run_js`, a helper without a sandbox) and the signed-thinking rule of the tool loop
 (`test/caching_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).
