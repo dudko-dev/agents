@@ -1065,11 +1065,13 @@ async fn guard_a_failed_remote_dispatch_is_charged_what_it_says_it_spent() {
     let err = out.unwrap_err();
     assert_eq!(err.to_string(), "the worker crashed");
     assert_eq!(err.name(), "Error");
-    let log = log.lock().unwrap();
-    assert_eq!(log.usage, vec![(usage(40, 2, 42), "subagent".to_string())]);
-    let failed = of(&log.events, "subagent.error")[0];
-    assert_eq!(failed["error"], "the worker crashed");
-    assert_eq!(failed["usage"]["totalTokens"], 42);
+    {
+        let log = log.lock().unwrap();
+        assert_eq!(log.usage, vec![(usage(40, 2, 42), "subagent".to_string())]);
+        let failed = of(&log.events, "subagent.error")[0];
+        assert_eq!(failed["error"], "the worker crashed");
+        assert_eq!(failed["usage"]["totalTokens"], 42);
+    }
     // Nothing spent: nothing charged, nothing named.
     let (out, log) = call(
         &failing(Usage::default()),
