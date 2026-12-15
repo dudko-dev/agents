@@ -28,6 +28,7 @@ pub use tool::{
     RemoteSubagentResult, RemoteSubagentTask, SUBAGENT_DEFAULT_MAX_CONCURRENT,
     SUBAGENT_DEFAULT_OUTPUT_MAX_CHARS, SubagentIsolation, SubagentProfile, SubagentToolOptions,
     clip_subagent_text, create_subagent_tool, remote_subagent_event_of, remote_subagent_usage_of,
+    slim_event,
 };
 
 pub const SPAWN_SUBAGENT_TOOL: &str = "spawn_subagent";

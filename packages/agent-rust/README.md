@@ -442,8 +442,11 @@ parent.tools.insert("research".into(), create_subagent_tool(researcher)?);
   crosses (a profile with a config is refused). Its events are untrusted: an object with a
   well-formed `type` of at most 64 characters, at most 64 000 characters of JSON, an event this
   crate knows, at most 10 000 per call (`REMOTE_SUBAGENT_LIMITS`), ignored once dispatch settled;
-  one `log` warning says how many were dropped. Its usage is charged once, from the answer (the
-  total at least input + output); a forwarded `usage` event is shown, not charged. A stop does
+  one `log` warning says how many were dropped; every string in a forwarded event is clipped to
+  4000 characters (`slim_event`). Its usage is charged once, from the answer (the total at least
+  input + output); a forwarded `usage` event is shown, not charged. A dispatch that fails after
+  spending says so with `Error::with_usage(error, usage)`: that usage is charged and named on
+  `subagent.error` (a zero is neither). A stop does
   not wait for a dispatch that ignores `cancel`.
 - `profiles`: named variants the parent model picks per call (the description lists them; the
   schema has an enum; an unknown name is a tool error before anything starts; an empty one is
@@ -761,8 +764,7 @@ Nothing of these is in the public API, half-made or as a stub:
   `decisionModelFromAiSdk` (a decision model from a model object).
 - Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):
   a child here runs in process or remote; `deferResult` from a remote dispatch (a parked
-  call); the usage a failed dispatch says it spent (an error with `usage`); the clipping of a
-  forwarded event's long strings (`slimEvent`); the journal's rerun mark of an in-process
+  call); the journal's rerun mark of an in-process
   child (its calls are not journaled: on a resume the call runs again, as a helper's does).
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
