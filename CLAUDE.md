@@ -124,6 +124,19 @@ package, six private apps and private examples (with their shared package):
   native libraries at build time. Its nx targets are `dart:*`; ALL its checks, a real model on the
   runner's CPU included, run in `flutter-on-device.yml` (not required), none in `ci.yml`. Its own
   `CLAUDE.md` has the rules.
+- `packages/agent-dart-quickjs` — `agent-dart-quickjs` (the Dart package `dudko_agent_quickjs`,
+  pure Dart on the Dart core; no `package.json`, never on npm, not in `release-plan.mjs` or
+  `publish-pub.yml`, `publish_to: none`): the JavaScript engine of the Dart core's `run_js` on the
+  VM - QuickJS (quickjs-ng, MIT, vendored as C sources in `third_party/quickjs-ng`, compiled by
+  its build hook with `native_toolchain_c`; no prebuilt binary, nothing downloaded) by FFI,
+  plugged into `sandboxIsolateWorker` (`quickJsSandboxWorker()`), the browser core's guest ported
+  (its bootstrap copied character for character - a test compares it with `agent-web`'s
+  `sandbox/engine.ts`). A security boundary: the time, memory and stack limits are the engine's
+  own (QuickJS's interrupt handler, a counting allocator), no `std` / `os`, every host function in
+  C (native code never calls into Dart, so the isolate can be killed at any moment) - a `guard:`
+  test per guard, mutation-checked. Its own package so that `agent-dart` carries no native code.
+  Its nx targets are `dart:*`; its checks run in `dart-quickjs.yml` (Linux, not required), none in
+  `ci.yml`. Its own `CLAUDE.md` has the rules.
 - `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
   no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
   web (CanvasKit / skwasm, `flutter build web --wasm`) - drawn as `apps/app`'s shell
@@ -558,7 +571,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -665,7 +678,7 @@ nobody looks for an hour, hand-off, push again).
   that version but whose source (`src`, `tsup.config.ts`) changed since that version's release tag
   (`release-source.mjs`: the dependant would pin a version without the code it was built against;
   element 0.0.1 did). So a package that others depend on gets its version bumped whenever its
-  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `live-model.yml`
+  source changes, in the release that publishes its dependants); `flutter-on-device.yml` (`packages/agent-flutter-llamadart`: analyze, format, unit tests and a real GGUF model through llama.cpp on a Linux runner's CPU, and a second job in which a bigger model - Phi-4-mini-instruct, MIT, 2.49 GB, cached on `main` only - drives a real tool call through the core's prompted mode, asserted as mechanics, on changes to it or to `packages/agent-dart`; not required - its build downloads a third party's native libraries); `dart-quickjs.yml` (`packages/agent-dart-quickjs`: analyze, format and its tests - the build hook compiles QuickJS from the vendored C sources on a Linux runner - on changes to it, to `packages/agent-dart` or to `agent-web`'s `sandbox/engine.ts`; not required); `live-model.yml`
   (the Node agent against a real local model: gates its publish, and runs on PRs that touch its
   dependencies); `swarm.yml` (the swarm example's integration tests against a Postgres service
   and a Temporal dev server, its Docker image built without a push, and its Helm chart's lint /

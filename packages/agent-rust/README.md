@@ -442,8 +442,11 @@ parent.tools.insert("research".into(), create_subagent_tool(researcher)?);
   crosses (a profile with a config is refused). Its events are untrusted: an object with a
   well-formed `type` of at most 64 characters, at most 64 000 characters of JSON, an event this
   crate knows, at most 10 000 per call (`REMOTE_SUBAGENT_LIMITS`), ignored once dispatch settled;
-  one `log` warning says how many were dropped. Its usage is charged once, from the answer (the
-  total at least input + output); a forwarded `usage` event is shown, not charged. A stop does
+  one `log` warning says how many were dropped; every string in a forwarded event is clipped to
+  4000 characters (`slim_event`). Its usage is charged once, from the answer (the total at least
+  input + output); a forwarded `usage` event is shown, not charged. A dispatch that fails after
+  spending says so with `Error::with_usage(error, usage)`: that usage is charged and named on
+  `subagent.error` (a zero is neither). A stop does
   not wait for a dispatch that ignores `cancel`.
 - `profiles`: named variants the parent model picks per call (the description lists them; the
   schema has an enum; an unknown name is a tool error before anything starts; an empty one is
@@ -620,6 +623,62 @@ stream (`src/agent/journal.rs`).
 A helper's run (`spawn_subagent`) and a graph node's write no snapshot and no journal entry of
 their own: the store holds the run the host started, nothing else.
 
+### Resuming a graph
+
+An Orchestrator-mode run is resumed as well (the Node core's `IOrchestratorSnapshot`, the
+snapshot's `orchestrator` part): every visit of a node that finished is a checkpoint
+(`on_step_complete`) written before the graph goes on, and so is every applied edit. The part
+holds the planner's graph and definition, the finished visits in order (`nodeId`, `visit`,
+`text`, `route`, `reason`, `failed`, `untrusted`), the applied edits (`versions`, and
+`revisions`: what the engine was handed at which wave) and the last wave boundary passed
+(`wave`). A resume starts the engine again on the recorded definition: a visit on record is
+answered from its record (its node does not run, its route is not asked again, the untrusted
+tools it followed still taint the next edit), the recorded edits are handed to the engine again
+at the same waves (announced again as `orchestrator.edit` with status `applied`; the editor is
+never asked about a boundary the run had passed), and the rest runs live. A graph's record the
+resume cannot place (a revision without its wave or version, a version without its graph) is
+refused when it is read. A node's own run is not journaled: the graph is replayed by its visits.
+
+A graph's node may run on a subagent the host defined (`create_subagent_tool`): the catalogue
+lists such a tool and each of its profiles under WORKERS (`writer`, `writer:fast`; `remote` when
+it runs elsewhere), never under TOOLS, and a node that names one is that tool's call
+(`{ task, profile }`) through the run's own wrapper - its consent gate and call budget. A
+remote worker's answer is untrusted: the next edit of the graph is tainted by it. A node on a
+worker with routes picks its route with the run's own route call, as the Node core does.
+
+### Running on many workers
+
+Two scale-out hooks, as in the Node core: the host brings the store, the crate only drives it.
+
+`config.run_lease` (`RunLease`: `acquire`, `renew`, `release`, and `ttl_ms` / `owner`): one
+worker at a time owns a run. The lease is taken before a run - fresh or resumed - does
+anything (its snapshot is read under it), renewed every `ttl_ms / 3` and released at the end.
+An acquire that answers `false` or fails ends the run before it starts (`Error::RunLease`,
+`lost: false`, nothing ran, nothing was written). A renew that answers `false`, fails or does
+not answer before the lease runs out stops the run at once - its tool calls included - and
+everything it would still write: no checkpoint, no closing snapshot, no journal entry, no
+resume record (`Error::RunLease`, `lost: true`, after one `lease.lost` event with `owner`,
+`reason` - `refused` | `error` | `expired` - and `error`). A lost lease is not released: another
+worker may hold it. Every snapshot written under a lease names its owner (`leaseOwner`), so a
+store can refuse a write of anyone else. `ttl_ms` defaults to 30 000 (1 000 to 2 147 483 647);
+`owner` to a random id per agent (`Agent::lease_owner`); a lease that cannot work is refused by
+`create_agent`. A helper, a graph node and an in-process subagent run under their caller's
+lease: one in their config is dropped.
+
+`config.shared_limits` (`SharedLimits`: `before_model_call`, `after_model_call`): every
+language-model call asks first - the planner, the replanner, the executor and its tiers, the
+synthesizer, the compaction summaries, a graph's route call, a helper's, a node's and an
+in-process subagent's calls (those carry the root run's id, and ask the calling run's hooks when
+their own agent has none). `before_model_call` gets a `ModelCall` (`run_id`, `stage`,
+`provider`, `model_id`, `estimated_input_tokens`, `max_output_tokens`) and may wait, or refuse:
+the call is never sent and fails with `Error::ModelCallRefused`, which nothing retries or
+escalates. `after_model_call` is told, once per call let through, what it used and whether it
+finished; it is not awaited, and its error is only logged. A call replayed from the journal never
+reaches the hooks. Decision models and the search grounding call do not go through them.
+
+The compaction summaries are journaled too (stage `compaction`): a resume replays a summary
+from its record instead of asking for it again.
+
 ## The HTTP + SSE gateway
 
 Behind the cargo feature `gateway` (axum, with hyper's connection builder for the accept loop
@@ -689,24 +748,23 @@ Nothing of these is in the public API, half-made or as a stub:
   converts a document to the engine's definition; a node's `skills` and `mcpServers` names ARE
   looked up by `node_resolver`, and an Orchestrator graph names the run's skills and the MCP
   servers behind its tools), human nodes (the planner is told there is no
-  person to hand a node to - as in the Node core); resume of a graph (replay of recorded visits and edits); a host-defined
-  subagent as a node's worker (a node names a tier: `light` / `standard` / `strong`).
+  person to hand a node to - as in the Node core).
 - **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
   (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node
   core's `pending` / `answer` entries (a parked call), nested scopes (a helper's calls are not
   journaled: on a resume the helper runs again; the Node core keeps them under the parent call's
   position, with its rerun marks and parked calls, which is not ported - and a graph node's run
   is not journaled in the Node core either: a resumed graph replays its recorded visits, which
-  is the graph resume named above), compaction calls. Of persistence: the run lease and
-  shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
-  an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
-  to resume a snapshot that has one).
+  is the graph resume named above). Of persistence: the runner's record of what a turn did (the
+  Node core's `actionRecord`, the `[done: ...]` mark kept with the answer in memory, a resumed
+  turn's earlier calls included) - a stored mark is READ (the note, the summary) but this crate
+  writes none. Of the shared limits: a remote subagent's calls (the Node core asks the calling
+  run's hooks over the worker's port; a remote child here is the host's dispatch).
 - Of the decision model: the Node core's `typesafe` provider (TypeSafe's own API) and
   `decisionModelFromAiSdk` (a decision model from a model object).
 - Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):
   a child here runs in process or remote; `deferResult` from a remote dispatch (a parked
-  call); the usage a failed dispatch says it spent (an error with `usage`); the clipping of a
-  forwarded event's long strings (`slimEvent`); the journal's rerun mark of an in-process
+  call); the journal's rerun mark of an in-process
   child (its calls are not journaled: on a resume the call runs again, as a helper's does).
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
@@ -730,6 +788,11 @@ Nothing of these is in the public API, half-made or as a stub:
   `add_usage`, the cancel token). There is no AsyncLocalStorage / Zone in Rust.
 - **Cancellation** is a `CancellationToken` (`RunOptions.cancel`, `ToolCallContext.cancel`, the
   handlers' second argument), not an AbortSignal.
+- **`shared_limits` is asked once per call, its retries included**: a provider's retries of a
+  failed request are made inside the call (`HttpSettings`), where the Node core's AI SDK goes
+  through its middleware - and so asks `beforeModelCall` - again on each. The lease and the hooks
+  are traits (`RunLease`, `SharedLimits`) whose methods answer a `Result`; a lease's renews run
+  on a tokio task, its timers on tokio's clock (no test seam of its own).
 - **Errors** are one enum (`Error`) whose `name()` gives the TypeScript error's name where the
   wire carries one.
 - **Schemas are JSON Schema values** (`serde_json::Value`), as in the Dart port: there is no zod.

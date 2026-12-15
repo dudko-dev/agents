@@ -28,6 +28,7 @@ pub use tool::{
     RemoteSubagentResult, RemoteSubagentTask, SUBAGENT_DEFAULT_MAX_CONCURRENT,
     SUBAGENT_DEFAULT_OUTPUT_MAX_CHARS, SubagentIsolation, SubagentProfile, SubagentToolOptions,
     clip_subagent_text, create_subagent_tool, remote_subagent_event_of, remote_subagent_usage_of,
+    slim_event,
 };
 
 pub const SPAWN_SUBAGENT_TOOL: &str = "spawn_subagent";
@@ -670,6 +671,9 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             config.search = None;
             // A helper writes no checkpoint of its own: the run that started it does.
             config.persistence = None;
+            // A helper runs under its caller's lease, and is spent for the run the host started.
+            config.run_lease = None;
+            config.outer_run = Some(run.shared.outer.clone());
             // A helper runs on the run's models, its tiers (and their escalation) included.
             config.executor_tiers = deps.tiers.as_deref().map(|t| t.as_config());
             config.mode = Default::default();

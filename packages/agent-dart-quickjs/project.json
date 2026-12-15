@@ -1,0 +1,33 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "agent-dart-quickjs",
+  "projectType": "library",
+  "sourceRoot": "packages/agent-dart-quickjs/lib",
+  "tags": ["lang:dart"],
+  "implicitDependencies": ["agent-dart"],
+  "targets": {
+    "dart:get": {
+      "command": "dart pub get",
+      "options": { "cwd": "packages/agent-dart-quickjs" }
+    },
+    "dart:analyze": {
+      "command": "dart analyze --fatal-infos",
+      "options": { "cwd": "packages/agent-dart-quickjs" },
+      "dependsOn": ["dart:get"],
+      "cache": true,
+      "inputs": ["default", { "input": "default", "projects": ["agent-dart"] }]
+    },
+    "dart:format-check": {
+      "command": "dart format --output=none --set-exit-if-changed lib test hook",
+      "options": { "cwd": "packages/agent-dart-quickjs" },
+      "cache": true,
+      "inputs": ["default"]
+    },
+    "dart:test": {
+      "command": "dart test --concurrency=1",
+      "options": { "cwd": "packages/agent-dart-quickjs" },
+      "dependsOn": ["dart:get"],
+      "cache": false
+    }
+  }
+}

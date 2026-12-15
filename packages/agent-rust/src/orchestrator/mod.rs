@@ -4,7 +4,7 @@
 
 pub mod shared;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 
@@ -171,15 +171,41 @@ pub fn graph_edit_schema() -> Value {
 
 const UNTRUSTED_TOOLS: [&str; 2] = ["web_fetch", "web_search"];
 
-/// What a graph's nodes may be given, from the agent's own tools (`orchestratorResources`).
+/// What a graph's nodes may be given, from the agent's own tools (`orchestratorResources`):
+/// the executor tiers as workers, then the subagents the host defined (`create_subagent_tool`'s
+/// mark: the tool and each of its profiles, a worker each - never a tool), then the tools.
 /// `hidden`: the agent's built-in tools, which no node is handed by name.
-pub fn orchestrator_resources(tools: &ToolSet, hidden: &[String]) -> OrchestratorResources {
+pub(crate) fn orchestrator_resources(
+    tools: &ToolSet,
+    hidden: &[String],
+    tiers: Option<&crate::agent::context::ExecutorTiers>,
+) -> OrchestratorResources {
+    let mut workers = tier_workers(tiers);
     let mut list = vec![];
     let mut servers: indexmap::IndexMap<String, u32> = Default::default();
     for entry in tool_catalog_of(tools) {
         if hidden.contains(&entry.name)
             || [SPAWN_SUBAGENT_TOOL, "save_skill", "forget_skill"].contains(&entry.name.as_str())
         {
+            continue;
+        }
+        if let Some(mark) = tools
+            .get(&entry.name)
+            .and_then(|t| t.subagent_worker.as_ref())
+        {
+            let kind = if mark.remote { "remote" } else { "subagent" };
+            workers.push(OrchestratorWorker {
+                name: entry.name.clone(),
+                kind: kind.into(),
+                description: entry.description.clone(),
+            });
+            for (profile, description) in &mark.profiles {
+                workers.push(OrchestratorWorker {
+                    name: format!("{}:{profile}", entry.name),
+                    kind: kind.into(),
+                    description: description.clone(),
+                });
+            }
             continue;
         }
         if let Some(server) = &entry.server {
@@ -194,7 +220,7 @@ pub fn orchestrator_resources(tools: &ToolSet, hidden: &[String]) -> Orchestrato
         });
     }
     OrchestratorResources {
-        workers: vec![],
+        workers,
         tools: list,
         mcp_servers: servers
             .into_iter()
@@ -210,9 +236,7 @@ pub fn orchestrator_resources(tools: &ToolSet, hidden: &[String]) -> Orchestrato
 
 /// The workers a graph may name when the agent has executor tiers (`orchestratorResources`):
 /// `standard` and each configured tier.
-pub(crate) fn tier_workers(
-    tiers: Option<&crate::agent::context::ExecutorTiers>,
-) -> Vec<OrchestratorWorker> {
+fn tier_workers(tiers: Option<&crate::agent::context::ExecutorTiers>) -> Vec<OrchestratorWorker> {
     use crate::tiers::{MODEL_TIERS, ModelTier};
     let Some(tiers) = tiers else {
         return vec![];
@@ -479,6 +503,13 @@ pub(crate) struct NodeRun {
     /// The run's own thinking (`RunOptions::thinking`): its nodes think as it does.
     pub thinking: Option<ThinkingConfig>,
     pub running: Mutex<Vec<Arc<SpawnReservation>>>,
+    /// The run's tools as the run wrapped them: a node on a subagent worker is that tool's call,
+    /// through the run's consent gate and its call budget (`runSubagentNode`).
+    pub run_tools: ToolSet,
+    /// What a subagent worker's route call is made with: the run's config and planner model.
+    pub route: crate::pipeline::agents::RouteParts,
+    /// The run the host started and its shared limits: a node's calls are spent for it.
+    pub outer: crate::shared_limits::OuterRun,
 }
 
 /// One visit's answer (`NodeAnswer`).
@@ -599,6 +630,9 @@ async fn run_agent_node(
     config.search = None;
     // A node writes no checkpoint of its own.
     config.persistence = None;
+    // A node runs under its run's lease, and is spent for it.
+    config.run_lease = None;
+    config.outer_run = Some(run.outer.clone());
     // A tier the graph named, else the run's models (its tiers included).
     let tier = crate::tiers::ModelTier::parse(s(node, "model"));
     match (tier, deps.tiers.as_deref()) {
@@ -750,7 +784,7 @@ async fn run_agent_node(
 // ── The graph's run ──────────────────────────────────────────────────────────
 
 /// What a graph's run came to: the engine's result, or the error a node failed with (the visits
-/// done are in the log all the same).
+/// done are in the run's trace all the same).
 pub(crate) struct OrchestratedRun {
     pub result: Option<PipelineResult>,
     pub error: Option<PipelineError>,
@@ -761,6 +795,32 @@ pub(crate) struct GraphVisit {
     pub record: Value,
     pub step: StepResult,
 }
+
+/// What a graph's run tells its run while it goes, each awaited before the graph goes on (the
+/// Node core's `onVisit` / `onRevision`): the run puts it in its trace and writes a checkpoint.
+pub(crate) enum GraphNote {
+    /// A visit finished, live (a replayed one is already in the run's record).
+    Visit(Box<GraphVisit>),
+    /// An edit was applied, or the editor finished the graph.
+    Revision,
+}
+
+/// The channel a graph's notes go through, each with the answer the graph waits for.
+pub(crate) type GraphNotes =
+    tokio::sync::mpsc::UnboundedSender<(GraphNote, tokio::sync::oneshot::Sender<()>)>;
+
+/// Hand the run a note and wait until it has taken it (its checkpoint written).
+async fn note(notes: &GraphNotes, n: GraphNote) {
+    let (done, taken) = tokio::sync::oneshot::channel();
+    if notes.send((n, done)).is_ok() {
+        let _ = taken.await;
+    }
+}
+
+/// The graph's part of a run's snapshot (`IOrchestratorSnapshot`): `graph` (the planner's),
+/// `definition`, `visits` (the finished ones, in order), `versions` and `revisions` (the applied
+/// edits and what the engine was handed for each), `wave` (the last boundary passed).
+pub(crate) type GraphState = Arc<Mutex<Value>>;
 
 /// A visit as a step of the run's trace (`<node>#<visit>`).
 fn visit_as_step(node: &Value, record: &Value, tool_calls: Vec<ToolCall>) -> StepResult {
@@ -788,13 +848,73 @@ fn visit_as_step(node: &Value, record: &Value, tool_calls: Vec<ToolCall>) -> Ste
     }
 }
 
+/// Whether a node's worker is the run's own (no worker, or an executor tier): any other runs the
+/// node on a subagent the host defined (`isTierWorker`).
+fn is_tier_worker(worker: &str) -> bool {
+    worker.is_empty() || crate::tiers::ModelTier::parse(worker).is_some()
+}
+
+/// A node on a subagent worker (`runSubagentNode`): the run's own tool's call, `{ task, profile }`,
+/// so the run's consent gate and its call budget see it; its answer is the node's text.
+async fn run_subagent_node(
+    run: &NodeRun,
+    node: &Value,
+    request: &str,
+    cancel: &CancellationToken,
+) -> Result<String> {
+    let worker = s(node, "model");
+    let (name, profile) = match worker.split_once(':') {
+        Some((name, profile)) => (name, Some(profile)),
+        None => (worker, None),
+    };
+    let Some(tool) = run.run_tools.get(name) else {
+        return Err(Error::msg(format!(
+            "node \"{}\": no worker \"{worker}\"",
+            s(node, "id")
+        )));
+    };
+    let mut input = json!({"task": format!("{}\n\n---\n\n{request}", render_node_role(node))});
+    if let Some(profile) = profile {
+        input["profile"] = json!(profile);
+    }
+    let out = (tool.execute)(
+        input,
+        crate::tools::tool::ToolCallContext {
+            tool_call_id: format!("orchestrator-{}-{}", s(node, "id"), random_uuid()),
+            cancel: cancel.clone(),
+            run: None,
+        },
+    )
+    .await?;
+    Ok(match out {
+        Value::String(text) => text,
+        other => other.to_string(),
+    })
+}
+
 struct GraphNodes {
     run: Arc<NodeRun>,
     gate: Semaphore,
     outer: CancellationToken,
-    log: Arc<Mutex<Vec<GraphVisit>>>,
+    /// The visits a resumed run already has, by `<node>#<visit>`: answered from here, not run
+    /// again.
+    done: Mutex<HashMap<String, Value>>,
+    notes: GraphNotes,
     untrusted: HashSet<String>,
+    /// The subagent workers that run elsewhere: what they answer is untrusted input too.
+    remote: HashSet<String>,
     untrusted_since: Arc<Mutex<Vec<String>>>,
+}
+
+impl GraphNodes {
+    fn taint(&self, names: &[String]) {
+        let mut since = self.untrusted_since.lock().unwrap();
+        for name in names {
+            if !since.contains(name) {
+                since.push(name.clone());
+            }
+        }
+    }
 }
 
 #[async_trait]
@@ -805,14 +925,39 @@ impl PipelineNodeRunner for GraphNodes {
         input: PipelineNodeInput,
         ctx: PipelineNodeContext,
     ) -> Result<PipelineNodeOutput> {
+        // A visit the resumed run already made is answered from its record: nothing runs.
+        let key = visit_step_id(s(node, "id"), input.visit);
+        let recorded = self.done.lock().unwrap().remove(&key);
+        if let Some(recorded) = recorded {
+            let untrusted: Vec<String> = recorded
+                .get("untrusted")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|n| n.as_str().map(str::to_string))
+                .collect();
+            self.taint(&untrusted);
+            let text_of = |k: &str| recorded.get(k).and_then(Value::as_str).map(str::to_string);
+            return Ok(PipelineNodeOutput {
+                text: text_of("text").unwrap_or_default(),
+                route: text_of("route"),
+                reason: text_of("reason"),
+                failed: text_of("failed"),
+                ..Default::default()
+            });
+        }
         let _permit = tokio::select! {
             biased;
             _ = ctx.cancel.cancelled() => return Err(Error::aborted()),
             p = self.gate.acquire() => p.map_err(|e| Error::msg(e.to_string()))?,
         };
         let request = render_pipeline_node_input(&input);
-        let answer =
-            run_agent_node(&self.run, node, &request, &input, &ctx.emit, &ctx.cancel).await;
+        let worker = s(node, "model");
+        let answer = if is_tier_worker(worker) {
+            run_agent_node(&self.run, node, &request, &input, &ctx.emit, &ctx.cancel).await
+        } else {
+            self.subagent_visit(node, &request, &input, &ctx).await
+        };
         let base = json!({"nodeId": node.get("id"), "visit": input.visit});
         match answer {
             Ok(answer) => {
@@ -843,14 +988,10 @@ impl PipelineNodeRunner for GraphNodes {
                         used.push(c.name.clone());
                     }
                 }
-                {
-                    let mut since = self.untrusted_since.lock().unwrap();
-                    for name in &used {
-                        if !since.contains(name) {
-                            since.push(name.clone());
-                        }
-                    }
+                if self.remote.contains(worker) && !used.iter().any(|u| u == worker) {
+                    used.push(worker.to_string());
                 }
+                self.taint(&used);
                 let mut record = base;
                 record["text"] = json!(answer.text);
                 if let Some(route) = &route {
@@ -863,7 +1004,11 @@ impl PipelineNodeRunner for GraphNodes {
                     record["untrusted"] = json!(used);
                 }
                 let step = visit_as_step(node, &record, answer.tool_calls);
-                self.log.lock().unwrap().push(GraphVisit { record, step });
+                note(
+                    &self.notes,
+                    GraphNote::Visit(Box::new(GraphVisit { record, step })),
+                )
+                .await;
                 Ok(PipelineNodeOutput {
                     text: answer.text,
                     route,
@@ -880,7 +1025,11 @@ impl PipelineNodeRunner for GraphNodes {
                 record["text"] = json!("");
                 record["failed"] = json!(err.to_string());
                 let step = visit_as_step(node, &record, vec![]);
-                self.log.lock().unwrap().push(GraphVisit { record, step });
+                note(
+                    &self.notes,
+                    GraphNote::Visit(Box::new(GraphVisit { record, step })),
+                )
+                .await;
                 Ok(PipelineNodeOutput {
                     failed: Some(err.to_string()),
                     ..Default::default()
@@ -890,14 +1039,55 @@ impl PipelineNodeRunner for GraphNodes {
     }
 }
 
+impl GraphNodes {
+    /// A visit of a node on a subagent worker: the tool's call, then its route (the run's
+    /// route call, as the Node core makes it with the run's config).
+    async fn subagent_visit(
+        &self,
+        node: &Value,
+        request: &str,
+        input: &PipelineNodeInput,
+        ctx: &PipelineNodeContext,
+    ) -> Result<NodeAnswer> {
+        let text = run_subagent_node(&self.run, node, request, &ctx.cancel).await?;
+        let mut answer = NodeAnswer {
+            text,
+            tool_calls: vec![],
+            route: None,
+            reason: None,
+        };
+        if node
+            .get("routes")
+            .and_then(Value::as_array)
+            .is_some_and(|r| !r.is_empty())
+        {
+            let picked = crate::pipeline::agents::pick_route_on(
+                node,
+                &answer.text,
+                &self.run.route,
+                &ctx.cancel,
+                Some(input),
+                Some(&*ctx.emit),
+            )
+            .await?;
+            (self.run.add_usage)(&picked.usage, "replan");
+            answer.reason = picked.route.as_ref().and(picked.reason);
+            answer.route = picked.route;
+        }
+        Ok(answer)
+    }
+}
+
 /// Run the graph on the pipeline engine (`runOrchestratedGraph`). A stop of the run is an error;
-/// a node that fails is not: it is the run's `error`, with the visits done in `log`.
+/// a node that fails is not: it is the run's `error`, with the visits done in the run's trace.
+/// `done`: the visits a resumed run already has (the graph state's `visits` as it was loaded).
 pub(crate) async fn run_orchestrated_graph(
     ctx: &RunCtx,
     input: &str,
     definition: &Value,
     run: Arc<NodeRun>,
-    log: Arc<Mutex<Vec<GraphVisit>>>,
+    done: &[Value],
+    notes: GraphNotes,
     revise: Arc<GraphReviser>,
 ) -> Result<OrchestratedRun> {
     let plan = prepare_pipeline(definition).map_err(|e| Error::msg(e.to_string()))?;
@@ -908,12 +1098,30 @@ pub(crate) async fn run_orchestrated_graph(
         .filter(|t| t.untrusted)
         .map(|t| t.name.clone())
         .collect();
+    let remote: HashSet<String> = run
+        .resources
+        .workers
+        .iter()
+        .filter(|w| w.kind == "remote")
+        .map(|w| w.name.clone())
+        .collect();
+    let done: HashMap<String, Value> = done
+        .iter()
+        .map(|v| {
+            (
+                visit_step_id(s(v, "nodeId"), v["visit"].as_u64().unwrap_or(0) as u32),
+                v.clone(),
+            )
+        })
+        .collect();
     let nodes = GraphNodes {
         gate: Semaphore::new(run.settings.max_concurrent as usize),
         run,
         outer: ctx.cancel.clone(),
-        log,
+        done: Mutex::new(done),
+        notes,
         untrusted,
+        remote,
         untrusted_since: revise.untrusted_since.clone(),
     };
     let emit = ctx.emit_tagged.clone();
@@ -975,16 +1183,15 @@ pub(crate) fn single_terminal(run: &OrchestratedRun, definition: &Value) -> bool
 
 struct EditorState {
     current: Value,
-    /// The edits applied so far: `{ version, graph, ops, reason, trigger, atWave, by }`.
-    versions: Vec<Value>,
     refused: Option<Vec<String>>,
 }
 
-/// The reviser the engine asks at every wave's boundary (`createGraphReviser`): it asks the
-/// graph editor ("You are the Graph Editor") only on a trigger of `revise_on` and while edits are
-/// left; an edit is applied only if `apply_graph_edit` finds no issue, and one that widens what
-/// the run does or follows untrusted input passes the run's consent gate first
-/// (`orchestrator.edit`).
+/// The reviser the engine asks at every wave's boundary (`createGraphReviser`). Up to the
+/// boundary a resumed run had passed it REPLAYS: the recorded revision of that wave, or nothing -
+/// the editor is never asked again. Live, it asks the graph editor ("You are the Graph Editor")
+/// only on a trigger of `revise_on` and while edits are left; an edit is applied only if
+/// `apply_graph_edit` finds no issue, and one that widens what the run does or follows untrusted
+/// input passes the run's consent gate first (`orchestrator.edit`).
 pub(crate) struct GraphReviser {
     ctx: Arc<RunCtx>,
     request: String,
@@ -992,6 +1199,11 @@ pub(crate) struct GraphReviser {
     settings: ResolvedOrchestrator,
     system: String,
     state: Mutex<EditorState>,
+    /// The run's graph state: its `versions`, `revisions` and `wave` are kept there.
+    snap: GraphState,
+    /// The last boundary the resumed run had passed (-1: none): up to it, the reviser replays.
+    replay_until: i64,
+    notes: Option<GraphNotes>,
     pub untrusted_since: Arc<Mutex<Vec<String>>>,
     /// The messages the host sent the run (`RunControl::send`), delivered at each wave's
     /// boundary (`at: step`).
@@ -1001,11 +1213,21 @@ pub(crate) struct GraphReviser {
 impl GraphReviser {
     pub fn new(
         ctx: Arc<RunCtx>,
-        graph: Value,
+        snap: GraphState,
         request: &str,
         resources: OrchestratorResources,
         settings: ResolvedOrchestrator,
+        notes: Option<GraphNotes>,
     ) -> Self {
+        let (current, replay_until) = {
+            let mut g = snap.lock().unwrap();
+            for key in ["versions", "revisions"] {
+                if !g.get(key).is_some_and(Value::is_array) {
+                    g[key] = json!([]);
+                }
+            }
+            (g["graph"].clone(), g["wave"].as_i64().unwrap_or(-1))
+        };
         GraphReviser {
             system: graph_editor_system_prompt(
                 &render_orchestrator_catalog(&resources, OrchestratorTextLimits::CATALOG),
@@ -1017,22 +1239,105 @@ impl GraphReviser {
             resources,
             settings,
             state: Mutex::new(EditorState {
-                current: graph,
-                versions: vec![],
+                current,
                 refused: None,
             }),
+            snap,
+            replay_until,
+            notes,
             untrusted_since: Arc::default(),
             take_messages: None,
         }
     }
 
     fn version_now(&self) -> u32 {
-        let state = self.state.lock().unwrap();
-        state
-            .versions
-            .last()
+        let snap = self.snap.lock().unwrap();
+        snap["versions"]
+            .as_array()
+            .and_then(|v| v.last())
             .and_then(|v| v["version"].as_u64())
             .unwrap_or(1) as u32
+    }
+
+    fn edits(&self) -> usize {
+        self.snap.lock().unwrap()["versions"]
+            .as_array()
+            .map_or(0, Vec::len)
+    }
+
+    async fn revised(&self) {
+        if let Some(notes) = &self.notes {
+            note(notes, GraphNote::Revision).await;
+        }
+    }
+
+    /// A boundary the resumed run had passed: what was handed to the engine there, again; the
+    /// editor is not asked.
+    fn replay(&self, wave: u32) -> Option<PipelineRevision> {
+        let (rec, version) = {
+            let snap = self.snap.lock().unwrap();
+            let rec = snap["revisions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|r| r["atWave"].as_i64() == Some(i64::from(wave)))
+                .cloned()?;
+            let version = snap["versions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|v| v["version"] == rec["version"])
+                .cloned();
+            (rec, version)
+        };
+        let finish = rec["finish"] == json!(true);
+        let definition = rec.get("definition").filter(|d| d.is_object()).cloned();
+        if let Some(version) = version {
+            self.state.lock().unwrap().current = version["graph"].clone();
+            self.untrusted_since.lock().unwrap().clear();
+            self.ctx.emit(AgentEvent::OrchestratorEdit {
+                version: self.version_now(),
+                mode: if finish { "finish" } else { "edit" }.into(),
+                ops: version["ops"].as_array().cloned().unwrap_or_default(),
+                reason: s(&version, "reason").to_string(),
+                trigger: Some(s(&version, "trigger"))
+                    .filter(|t| !t.is_empty())
+                    .unwrap_or("failure")
+                    .into(),
+                status: "applied".into(),
+                graph: Some(version["graph"].clone()),
+                definition: definition.clone(),
+                diff: None,
+                issues: None,
+                widens: None,
+                tainted: None,
+            });
+        }
+        Some(PipelineRevision {
+            definition,
+            enqueue: rec
+                .get("enqueue")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|e| {
+                    Some(crate::pipeline::PendingNode {
+                        node_id: e.get("nodeId")?.as_str()?.to_string(),
+                        from: e
+                            .get("from")?
+                            .as_array()?
+                            .iter()
+                            .filter_map(|f| f.as_str().map(str::to_string))
+                            .collect(),
+                    })
+                })
+                .collect(),
+            finish,
+            reason: rec
+                .get("reason")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+        })
     }
 
     fn add_usage(&self, usage: &Usage) {
@@ -1100,6 +1405,10 @@ struct Announced {
 #[async_trait]
 impl PipelineReviser for GraphReviser {
     async fn revise(&self, view: PipelineRevisionView) -> Result<Option<PipelineRevision>> {
+        if i64::from(view.wave) <= self.replay_until {
+            return Ok(self.replay(view.wave));
+        }
+        self.snap.lock().unwrap()["wave"] = json!(view.wave);
         let ctx = &*self.ctx;
         let settings = &self.settings;
         let on = &settings.revise_on;
@@ -1164,14 +1473,11 @@ impl PipelineReviser for GraphReviser {
         let Some(trigger) = trigger else {
             return Ok(None);
         };
-        let (current, refused, edits) = {
+        let (current, refused) = {
             let state = self.state.lock().unwrap();
-            (
-                state.current.clone(),
-                state.refused.clone(),
-                state.versions.len(),
-            )
+            (state.current.clone(), state.refused.clone())
         };
+        let edits = self.edits();
         if edits >= settings.max_edits as usize {
             ctx.warn(&format!(
                 "[orchestrator] no edits left (orchestrator.maxEdits = {}): the graph goes on as it is",
@@ -1207,7 +1513,7 @@ impl PipelineReviser for GraphReviser {
             ctx,
             Stage::Replanner,
             "replan",
-            || generate_structured(&*ctx.planner_model, &options, &schema, "graph_edit"),
+            || generate_structured(&*ctx.replanner_model, &options, &schema, "graph_edit"),
             |r| (finish(r.finish_reason), r.usage),
             &mut wasted,
         )
@@ -1265,7 +1571,14 @@ impl PipelineReviser for GraphReviser {
             return Ok(None);
         }
         if mode == "finish" {
+            let version = self.version_now();
+            push(
+                &self.snap,
+                "revisions",
+                json!({"atWave": view.wave, "version": version, "finish": true, "reason": reason}),
+            );
             announce("finish", &[], "applied", Announced::default());
+            self.revised().await;
             return Ok(Some(PipelineRevision {
                 finish: true,
                 reason: Some(reason),
@@ -1355,15 +1668,11 @@ impl PipelineReviser for GraphReviser {
         }
         let definition =
             graph_to_pipeline(&applied.graph, settings.max_node_visits, settings.max_runs);
-        {
-            let mut state = self.state.lock().unwrap();
-            let version = state
-                .versions
-                .last()
-                .and_then(|v| v["version"].as_u64())
-                .unwrap_or(1)
-                + 1;
-            state.versions.push(json!({
+        let version = self.version_now() + 1;
+        push(
+            &self.snap,
+            "versions",
+            json!({
                 "version": version,
                 "graph": applied.graph,
                 "ops": ops,
@@ -1371,7 +1680,24 @@ impl PipelineReviser for GraphReviser {
                 "trigger": trigger.as_str(),
                 "atWave": view.wave,
                 "by": "editor",
-            }));
+            }),
+        );
+        let mut revision = json!({
+            "atWave": view.wave,
+            "version": version,
+            "definition": definition,
+            "reason": reason,
+        });
+        if !applied.enqueue.is_empty() {
+            revision["enqueue"] = applied
+                .enqueue
+                .iter()
+                .map(|e| json!({"nodeId": e.node_id, "from": e.from}))
+                .collect();
+        }
+        push(&self.snap, "revisions", revision);
+        {
+            let mut state = self.state.lock().unwrap();
             state.current = applied.graph.clone();
             state.refused = None;
         }
@@ -1387,6 +1713,7 @@ impl PipelineReviser for GraphReviser {
                 ..Default::default()
             },
         );
+        self.revised().await;
         Ok(Some(PipelineRevision {
             definition: Some(definition),
             enqueue: applied.enqueue,
@@ -1396,11 +1723,18 @@ impl PipelineReviser for GraphReviser {
     }
 }
 
+/// Append to one of the graph state's lists.
+fn push(snap: &GraphState, key: &str, entry: Value) {
+    let mut g = snap.lock().unwrap();
+    match g.get_mut(key).and_then(Value::as_array_mut) {
+        Some(list) => list.push(entry),
+        None => g[key] = json!([entry]),
+    }
+}
+
 /// The visits a graph made, by node, in the order they finished.
-pub(crate) fn visited_nodes(log: &[GraphVisit]) -> Vec<String> {
-    log.iter()
-        .map(|v| s(&v.record, "nodeId").to_string())
-        .collect()
+pub(crate) fn visited_nodes(visits: &[Value]) -> Vec<String> {
+    visits.iter().map(|v| s(v, "nodeId").to_string()).collect()
 }
 
 /// A node's visits so far, for the failure note.
