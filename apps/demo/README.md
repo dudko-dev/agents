@@ -5,7 +5,7 @@ LLM agent driving tools. Pick a cloud model (bring your own key, stored
 encrypted) or an on-device one — everything runs in the browser.
 
 **Models** (October 2026): Gemini (3.8 Flash, 3.5 Flash-Lite, 3.1 Pro), Claude
-(Haiku 4.5, Sonnet 5.5, Opus 5.5, Fable 5.1), GPT-6 (Luna, Sol, Astra), Kimi
+(Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.1), GPT-6 (Luna, Sol, Astra), Kimi
 (K2.6, K3), Groq and Cerebras for speed (GPT-OSS, Qwen3.8 with images), Mistral
 (Small 4, Medium 3.5) and OpenRouter (type any model id). Every one of them
 answers a page directly with your key (CORS). On the device: WebLLM (Phi-4 mini

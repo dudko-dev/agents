@@ -287,6 +287,7 @@ class AgentChat extends StatefulWidget {
     this.headerEnd,
     this.headerStyle,
     this.messageBuilder,
+    this.contentBuilder,
     this.toolCallBuilder,
     this.approvalBuilder,
     this.questionBuilder,
@@ -397,6 +398,10 @@ class AgentChat extends StatefulWidget {
   /// `.awr-chat__header`, e.g. a pill): null keeps the chat's own (a line under it).
   final ChatHeaderStyle? headerStyle;
   final MessageBuilder? messageBuilder;
+
+  /// An answer's text inside its bubble, the host's way (the React package's `renderContent`):
+  /// e.g. a run's error in the host's words instead of the core's text. Null: the Markdown.
+  final AnswerContentBuilder? contentBuilder;
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
   final Widget Function(BuildContext context, List<ApprovalView> approvals, Widget fallback)?
   approvalBuilder;
@@ -1049,6 +1054,7 @@ class _AgentChatState extends State<AgentChat> {
             onStopSubagent: widget.stoppableSubagents ? (id) => c.stopSubagent(id) : null,
             options: widget.transcript,
             messageBuilder: widget.messageBuilder,
+            contentBuilder: widget.contentBuilder,
             toolCallBuilder: widget.toolCallBuilder,
             emptyState: widget.emptyState,
             onOpenLink: widget.onOpenLink,

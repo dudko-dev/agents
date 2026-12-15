@@ -232,6 +232,33 @@ String mcpHeadersKey(String url) => 'mcp-headers:${mcpOAuthNamespace(url).substr
 
 final _nameRule = RegExp(r'^[A-Za-z0-9_-]{1,40}$');
 
+/// A name for a server (the app's `serverNameOf`): from what was typed, else from its host
+/// (`www.` / `mcp.` / `api.` dropped, the first label), else `server` - letters, digits, `_` and
+/// `-` only (a tool's name starts with it), at most 40, and not one of [taken] (`docs_2`, …).
+String mcpServerNameOf(String typed, String url, Iterable<String> taken) {
+  String clean(String s) {
+    var out = s
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_')
+        .replaceAll(RegExp(r'_{2,}'), '_')
+        .replaceAll(RegExp(r'^[_-]+|[_-]+$'), '');
+    if (out.length > 40) out = out.substring(0, 40);
+    return out.replaceAll(RegExp(r'[_-]+$'), '');
+  }
+
+  final host = (Uri.tryParse(url.trim())?.host ?? '')
+      .replaceFirst(RegExp(r'^(www|mcp|api)\.'), '')
+      .split('.')
+      .first;
+  final base = [clean(typed), clean(host), 'server'].firstWhere((s) => s.isNotEmpty);
+  final used = taken.toSet();
+  if (!used.contains(base)) return base;
+  for (var n = 2; ; n++) {
+    final cut = base.length > 37 ? base.substring(0, 37) : base;
+    final name = '${cut}_$n';
+    if (!used.contains(name)) return name;
+  }
+}
+
 const _loopback = {'localhost', '127.0.0.1', '::1', '[::1]'};
 
 /// Why [url] cannot be a server's address, or null. Credentials of any kind go to https only

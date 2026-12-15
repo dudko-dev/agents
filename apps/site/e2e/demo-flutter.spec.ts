@@ -110,7 +110,10 @@ test('Flutter starts: the start screen, a provider or a server, no error, nothin
   const google = page.getByRole('button', { name: 'Google AI', exact: true })
   await expect(google).toBeAttached()
   await google.click()
-  await expect(page.getByRole('button', { name: 'Save', exact: true }).first()).toBeAttached()
+  // The key form as the app's: the key field, Connect (the key is checked against the
+  // provider's model list before it is kept).
+  await expect(page.getByRole('textbox', { name: 'API key' })).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeAttached()
   // ... and the agent on a server asks for an address, not a key.
   await page.getByRole('button', { name: 'Back', exact: true }).click()
   await page.getByRole('button', { name: 'A server (agent backend)', exact: true }).click()

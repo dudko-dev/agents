@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
+import 'package:dudko_agent_demo/app/empty_state.dart';
 import 'package:dudko_agent_demo/app/screens.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/device_models.dart';
@@ -27,6 +28,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart' hide Finder;
 
 import 'helpers/fake_device.dart';
+import 'helpers/fake_listings.dart';
 
 // Shaped like a key, made here: no real credential is in this file.
 final fakeKey = 'AIza${'Zz09' * 9}';
@@ -38,6 +40,7 @@ class Harness {
   final MemoryVaultForTests vault;
   final built = <AgentConfig>[];
   final logs = <String>[];
+  final listings = FakeListings();
   late final keys = ProviderCredentialStore(vault);
 
   AgentConfig get config => built.last;
@@ -91,6 +94,8 @@ Future<DemoAppState> pumpApp(
         fetchSkill: fetchSkill,
         remoteClient: remoteClient,
         openLink: (_) async {},
+        listingClient: h.listings.client,
+        listOnOpen: false,
         createAgentWith: (config) {
           h.built.add(config);
           return createAgent(config);
@@ -138,6 +143,8 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 
 Future<void> choose(WidgetTester tester, String key, String label) async {
   await tap(tester, find.byKey(ValueKey(key)));
+  // A long menu unfolds item by item: its last rows once it is open.
+  await tester.pump(const Duration(milliseconds: 400));
   await tester.ensureVisible(find.text(label).last);
   await tester.pump();
   await tester.tap(find.text(label).last);
@@ -149,6 +156,17 @@ Future<void> type(WidgetTester tester, String key, String text) async {
   await tester.ensureVisible(field);
   await tester.enterText(field, text);
   await settle(tester);
+}
+
+/// A provider's key typed into its Connect screen's form and connected: checked by its listing,
+/// stored, then the roles screen - and "Start chatting" back to the chat.
+Future<void> connectKey(WidgetTester tester, String key, {bool start = true}) async {
+  await type(tester, 'key-input', key);
+  await tap(tester, find.byKey(const ValueKey('key-connect')));
+  await settle(tester);
+  if (start && find.byKey(const ValueKey('roles-continue')).evaluate().isNotEmpty) {
+    await tap(tester, find.byKey(const ValueKey('roles-continue')));
+  }
 }
 
 /// The chat, also under a screen above it.
@@ -178,9 +196,7 @@ void main() {
     // A provider's card opens its Connect screen; its key, saved, opens the chat on it.
     await tap(tester, find.byKey(const ValueKey('provider-anthropic')));
     expect(find.text('Connect Anthropic'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'test-anthropic');
-    await tester.pump();
-    await tap(tester, find.text('Save'));
+    await connectKey(tester, 'test-anthropic');
     expect(app.screens, isEmpty);
     expect(find.byType(AgentChat), findsOneWidget);
     expect((h.config.model as ProviderModelSpec).providerType, 'anthropic');
@@ -191,9 +207,7 @@ void main() {
     final h = await harness(tester, googleKey: false);
     await pumpApp(tester, h);
     await tap(tester, find.byKey(const ValueKey('provider-google')));
-    await tester.enterText(find.byType(TextField).first, fakeKey);
-    await tester.pump();
-    await tap(tester, find.text('Save'));
+    await connectKey(tester, fakeKey);
     expect(h.vault.raw.values.join('\n'), contains(fakeKey), reason: 'the vault has it');
     expect(await tester.runAsync(h.dump), isNot(contains(fakeKey)), reason: 'the database');
     expect(h.logs.join('\n'), isNot(contains(fakeKey)), reason: 'the log');
@@ -213,7 +227,7 @@ void main() {
       findsOneWidget,
     );
     await tap(tester, find.byKey(const ValueKey('connect-google')));
-    expect(find.text('stored, encrypted'), findsOneWidget);
+    expect(find.byKey(const ValueKey('key-stored')), findsOneWidget);
     for (final field in tester.widgetList<EditableText>(find.byType(EditableText))) {
       expect(field.controller.text, isNot(contains(fakeKey)), reason: 'a field on the screen');
     }
@@ -543,9 +557,7 @@ void main() {
     expect(find.byKey(const ValueKey('still-on')), findsOneWidget);
     // With its key the chosen model takes over, in the same chat.
     await openConnect(tester, 'openai');
-    await tester.enterText(find.byType(TextField).first, 'test-openai-2');
-    await tester.pump();
-    await tap(tester, find.text('Save'));
+    await connectKey(tester, 'test-openai-2');
     expect(app.screens, isEmpty);
     expect((h.config.model as ProviderModelSpec).providerType, 'openai');
     expect(chatOf(tester).model!.value, 'openai-sol');
@@ -556,11 +568,12 @@ void main() {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
     await openConnect(tester, 'qwen');
-    await choose(tester, 'region-qwen', 'Beijing (China)');
+    await choose(tester, 'key-region', 'Beijing (China)');
+    await connectKey(tester, 'test-qwen');
     expect(app.choice.regions, {'qwen': 'cn'});
-    await tester.enterText(find.byType(TextField).first, 'test-qwen');
-    await tester.pump();
-    await tap(tester, find.text('Save'));
+    expect(h.listings.requests.where((r) => r.key == 'test-qwen').map((r) => r.host).toSet(), {
+      Uri.parse(regionBaseUrl('qwen', 'cn')).host,
+    }, reason: 'the key checked at its region only');
     final model = h.config.model as ProviderModelSpec;
     expect(model.providerType, 'qwen');
     expect(model.baseURL, regionBaseUrl('qwen', 'cn'));
@@ -610,6 +623,35 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('the empty chat: three things to try, each sent; a failure in the app\'s words', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    expect(find.text('How can I help?'), findsOneWidget);
+    for (final words in chatSuggestions) {
+      expect(find.text(words), findsOneWidget);
+    }
+    final c = chatOf(tester).controller;
+    expect(c.value.isReady, isTrue);
+    await tap(tester, find.byKey(const ValueKey('try-0')));
+    // The provider is not reachable from a test (every request answers 400): the run fails.
+    for (var i = 0; i < 20 && c.value.isRunning; i++) {
+      await settle(tester);
+    }
+    expect(find.text(chatSuggestions[0]), findsOneWidget, reason: 'sent as the message');
+    expect(find.text('How can I help?'), findsNothing);
+    final failed = c.value.messages.lastWhere((m) => !m.isUser);
+    expect(failed.error, isTrue);
+    final said = find.byKey(ValueKey('run-error-${failed.id}'));
+    expect(said, findsOneWidget);
+    expect(tester.widget<Text>(said).data, startsWith('The answer could not be finished.'));
+    expect(find.textContaining('Error: '), findsNothing, reason: 'never the raw text');
+    expect(tester.takeException(), isNull);
+    // The model calls' own time limits run out with the test's clock.
+    await tester.pump(const Duration(minutes: 3));
+  });
 
   testWidgets('the settings and the model are kept across a restart', (tester) async {
     final h = await harness(tester);
@@ -824,6 +866,27 @@ void main() {
     }
     await openSettings(tester, 'mcp');
     expect(find.byType(McpServersPanel), findsOneWidget);
+    // The app's lead and its words for the form (English).
+    expect(find.byKey(const ValueKey('mcp-lead')), findsOneWidget);
+    final list = find.descendant(
+      of: find.byType(McpServersPanel),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('mcp-add-open')),
+      200,
+      scrollable: list.first,
+    );
+    await tap(tester, find.byKey(const ValueKey('mcp-add-open')));
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('mcp-save')),
+      200,
+      scrollable: list.first,
+    );
+    expect(find.text('Address'), findsOneWidget);
+    expect(find.text('Name (optional)'), findsOneWidget);
+    expect(find.text('Connect'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('mcp-cancel')));
     await tap(tester, find.byKey(const ValueKey('check-mcpApps')));
     chat = chatOf(tester);
     expect(chat.showThinking, isFalse);
@@ -843,6 +906,150 @@ void main() {
     expect(find.byKey(const ValueKey('check-mcpApps')), findsNothing);
     expect(h.built.length, built + 1);
     expect(h.config.toolApproval?.rules?.keys ?? const <String>[], isNot(contains('notes__write')));
+  });
+
+  // ── the roles, from the providers' own listings ───────────────────────────
+
+  Future<RolePicks> picksOf(Harness h, String provider, String key) async {
+    final listing = await listModels(
+      provider,
+      ListingConfig(
+        enabled: {provider},
+        credentials: MapCredentialStore({provider: key}),
+        client: h.listings.client,
+      ),
+    );
+    return providerPicks(provider, listing.models)!;
+  }
+
+  testWidgets('GUARD: a key the provider refuses is said in words and never stored', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('provider-google')));
+    // Nothing typed: the field asks for it, nothing is sent.
+    await tap(tester, find.byKey(const ValueKey('key-connect')));
+    expect(find.text('Fill in this field.'), findsOneWidget);
+    expect(h.listings.requests, isEmpty);
+    await connectKey(tester, 'bad-key-${'x' * 8}', start: false);
+    expect(
+      find.text('The provider did not accept the key (401). Check that it was copied whole.'),
+      findsOneWidget,
+    );
+    expect(h.vault.raw, isEmpty, reason: 'a refused key never reaches the vault');
+    expect(await tester.runAsync(h.dump), isNot(contains('model_listings')));
+    expect(app.screens, ['connect'], reason: 'the form stays, with the error');
+    // The key went to Google only, in its header.
+    expect(h.listings.requests.map((r) => r.host).toSet(), {'generativelanguage.googleapis.com'});
+  });
+
+  testWidgets('a key checked by its listing: stored, the roles screen, the roles in the config', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h, size: const Size(1280, 1800));
+    await tap(tester, find.byKey(const ValueKey('provider-google')));
+    // No provider yet: no chat to close back to - Back only (the app's ScreenHead).
+    expect(find.byKey(const ValueKey('screen-close')), findsNothing);
+    expect(find.byKey(const ValueKey('screen-back')), findsOneWidget);
+    // The key is hidden until the eye shows it.
+    await type(tester, 'key-input', fakeKey);
+    expect(tester.widget<TextField>(find.byType(TextField).first).obscureText, isTrue);
+    await tap(tester, find.byKey(const ValueKey('key-reveal')));
+    expect(tester.widget<TextField>(find.byType(TextField).first).obscureText, isFalse);
+    await tap(tester, find.byKey(const ValueKey('key-connect')));
+    expect(app.screens, ['tiers'], reason: 'where a connected key lands');
+    expect(h.vault.raw.values.join(), contains(fakeKey));
+    final picks = (await tester.runAsync(() => picksOf(h, 'google', fakeKey)))!;
+    for (final t in tiers) {
+      expect(
+        tester.widget<Text>(find.byKey(ValueKey('tier-model-$t'))).data,
+        picks[t].model.label,
+        reason: t,
+      );
+    }
+    expect(find.text('Start chatting'), findsOneWidget);
+    expect(find.byKey(const ValueKey('listing-google')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-close')), findsOneWidget);
+    // "Fine-tune <model>" opens that model's fine settings; Back returns to the roles.
+    expect(find.text('Fine-tune ${picks.smart.model.label}'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('tune-smart')));
+    expect(app.screens, ['tiers', 'tune']);
+    expect(find.text('Fine settings'), findsOneWidget);
+    expect(find.text(picks.smart.model.label), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, ['tiers']);
+    await tap(tester, find.byKey(const ValueKey('roles-continue')));
+    expect(app.screens, isEmpty);
+    // Balanced runs the steps, Smart plans and answers, Fast and Smart are the tiers.
+    final c = h.config;
+    expect((c.model as ProviderModelSpec).model, picks.medium.model.id);
+    expect((c.planner! as ProviderModelSpec).model, picks.smart.model.id);
+    expect((c.synthesizer! as ProviderModelSpec).model, picks.smart.model.id);
+    if (picks.distinct > 1) {
+      expect((c.executorTiers![ModelTier.light]! as ProviderModelSpec).model, picks.cheap.model.id);
+      expect(
+        (c.executorTiers![ModelTier.strong]! as ProviderModelSpec).model,
+        picks.smart.model.id,
+      );
+    }
+    for (final spec in [c.model, c.planner, c.synthesizer]) {
+      expect((spec! as ProviderModelSpec).credentialRef, 'google');
+    }
+    // Settings → Models: the In use card names the three; a role chosen by hand reaches the
+    // config, and Automatic gives it back.
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('in-use-roles')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('roles-open')));
+    final other = picks.cheap.model;
+    await choose(tester, 'tier-select-smart', other.label);
+    expect((h.config.planner! as ProviderModelSpec).model, other.id);
+    expect(find.textContaining('your choice'), findsWidgets);
+    await choose(tester, 'tier-select-smart', 'Automatic');
+    expect((h.config.planner! as ProviderModelSpec).model, picks.smart.model.id);
+    // The choice is kept across a restart (the listing too: no request).
+    await choose(tester, 'tier-select-smart', other.label);
+    final before = h.listings.requests.length;
+    await pumpApp(tester, h, size: const Size(1280, 1800));
+    expect((h.config.planner! as ProviderModelSpec).model, other.id);
+    expect(h.listings.requests.length, before);
+  });
+
+  testWidgets('two providers: Auto across, each call with its own key, a provider\'s models', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('provider-google')));
+    await connectKey(tester, fakeKey);
+    await openConnect(tester, 'anthropic');
+    await connectKey(tester, 'test-anthropic', start: false);
+    expect(app.screens, ['settings', 'tiers']);
+    // With a second provider "Auto across providers" is on by default.
+    expect(find.byKey(const ValueKey('across')), findsOneWidget);
+    final across = tester.widget<AppSwitch>(
+      find.descendant(of: find.byKey(const ValueKey('across')), matching: find.byType(AppSwitch)),
+    );
+    expect(across.value, isTrue);
+    await tap(tester, find.byKey(const ValueKey('roles-continue')));
+    final c = h.config;
+    final specs = [c.model, c.planner, c.synthesizer, ...?c.executorTiers?.values];
+    for (final s in specs.cast<ProviderModelSpec>()) {
+      // Every model with ITS provider's key: never a key on another provider's model.
+      expect(s.credentialRef, s.providerType == 'anthropic' ? 'anthropic' : 'google');
+    }
+    // A provider's own models: its card's Models; a role on the other says which.
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('provider-models-google')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('models-anthropic')));
+    expect(find.text('Anthropic models'), findsOneWidget);
+    expect(find.text('Roles across all providers'), findsOneWidget);
+    // Removing a key takes its listing with it; the roles are the other provider's again.
+    await openSettings(tester, 'providers');
+    await tap(tester, find.byKey(const ValueKey('remove-key-anthropic')));
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    expect(await tester.runAsync(h.dump), isNot(contains('claude-')));
   });
 
   for (final size in const [Size(320, 640), Size(390, 844), Size(1280, 800)]) {
@@ -869,11 +1076,9 @@ void main() {
       inside('start');
       await tap(tester, find.byKey(const ValueKey('provider-qwen')));
       inside('connect');
-      await tap(tester, find.byKey(const ValueKey('screen-close')));
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
       await tap(tester, find.byKey(const ValueKey('provider-google')));
-      await tester.enterText(find.byType(TextField).first, fakeKey);
-      await tester.pump();
-      await tap(tester, find.text('Save'));
+      await connectKey(tester, fakeKey);
       expect(app.screens, isEmpty);
       for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'app']) {
         await openSettings(tester, tab);
