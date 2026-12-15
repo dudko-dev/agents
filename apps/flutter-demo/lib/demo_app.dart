@@ -2299,6 +2299,9 @@ class DemoAppState extends State<DemoApp> {
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
+        // The consent asked before the box lets the message go: Cancel keeps it there. The send
+        // path asks again (`ConsentedAgentController`), answered at once once it is given.
+        beforeSend: c is ConsentedAgentController ? (_) => _gate.ensure() : null,
         // A link of an answer opens in the platform's browser (a new tab on the web), as the
         // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
         onOpenLink: (href) => _openLink(href, mail: true),

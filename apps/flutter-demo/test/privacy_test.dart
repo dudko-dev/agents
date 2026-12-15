@@ -103,6 +103,30 @@ void main() {
       expect(rec.calls.length, greaterThan(before));
     });
 
+    testWidgets('GUARD: Cancel keeps the typed message in the box; Continue sends it', (
+      tester,
+    ) async {
+      final h = await harness(tester);
+      final rec = RecordingModel();
+      await pumpApp(tester, h, alter: recordInto(rec));
+      final box = find.descendant(of: find.byType(AgentComposer), matching: find.byType(TextField));
+      String text() => tester.widget<TextField>(box).controller!.text;
+      await tester.enterText(box, 'Plan a trip to Lisbon');
+      await tester.pump();
+      await tap(tester, find.byTooltip('Send'));
+      expect(find.byKey(const ValueKey('consent-dialog')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+      expect(rec.calls, isEmpty, reason: 'nothing reached the provider');
+      expect(text(), 'Plan a trip to Lisbon', reason: 'the words stay in the box');
+
+      await tap(tester, find.byTooltip('Send'));
+      await tap(tester, find.byKey(const ValueKey('consent-continue')));
+      await runOut(tester);
+      expect(rec.calls, isNotEmpty);
+      expect(text(), isEmpty);
+      expect(find.byKey(const ValueKey('consent-dialog')), findsNothing, reason: 'asked once');
+    });
+
     testWidgets('GUARD: a consent withdrawn in Settings is asked again', (tester) async {
       final h = await harness(tester);
       final rec = RecordingModel();
