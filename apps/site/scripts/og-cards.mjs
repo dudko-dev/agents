@@ -286,7 +286,7 @@ const shootFlutterDemo = shootPage('/demo-flutter/?theme=dark', async (page) => 
     timeout: RUN_TIMEOUT,
   })
   await page.locator('flt-semantics-placeholder').evaluate((el) => el.click())
-  await page.getByRole('button', { name: 'Start the chat' }).waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: /^Model: / }).waitFor({ state: 'attached' })
 })
 
 // ---------- the cards ----------

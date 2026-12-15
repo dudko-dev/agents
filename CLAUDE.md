@@ -126,9 +126,17 @@ package, six private apps and private examples (with their shared package):
   `CLAUDE.md` has the rules.
 - `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
   no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
-  web (CanvasKit / skwasm, `flutter build web --wasm`) - connect a provider key (an agent on the
-  device, the key in the vault) or an agent-protocol server's URL, then the chat with saved chats,
-  the presets, light / dark and the 33 languages; start-up options (`backend`, `ask`, `preset`,
+  web (CanvasKit / skwasm, `flutter build web --wasm`) - ONE page laid out as the web demo's
+  (`lib/demo_app.dart`): the settings folded on top of the chat, the web demo's two cards drawn
+  from its stylesheet (`lib/settings/`: `look.dart` the palette, `controls.dart` the controls,
+  `model_panel.dart` "Model" - a provider's model with its key in the vault, a model on the
+  device, or an agent-protocol server -, `agent_settings_panel.dart` "Agent settings" - consent,
+  what the agent can do, tiers, the loop, the chat's parts, skills), every setting reaching the
+  agent's config (`agent_config.dart`), kept on the device (`demo_settings.dart`: sembast, never a
+  key - a guard with a test), the model switched from the chat's chip without a new chat. A switch
+  for something the Dart core cannot do is not shown. The cloud models are GENERATED from the web
+  demo's list (`tool/gen_models.mjs` -> `lib/settings/cloud_models.g.dart`: run it after a change
+  to `apps/demo/src/models.ts`). Start-up options (`backend`, `ask`, `preset`,
   `theme`, `lang`) from the web's query string or `--dart-define`. The ENGINES live here, never in
   the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one
   (the Prompt API, no package), on Android / iOS / macOS / Linux / Windows llama.cpp through

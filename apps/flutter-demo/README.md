@@ -4,23 +4,53 @@ The chat of [`dudko_agent_flutter`](../../packages/agent-flutter) as an app for 
 macOS, Linux, Windows and the web (CanvasKit / skwasm: `flutter build web --wasm`, which falls
 back to CanvasKit in a browser without WebAssembly GC).
 
-Connect either:
+The page is laid out as the [web demo](../demo)'s: the settings folded on top of the chat, two
+cards that open in place (beside the chat's column on a wide screen sit your MCP servers; on a
+phone everything is one column in the page's own scroll).
 
-- **On this device** - a provider (Anthropic, OpenAI, Google, DeepSeek, xAI, or your own
-  OpenAI-compatible server) and your API key: the agent runs in the app, every call straight to
-  the provider. The key is kept in the device's vault (the platform's secure storage; in a browser
-  a non-extractable WebCrypto key in IndexedDB), for that provider and endpoint only.
-  The provider menu also has "on this device" - a model that runs ON the device: no key, nothing
-  you write leaves the device (below).
-- **A server** - the address of an agent that speaks agent-protocol (the swarm gateway on any
-  platform, the reference backend, your own). No key in the app.
+**Model** - what the agent runs on, picked from one menu (the chat's own model chip opens the
+same list: switching a model mid-chat keeps the conversation):
 
-Then chat: the saved chats on the device (beside the chat, or behind the menu on a phone), the
-seven presets and light / dark (the palette button and the sun), the chat's 33 languages (the
-translate button), Disconnect. On this device the agent keeps a notebook of lessons (in the
-app's database; `save_skill` asks first) - the book button lists them, with Forget.
+- **A provider's model** - Google, Anthropic, OpenAI, Moonshot AI, Groq, Cerebras, Mistral,
+  OpenRouter (the web demo's list, generated from it), DeepSeek, xAI, or your own
+  OpenAI-compatible server (its address and a model id): the agent runs in the app, every call
+  straight to the provider. Each provider's key is asked for under the menu and kept in the
+  device's vault (the platform's secure storage; in a browser a non-extractable WebCrypto key in
+  IndexedDB), bound to that provider and endpoint - several providers' keys side by side.
+- **A model on this device** - no key, nothing you write leaves the device (below).
+- **An agent on a server** - the address of an agent that speaks agent-protocol (the swarm
+  gateway on any platform, the reference backend, your own). No key in the app.
 
-**MCP servers** (the hub button, on the connect screen too): add your own servers - an https
+**Agent settings** - the web demo's panel, section for section:
+
+- **Tool consent**: Autopilot / Ask before changes / Ask always / Read-only, applied at once,
+  mid-run even (the composer's own switch is the same setting). This demo starts on "Ask before
+  changes"; the web demo on Autopilot.
+- **What the agent can do**: learn (the notebook of lessons, listed with Forget; `save_skill`
+  asks first), start helpers (`spawn_subagent`), ask you a question with buttons (`ask_user`),
+  and Google's small decision model for the replanner's continue / finish (in use when a Google
+  key is saved and the chosen model or a tier is Google's). The web demo's other switches - read
+  the web, run code, search the web, images and speech - are not here: the Dart core has no such
+  tool yet, and a switch that does nothing is not shown.
+- **Model tiers**: a light and a strong model beside the chosen one (auto: the lightest and the
+  strongest of its provider, on the same key; or any model whose key is saved); a failed step is
+  retried on the next stronger one.
+- **The loop**: thinking, tokens / run, tool calls / run, steps / run, rounds / step, the context
+  window, auto-compact, and "skip the replanner and the final answer".
+- **Chat UI**: thoughts, tool calls, token usage, saved chats, the files panel, the message
+  limit - each the chat's own prop -, the chat's 33 languages, its skin, and (here only) the
+  seven presets and light / dark.
+- **Skills**: switch a skill on or off, paste a `SKILL.md` or import one from an https address.
+  An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
+  names is read, and a text with a credential in it is refused.
+- **Reset settings**.
+
+The settings and the chosen model are kept in the app's database on the device (sembast) and
+come back at the next start; a key never is - keys are only in the vault. For an agent on a
+server the panel keeps the consent mode, the thinking level and the chat's parts: what the agent
+can do, its models and limits are the server's.
+
+**MCP servers** (the header's link; on a wide screen also beside the chat): add your own servers - an https
 address (http only on this device), the protocol, no authorization, a header kept in the vault,
 or OAuth (Sign in opens the server's page in the browser; on the web it comes back through
 `web/auth.html`) - switch them off, connect again, set a rule per tool, and try a tool yourself.
@@ -42,7 +72,7 @@ The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`)
 
 - **The web: the browser's built-in model** (`prompt_api_web.dart`; Chrome's and Edge's Prompt
   API on a desktop - Gemini Nano, Phi). No package and no download of ours: the browser downloads
-  its model once, after "Download and load", and runs it on the device. A browser without the API
+  its model once, after "Start the built-in model", and runs it on the device. A browser without the API
   shows the entry and says in words that it has no built-in model.
   Written against the documented API and tested in Chromium against a scripted `LanguageModel`
   (`test/web/prompt_api_web_test.dart`); **not yet run against a real built-in model**.
@@ -55,7 +85,7 @@ The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`)
 
 ### The flow off the web
 
-Choose **on this device** in the provider menu:
+Choose **A model on this device** in the Model card's menu:
 
 1. **Pick a model.** A short list, each row with the model's licence and what the download weighs,
    and "A file on this device" for a GGUF of your own (the system's file picker; nothing is
@@ -68,7 +98,7 @@ Choose **on this device** in the provider menu:
 3. **Download.** The progress bar (`ModelLoadBar`) with "Stop the download"; a stop keeps the part
    and "Continue the download" takes it up from there (when the server still serves the same
    file). A failure is said in words under the model, and the button is there to try again.
-4. **Start the chat.** The model is loaded, the chat runs on it: no key, nothing you write leaves
+4. **Start the chat.** The model is loaded, the chat runs on it (the button folds the card): no key, nothing you write leaves
    the device. Tools go through the core's prompted mode; a small model often does not manage them.
    One answer at a time is the engine's rule: the chat starts no second run while one goes, and a
    model on the device gets no `/orchestrate` (a graph of agents asks for several answers at once).
@@ -176,7 +206,7 @@ What the platforms need for it (already in this app):
 flutter pub get
 flutter run -d chrome      # or linux, macos, windows, an emulator, a device
 flutter build web --wasm   # build/web
-flutter test               # the connect screen, the model picker, the engines against scripted
+flutter test               # the page and its settings, the model picker, the engines against scripted
                            # platforms (it runs llamadart's build hook: see below)
 flutter test --platform chrome test/web   # the web's model engine, in Chrome
 flutter build linux        # needs clang, cmake, ninja, pkg-config, libgtk-3-dev, libsecret-1-dev,

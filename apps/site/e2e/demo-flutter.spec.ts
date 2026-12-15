@@ -2,10 +2,10 @@ import { expect, test, type Page } from './test.ts'
 
 // The Flutter demo at /demo-flutter/ on the BUILT site, served as Cloudflare serves it
 // (e2e/serve.mjs: public/_headers, public/_redirects, the static assets' html handling): the page
-// says what it is before and without the app, Flutter starts and shows the Connect screen, nothing
-// is fetched from another host, an unknown path there is a real 404, the headers are the ones
-// meant, the MCP sign-in's redirect page hands the registered address back, and no other page of
-// the site loads anything of Flutter.
+// says what it is before and without the app, Flutter starts and shows the chat under its
+// settings, nothing is fetched from another host, an unknown path there is a real 404, the
+// headers are the ones meant, the MCP sign-in's redirect page hands the registered address back,
+// and no other page of the site loads anything of Flutter.
 
 const BASE = '/demo-flutter/'
 
@@ -92,7 +92,7 @@ test('while the app loads the page is not blank: its words and "Loading the demo
   release()
 })
 
-test('Flutter starts: the Connect screen, both ways to connect, no error, nothing from another host', async ({
+test('Flutter starts: the settings over the chat, a model or a server, no error, nothing from another host', async ({
   page,
 }) => {
   const refused = await refuseOtherHosts(page)
@@ -105,16 +105,21 @@ test('Flutter starts: the Connect screen, both ways to connect, no error, nothin
   await page.goto(BASE)
   await startFlutter(page)
 
-  // The Connect screen: an agent on this device (a provider key) ...
-  await expect(page.getByText('Connect the agent')).toBeAttached()
-  await expect(page.getByRole('button', { name: 'On this device' })).toBeAttached()
-  await expect(page.getByRole('button', { name: 'Start the chat' })).toBeAttached()
-  // ... or one on a server: the other half of the switch is reachable and answers.
-  await page.getByRole('button', { name: 'A server' }).click()
+  // The page as the web demo's: the Model card open on a provider's model that waits for its
+  // key (an agent on this device), the agent's settings folded under it, the chat below ...
+  const model = page.getByRole('button', { name: /^Model: / })
+  await expect(model).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Save', exact: true }).first()).toBeAttached()
+  await expect(page.getByRole('button', { name: /Agent settings/ })).toBeAttached()
+  // ... or an agent on a server: the same menu has it, and it asks for an address, not a key.
+  await model.click()
+  await page
+    .getByText(/An agent on a server/)
+    .last()
+    .click()
   await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeAttached()
-  await expect(page.getByRole('button', { name: 'Start the chat' })).toHaveCount(0)
-  // The MCP servers screen opens from here too.
-  await expect(page.getByRole('button', { name: 'MCP servers' })).toBeAttached()
+  // The MCP servers screen opens from the header.
+  await expect(page.getByRole('button', { name: 'MCP servers' }).first()).toBeAttached()
 
   expect(errors, 'console errors').toEqual([])
   expect(failed, 'failed requests').toEqual([])
@@ -132,7 +137,7 @@ for (const width of [320, 390, 1280])
       await page.setViewportSize({ width, height: 800 })
       await page.goto(BASE)
       await startFlutter(page)
-      await expect(page.getByRole('button', { name: 'Start the chat' })).toBeAttached()
+      await expect(page.getByRole('button', { name: /^Model: / })).toBeAttached()
       const { scroll, inner, view } = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
         inner: window.innerWidth,
@@ -141,7 +146,7 @@ for (const width of [320, 390, 1280])
       expect(scroll).toBeLessThanOrEqual(inner)
       expect(Math.abs(view - inner)).toBeLessThanOrEqual(1)
       // The button a person presses is inside the window.
-      const button = await page.getByRole('button', { name: 'Start the chat' }).boundingBox()
+      const button = await page.getByRole('button', { name: /^Model: / }).boundingBox()
       expect(button!.x).toBeGreaterThanOrEqual(0)
       expect(button!.x + button!.width).toBeLessThanOrEqual(inner + 1)
     })
