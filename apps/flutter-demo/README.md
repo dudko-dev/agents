@@ -4,66 +4,70 @@ The chat of [`dudko_agent_flutter`](../../packages/agent-flutter) as an app for 
 macOS, Linux, Windows and the web (CanvasKit / skwasm: `flutter build web --wasm`, which falls
 back to CanvasKit in a browser without WebAssembly GC).
 
-The page is laid out as the [web demo](../demo)'s: the settings folded on top of the chat, two
-cards that open in place (beside the chat's column on a wide screen sit your MCP servers; on a
-phone everything is one column in the page's own scroll).
+The app is laid out as [the everyday app](../app) (agent.dudko.dev/app/): its start screen, its
+Settings and its chat header, drawn with the package's web-styled widgets in the app's own
+palette.
 
-**Model** - what the agent runs on, picked from one menu (the chat's own model chip opens the
-same list: switching a model mid-chat keeps the conversation):
+**The start screen** (while nothing is connected): what this is, and a card per provider -
+Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba Cloud Model Studio) and Kimi
+(Moonshot AI), the last two with a region; "Your server (OpenAI-compatible)" (its address and a
+model id); "Chat on this device" (below); and "A server (agent backend)". A card opens that
+provider's **Connect** screen; a key saved there opens the chat on it. Every call goes straight
+to the provider. Each key is kept in the device's vault (the platform's secure storage; in a
+browser a non-extractable WebCrypto key in IndexedDB), bound to that provider and endpoint (for
+Qwen and Kimi: the region's) - several providers' keys side by side.
 
-- **A provider's model** - Google, Anthropic, OpenAI, Moonshot AI, Groq, Cerebras, Mistral,
-  OpenRouter (the web demo's list, generated from it), DeepSeek, xAI, or your own
-  OpenAI-compatible server (its address and a model id): the agent runs in the app, every call
-  straight to the provider. Each provider's key is asked for under the menu and kept in the
-  device's vault (the platform's secure storage; in a browser a non-extractable WebCrypto key in
-  IndexedDB), bound to that provider and endpoint - several providers' keys side by side.
-- **A model on this device** - no key, nothing you write leaves the device (below).
-- **An agent on a server** - the address of an agent that speaks agent-protocol (the swarm
+- **Chat on this device** - no key, nothing you write leaves the device (below).
+- **A server (agent backend)** - the address of an agent that speaks agent-protocol (the swarm
   gateway on any platform, the reference backend, your own). No key in the app. The address is
   https (http only for this computer). A server that asks for one takes an access token: it is
   kept in the vault, bound to that server's address, and sent as `Authorization: Bearer` to that
   server only - never in the address, the settings or a log. The session the server opened is
   remembered per address and asked for again when the app is reopened. What the server decides
-  (models, tools, skills, MCP, the files) stays in the settings as "Set by the server".
+  (models, tools, skills, memory, MCP, the files) stays in Settings as "Set by the server".
 
-**Agent settings** - the web demo's panel, section for section:
+**The chat**: the app's service bar as its header (a pill, the mark and the name, the Settings
+gear at the end), the model chip in the composer (switching a model mid-chat keeps the
+conversation).
 
-- **Tool consent**: Autopilot / Ask before changes / Ask always / Read-only, applied at once,
-  mid-run even (the composer's own switch is the same setting). This demo starts on "Ask before
-  changes"; the web demo on Autopilot.
-- **What the agent can do**: learn (the notebook of lessons, listed with Forget; `save_skill`
-  asks first), read the web (`web_fetch`, from the hosts you list: the core's egress policy),
-  start helpers (`spawn_subagent`), ask you a question with buttons (`ask_user`), and Google's
+**Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
+system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
+and not saved (a key, a token, a skill's draft) is asked about first. The tabs of what the demo
+has (the app's Images, Web search and Voice are not here yet):
+
+- **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
+  Connect / Change and Remove the key (or Disconnect a server).
+- **Models**: In use - Balanced (the chat's model), Smart and Fast (a strong and a light model
+  beside it: automatic - the strongest and the lightest of its provider, on the same key - or any
+  model whose key is saved; a failed step is retried on the next stronger one); what the agent
+  can do: read the web (`web_fetch`, from the hosts you list: the core's egress policy), start
+  helper agents (`spawn_subagent`), ask you a question with buttons (`ask_user`), and Google's
   small decision model for the replanner's continue / finish (in use when a Google key is saved
-  and the chosen model or a tier is Google's). The web demo's other switches - run code, search
-  the web (it needs a search engine and its key), images and speech - are not here yet: a switch
-  that does nothing is not shown.
-- **Model tiers**: a light and a strong model beside the chosen one (auto: the lightest and the
-  strongest of its provider, on the same key; or any model whose key is saved); a failed step is
-  retried on the next stronger one.
-- **The loop**: thinking, tokens / run, tool calls / run, steps / run, rounds / step, the context
-  window, auto-compact, and "skip the replanner and the final answer".
-- **Chat UI**: thoughts, tool calls, token usage, saved chats, the files panel, the message
-  limit - each the chat's own prop -, a switch for every other feature of the chat (the thinking
-  chip, attachments, dictation, slash commands, `/orchestrate`, the context meter, MCP servers
-  and their apps: off takes the feature away, MCP off takes its tools out of the agent too), the
-  chat's 33 languages, its skin, and (here only) the seven presets and light / dark. The record
-  is versioned: an older one is read with the new switches on, a newer one is not guessed at.
+  and the chosen model or a tier is Google's); and Advanced: thinking, tokens / run, tool calls
+  / run, steps / run, rounds / step, the context window, auto-compact, and "skip the replanner
+  and the final answer".
+- **Memory**: learning (the notebook of lessons, listed with Forget; `save_skill` asks first).
 - **Skills**: switch a skill on or off, paste a `SKILL.md` or import one from an https address.
   An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
   names is read, and a text with a credential in it is refused.
-- **Reset settings**.
+- **MCP servers**: the switches (MCP servers, MCP apps) and your servers - an https address (http
+  only on this device), the protocol, no authorization, a header kept in the vault, or OAuth
+  (Sign in opens the server's page in the browser; on the web it comes back through
+  `web/auth.html`) - switch them off, connect again, set a rule per tool. Their tools go to an
+  agent on this device; their questions show as a card in the chat.
+- **App and data**: the language (the chat's 33), the appearance - the app's four looks,
+  Standard, Glass, Paper and High contrast, each a combination of the package's presets, skin
+  and light / dark -, tool consent (Autopilot / Ask before changes / Ask always / Read-only,
+  applied at once, mid-run even; the composer's own switch is the same setting; this demo starts
+  on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
+  usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
+  dictation, slash commands, `/orchestrate`, the context meter: off takes the feature away),
+  Reset the settings, and Delete everything on this device (the keys, the settings, the chats,
+  the files, the lessons, the MCP servers).
 
 The settings and the chosen model are kept in the app's database on the device (sembast) and
-come back at the next start; a key never is - keys are only in the vault. For an agent on a
-server the panel keeps the consent mode, the thinking level and the chat's parts: what the agent
-can do, its models and limits are the server's.
-
-**MCP servers** (the header's link; on a wide screen also beside the chat): add your own servers - an https
-address (http only on this device), the protocol, no authorization, a header kept in the vault,
-or OAuth (Sign in opens the server's page in the browser; on the web it comes back through
-`web/auth.html`) - switch them off, connect again, set a rule per tool, and try a tool yourself.
-Their tools go to an agent on this device; their questions show as a card in the chat.
+come back at the next start (the record is versioned: an older one is read with the new switches
+on, a newer one is not guessed at); a key never is - keys are only in the vault.
 
 ## On the web
 
@@ -94,7 +98,7 @@ The two packages bring no engine: `dudko_agent` has the seam (`OnDeviceRuntime`)
 
 ### The flow off the web
 
-Choose **A model on this device** in the Model card's menu:
+Choose **Chat on this device** on the start screen (or Settings → Providers):
 
 1. **Pick a model.** A short list, each row with the model's licence and what the download weighs,
    and "A file on this device" for a GGUF of your own (the system's file picker; nothing is
@@ -217,7 +221,7 @@ What the platforms need for it (already in this app):
 flutter pub get
 flutter run -d chrome      # or linux, macos, windows, an emulator, a device
 flutter build web --wasm   # build/web
-flutter test               # the page and its settings, the model picker, the engines against scripted
+flutter test               # the shell and its settings, the model picker, the engines against scripted
                            # platforms (it runs llamadart's build hook: see below)
 flutter test --platform chrome test/web   # the web's model engine, in Chrome
 flutter build linux        # needs clang, cmake, ninja, pkg-config, libgtk-3-dev, libsecret-1-dev,
@@ -249,8 +253,8 @@ What the platform folders set for the plugins:
 
 Start-up options, for a link or a screenshot - the web page's query string, or `--dart-define` on
 the other platforms: `backend` (connect to that server at once), `ask` (send this first message),
-`preset`, `theme` (`auto` | `light` | `dark`), `lang`, `mcp` (`open` shows the MCP servers screen;
-an address adds it as the server `demo` and shows the screen), `mcpTry` (with `mcp`: call that tool
+`preset`, `theme` (`auto` | `light` | `dark`), `lang`, `mcp` (`open` opens Settings → MCP servers;
+an address adds it as the server `demo` and opens that tab), `mcpTry` (with `mcp`: call that tool
 of `demo` once it is connected):
 
 ```

@@ -126,12 +126,16 @@ package, six private apps and private examples (with their shared package):
   `CLAUDE.md` has the rules.
 - `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
   no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
-  web (CanvasKit / skwasm, `flutter build web --wasm`) - ONE page laid out as the web demo's
-  (`lib/demo_app.dart`): the settings folded on top of the chat, the web demo's two cards drawn
-  from its stylesheet (`lib/settings/`: `look.dart` the palette, `controls.dart` the controls,
-  `model_panel.dart` "Model" - a provider's model with its key in the vault, a model on the
-  device, or an agent-protocol server -, `agent_settings_panel.dart` "Agent settings" - consent,
-  what the agent can do, tiers, the loop, the chat's parts, skills), every setting reaching the
+  web (CanvasKit / skwasm, `flutter build web --wasm`) - drawn as `apps/app`'s shell
+  (`lib/demo_app.dart` + `lib/app/`): its start screen (a card per provider the Dart core has,
+  "Your server", "Chat on this device", "A server (agent backend)"), a provider's Connect screen,
+  Settings as a screen with pill tabs (Providers, Models, Memory, Skills, MCP servers, App and
+  data - no tab for a feature the demo lacks), one page per level (Back one level up, Close / Esc
+  to the chat, typed text not saved asked about first: `app/unsaved.dart`), its service bar as
+  the chat's header, its four looks (`app/look.dart`: Standard, Glass, Paper, High contrast on the
+  package's presets) and its palette as host tokens; the controls (`app/controls.dart`, and
+  `lib/settings/`: `model_panel.dart` a provider's form - key in the vault, region, address,
+  device, server -, `agent_settings_panel.dart` the switches by tab), every setting reaching the
   agent's config (`agent_config.dart`), kept on the device (`demo_settings.dart`: sembast, never a
   key - a guard with a test), the model switched from the chat's chip without a new chat. A switch
   for something the Dart core cannot do is not shown. The cloud models are GENERATED from the web

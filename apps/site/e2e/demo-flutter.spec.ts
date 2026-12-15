@@ -92,7 +92,7 @@ test('while the app loads the page is not blank: its words and "Loading the demo
   release()
 })
 
-test('Flutter starts: the settings over the chat, a model or a server, no error, nothing from another host', async ({
+test('Flutter starts: the start screen, a provider or a server, no error, nothing from another host', async ({
   page,
 }) => {
   const refused = await refuseOtherHosts(page)
@@ -105,18 +105,16 @@ test('Flutter starts: the settings over the chat, a model or a server, no error,
   await page.goto(BASE)
   await startFlutter(page)
 
-  // The page as the web demo's: the Model card open on a provider's model that waits for its
-  // key (an agent on this device), the agent's settings folded under it, the chat below ...
-  const model = page.getByRole('button', { name: /^Model: / })
-  await expect(model).toBeAttached()
+  // The app's start screen: a card per provider; a provider's card asks for its key (an agent
+  // on this device) ...
+  const google = page.getByRole('button', { name: 'Google AI', exact: true })
+  await expect(google).toBeAttached()
+  await google.click()
   await expect(page.getByRole('button', { name: 'Save', exact: true }).first()).toBeAttached()
-  await expect(page.getByRole('button', { name: /Agent settings/ })).toBeAttached()
-  // ... or an agent on a server: the same menu has it, and it asks for an address, not a key.
-  await model.click()
-  await page.getByRole('menuitem', { name: /An agent on a server/ }).click()
+  // ... and the agent on a server asks for an address, not a key.
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'A server (agent backend)', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeAttached()
-  // The MCP servers screen opens from the header.
-  await expect(page.getByRole('button', { name: 'MCP servers' }).first()).toBeAttached()
 
   expect(errors, 'console errors').toEqual([])
   expect(failed, 'failed requests').toEqual([])
@@ -134,7 +132,8 @@ for (const width of [320, 390, 1280])
       await page.setViewportSize({ width, height: 800 })
       await page.goto(BASE)
       await startFlutter(page)
-      await expect(page.getByRole('button', { name: /^Model: / })).toBeAttached()
+      const google = page.getByRole('button', { name: 'Google AI', exact: true })
+      await expect(google).toBeAttached()
       const { scroll, inner, view } = await page.evaluate(() => ({
         scroll: document.documentElement.scrollWidth,
         inner: window.innerWidth,
@@ -143,7 +142,7 @@ for (const width of [320, 390, 1280])
       expect(scroll).toBeLessThanOrEqual(inner)
       expect(Math.abs(view - inner)).toBeLessThanOrEqual(1)
       // The button a person presses is inside the window.
-      const button = await page.getByRole('button', { name: /^Model: / }).boundingBox()
+      const button = await google.boundingBox()
       expect(button!.x).toBeGreaterThanOrEqual(0)
       expect(button!.x + button!.width).toBeLessThanOrEqual(inner + 1)
     })
