@@ -395,6 +395,7 @@ void main() {
         tester,
         AgentChat(
           controller: FakeController(),
+          attachmentOptions: null,
           voiceMessage: ComposerVoiceMessageOptions(capture: m.create),
         ),
       );
