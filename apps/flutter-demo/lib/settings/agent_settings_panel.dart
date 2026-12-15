@@ -97,7 +97,11 @@ class AgentSettingsPanel extends StatefulWidget {
     this.userSkills,
     this.pickSkillFile,
     this.onOpenLink,
+    this.showMcpApps = true,
   });
+
+  /// The MCP apps switch (none in a store build on iOS / macOS: `distribution.dart`).
+  final bool showMcpApps;
 
   /// Which group this is.
   final SettingsGroup group;
@@ -654,7 +658,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
           s.mcp,
           lead: 'Your servers’ tools go to the agent; their questions come to the chat.',
         ),
-        if (s.mcp)
+        if (s.mcp && widget.showMcpApps)
           _switch('mcpApps', 'MCP apps', s.mcpApps, lead: 'A server’s apps, drawn in the chat.'),
       ],
     );

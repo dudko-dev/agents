@@ -1,0 +1,188 @@
+// The disclosure and consent before anything goes to a third party (App Store Review Guidelines
+// 5.1.2(i), Google Play's prominent disclosure): the first time a provider - or an MCP server -
+// would receive a message, the person is told what goes to whom and asked; a "no" sends nothing.
+//
+// A consent is kept per recipient (a provider by its id, an MCP server by its origin) in the
+// demo's database, until the person withdraws it (Settings → App and data → Your data) or deletes
+// everything. It is ENFORCED in the send path, not only in the UI: `ConsentedAgentController`
+// asks [ConsentGate.ensure] before every run, resume and compaction, and nothing reaches the
+// agent while one is missing - a GUARD, tested in `test/privacy_test.dart`.
+
+import 'dart:async';
+
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/foundation.dart';
+import 'package:sembast/sembast.dart';
+
+import 'contact.dart';
+
+/// Who receives what the agent sends: a provider of the app, the person's own OpenAI-compatible
+/// server, an MCP server.
+enum RecipientKind { provider, server, mcp }
+
+/// A third party a run sends to: a provider (its id), or a server the person typed (your own
+/// OpenAI-compatible server, an MCP server: its origin).
+@immutable
+class Recipient {
+  const Recipient._(this.kind, this.id, this.name, this.policy);
+
+  /// A provider of the app, by its id (`providers.g.dart`).
+  factory Recipient.provider(String id, String name) =>
+      Recipient._(RecipientKind.provider, id, name, providerPolicies[id]);
+
+  /// An MCP server, by the origin of its address (null: not an address a message may go to).
+  static Recipient? mcp(String name, String url) => _at(RecipientKind.mcp, name, url);
+
+  /// Your own OpenAI-compatible server, by the origin of its address.
+  static Recipient? server(String url) => _at(RecipientKind.server, '', url);
+
+  static Recipient? _at(RecipientKind kind, String name, String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null || uri.host.isEmpty || !(uri.scheme == 'https' || uri.scheme == 'http')) {
+      return null;
+    }
+    return Recipient._(kind, uri.origin, name.trim().isEmpty ? uri.host : name.trim(), null);
+  }
+
+  final RecipientKind kind;
+
+  /// The provider's id, or the MCP server's origin.
+  final String id;
+
+  /// The name shown to the person.
+  final String name;
+
+  /// The provider's privacy policy (none for an MCP server: the person added it themselves).
+  final String? policy;
+
+  /// What the consent is kept under.
+  String get key => '${kind.name}:$id';
+
+  /// A server's host (its address, as the dialog names it); '' for a provider.
+  String get host => kind == RecipientKind.provider ? '' : Uri.parse(id).host;
+
+  @override
+  bool operator ==(Object other) => other is Recipient && other.key == key;
+
+  @override
+  int get hashCode => key.hashCode;
+}
+
+/// A consent given: its key and the name it was given under (for the list in Settings).
+typedef GivenConsent = ({String key, String name});
+
+/// The consents on this device (the demo's database, the record `consent`).
+class ConsentStore extends ChangeNotifier {
+  ConsentStore(this.db);
+  final Database db;
+  final _record = StoreRef<String, Object?>.main().record('consent');
+  List<GivenConsent> _given = const [];
+
+  /// The consents, in the order they were given.
+  List<GivenConsent> get given => _given;
+
+  bool has(Recipient r) => _given.any((g) => g.key == r.key);
+
+  Future<void> load() async {
+    final raw = await _record.get(db);
+    final list = raw is Map ? raw['given'] : null;
+    _given = [
+      if (list is List)
+        for (final g in list)
+          if (g is Map && g['key'] is String && g['name'] is String)
+            (key: g['key'] as String, name: g['name'] as String),
+    ];
+    notifyListeners();
+  }
+
+  Future<void> _save() async {
+    await _record.put(db, {
+      'v': 1,
+      'given': [
+        for (final g in _given) {'key': g.key, 'name': g.name},
+      ],
+    });
+    notifyListeners();
+  }
+
+  Future<void> grant(Recipient r) async {
+    if (has(r)) return;
+    _given = [..._given, (key: r.key, name: r.name)];
+    await _save();
+  }
+
+  /// Withdraw one ([key]): the next message to it asks again.
+  Future<void> withdraw(String key) async {
+    _given = [
+      for (final g in _given)
+        if (g.key != key) g,
+    ];
+    await _save();
+  }
+}
+
+/// Asks the person about ONE recipient: true = Continue, false = Cancel.
+typedef AskConsent = Future<bool> Function(Recipient recipient);
+
+/// The check in the send path: every recipient of the next run consented, or nothing is sent.
+class ConsentGate {
+  ConsentGate({required this.store, required this.recipients, required this.ask});
+  final ConsentStore store;
+
+  /// Who the next run would send to (the config as it stands).
+  final List<Recipient> Function() recipients;
+  final AskConsent ask;
+  Future<bool>? _asking;
+
+  /// True when every recipient consented - asking for the ones that have not, one at a time, and
+  /// keeping each yes. A "no" stops there: false, and the caller sends nothing. Two calls at once
+  /// share one round of questions.
+  Future<bool> ensure() => _asking ??= _ensure().whenComplete(() => _asking = null);
+
+  Future<bool> _ensure() async {
+    for (final r in recipients()) {
+      if (store.has(r)) continue;
+      if (!await ask(r)) return false;
+      await store.grant(r);
+    }
+    return true;
+  }
+}
+
+/// The chat's agent with the consent in front of everything that sends: a run, a resume and a
+/// compaction each wait for [gate]; a refused consent sends nothing (the run answers null, as one
+/// the controller could not start).
+class ConsentedAgentController extends LocalAgentController {
+  ConsentedAgentController(
+    super.config, {
+    required this.gate,
+    super.autoStart,
+    super.createAgentWith,
+  });
+
+  final ConsentGate gate;
+
+  @override
+  Future<ChatRunResult?> run(
+    String goal, {
+    String? label,
+    List<Json>? attachments,
+    List<RunFile>? files,
+    String? mode,
+  }) async {
+    if (!await gate.ensure() || disposed) return null;
+    return super.run(goal, label: label, attachments: attachments, files: files, mode: mode);
+  }
+
+  @override
+  Future<ChatRunResult?> resume(String runId) async {
+    if (!await gate.ensure() || disposed) return null;
+    return super.resume(runId);
+  }
+
+  @override
+  Future<CompactResult?> compact() async {
+    if (!await gate.ensure() || disposed) return null;
+    return super.compact();
+  }
+}
