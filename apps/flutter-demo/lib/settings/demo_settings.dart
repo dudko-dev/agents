@@ -361,6 +361,7 @@ class ModelChoice {
     this.ownServerUrl = '',
     this.backend = '',
     this.sessions = const {},
+    this.regions = const {},
   });
 
   /// A [ModelOption.id].
@@ -379,18 +380,24 @@ class ModelChoice {
   /// An id, never a credential.
   final Map<String, String> sessions;
 
+  /// The region of a provider that has them (`qwen`, `kimi`): one of the core's region values
+  /// (`regionBaseUrl`); absent = its first. Not a secret: the host a key is sent to.
+  final Map<String, String> regions;
+
   ModelChoice copyWith({
     String? id,
     Map<String, String>? customModelIds,
     String? ownServerUrl,
     String? backend,
     Map<String, String>? sessions,
+    Map<String, String>? regions,
   }) => ModelChoice(
     id: id ?? this.id,
     customModelIds: customModelIds ?? this.customModelIds,
     ownServerUrl: ownServerUrl ?? this.ownServerUrl,
     backend: backend ?? this.backend,
     sessions: sessions ?? this.sessions,
+    regions: regions ?? this.regions,
   );
 
   Map<String, Object?> toStored() => {
@@ -401,6 +408,10 @@ class ModelChoice {
     'sessions': {
       for (final e in sessions.entries)
         if (storableAddress(e.key) != null) e.key: ?storableText(e.value),
+    },
+    'regions': {
+      for (final e in regions.entries)
+        if (regionProviders.contains(e.key) && regionValid(e.key, e.value)) e.key: e.value,
     },
   };
 
@@ -421,7 +432,26 @@ class ModelChoice {
           for (final e in sessions.entries)
             if (e.key is String && e.value is String) e.key as String: e.value as String,
       },
+      regions: {
+        if (raw['regions'] case final Map<Object?, Object?> regions)
+          for (final e in regions.entries)
+            if (e.key case final String k when regionProviders.contains(k))
+              if (e.value case final String v when regionValid(k, v)) k: v,
+      },
     );
+  }
+}
+
+/// The providers with a region (the core's `regionBaseUrl`).
+const regionProviders = {'qwen', 'kimi'};
+
+/// A region the core knows for [provider]: anything else never reaches a URL.
+bool regionValid(String provider, String value) {
+  try {
+    regionBaseUrl(provider, value);
+    return true;
+  } catch (_) {
+    return false;
   }
 }
 

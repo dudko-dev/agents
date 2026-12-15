@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/unsaved.dart';
 import 'look.dart';
 
 /// Children under each other with the stylesheet's `margin-top` / `gap` between them.
@@ -1007,6 +1008,21 @@ class _ApiKeyFormState extends State<ApiKeyForm> {
   String _value = '';
   bool _busy = false;
   String? _error;
+  UnsavedInput? _unsaved;
+
+  // A key typed and not saved: what closing the screen would lose.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _unsaved?.watch(this, null);
+    _unsaved = UnsavedInput.maybeOf(context)?..watch(this, () => _value.trim().isNotEmpty);
+  }
+
+  @override
+  void dispose() {
+    _unsaved?.watch(this, null);
+    super.dispose();
+  }
 
   Future<void> _save() async {
     final key = _value.trim();

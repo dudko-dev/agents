@@ -1,9 +1,10 @@
-// The demo's one page, laid out as the web demo's (apps/demo/src/App.tsx, app.css): the service
-// bar, then the settings folded on top of the chat - the "Model" card and the "Agent settings"
-// card - with the MCP servers beside them on a wide screen. On a phone it is one column in the
-// page's own scroll. Everything the cards change reaches the agent: a setting that is baked in
-// when an agent is created builds it again (between runs, the conversation kept); the consent
-// mode and the thinking level are applied live.
+// The demo's shell, as the app's (apps/app: Onboarding, Settings, nav.ts): home is the chat when
+// a provider is connected and the start screen when none is; Settings (its pill tabs) and a
+// provider's Connect screen open above it, one page per level, Back one level up, Close (and
+// Esc) back to the chat, typed text not saved asked about first. Everything Settings changes
+// reaches the agent: a setting that is baked in when an agent is created builds it again
+// (between runs, the conversation kept); the consent mode and the thinking level are applied
+// live.
 
 import 'dart:async';
 
@@ -12,8 +13,14 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:sembast/sembast.dart';
+import 'package:sembast/sembast.dart' hide Field;
+import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
+import 'app/controls.dart';
+import 'app/look.dart';
+import 'app/providers.dart';
+import 'app/screens.dart';
+import 'app/unsaved.dart';
 import 'chat_commands.dart';
 import 'device_models.dart';
 import 'mcp_screen.dart';
@@ -99,6 +106,15 @@ class DemoAppState extends State<DemoApp> {
         : null,
   );
   final _navigator = GlobalKey<NavigatorState>();
+  final _screensKey = GlobalKey<NavigatorState>();
+  final _unsaved = UnsavedInput();
+
+  /// The screens open above home, the top one last.
+  List<AppScreenEntry> _stack = const [];
+
+  /// Settings' tab.
+  String _tab = 'providers';
+  bool _advancedOpen = false;
 
   DemoSettings _settings = DemoSettings();
   ModelChoice _choice = const ModelChoice();
@@ -385,6 +401,7 @@ class DemoAppState extends State<DemoApp> {
   void _setChoice(ModelChoice next) {
     final endpointChanged =
         next.ownServerUrl != _choice.ownServerUrl ||
+        !_sameMap(next.regions, _choice.regions) ||
         serverOriginOf(next.backend) != serverOriginOf(_choice.backend);
     setState(() {
       _choice = next;
@@ -398,6 +415,9 @@ class DemoAppState extends State<DemoApp> {
       _apply();
     }
   }
+
+  static bool _sameMap(Map<String, String> a, Map<String, String> b) =>
+      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
 
   void _selectModel(String id) {
     if (id == _choice.id || !_options.any((m) => m.id == id)) return;
@@ -474,12 +494,17 @@ class DemoAppState extends State<DemoApp> {
     old?.dispose();
   }
 
+  /// The start-up option `mcp`: Settings → MCP servers; with `mcpTry`, the screen that calls
+  /// that tool of the server `demo`.
   void _openMcp() {
+    openSettings('mcp');
     final tryTool = _deps.options['mcpTry'];
-    _navigator.currentState?.push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            McpScreen(servers: _deps.mcp, tryAtStart: tryTool == null ? null : 'demo__$tryTool'),
+    if (tryTool == null) return;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _screensKey.currentState?.push(
+        MaterialPageRoute<void>(
+          builder: (_) => McpScreen(servers: _deps.mcp, tryAtStart: 'demo__$tryTool'),
+        ),
       ),
     );
   }
@@ -501,32 +526,167 @@ class DemoAppState extends State<DemoApp> {
     super.dispose();
   }
 
-  // ── the page ──────────────────────────────────────────────────────────────
+  // ── the screens ───────────────────────────────────────────────────────────
+
+  /// The providers the start screen and Settings → Providers list.
+  late final List<DemoProvider> _providers = demoProviders(
+    device: _options.any((m) => m.runtime == ModelRuntime.device),
+  );
+
+  /// Which providers are connected: a key in the vault, an address, a model loaded, a server.
+  Set<String> get _connected => {
+    for (final p in _providers)
+      if (_isConnected(p)) p.id,
+  };
+
+  bool _isConnected(DemoProvider p) => switch (p.kind) {
+    ProviderKind.cloud => _savedKeys?.contains(p.credentialRef) ?? false,
+    ProviderKind.ownServer => _choice.ownServerUrl.trim().isNotEmpty,
+    ProviderKind.device => _loader?.model != null,
+    ProviderKind.backend => _source != null,
+  };
+
+  /// The provider of the model the chat is on.
+  DemoProvider? get _inUse {
+    final m = _stillOn ?? _model;
+    for (final p in _providers) {
+      if (p.modelsIn(_options).any((o) => o.id == m.id)) return p;
+    }
+    return null;
+  }
+
+  void _open2(AppScreenEntry entry) => setState(() => _stack = [..._stack, entry]);
+
+  /// Settings, on [tab] (one level above the chat).
+  void openSettings([String? tab]) {
+    if (tab != null) _tab = tab;
+    if (_stack.isNotEmpty && _stack.last.name == 'settings') {
+      setState(() {});
+      return;
+    }
+    _open2(const (name: 'settings', provider: null));
+  }
+
+  void _openConnect(DemoProvider p) => _open2((name: 'connect', provider: p.id));
+
+  /// Leave [levels] screens (all of them: Close); typed text not saved asks first.
+  Future<void> _leave({bool all = false}) async {
+    if (_stack.isEmpty) return;
+    if (_unsaved.any) {
+      final context = _screensKey.currentContext;
+      if (context == null) return;
+      final go = await confirmDialog(
+        context,
+        title: 'Close without saving?',
+        text: 'Close without saving? What you typed in the form will be lost.',
+        confirm: 'Close',
+        danger: true,
+      );
+      if (!go || !mounted) return;
+    }
+    setState(() => _stack = all ? [] : _stack.sublist(0, _stack.length - 1));
+  }
+
+  /// Whether a screen above the chat is open (a test reads it).
+  List<String> get screens => [for (final e in _stack) e.name];
+
+  /// The provider's own model becomes the chat's (unless the chat already is on one of its).
+  void _useProvider(DemoProvider p) {
+    if (p.modelsIn(_options).any((m) => m.id == _choice.id)) return;
+    if (p.kind == ProviderKind.backend) {
+      _selectModel(serverModelOptionId);
+      if (_choice.backend.trim().isNotEmpty) _connectServer(_choice.backend);
+      return;
+    }
+    _selectModel(p.modelId);
+  }
+
+  /// The connect screen's work is done: the chat is on that provider, the screens close.
+  void _connectedFrom(DemoProvider p) {
+    _useProvider(p);
+    setState(() => _stack = []);
+  }
+
+  /// After a key was saved on a connect screen, the chat goes to it (as the app does).
+  void _afterKey(DemoProvider p) {
+    unawaited(
+      _keysChanged().then((_) {
+        if (!mounted || !_isConnected(p)) return;
+        if (_stack.isNotEmpty && _stack.last.provider == p.id) _connectedFrom(p);
+      }),
+    );
+  }
+
+  Future<void> _removeKey(DemoProvider p, BuildContext context) async {
+    final go = await confirmDialog(
+      context,
+      title: 'Remove the key',
+      text: 'The ${p.name} key is deleted from this device.',
+      confirm: 'Remove the key',
+      danger: true,
+    );
+    if (!go || !mounted) return;
+    if (p.kind == ProviderKind.backend) _disconnectServer();
+    final ref = p.credentialRef;
+    if (ref != null) await _keys.deleteKey(ref);
+    await _keysChanged();
+  }
+
+  /// App and data → Delete everything on this device: the keys, the settings, the chats, the
+  /// files, the notebook, the MCP servers.
+  Future<void> _deleteEverything(BuildContext context) async {
+    final go = await confirmDialog(
+      context,
+      title: 'Delete everything on this device',
+      text:
+          'Your keys, settings, chats, files, the lessons and the MCP servers are deleted from '
+          'this device. This cannot be undone.',
+      confirm: 'Delete everything',
+      danger: true,
+    );
+    if (!go || !mounted) return;
+    _disconnectServer();
+    for (final b in await _keys.bindings().catchError((Object _) => <CredentialBinding>[])) {
+      await _keys.deleteKey(b.ref);
+    }
+    for (final s in [..._deps.mcp.servers]) {
+      await _deps.mcp.remove(s.spec.name);
+    }
+    for (final name in getNonEmptyStoreNames(_deps.db).toList()) {
+      await StoreRef<Object, Object?>(name).drop(_deps.db);
+    }
+    if (!mounted) return;
+    final old = _controller;
+    old?.removeListener(_controllerChanged);
+    setState(() {
+      _settings = DemoSettings();
+      _choice = const ModelChoice();
+      _controller = null;
+      _source = null;
+      _activeId = null;
+      _built = '';
+      _stack = [];
+      _tab = 'providers';
+    });
+    old?.dispose();
+    await _store.save(_settings);
+    await _keysChanged();
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = _settings;
     final platform = View.of(context).platformDispatcher.platformBrightness;
-    final preset = s.preset == 'default' ? null : s.preset;
-    final scheme = s.theme == 'auto' ? null : s.theme;
-    final probe = AgentChatTheme.resolve(
+    final appearance = appearanceOf(s);
+    final tokens = chatTokensOf(appearance);
+    final chat = AgentChatTheme.resolve(
       platformBrightness: platform,
-      preset: preset,
-      theme: scheme,
+      preset: s.preset == 'default' ? null : s.preset,
+      theme: s.theme == 'auto' ? null : s.theme,
       skin: s.skin,
+      extra: tokens,
     );
-    final webDemo = isWebDemoLook(preset: s.preset, skin: s.skin, brightness: probe.brightness);
-    final tokens = webDemo ? webDemoChatTokens : const <String, String>{};
-    final chat = webDemo
-        ? AgentChatTheme.resolve(
-            platformBrightness: platform,
-            preset: preset,
-            theme: scheme,
-            skin: s.skin,
-            extra: tokens,
-          )
-        : probe;
-    final look = DemoLook.of(chat, webDemo: webDemo);
+    final look = appLookOf(appearance, chat);
     final colors = ColorScheme.fromSeed(
       seedColor: look.accent,
       brightness: chat.brightness,
@@ -536,13 +696,16 @@ class DemoAppState extends State<DemoApp> {
       navigatorKey: _navigator,
       title: 'dudko_agent_flutter demo',
       debugShowCheckedModeBanner: false,
-      // The chat's catalogs and the page's look for everything drawn outside the chat too (the
-      // model picker's dialogs, the MCP screen), in the language picked in the settings.
+      // The chat's catalogs and the app's look for everything drawn outside the chat too (the
+      // start screen, Settings, the dialogs), in the language picked.
       builder: (context, child) => AgentLabelsScope(
         labels: AgentLabels.forLocale(s.lang),
         child: AgentChatThemeScope(
           theme: chat,
-          child: DemoLookScope(look: look, child: child!),
+          child: DemoLookScope(
+            look: look,
+            child: UnsavedInputScope(input: _unsaved, child: child!),
+          ),
         ),
       ),
       theme: ThemeData(colorScheme: colors, brightness: chat.brightness),
@@ -550,159 +713,383 @@ class DemoAppState extends State<DemoApp> {
         backgroundColor: look.bg,
         body: !_loaded
             ? Center(child: CircularProgressIndicator(color: look.accent))
-            : DecoratedBox(
-                // A faint glow of the accent behind the header, as on the web demo.
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: const Alignment(0, -1.6),
-                    radius: 1.1,
-                    colors: [look.glow, look.glow.withValues(alpha: 0)],
-                    stops: const [0, 0.7],
-                  ),
-                ),
-                child: SafeArea(child: _page(context, look, tokens)),
-              ),
+            : _screens(context, tokens),
       ),
     );
   }
 
-  Widget _page(BuildContext context, DemoLook look, Map<String, String> tokens) => LayoutBuilder(
-    builder: (context, box) {
-      final width = box.maxWidth;
-      // --svc-bar-inset: 12px, 20px from 641px.
-      final inset = width >= 641 ? 20.0 : 12.0;
-      final header = _Header(onMcp: _settings.mcp ? _openMcp : null, narrow: width <= 520);
-      final setup = _setup(context);
-      final chat = _chat(context, tokens);
-      final footer = _Footer(onOpenLink: _openLink);
-      if (width > 900) {
-        // One screen tall: the chat column (the settings folded on top, at most half of it, the
-        // chat taking the rest) and the servers beside it, each scrolling on its own.
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1440),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  header,
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: LayoutBuilder(
-                      builder: (context, main) {
-                        // grid-template-columns: minmax(380px, 560px) minmax(0, 1fr)
-                        final left = (main.maxWidth - 16).clamp(380.0, 560.0);
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            SizedBox(
-                              width: left,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(maxHeight: main.maxHeight / 2),
-                                    child: SingleChildScrollView(child: setup),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Expanded(child: chat),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: !_settings.mcp
-                                  ? const SizedBox.shrink()
-                                  : _ServersCard(
-                                      servers: _deps.mcp,
-                                      remote: _controller is RemoteAgentController,
-                                    ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  footer,
-                ],
+  /// Home (the chat, or the start screen while nothing is connected) and the screens above it,
+  /// one page each: the system's Back (the Android gesture, the iOS swipe) goes one level up, as
+  /// the Back button does.
+  Widget _screens(BuildContext context, Map<String, String> tokens) {
+    final connected = _connected;
+    final home = connected.isEmpty && _controller is! RemoteAgentController
+        ? StartScreen(
+            providers: _providers,
+            connected: connected,
+            onPick: _openConnect,
+            tools: [_language(compact: true)],
+          )
+        : _chat(context, tokens);
+    return Navigator(
+      key: _screensKey,
+      pages: [
+        MaterialPage<void>(
+          key: const ValueKey('home'),
+          child: AppBackground(child: home),
+        ),
+        for (final (i, e) in _stack.indexed)
+          MaterialPage<void>(
+            key: ValueKey('screen-$i-${e.name}-${e.provider}'),
+            child: PopScope(
+              canPop: false,
+              onPopInvokedWithResult: (didPop, _) {
+                if (!didPop) unawaited(_leave());
+              },
+              child: AppBackground(
+                child: Builder(
+                  builder: (context) => e.name == 'settings'
+                      ? _settingsScreen(context)
+                      : _connectScreen(context, e.provider!),
+                ),
               ),
             ),
           ),
-        );
-      }
-      // A phone: one column in the page's own scroll - the settings, then the chat.
-      final height = (box.maxHeight * 0.75).clamp(420.0, double.infinity);
-      return SingleChildScrollView(
-        padding: EdgeInsets.symmetric(horizontal: inset, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            const SizedBox(height: 12),
-            setup,
-            const SizedBox(height: 16),
-            SizedBox(height: height, child: chat),
-            const SizedBox(height: 12),
-            footer,
-          ],
-        ),
-      );
-    },
+      ],
+      onDidRemovePage: (_) {},
+    );
+  }
+
+  Widget _language({bool compact = false}) => SizedBox(
+    width: compact ? 132 : null,
+    child: LanguageSelect(
+      key: ValueKey(compact ? 'bar-lang' : 'select-lang'),
+      value: _settings.lang,
+      names: languageNames,
+      onChanged: (v) => _update({'lang': v}),
+    ),
   );
 
-  /// `.app__setup`: the two cards, 10px apart.
-  Widget _setup(BuildContext context) {
-    final c = _controller;
-    final model = _model;
-    final remote = c is RemoteAgentController;
-    return Gapped(
-      key: const ValueKey('setup'),
-      gap: 10,
+  // ── Connect {provider} ────────────────────────────────────────────────────
+
+  Widget _connectScreen(BuildContext context, String id) {
+    final p = _providers.firstWhere((p) => p.id == id);
+    final models = p.modelsIn(_options);
+    // The provider's form: the model the chat is on when it is this provider's, else its own.
+    final selected = models.firstWhere(
+      (m) => m.id == _choice.id,
+      orElse: () => models.firstWhere((m) => m.id == p.modelId, orElse: () => models.first),
+    );
+    final connected = _isConnected(p);
+    return AppScreen(
+      key: ValueKey('connect-$id'),
+      title: p.connectTitle,
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
       children: [
-        ModelPanel(
-          models: _options,
-          selected: model,
-          choice: _choice,
-          onSelect: _selectModel,
-          onChoice: _setChoice,
-          credentials: _keys,
-          savedKeys: _savedKeys,
-          onKeyChange: () => unawaited(_keysChanged()),
-          ready: _ready,
-          device: _deps.models == null ? _deps.device : null,
-          deviceModels: _deps.models,
-          onDeviceStart: _apply,
-          serverConnected: remote,
-          onConnectServer: _connectServer,
-          onDisconnectServer: _disconnectServer,
-          onOpenLink: _openLink,
-          problem: _problem,
-          stillOn: _stillOn,
-        ),
-        ValueListenableBuilder<AgentSnapshot?>(
-          valueListenable: c ?? ValueNotifier<AgentSnapshot?>(null),
-          builder: (context, snapshot, _) => AgentSettingsPanel(
-            settings: _settings,
-            update: _update,
-            onReset: _reset,
-            model: model,
-            effect: _effect,
+        Lead(p.blurb),
+        AppCard(
+          child: ModelPanel(
+            bare: true,
+            models: _options,
+            selected: selected,
+            choice: _choice,
+            onSelect: _selectModel,
+            onChoice: _setChoice,
             credentials: _keys,
             savedKeys: _savedKeys,
-            onKeyChange: () => unawaited(_keysChanged()),
-            lessons: snapshot?.learned ?? const [],
-            onForget: c is LocalAgentController ? c.forgetSkill : null,
-            remote: remote,
-            onDevice: model.runtime == ModelRuntime.device,
-            fetchSkill: _deps.fetchSkill,
+            onKeyChange: () => _afterKey(p),
+            ready: connected,
+            device: _deps.models == null ? _deps.device : null,
+            deviceModels: _deps.models,
+            onDeviceStart: () {
+              _selectModel(selected.id);
+              _apply();
+            },
+            serverConnected: _controller is RemoteAgentController,
+            onConnectServer: (address) {
+              if (_choice.id != serverModelOptionId) _selectModel(serverModelOptionId);
+              _connectServer(address);
+              if (_source != null) setState(() => _stack = []);
+            },
+            onDisconnectServer: _disconnectServer,
             onOpenLink: _openLink,
+            problem: _problem,
+          ),
+        ),
+        if (p.kind != ProviderKind.backend)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              key: const ValueKey('connect-use'),
+              label: 'Use for the chat',
+              primary: true,
+              onPressed: connected ? () => _connectedFrom(p) : null,
+            ),
+          ),
+      ],
+    );
+  }
+
+  // ── Settings ──────────────────────────────────────────────────────────────
+
+  Widget _settingsScreen(BuildContext context) {
+    final c = _controller;
+    final remote = c is RemoteAgentController;
+    final fill = _tab == 'mcp' && !remote && _settings.mcp;
+    return AppScreen(
+      key: const ValueKey('settings-screen'),
+      title: 'Settings',
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
+      top: [
+        PillTabs(tabs: settingsTabs, selected: _tab, onSelect: (id) => setState(() => _tab = id)),
+      ],
+      fill: fill ? McpServersPanel(servers: _deps.mcp, showTitle: false) : null,
+      children: [
+        ValueListenableBuilder<AgentSnapshot?>(
+          valueListenable: c ?? ValueNotifier<AgentSnapshot?>(null),
+          builder: (context, snapshot, _) => Gapped(
+            key: ValueKey('tab-body-$_tab'),
+            gap: 20,
+            children: _tabBody(context, snapshot, remote),
           ),
         ),
       ],
     );
   }
+
+  AgentSettingsPanel _group(SettingsGroup group, AgentSnapshot? snapshot, bool remote, {Key? key}) {
+    final c = _controller;
+    return AgentSettingsPanel(
+      key: key,
+      group: group,
+      settings: _settings,
+      update: _update,
+      onReset: _reset,
+      model: _model,
+      effect: _effect,
+      credentials: _keys,
+      savedKeys: _savedKeys,
+      onKeyChange: () => unawaited(_keysChanged()),
+      lessons: snapshot?.learned ?? const [],
+      onForget: c is LocalAgentController ? c.forgetSkill : null,
+      remote: remote,
+      onDevice: _model.runtime == ModelRuntime.device,
+      fetchSkill: _deps.fetchSkill,
+      onOpenLink: _openLink,
+    );
+  }
+
+  List<Widget> _tabBody(BuildContext context, AgentSnapshot? snapshot, bool remote) {
+    final connected = _connected;
+    final inUse = _inUse;
+    switch (_tab) {
+      case 'providers':
+        return [
+          const Lead(
+            'Each provider answers with your own key, kept encrypted on this device and sent only '
+            'to that provider.',
+          ),
+          Gapped(
+            gap: 10,
+            children: [
+              for (final p in _providers)
+                ProviderRow(
+                  provider: p,
+                  connected: connected.contains(p.id),
+                  inUse: inUse?.id == p.id && _ready,
+                  actions: [
+                    if (connected.contains(p.id) && !(inUse?.id == p.id && _ready))
+                      AppButton(
+                        key: ValueKey('use-${p.id}'),
+                        label: 'Use for the chat',
+                        small: true,
+                        primary: true,
+                        onPressed: () => _useProvider(p),
+                      ),
+                    AppButton(
+                      key: ValueKey('connect-${p.id}'),
+                      label: connected.contains(p.id) ? 'Change' : 'Connect',
+                      small: true,
+                      onPressed: () => _openConnect(p),
+                    ),
+                    if (connected.contains(p.id) &&
+                        (p.kind == ProviderKind.cloud || p.kind == ProviderKind.backend))
+                      Builder(
+                        builder: (context) => AppButton(
+                          key: ValueKey('remove-key-${p.id}'),
+                          label: p.kind == ProviderKind.backend ? 'Disconnect' : 'Remove the key',
+                          small: true,
+                          danger: true,
+                          onPressed: () => unawaited(_removeKey(p, context)),
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ];
+      case 'models':
+        final model = _model;
+        final provider = _providers.where((p) => p.modelsIn(_options).contains(model)).firstOrNull;
+        return [
+          AppSection(
+            title: 'In use',
+            children: [
+              if (remote)
+                const Lead('Set by the server.', key: ValueKey('tiers-by-server'))
+              else
+                AppCard(
+                  child: Gapped(
+                    gap: 12,
+                    children: [
+                      Field(
+                        label: 'Balanced',
+                        below: const Lead('Most steps, and the answer.'),
+                        child: SelectBox<String>(
+                          key: const ValueKey('model-select'),
+                          semanticLabel: 'Balanced',
+                          value: model.id,
+                          options: [
+                            for (final m in _options)
+                              if (m.runtime != ModelRuntime.server)
+                                SelectOption(m.id, m.label, group: m.group),
+                          ],
+                          onChanged: _selectModel,
+                        ),
+                      ),
+                      if (!_ready && provider != null)
+                        Note(
+                          '${model.short} waits: connect ${provider.name} in Providers.',
+                          tone: NoteTone.warn,
+                        ),
+                      if (_stillOn case final on?)
+                        Note(
+                          'Until then the chat stays on ${on.short}.',
+                          key: const ValueKey('still-on'),
+                        ),
+                      _group(SettingsGroup.tiers, snapshot, remote),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          _group(SettingsGroup.abilities, snapshot, remote),
+          StatefulBuilder(
+            builder: (context, setLocal) => DetailsCard(
+              key: const ValueKey('advanced'),
+              open: _advancedOpen,
+              onToggle: (v) => setLocal(() => _advancedOpen = v),
+              semanticLabel: 'Advanced',
+              summary: Text(
+                'Advanced',
+                style: DemoLook.read(context).text(weight: FontWeight.w600),
+              ),
+              children: [_group(SettingsGroup.advanced, snapshot, remote)],
+            ),
+          ),
+        ];
+      case 'memory':
+        return [_group(SettingsGroup.memory, snapshot, remote)];
+      case 'skills':
+        return [_group(SettingsGroup.skills, snapshot, remote)];
+      case 'mcp':
+        return [_group(SettingsGroup.mcp, snapshot, remote)];
+      default:
+        final current = appearanceOf(_settings);
+        final platform = View.of(context).platformDispatcher.platformBrightness;
+        return [
+          AppSection(title: 'Language', children: [_language()]),
+          AppSection(
+            title: 'Appearance',
+            children: [
+              LayoutBuilder(
+                builder: (context, box) {
+                  final columns = (box.maxWidth / 146).floor().clamp(1, 4);
+                  final w = (box.maxWidth - 10 * (columns - 1)) / columns;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      for (final a in Appearance.values)
+                        SizedBox(
+                          width: w,
+                          child: LookCard(
+                            key: ValueKey('look-${a.name}'),
+                            name: a.label,
+                            selected: current == a,
+                            onSelect: () => _update(a.patch),
+                            glass: a == Appearance.glass,
+                            contrast: a == Appearance.contrast,
+                            chip: a.chip(
+                              AgentChatTheme.resolve(
+                                platformBrightness: platform,
+                                preset: a.patch['preset'] == 'default'
+                                    ? null
+                                    : a.patch['preset']! as String,
+                                theme: a.patch['theme']! as String,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+          _group(SettingsGroup.consent, snapshot, remote),
+          _group(SettingsGroup.chatUi, snapshot, remote),
+          AppSection(
+            title: 'Your data',
+            children: [
+              const Lead(
+                'Everything is kept on this device: the keys (encrypted), the settings, the chats '
+                'and the files.',
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  AppButton(
+                    key: const ValueKey('reset'),
+                    label: 'Reset the settings',
+                    small: true,
+                    onPressed: _reset,
+                  ),
+                  Builder(
+                    builder: (context) => AppButton(
+                      key: const ValueKey('delete-all'),
+                      label: 'Delete everything on this device',
+                      small: true,
+                      danger: true,
+                      onPressed: () => unawaited(_deleteEverything(context)),
+                    ),
+                  ),
+                ],
+              ),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(text: 'Built with '),
+                    linkSpan(
+                      context,
+                      'dudko_agent_flutter',
+                      () => _openLink('https://pub.dev/packages/dudko_agent_flutter'),
+                    ),
+                    const TextSpan(text: '.'),
+                  ],
+                ),
+                style: DemoLook.read(context).text(size: 14, color: DemoLook.read(context).muted),
+              ),
+            ],
+          ),
+        ];
+    }
+  }
+
+  // ── the chat ──────────────────────────────────────────────────────────────
 
   Widget _chat(BuildContext context, Map<String, String> tokens) {
     final look = DemoLook.read(context);
@@ -710,268 +1097,125 @@ class DemoAppState extends State<DemoApp> {
     final s = _settings;
     // The chip names the model the chat is ON: the chosen one once it is ready.
     final model = _stillOn ?? _model;
-    if (c == null) {
-      // `.app__empty`
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: look.panel,
-          border: Border.all(color: look.border),
-          borderRadius: BorderRadius.circular(look.radius),
-        ),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Type the address of your agent-protocol server above and connect: its agent '
-              'answers here.',
-              textAlign: TextAlign.center,
-              style: look.text(size: 14, color: look.muted),
-            ),
-          ),
-        ),
-      );
-    }
-    final recognizer = _deps.recognizer;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(look.radius),
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          border: Border.all(color: look.border),
-          borderRadius: BorderRadius.circular(look.radius),
-        ),
-        child: Builder(
-          builder: (context) => AgentChat(
-            key: ValueKey(c),
-            // No browser plugin here: a link of an answer is copied (only http(s) / mailto ever
-            // reach this).
-            onOpenLink: (href) {
-              unawaited(Clipboard.setData(ClipboardData(text: href)));
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(SnackBar(content: Text('Link copied: $href')));
-            },
-            controller: c,
-            title: 'Agent',
-            // The model chip switches the same model as the settings' picker: the agent is
-            // built again on the new one, the conversation kept.
-            model: ComposerModelChip(
-              label: model.short,
-              shortLabel: model.short,
-              value: model.id,
-              options: [
-                for (final m in _options)
-                  ComposerModelOption(id: m.id, label: m.label, section: m.group),
-              ],
-              onSelect: _selectModel,
-            ),
-            // The thinking chip: the controller's level for the NEXT run - the same setting as
-            // the panel's Thinking select.
-            showThinking: s.thinkingChip,
-            showCommands: s.commands,
-            commands: s.orchestrate
-                ? chatCommands(c, onDevice: c is LocalAgentController ? c.config.model : null)
-                : const [],
-            textOnly: !s.attachments,
-            longText: s.messageLimit
-                ? const ComposerLongText(maxInputChars: 4000, excerptChars: 4000)
-                : null,
-            showMic: s.dictation,
-            speech: recognizer == null || !s.dictation
-                ? null
-                : ComposerSpeechOptions(createRecognizer: recognizer),
-            files: c is LocalAgentController ? _files : null,
-            showFiles: s.filesPanel,
-            // Their questions come here; an agent on a server has its own servers.
-            mcp: _source == null && s.mcp ? _deps.mcp : null,
-            showApps: s.mcp && s.mcpApps,
-            onOpenElicitationLink: openElicitationLink,
-            history: s.history ? ChatStore(_deps.db) : null,
-            historySource: _source,
-            transcript: TranscriptOptions(
-              showThoughts: s.showThoughts,
-              showToolCalls: s.showToolCalls,
-              showUsage: s.showUsage,
-            ),
-            showTotalUsage: s.showUsage,
-            showContext: s.contextMeter && s.maxTotalTokens > 0 ? s.maxTotalTokens : null,
-            preset: s.preset == 'default' ? null : s.preset,
-            theme: s.theme,
-            skin: s.skin,
-            tokens: tokens,
-            locale: s.lang,
-          ),
-        ),
-      ),
+    final width = MediaQuery.sizeOf(context).width;
+    final inset = width >= 641 ? 20.0 : 12.0;
+    final gear = AppIconButton(
+      key: const ValueKey('open-settings'),
+      icon: AppIcons.gear,
+      label: 'Settings',
+      onPressed: () => openSettings(),
     );
-  }
-}
-
-/// The project's mark (apps/demo/src/mark.svg), drawn from its path data.
-class _Mark extends StatelessWidget {
-  const _Mark({required this.color});
-  final Color color;
-  @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: const Size.square(24), painter: _MarkPainter(color));
-}
-
-class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.color);
-  final Color color;
-  static const _strokes = [
-    'M28.5 17.5L18.9 12.2Q13 9 13.0 15.4L13.0 26.0',
-    'M13.0 38.0L13.0 48.6Q13 55 18.9 51.8L28.5 46.5',
-    'M39.5 40.5L49.1 35.2Q55 32 49.1 28.8L39.5 23.5',
-  ];
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 64);
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5.5
-      ..strokeJoin = StrokeJoin.round;
-    for (final d in _strokes) {
-      canvas.drawPath(svgPath(d), stroke);
-    }
-    canvas.drawCircle(const Offset(27, 32), 5, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_MarkPainter old) => old.color != color;
-}
-
-/// `.app__header`: the service bar - the same pill as the site's (62px, the mark 24px, 16px in).
-class _Header extends StatelessWidget {
-  const _Header({required this.onMcp, required this.narrow});
-
-  /// Null: no MCP here (the switch is off).
-  final VoidCallback? onMcp;
-  final bool narrow;
-
-  @override
-  Widget build(BuildContext context) {
-    final look = DemoLook.read(context);
-    return Container(
+    final brand = Padding(
+      padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
+      child: AppBrand(size: 24, compact: width < 430),
+    );
+    // `.app .awr-chat__header`: the service bar - 62 px, 12 px from the top, a pill.
+    final headerStyle = ChatHeaderStyle(
+      margin: EdgeInsets.fromLTRB(inset, 12, inset, 0),
+      padding: const EdgeInsetsDirectional.only(start: 4, end: 8),
       height: 62,
-      padding: const EdgeInsets.only(left: 16, right: 10),
       decoration: BoxDecoration(
-        // rgb(11 16 26 / 0.8) over the page: the panel at 80%.
-        color: look.panel.withValues(alpha: 0.8),
+        color: look.panel.withValues(alpha: 0.72),
         border: Border.all(color: look.borderStrong),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
+    );
+    if (c == null) {
+      // An agent on a server, not connected yet.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Mark(color: look.accent),
-          const SizedBox(width: 10),
+          AppBar62(
+            children: [
+              AppBrand(compact: width < 430),
+              const Spacer(),
+              gear,
+            ],
+          ),
           Expanded(
-            child: Semantics(
-              header: true,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    const TextSpan(text: 'Agent '),
-                    TextSpan(
-                      text: 'Flutter',
-                      style: TextStyle(color: look.accentStrong, fontWeight: FontWeight.w600),
-                    ),
-                  ],
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Connect your agent-protocol server in Settings → Providers: its agent answers '
+                  'here.',
+                  textAlign: TextAlign.center,
+                  style: look.text(size: 14, color: look.muted),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: look.text(size: 17, weight: FontWeight.w500),
               ),
             ),
           ),
-          // `.app__links a`: 14px, 500, muted, padding 7px 12px (8px on a phone).
-          if (onMcp != null)
-            Semantics(
-              button: true,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onMcp,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: narrow ? 8 : 12, vertical: 14),
-                    child: Text(
-                      'MCP servers',
-                      style: look.text(size: 14, weight: FontWeight.w500, color: look.muted),
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
-      ),
-    );
-  }
-}
-
-/// The wide screen's second column: the person's MCP servers, in a card.
-class _ServersCard extends StatelessWidget {
-  const _ServersCard({required this.servers, this.remote = false});
-  final McpServers servers;
-
-  /// An agent on a server uses the server's own MCP servers.
-  final bool remote;
-  @override
-  Widget build(BuildContext context) {
-    final look = DemoLook.read(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: look.panel,
-        border: Border.all(color: look.border),
-        borderRadius: BorderRadius.circular(look.radius),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(look.radius),
-        child: remote
-            ? const Padding(
-                key: ValueKey('mcp-by-server'),
-                padding: EdgeInsets.all(15),
-                child: Gapped(
-                  gap: 6,
-                  children: [FieldLabel('MCP servers'), Note('Set by the server.')],
-                ),
-              )
-            : McpServersPanel(servers: servers),
-      ),
-    );
-  }
-}
-
-/// `.app__footer`: 12px, muted, centred.
-class _Footer extends StatelessWidget {
-  const _Footer({required this.onOpenLink});
-  final ValueChanged<String> onOpenLink;
-  @override
-  Widget build(BuildContext context) {
-    final look = DemoLook.read(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            const TextSpan(text: 'Keys are stored '),
-            TextSpan(
-              text: 'encrypted at rest',
-              style: TextStyle(fontWeight: FontWeight.w700, color: look.muted),
-            ),
-            const TextSpan(text: ' (the device’s vault) and never leave this device. Built with '),
-            linkSpan(
-              context,
-              'dudko_agent_flutter',
-              () => onOpenLink('https://pub.dev/packages/dudko_agent_flutter'),
-            ),
-            const TextSpan(text: '.'),
-          ],
+      );
+    }
+    final recognizer = _deps.recognizer;
+    return Builder(
+      builder: (context) => AgentChat(
+        key: ValueKey(c),
+        // No browser plugin here: a link of an answer is copied (only http(s) / mailto ever
+        // reach this).
+        onOpenLink: (href) {
+          unawaited(Clipboard.setData(ClipboardData(text: href)));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Link copied: $href')));
+        },
+        controller: c,
+        headerStart: brand,
+        headerEnd: gear,
+        headerStyle: headerStyle,
+        // The model chip switches the same model as Settings → Models: the agent is built
+        // again on the new one, the conversation kept.
+        model: c is RemoteAgentController
+            ? null
+            : ComposerModelChip(
+                label: model.short,
+                shortLabel: model.short,
+                value: model.id,
+                options: [
+                  for (final m in _options)
+                    if (m.runtime != ModelRuntime.server)
+                      ComposerModelOption(id: m.id, label: m.label, section: m.group),
+                ],
+                onSelect: _selectModel,
+              ),
+        // The thinking chip: the controller's level for the NEXT run - the same setting as
+        // Settings → Models → Advanced.
+        showThinking: s.thinkingChip,
+        showCommands: s.commands,
+        commands: s.orchestrate
+            ? chatCommands(c, onDevice: c is LocalAgentController ? c.config.model : null)
+            : const [],
+        textOnly: !s.attachments,
+        longText: s.messageLimit
+            ? const ComposerLongText(maxInputChars: 4000, excerptChars: 4000)
+            : null,
+        showMic: s.dictation,
+        speech: recognizer == null || !s.dictation
+            ? null
+            : ComposerSpeechOptions(createRecognizer: recognizer),
+        files: c is LocalAgentController ? _files : null,
+        showFiles: s.filesPanel,
+        // Their questions come here; an agent on a server has its own servers.
+        mcp: _source == null && s.mcp ? _deps.mcp : null,
+        showApps: s.mcp && s.mcpApps,
+        onOpenElicitationLink: openElicitationLink,
+        history: s.history ? ChatStore(_deps.db) : null,
+        historySource: _source,
+        transcript: TranscriptOptions(
+          showThoughts: s.showThoughts,
+          showToolCalls: s.showToolCalls,
+          showUsage: s.showUsage,
         ),
-        textAlign: TextAlign.center,
-        style: look.text(size: 12, color: look.muted),
+        showTotalUsage: s.showUsage,
+        showContext: s.contextMeter && s.maxTotalTokens > 0 ? s.maxTotalTokens : null,
+        preset: s.preset == 'default' ? null : s.preset,
+        theme: s.theme,
+        skin: s.skin,
+        tokens: tokens,
+        locale: s.lang,
       ),
     );
   }
 }
+
+/// A screen above the chat: its name and, for Connect, the provider.
+typedef AppScreenEntry = ({String name, String? provider});

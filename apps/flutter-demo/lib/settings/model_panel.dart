@@ -10,6 +10,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../device_models.dart';
+import '../app/providers.dart';
 import '../device_models_panel.dart';
 import 'agent_config.dart';
 import 'controls.dart';
@@ -38,7 +39,12 @@ class ModelPanel extends StatefulWidget {
     this.onOpenLink,
     this.problem,
     this.stillOn,
+    this.bare = false,
   });
+
+  /// Only the form of [selected] (its key, its address, its device model, its server), without
+  /// the card and the picker: a provider's card in Settings and its connect screen.
+  final bool bare;
 
   final List<ModelOption> models;
   final ModelOption selected;
@@ -126,6 +132,17 @@ class _ModelPanelState extends State<ModelPanel> {
     final look = DemoLook.read(context);
     final selected = widget.selected;
     final open = _userOpen ?? !widget.ready;
+    final forms = [
+      ...switch (selected.runtime) {
+        ModelRuntime.cloud => _cloud(context),
+        ModelRuntime.device => _device(context),
+        ModelRuntime.server => _server(context),
+      },
+      if (widget.problem != null) Note(widget.problem!, tone: NoteTone.warn),
+      if (widget.stillOn case final on?)
+        Note('Until then the chat stays on ${on.short}.', key: const ValueKey('still-on')),
+    ];
+    if (widget.bare) return Gapped(gap: 12, children: forms);
     return DetailsCard(
       open: open,
       marker: false,
@@ -167,14 +184,7 @@ class _ModelPanelState extends State<ModelPanel> {
           ),
         ),
         Note(selected.note),
-        ...switch (selected.runtime) {
-          ModelRuntime.cloud => _cloud(context),
-          ModelRuntime.device => _device(context),
-          ModelRuntime.server => _server(context),
-        },
-        if (widget.problem != null) Note(widget.problem!, tone: NoteTone.warn),
-        if (widget.stillOn case final on?)
-          Note('Until then the chat stays on ${on.short}.', key: const ValueKey('still-on')),
+        ...forms,
       ],
     );
   }
@@ -208,6 +218,24 @@ class _ModelPanelState extends State<ModelPanel> {
             placeholder: 'http://127.0.0.1:11434/v1',
             keyboardType: TextInputType.url,
             onChanged: (v) => widget.onChoice(choice.copyWith(ownServerUrl: v)),
+          ),
+        ),
+      if (regionProviders.contains(selected.providerType))
+        Field(
+          label: 'Region',
+          below: const Note('A key works only in the region where it was made.'),
+          child: SelectBox<String>(
+            key: ValueKey('region-${selected.providerType}'),
+            semanticLabel: 'Region',
+            value: choice.regions[selected.providerType] ?? 'intl',
+            options: [
+              for (final r
+                  in selected.providerType == 'qwen' ? qwenRegionChoices : kimiRegionChoices)
+                SelectOption(r.value, r.label),
+            ],
+            onChanged: (v) => widget.onChoice(
+              choice.copyWith(regions: {...choice.regions, selected.providerType!: v}),
+            ),
           ),
         ),
       ApiKeyForm(

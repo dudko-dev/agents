@@ -56,6 +56,11 @@ class DemoLook {
     required this.warn,
     required this.danger,
     required this.glow,
+    this.radius = 14,
+    this.radiusSm = 9,
+    this.surface,
+    this.accentSoft,
+    this.faint,
   });
 
   /// The look for the chat's resolved theme: the web demo's palette for its own look, and for
@@ -117,9 +122,18 @@ class DemoLook {
   final Color danger;
   final Color glow;
 
-  /// `--radius` and `--radius-sm`.
-  double get radius => 14;
-  double get radiusSm => 9;
+  /// `--radius` and `--radius-sm` (the app's `--radius-md` / `--radius-sm`).
+  final double radius;
+  final double radiusSm;
+
+  /// The app's `--c-surface` (cards), `--c-accent-soft` and `--c-text-faint`; the web demo's
+  /// look has none of its own and reads [panel], the accent at 12 % and [muted].
+  final Color? surface;
+  final Color? accentSoft;
+  final Color? faint;
+  Color get card => surface ?? panel;
+  Color get soft => accentSoft ?? accent.withValues(alpha: 0.12);
+  Color get faintText => faint ?? muted;
 
   /// `body { font-size: 15px }`, in the chat's font.
   TextStyle text({double size = 15, FontWeight? weight, Color? color, bool mono = false}) {

@@ -50,7 +50,15 @@ ProviderModelSpec? modelSpecOf(ModelOption option, ModelChoice choice) {
   if (!option.isCloud) return null;
   final typed = choice.customModelIds[option.id]?.trim() ?? '';
   final model = option.customModel && typed.isNotEmpty ? typed : option.model;
-  final baseURL = option.customEndpoint ? choice.ownServerUrl.trim() : option.baseURL;
+  final type = option.providerType!;
+  final baseURL = option.customEndpoint
+      ? choice.ownServerUrl.trim()
+      : regionProviders.contains(type)
+      // The host of the key's region; a region the core does not know is no address at all.
+      ? (regionValid(type, choice.regions[type] ?? '')
+            ? regionBaseUrl(type, choice.regions[type])
+            : regionBaseUrl(type, null))
+      : option.baseURL;
   if (option.customEndpoint && (baseURL ?? '').isEmpty) return null;
   return ProviderModelSpec(
     providerType: option.providerType!,

@@ -1,8 +1,9 @@
-// The "Agent settings" card - a port of the web demo's `components/AgentSettingsPanel.tsx`:
-// tool consent, what the agent can do (each capability says whether it is IN EFFECT), model
-// tiers, the loop's limits, the chat's parts, skills, reset. The same groups in the same order
-// with the same words; a capability this demo does not have yet (run code, web search, media)
-// has no switch here - it is not faked.
+// The agent's settings as Settings' tabs draw them (`apps/app/src/ui/Settings.tsx`): one group
+// per call ([SettingsGroup]) - tool consent, what the agent can do (each capability says whether
+// it is IN EFFECT), the model tiers, the loop's limits (Advanced), the memory, the chat's parts,
+// the skills, the MCP switches. A switch is the app's (`.switch`); a capability this demo does
+// not have yet (run code, web search, media) has no switch here - it is not faked. An agent on a
+// server shows "Set by the server." where the server decides.
 
 import 'dart:async';
 
@@ -11,6 +12,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/controls.dart';
+import '../app/unsaved.dart';
 import 'agent_config.dart';
 import 'controls.dart';
 import 'demo_settings.dart';
@@ -67,9 +70,13 @@ const languageNames = <String, String>{
   'gn': 'Avañe’ẽ',
 };
 
+/// The groups of the agent's settings, each drawn where its tab puts it.
+enum SettingsGroup { consent, abilities, tiers, advanced, memory, chatUi, mcp, skills }
+
 class AgentSettingsPanel extends StatefulWidget {
   const AgentSettingsPanel({
     super.key,
+    required this.group,
     required this.settings,
     required this.update,
     required this.onReset,
@@ -84,9 +91,11 @@ class AgentSettingsPanel extends StatefulWidget {
     this.onDevice = false,
     this.fetchSkill,
     this.onOpenLink,
-    this.initiallyOpen = false,
     this.addSkillOpen = false,
   });
+
+  /// Which group this is.
+  final SettingsGroup group;
 
   final DemoSettings settings;
   final ValueChanged<Map<String, Object?>> update;
@@ -118,7 +127,6 @@ class AgentSettingsPanel extends StatefulWidget {
   /// Fetches a SKILL.md's text from an https address (null: no import by address).
   final Future<String> Function(Uri url)? fetchSkill;
   final ValueChanged<String>? onOpenLink;
-  final bool initiallyOpen;
   final bool addSkillOpen;
 
   @override
@@ -126,7 +134,21 @@ class AgentSettingsPanel extends StatefulWidget {
 }
 
 class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
-  late bool _open = widget.initiallyOpen;
+  UnsavedInput? _unsaved;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _unsaved?.watch(this, null);
+    _unsaved = UnsavedInput.maybeOf(context)?..watch(this, () => hasUnsavedInput);
+  }
+
+  @override
+  void dispose() {
+    _unsaved?.watch(this, null);
+    super.dispose();
+  }
+
   late bool _addOpen = widget.addSkillOpen;
   String _draft = '';
   String _skillUrl = '';
@@ -208,80 +230,64 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final look = DemoLook.read(context);
-    final s = _s;
-    final enabledHere = s.allSkills.where((k) => s.enabledSkills.contains(k.name)).length;
     final local = !widget.remote;
-    return DetailsCard(
-      open: _open,
-      onToggle: (now) => setState(() => _open = now),
-      // The triangle is part of the line (a summary is a list item): a second line starts
-      // under it, and every line is at least as tall as the title's.
-      marker: false,
-      summary: Text.rich(
-        strutStyle: StrutStyle(
-          fontFamily: look.text().fontFamily,
-          fontSize: 15,
-          height: webLineHeight(15) / 15,
-          forceStrutHeight: true,
-        ),
-        TextSpan(
-          children: [
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: SizedBox(
-                width: 17,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: DisclosureMarker(open: _open, color: look.fg),
-                ),
-              ),
-            ),
-            const TextSpan(text: 'Agent settings '),
-            // margin-left: 6px
-            const WidgetSpan(child: SizedBox(width: 6)),
-            TextSpan(
-              text: '${s.approvalMode} · thinking ${s.thinking} · $enabledHere skill(s)',
-              style: look.text(size: 12, color: look.muted),
-            ),
-          ],
-        ),
-        style: look.text(weight: FontWeight.w600),
+    return switch (widget.group) {
+      SettingsGroup.consent => KeyedSubtree(
+        key: const ValueKey('group-consent'),
+        child: _consent(context),
       ),
-      children: [
-        KeyedSubtree(key: const ValueKey('group-consent'), child: _consent(context)),
-        if (widget.remote)
-          const Note(
-            'An agent on a server: what it can do, its models, its limits and its skills are the '
-            'server’s. The consent mode and the thinking level go with each message.',
-          ),
-        // What the server decides stays in its place, saying so - it does not disappear.
-        KeyedSubtree(
-          key: const ValueKey('group-caps'),
-          child: local
-              ? _capabilities(context)
-              : _byServer('What the agent can do — all on by default'),
-        ),
-        KeyedSubtree(
-          key: const ValueKey('group-tiers'),
-          child: local ? _tiers(context) : _byServer('Model tiers'),
-        ),
-        KeyedSubtree(key: const ValueKey('group-loop'), child: _loop(context)),
-        KeyedSubtree(key: const ValueKey('group-chatui'), child: _chatUi(context)),
-        KeyedSubtree(
-          key: const ValueKey('group-skills'),
-          child: local ? _skills(context) : _byServer('Skills'),
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: PanelButton(label: 'Reset settings', ghost: true, onPressed: widget.onReset),
-        ),
-      ],
-    );
+      SettingsGroup.abilities => KeyedSubtree(
+        key: const ValueKey('group-caps'),
+        child: local ? _capabilities(context) : _byServer('What the agent can do'),
+      ),
+      SettingsGroup.tiers => KeyedSubtree(
+        key: const ValueKey('group-tiers'),
+        child: local ? _tiers(context) : _byServer('Model tiers', bare: true),
+      ),
+      SettingsGroup.advanced => KeyedSubtree(
+        key: const ValueKey('group-loop'),
+        child: _loop(context),
+      ),
+      SettingsGroup.memory => KeyedSubtree(
+        key: const ValueKey('group-memory'),
+        child: local ? _memory(context) : _byServer('Memory'),
+      ),
+      SettingsGroup.chatUi => KeyedSubtree(
+        key: const ValueKey('group-chatui'),
+        child: _chatUi(context),
+      ),
+      SettingsGroup.mcp => KeyedSubtree(key: const ValueKey('group-mcp'), child: _mcp(context)),
+      SettingsGroup.skills => KeyedSubtree(
+        key: const ValueKey('group-skills'),
+        child: local ? _skills(context) : _byServer('Skills'),
+      ),
+    };
   }
 
-  Widget _byServer(String label) =>
-      Gapped(gap: 6, children: [FieldLabel(label), const Note('Set by the server.')]);
+  /// What an agent on a server decides itself: the section stays, saying so.
+  Widget _byServer(String title, {bool bare = false}) => bare
+      ? const Lead('Set by the server.')
+      : AppSection(title: title, children: const [Lead('Set by the server.')]);
+
+  Widget _switch(
+    String key,
+    String label,
+    bool value, {
+    String? lead,
+    String? state,
+    bool stateOn = false,
+    String? tooltip,
+    Key? widgetKey,
+  }) => SwitchRow(
+    key: widgetKey ?? ValueKey('check-$key'),
+    label: label,
+    value: value,
+    onChanged: (v) => _set(key, v),
+    lead: lead,
+    state: state,
+    stateOn: stateOn,
+    tooltip: tooltip,
+  );
 
   // ── Tool consent ──────────────────────────────────────────────────────────
 
@@ -299,24 +305,23 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             if (s.helpers && !widget.onDevice) 'start helper agents',
             if (s.askUser) 'ask you a question with buttons when only you can decide',
           ];
-    return Gapped(
-      gap: 6,
+    return AppSection(
+      title: 'Tool consent',
       children: [
-        const FieldLabel('Tool consent'),
         ModeSwitch(mode: mode, onChanged: (m) => _set('approvalMode', m)),
-        Note(
+        Lead(
           '${switch (mode) {
             'autopilot' => 'Autopilot: the agent runs every tool on its own. So does an MCP App in the chat: its writes and deletes run without asking (its links, messages and files still ask). A per-tool rule still applies.',
             'ask-writes' => 'Read-only tools run freely; you approve anything that changes state (a file it writes, a write to your MCP server).',
             'ask-all' => 'You approve every single tool call.',
             _ => 'Read-only: changes are refused without asking — the agent can only look.',
-          }} Switches apply instantly, even mid-run.',
+          }} Applied at once, even mid-run.',
         ),
         if (!widget.remote)
-          Note(
+          Lead(
             can.isEmpty
                 ? 'Beyond its files and your MCP servers’ tools the agent has nothing switched on.'
-                : '${mode == 'autopilot' ? 'Besides its files and your MCP servers’ tools, without asking it may' : 'Besides its files and your MCP servers’ tools it has, under the consent mode above, the means to'}: ${can.join('; ')}. Each is a switch below.',
+                : '${mode == 'autopilot' ? 'Besides its files and your MCP servers’ tools, without asking it may' : 'Besides its files and your MCP servers’ tools it has, under this mode, the means to'}: ${can.join('; ')}. Each is a switch in its tab.',
           ),
       ],
     );
@@ -324,260 +329,190 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   // ── What the agent can do ─────────────────────────────────────────────────
 
-  Widget _cap({
-    required String label,
-    required String title,
-    required bool checked,
-    required ValueChanged<bool> onChanged,
-    required bool on,
-    required String state,
-    Widget? child,
-    bool first = false,
-  }) {
-    final look = DemoLook.read(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: first ? null : Border(top: BorderSide(color: look.border)),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(top: first ? 0 : 6, bottom: 6),
-        child: Gapped(
-          gap: 6,
-          children: [
-            CapRow(
-              label: CheckLabel(
-                checked: checked,
-                onChanged: onChanged,
-                label: label,
-                tooltip: title,
-              ),
-              state: state,
-              on: on,
-            ),
-            ?child,
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _capabilities(BuildContext context) {
     final s = _s;
     final e = widget.effect;
     final needsGoogleKey = !_checking && !_has(decisionCredentialRef) && s.decision;
     final googleKeyHere = needsGoogleKey && widget.model.credentialRef != decisionCredentialRef;
-    return Gapped(
-      gap: 6,
+    return AppSection(
+      title: 'What the agent can do',
       children: [
-        const FieldLabel('What the agent can do — all on by default'),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _cap(
-              first: true,
-              label: 'Let the agent learn (save lessons as skills)',
-              title:
-                  'On by default in this demo (off in the library). The agent keeps a notebook: '
-                  'when it solves a problem it writes the lesson down as a skill of its own, and '
-                  'the planner sees it from then on. Each lesson is written with your consent, '
-                  'and you can forget one here.',
-              checked: s.learning,
-              onChanged: (v) => _set('learning', v),
-              on: s.learning,
-              state: s.learning ? 'on' : 'off',
-              child: s.learning
-                  ? Padding(
-                      // .agentset__notebook: margin-top 8px
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // `.awr-notebook__title`: 13px / 600, the icon 6px before it.
-                          Semantics(
-                            header: true,
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.book_outlined,
-                                  size: 14,
-                                  color: DemoLook.read(context).fg,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Notebook',
-                                  style: DemoLook.read(
-                                    context,
-                                  ).text(size: 13, weight: FontWeight.w600),
-                                ),
-                                if (widget.lessons.isNotEmpty) ...[
-                                  const Spacer(),
-                                  Text(
-                                    '${widget.lessons.length}',
-                                    style: DemoLook.read(
-                                      context,
-                                    ).text(size: 11, color: DemoLook.read(context).muted),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                          LearnedSkills(
-                            lessons: widget.lessons,
-                            onForget: widget.onForget,
-                            showTitle: false,
-                            empty: Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                'The agent has not written any lessons down yet.',
-                                style: DemoLook.read(
-                                  context,
-                                ).text(size: 13, color: DemoLook.read(context).muted),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : null,
-            ),
-            _cap(
-              label: 'Let it read the web (web_fetch)',
-              title:
-                  'On by default in this demo (off in the library), limited to the hosts below. '
-                  'Off, the agent has no way to make a request of its own. On, it gets one tool, '
-                  'web_fetch.',
-              checked: s.egress,
-              onChanged: (v) => _set('egress', v),
-              on: s.egress,
-              state: !s.egress
-                  ? 'off'
-                  : s.egressHosts.isEmpty
-                  ? 'on: any host'
-                  : 'on: ${s.egressHosts.length} host${s.egressHosts.length == 1 ? '' : 's'}',
-              child: s.egress
-                  ? Field(
-                      label: 'Allowed hosts',
-                      below: Builder(
-                        builder: (context) => Note(
-                          '',
-                          spans: [
-                            const TextSpan(text: 'Comma-separated; '),
-                            codeSpan(context, '*.host'),
-                            // A browser cannot pin DNS and reads only what CORS lets it; an
-                            // app on a device has neither limit.
-                            if (kIsWeb) ...[
-                              const TextSpan(
-                                text:
-                                    ' covers subdomains. Empty = any public https host — risky '
-                                    'in a browser, which cannot pin DNS; keep a list. Only sites '
-                                    'that allow cross-origin reads (CORS) answer at all; for the '
-                                    'rest hand ',
-                              ),
-                              codeSpan(context, 'egress.fetch'),
-                              const TextSpan(text: ' a gateway.'),
-                            ] else
-                              const TextSpan(
-                                text:
-                                    ' covers subdomains. Empty = any public https host; keep a '
-                                    'list.',
-                              ),
-                          ],
-                        ),
-                      ),
-                      child: TextBox(
-                        key: const ValueKey('input-egressAllow'),
-                        semanticLabel: 'Allowed hosts',
-                        value: s.egressAllow,
-                        placeholder: 'en.wikipedia.org, *.github.com',
-                        onChanged: (v) => _set('egressAllow', v),
-                      ),
-                    )
-                  : null,
-            ),
-            _cap(
-              label: 'Let it start helpers (spawn_subagent)',
-              title:
-                  'On by default in this demo (off in the library). Off, the tool does not exist. '
-                  'On, the model gets spawn_subagent: for an independent sub-task it starts a '
-                  'helper agent of its own, built from this agent’s models and a subset of its '
-                  'tools, under the same consent mode and inside this run’s budget. Each helper '
-                  'shows in the chat as a node of a tree, with a Stop button.',
-              checked: s.helpers,
-              onChanged: (v) => _set('helpers', v),
-              on: s.helpers && !widget.onDevice,
-              state: !s.helpers ? 'off' : (widget.onDevice ? 'off on a device model' : 'on'),
-            ),
-            _cap(
-              label: 'Let it ask you (ask_user, buttons)',
-              title:
-                  'On by default in this demo (off in the library). Off, the agent never asks: it '
-                  'picks the most reasonable reading and says what it assumed. On, the model gets '
-                  'ask_user: when only you can make a choice, it asks ONE short question with 2-6 '
-                  'options and waits - the chat shows the question with a button per option, '
-                  'Other… when it allows your own words, and Skip. At most 3 a run; a question '
-                  'waits 5 minutes, then the agent decides by itself.',
-              checked: s.askUser,
-              onChanged: (v) => _set('askUser', v),
-              on: s.askUser,
-              state: s.askUser ? 'on' : 'off',
-            ),
-            _cap(
-              label: 'Use a decision model ($decisionModelId)',
-              title:
-                  'On when a Google key is saved. When a step fails or reports a blocker, the '
-                  'loop asks whether to carry on, finish or revise the plan. With this on, the '
-                  'question goes first to Google’s small decision model: it answers with one '
-                  'option and a probability, in a fraction of the time. Its answer is used only '
-                  'when the probability is at least 0.8; otherwise - and whenever a new plan is '
-                  'needed - the ordinary replanner call runs as ever. The chat says which '
-                  'happened. Never used for consent.',
-              checked: s.decision,
-              onChanged: (v) => _set('decision', v),
-              on: e.decision,
-              state: !s.decision
-                  ? 'off'
-                  : e.decision
-                  ? 'on: Google'
-                  : widget.onDevice
-                  ? 'off on a device model'
-                  : s.fastAnswers
-                  ? 'off: no replanner to ask'
-                  : e.decisionNeedsGoogleModel
-                  ? 'off: needs a Google model in use'
-                  : _missing('a Google key'),
-            ),
-          ],
-        ),
-        if (needsGoogleKey && !widget.onDevice)
-          googleKeyHere
-              ? Gapped(
-                  gap: 4,
-                  children: [
-                    ApiKeyForm(
-                      key: const ValueKey('key-google-here'),
-                      credentials: widget.credentials,
-                      credentialRef: decisionCredentialRef,
-                      providerType: 'google',
-                      label: 'Google AI Studio key (decision model)',
-                      placeholder: 'AIza…',
-                      onChange: (_) => widget.onKeyChange?.call(),
-                    ),
-                    Note(
+        AppCard(
+          child: Gapped(
+            gap: 12,
+            children: [
+              _switch(
+                'helpers',
+                'Let it start helpers (spawn_subagent)',
+                s.helpers,
+                widgetKey: const ValueKey('check-helpers'),
+                lead:
+                    'Helper agents: for an independent sub-task the agent starts a helper of its '
+                    'own, from its models and a part of its tools, under the same consent and '
+                    'inside this run’s budget. Each shows in the chat with a Stop button.',
+                state: s.helpers && widget.onDevice ? 'off on a device model' : null,
+              ),
+              _switch(
+                'askUser',
+                'Let it ask you (ask_user, buttons)',
+                s.askUser,
+                lead:
+                    'When only you can decide, it asks ONE short question with 2-6 options and '
+                    'waits (at most 3 a run, 5 minutes each). Off: it picks the most reasonable '
+                    'reading and says what it assumed.',
+              ),
+              _switch(
+                'egress',
+                'Let it read the web (web_fetch)',
+                s.egress,
+                lead:
+                    'Off, the agent has no way to make a request of its own. On, it gets one tool, '
+                    'web_fetch, limited to the hosts below.',
+                state: !s.egress
+                    ? null
+                    : s.egressHosts.isEmpty
+                    ? 'on: any host'
+                    : 'on: ${s.egressHosts.length} host${s.egressHosts.length == 1 ? '' : 's'}',
+                stateOn: true,
+              ),
+              if (s.egress)
+                Field(
+                  label: 'Allowed hosts',
+                  below: Builder(
+                    builder: (context) => Note(
                       '',
                       spans: [
-                        const TextSpan(text: 'Kept in this device’s vault, sent only to Google. '),
-                        linkSpan(
-                          context,
-                          'Get a key →',
-                          () => widget.onOpenLink?.call('https://aistudio.google.com/apikey'),
-                        ),
+                        const TextSpan(text: 'Comma-separated; '),
+                        codeSpan(context, '*.host'),
+                        // A browser cannot pin DNS and reads only what CORS lets it; an app on a
+                        // device has neither limit.
+                        if (kIsWeb) ...[
+                          const TextSpan(
+                            text:
+                                ' covers subdomains. Empty = any public https host — risky in a '
+                                'browser, which cannot pin DNS; keep a list. Only sites that '
+                                'allow cross-origin reads (CORS) answer at all; for the rest hand ',
+                          ),
+                          codeSpan(context, 'egress.fetch'),
+                          const TextSpan(text: ' a gateway.'),
+                        ] else
+                          const TextSpan(
+                            text: ' covers subdomains. Empty = any public https host; keep a list.',
+                          ),
                       ],
                     ),
-                  ],
-                )
-              : const Note(
-                  'To switch these on, save your Google AI Studio key in the Model panel above.',
+                  ),
+                  child: TextBox(
+                    key: const ValueKey('input-egressAllow'),
+                    semanticLabel: 'Allowed hosts',
+                    value: s.egressAllow,
+                    placeholder: 'en.wikipedia.org, *.github.com',
+                    onChanged: (v) => _set('egressAllow', v),
+                  ),
                 ),
+              _switch(
+                'decision',
+                'Use a decision model ($decisionModelId)',
+                s.decision,
+                lead:
+                    'When a step fails or reports a blocker, the question "carry on, finish or '
+                    'revise?" goes first to Google’s small decision model; its answer is used only '
+                    'at a probability of 0.8 or more. Never used for consent.',
+                state: !s.decision
+                    ? null
+                    : e.decision
+                    ? 'on: Google'
+                    : widget.onDevice
+                    ? 'off on a device model'
+                    : s.fastAnswers
+                    ? 'off: no replanner to ask'
+                    : e.decisionNeedsGoogleModel
+                    ? 'off: needs a Google model in use'
+                    : _missing('a Google key'),
+                stateOn: e.decision,
+              ),
+              if (needsGoogleKey && !widget.onDevice)
+                googleKeyHere
+                    ? Gapped(
+                        gap: 4,
+                        children: [
+                          ApiKeyForm(
+                            key: const ValueKey('key-google-here'),
+                            credentials: widget.credentials,
+                            credentialRef: decisionCredentialRef,
+                            providerType: 'google',
+                            label: 'Google AI Studio key (decision model)',
+                            placeholder: 'AIza…',
+                            onChange: (_) => widget.onKeyChange?.call(),
+                          ),
+                          Note(
+                            '',
+                            spans: [
+                              const TextSpan(
+                                text: 'Kept in this device’s vault, sent only to Google. ',
+                              ),
+                              linkSpan(
+                                context,
+                                'Get a key →',
+                                () => widget.onOpenLink?.call('https://aistudio.google.com/apikey'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      )
+                    : const Lead('To switch it on, connect Google AI in Providers.'),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ── Memory ────────────────────────────────────────────────────────────────
+
+  Widget _memory(BuildContext context) {
+    final s = _s;
+    final look = DemoLook.read(context);
+    return AppSection(
+      title: 'Memory',
+      children: [
+        _switch(
+          'learning',
+          'Let the agent learn (save lessons as skills)',
+          s.learning,
+          lead:
+              'The agent keeps a notebook on this device: when it solves a problem it writes the '
+              'lesson down as a skill of its own, and the planner sees it from then on. Each '
+              'lesson is written under your consent mode, and you can forget one here.',
+        ),
+        if (s.learning)
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'What it has learned',
+                        style: bodyText(look, weight: FontWeight.w600),
+                      ),
+                    ),
+                    if (widget.lessons.isNotEmpty) AppBadge('${widget.lessons.length}'),
+                  ],
+                ),
+                LearnedSkills(
+                  lessons: widget.lessons,
+                  onForget: widget.onForget,
+                  showTitle: false,
+                  empty: const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Lead('The agent has not written any lessons down yet.'),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -603,10 +538,11 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     return (on: false, text: _missing('a ${chosen.keyLabel ?? 'key'}'));
   }
 
+  /// The In use card's Fast and Smart rows: the light and the strong executor (the app's roles).
   Widget _tiers(BuildContext context) {
     final s = _s;
     final auto = autoTiers(widget.model);
-    Widget tier(String key, String label, bool light) {
+    Widget tier(String key, String label, String hint, bool light) {
       final state = _tierState(light);
       final autoModel = light ? auto.light : auto.strong;
       return Gapped(
@@ -619,54 +555,43 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
               semanticLabel: label,
               value: light ? s.tierLight : s.tierStrong,
               options: [
-                SelectOption(tierAuto, 'auto (${autoModel?.short ?? 'none here'})'),
-                const SelectOption('', 'none'),
+                SelectOption(tierAuto, 'Automatic (${autoModel?.short ?? 'none here'})'),
+                const SelectOption('', 'None'),
                 for (final m in tierModels) SelectOption(m.id, '${m.group} · ${m.label}'),
               ],
               onChanged: (v) => _set(key, v),
             ),
           ),
           StateText(state.text, on: state.on),
+          Lead(hint),
         ],
       );
     }
 
     final e = widget.effect;
-    final anyAuto = s.tierLight == tierAuto || s.tierStrong == tierAuto;
     return Gapped(
-      gap: 6,
+      gap: 12,
       children: [
-        const FieldLabel('Model tiers'),
-        FieldGrid(
-          columns: 2,
-          children: [
-            tier('tierLight', 'Light model', true),
-            tier('tierStrong', 'Strong model', false),
-          ],
-        ),
-        Note(
-          '${e.tiersOn ? 'The planner rates each step: easy ones run on the light model, hard ones on the strong one (it costs more per token), the rest on the model chosen above. A step that fails is retried once on the next stronger model.' : 'Off: every step runs on the model chosen above.'}'
-          '${anyAuto ? ' Auto picks the lightest and the strongest model of the chosen model’s own provider, on the same key.' : ''}',
-        ),
-        // A tier of the chosen model's own provider waits for the key of the Model panel.
-        for (final (tier, m) in [('light', e.lightMissingKey), ('strong', e.strongMissingKey)])
+        tier('tierStrong', 'Smart', 'Hard steps; a failed step is retried on it.', false),
+        tier('tierLight', 'Fast', 'Simple steps, at the lowest cost.', true),
+        // A tier of the chosen model's own provider waits for the key of its provider.
+        for (final (tier, m) in [('Fast', e.lightMissingKey), ('Smart', e.strongMissingKey)])
           if (m != null && m.credentialRef != widget.model.credentialRef)
             Note(
-              'The $tier model is off: no ${m.keyLabel ?? 'key'} saved yet. To use it, choose a '
-              'model of ${m.group} above, save its key, then switch back.',
+              '$tier is off: no ${m.keyLabel ?? 'key'} saved yet. Connect ${m.group} in Providers.',
               tone: NoteTone.warn,
             ),
       ],
     );
   }
 
-  // ── The loop ──────────────────────────────────────────────────────────────
+  // ── Advanced: the loop ────────────────────────────────────────────────────
 
   Widget _loop(BuildContext context) {
     final s = _s;
     final labels = AgentLabels.of(context);
     final modelWindow = widget.model.contextWindow;
-    final columns = MediaQuery.sizeOf(context).width <= 820 ? 2 : 3;
+    final columns = MediaQuery.sizeOf(context).width < 480 ? 1 : 2;
     final thinking = Field(
       label: 'Thinking',
       child: SelectBox<String>(
@@ -690,11 +615,10 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       ),
     );
     return Gapped(
-      gap: 6,
+      gap: 12,
       children: [
-        const FieldLabel('The loop'),
         if (widget.remote)
-          const Note(
+          const Lead(
             'The budgets, the steps and the window: set by the server. The thinking level goes '
             'with each message.',
           ),
@@ -754,42 +678,33 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             ],
           ],
         ),
-        if (!widget.remote)
-          Wrap(
-            spacing: 14,
-            runSpacing: 14,
-            children: [
-              CheckLabel(
-                checked: s.autoCompact,
-                onChanged: (v) => _set('autoCompact', v),
-                label: 'Auto-compact the conversation',
-                tooltip:
-                    'On by default: when the conversation nears the window (85% of it, counting '
-                    'the prompt, the tools and the skills), older turns are summarised so the run '
-                    'goes on.',
-              ),
-              CheckLabel(
-                checked: s.fastAnswers,
-                onChanged: (v) => _set('fastAnswers', v),
-                label: 'Skip the replanner and the final answer',
-                tooltip:
-                    'Off by default, and the one switch that takes capabilities away: the plan and '
-                    'its steps only - no replanning after a failed step and no separate final '
-                    'answer (the step’s own words are the answer; so no decision model either): 2 '
-                    'model calls per turn instead of 3+. The biggest speed-up on a local model, '
-                    'together with Thinking “${labels.t('thinking.none')}”.',
-              ),
-            ],
+        if (!widget.remote) ...[
+          _switch(
+            'autoCompact',
+            'Auto-compact the conversation',
+            s.autoCompact,
+            lead:
+                'When the conversation nears the window (85% of it, with the prompt, the tools '
+                'and the skills), older turns are summarised so the run goes on.',
           ),
+          _switch(
+            'fastAnswers',
+            'Skip the replanner and the final answer',
+            s.fastAnswers,
+            lead:
+                'The plan and its steps only - no replanning after a failed step, no separate '
+                'final answer, no decision model: 2 model calls per turn instead of 3+. The '
+                'biggest speed-up on a local model, with Thinking “${labels.t('thinking.none')}”.',
+          ),
+        ],
       ],
     );
   }
 
-  // ── Chat UI ───────────────────────────────────────────────────────────────
+  // ── Chat: its parts ───────────────────────────────────────────────────────
 
   Widget _chatUi(BuildContext context) {
     final s = _s;
-    final columns = MediaQuery.sizeOf(context).width <= 820 ? 2 : 3;
     const checks = [
       ('showThoughts', 'Thoughts'),
       ('showToolCalls', 'Tool calls'),
@@ -803,11 +718,9 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       ('commands', 'Slash commands'),
       ('orchestrate', '/orchestrate'),
       ('contextMeter', 'Context meter'),
-      ('mcp', 'MCP servers'),
-      ('mcpApps', 'MCP apps'),
     ];
-    // What an agent on a server decides itself: its files, its servers, its graph of agents.
-    const serverOwned = {'filesPanel', 'orchestrate', 'mcp', 'mcpApps'};
+    // What an agent on a server decides itself: its files, its graph of agents.
+    const serverOwned = {'filesPanel', 'orchestrate'};
     bool on(String key) => switch (key) {
       'showThoughts' => s.showThoughts,
       'showToolCalls' => s.showToolCalls,
@@ -820,93 +733,49 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       'commands' => s.commands,
       'orchestrate' => s.orchestrate,
       'contextMeter' => s.contextMeter,
-      'mcp' => s.mcp,
-      'mcpApps' => s.mcpApps,
       _ => s.messageLimit,
     };
-    return Gapped(
-      gap: 6,
+    return AppSection(
+      title: 'The chat',
       children: [
-        const FieldLabel('Chat UI — every part is a prop'),
-        Wrap(
-          spacing: 14,
-          runSpacing: 14,
-          children: [
-            for (final (key, label) in checks)
-              if (!(widget.remote && serverOwned.contains(key)))
-                CheckLabel(
-                  key: ValueKey('check-$key'),
-                  checked: on(key),
-                  onChanged: (v) => _set(key, v),
-                  label: label,
-                ),
-          ],
+        const Lead('Every part of the chat is a switch: off, it is not there.'),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Gapped(
+            gap: 0,
+            children: [
+              for (final (key, label) in checks)
+                if (!(widget.remote && serverOwned.contains(key))) _switch(key, label, on(key)),
+            ],
+          ),
         ),
         if (widget.remote)
-          const Note(
-            'Files, MCP servers and their apps, /orchestrate: set by the server.',
+          const Lead(
+            'Files and /orchestrate: set by the server.',
             key: ValueKey('chatui-by-server'),
           ),
-        FieldGrid(
-          columns: columns,
-          children: [
-            Field(
-              label: 'Chat language',
-              child: SelectBox<String>(
-                key: const ValueKey('select-lang'),
-                semanticLabel: 'Chat language',
-                value: s.lang,
-                options: [
-                  for (final tag in agentLabelLocales) SelectOption(tag, languageNames[tag] ?? tag),
-                ],
-                onChanged: (v) => _set('lang', v),
-              ),
-            ),
-            Field(
-              label: 'Chat skin',
-              child: SelectBox<String>(
-                key: const ValueKey('select-skin'),
-                semanticLabel: 'Chat skin',
-                value: s.skin,
-                options: const [
-                  SelectOption('default', 'Default'),
-                  SelectOption('glass', 'Liquid glass'),
-                ],
-                onChanged: (v) => _set('skin', v),
-              ),
-            ),
-            // The Flutter chat has what the web demo's dark-only page does not show: the seven
-            // presets and the light scheme.
-            Field(
-              label: 'Preset',
-              child: SelectBox<String>(
-                key: const ValueKey('select-preset'),
-                semanticLabel: 'Preset',
-                value: s.preset,
-                options: [
-                  const SelectOption('default', 'Default'),
-                  for (final id in chatPresetIds)
-                    SelectOption(id, '${id[0].toUpperCase()}${id.substring(1)}'),
-                ],
-                onChanged: (v) => _set('preset', v),
-              ),
-            ),
-            Field(
-              label: 'Light or dark',
-              child: SelectBox<String>(
-                key: const ValueKey('select-theme'),
-                semanticLabel: 'Light or dark',
-                value: s.theme,
-                options: const [
-                  SelectOption('auto', 'As the device'),
-                  SelectOption('light', 'Light'),
-                  SelectOption('dark', 'Dark'),
-                ],
-                onChanged: (v) => _set('theme', v),
-              ),
-            ),
-          ],
+      ],
+    );
+  }
+
+  // ── MCP servers: the switches ─────────────────────────────────────────────
+
+  Widget _mcp(BuildContext context) {
+    final s = _s;
+    if (widget.remote) {
+      return const Lead('Set by the server.', key: ValueKey('mcp-by-server'));
+    }
+    return Gapped(
+      gap: 0,
+      children: [
+        _switch(
+          'mcp',
+          'MCP servers',
+          s.mcp,
+          lead: 'Your servers’ tools go to the agent; their questions come to the chat.',
         ),
+        if (s.mcp)
+          _switch('mcpApps', 'MCP apps', s.mcpApps, lead: 'A server’s apps, drawn in the chat.'),
       ],
     );
   }
@@ -917,35 +786,45 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     final look = DemoLook.read(context);
     final s = _s;
     final builtin = {for (final b in builtinSkills) b.name};
-    return Gapped(
-      gap: 6,
+    return AppSection(
+      title: 'Skills',
       children: [
-        const FieldLabel('Skills'),
-        Gapped(
-          gap: 4,
-          children: [
-            for (final skill in s.allSkills)
-              Row(
-                children: [
-                  Expanded(
-                    child: CheckLabel(
-                      key: ValueKey('skill-${skill.name}'),
-                      checked: s.enabledSkills.contains(skill.name),
-                      onChanged: (v) => _toggleSkill(skill.name, v),
-                      code: skill.name,
-                      label: ' — ${skill.description}',
-                      tooltip: skill.content.length > 600
-                          ? '${skill.content.substring(0, 600)}…'
-                          : skill.content,
+        const Lead(
+          'Instructions the agent reads when a task calls for them. Text only: nothing in a skill '
+          'is run.',
+        ),
+        for (final skill in s.allSkills)
+          AppCard(
+            child: Gapped(
+              gap: 8,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        skill.name,
+                        style: look.text(size: 15, weight: FontWeight.w600, mono: true),
+                      ),
                     ),
-                  ),
-                  if (!builtin.contains(skill.name)) ...[
-                    const SizedBox(width: 8),
-                    PanelButton(
+                    AppBadge(builtin.contains(skill.name) ? 'Built in' : 'Yours'),
+                    const SizedBox(width: 4),
+                    AppSwitch(
+                      key: ValueKey('skill-${skill.name}'),
+                      value: s.enabledSkills.contains(skill.name),
+                      onChanged: (v) => _toggleSkill(skill.name, v),
+                      semanticLabel: skill.name,
+                    ),
+                  ],
+                ),
+                Lead(skill.description),
+                if (!builtin.contains(skill.name))
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AppButton(
                       key: ValueKey('remove-${skill.name}'),
-                      label: 'remove',
-                      ghost: true,
+                      label: 'Remove',
                       small: true,
+                      danger: true,
                       onPressed: () => widget.update({
                         'customSkills': [
                           for (final c in _customMaps)
@@ -954,105 +833,79 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                         'enabledSkills': [...s.enabledSkills.where((n) => n != skill.name)],
                       }),
                     ),
-                  ],
-                ],
-              ),
-          ],
-        ),
-        // `.agentset__add`: a <details> - its summary, then its blocks one under another.
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              button: true,
-              expanded: _addOpen,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _addOpen = !_addOpen),
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 14,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: DisclosureMarker(open: _addOpen, color: look.muted, size: 8),
-                        ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          'Add a skill (SKILL.md)',
-                          style: look.text(size: 13, color: look.muted),
-                        ),
-                      ),
-                    ],
                   ),
-                ),
-              ),
+              ],
             ),
-            if (_addOpen) ...[
-              // `.agentset__textarea`: margin 8px 0, and it sits on a line of its own.
-              const SizedBox(height: 8),
-              TextArea(
-                key: const ValueKey('skill-draft'),
-                semanticLabel: 'SKILL.md',
-                value: _draft,
-                placeholder: skillTemplate,
-                onChanged: (v) => setState(() => _draft = v),
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AppButton(
+            label: _addOpen ? 'Close the form' : 'Add a skill (SKILL.md)',
+            small: true,
+            onPressed: () => setState(() => _addOpen = !_addOpen),
+          ),
+        ),
+        if (_addOpen) ...[
+          TextArea(
+            key: const ValueKey('skill-draft'),
+            semanticLabel: 'SKILL.md',
+            value: _draft,
+            placeholder: skillTemplate,
+            onChanged: (v) => setState(() => _draft = v),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              AppButton(
+                key: const ValueKey('skill-add'),
+                label: 'Add',
+                small: true,
+                primary: true,
+                onPressed: _draft.trim().isEmpty ? null : _addFromDraft,
               ),
-              const SizedBox(height: 5),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  PanelButton(
-                    key: const ValueKey('skill-add'),
-                    label: 'Add',
-                    onPressed: _draft.trim().isEmpty ? null : _addFromDraft,
-                  ),
-                  PanelButton(
-                    label: 'Insert template',
-                    ghost: true,
-                    onPressed: () => setState(() => _draft = skillTemplate),
-                  ),
-                ],
+              AppButton(
+                label: 'Insert template',
+                small: true,
+                ghost: true,
+                onPressed: () => setState(() => _draft = skillTemplate),
               ),
-              if (widget.fetchSkill != null)
-                Padding(
-                  padding: EdgeInsets.zero,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: TextBox(
-                          key: const ValueKey('skill-url'),
-                          semanticLabel: 'SKILL.md address',
-                          value: _skillUrl,
-                          placeholder: '…or import https://…/SKILL.md',
-                          keyboardType: TextInputType.url,
-                          onChanged: (v) => setState(() => _skillUrl = v),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      PanelButton(
-                        key: const ValueKey('skill-import'),
-                        label: 'Import',
-                        onPressed: _skillUrl.trim().isEmpty || _importing
-                            ? null
-                            : () => unawaited(_addFromUrl()),
-                      ),
-                    ],
+            ],
+          ),
+          if (widget.fetchSkill != null)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextBox(
+                    key: const ValueKey('skill-url'),
+                    semanticLabel: 'SKILL.md address',
+                    value: _skillUrl,
+                    placeholder: '…or import https://…/SKILL.md',
+                    keyboardType: TextInputType.url,
+                    onChanged: (v) => setState(() => _skillUrl = v),
                   ),
                 ),
-            ],
-          ],
-        ),
+                const SizedBox(width: 8),
+                AppButton(
+                  key: const ValueKey('skill-import'),
+                  label: 'Import',
+                  small: true,
+                  onPressed: _skillUrl.trim().isEmpty || _importing
+                      ? null
+                      : () => unawaited(_addFromUrl()),
+                ),
+              ],
+            ),
+        ],
         if (_skillError != null) Note(_skillError!, tone: NoteTone.warn),
       ],
     );
   }
+
+  /// Typed text in a form here that is not saved yet (the skill's draft, its address): what
+  /// closing Settings would lose (`hasUnsavedInput`).
+  bool get hasUnsavedInput => _draft.trim().isNotEmpty || _skillUrl.trim().isNotEmpty;
 }
 
 /// `.agentset__grid`: equal columns, 8px apart.

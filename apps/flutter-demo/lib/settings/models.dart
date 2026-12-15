@@ -79,7 +79,9 @@ class ModelOption {
   String get short => label.split(' — ').first;
 }
 
-/// The providers the Flutter demo had before the web demo's list: the Dart core's own types.
+/// The providers of the app (`apps/app`) the web demo's list does not carry, as the Dart core
+/// calls them: DeepSeek, Qwen on Alibaba Cloud Model Studio and Kimi on Moonshot AI (the last two
+/// in a region: `ModelChoice.regions`, the core's `regionBaseUrl`), then your own server.
 const _extraCloudModels = <ModelOption>[
   ModelOption(
     id: 'deepseek-chat',
@@ -94,16 +96,76 @@ const _extraCloudModels = <ModelOption>[
     note: 'DeepSeek’s chat model, called with your own key.',
   ),
   ModelOption(
-    id: 'xai-grok',
-    group: 'xAI',
-    label: 'Grok 4',
-    providerType: 'xai',
-    model: 'grok-4',
-    credentialRef: 'xai',
-    keyLabel: 'xAI API key',
-    keyPlaceholder: 'xai-…',
-    keyUrl: 'https://console.x.ai/',
-    note: 'xAI’s Grok, called with your own key.',
+    id: 'qwen-flash',
+    group: 'Qwen · Alibaba Cloud',
+    label: 'Qwen Flash — fast',
+    providerType: 'qwen',
+    model: 'qwen-flash',
+    credentialRef: 'qwen',
+    keyLabel: 'Model Studio API key',
+    keyPlaceholder: 'sk-…',
+    keyUrl: 'https://modelstudio.console.alibabacloud.com/',
+    note: 'Qwen’s fast model on Alibaba Cloud Model Studio, in the region of your key.',
+    contextWindow: 1000000,
+    rank: 1,
+  ),
+  ModelOption(
+    id: 'qwen-plus',
+    group: 'Qwen · Alibaba Cloud',
+    label: 'Qwen Plus — balanced',
+    providerType: 'qwen',
+    model: 'qwen-plus',
+    credentialRef: 'qwen',
+    keyLabel: 'Model Studio API key',
+    keyPlaceholder: 'sk-…',
+    keyUrl: 'https://modelstudio.console.alibabacloud.com/',
+    note: 'Qwen’s balanced model on Alibaba Cloud Model Studio, in the region of your key.',
+    contextWindow: 1000000,
+    rank: 2,
+  ),
+  ModelOption(
+    id: 'qwen-max',
+    group: 'Qwen · Alibaba Cloud',
+    label: 'Qwen Max — smart',
+    providerType: 'qwen',
+    model: 'qwen-max',
+    credentialRef: 'qwen',
+    keyLabel: 'Model Studio API key',
+    keyPlaceholder: 'sk-…',
+    keyUrl: 'https://modelstudio.console.alibabacloud.com/',
+    note: 'Qwen’s strongest model on Alibaba Cloud Model Studio, in the region of your key.',
+    contextWindow: 128000,
+    rank: 3,
+  ),
+  ModelOption(
+    id: 'kimi-k2_6',
+    group: 'Kimi · Moonshot AI',
+    label: 'Kimi K2.6 — balanced',
+    providerType: 'kimi',
+    model: 'kimi-k2.6',
+    credentialRef: 'kimi',
+    keyLabel: 'Moonshot (Kimi) API key',
+    keyPlaceholder: 'sk-…',
+    keyUrl: 'https://platform.kimi.ai/',
+    note:
+        'Cheap, images and video, thinking you can switch off. No PDFs (convert them first). In '
+        'the region of your key.',
+    contextWindow: 262144,
+    rank: 1,
+  ),
+  ModelOption(
+    id: 'kimi-k3',
+    group: 'Kimi · Moonshot AI',
+    label: 'Kimi K3 — smart',
+    providerType: 'kimi',
+    model: 'kimi-k3',
+    credentialRef: 'kimi',
+    keyLabel: 'Moonshot (Kimi) API key',
+    keyPlaceholder: 'sk-…',
+    keyUrl: 'https://platform.kimi.ai/',
+    note: 'Kimi’s flagship (open weights): always thinks, images and video, a 1M window.',
+    contextWindow: 1048576,
+    rank: 2,
   ),
   ModelOption(
     id: 'own-server',
@@ -121,6 +183,10 @@ const _extraCloudModels = <ModelOption>[
         'http on this device, https elsewhere.',
   ),
 ];
+
+/// The keys of the web demo's list the app offers too (it has no Groq, Cerebras, Mistral or xAI;
+/// its Kimi is the core's own provider, above).
+const _appKeys = {'google', 'anthropic', 'openai', 'openrouter'};
 
 /// The id of the model on this device (one entry: which model is picked in its own list).
 const deviceModelOptionId = 'on-device';
@@ -163,8 +229,12 @@ const serverModelOption = ModelOption(
       'server’s.',
 );
 
-/// Every cloud model: the web demo's list, then this demo's own.
-const List<ModelOption> cloudModels = [...webCloudModels, ..._extraCloudModels];
+/// Every cloud model: the web demo's list of the app's providers, then the app's others.
+final List<ModelOption> cloudModels = [
+  for (final m in webCloudModels)
+    if (_appKeys.contains(m.credentialRef)) m,
+  ..._extraCloudModels,
+];
 
 /// The picker's list for this build: the cloud models, a model on the device where there is an
 /// engine ([device]: `true` = the browser's built-in one, `false` = llama.cpp, null = none), and
