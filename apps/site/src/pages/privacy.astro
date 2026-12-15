@@ -1,56 +1,283 @@
 ---
-// The privacy policy of the browser extensions (Chrome, VS Code), the app and this site. The stores
-// ask for one at a public address; it says what each part handles, where it stays and where it
-// goes - and must stay true to the code (apps/chrome, apps/vscode, apps/app). The date is
+// The privacy policy of the mobile app (AI Agent by dudko.dev, Android and iOS: apps/flutter-demo),
+// the browser extensions (Chrome, VS Code), the web apps on this site and the site itself. Google
+// Play, the App Store and the Chrome Web Store ask for one at a public address; it says what each
+// part handles, where it stays and where it goes - and must stay true to the code (apps/flutter-demo,
+// packages/agent-flutter, apps/chrome, apps/vscode, apps/app, apps/worker, apps/app-sandbox,
+// examples/support-cloudflare). tests/privacy.test.ts holds its key statements. The date is
 // PRIVACY_UPDATED in data/site.ts: change it with the text.
 import Base from '../layouts/Base.astro'
-import { PRIVACY_UPDATED, REPO } from '../data/site'
+import { PRIVACY_UPDATED, REPO, SUPPORT_EMAIL } from '../data/site'
 
-const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB', {
+const effective = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB', {
   day: 'numeric',
   month: 'long',
   year: 'numeric',
   timeZone: 'UTC',
 })
+
+// Each provider's own privacy policy: what it receives is under its terms, not ours.
+const PROVIDERS: [name: string, what: string, href: string][] = [
+  [
+    'Google',
+    'Gemini models and their web search; speech recognition on Android and in Chrome',
+    'https://policies.google.com/privacy',
+  ],
+  ['Anthropic', 'Claude models and their web search', 'https://www.anthropic.com/legal/privacy'],
+  ['OpenAI', 'GPT models, their web search, speech to text', 'https://openai.com/policies/privacy-policy/'],
+  ['OpenRouter', 'models of many makers, through one key', 'https://openrouter.ai/privacy'],
+  [
+    'DeepSeek',
+    'DeepSeek models',
+    'https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html',
+  ],
+  [
+    'Alibaba Cloud',
+    'Qwen models',
+    'https://www.alibabacloud.com/help/en/legal/latest/alibaba-cloud-international-website-privacy-policy',
+  ],
+  ['Moonshot AI', 'Kimi models', 'https://platform.moonshot.ai/docs/agreement/userprivacy'],
+  ['xAI', 'Grok models (the VS Code extension)', 'https://x.ai/legal/privacy-policy'],
+  ['Apple', 'speech recognition on iPhone and iPad', 'https://www.apple.com/legal/privacy/'],
+  ['Hugging Face', 'the models you download to your device', 'https://huggingface.co/privacy'],
+  [
+    'GitHub',
+    'some files of in-browser models (raw.githubusercontent.com)',
+    'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
+  ],
+  [
+    'Cloudflare',
+    'serves this site and runs its support chat and bot check (Turnstile)',
+    'https://www.cloudflare.com/privacypolicy/',
+  ],
+]
 ---
 
 <Base
   title="Privacy policy · dudko.dev agents"
-  description="Privacy policy of Agent by dudko.dev for Chrome and VS Code and the app: your data stays on your device and goes only to the model provider you choose."
+  description="Privacy policy of AI Agent by dudko.dev on Android, iOS, Chrome, VS Code and the web: no accounts, no tracking; your data goes only to the services you choose."
   path="/privacy/"
 >
   <section class="section">
     <article class="wrap wrap--narrow terms">
       <h1>Privacy policy</h1>
-      <p class="terms__date">Last updated: <time datetime={PRIVACY_UPDATED}>{updated}</time></p>
+      <p class="terms__date">
+        Effective date: <time datetime={PRIVACY_UPDATED}>{effective}</time>
+      </p>
       <p class="terms__lead">
-        This policy covers <strong>Agent by dudko.dev</strong> for Chrome and for VS Code, the app
-        at <a href="/app/">/app/</a> and this site - a free, open-source project of{' '}
-        <a href="https://dudko.dev">Siarhei Dudko</a> ("we"). In short: the extensions and the app
-        send nothing to us - no accounts, no analytics -, and we never see your keys, prompts, pages
-        or files. What you ask an agent to work on goes from your device straight to the AI model
-        provider you chose, with your own key. The one thing that does reach a server of ours is
-        the site's <a href="#support-chat">support chat</a>, if you write to it.
+        This policy covers <strong>AI Agent by dudko.dev</strong> for Android and iOS (app id{' '}
+        <code>dev.dudko.agent</code>), <strong>Agent by dudko.dev</strong> for Chrome and for VS
+        Code, the web apps on this site - <a href="/app/">the app</a>,{' '}
+        <a href="/demo/">the live demo</a>, <a href="/demo-flutter/">the Flutter demo</a> and{' '}
+        <a href="/studio/">Pipeline Studio</a> - and this site itself.
       </p>
 
-      <h2>What we collect</h2>
+      <h2 id="short">In short</h2>
+      <ul>
+        <li>
+          There is no server of ours behind the apps. They run on your device or in your browser.
+        </li>
+        <li>
+          What you ask goes from your device directly to the AI provider you picked (Google,
+          OpenAI, Anthropic or another), under your own API key. We never see it.
+        </li>
+        <li>Your keys are stored on your device, encrypted.</li>
+        <li>No accounts, no ads, no analytics and no tracking.</li>
+        <li>
+          One exception, on this site only: the <a href="#support-chat">support chat</a> (the round
+          button at the bottom of the site's pages) is answered by our server, if you write to it.
+        </li>
+      </ul>
+
+      <h2 id="who">Who we are</h2>
       <p>
-        Nothing from the extensions or the app: they send no data to us - no usage statistics, no
-        crash reports, no identifiers. What you write in the site's support chat is the only data
-        we receive (below). We do not sell or rent data, and share it with no one but the services
-        named on this page.
+        The apps are made by <a href="https://dudko.dev">dudko.dev</a> - Siarhei Dudko, I/E
+        Siarhei Dudko ("we", "us"). They are free and open source: anyone can read what they do in{' '}
+        <a href={REPO}>the source code</a>.
       </p>
 
-      <h2>The model provider you choose</h2>
+      <h2 id="collect">What we collect</h2>
       <p>
-        An agent works by sending your messages, and what it reads to answer them, to an AI model.
-        You pick the provider (for example Google, Anthropic, OpenAI or OpenRouter) and give your
-        own API key; the request goes from your browser or editor directly to that provider, under
-        your account with it. That provider's terms and privacy policy apply to what it receives.
-        Nothing is sent to a model until you send a message.
+        <strong>From the apps: nothing.</strong> There is no account to create. The apps send us no
+        usage statistics, no crash reports and no identifiers, show no ads and contain no analytics
+        or tracking code. We never receive your keys, messages, files or answers.
+      </p>
+      <p>
+        <strong>From this site:</strong> the site sets no cookies of its own and loads no analytics
+        or tracking script. Cloudflare, which serves it, processes the technical data of each
+        request (such as your IP address) to deliver and protect it.
+      </p>
+      <p>
+        <strong>What you send us yourself:</strong> what you write in the site's support chat (below)
+        and any e-mail you send us. We use it only to answer you. We do not sell or rent data and
+        share it with no one but the services named on this page.
       </p>
 
-      <h2 id="chrome">The Chrome extension</h2>
+      <h2 id="device">What the app stores on your device</h2>
+      <p>
+        Everything the apps keep stays on your device (or in your browser), in the app's own
+        storage:
+      </p>
+      <ul>
+        <li>
+          <strong>Your API keys</strong>, and the sign-in tokens and header values of MCP servers
+          you add - encrypted. On Android and iOS they are in the system's secure storage: the
+          iOS Keychain, and on Android encrypted with a key held by the Android Keystore. In a
+          browser they are encrypted with AES-GCM under a WebCrypto key that the browser does not
+          let out (non-extractable), kept in IndexedDB. Never in plain text.
+        </li>
+        <li>
+          <strong>Your chats, files, settings</strong>, the assistant's notes and lessons (memory),
+          your own skills and the list of your MCP servers (their addresses, not their secrets).
+        </li>
+        <li><strong>Models you chose to download</strong> to run on your device.</li>
+      </ul>
+      <p>
+        <strong>Backups are files you keep.</strong> The web app can save a backup file to your
+        device when you ask for it; your keys are put in it only if you give a passphrase, and are
+        then encrypted with it. Where that file goes next is up to you - we never receive it. On
+        Android the app opts out of the system's automatic backup. On iPhone and iPad, if you use
+        iCloud Backup or back up to a computer, Apple's backup may include the app's data, under
+        your Apple account.
+      </p>
+
+      <h2 id="where">Where your data goes</h2>
+      <p>Only to the services you set up, and only as part of something you asked for:</p>
+      <ul>
+        <li>
+          <strong>The AI provider you picked.</strong> Your messages, the files you attach and what
+          the agent read to answer go from your device straight to that provider, under your
+          account with it. Nothing is sent to a model until you send a message. You can also point
+          the app at your own server (an OpenAI-compatible model server, or an agent server whose
+          address you enter): then it goes there instead.
+        </li>
+        <li>
+          <strong>Web search</strong> (off by default): the search query the model writes goes to
+          your provider's own search, with your key.
+        </li>
+        <li>
+          <strong>Reading web pages</strong> (<code>web_fetch</code>, in the Android and iOS app): the
+          model may fetch a page only from the sites on its list - by default{' '}
+          <code>en.wikipedia.org</code> and <code>api.github.com</code>; you can change the list or
+          turn it off in Settings. The request goes from your device to that site, which sees it like
+          any visit; what the page says goes to your AI provider as part of the chat.
+        </li>
+        <li>
+          <strong>MCP servers you add</strong> receive the calls the agent makes to their tools (the
+          inputs the model wrote, which can carry parts of your conversation) and the headers or
+          token you set for them. If a server asks you to sign in, its own sign-in page opens in
+          your browser.
+        </li>
+        <li>
+          <strong>Models on your device</strong>: when you choose to download one, it comes from
+          Hugging Face (<code>huggingface.co</code> and its file servers) and, for some in-browser
+          models, from GitHub (<code>raw.githubusercontent.com</code>). The download carries nothing
+          of your chats; a model on your device then answers without sending anything anywhere.
+        </li>
+        <li>
+          <strong>Dictation</strong> uses the speech recognition you pick: your phone's or your
+          browser's own (Apple's on iPhone and iPad, the system's on Android, Google's in Chrome -
+          these may process your voice on their servers), a provider's speech to text with your
+          key, or a model on your device (nothing sent).
+        </li>
+      </ul>
+      <p>Nothing of this goes to us.</p>
+
+      <h2 id="providers">Third-party providers</h2>
+      <p>
+        Each provider handles what it receives under its own terms and privacy policy, which we do
+        not control. The ones the apps can talk to, when you choose them:
+      </p>
+      <ul>
+        {
+          PROVIDERS.map(([name, what, href]) => (
+            <li>
+              <a href={href} rel="noopener">
+                {name}
+              </a>{' '}
+              - {what}
+            </li>
+          ))
+        }
+      </ul>
+      <p>
+        The stores the apps come from (Google Play, the App Store, the Chrome Web Store, the Visual
+        Studio Marketplace) process data under their own policies.
+      </p>
+
+      <h2 id="permissions">Permissions</h2>
+      <ul>
+        <li>
+          <strong>Microphone</strong> (and speech recognition on iOS): asked the first time you tap
+          the microphone to dictate a message. Used only while you dictate. You can turn it off in
+          your system's settings at any time.
+        </li>
+        <li>
+          <strong>Files and photos</strong>: the app reads only the files you pick in the system's
+          file picker (to attach, to import a skill or a model) and saves a file only where you
+          choose. It does not ask for access to all your storage or your photo library.
+        </li>
+        <li>
+          <strong>Internet</strong>: to reach the AI provider, the MCP servers and the sites you set
+          up.
+        </li>
+      </ul>
+      <p>
+        The Chrome extension's access to your tabs and pages is described{' '}
+        <a href="#chrome">below</a>.
+      </p>
+
+      <h2 id="children">Children</h2>
+      <p>
+        The apps are not directed at children. They are for people aged 18 and over: they pass
+        what you write to AI models that can produce any kind of text. We do not knowingly collect
+        data from anyone, and from children least of all.
+      </p>
+
+      <h2 id="security">Security</h2>
+      <p>
+        Keys are encrypted at rest on your device (above) and are sent only to the provider they
+        belong to, over HTTPS. The apps ask before an action that changes something, unless you
+        choose otherwise. No method of storage is perfectly safe: anyone who can unlock your device
+        or your browser profile can use the apps as you. If you think a key has leaked, revoke it at
+        your provider.
+      </p>
+
+      <h2 id="choices">Your choices and deletion</h2>
+      <ul>
+        <li>
+          You choose which provider to use, and can switch web search, page reading, dictation,
+          memory and each MCP server on or off.
+        </li>
+        <li>
+          <strong>Settings → App and data → "Delete everything on this device"</strong> removes your
+          keys, settings, chats, files, notes, lessons and MCP servers from the app. In the Android
+          and iOS app, downloaded models are removed in their own list (Delete); removing the app
+          removes them too. On iOS, delete everything before removing the app: the Keychain can
+          keep keys after an app is gone.
+        </li>
+        <li>A single key can be removed on its own, in the key's settings.</li>
+        <li>
+          What a provider already received is kept under its own policy - ask that provider to
+          delete it.
+        </li>
+        <li>
+          There is nothing of yours on our side to delete, except a support chat conversation
+          (deleted automatically, below) or an e-mail you sent us - ask and we delete it.
+        </li>
+      </ul>
+
+      <h2 id="details">Details for each app</h2>
+
+      <h3 id="mobile">AI Agent by dudko.dev for Android and iOS</h3>
+      <p>
+        The app keeps its data in its own storage on the device: keys and MCP sign-in tokens in the
+        system's secure storage (above), everything else in a database in the app's private folder,
+        and downloaded models in that folder too. It talks only to the providers, servers and sites
+        you set up. It contains no analytics, advertising or crash-reporting library.
+      </p>
+
+      <h3 id="chrome">The Chrome extension</h3>
       <p>
         The extension's side panel is <a href="/app/">the app</a>, built into the extension, with
         tools for your browser added. It keeps its own data, apart from the app on this site: what
@@ -59,33 +286,34 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
       <p>
         <strong>Kept on your device, in the extension's storage.</strong> Your API keys (and the
         header values of MCP servers you add), encrypted in the extension's IndexedDB with a key the
-        browser does not let out (WebCrypto AES-GCM, non-extractable); never in
+        browser does not let out (WebCrypto AES-GCM, non-extractable); never in{' '}
         <code>chrome.storage</code>, Web Storage or a log. The sign-ins to MCP servers that use OAuth
-        (their tokens, encrypted the same way). In IndexedDB too: your chats (until you
-        delete them), the files of the workspace, the assistant's memory (its notes and lessons,
-        while Memory is on), your own skills, the providers' model lists and the search index of
-        your files and chats. The models you download for search by meaning or speech to text are
-        kept in the extension's cache. The app's settings and the list of your MCP servers (their addresses,
+        (their tokens, encrypted the same way). In IndexedDB too: your chats (until you delete
+        them), the files of the workspace, the assistant's memory (its notes and lessons, while
+        Memory is on), your own skills, the providers' model lists and the search index of your
+        files and chats. The models you download for search by meaning or speech to text are kept in
+        the extension's cache. The app's settings and the list of your MCP servers (their addresses,
         never a secret) are in the extension's Web Storage. In <code>chrome.storage.local</code>:
-        your rule for each site (allow, ask, deny), the page-context switches, the DevTools
-        switch and the switch for sites' own tools.
+        your rule for each site (allow, ask, deny), the page-context switches, the DevTools switch
+        and the switch for sites' own tools.
       </p>
       <p>
         <strong>Read only when the agent needs it, and only where you allowed it.</strong> The titles
         and addresses of your open tabs (to list or switch them); on a site you granted with "Allow
-        on &lt;site&gt;", the page's text, its elements, a picture of the visible tab and, with DevTools
-        access you turn on (off by default), the page's console and network log (held in memory, capped,
-        dropped when DevTools detaches). The value of a password or other secret field is never
-        read. With DevTools access on, the agent can also run JavaScript it wrote in a page
-        you granted - only after you see the whole code and allow it, every time; what that code
-        returns goes to the model provider like the rest of the page. The page context (the active tab's address and title, the selected text, the focused
-        element's label - never what is typed in it) is off until you turn it on. With "Use sites'
-        own tools (WebMCP)" on (off by default), the agent can read the list of tools a page you
-        granted offers to agents (their names, descriptions and inputs) and call one - only after
-        you see the site, the tool and its input and allow it, every time; that input goes to the
-        page (and from there wherever that site's own code sends it), and what the tool returns goes
-        to the model provider like the rest of the page. Incognito windows, browser pages and the extension stores are never read or
-        acted on.
+        on &lt;site&gt;", the page's text, its elements, a picture of the visible tab and, with
+        DevTools access you turn on (off by default), the page's console and network log (held in
+        memory, capped, dropped when DevTools detaches). The value of a password or other secret
+        field is never read. With DevTools access on, the agent can also run JavaScript it wrote in
+        a page you granted - only after you see the whole code and allow it, every time; what that
+        code returns goes to the model provider like the rest of the page. The page context (the
+        active tab's address and title, the selected text, the focused element's label - never what
+        is typed in it) is off until you turn it on. With "Use sites' own tools (WebMCP)" on (off by
+        default), the agent can read the list of tools a page you granted offers to agents (their
+        names, descriptions and inputs) and call one - only after you see the site, the tool and its
+        input and allow it, every time; that input goes to the page (and from there wherever that
+        site's own code sends it), and what the tool returns goes to the model provider like the
+        rest of the page. Incognito windows, browser pages and the extension stores are never read
+        or acted on.
       </p>
       <p>
         <strong>Where it goes.</strong> Only to the services you set up, each as part of a request
@@ -96,13 +324,13 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         its tools; when you sign in to such a server, Chrome's sign-in window opens that server's
         page and sends the answer back to this extension only. A model for search by meaning or
         speech to text, when you choose to download one, comes from Hugging Face; your text and
-        recordings then stay on the device. Nothing goes to us. On a site set to Ask (the default) every action on the page
-        is shown to you first and done only after you allow it; typing into a secret field is asked
-        every time, and closing a tab or a window is always asked.
+        recordings then stay on the device. Nothing goes to us. On a site set to Ask (the default)
+        every action on the page is shown to you first and done only after you allow it; typing
+        into a secret field is asked every time, and closing a tab or a window is always asked.
       </p>
       <p>
         <strong>Limited use.</strong> The use of information received from Chrome APIs adheres to
-        the
+        the{' '}
         <a
           href="https://developer.chrome.com/docs/webstore/program-policies/limited-use"
           rel="noopener">Chrome Web Store User Data Policy</a
@@ -111,99 +339,94 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         creditworthiness or lending, or for anything else, and no person reads it.
       </p>
 
-      <h2 id="vscode">The VS Code extension</h2>
+      <h3 id="vscode">The VS Code extension</h3>
       <p>
         Your API keys are kept in VS Code's SecretStorage (your system's keychain); settings in VS
         Code's settings. A key you paste in the chat is sent once to the extension (the chat's page
         keeps no copy) and, with it, to that provider's own list of models - to check the key and
-        pick a model; nothing of your project is in that request. The agent reads the files of your workspace that a task needs (never those
-        on its deny list) and sends them to the model provider you chose; the editor context
-        (active file, selection, problems) is off until you turn it on. The code index is off by
-        default: on, after you allow it, your source files are sent in chunks to the embeddings
-        provider you chose and the vectors are kept in the extension's storage on your machine. If
-        you choose "On this device" for it, your code is not sent anywhere: a model
-        (multilingual-e5-small, 129.1 MB) is downloaded once from Hugging Face (huggingface.co) after
-        you allow it - that request carries nothing of your project - and is kept, with the vectors,
-        in the extension's storage on your machine; "Agent: Remove the On-Device Model" deletes it -
-        run it before you uninstall the extension.
-        Web search is off by default: on, the query the model writes goes to your chat provider's
-        own search, with your key. A decision model (the "decision model" setting) is off by
-        default: on, the agent's closed questions - with your request, the plan and the results so
-        far - go to the provider you named (Google's or OpenAI's Decisions API, with that provider's
-        key) or to the server whose address you gave. MCP servers are yours: each is asked about before it starts or is
+        pick a model; nothing of your project is in that request. The agent reads the files of your
+        workspace that a task needs (never those on its deny list) and sends them to the model
+        provider you chose; the editor context (active file, selection, problems) is off until you
+        turn it on. The code index is off by default: on, after you allow it, your source files are
+        sent in chunks to the embeddings provider you chose and the vectors are kept in the
+        extension's storage on your machine. If you choose "On this device" for it, your code is not
+        sent anywhere: a model (multilingual-e5-small, 129.1 MB) is downloaded once from Hugging Face
+        (huggingface.co) after you allow it - that request carries nothing of your project - and is
+        kept, with the vectors, in the extension's storage on your machine; "Agent: Remove the
+        On-Device Model" deletes it - run it before you uninstall the extension. Web search is off by
+        default: on, the query the model writes goes to your chat provider's own search, with your
+        key. A decision model (the "decision model" setting) is off by default: on, the agent's
+        closed questions - with your request, the plan and the results so far - go to the provider
+        you named (Google's or OpenAI's Decisions API, with that provider's key) or to the server
+        whose address you gave. MCP servers are yours: each is asked about before it starts or is
         connected to - a project's servers (its .mcp.json or .vscode/mcp.json) are only listed until
         you switch one on - and what the agent sends a server's tools goes to that server, with the
         headers its definition names; sign-in tokens and the values you type for a project's inputs
-        are kept in SecretStorage. Past chats are kept in VS Code's storage on your machine.
-        Nothing is sent to us.
+        are kept in SecretStorage. Past chats are kept in VS Code's storage on your machine. In VS
+        Code, "Agent: Remove API Key…" deletes a key, "Agent: Clear Code Index" the index and "Agent:
+        Forget the MCP Servers I Allowed or Refused" your answers about MCP servers - run them before
+        you uninstall the extension. Nothing is sent to us.
       </p>
 
-      <h2>The app and this site</h2>
+      <h3 id="web">The web apps on this site</h3>
       <p>
-        The app keeps your keys (encrypted), chats, files, memory and settings in your browser; see
+        The app keeps your keys (encrypted), chats, files, memory and settings in your browser; see{' '}
         <a href="/terms/">the terms</a>, "Your data". A voice of your own for reading answers aloud
         (Settings → Voice, or your own recording in the chat when you ask for it) is made by YOUR
         server: the clip goes to the server address you connected and nowhere else, is kept in your
         browser only if you choose to keep it, and is deleted with the voice. A voice made on your
         device instead (Settings → Voice, "Your voice on this device") never leaves it: its clip is
-        kept in your browser to make the voice, and the model reads there. When you switch a long chat
-        to a model whose context window cannot hold it, the earlier conversation is first summarised
-        - by the model the chat ran on, or, when that one cannot hold it either, by the connected
-        model with the largest window - so that model's provider receives the conversation to
-        summarise it, with your key; the chat names which model did it. A decision model (Settings →
-        Models → Decisions, off by default; in the Chrome extension too) gets the agent's closed
-        questions - your message, or the end of a run's record, and the options: a provider's
-        Decisions API with your key for that provider, a model of your own server, or a classifier
-        downloaded to your device (nothing sent). The site is served by Cloudflare, which
-        processes technical data of each request (such as the IP address) to deliver and protect
-        it. The site sets no cookies of its own and runs no analytics.
+        kept in your browser to make the voice, and the model reads there. When you switch a long
+        chat to a model whose context window cannot hold it, the earlier conversation is first
+        summarised - by the model the chat ran on, or, when that one cannot hold it either, by the
+        connected model with the largest window - so that model's provider receives the
+        conversation to summarise it, with your key; the chat names which model did it. A decision
+        model (Settings → Models → Decisions, off by default; in the Chrome extension too) gets the
+        agent's closed questions - your message, or the end of a run's record, and the options: a
+        provider's Decisions API with your key for that provider, a model of your own server, or a
+        classifier downloaded to your device (nothing sent). PDF reading and picture tracing run in
+        your browser. When you turn on a tool's own interface (an MCP server's app, off by
+        default), it is shown in a sandboxed frame loaded from a page of ours on another site
+        (<code>agent-demo-apps.dudko.workers.dev</code>); that page keeps nothing, and the app in it
+        cannot read your chat, your keys or your files.
+      </p>
+      <p>
+        The live demo offers a sample MCP server of ours (<code>/mcp/demo</code> on this site) to
+        try: if you connect to it, what the agent sends its tools reaches it; it keeps nothing
+        between requests and logs no input. The demos' sign-in to an MCP server uses a public
+        description of the demo (<code>/oauth/client.json</code>) that the server's sign-in service
+        reads; it carries nothing about you.
       </p>
 
       <h2 id="support-chat">The support chat on this site</h2>
       <p>
-        The chat button on this site's pages talks to our support server
-        (<code>support.agent.dudko.dev</code>, on Cloudflare). What you write there, and the address
-        and title of the page you are on, are sent to it and to the AI model it uses to answer
-        (through Cloudflare's AI Gateway). Before the first message Cloudflare Turnstile checks that
+        The chat button on this site's pages is the one part that talks to a server of ours
+        (<code>support.agent.dudko.dev</code>, on Cloudflare), and only once you open it and write.
+        What you write there, and the address and title of the page you are on, are sent to it and
+        to the AI model that answers (Anthropic's, through Cloudflare's AI Gateway, under our
+        account and our key - not yours). Before the first message Cloudflare Turnstile checks that
         you are not a bot; the server sets a cookie that keeps your conversation together across
-        tabs. A conversation is kept on the server for up to 30 days after it ends, then deleted.
-        The server's own logs keep no message text; the AI Gateway's request log does, for a short
-        time. If you ask the assistant to contact the author,
-        your message and the contact you give are sent to the author by e-mail. Do not write
-        personal or confidential data you do not want to share.
+        tabs. A conversation ends after a day without messages and is deleted 7 days after it
+        ends. The AI Gateway's request log keeps messages for a short time; the server's own error
+        log can quote a short piece of a failed request (at most 300 characters, keys removed). If
+        you ask the assistant to contact the author, your message and the contact you give are sent
+        to the author by e-mail. Do not write personal or confidential data you do not want to
+        share.
       </p>
 
-      <h2>Deleting your data</h2>
+      <h2 id="changes">Changes</h2>
       <p>
-        Removing the Chrome extension deletes everything it stored; Settings → App and data →
-        "Delete everything on this device" in its side panel deletes the app's part of it there. In VS Code, "Agent: Remove API
-        Key…" deletes a key, "Agent: Clear Code Index" the index, "Agent: Remove the On-Device Model"
-        the model on this device and "Agent: Forget the MCP Servers I Allowed or Refused" your answers about MCP
-        servers - run them before you uninstall the extension.
-        What a model provider received is kept under its own policy - ask that provider.
+        If what the apps do with data changes, this page changes with it, and the effective date at
+        the top says when. The history of this page is public, in <a href={REPO}>the source code</a
+        >. Warranty and liability are governed by the <a href="/terms/">terms of use</a>.
       </p>
 
-      <h2>Others' services</h2>
+      <h2 id="contact">Contact</h2>
       <p>
-        The model providers you connect, Cloudflare (which serves this site and the support chat),
-        and the stores the extensions come from (the Chrome Web Store, the Visual Studio
-        Marketplace) process data under their own terms and privacy policies, which we do not
-        control and are not responsible for.
-      </p>
-
-      <h2>Children</h2>
-      <p>
-        These tools are not directed at children under 13, and we knowingly collect nothing from
-        anyone.
-      </p>
-
-      <h2>Changes and contact</h2>
-      <p>
-        Everything here is provided as is, without warranty; warranty and liability are governed by
-        the <a href="/terms/">terms of use</a>. This policy may change; the date at the top says
-        when it last did. Questions: <a
-          href={`${REPO}/issues`}>the project's issues on GitHub</a
-        >.
+        Questions about privacy, or a request to delete something we hold: <a
+          href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a
+        >. You can also open an issue in <a href={`${REPO}/issues`}>the project on GitHub</a> (it is
+        public: do not put personal data there).
       </p>
     </article>
   </section>
@@ -221,10 +444,29 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
     font-size: var(--text-xl);
     line-height: var(--leading-tight);
   }
-  .terms p {
-    margin: 0 0 var(--space-4);
+  .terms h3 {
+    margin: var(--space-6) 0 var(--space-3);
+    scroll-margin-top: 6rem;
+    font-size: var(--text-lg);
+    line-height: var(--leading-tight);
+  }
+  .terms p,
+  .terms li {
     color: var(--c-text-muted);
     line-height: var(--leading-normal);
+  }
+  .terms p {
+    margin: 0 0 var(--space-4);
+  }
+  .terms ul {
+    margin: 0 0 var(--space-4);
+    padding-left: var(--space-6);
+  }
+  .terms li + li {
+    margin-top: var(--space-2);
+  }
+  .terms strong {
+    color: var(--c-text);
   }
   .terms__date {
     font-size: var(--text-sm);
@@ -233,7 +475,8 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
     padding-bottom: var(--space-6);
     border-bottom: 1px solid var(--c-border);
   }
-  .terms code {
+  .terms code,
+  .terms a {
     overflow-wrap: anywhere;
   }
 </style>

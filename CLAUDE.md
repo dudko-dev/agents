@@ -340,9 +340,13 @@ package, six private apps and private examples (with their shared package):
   build) - run it after a visible change to one of those pages and commit the PNGs. A card's words
   sit in the centre 630×630 square (the crop Telegram and WhatsApp show); the script measures them
   and refuses a card whose words leave it (`scripts/og-safe.mjs`, pinned by `tests/seo.test.ts`).
-  `/privacy/` (`src/pages/privacy.astro`, its date `PRIVACY_UPDATED`) is the privacy policy of the
-  extensions (the stores link it), the app and the site: what each keeps, reads and sends where - a
-  change to that in `apps/chrome`, `apps/vscode` or `apps/app` changes the page in the same PR.
+  `/privacy/` (`src/pages/privacy.astro`, its effective date `PRIVACY_UPDATED`, its contact
+  `SUPPORT_EMAIL`) is the privacy policy of the mobile app (AI Agent by dudko.dev, `apps/flutter-demo`
+  on Android and iOS), the extensions (the stores link it), the web apps and the site: what each
+  keeps, reads and sends where - a change to that in `apps/flutter-demo`, `packages/agent-flutter`,
+  `apps/chrome`, `apps/vscode`, `apps/app` or the support Worker changes the page in the same PR.
+  Every page's footer links it (`Base.astro`, and the docs' `DocsFooter.astro`);
+  `tests/privacy.test.ts` and `e2e/privacy.spec.ts` hold its key statements and the links.
   `/terms/` (`src/pages/terms.astro`) is the terms of use - a free open-source project (commercial use of the code allowed by MIT), as is,
   no warranty or liability, your keys and providers, the model's output, data on the device, and
   the two converters the app uses (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: PolyForm
