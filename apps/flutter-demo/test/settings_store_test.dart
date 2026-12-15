@@ -1,0 +1,236 @@
+// GUARD: a key is only ever in the vault. What the settings write to the demo's database is
+// built field by field from the known settings, an address is stored without credentials, and a
+// text that looks like a credential is not written down - whatever was put into the settings.
+// The widget half (a key typed into the page's key form) is in `demo_app_test.dart`.
+
+import 'dart:convert';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_demo/app/look.dart';
+import 'package:dudko_agent_demo/app/providers.dart';
+import 'package:dudko_agent_demo/settings/demo_settings.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart';
+
+// Shaped like keys, made here: no real credential is in this file.
+final fakeKey = 'sk-${'t3st' * 8}';
+final fakeGoogleKey = 'AIza${'Zz09' * 9}';
+
+Future<String> dump(Database db) async {
+  final records = await StoreRef<String, Object?>.main().find(db);
+  return jsonEncode({for (final r in records) r.key: r.value});
+}
+
+void main() {
+  late Database db;
+  var n = 0;
+  setUp(() async => db = await databaseFactoryMemory.openDatabase('settings-${n++}'));
+  tearDown(() => db.close());
+
+  test('the settings come back as they were saved', () async {
+    final store = SettingsStore(db);
+    final s = DemoSettings({'maxIterations': 9, 'lang': 'de', 'helpers': false, 'skin': 'glass'});
+    await store.save(s);
+    final back = await store.load();
+    expect(back.overrides, s.overrides);
+    await store.saveModel(
+      const ModelChoice(
+        id: 'own-server',
+        customModelIds: {'own-server': 'llama3'},
+        ownServerUrl: 'http://localhost:11434/v1',
+        backend: 'https://agents.example/api',
+      ),
+    );
+    final model = await store.loadModel();
+    expect(model.id, 'own-server');
+    expect(model.customModelIds, {'own-server': 'llama3'});
+    expect(model.ownServerUrl, 'http://localhost:11434/v1');
+    expect(model.backend, 'https://agents.example/api');
+  });
+
+  test('only the changed, known settings are written', () async {
+    await SettingsStore(db).save(DemoSettings({'maxIterations': 9}));
+    final raw = await StoreRef<String, Object?>.main().record('settings').get(db);
+    expect(raw, {
+      'v': settingsVersion,
+      'set': {'maxIterations': 9},
+    });
+  });
+
+  test('a field that is not a setting never reaches the database', () async {
+    final stored = storableSettings({
+      'maxIterations': 9,
+      'apiKey': fakeKey,
+      'credentials': {'google': fakeGoogleKey},
+    });
+    expect(stored, {'maxIterations': 9});
+    // And not through the settings object either.
+    await SettingsStore(db).save(DemoSettings({'apiKey': fakeKey, 'lang': 'de'}));
+    expect(await dump(db), isNot(contains(fakeKey)));
+  });
+
+  test('a version 1 record is read: what it lacks follows the defaults', () async {
+    await StoreRef<String, Object?>.main().record('settings').put(db, {
+      'v': 1,
+      'set': {'maxIterations': 9, 'history': false},
+    });
+    final s = await SettingsStore(db).load();
+    expect(s.maxIterations, 9);
+    expect(s.history, isFalse);
+    expect(s.thinkingChip && s.attachments && s.dictation && s.commands, isTrue);
+    expect(s.orchestrate && s.contextMeter && s.mcp && s.mcpApps, isTrue);
+    // Saved again, it is this version's record, the new switches kept.
+    await SettingsStore(db).save(DemoSettings({...s.overrides, 'mcp': false}));
+    final stored = await StoreRef<String, Object?>.main().record('settings').get(db) as Map;
+    expect(stored['v'], settingsVersion);
+    final again = await SettingsStore(db).load();
+    expect(again.mcp, isFalse);
+    expect(again.maxIterations, 9);
+  });
+
+  test('a record of a newer version is not guessed at', () async {
+    await StoreRef<String, Object?>.main().record('settings').put(db, {
+      'v': settingsVersion + 1,
+      'set': {'maxIterations': 9},
+    });
+    expect((await SettingsStore(db).load()).maxIterations, defaultSettings['maxIterations']);
+  });
+
+  test('a server\'s session is kept by its address; a credential in its place is not', () async {
+    const url = 'https://agents.example/api';
+    final store = SettingsStore(db);
+    await store.saveModel(const ModelChoice(backend: url, sessions: {url: 'sess-1'}));
+    expect((await store.loadModel()).sessions, {url: 'sess-1'});
+    await store.saveModel(ModelChoice(backend: url, sessions: {url: fakeKey}));
+    expect((await store.loadModel()).sessions, isEmpty);
+    expect(await dump(db), isNot(contains(fakeKey)));
+  });
+
+  test('a server\'s token is bound to https, or http on this computer', () {
+    expect(serverOriginOf('https://agents.example/api'), 'https://agents.example');
+    expect(serverOriginOf('http://127.0.0.1:8787'), 'http://127.0.0.1:8787');
+    expect(serverOriginOf('http://agents.example'), isNull);
+    expect(serverOriginOf('https://user:pass@agents.example'), isNull);
+    expect(serverOriginOf('ftp://agents.example'), isNull);
+  });
+
+  test('a key pasted into the allowed hosts is not written', () async {
+    expect(storableSettings({'egressAllow': 'example.com, $fakeKey'}), isEmpty);
+    expect(storableSettings({'egressAllow': 'example.com'}), {'egressAllow': 'example.com'});
+    await SettingsStore(db).save(DemoSettings({'egressAllow': fakeGoogleKey}));
+    expect(await dump(db), isNot(contains(fakeGoogleKey)));
+  });
+
+  test('a skill that holds a credential is not written', () async {
+    final stored = storableSettings({
+      'customSkills': [
+        {'name': 'deploy', 'description': 'How to deploy.', 'content': 'Use the key $fakeKey.'},
+        {'name': 'tone', 'description': 'Be brief.', 'content': 'Short answers.'},
+      ],
+    });
+    expect((stored['customSkills']! as List).map((s) => (s as Map)['name']), ['tone']);
+    await SettingsStore(db).save(
+      DemoSettings({
+        'customSkills': [
+          {'name': 'deploy', 'description': 'How to deploy.', 'content': 'Use $fakeGoogleKey.'},
+        ],
+      }),
+    );
+    expect(await dump(db), isNot(contains(fakeGoogleKey)));
+  });
+
+  test('a skill is written as its three texts only', () {
+    final stored = storableSettings({
+      'customSkills': [
+        {
+          'name': 'tone',
+          'description': 'Be brief.',
+          'content': 'Short answers.',
+          'files': [
+            {'path': '../../secrets', 'content': 'x'},
+          ],
+          'token': fakeKey,
+        },
+      ],
+    });
+    expect(stored['customSkills'], [
+      {'name': 'tone', 'description': 'Be brief.', 'content': 'Short answers.'},
+    ]);
+  });
+
+  test('a key pasted where a model id or an address goes is not written', () async {
+    await SettingsStore(db).saveModel(
+      ModelChoice(
+        id: 'openrouter-custom',
+        customModelIds: {'openrouter-custom': fakeKey},
+        ownServerUrl: 'https://user:$fakeKey@models.example/v1',
+        backend: 'https://agents.example/api?key=$fakeGoogleKey',
+      ),
+    );
+    final text = await dump(db);
+    expect(text, isNot(contains(fakeKey)));
+    expect(text, isNot(contains(fakeGoogleKey)));
+    final back = await SettingsStore(db).loadModel();
+    expect(back.customModelIds, isEmpty);
+    expect(back.ownServerUrl, '');
+    expect(back.backend, '');
+  });
+
+  test('an address is http(s) without a user part', () {
+    expect(storableAddress('https://models.example/v1'), 'https://models.example/v1');
+    expect(storableAddress('http://localhost:11434/v1'), 'http://localhost:11434/v1');
+    expect(storableAddress('https://user:pass@models.example/v1'), isNull);
+    expect(storableAddress('https://token@models.example/v1'), isNull);
+    expect(storableAddress('file:///etc/passwd'), isNull);
+    expect(storableAddress('javascript:alert(1)'), isNull);
+    expect(storableAddress('not an address'), isNull);
+  });
+
+  test('a database of another version or shape gives the defaults', () async {
+    final records = StoreRef<String, Object?>.main();
+    await records.record('settings').put(db, {
+      'v': 99,
+      'set': {'maxIterations': 9},
+    });
+    expect((await SettingsStore(db).load()).maxIterations, 6);
+    await records.record('settings').put(db, 'nonsense');
+    await records.record('model').put(db, ['nonsense']);
+    expect((await SettingsStore(db).load()).overrides, isEmpty);
+    expect((await SettingsStore(db).loadModel()).id, 'google-flash');
+  });
+
+  test('guard: a region is one the core knows for that provider, or it is not written', () async {
+    final store = SettingsStore(db);
+    await store.saveModel(const ModelChoice(regions: {'qwen': 'cn', 'kimi': 'intl'}));
+    expect((await store.loadModel()).regions, {'qwen': 'cn', 'kimi': 'intl'});
+    // Another provider, a region nobody has, a key pasted in its place: none is written.
+    await store.saveModel(ModelChoice(regions: {'openai': 'cn', 'kimi': 'mars', 'qwen': fakeKey}));
+    expect((await store.loadModel()).regions, isEmpty);
+    expect(await dump(db), isNot(contains(fakeKey)));
+    // ... nor read back from a record that has them.
+    await StoreRef<String, Object?>.main().record('model').put(db, {
+      'id': 'qwen-plus',
+      'regions': {'qwen': 'https://evil.example', 'kimi': 'cn', 'openai': 'cn'},
+    });
+    expect((await store.loadModel()).regions, {'kimi': 'cn'});
+  });
+
+  test('the regions offered are the core\'s own', () {
+    for (final (provider, choices) in [('qwen', qwenRegionChoices), ('kimi', kimiRegionChoices)]) {
+      for (final c in choices) {
+        expect(regionValid(provider, c.value), isTrue, reason: '$provider ${c.value}');
+        expect(Uri.parse(regionBaseUrl(provider, c.value)).scheme, 'https');
+      }
+      // The first is the core's default: a key made without a choice goes there.
+      expect(regionBaseUrl(provider, choices.first.value), regionBaseUrl(provider, null));
+    }
+  });
+
+  test('a look is a combination of the settings, and none is guessed', () {
+    for (final a in Appearance.values) {
+      expect(appearanceOf(DemoSettings(a.patch)), a, reason: a.label);
+    }
+    expect(appearanceOf(DemoSettings({'preset': 'terminal', 'theme': 'dark'})), isNull);
+    expect(appearanceOf(DemoSettings({'theme': 'light'})), isNull);
+  });
+}

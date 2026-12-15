@@ -260,6 +260,23 @@ export interface AppSettings {
    */
   localSearch: boolean
   /**
+   * The tools of Settings → App and data → Tools (`agent/features.ts`), each ON unless the person
+   * turns it off; off, the tool is not given to the agent at all, its built-in skill is not
+   * offered and the instruction does not name it. Added without a version: a record without them
+   * reads as on - nothing changes for anyone until they switch one off.
+   * `runJs`: JavaScript in the sandbox (`run_js`).
+   */
+  runJs: boolean
+  /** SQLite in memory (`run_sql`, `sql_tables`, `sql_load_file`). */
+  runSql: boolean
+  /**
+   * The workspace: the files in this browser - the `fs_*` tools and the tools on its files, the
+   * Files panel, attachments kept as files. Off, an attachment still goes to the model in its
+   * message, only not kept; the files already there are NOT deleted (on again, all of them are
+   * back) - unlike the index of Search my files and chats, which is derived and is deleted.
+   */
+  workspace: boolean
+  /**
    * "Search by meaning" (Settings → Memory, under the index): the text of the indexed files and
    * chats is sent to the provider of `roles.embeddings` with the model of `embeddingModel` - BOTH
    * saved when it is turned on (the ones Settings showed), and only ever changed by the person - to
@@ -369,6 +386,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   memory: true,
   subagents: true,
   localSearch: true,
+  runJs: true,
+  runSql: true,
+  workspace: true,
   semanticSearch: false,
   semanticEngine: 'provider',
   appearance: 'standard',
@@ -570,6 +590,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
     memory: value.memory !== false,
     subagents: value.subagents !== false,
     localSearch: value.localSearch !== false,
+    runJs: value.runJs !== false,
+    runSql: value.runSql !== false,
+    workspace: value.workspace !== false,
     // On only when it was turned on (it sends the person's text and costs money).
     semanticSearch: value.semanticSearch === true,
     // The device only when it was chosen; anything else is the provider, as before.

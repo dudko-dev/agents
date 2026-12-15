@@ -477,6 +477,18 @@ const pt: Catalog = {
   'set.subagents': 'Agentes auxiliares',
   'set.subagentsLead':
     'O assistente pode iniciar ajudantes para partes de uma tarefa. Usam os mesmos modelos, gastam o orçamento desta conversa e pedem autorização antes de fazer alterações, tal como o assistente.',
+  'set.tools': 'Ferramentas',
+  'set.toolsLead':
+    'O que o assistente pode usar neste navegador. Tudo é gratuito e funciona aqui. Se desligar uma, o assistente não a recebe de todo.',
+  'set.runJs': 'Executar JavaScript',
+  'set.runJsLead':
+    'Pequenos programas num ambiente isolado para resultados exatos: contas, datas, contagens, leitura de dados. Um programa não tem acesso à rede.',
+  'set.runSql': 'Tabelas SQL',
+  'set.runSqlLead':
+    'Uma base de dados em memória para dados em linhas e colunas: totais, agrupamentos, classificações. As tabelas duram uma tarefa.',
+  'set.workspace': 'Ficheiros',
+  'set.workspaceLead':
+    'O que anexa fica guardado neste navegador, o assistente pode ler os seus ficheiros e guardar novos, e o painel Ficheiros mostra-os. Desligado, um anexo continua a ir com a mensagem, mas não é guardado, e o assistente não pode ler nem guardar ficheiros. Desligar não apaga nada: os ficheiros ficam e voltam quando o voltar a ligar.',
   'set.data': 'Os seus dados',
   'set.dataText':
     'As chaves, as conversas e as definições ficam neste navegador. As suas mensagens só vão para os fornecedores cujos modelos respondem na conversa, cada um com a sua própria chave.',

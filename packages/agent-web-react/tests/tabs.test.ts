@@ -302,3 +302,13 @@ test('tabs: the composer says a text waits for the other tab to pick it up - not
   assert.match(back, /Send now/)
   assert.doesNotMatch(back, /pick it up/)
 })
+
+test('showFilesPanel={false}: no Files panel and no button for it, whatever `files` and `defaultFilesOpen` say', () => {
+  const files = new core.VirtualFileSystem({ memory: true })
+  const shown = chat({}, { files, defaultFilesOpen: true })
+  assert.match(shown, /aria-label="Show files"/)
+  assert.match(shown, /awr-chat__files/)
+  const hidden = chat({}, { files, defaultFilesOpen: true, showFilesPanel: false })
+  assert.doesNotMatch(hidden, /Show files/)
+  assert.doesNotMatch(hidden, /awr-chat__files/)
+})

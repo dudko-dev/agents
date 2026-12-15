@@ -153,6 +153,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `chatId` | none | the saved chat to show, named by YOUR page (with `history`): opened when it is saved in this browser, "not on this device" said in words when it is not - nothing created; only a chat id is taken (`isChatId`), anything else is ignored; `undefined` after an id is a new chat; given at mount it opens instead of the latest. See [Link a conversation to your page's address](#link-a-conversation-to-your-pages-address) |
 | `onChatChange` | none | `(chatId \| undefined, { cause })`: the saved chat shown changed - `pick`, `new` (`undefined`: not saved yet), `delete`, `saved` (a new chat's first save), `latest`, `not-here`, `other`. Not called back for what `chatId` asked |
 | `showChatNotHere` | `true` | the "This chat is not on this device" notice (`labels.chatNotHere`, dismissible) |
+| `showFilesPanel` | `true` | the Files panel and its header button; off, `files` still feeds the transcript (pictures, chips) - pass `composer={{ files: undefined }}` too so attachments are not saved |
 | `defaultFilesOpen` | `false` | whether the Files panel starts open |
 | `narrowWidth` | `760` | below this width (px) the side panels overlay the chat; a tap on the shaded chat beside an open one, or Esc, closes it |
 

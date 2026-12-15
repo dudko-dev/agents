@@ -473,6 +473,18 @@ const sk: Catalog = {
   'set.subagents': 'Pomocní agenti',
   'set.subagentsLead':
     'Asistent môže spúšťať pomocníkov pre časti úlohy. Bežia na rovnakých modeloch, míňajú rozpočet tohto chatu a pred zmenami sa pýtajú rovnako ako asistent.',
+  'set.tools': 'Nástroje',
+  'set.toolsLead':
+    'Čo môže asistent používať v tomto prehliadači. Všetko je zadarmo a beží tu. Keď niečo vypnete, asistent to vôbec nedostane.',
+  'set.runJs': 'Spúšťanie JavaScriptu',
+  'set.runJsLead':
+    'Malé programy v izolovanom prostredí pre presné výsledky: počty, dátumy, sčítanie, spracovanie údajov. Program nemá prístup k sieti.',
+  'set.runSql': 'Tabuľky SQL',
+  'set.runSqlLead':
+    'Databáza v pamäti pre údaje v riadkoch a stĺpcoch: súčty, zoskupovanie, poradie. Jej tabuľky vydržia jednu úlohu.',
+  'set.workspace': 'Súbory',
+  'set.workspaceLead':
+    'Čo pripojíte, sa uchová v tomto prehliadači, asistent môže čítať vaše súbory a ukladať nové a panel Súbory ich zobrazuje. Vypnuté: príloha sa so správou stále odošle, ale neuchová sa, a asistent nemôže súbory čítať ani ukladať. Vypnutie nič nemaže: súbory zostanú a po zapnutí sú späť.',
   'set.data': 'Vaše údaje',
   'set.dataText':
     'Kľúče, chaty a nastavenia zostávajú v tomto prehliadači. Správy idú len poskytovateľom, ktorých modely odpovedajú v chate, každému s jeho vlastným kľúčom.',

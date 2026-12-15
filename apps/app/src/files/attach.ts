@@ -106,6 +106,11 @@ export const createAttachConverter =
     t: Translate
     /** The largest original kept in the workspace (default: its cap, `FILE_LIMITS.maxFileBytes`). */
     keepUpTo?: number
+    /**
+     * How the model reads the rest of a long document (`pdfAttachment`'s `reader`): read at each
+     * file - the tools can be switched while the composer is open. Default `run_js`.
+     */
+    reader?: () => 'run_js' | 'fs_read' | 'none'
   }) =>
   async (file: File): Promise<AttachedFile> => {
     const { t } = deps
@@ -132,13 +137,14 @@ export const createAttachConverter =
       })
     const plan = scanPlan(result)
     if (plan.kind === 'none') {
-      const attachment = pdfAttachment(result, name)
+      const attachment = pdfAttachment(result, name, undefined, deps.reader?.())
       hold(attachment.text, attachment.full)
       return { text: attachment.text, name: attachment.name }
     }
     const scannedCount = plan.pages.length + plan.unsent.length
     // A text PDF with scanned pages: its text, whatever comes of the pictures.
-    const textPart = plan.kind === 'mixed' ? pdfAttachment(result, name) : undefined
+    const textPart =
+      plan.kind === 'mixed' ? pdfAttachment(result, name, undefined, deps.reader?.()) : undefined
     const textName = textPart?.name ?? `${stem}.scan.md`
     // The gate: a model that reads no pictures gets none - no worker is started, and both the
     // model and the person are told.

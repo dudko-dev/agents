@@ -27,6 +27,7 @@ import { readBytes } from '../files/workspace.ts'
 import { getPersonClips, isAudioType } from '../voice-clone/person-clips.ts'
 import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
+import { builtinSkillsFor, featuresKey, type ToolFeatures } from '../agent/features.ts'
 import { activeSkills, getSkillsStore, useUserSkills } from '../skills/store.ts'
 import { getFactsStore, useFacts } from '../memory/store.ts'
 import { getLessonsStore, useLessons } from '../memory/lesson-store.ts'
@@ -87,6 +88,8 @@ export default function ChatRoute(props: {
   subagents: boolean
   /** Search my files and chats (Settings → Memory): the local index and its three tools. */
   localSearch: boolean
+  /** run_js, SQL and the workspace (Settings → App and data → Tools): each on or off. */
+  features: ToolFeatures
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
   /** The chat's thinking level (`settings.thinking`; absent: 'auto'), and where a pick goes. */
@@ -112,13 +115,22 @@ export default function ChatRoute(props: {
   useEffect(() => void skillStore.load().catch(() => {}), [skillStore])
   const own = useUserSkills(skillStore)
   const off = props.skillsOff.join('\n')
+  // A built-in skill of a tool switched off (Settings → App and data → Tools) is not offered.
+  const featureKey = featuresKey(props.features)
   const skills = useMemo(
     () => ({
-      list: activeSkills(BUILTIN_SKILLS, own.skills, off ? off.split('\n') : []),
-      // Changes when the stored skills do (`rev`), when they are first read, and with what is off.
-      key: `${own.rev}:${own.skills.map((s) => s.name).join(',')}|${off}`,
+      list: activeSkills(
+        builtinSkillsFor(BUILTIN_SKILLS, props.features),
+        own.skills,
+        off ? off.split('\n') : [],
+      ),
+      // Changes when the stored skills do (`rev`), when they are first read, with what is off and
+      // with the tools' switches.
+      key: `${own.rev}:${own.skills.map((s) => s.name).join(',')}|${off}|${featureKey}`,
     }),
-    [own.skills, own.rev, off],
+    // `featureKey` stands for the switches.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [own.skills, own.rev, off, featureKey],
   )
   // The assistant's notes (another tab's change is read again by the store); with memory off the
   // agent gets none of them, and no tool to keep one - nor its lessons.
@@ -187,6 +199,7 @@ export default function ChatRoute(props: {
     tuning: props.tuning,
     thinking: thinking.level,
     subagents: props.subagents,
+    features: props.features,
     pictures: props.pictures,
     locale,
     languageName: LOCALE_META[locale].name,
@@ -411,6 +424,8 @@ export default function ChatRoute(props: {
         onVoiceSettings={props.onVoiceSettings}
         agent={agent}
         files={files}
+        workspace={props.features.workspace}
+        runJs={props.features.runJs}
         chats={chats}
         operator={props.operator}
         connected={props.connected}

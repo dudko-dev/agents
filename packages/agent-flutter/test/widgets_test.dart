@@ -192,6 +192,38 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('the header\'s slots and a host\'s box for it (the web\'s headerStart / headerEnd)', (
+    tester,
+  ) async {
+    final c = FakeController();
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        title: 'T',
+        headerStart: const Text('brand', key: ValueKey('start')),
+        headerEnd: const Text('gear', key: ValueKey('end')),
+        headerStyle: const ChatHeaderStyle(
+          height: 62,
+          margin: EdgeInsets.all(12),
+          decoration: BoxDecoration(color: Color(0xff123456)),
+        ),
+      ),
+    );
+    final start = tester.getTopLeft(find.byKey(const ValueKey('start')));
+    final title = tester.getTopLeft(find.text('T'));
+    final end = tester.getTopLeft(find.byKey(const ValueKey('end')));
+    // In the web's order: the start slot before the title, the end slot after everything.
+    expect(start.dx, lessThan(title.dx));
+    expect(end.dx, greaterThan(title.dx));
+    final box = find.byKey(const ValueKey('chat-header'));
+    final header = tester.widget<Container>(box);
+    expect(header.decoration, const BoxDecoration(color: Color(0xff123456)));
+    expect(header.margin, const EdgeInsets.all(12));
+    expect(tester.getSize(box).height, 62 + 24, reason: 'its height and its margin');
+    c.dispose();
+  });
+
   testWidgets('the empty state and the label a host gives', (tester) async {
     final c = FakeController();
     await pumpChat(

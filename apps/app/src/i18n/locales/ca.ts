@@ -478,6 +478,18 @@ const ca: Catalog = {
   'set.subagents': 'Agents ajudants',
   'set.subagentsLead':
     "L'assistent pot engegar ajudants per a parts d'una tasca. Funcionen amb els mateixos models, gasten el pressupost d'aquest xat i demanen permís abans dels canvis, igual que l'assistent.",
+  'set.tools': 'Eines',
+  'set.toolsLead':
+    'El que l’assistent pot fer servir en aquest navegador. Tot és gratuït i funciona aquí. Si en desactiveu una, l’assistent no la rep de cap manera.',
+  'set.runJs': 'Executar JavaScript',
+  'set.runJsLead':
+    'Programes petits en un entorn aïllat per obtenir resultats exactes: aritmètica, dates, recomptes, anàlisi de dades. Un programa no té accés a la xarxa.',
+  'set.runSql': 'Taules SQL',
+  'set.runSqlLead':
+    'Una base de dades en memòria per a dades en files i columnes: totals, agrupacions, classificacions. Les taules duren una tasca.',
+  'set.workspace': 'Fitxers',
+  'set.workspaceLead':
+    'El que adjunteu es desa en aquest navegador, l’assistent pot llegir els vostres fitxers i desar-ne de nous, i el tauler Fitxers els mostra. Desactivat, un adjunt continua anant amb el missatge però no es desa, i l’assistent no pot llegir ni desar fitxers. Desactivar-ho no esborra res: els fitxers es queden i tornen quan ho activeu.',
   'set.data': 'Les teves dades',
   'set.dataText':
     'Les claus, els xats i la configuració es queden en aquest navegador. Els teus missatges només van als proveïdors els models dels quals responen al xat, cadascun amb la seva pròpia clau.',

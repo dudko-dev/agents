@@ -7,7 +7,6 @@ import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/chat_commands.dart';
-import 'package:dudko_agent_demo/connect.dart';
 import 'package:dudko_agent_demo/device_models.dart';
 import 'package:dudko_agent_demo/device_models_panel.dart';
 import 'package:dudko_agent_demo/engines/llama_licences.dart';
@@ -16,7 +15,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sembast/sembast_memory.dart' hide Finder;
 
 import 'helpers/fake_device.dart';
 
@@ -350,44 +348,6 @@ void main() {
     expect(find.textContaining('Download'), findsNothing);
     expect(find.text('Choose a GGUF file'), findsNothing);
     expect(host.loads, isEmpty);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the Connect screen: "on this device" opens the picker, the loaded model the chat', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 640) * 2;
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-    final host = FakeHost()..disk[phi.id] = DeviceModelOnDisk(DeviceModelPresence.ready, phi.bytes);
-    final models = DeviceModels(host: host);
-    addTearDown(models.dispose);
-    final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase('models'));
-    AgentConfig? local;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: ConnectScreen(db: db!, onLocal: (c) => local = c, onRemote: (_) {}, models: models),
-      ),
-    );
-    await tester.pump();
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(onDeviceProvider).last);
-    await tester.pumpAndSettle();
-    expect(find.text('API key'), findsNothing, reason: 'no key for a model on the device');
-    expect(find.text('Models on this device'), findsOneWidget);
-    expect(host.loads, isEmpty, reason: 'choosing the entry loads nothing');
-    await tester.ensureVisible(find.text('Load'));
-    await tester.tap(find.text('Load'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Start the chat'));
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Start the chat'));
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    expect(local!.model, same(models.device.model));
-    expect(selectToolMode(models.device.model!), 'prompted');
-    await tester.pump(const Duration(seconds: 1));
     expect(tester.takeException(), isNull);
   });
 
