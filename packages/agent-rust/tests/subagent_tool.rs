@@ -153,7 +153,7 @@ fn usage(input: u64, output: u64, total: u64) -> Usage {
 // ── the tool's shape ─────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
-async fn an_in_process_child_answers_the_task_its_events_and_tokens_reach_the_parent() {
+async fn guard_an_in_process_child_answers_the_task_its_events_and_tokens_reach_the_parent() {
     let server = child_server().await;
     let tool = create_subagent_tool(SubagentToolOptions::in_process(
         "researcher",
@@ -300,8 +300,10 @@ async fn guard_a_profile_is_laid_over_the_config_and_named_in_the_events() {
     )
     .await;
     assert_eq!(out.unwrap(), json!("CHILD FINAL deep-model"));
-    let log = log.lock().unwrap();
-    assert_eq!(of(&log.events, "subagent.start")[0]["profile"], "deep");
+    assert_eq!(
+        of(&log.lock().unwrap().events, "subagent.start")[0]["profile"],
+        "deep"
+    );
 
     // No profile, or an empty one: the base config.
     for input in [json!({"task": "T"}), json!({"task": "T", "profile": ""})] {
@@ -430,7 +432,13 @@ async fn guard_a_child_past_timeout_ms_fails_with_the_cores_text_even_when_it_ig
     options.timeout_ms = Some(100);
     let tool = create_subagent_tool(options).unwrap();
     let started = Instant::now();
-    let (out, log) = call(&tool, json!({"task": "T"}), CancellationToken::new()).await;
+    // Bounded: without the stop the call would never end.
+    let (out, log) = tokio::time::timeout(
+        Duration::from_secs(5),
+        call(&tool, json!({"task": "T"}), CancellationToken::new()),
+    )
+    .await
+    .expect("the time limit ends the call");
     assert!(started.elapsed() < Duration::from_secs(5));
     let err = out.unwrap_err().to_string();
     assert_eq!(err, "subagent \"slow\" timed out after 100ms");
@@ -486,7 +494,12 @@ async fn guard_a_stop_of_the_calling_run_does_not_wait_for_a_dispatch_that_ignor
         stop.cancel();
     });
     let started = Instant::now();
-    let (out, log) = call(&tool, json!({"task": "T"}), cancel).await;
+    let (out, log) = tokio::time::timeout(
+        Duration::from_secs(5),
+        call(&tool, json!({"task": "T"}), cancel),
+    )
+    .await
+    .expect("a stop ends the call");
     assert!(started.elapsed() < Duration::from_secs(5));
     assert!(matches!(out.unwrap_err(), dudko_agent::Error::Aborted(_)));
     let log = log.lock().unwrap();
@@ -549,6 +562,38 @@ async fn guard_a_remote_childs_events_are_checked_capped_and_ignored_after_it_se
     assert_eq!(
         warnings[0]["message"],
         "[subagent] remote: 8 event(s) of the remote child were dropped (not an event, too big, or past 10000)"
+    );
+}
+
+#[tokio::test]
+async fn guard_a_remote_child_is_not_heard_after_it_settles() {
+    let later: Arc<Mutex<Option<Arc<dyn Fn(Value) + Send + Sync>>>> = Arc::default();
+    let keep = later.clone();
+    let tool = create_subagent_tool(SubagentToolOptions::remote(
+        "remote",
+        "Runs elsewhere.",
+        dispatch(move |_, ctx| {
+            let keep = keep.clone();
+            async move {
+                (ctx.emit)(json!({"type": "log", "level": "info", "message": "while working"}));
+                *keep.lock().unwrap() = Some(ctx.emit.clone());
+                answer("done")
+            }
+        }),
+    ))
+    .unwrap();
+    let (out, log) = call(&tool, json!({"task": "T"}), CancellationToken::new()).await;
+    assert_eq!(out.unwrap(), json!("done"));
+    let late = later.lock().unwrap().clone().unwrap();
+    late(json!({"type": "log", "level": "info", "message": "too late"}));
+    let log = log.lock().unwrap();
+    let forwarded = of(&log.events, "subagent.event");
+    assert_eq!(forwarded.len(), 1);
+    assert_eq!(forwarded[0]["event"]["message"], "while working");
+    assert!(
+        !Value::Array(log.events.clone())
+            .to_string()
+            .contains("too late")
     );
 }
 
