@@ -477,13 +477,17 @@ const it: Catalog = {
   'set.subagentsLead':
     "L'assistente può avviare degli aiutanti per parti di un compito. Usano gli stessi modelli, consumano il budget di questa chat e chiedono prima di apportare modifiche, come l'assistente.",
   'set.tools': 'Strumenti',
-  'set.toolsLead': 'Ciò che l’assistente può usare in questo browser. È tutto gratuito e funziona qui. Se ne disattivi uno, l’assistente non lo riceve affatto.',
+  'set.toolsLead':
+    'Ciò che l’assistente può usare in questo browser. È tutto gratuito e funziona qui. Se ne disattivi uno, l’assistente non lo riceve affatto.',
   'set.runJs': 'Eseguire JavaScript',
-  'set.runJsLead': 'Piccoli programmi in un ambiente isolato per risultati esatti: calcoli, date, conteggi, analisi dei dati. Un programma non ha accesso alla rete.',
+  'set.runJsLead':
+    'Piccoli programmi in un ambiente isolato per risultati esatti: calcoli, date, conteggi, analisi dei dati. Un programma non ha accesso alla rete.',
   'set.runSql': 'Tabelle SQL',
-  'set.runSqlLead': 'Un database in memoria per dati in righe e colonne: totali, raggruppamenti, classifiche. Le sue tabelle durano un’attività.',
+  'set.runSqlLead':
+    'Un database in memoria per dati in righe e colonne: totali, raggruppamenti, classifiche. Le sue tabelle durano un’attività.',
   'set.workspace': 'File',
-  'set.workspaceLead': 'Ciò che alleghi resta in questo browser, l’assistente può leggere i tuoi file e salvarne di nuovi, e il pannello File li mostra. Disattivato, un allegato parte comunque con il messaggio ma non viene conservato, e l’assistente non può leggere né salvare file. Disattivarlo non elimina nulla: i tuoi file restano e tornano quando lo riattivi.',
+  'set.workspaceLead':
+    'Ciò che alleghi resta in questo browser, l’assistente può leggere i tuoi file e salvarne di nuovi, e il pannello File li mostra. Disattivato, un allegato parte comunque con il messaggio ma non viene conservato, e l’assistente non può leggere né salvare file. Disattivarlo non elimina nulla: i tuoi file restano e tornano quando lo riattivi.',
   'set.data': 'I tuoi dati',
   'set.dataText':
     'Chiavi, chat e impostazioni restano in questo browser. I tuoi messaggi vanno solo ai fornitori i cui modelli rispondono nella chat, ciascuno con la propria chiave.',

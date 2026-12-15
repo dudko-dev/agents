@@ -483,13 +483,17 @@ const fr: Catalog = {
   'set.subagentsLead':
     "L'assistant peut lancer des auxiliaires pour certaines parties d'une tâche. Ils utilisent les mêmes modèles, consomment le budget de cette discussion et demandent avant toute modification, comme l'assistant.",
   'set.tools': 'Outils',
-  'set.toolsLead': 'Ce que l’assistant peut utiliser dans ce navigateur. Tout est gratuit et fonctionne ici. Désactivez-en un et l’assistant ne le reçoit plus du tout.',
+  'set.toolsLead':
+    'Ce que l’assistant peut utiliser dans ce navigateur. Tout est gratuit et fonctionne ici. Désactivez-en un et l’assistant ne le reçoit plus du tout.',
   'set.runJs': 'Exécuter du JavaScript',
-  'set.runJsLead': 'De petits programmes dans un bac à sable pour des résultats exacts : calculs, dates, comptages, analyse de données. Un programme n’a pas accès au réseau.',
+  'set.runJsLead':
+    'De petits programmes dans un bac à sable pour des résultats exacts : calculs, dates, comptages, analyse de données. Un programme n’a pas accès au réseau.',
   'set.runSql': 'Tables SQL',
-  'set.runSqlLead': 'Une base de données en mémoire pour les données en lignes et colonnes : totaux, regroupements, classements. Ses tables durent le temps d’une tâche.',
+  'set.runSqlLead':
+    'Une base de données en mémoire pour les données en lignes et colonnes : totaux, regroupements, classements. Ses tables durent le temps d’une tâche.',
   'set.workspace': 'Fichiers',
-  'set.workspaceLead': 'Ce que vous joignez est conservé dans ce navigateur, l’assistant peut lire vos fichiers et en enregistrer de nouveaux, et le panneau Fichiers les montre. Désactivé, une pièce jointe part toujours avec votre message mais n’est pas conservée, et l’assistant ne peut ni lire ni enregistrer de fichiers. Le désactiver ne supprime rien : vos fichiers restent et reviennent quand vous le réactivez.',
+  'set.workspaceLead':
+    'Ce que vous joignez est conservé dans ce navigateur, l’assistant peut lire vos fichiers et en enregistrer de nouveaux, et le panneau Fichiers les montre. Désactivé, une pièce jointe part toujours avec votre message mais n’est pas conservée, et l’assistant ne peut ni lire ni enregistrer de fichiers. Le désactiver ne supprime rien : vos fichiers restent et reviennent quand vous le réactivez.',
   'set.data': 'Vos données',
   'set.dataText':
     'Les clés, les discussions et les réglages restent dans ce navigateur. Vos messages ne vont qu’aux fournisseurs dont les modèles répondent dans la discussion, chacun avec sa propre clé.',

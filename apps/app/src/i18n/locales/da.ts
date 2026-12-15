@@ -464,13 +464,17 @@ const da: Catalog = {
   'set.subagentsLead':
     'Assistenten kan starte hjælpere til dele af en opgave. De kører på de samme modeller, bruger denne chats budget og spørger før ændringer, ligesom assistenten.',
   'set.tools': 'Værktøjer',
-  'set.toolsLead': 'Det, assistenten kan bruge i denne browser. Det er gratis og kører her. Slår du et fra, får assistenten det slet ikke.',
+  'set.toolsLead':
+    'Det, assistenten kan bruge i denne browser. Det er gratis og kører her. Slår du et fra, får assistenten det slet ikke.',
   'set.runJs': 'Kør JavaScript',
-  'set.runJsLead': 'Små programmer i en sandkasse til præcise resultater: regning, datoer, optælling, fortolkning af data. Et program har ingen netværksadgang.',
+  'set.runJsLead':
+    'Små programmer i en sandkasse til præcise resultater: regning, datoer, optælling, fortolkning af data. Et program har ingen netværksadgang.',
   'set.runSql': 'SQL-tabeller',
-  'set.runSqlLead': 'En database i hukommelsen til data i rækker og kolonner: summer, gruppering, rangering. Dens tabeller holder én opgave.',
+  'set.runSqlLead':
+    'En database i hukommelsen til data i rækker og kolonner: summer, gruppering, rangering. Dens tabeller holder én opgave.',
   'set.workspace': 'Filer',
-  'set.workspaceLead': 'Det, du vedhæfter, gemmes i denne browser, assistenten kan læse dine filer og gemme nye, og panelet Filer viser dem. Slået fra sendes en vedhæftning stadig med beskeden, men gemmes ikke, og assistenten kan ikke læse eller gemme filer. Det sletter intet at slå det fra: filerne bliver og er tilbage, når du slår det til.',
+  'set.workspaceLead':
+    'Det, du vedhæfter, gemmes i denne browser, assistenten kan læse dine filer og gemme nye, og panelet Filer viser dem. Slået fra sendes en vedhæftning stadig med beskeden, men gemmes ikke, og assistenten kan ikke læse eller gemme filer. Det sletter intet at slå det fra: filerne bliver og er tilbage, når du slår det til.',
   'set.data': 'Dine data',
   'set.dataText':
     'Nøgler, chats og indstillinger bliver i denne browser. Dine beskeder går kun til de udbydere, hvis modeller svarer i chatten, hver med sin egen nøgle.',

@@ -473,13 +473,17 @@ const hu: Catalog = {
   'set.subagentsLead':
     'Az asszisztens segítőket indíthat egy feladat részeire. Ugyanazokon a modelleken futnak, ennek a csevegésnek a keretéből költenek, és változtatás előtt rákérdeznek, ahogy az asszisztens is.',
   'set.tools': 'Eszközök',
-  'set.toolsLead': 'Amit az asszisztens ebben a böngészőben használhat. Mind ingyenes és itt fut. Ha kikapcsol egyet, az asszisztens egyáltalán nem kapja meg.',
+  'set.toolsLead':
+    'Amit az asszisztens ebben a böngészőben használhat. Mind ingyenes és itt fut. Ha kikapcsol egyet, az asszisztens egyáltalán nem kapja meg.',
   'set.runJs': 'JavaScript futtatása',
-  'set.runJsLead': 'Kis programok elszigetelt környezetben a pontos eredményekért: számolás, dátumok, számlálás, adatok feldolgozása. A programnak nincs hálózati hozzáférése.',
+  'set.runJsLead':
+    'Kis programok elszigetelt környezetben a pontos eredményekért: számolás, dátumok, számlálás, adatok feldolgozása. A programnak nincs hálózati hozzáférése.',
   'set.runSql': 'SQL-táblák',
-  'set.runSqlLead': 'Memóriában futó adatbázis sorokba és oszlopokba rendezett adatokhoz: összegek, csoportosítás, rangsor. Táblái egy feladatig élnek.',
+  'set.runSqlLead':
+    'Memóriában futó adatbázis sorokba és oszlopokba rendezett adatokhoz: összegek, csoportosítás, rangsor. Táblái egy feladatig élnek.',
   'set.workspace': 'Fájlok',
-  'set.workspaceLead': 'Amit csatol, ebben a böngészőben marad, az asszisztens olvashatja a fájljait és újakat menthet, a Fájlok panel pedig megmutatja őket. Kikapcsolva a csatolmány továbbra is az üzenettel megy, de nem marad meg, és az asszisztens nem tud fájlokat olvasni vagy menteni. A kikapcsolás semmit sem töröl: a fájlok megmaradnak, és visszakapja őket, amikor bekapcsolja.',
+  'set.workspaceLead':
+    'Amit csatol, ebben a böngészőben marad, az asszisztens olvashatja a fájljait és újakat menthet, a Fájlok panel pedig megmutatja őket. Kikapcsolva a csatolmány továbbra is az üzenettel megy, de nem marad meg, és az asszisztens nem tud fájlokat olvasni vagy menteni. A kikapcsolás semmit sem töröl: a fájlok megmaradnak, és visszakapja őket, amikor bekapcsolja.',
   'set.data': 'Az Ön adatai',
   'set.dataText':
     'A kulcsok, a csevegések és a beállítások ebben a böngészőben maradnak. Az üzenetek csak azokhoz a szolgáltatókhoz jutnak el, amelyek modelljei a csevegésben válaszolnak, mindegyikhez a saját kulcsával.',

@@ -466,13 +466,17 @@ const gn: Catalog = {
   'set.subagentsLead':
     "Pytyvõhára ikatu omoñepyrũ ambue pytyvõhára peteĩ tembiapo pehẽnguépe. Omba'apo umi modelo peteĩchaguápe, oipuru ko chat viru ha oporandu oñemoambue mboyve, pytyvõhára ojapoháicha.",
   'set.tools': 'Tembiporu',
-  'set.toolsLead': 'Mba’e pytyvõhára ikatúva oipuru ko navegador-pe. Opavave ndovaléi mba’eve ha omba’apo ápe. Remboguéramo peteĩ, pytyvõhára ndohupytymo’ãi.',
+  'set.toolsLead':
+    'Mba’e pytyvõhára ikatúva oipuru ko navegador-pe. Opavave ndovaléi mba’eve ha omba’apo ápe. Remboguéramo peteĩ, pytyvõhára ndohupytymo’ãi.',
   'set.runJs': 'JavaScript momba’apo',
-  'set.runJsLead': 'Programa michĩva peteĩ sandbox-pe oñemohenda hag̃ua hekopete: papapy, ára, ñepapa, marandu ñemoñe’ẽ. Programa ndoikekuaái red-pe.',
+  'set.runJsLead':
+    'Programa michĩva peteĩ sandbox-pe oñemohenda hag̃ua hekopete: papapy, ára, ñepapa, marandu ñemoñe’ẽ. Programa ndoikekuaái red-pe.',
   'set.runSql': 'Tabla SQL',
-  'set.runSqlLead': 'Peteĩ banco de datos memoria-pe marandu oĩva fila ha columna-pe g̃uarã: papapy paha, aty, ñemohenda. Itabla opyta peteĩ tembiapo aja.',
+  'set.runSqlLead':
+    'Peteĩ banco de datos memoria-pe marandu oĩva fila ha columna-pe g̃uarã: papapy paha, aty, ñemohenda. Itabla opyta peteĩ tembiapo aja.',
   'set.workspace': 'Archivokuéra',
-  'set.workspaceLead': 'Umi remoirũva oñeñongatu ko navegador-pe, pytyvõhára ikatu omoñe’ẽ ne archivokuéra ha oñongatu ipyahúva, ha panel Archivokuéra ohechauka chupekuéra. Oñembogue jave, pe ñemoirũ oho ne ñe’ẽmondo ndive, ha katu noñeñongatúi, ha pytyvõhára ndaikatúi omoñe’ẽ ni oñongatu archivo. Remboguéramo ndojepe’ái mba’eve: ne archivokuéra opyta ha ou jey remyendýramo.',
+  'set.workspaceLead':
+    'Umi remoirũva oñeñongatu ko navegador-pe, pytyvõhára ikatu omoñe’ẽ ne archivokuéra ha oñongatu ipyahúva, ha panel Archivokuéra ohechauka chupekuéra. Oñembogue jave, pe ñemoirũ oho ne ñe’ẽmondo ndive, ha katu noñeñongatúi, ha pytyvõhára ndaikatúi omoñe’ẽ ni oñongatu archivo. Remboguéramo ndojepe’ái mba’eve: ne archivokuéra opyta ha ou jey remyendýramo.',
   'set.data': 'Ne marandu',
   'set.dataText':
     'Umi clave, chat ha ñemboheko opyta ko navegador-pe. Ne marandu oho umi me’ẽhára imodelo ombohováivape chat-pe añoite, peteĩteĩ ijehegua clave ndive.',

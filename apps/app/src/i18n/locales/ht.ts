@@ -459,13 +459,17 @@ const ht: Catalog = {
   'set.subagentsLead':
     'Asistan an ka lanse asistan pou kèk pati nan yon travay. Yo mache sou menm modèl yo, yo depanse bidjè chat sa a epi yo mande anvan yo fè chanjman, menm jan ak asistan an.',
   'set.tools': 'Zouti',
-  'set.toolsLead': 'Sa asistan an ka itilize nan navigatè sa a. Tout gratis epi yo mache isit la. Si ou fèmen youn, asistan an pa resevwa l ditou.',
+  'set.toolsLead':
+    'Sa asistan an ka itilize nan navigatè sa a. Tout gratis epi yo mache isit la. Si ou fèmen youn, asistan an pa resevwa l ditou.',
   'set.runJs': 'Kouri JavaScript',
-  'set.runJsLead': 'Ti pwogram nan yon espas izole pou rezilta egzak: kalkil, dat, kontaj, analiz done. Yon pwogram pa gen aksè sou rezo a.',
+  'set.runJsLead':
+    'Ti pwogram nan yon espas izole pou rezilta egzak: kalkil, dat, kontaj, analiz done. Yon pwogram pa gen aksè sou rezo a.',
   'set.runSql': 'Tablo SQL',
-  'set.runSqlLead': 'Yon baz done nan memwa pou done an ranje ak kolòn: total, gwoupman, klasman. Tablo li yo dire pou yon travay.',
+  'set.runSqlLead':
+    'Yon baz done nan memwa pou done an ranje ak kolòn: total, gwoupman, klasman. Tablo li yo dire pou yon travay.',
   'set.workspace': 'Fichye',
-  'set.workspaceLead': 'Sa ou tache rete nan navigatè sa a, asistan an ka li fichye ou yo epi anrejistre lòt nouvo, epi panno Fichye a montre yo. Lè l fèmen, yon atachman toujou ale ak mesaj ou a men li pa rete, epi asistan an pa ka li ni anrejistre fichye. Fèmen l pa efase anyen: fichye ou yo rete epi yo tounen lè ou limen l ankò.',
+  'set.workspaceLead':
+    'Sa ou tache rete nan navigatè sa a, asistan an ka li fichye ou yo epi anrejistre lòt nouvo, epi panno Fichye a montre yo. Lè l fèmen, yon atachman toujou ale ak mesaj ou a men li pa rete, epi asistan an pa ka li ni anrejistre fichye. Fèmen l pa efase anyen: fichye ou yo rete epi yo tounen lè ou limen l ankò.',
   'set.data': 'Done ou yo',
   'set.dataText':
     'Kle yo, chat yo ak paramèt yo rete nan navigatè sa a. Mesaj ou yo ale sèlman bay founisè ki gen modèl ki reponn nan chat la, chak ak pwòp kle li.',

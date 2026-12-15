@@ -143,7 +143,8 @@ export const createAttachConverter =
     }
     const scannedCount = plan.pages.length + plan.unsent.length
     // A text PDF with scanned pages: its text, whatever comes of the pictures.
-    const textPart = plan.kind === 'mixed' ? pdfAttachment(result, name, undefined, deps.reader?.()) : undefined
+    const textPart =
+      plan.kind === 'mixed' ? pdfAttachment(result, name, undefined, deps.reader?.()) : undefined
     const textName = textPart?.name ?? `${stem}.scan.md`
     // The gate: a model that reads no pictures gets none - no worker is started, and both the
     // model and the person are told.

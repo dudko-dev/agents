@@ -461,13 +461,17 @@ const tr: Catalog = {
   'set.subagentsLead':
     'Asistan, bir görevin bölümleri için yardımcılar başlatabilir. Aynı modellerde çalışırlar, bu sohbetin bütçesini harcarlar ve değişiklik yapmadan önce sorarlar; tıpkı asistan gibi.',
   'set.tools': 'Araçlar',
-  'set.toolsLead': 'Asistanın bu tarayıcıda kullanabildikleri. Hepsi ücretsizdir ve burada çalışır. Birini kapatırsanız asistan onu hiç almaz.',
+  'set.toolsLead':
+    'Asistanın bu tarayıcıda kullanabildikleri. Hepsi ücretsizdir ve burada çalışır. Birini kapatırsanız asistan onu hiç almaz.',
   'set.runJs': 'JavaScript çalıştırma',
-  'set.runJsLead': 'Kesin sonuçlar için korumalı alanda küçük programlar: aritmetik, tarihler, sayma, veri ayrıştırma. Bir programın ağ erişimi yoktur.',
+  'set.runJsLead':
+    'Kesin sonuçlar için korumalı alanda küçük programlar: aritmetik, tarihler, sayma, veri ayrıştırma. Bir programın ağ erişimi yoktur.',
   'set.runSql': 'SQL tabloları',
-  'set.runSqlLead': 'Satır ve sütunlardaki veriler için bellekte bir veritabanı: toplamlar, gruplama, sıralama. Tabloları bir görev boyunca kalır.',
+  'set.runSqlLead':
+    'Satır ve sütunlardaki veriler için bellekte bir veritabanı: toplamlar, gruplama, sıralama. Tabloları bir görev boyunca kalır.',
   'set.workspace': 'Dosyalar',
-  'set.workspaceLead': 'Eklediğiniz dosyalar bu tarayıcıda saklanır, asistan dosyalarınızı okuyabilir ve yenilerini kaydedebilir, Dosyalar paneli de onları gösterir. Kapalıyken ek yine mesajınızla gider ama saklanmaz ve asistan dosya okuyamaz ya da kaydedemez. Kapatmak hiçbir şeyi silmez: dosyalarınız kalır ve açtığınızda geri gelir.',
+  'set.workspaceLead':
+    'Eklediğiniz dosyalar bu tarayıcıda saklanır, asistan dosyalarınızı okuyabilir ve yenilerini kaydedebilir, Dosyalar paneli de onları gösterir. Kapalıyken ek yine mesajınızla gider ama saklanmaz ve asistan dosya okuyamaz ya da kaydedemez. Kapatmak hiçbir şeyi silmez: dosyalarınız kalır ve açtığınızda geri gelir.',
   'set.data': 'Verileriniz',
   'set.dataText':
     'Anahtarlar, sohbetler ve ayarlar bu tarayıcıda kalır. Mesajlarınız yalnızca modelleri sohbette yanıt veren sağlayıcılara, her birine kendi anahtarıyla gider.',

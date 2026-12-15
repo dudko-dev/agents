@@ -56,7 +56,13 @@ import type { ModelFailure } from './use-unavailable.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
-import { ALL_FEATURES, excludedFor, featuresKey, withFeatures, type ToolFeatures } from './features.ts'
+import {
+  ALL_FEATURES,
+  excludedFor,
+  featuresKey,
+  withFeatures,
+  type ToolFeatures,
+} from './features.ts'
 import { seesToolPictures, withHostInstruction, withHostRules } from '../host/merge.ts'
 import type { PictureChoice } from '../state/settings.ts'
 import {
@@ -799,14 +805,18 @@ export const useAppAgent = (options: {
       toolApproval: {
         mode: options.approvalMode,
         rules: withHostRules(
-          agentRules(extras.mcp.rules, [
-            ...Object.keys(tools),
-            ...Object.keys(hosted?.tools ?? {}),
-            HELPER_TOOL,
-            ...Object.keys(memoryTools),
-            ...Object.keys(knowledgeTools),
-            ...Object.keys(voiceTools),
-          ], features),
+          agentRules(
+            extras.mcp.rules,
+            [
+              ...Object.keys(tools),
+              ...Object.keys(hosted?.tools ?? {}),
+              HELPER_TOOL,
+              ...Object.keys(memoryTools),
+              ...Object.keys(knowledgeTools),
+              ...Object.keys(voiceTools),
+            ],
+            features,
+          ),
           hosted?.rules,
         ),
       },

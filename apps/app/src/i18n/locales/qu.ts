@@ -480,13 +480,17 @@ const qu: Catalog = {
   'set.subagentsLead':
     'Yanapaqqa huk llamkaypa partenkunapaq yanapaqkunata qallarichinman. Kikin modelokunapi llamkanku, kay rimanakuypa qullqinta tukunku, hinallataq manaraq imatapas tikrachispa tapunku, yanapaq hina.',
   'set.tools': 'Llamk’anakuna',
-  'set.toolsLead': 'Kay navegadorpi yanapaqpa llamk’achiyninkuna. Llapanmi mana qullqiyuq, kaypitaq llamk’an. Hukta wañuchiptiykiqa, yanapaqqa manapuni chaskinchu.',
+  'set.toolsLead':
+    'Kay navegadorpi yanapaqpa llamk’achiyninkuna. Llapanmi mana qullqiyuq, kaypitaq llamk’an. Hukta wañuchiptiykiqa, yanapaqqa manapuni chaskinchu.',
   'set.runJs': 'JavaScript purichiy',
-  'set.runJsLead': 'Huch’uy programakuna sapaq k’itipi chiqap tukukuykunapaq: yupay, p’unchawkuna, yupaykuna, willakuykuna t’aqway. Programaqa manan redman yaykunmanchu.',
+  'set.runJsLead':
+    'Huch’uy programakuna sapaq k’itipi chiqap tukukuykunapaq: yupay, p’unchawkuna, yupaykuna, willakuykuna t’aqway. Programaqa manan redman yaykunmanchu.',
   'set.runSql': 'SQL tablakuna',
-  'set.runSqlLead': 'Yuyaypi huk base de datos sequekunapi columnakunapi willakuykunapaq: llapan yupay, huñuy, ñawpachay. Tablankunaqa huk llamk’aylla kawsan.',
+  'set.runSqlLead':
+    'Yuyaypi huk base de datos sequekunapi columnakunapi willakuykunapaq: llapan yupay, huñuy, ñawpachay. Tablankunaqa huk llamk’aylla kawsan.',
   'set.workspace': 'Archivokuna',
-  'set.workspaceLead': 'Imatachus k’askachinki, chayqa kay navegadorpi waqaychakun, yanapaqqa archivoykikunata ñawinchanman, musuqkunatataq waqaychanman, Archivokuna panelpitaq rikuchikun. Wañuchisqa kaptinqa, k’askachisqaqa willakuyniykiwanmi rin, ichaqa mana waqaychakunchu, yanapaqpas manan archivokunata ñawinchanmanchu nitaq waqaychanmanchu. Wañuchiyqa manan imatapas pichanchu: archivoykikunaqa qhepakun, kawsachiptiykitaq kutimun.',
+  'set.workspaceLead':
+    'Imatachus k’askachinki, chayqa kay navegadorpi waqaychakun, yanapaqqa archivoykikunata ñawinchanman, musuqkunatataq waqaychanman, Archivokuna panelpitaq rikuchikun. Wañuchisqa kaptinqa, k’askachisqaqa willakuyniykiwanmi rin, ichaqa mana waqaychakunchu, yanapaqpas manan archivokunata ñawinchanmanchu nitaq waqaychanmanchu. Wañuchiyqa manan imatapas pichanchu: archivoykikunaqa qhepakun, kawsachiptiykitaq kutimun.',
   'set.data': 'Willakuyniykikuna',
   'set.dataText':
     'Llavekuna, chatkuna, kamachinakunapas kay navegadorpi qhipakunku. Willakuyniykikunaqa chatpi kutichiq modelokunayuq quqkunamanllam rinku, sapakama kikin llavenwan.',

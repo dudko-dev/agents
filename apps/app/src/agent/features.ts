@@ -50,10 +50,14 @@ const isFileTool = (name: string) => name.startsWith('fs_')
 export const isToolOff = (name: string, features: ToolFeatures): boolean =>
   (!features.runJs && name === RUN_JS_TOOL) ||
   (!features.runSql && (SQL_TOOLS as readonly string[]).includes(name)) ||
-  (!features.workspace && (isFileTool(name) || (WORKSPACE_TOOLS as readonly string[]).includes(name)))
+  (!features.workspace &&
+    (isFileTool(name) || (WORKSPACE_TOOLS as readonly string[]).includes(name)))
 
 /** A tool set without the tools of the features that are off (the same object when none is). */
-export const withFeatures = <T>(tools: Record<string, T>, features: ToolFeatures): Record<string, T> =>
+export const withFeatures = <T>(
+  tools: Record<string, T>,
+  features: ToolFeatures,
+): Record<string, T> =>
   allOn(features)
     ? tools
     : Object.fromEntries(Object.entries(tools).filter(([name]) => !isToolOff(name, features)))
