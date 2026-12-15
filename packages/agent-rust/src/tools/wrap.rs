@@ -129,6 +129,9 @@ pub struct RunShared {
     /// The writes of the step in flight, while it may be escalated to a stronger tier (else
     /// `None`, and nothing reads it).
     pub(crate) step_writes: Mutex<Option<crate::tiers::StepWrites>>,
+    /// Pages `web_fetch` read in this run (origin + path): provenance for any lesson the run
+    /// writes, recorded by the harness, never named by the model.
+    pub(crate) fetched: Mutex<Vec<String>>,
 }
 
 impl RunShared {
@@ -181,6 +184,23 @@ impl ToolRun {
     /// Cancelled when the run stops.
     pub fn cancel(&self) -> &CancellationToken {
         &self.shared.cancel
+    }
+
+    /// A page `web_fetch` read (origin + path), kept as the provenance of a lesson.
+    pub(crate) fn record_fetched(&self, page: &str) {
+        self.shared.fetched.lock().unwrap().push(page.to_string());
+    }
+
+    /// The pages `web_fetch` read in this run, each once, at most 10.
+    pub(crate) fn fetched(&self) -> Vec<String> {
+        let mut out: Vec<String> = vec![];
+        for page in self.shared.fetched.lock().unwrap().iter() {
+            if !out.contains(page) {
+                out.push(page.clone());
+            }
+        }
+        out.truncate(10);
+        out
     }
 }
 

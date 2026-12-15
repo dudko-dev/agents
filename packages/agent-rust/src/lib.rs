@@ -89,7 +89,14 @@ pub use tools::approval::{
 };
 pub use tools::ask_user::{AskUserAnswer, AskUserConfig, AskUserRequest};
 pub use tools::mode::ToolMode;
+pub use tools::safe_fetch::{
+    EgressError, EgressErrorCode, EgressPolicy, EgressProtocol, FetchError, FetchInit,
+    RedirectMode, ResolvedAddress, SafeFetch, SafeResponse, create_safe_fetch,
+};
 pub use tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
+pub use tools::web_fetch::{
+    WEB_FETCH_TOOL, WebFetchOptions, create_egress_tools, create_web_fetch_tool, html_to_text,
+};
 
 /// The README's example, compiled with the doc tests.
 #[cfg(doctest)]

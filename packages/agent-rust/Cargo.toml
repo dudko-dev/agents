@@ -40,6 +40,10 @@ hyper = { version = "1", default-features = false, features = ["http1", "server"
 hyper-util = { version = "0.1", default-features = false, features = ["tokio", "service", "server-graceful"], optional = true }
 subtle = { version = "2", default-features = false, optional = true }
 futures = "0.3"
+# The safe fetch decodes a compressed answer itself, into a sink that stops at the size cap
+# (`tools/safe_fetch.rs`): gzip / deflate on the pure-Rust backend, brotli's decoder alone.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+brotli-decompressor = "6"
 regex = "1"
 # A private key as the signer of an enterprise client assertion (`mcp/enterprise_key.rs`). In the
 # tree already through rustls: no new crate, only direct use.
@@ -77,3 +81,7 @@ type_complexity = "allow"
 [dev-dependencies]
 # Paused time: the clocks of a call are tested without waiting a minute.
 tokio = { version = "1", features = ["test-util"] }
+# A TLS server on loopback for the safe fetch's HTTPS tests (both in the tree already, through
+# reqwest: no new crate, only direct use; the ring provider, as reqwest's).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }

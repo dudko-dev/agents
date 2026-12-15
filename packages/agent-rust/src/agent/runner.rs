@@ -456,6 +456,13 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
             host.insert(name, tool);
         }
     }
+    // What `egress` switches on (web_fetch); a tool of the same name in `tools` wins. Never for
+    // a helper or a graph node (`seed`): they reach the network through their caller's tools.
+    if seed.is_none()
+        && let Some(tools) = crate::tools::web_fetch::create_egress_tools(config.egress.as_ref())
+    {
+        host.extend(tools);
+    }
     let spawn_built_in =
         host.contains_key(SPAWN_SUBAGENT_TOOL) && !config.tools.contains_key(SPAWN_SUBAGENT_TOOL);
     for (name, tool) in &config.tools {
@@ -1201,6 +1208,7 @@ impl Agent {
             journal: journal.clone(),
             max_tool_output_chars: core.r.compaction.max_tool_output_chars,
             step_writes: Mutex::new(None),
+            fetched: Mutex::new(vec![]),
         });
         if let Some(journal) = &journal {
             journal.attach(emit.clone());

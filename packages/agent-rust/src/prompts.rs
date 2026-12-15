@@ -56,6 +56,8 @@ pub struct ExecutorPromptContext {
     pub updates: Vec<String>,
     /// The executor keeps a notebook of lessons (`save_skill`).
     pub learning: bool,
+    /// With `learning`: `web_fetch` is mounted (the note says it can read documentation).
+    pub learning_fetch: bool,
     pub subagents: Option<String>,
     pub ask_user: Option<String>,
     pub attachments: Option<String>,
@@ -219,8 +221,15 @@ pub fn render_user_messages(texts: &[String]) -> String {
     )
 }
 
-fn executor_learning() -> &'static str {
-    "\n- You keep a notebook of lessons that outlive this task. When you hit a problem and find the way around it - a tool error you resolved, a wrong assumption you corrected, a procedure you had to look up - call save_skill once - before you give your answer - with a short name, when it applies, and what to do next time starting from the approach that works, so the problem does not happen at all (never secrets). If a skill in the SKILLS list covers what you are about to do, load it first. When you are stuck and do not know the fix, look for it before giving up."
+fn executor_learning(fetch: bool) -> String {
+    format!(
+        "\n- You keep a notebook of lessons that outlive this task. When you hit a problem and find the way around it - a tool error you resolved, a wrong assumption you corrected, a procedure you had to look up - call save_skill once - before you give your answer - with a short name, when it applies, and what to do next time starting from the approach that works, so the problem does not happen at all (never secrets). If a skill in the SKILLS list covers what you are about to do, load it first. When you are stuck and do not know the fix, look for it before giving up{}.",
+        if fetch {
+            " (web_fetch can read documentation)"
+        } else {
+            ""
+        }
+    )
 }
 
 const DIRECT_HISTORY_CHARS: usize = 2000;
@@ -292,7 +301,7 @@ pub fn default_executor(ctx: &ExecutorPromptContext) -> PromptParts {
         system.push_str(PROMPTS__EXECUTOR_SKILLS);
     }
     if ctx.learning {
-        system.push_str(executor_learning());
+        system.push_str(&executor_learning(ctx.learning_fetch));
     }
     system.push_str(&section("HELPERS", &ctx.subagents));
     system.push_str(&section("ASKING THE USER", &ctx.ask_user));
