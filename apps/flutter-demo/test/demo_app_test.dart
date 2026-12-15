@@ -1,7 +1,8 @@
-// The page: the settings folded on top of the chat, each control changing the config the agent
-// is BUILT with (`createAgentWith` records it), the model chip switching the model without a new
-// chat, a model on this device through the scripted runtime, the settings kept across a restart,
-// and no overflow at 320 px.
+// The app's shell: the start screen while nothing is connected, a provider's Connect screen,
+// Settings with its tabs - each control changing the config the agent is BUILT with
+// (`createAgentWith` records it) or the chat's own props -, the model chip switching the model
+// without a new chat, a model on this device through the scripted runtime, the settings kept
+// across a restart, and no overflow at 320 px.
 //
 // GUARD (with `settings_store_test.dart`): a key typed into the page goes to the vault and
 // nowhere else - not the demo's database, not a log line.
@@ -9,6 +10,8 @@
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_demo/app/controls.dart';
+import 'package:dudko_agent_demo/app/screens.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/device_models.dart';
 import 'package:dudko_agent_demo/settings/agent_config.dart';
@@ -16,6 +19,7 @@ import 'package:dudko_agent_demo/settings/controls.dart';
 import 'package:dudko_agent_demo/settings/models.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_demo/settings/demo_settings.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -106,8 +110,23 @@ Future<void> settle(WidgetTester tester) async {
   }
 }
 
-Future<void> openAgentSettings(WidgetTester tester) async {
-  await tap(tester, find.textContaining('Agent settings', findRichText: true));
+/// Settings on [tab], from the chat's gear (or the tab of Settings already open).
+Future<void> openSettings(WidgetTester tester, String tab) async {
+  // From a Connect screen above Settings: one level up.
+  if (find.byKey(const ValueKey('settings-screen')).evaluate().isEmpty &&
+      find.byKey(const ValueKey('open-settings')).evaluate().isEmpty) {
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+  }
+  if (find.byKey(const ValueKey('settings-screen')).evaluate().isEmpty) {
+    await tap(tester, find.byKey(const ValueKey('open-settings')));
+  }
+  await tap(tester, find.byKey(ValueKey('tab-$tab')));
+}
+
+/// A provider's Connect screen, from Settings → Providers.
+Future<void> openConnect(WidgetTester tester, String provider) async {
+  await openSettings(tester, 'providers');
+  await tap(tester, find.byKey(ValueKey('connect-$provider')));
 }
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
@@ -132,78 +151,142 @@ Future<void> type(WidgetTester tester, String key, String text) async {
   await settle(tester);
 }
 
-AgentChat chatOf(WidgetTester tester) => tester.widget<AgentChat>(find.byType(AgentChat));
+/// The chat, also under a screen above it.
+AgentChat chatOf(WidgetTester tester) =>
+    tester.widget<AgentChat>(find.byType(AgentChat, skipOffstage: false));
 
 void main() {
-  testWidgets('opens on the chat with the settings folded on top of it', (tester) async {
+  testWidgets('opens on the start screen while nothing is connected', (tester) async {
     final h = await harness(tester, googleKey: false);
-    await pumpApp(tester, h);
-    expect(find.text('Model'), findsOneWidget);
-    expect(find.textContaining('Agent settings', findRichText: true), findsOneWidget);
-    expect(find.byType(AgentChat), findsOneWidget);
-    expect(find.text('add a key'), findsOneWidget);
-    expect(h.built, isEmpty, reason: 'no key, no agent yet');
-    // The agent's settings are folded until asked for.
-    expect(find.text('Tool consent'), findsNothing);
-    await openAgentSettings(tester);
-    for (final group in [
-      'Tool consent',
-      'What the agent can do — all on by default',
-      'Model tiers',
-      'The loop',
-      'Chat UI — every part is a prop',
-      'Skills',
+    final app = await pumpApp(tester, h);
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+    expect(find.byType(AgentChat), findsNothing);
+    for (final id in [
+      'google',
+      'anthropic',
+      'openai',
+      'openrouter',
+      'deepseek',
+      'qwen',
+      'kimi',
+      'own-server',
+      'backend',
     ]) {
-      expect(find.text(group.toUpperCase()), findsOneWidget, reason: group);
+      expect(find.byKey(ValueKey('provider-$id')), findsOneWidget, reason: id);
     }
-    expect(find.text('Reset settings'), findsOneWidget);
+    expect(h.built, isEmpty, reason: 'no key, no agent yet');
+    // A provider's card opens its Connect screen; its key, saved, opens the chat on it.
+    await tap(tester, find.byKey(const ValueKey('provider-anthropic')));
+    expect(find.text('Connect Anthropic'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'test-anthropic');
+    await tester.pump();
+    await tap(tester, find.text('Save'));
+    expect(app.screens, isEmpty);
+    expect(find.byType(AgentChat), findsOneWidget);
+    expect((h.config.model as ProviderModelSpec).providerType, 'anthropic');
+    expect(app.choice.id, 'anthropic-sonnet');
   });
 
   testWidgets('a key typed into the page is in the vault and nowhere else', (tester) async {
     final h = await harness(tester, googleKey: false);
     await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('provider-google')));
     await tester.enterText(find.byType(TextField).first, fakeKey);
     await tester.pump();
     await tap(tester, find.text('Save'));
-    // With its key the model is ready: the card folds, and says so.
-    expect(find.text('key stored ✓'), findsOneWidget);
-    await tap(tester, find.text('Model'));
-    expect(find.text('stored, encrypted'), findsOneWidget);
     expect(h.vault.raw.values.join('\n'), contains(fakeKey), reason: 'the vault has it');
     expect(await tester.runAsync(h.dump), isNot(contains(fakeKey)), reason: 'the database');
     expect(h.logs.join('\n'), isNot(contains(fakeKey)), reason: 'the log');
     expect(find.textContaining(fakeKey, findRichText: true), findsNothing, reason: 'the screen');
-    // ... the field it was typed into is empty again (a field's text is not a Text widget).
-    for (final field in tester.widgetList<EditableText>(find.byType(EditableText))) {
-      expect(field.controller.text, isNot(contains(fakeKey)), reason: 'a field on the screen');
-    }
     // And the agent is built on the model the key is for, the key by its name in the vault.
     final model = h.config.model as ProviderModelSpec;
     expect(model.providerType, 'google');
     expect(model.credentialRef, 'google');
     expect('${h.config}', isNot(contains(fakeKey)));
+    // The provider says so in Settings; its form says the key is kept, and its field is empty.
+    await openSettings(tester, 'providers');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('prow-google')),
+        matching: find.text('Connected'),
+      ),
+      findsOneWidget,
+    );
+    await tap(tester, find.byKey(const ValueKey('connect-google')));
+    expect(find.text('stored, encrypted'), findsOneWidget);
+    for (final field in tester.widgetList<EditableText>(find.byType(EditableText))) {
+      expect(field.controller.text, isNot(contains(fakeKey)), reason: 'a field on the screen');
+    }
     // Changing settings afterwards writes none of it either.
-    await openAgentSettings(tester);
+    await openSettings(tester, 'app');
     await tap(tester, find.byKey(const ValueKey('check-showUsage')));
     expect(await tester.runAsync(h.dump), isNot(contains(fakeKey)));
   });
 
-  testWidgets('a saved key does not stay in the field it was typed into', (tester) async {
-    final h = await harness(tester, googleKey: false);
-    await pumpApp(tester, h);
-    // A card the person opened themselves stays open when the key is saved.
-    await tap(tester, find.text('Model'));
-    await tap(tester, find.text('Model'));
-    await tester.enterText(find.byType(TextField).first, fakeKey);
+  testWidgets('Settings: Back one level up, Close and Esc back to the chat', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('open-settings')));
+    expect(app.screens, ['settings']);
+    await tap(tester, find.byKey(const ValueKey('tab-skills')));
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    expect(find.byType(AgentChat), findsOneWidget);
+    // Two levels: Back goes to Settings, Close to the chat.
+    await openConnect(tester, 'openai');
+    expect(app.screens, ['settings', 'connect']);
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, ['settings']);
+    expect(find.byKey(const ValueKey('settings-screen')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('connect-openai')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(app.screens, isEmpty);
+    // The system's Back (Android's gesture) is one level too.
+    await openConnect(tester, 'openai');
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(app.screens, ['settings']);
+    // Esc closes as Close does.
+    await tap(tester, find.byKey(const ValueKey('connect-openai')));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(app.screens, isEmpty);
+  });
+
+  testWidgets('typed text not saved: leaving asks first', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openConnect(tester, 'openai');
+    await tester.enterText(find.byType(TextField).first, 'sk-not-saved');
     await tester.pump();
-    await tap(tester, find.text('Save'));
-    expect(find.text('stored, encrypted'), findsOneWidget);
-    expect(h.vault.raw.values.join('\n'), contains(fakeKey));
-    final fields = tester.widgetList<EditableText>(find.byType(EditableText)).toList();
-    expect(fields, isNotEmpty);
-    for (final field in fields) {
-      expect(field.controller.text, isNot(contains(fakeKey)));
-    }
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
+    expect(
+      find.text('Close without saving? What you typed in the form will be lost.'),
+      findsOneWidget,
+    );
+    // Esc answers the dialog, not the screen: still there, the text kept.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
+    expect(app.screens, ['settings', 'connect']);
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    expect(app.screens, ['settings']);
+    // A skill's draft is typed text too.
+    await openSettings(tester, 'skills');
+    await tap(tester, find.text('Add a skill (SKILL.md)'));
+    await type(tester, 'skill-draft', '---\nname: x\n---');
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    expect(app.screens, ['settings']);
+    // Nothing typed: no question.
+    await type(tester, 'skill-draft', '');
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
+    expect(app.screens, isEmpty);
   });
 
   testWidgets('tool consent: applied live, the agent is not built again', (tester) async {
@@ -212,7 +295,7 @@ void main() {
     final built = h.built.length;
     expect(built, greaterThan(0));
     expect(h.config.toolApproval?.mode, ToolApprovalMode.askWrites);
-    await openAgentSettings(tester);
+    await openSettings(tester, 'app');
     await tap(tester, find.text('Autopilot'));
     expect(app.settings.approvalMode, 'autopilot');
     expect(app.controller!.value.approvalMode, 'autopilot');
@@ -223,49 +306,50 @@ void main() {
     expect(app.settings.approvalMode, 'read-only');
   });
 
-  testWidgets('what the agent can do: each switch reaches the config', (tester) async {
+  testWidgets('what the agent can do: each switch in its tab reaches the config', (tester) async {
     final h = await harness(tester);
     await pumpApp(tester, h);
     expect(h.config.learning, isNotNull);
     expect(h.config.subagents?.dynamic, isTrue);
     expect(h.config.askUser, isNotNull);
     expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
-    await openAgentSettings(tester);
-    await tap(tester, find.textContaining('Let the agent learn', findRichText: true));
+    await openSettings(tester, 'memory');
+    await tap(tester, find.byKey(const ValueKey('check-learning')));
     expect(h.config.learning, isNull);
-    await tap(tester, find.textContaining('Let it start helpers', findRichText: true));
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
     // The web: the hosts typed are the policy's list; the switch takes the tool away.
     expect((h.config.egress! as EgressPolicy).allow, ['en.wikipedia.org', 'api.github.com']);
-    await tester.enterText(find.byKey(const ValueKey('input-egressAllow')), 'example.com');
-    await settle(tester);
+    await type(tester, 'input-egressAllow', 'example.com');
     expect((h.config.egress! as EgressPolicy).allow, ['example.com']);
-    await tap(tester, find.textContaining('Let it read the web', findRichText: true));
+    await tap(tester, find.byKey(const ValueKey('check-egress')));
     expect(h.config.egress, isNull);
     expect(find.byKey(const ValueKey('input-egressAllow')), findsNothing);
-    await tap(tester, find.textContaining('Let it ask you', findRichText: true));
+    await tap(tester, find.byKey(const ValueKey('check-askUser')));
     expect(h.config.askUser, isNull);
-    await tap(tester, find.textContaining('Use a decision model', findRichText: true));
+    await tap(tester, find.byKey(const ValueKey('check-decision')));
     expect(h.config.decisionModel, isNull);
   });
 
-  testWidgets('model tiers: light and strong, escalation from one to the other', (tester) async {
+  testWidgets('model tiers: Fast and Smart, escalation from one to the other', (tester) async {
     final h = await harness(tester);
     await pumpApp(tester, h);
     final tiers = h.config.executorTiers!;
     expect((tiers[ModelTier.light]! as ProviderModelSpec).model, isNot(isEmpty));
     expect(tiers.keys, containsAll([ModelTier.light, ModelTier.strong]));
-    await openAgentSettings(tester);
-    await choose(tester, 'select-tierLight', 'none');
+    await openSettings(tester, 'models');
+    await choose(tester, 'select-tierLight', 'None');
     expect(h.config.executorTiers!.keys, [ModelTier.strong]);
-    await choose(tester, 'select-tierStrong', 'none');
+    await choose(tester, 'select-tierStrong', 'None');
     expect(h.config.executorTiers, isNull);
   });
 
-  testWidgets('the loop: thinking live, the limits in the config', (tester) async {
+  testWidgets('Advanced: thinking live, the limits in the config', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
-    await openAgentSettings(tester);
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
     final before = h.built.length;
     await choose(tester, 'select-thinking', 'high');
     expect(app.controller!.value.thinking, 'high');
@@ -280,16 +364,16 @@ void main() {
     expect(h.config.maxStepsPerTask, 2);
     await choose(tester, 'select-contextWindowTokens', '32k');
     expect(h.config.compaction?.contextWindowTokens, 32000);
-    await tap(tester, find.textContaining('Auto-compact', findRichText: true));
+    await tap(tester, find.byKey(const ValueKey('check-autoCompact')));
     expect(h.config.compaction?.auto, isFalse);
-    await tap(tester, find.textContaining('Skip the replanner', findRichText: true));
+    await tap(tester, find.byKey(const ValueKey('check-fastAnswers')));
     expect(h.config.replan, isFalse);
     expect(h.config.synthesize, isFalse);
   });
 
-  testWidgets('chat UI: the toggles are the chat\'s own props', (tester) async {
+  testWidgets('App and data: the chat\'s parts, its language and its look', (tester) async {
     final h = await harness(tester);
-    await pumpApp(tester, h);
+    final app = await pumpApp(tester, h);
     final built = h.built.length;
     var chat = chatOf(tester);
     expect(chat.transcript.showThoughts, isTrue);
@@ -299,7 +383,9 @@ void main() {
     expect(chat.showFiles, isTrue);
     expect(chat.longText?.maxInputChars, 4000);
     expect(chat.locale, 'en');
-    await openAgentSettings(tester);
+    await openSettings(tester, 'app');
+    // Standard is the look of a first visit.
+    expect(find.byKey(const ValueKey('look-standard')), findsOneWidget);
     for (final key in [
       'showThoughts',
       'showToolCalls',
@@ -311,8 +397,10 @@ void main() {
       await tap(tester, find.byKey(ValueKey('check-$key')));
     }
     await choose(tester, 'select-lang', 'Deutsch');
-    await choose(tester, 'select-skin', 'Liquid glass');
-    await choose(tester, 'select-theme', 'Light');
+    await tap(tester, find.byKey(const ValueKey('look-glass')));
+    expect(app.settings.skin, 'glass');
+    await tap(tester, find.byKey(const ValueKey('look-paper')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
     chat = chatOf(tester);
     expect(chat.transcript.showThoughts, isFalse);
     expect(chat.transcript.showToolCalls, isFalse);
@@ -322,7 +410,8 @@ void main() {
     expect(chat.showFiles, isFalse);
     expect(chat.longText, isNull);
     expect(chat.locale, 'de');
-    expect(chat.skin, 'glass');
+    expect(chat.preset, 'paper');
+    expect(chat.skin, 'default');
     expect(chat.theme, 'light');
     expect(h.built, hasLength(built), reason: 'the chat\'s look builds no agent');
   });
@@ -331,7 +420,7 @@ void main() {
     final h = await harness(tester);
     await pumpApp(tester, h);
     expect(h.config.skills?.map((s) => s.name), ['precise-answers']);
-    await openAgentSettings(tester);
+    await openSettings(tester, 'skills');
     await tap(tester, find.byKey(const ValueKey('skill-precise-answers')));
     expect(h.config.skills, isNull);
     await tap(tester, find.text('Add a skill (SKILL.md)'));
@@ -363,7 +452,7 @@ void main() {
         return '---\nname: fetched\ndescription: From the web.\n---\nBe kind.';
       },
     );
-    await openAgentSettings(tester);
+    await openSettings(tester, 'skills');
     await tap(tester, find.text('Add a skill (SKILL.md)'));
     await type(tester, 'skill-url', 'http://example.com/SKILL.md');
     await tap(tester, find.byKey(const ValueKey('skill-import')));
@@ -377,14 +466,33 @@ void main() {
   testWidgets('reset brings the defaults back', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
-    await openAgentSettings(tester);
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
     await type(tester, 'input-maxIterations', '9');
+    await openSettings(tester, 'app');
     await tap(tester, find.text('Autopilot'));
     expect(h.config.maxIterations, 9);
-    await tap(tester, find.text('Reset settings'));
+    await tap(tester, find.byKey(const ValueKey('reset')));
     expect(app.settings.overrides, isEmpty);
     expect(h.config.maxIterations, 6);
     expect(app.controller!.value.approvalMode, 'ask-writes');
+  });
+
+  testWidgets('delete everything: keys, settings, chats and servers leave the device', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openSettings(tester, 'app');
+    await tap(tester, find.text('Autopilot'));
+    await tap(tester, find.byKey(const ValueKey('delete-all')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    await settle(tester);
+    expect(h.vault.raw, isEmpty, reason: 'no key is left');
+    expect(app.settings.overrides, isEmpty);
+    expect(await tester.runAsync(() => StoreRef<String, Object?>('settings').count(h.db)), 0);
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
   });
 
   testWidgets('the model chip switches the model in the same chat', (tester) async {
@@ -402,8 +510,8 @@ void main() {
     expect(model.providerType, 'anthropic');
     expect(model.credentialRef, 'anthropic');
     expect(chatOf(tester).model!.value, 'anthropic-sonnet');
-    // The settings' own picker is the same choice.
-    await tap(tester, find.text('Model'));
+    // Settings → Models' Balanced is the same choice.
+    await openSettings(tester, 'models');
     await choose(
       tester,
       'model-select',
@@ -411,7 +519,13 @@ void main() {
     );
     expect(app.controller, same(controller));
     expect((h.config.model as ProviderModelSpec).model, contains('pro'));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
     expect(chatOf(tester).model!.value, 'google-pro');
+    // Providers: "Use for the chat" on a connected provider.
+    await openSettings(tester, 'providers');
+    await tap(tester, find.byKey(const ValueKey('use-anthropic')));
+    expect((h.config.model as ProviderModelSpec).providerType, 'anthropic');
+    expect(app.controller, same(controller));
   });
 
   testWidgets('a model without a key waits for it; the chat stays', (tester) async {
@@ -421,20 +535,37 @@ void main() {
     final built = h.built.length;
     chatOf(tester).model!.onSelect!('openai-sol');
     await settle(tester);
-    expect(find.text('add a key'), findsOneWidget);
     expect(h.built, hasLength(built), reason: 'nothing is built without a key');
     expect(app.controller, same(controller));
-    // The chat stays on the model it has, and the page says so; the chip names that model.
-    expect(find.byKey(const ValueKey('still-on')), findsOneWidget);
+    // The chat stays on the model it has, and Models says so; the chip names that model.
     expect(chatOf(tester).model!.value, 'google-flash');
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('still-on')), findsOneWidget);
     // With its key the chosen model takes over, in the same chat.
-    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'test-openai');
+    await openConnect(tester, 'openai');
     await tester.enterText(find.byType(TextField).first, 'test-openai-2');
     await tester.pump();
     await tap(tester, find.text('Save'));
+    expect(app.screens, isEmpty);
     expect((h.config.model as ProviderModelSpec).providerType, 'openai');
     expect(chatOf(tester).model!.value, 'openai-sol');
     expect(app.controller, same(controller));
+  });
+
+  testWidgets('a region: Qwen\'s key and calls go to the region chosen', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openConnect(tester, 'qwen');
+    await choose(tester, 'region-qwen', 'Beijing (China)');
+    expect(app.choice.regions, {'qwen': 'cn'});
+    await tester.enterText(find.byType(TextField).first, 'test-qwen');
+    await tester.pump();
+    await tap(tester, find.text('Save'));
+    final model = h.config.model as ProviderModelSpec;
+    expect(model.providerType, 'qwen');
+    expect(model.baseURL, regionBaseUrl('qwen', 'cn'));
+    final binding = (await tester.runAsync(h.keys.bindings))!.firstWhere((b) => b.ref == 'qwen');
+    expect(binding.origin, Uri.parse(regionBaseUrl('qwen', 'cn')).origin);
   });
 
   testWidgets('a model on this device: the scripted runtime, one direct step', (tester) async {
@@ -442,8 +573,7 @@ void main() {
     final device = LocalModelController('tiny', createOnDeviceEngine(FakeHost()));
     addTearDown(device.dispose);
     final app = await pumpApp(tester, h, device: device);
-    chatOf(tester).model!.onSelect!(deviceModelOptionId);
-    await settle(tester);
+    await openConnect(tester, 'device');
     expect(find.text('Start the built-in model'), findsOneWidget);
     final before = h.built.length;
     await tap(tester, find.text('Start the built-in model'));
@@ -456,30 +586,30 @@ void main() {
     expect(app.choice.id, deviceModelOptionId);
   });
 
-  testWidgets('the models on this device: the picker in the Model card, the loaded one the chat', (
-    tester,
-  ) async {
-    final h = await harness(tester);
-    final smol = curatedDeviceModels[0];
-    final host = FakeHost()
-      ..disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
-    final models = DeviceModels(host: host);
-    addTearDown(models.dispose);
-    await pumpApp(tester, h, size: const Size(320, 640), models: models);
-    chatOf(tester).model!.onSelect!(deviceModelOptionId);
-    await settle(tester);
-    expect(find.text('API key'), findsNothing, reason: 'no key for a model on the device');
-    expect(find.text('Models on this device'), findsOneWidget);
-    expect(host.loads, isEmpty, reason: 'choosing the entry loads nothing');
-    final before = h.built.length;
-    await tap(tester, find.text('Load'));
-    await settle(tester);
-    expect(h.built.length, greaterThan(before));
-    expect(h.config.model, same(models.device.model));
-    expect(selectToolMode(models.device.model!), 'prompted');
-    expect(h.config.planning, isFalse);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'the models on this device: the picker on its Connect screen, the loaded one the chat',
+    (tester) async {
+      final h = await harness(tester);
+      final smol = curatedDeviceModels[0];
+      final host = FakeHost()
+        ..disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
+      final models = DeviceModels(host: host);
+      addTearDown(models.dispose);
+      await pumpApp(tester, h, size: const Size(320, 640), models: models);
+      await openConnect(tester, 'device');
+      expect(find.text('API key'), findsNothing, reason: 'no key for a model on the device');
+      expect(find.text('Models on this device'), findsOneWidget);
+      expect(host.loads, isEmpty, reason: 'opening the screen loads nothing');
+      final before = h.built.length;
+      await tap(tester, find.text('Load'));
+      await settle(tester);
+      expect(h.built.length, greaterThan(before));
+      expect(h.config.model, same(models.device.model));
+      expect(selectToolMode(models.device.model!), 'prompted');
+      expect(h.config.planning, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('the settings and the model are kept across a restart', (tester) async {
     final h = await harness(tester);
@@ -487,9 +617,11 @@ void main() {
     await pumpApp(tester, h);
     chatOf(tester).model!.onSelect!('anthropic-sonnet');
     await settle(tester);
-    await openAgentSettings(tester);
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('check-helpers')));
+    await tap(tester, find.text('Advanced'));
     await type(tester, 'input-maxIterations', '9');
-    await tap(tester, find.textContaining('Let it start helpers', findRichText: true));
+    await openSettings(tester, 'app');
     await choose(tester, 'select-lang', 'Deutsch');
     await tester.pumpWidget(const SizedBox());
     h.built.clear();
@@ -503,35 +635,43 @@ void main() {
     expect(h.config.subagents, isNull);
   });
 
-  testWidgets('a server: its address connects the chat to it', (tester) async {
+  testWidgets('a server: its address connects the chat; what it decides says so', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
-    chatOf(tester).model!.onSelect!(serverModelOptionId);
-    await settle(tester);
+    await openConnect(tester, 'backend');
     await type(tester, 'backend', 'ftp://agents.example');
     await tap(tester, find.text('Connect'));
     expect(app.controller, isA<LocalAgentController>(), reason: 'not an http(s) address');
     await type(tester, 'backend', 'https://agents.example/api');
     await tap(tester, find.text('Connect'));
     expect(app.controller, isA<RemoteAgentController>());
-    await openAgentSettings(tester);
+    expect(app.screens, isEmpty, reason: 'connected: the chat');
     // What the server decides stays in its place and says so.
-    expect(find.text('TOOL CONSENT'), findsOneWidget);
-    for (final group in ['MODEL TIERS', 'SKILLS', 'WHAT THE AGENT CAN DO — ALL ON BY DEFAULT']) {
-      expect(find.text(group), findsOneWidget, reason: group);
-    }
-    expect(find.text('Set by the server.'), findsNWidgets(3));
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('tiers-by-server')), findsOneWidget);
     expect(find.byKey(const ValueKey('select-tierLight')), findsNothing);
-    expect(find.byKey(const ValueKey('check-orchestrate')), findsNothing);
-    expect(find.byKey(const ValueKey('chatui-by-server')), findsOneWidget);
+    expect(find.byKey(const ValueKey('check-helpers')), findsNothing);
+    expect(find.text('Set by the server.'), findsNWidgets(2));
+    await tap(tester, find.text('Advanced'));
     expect(find.byKey(const ValueKey('select-thinking')), findsOneWidget);
+    expect(find.byKey(const ValueKey('select-maxTotalTokens')), findsNothing);
+    for (final tab in ['memory', 'skills', 'mcp']) {
+      await openSettings(tester, tab);
+      expect(find.text('Set by the server.'), findsOneWidget, reason: tab);
+    }
+    expect(find.byKey(const ValueKey('mcp-by-server')), findsOneWidget);
+    expect(find.byType(McpServersPanel), findsNothing);
+    await openSettings(tester, 'app');
+    expect(find.byKey(const ValueKey('group-consent')), findsOneWidget);
+    expect(find.byKey(const ValueKey('check-orchestrate')), findsNothing);
+    expect(find.byKey(const ValueKey('check-filesPanel')), findsNothing);
+    expect(find.byKey(const ValueKey('chatui-by-server')), findsOneWidget);
   });
 
   testWidgets('a server: http only on this computer', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
-    chatOf(tester).model!.onSelect!(serverModelOptionId);
-    await settle(tester);
+    await openConnect(tester, 'backend');
     await type(tester, 'backend', 'http://agents.example/api');
     await tap(tester, find.text('Connect'));
     expect(app.controller, isA<LocalAgentController>(), reason: 'a token would go in the clear');
@@ -549,8 +689,7 @@ void main() {
       return http.Response('{"error":{"code":"unauthorized","message":"no"}}', 401);
     });
     final app = await pumpApp(tester, h, remoteClient: client);
-    chatOf(tester).model!.onSelect!(serverModelOptionId);
-    await settle(tester);
+    await openConnect(tester, 'backend');
     const url = 'https://agents.example/api';
     await type(tester, 'backend', url);
     // The token is typed into the page, like a key.
@@ -598,8 +737,7 @@ void main() {
       return http.Response('{}', 500);
     });
     final app = await pumpApp(tester, h, remoteClient: client);
-    chatOf(tester).model!.onSelect!(serverModelOptionId);
-    await settle(tester);
+    await openConnect(tester, 'backend');
     await type(tester, 'backend', 'https://other.example/api');
     await tap(tester, find.text('Connect'));
     final remote = app.controller! as RemoteAgentController;
@@ -629,13 +767,16 @@ void main() {
       return http.Response('{}', 500);
     });
     final app = await pumpApp(tester, h, remoteClient: client);
+    await openConnect(tester, 'backend');
     await tap(tester, find.text('Connect'));
     expect(app.controller, isA<RemoteAgentController>());
     await settle(tester);
     expect(seen.where((p) => p.contains('/sessions/sess-1/')), isNotEmpty);
   });
 
-  testWidgets('every feature of the chat has a switch that takes it away', (tester) async {
+  testWidgets('every feature of the chat has a switch in its tab that takes it away', (
+    tester,
+  ) async {
     final h = await harness(tester);
     // A server of the person's with a rule for one of its tools: the rule is in the agent's
     // consent gate while MCP is on.
@@ -657,7 +798,8 @@ void main() {
     });
     await pumpApp(tester, h, size: const Size(1280, 800), servers: servers);
     expect(h.config.toolApproval?.rules?.keys, contains('notes__write'));
-    await openAgentSettings(tester);
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
     await choose(tester, 'select-maxTotalTokens', '20k');
     var chat = chatOf(tester);
     expect(chat.showThinking, isTrue);
@@ -668,9 +810,8 @@ void main() {
     expect(chat.showContext, 20000);
     expect(chat.mcp, isNotNull);
     expect(chat.showApps, isTrue);
-    expect(find.byType(McpServersPanel), findsOneWidget);
-    expect(find.text('MCP servers'), findsWidgets);
     final built = h.built.length;
+    await openSettings(tester, 'app');
     for (final key in [
       'thinkingChip',
       'attachments',
@@ -678,10 +819,12 @@ void main() {
       'commands',
       'orchestrate',
       'contextMeter',
-      'mcpApps',
     ]) {
       await tap(tester, find.byKey(ValueKey('check-$key')));
     }
+    await openSettings(tester, 'mcp');
+    expect(find.byType(McpServersPanel), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('check-mcpApps')));
     chat = chatOf(tester);
     expect(chat.showThinking, isFalse);
     expect(chat.textOnly, isTrue);
@@ -692,37 +835,54 @@ void main() {
     expect(chat.showContext, isNull);
     expect(chat.showApps, isFalse);
     expect(h.built.length, built, reason: 'the chat\'s parts: the agent is not built again');
-    // MCP off: no questions, no panel, no link, and the agent is built without its servers.
+    // MCP off: no questions, no panel, and the agent is built without its servers.
     await tap(tester, find.byKey(const ValueKey('check-mcp')));
     chat = chatOf(tester);
     expect(chat.mcp, isNull);
     expect(find.byType(McpServersPanel), findsNothing);
-    expect(find.text('MCP servers'), findsNothing, reason: 'the header\'s link is gone');
+    expect(find.byKey(const ValueKey('check-mcpApps')), findsNothing);
     expect(h.built.length, built + 1);
     expect(h.config.toolApproval?.rules?.keys ?? const <String>[], isNot(contains('notes__write')));
   });
 
   for (final size in const [Size(320, 640), Size(390, 844), Size(1280, 800)]) {
-    testWidgets('no overflow at ${size.width.round()} px, everything open', (tester) async {
-      final h = await harness(tester);
+    testWidgets('no overflow, no sideways scroll at ${size.width.round()} px', (tester) async {
+      final h = await harness(tester, googleKey: false);
       // Every layout error, in words (an overflow names its widget).
       final problems = <String>[];
       final report = FlutterError.onError;
       FlutterError.onError = (details) => problems.add('$details');
       addTearDown(() => FlutterError.onError = report);
-      await pumpApp(tester, h, size: size);
-      await openAgentSettings(tester);
-      await tap(tester, find.text('Add a skill (SKILL.md)'));
-      await tap(tester, find.text('Model'));
+      final app = await pumpApp(tester, h, size: size);
+      void inside(String where) {
+        for (final finder in [find.byType(AppCard), find.byType(ProviderCard)]) {
+          for (final e in finder.evaluate()) {
+            final box = e.renderObject! as RenderBox;
+            if (!box.attached || !box.hasSize) continue;
+            final left = box.localToGlobal(Offset.zero).dx;
+            expect(left, greaterThanOrEqualTo(-0.5), reason: where);
+            expect(left + box.size.width, lessThanOrEqualTo(size.width + 0.5), reason: where);
+          }
+        }
+      }
+
+      inside('start');
+      await tap(tester, find.byKey(const ValueKey('provider-qwen')));
+      inside('connect');
+      await tap(tester, find.byKey(const ValueKey('screen-close')));
+      await tap(tester, find.byKey(const ValueKey('provider-google')));
+      await tester.enterText(find.byType(TextField).first, fakeKey);
+      await tester.pump();
+      await tap(tester, find.text('Save'));
+      expect(app.screens, isEmpty);
+      for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'app']) {
+        await openSettings(tester, tab);
+        if (tab == 'models') await tap(tester, find.text('Advanced'));
+        if (tab == 'skills') await tap(tester, find.text('Add a skill (SKILL.md)'));
+        inside(tab);
+      }
       FlutterError.onError = report;
       expect(problems, isEmpty);
-      // Every card is inside the screen's width.
-      for (final card in tester.widgetList<DetailsCard>(find.byType(DetailsCard))) {
-        final box = tester.renderObject<RenderBox>(find.byWidget(card));
-        final left = box.localToGlobal(Offset.zero).dx;
-        expect(left, greaterThanOrEqualTo(0));
-        expect(left + box.size.width, lessThanOrEqualTo(size.width));
-      }
     });
   }
 }

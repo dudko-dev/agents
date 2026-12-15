@@ -230,6 +230,15 @@ class DemoAppState extends State<DemoApp> {
 
   void _changed() {
     if (!mounted) return;
+    // A model loaded from its Connect screen: the chat goes to it (as a saved key does).
+    final top = _stack.lastOrNull;
+    if (top != null && top.name == 'connect') {
+      final p = _providers.where((p) => p.id == top.provider).firstOrNull;
+      if (p != null && p.kind == ProviderKind.device && _isConnected(p)) {
+        _connectedFrom(p);
+        return;
+      }
+    }
     setState(() {});
     _apply();
   }
@@ -709,11 +718,18 @@ class DemoAppState extends State<DemoApp> {
         ),
       ),
       theme: ThemeData(colorScheme: colors, brightness: chat.brightness),
-      home: Scaffold(
-        backgroundColor: look.bg,
-        body: !_loaded
-            ? Center(child: CircularProgressIndicator(color: look.accent))
-            : _screens(context, tokens),
+      // The system's Back (the Android gesture) goes one level up, as the Back button does.
+      home: PopScope(
+        canPop: _stack.isEmpty,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_leave());
+        },
+        child: Scaffold(
+          backgroundColor: look.bg,
+          body: !_loaded
+              ? Center(child: CircularProgressIndicator(color: look.accent))
+              : Builder(builder: (context) => _screens(context, tokens)),
+        ),
       ),
     );
   }
@@ -734,12 +750,12 @@ class DemoAppState extends State<DemoApp> {
     return Navigator(
       key: _screensKey,
       pages: [
-        MaterialPage<void>(
+        _ScreenPage(
           key: const ValueKey('home'),
           child: AppBackground(child: home),
         ),
         for (final (i, e) in _stack.indexed)
-          MaterialPage<void>(
+          _ScreenPage(
             key: ValueKey('screen-$i-${e.name}-${e.provider}'),
             child: PopScope(
               canPop: false,
@@ -802,10 +818,7 @@ class DemoAppState extends State<DemoApp> {
             ready: connected,
             device: _deps.models == null ? _deps.device : null,
             deviceModels: _deps.models,
-            onDeviceStart: () {
-              _selectModel(selected.id);
-              _apply();
-            },
+            onDeviceStart: _apply,
             serverConnected: _controller is RemoteAgentController,
             onConnectServer: (address) {
               if (_choice.id != serverModelOptionId) _selectModel(serverModelOptionId);
@@ -1107,7 +1120,8 @@ class DemoAppState extends State<DemoApp> {
     );
     final brand = Padding(
       padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
-      child: AppBrand(size: 24, compact: width < 430),
+      // Under 360 px the mark alone: the bar keeps its buttons.
+      child: width < 360 ? const AppMark() : AppBrand(size: 24, compact: width < 430),
     );
     // `.app .awr-chat__header`: the service bar - 62 px, 12 px from the top, a pill.
     final headerStyle = ChatHeaderStyle(
@@ -1219,3 +1233,39 @@ class DemoAppState extends State<DemoApp> {
 
 /// A screen above the chat: its name and, for Connect, the provider.
 typedef AppScreenEntry = ({String name, String? provider});
+
+/// A screen of the app: it replaces the one under it at once, as the web app's screens do (no
+/// slide, no fade).
+class _ScreenPage extends Page<void> {
+  const _ScreenPage({required LocalKey super.key, required this.child});
+  final Widget child;
+
+  @override
+  Route<void> createRoute(BuildContext context) => _ScreenRoute(this);
+}
+
+class _ScreenRoute extends PageRoute<void> {
+  _ScreenRoute(_ScreenPage page) : super(settings: page);
+
+  // The page as it is now: a rebuild of the shell hands a new one under the same key.
+  Widget get _child => (settings as _ScreenPage).child;
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Duration get reverseTransitionDuration => Duration.zero;
+
+  @override
+  bool get maintainState => true;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  String? get barrierLabel => null;
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> _) =>
+      _child;
+}

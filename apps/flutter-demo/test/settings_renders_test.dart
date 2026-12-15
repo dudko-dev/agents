@@ -1,7 +1,7 @@
-// Pictures of the settings for the record, shot for shot what the web demo's are compared with
-// (the page as it opens, with a key, everything open; each card and each group on its own; a
-// model on the device) at 1280, 390 and 320 px - drawn by the real page against a memory
-// database and vault, with Roboto from the Flutter SDK's cache instead of the test font's boxes.
+// Pictures of the app's shell for the record, shot for shot what the web app's are compared with
+// (the start screen, a Connect screen, the chat, each tab of Settings) at 1280, 390 and 320 px,
+// in Standard and Paper - drawn by the real app against a memory database and vault, with Roboto
+// from the Flutter SDK's cache instead of the test font's boxes.
 // Skipped unless DEMO_RENDERS_DIR names where the PNGs go:
 //
 //   DEMO_RENDERS_DIR=/tmp/renders flutter test test/settings_renders_test.dart
@@ -11,9 +11,7 @@ import 'dart:ui' as ui;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
-import 'package:dudko_agent_demo/settings/agent_settings_panel.dart';
 import 'package:dudko_agent_demo/settings/demo_settings.dart';
-import 'package:dudko_agent_demo/settings/model_panel.dart';
 import 'package:dudko_agent_demo/settings/models.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/rendering.dart';
@@ -21,8 +19,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart' hide Finder;
-
-import 'helpers/fake_device.dart';
 
 Future<void> _loadFonts() async {
   final root = Platform.environment['FLUTTER_ROOT'] ?? '/opt/flutter';
@@ -148,80 +144,40 @@ void main() {
     await settle(tester);
   }
 
-  final setup = find.byKey(const ValueKey('setup'));
-  final modelCard = find.byType(ModelPanel);
-  final agentCard = find.byType(AgentSettingsPanel);
-  Finder agentTitle() => find.textContaining('Agent settings', findRichText: true);
-
-  // The web demo's own look (dark) - what the web pictures show - and the light scheme.
-  for (final theme in ['dark', 'light']) {
-    final suffix = theme == 'dark' ? '' : '-light';
+  // The app's two looks the web pictures are of: Standard (dark) and Paper (light).
+  for (final look in ['standard', 'paper']) {
+    final settings = <String, Object?>{
+      'preset': look == 'paper' ? 'paper' : 'default',
+      'theme': look == 'paper' ? 'light' : 'dark',
+    };
+    final suffix = look == 'standard' ? '' : '-paper';
     for (final width in [1280.0, 390.0, 320.0]) {
       final w = width.toInt();
       final view = Size(width, width == 1280 ? 800 : 780);
-      // Tall enough for a card with everything open (the wide layout gives the settings half).
-      final tall = Size(width, 9000);
-      // The web pictures are of autopilot, the web demo's default.
-      final base = <String, Object?>{'theme': theme, 'approvalMode': 'autopilot'};
+      // Tall enough for a whole tab (the web's are full-page pictures).
+      final tall = Size(width, 2600);
 
-      testWidgets('render: as the page opens, $w px $theme', skip: skip != null, (tester) async {
-        await page(tester, view, settings: base);
-        await save(tester, 'page-first-$w$suffix');
-        await save(tester, 'setup-first-$w$suffix', part: setup);
-        await save(tester, 'model-nokey-$w$suffix', part: modelCard);
+      testWidgets('render: the start screen, $w px $look', skip: skip != null, (tester) async {
+        await page(tester, tall, settings: settings);
+        await save(tester, 'start-$w$suffix');
+        await tap(tester, find.byKey(const ValueKey('provider-google')));
+        await save(tester, 'connect-google-$w$suffix');
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('render: with a key, $w px $theme', skip: skip != null, (tester) async {
-        await page(tester, view, key: true, settings: base);
-        await save(tester, 'page-ready-$w$suffix');
-        await save(tester, 'setup-ready-$w$suffix', part: setup);
-        await tap(tester, find.text('Model'));
-        await save(tester, 'model-key-$w$suffix', part: modelCard);
-        await tap(tester, agentTitle());
-        await save(tester, 'page-open-$w$suffix');
+      testWidgets('render: the chat, $w px $look', skip: skip != null, (tester) async {
+        await page(tester, view, key: true, settings: settings);
+        await save(tester, 'chat-$w$suffix');
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('render: everything open, $w px $theme', skip: skip != null, (tester) async {
-        await page(tester, tall, key: true, settings: base);
-        await tap(tester, agentTitle());
-        await tap(tester, find.text('Add a skill (SKILL.md)'));
-        await save(tester, 'agent-open-$w$suffix', part: agentCard);
-        for (final group in ['consent', 'caps', 'tiers', 'loop', 'chatui', 'skills']) {
-          await save(tester, 'group-$group-$w$suffix', part: find.byKey(ValueKey('group-$group')));
+      testWidgets('render: Settings, each tab, $w px $look', skip: skip != null, (tester) async {
+        await page(tester, tall, key: true, settings: settings);
+        await tap(tester, find.byKey(const ValueKey('open-settings')));
+        for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'app']) {
+          await tap(tester, find.byKey(ValueKey('tab-$tab')));
+          await save(tester, 'settings-$tab-$w$suffix');
         }
-        await tap(tester, find.text('Ask before changes'));
-        await tap(tester, find.text('Insert template'));
-        await tap(tester, find.byKey(const ValueKey('skill-add')));
-        await save(
-          tester,
-          'group-consent-ask-$w$suffix',
-          part: find.byKey(const ValueKey('group-consent')),
-        );
-        await save(
-          tester,
-          'group-skills-added-$w$suffix',
-          part: find.byKey(const ValueKey('group-skills')),
-        );
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('render: a model on the device, $w px $theme', skip: skip != null, (
-        tester,
-      ) async {
-        // The browser's built-in model on a device that has none (as the web picture's).
-        final device = LocalModelController('tiny', createOnDeviceEngine(FakeHost(canRun: false)));
-        addTearDown(device.dispose);
-        await page(
-          tester,
-          view,
-          key: true,
-          settings: base,
-          model: deviceModelOptionId,
-          device: device,
-        );
-        await save(tester, 'model-device-$w$suffix', part: modelCard);
         expect(tester.takeException(), isNull);
       });
     }

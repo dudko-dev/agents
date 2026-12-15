@@ -237,13 +237,14 @@ class SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final name = Text(label, style: bodyText(look, weight: FontWeight.w600));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onChanged == null ? null : () => onChanged!(!value),
-          child: ConstrainedBox(
+    // The whole row is the switch's label (`<label class="switch-row">`): a tap anywhere on it.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Row(
               children: [
@@ -261,14 +262,14 @@ class SwitchRow extends StatelessWidget {
               ],
             ),
           ),
-        ),
-        if (state != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: Text(state!, style: stateStyle(look, state!, on: stateOn)),
-          ),
-        if (lead != null) Text(lead!, style: bodyText(look, size: 14, color: look.muted)),
-      ],
+          if (state != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(state!, style: stateStyle(look, state!, on: stateOn)),
+            ),
+          if (lead != null) Text(lead!, style: bodyText(look, size: 14, color: look.muted)),
+        ],
+      ),
     );
   }
 }
@@ -858,6 +859,7 @@ Future<bool> confirmDialog(
                 child: Semantics(
                   scopesRoute: true,
                   namesRoute: true,
+                  explicitChildNodes: true,
                   label: title,
                   child: Container(
                     key: const ValueKey('confirm-dialog'),
