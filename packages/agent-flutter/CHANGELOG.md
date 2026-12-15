@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `AgentChat`'s header never overflows at a phone's width: where its parts do not fit, the
+  conversation's total drops out first, then the title and a host's `headerStart` are cut with an
+  ellipsis (the web's `.awr-chat__header`); with room for everything nothing moves.
 - `AgentChat.beforeSend`: an async gate asked before a message from the box goes (a consent,
   say); refused, the message and its attachments stay in the box and nothing is sent or saved.
   An empty answer from `AgentComposer.onSend` keeps the box without a notice.

@@ -257,6 +257,87 @@ void main() {
     c.dispose();
   });
 
+  // The longest header a host draws (the demo's: saved chats, its brand, every part on, an answer's
+  // total, the files, its gear, its pill) at a phone's width: lower-priority parts give way, as on
+  // the web (`.awr-chat__header .awr-chat__title` shrinks, the app drops the total under 360 px).
+  for (final width in const [320.0, 390.0]) {
+    for (final coarse in [false, true]) {
+      testWidgets('the fullest header at ${width.round()} px (${coarse ? 'touch' : 'mouse'}): '
+          'no overflow', (tester) async {
+        final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
+        final c = FakeController()..events(conversation());
+        final problems = <String>[];
+        final report = FlutterError.onError;
+        FlutterError.onError = (details) => problems.add('$details');
+        addTearDown(() => FlutterError.onError = report);
+        await pumpChat(
+          tester,
+          AgentChat(
+            controller: c,
+            title: 'Qwen2.5 3B Instruct (Q4_K_M) on this device',
+            coarsePointer: coarse,
+            history: ChatStore(db!),
+            files: VirtualFileSystem(),
+            showTotalUsage: true,
+            showContext: 32768,
+            showThinking: true,
+            headerStart: const _Brand(),
+            headerEnd: SizedBox(
+              key: const ValueKey('gear'),
+              width: 44,
+              height: 44,
+              child: Tooltip(message: 'Settings', child: const Icon(Icons.settings)),
+            ),
+            headerStyle: const ChatHeaderStyle(
+              margin: EdgeInsets.fromLTRB(12, 12, 12, 0),
+              padding: EdgeInsetsDirectional.only(start: 4, end: 8),
+              height: 62,
+            ),
+          ),
+          size: Size(width, 700),
+        );
+        FlutterError.onError = report;
+        expect(problems, isEmpty);
+        final header = tester.getRect(find.byKey(const ValueKey('chat-header')));
+        // Everything that stays is inside the pill: the brand, the toggles, the gear.
+        for (final key in ['history-toggle', 'files-open', 'gear']) {
+          final r = tester.getRect(find.byKey(ValueKey(key)));
+          expect(r.left, greaterThanOrEqualTo(header.left - 0.5), reason: key);
+          expect(r.right, lessThanOrEqualTo(header.right + 0.5), reason: key);
+        }
+        expect(find.byKey(const ValueKey('brand')), findsOneWidget);
+        c.dispose();
+        await tester.runAsync(db.close);
+      });
+    }
+  }
+
+  testWidgets('a wide header keeps every part at its own width', (tester) async {
+    final c = FakeController()..events(conversation());
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        title: 'Assistant',
+        showTotalUsage: true,
+        files: VirtualFileSystem(),
+        headerStart: const _Brand(),
+      ),
+      size: const Size(1280, 800),
+    );
+    expect(find.textContaining('12k↑'), findsWidgets);
+    final title = tester.getRect(find.text('Assistant'));
+    final usage = tester.getRect(find.byType(UsageBadge));
+    final files = tester.getRect(find.byKey(const ValueKey('files-open')));
+    final header = tester.getRect(find.byKey(const ValueKey('chat-header')));
+    // The title takes the room left; the parts after it in their order, the last at the end.
+    expect(title.left, greaterThan(tester.getRect(find.byKey(const ValueKey('brand'))).right));
+    expect(usage.left, greaterThan(title.left));
+    expect(files.left, greaterThan(usage.right));
+    expect(files.right, closeTo(header.right - 12, 0.5));
+    c.dispose();
+  });
+
   testWidgets('glass: a pill of the host is its own pane, no strip across the width', (
     tester,
   ) async {
@@ -465,4 +546,29 @@ void main() {
     c.dispose();
     await tester.runAsync(db.close);
   });
+}
+
+/// A host's brand in the header: the mark and a word that may be cut (the demo's `AppBrand`).
+class _Brand extends StatelessWidget {
+  const _Brand();
+  @override
+  Widget build(BuildContext context) => const Padding(
+    key: ValueKey('brand'),
+    padding: EdgeInsetsDirectional.only(start: 12, end: 4),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: 24, height: 24, child: ColoredBox(color: Color(0xff3366ff))),
+        SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            'Agent Flutter',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 17),
+          ),
+        ),
+      ],
+    ),
+  );
 }

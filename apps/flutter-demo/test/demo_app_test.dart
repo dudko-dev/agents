@@ -2051,6 +2051,62 @@ void main() {
       expect(problems, isEmpty);
     });
   }
+
+  // The chat's header at a phone's width with the longest it carries: a model on this device
+  // loaded (its long name in the chip), the saved chats, the files, the gear - and after an answer
+  // its total. The package's header gives way part by part (`AgentChat`'s header row).
+  // (844 px tall at both widths: the header is the subject, and the first message's consent
+  // dialog then shows its Continue without a scroll.)
+  for (final size in const [Size(320, 844), Size(390, 844)]) {
+    testWidgets(
+      'a model on this device and an answer: the header fits at ${size.width.round()} px',
+      (tester) async {
+        final h = await harness(tester);
+        final smol = curatedDeviceModels[0];
+        final host = FakeHost()
+          ..disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
+        final models = DeviceModels(host: host);
+        addTearDown(models.dispose);
+        final problems = <String>[];
+        final report = FlutterError.onError;
+        FlutterError.onError = (details) => problems.add('$details');
+        addTearDown(() => FlutterError.onError = report);
+        final app = await pumpApp(tester, h, size: size, models: models);
+        await openConnect(tester, 'device');
+        await tap(tester, find.text('Load'));
+        await settle(tester);
+        for (var i = 0; i < 5 && app.screens.isNotEmpty; i++) {
+          await tap(tester, find.byKey(const ValueKey('screen-back')));
+        }
+        // Where a part of the header is out of its pill, in words (checked after the handler is
+        // given back: an `expect` before that hides the overflow's own report).
+        final edges = <String>[];
+        void fits(String where) {
+          final header = tester.getRect(find.byKey(const ValueKey('chat-header')));
+          if (header.left < -0.5 || header.right > size.width + 0.5) {
+            edges.add('$where: the header $header');
+          }
+          for (final key in ['history-toggle', 'open-settings']) {
+            final r = tester.getRect(find.byKey(ValueKey(key)));
+            if (r.right > header.right + 0.5) edges.add('$where: $key $r');
+          }
+        }
+
+        fits('loaded');
+        final c = chatOf(tester).controller;
+        final answer = await runTo(tester, c, 'Hello');
+        await settle(tester);
+        fits('after an answer');
+        FlutterError.onError = report;
+        expect(h.config.model, same(models.device.model));
+        expect(answer.error, isFalse);
+        expect(c.value.totalUsage.isEmpty, isFalse, reason: 'the total the header shows');
+        expect(edges, isEmpty);
+        expect(problems, isEmpty);
+        await tester.pump(const Duration(minutes: 3));
+      },
+    );
+  }
 }
 
 Finder _secret(String key) =>
