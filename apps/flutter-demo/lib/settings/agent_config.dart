@@ -134,6 +134,9 @@ AgentConfig configOf({
     planning: onDevice ? false : null,
     synthesize: s.fastAnswers || onDevice ? false : null,
     replan: s.fastAnswers || onDevice ? false : null,
+    // The web: one tool, `web_fetch`, under the core's egress policy - the hosts listed, or any
+    // public https host when the list is empty.
+    egress: s.egress ? EgressPolicy(allow: s.egressHosts) : null,
     // Helpers: the model may start an agent of its own for a sub-task. Not on a model on the
     // device: its engine writes one answer at a time.
     subagents: s.helpers && !onDevice ? const SubagentsConfig(dynamic: true) : null,
@@ -173,6 +176,8 @@ String rebuildKeyOf(DemoSettings s, SettingsEffect e, ModelOption model, ModelCh
   s.fastAnswers,
   e.window,
   s.learning,
+  s.egress,
+  s.egress ? s.egressHosts.join(',') : '',
   s.helpers,
   s.askUser,
   e.decision,

@@ -69,6 +69,26 @@ void main() {
     expect(_config({'helpers': false}).subagents, isNull);
     expect(_config({'askUser': false}).askUser, isNull);
     expect(_config({'decision': false}).decisionModel, isNull);
+    expect(_config({'egress': false}).egress, isNull);
+  });
+
+  test('web_fetch: on by default, limited to the hosts typed', () {
+    expect((_config(const {}).egress! as EgressPolicy).allow, [
+      'en.wikipedia.org',
+      'api.github.com',
+    ]);
+    final typed = _config({'egressAllow': ' a.example,*.b.example;c.example  d.example '});
+    expect((typed.egress! as EgressPolicy).allow, [
+      'a.example',
+      '*.b.example',
+      'c.example',
+      'd.example',
+    ]);
+    // No list: any public https host - still the core's policy, never "no policy".
+    expect((_config({'egressAllow': ''}).egress! as EgressPolicy).allow, isEmpty);
+    // Something that is not a host list (a credential in the wrong box) leaves the default.
+    final wrong = DemoSettings({'egressAllow': 'sk-${'t3st' * 8}'});
+    expect(wrong.egressAllow, defaultSettings['egressAllow']);
   });
 
   test('the decision model needs a Google key and a Google model in use', () {
@@ -175,6 +195,8 @@ void main() {
     for (final patch in <Map<String, Object?>>[
       {'maxIterations': 7},
       {'helpers': false},
+      {'egress': false},
+      {'egressAllow': 'example.com'},
       {'learning': false},
       {'askUser': false},
       {'decision': false},

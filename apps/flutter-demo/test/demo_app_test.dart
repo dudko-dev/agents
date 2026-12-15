@@ -227,6 +227,14 @@ void main() {
     expect(h.config.learning, isNull);
     await tap(tester, find.textContaining('Let it start helpers', findRichText: true));
     expect(h.config.subagents, isNull);
+    // The web: the hosts typed are the policy's list; the switch takes the tool away.
+    expect((h.config.egress! as EgressPolicy).allow, ['en.wikipedia.org', 'api.github.com']);
+    await tester.enterText(find.byKey(const ValueKey('input-egressAllow')), 'example.com');
+    await settle(tester);
+    expect((h.config.egress! as EgressPolicy).allow, ['example.com']);
+    await tap(tester, find.textContaining('Let it read the web', findRichText: true));
+    expect(h.config.egress, isNull);
+    expect(find.byKey(const ValueKey('input-egressAllow')), findsNothing);
     await tap(tester, find.textContaining('Let it ask you', findRichText: true));
     expect(h.config.askUser, isNull);
     await tap(tester, find.textContaining('Use a decision model', findRichText: true));

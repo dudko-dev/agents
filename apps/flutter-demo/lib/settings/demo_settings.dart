@@ -147,6 +147,15 @@ class DemoSettings {
   /// The agent writes lessons down as skills of its own (the notebook).
   bool get learning => _v('learning');
 
+  /// The model may fetch from the network (`web_fetch`), from [egressHosts] only.
+  bool get egress => _v('egress');
+
+  /// The hosts as the person typed them (commas or spaces between).
+  String get egressAllow => _v('egressAllow');
+
+  /// The allowed hosts; none = any public https host.
+  List<String> get egressHosts => parseHosts(egressAllow);
+
   /// The model may start helpers of its own (`spawn_subagent`).
   bool get helpers => _v('helpers');
 
@@ -210,6 +219,8 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   'enabledSkills': [for (final s in builtinSkills) s.name],
   'customSkills': const <Object?>[],
   'learning': true,
+  'egress': true,
+  'egressAllow': 'en.wikipedia.org, api.github.com',
   'helpers': true,
   'askUser': true,
   'decision': true,
@@ -226,6 +237,12 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   // The web demo and the site it lives on are dark.
   'theme': 'dark',
 });
+
+/// "a.com, *.b.org c.net" as a list of host patterns (the web demo's rule).
+List<String> parseHosts(String text) => [
+  for (final h in text.split(RegExp(r'[\s,;]+')))
+    if (h.trim().isNotEmpty) h.trim(),
+];
 
 Skill? _skillOf(Object? raw) {
   if (raw is! Map) return null;
@@ -259,6 +276,8 @@ bool _valid(String key, Object? value) => switch (key) {
     value is List && value.length <= maxCustomSkills && value.every((s) => _skillOf(s) != null),
   'tierLight' ||
   'tierStrong' => value == tierAuto || value == '' || tierModels.any((m) => m.id == value),
+  // Host names: short, and never a credential pasted into the wrong box.
+  'egressAllow' => value is String && value.length <= 500 && findSecret(value) == null,
   'lang' => _oneOf(value, agentLabelLocales),
   'skin' => _oneOf(value, chatSkins),
   'preset' => value == 'default' || _oneOf(value, chatPresetIds),

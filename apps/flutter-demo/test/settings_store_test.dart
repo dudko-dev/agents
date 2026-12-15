@@ -66,6 +66,13 @@ void main() {
     expect(await dump(db), isNot(contains(fakeKey)));
   });
 
+  test('a key pasted into the allowed hosts is not written', () async {
+    expect(storableSettings({'egressAllow': 'example.com, $fakeKey'}), isEmpty);
+    expect(storableSettings({'egressAllow': 'example.com'}), {'egressAllow': 'example.com'});
+    await SettingsStore(db).save(DemoSettings({'egressAllow': fakeGoogleKey}));
+    expect(await dump(db), isNot(contains(fakeGoogleKey)));
+  });
+
   test('a skill that holds a credential is not written', () async {
     final stored = storableSettings({
       'customSkills': [

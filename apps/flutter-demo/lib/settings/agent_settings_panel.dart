@@ -1,12 +1,13 @@
 // The "Agent settings" card - a port of the web demo's `components/AgentSettingsPanel.tsx`:
 // tool consent, what the agent can do (each capability says whether it is IN EFFECT), model
 // tiers, the loop's limits, the chat's parts, skills, reset. The same groups in the same order
-// with the same words; a capability the Dart core does not have yet (web fetch, run code, web
-// search, media) has no switch here - it is not faked.
+// with the same words; a capability this demo does not have yet (run code, web search, media)
+// has no switch here - it is not faked.
 
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -272,11 +273,14 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Widget _consent(BuildContext context) {
     final s = _s;
     final mode = s.approvalMode;
+    final hosts = s.egressHosts;
     // What the agent may do without asking, in the consent mode it is in.
     final can = widget.remote
         ? const <String>[]
         : [
             if (s.learning) 'write lessons into its notebook',
+            if (s.egress)
+              'read the web (${hosts.isEmpty ? 'ANY public https host' : '${hosts.length} allowed host${hosts.length == 1 ? '' : 's'}'})',
             if (s.helpers && !widget.onDevice) 'start helper agents',
             if (s.askUser) 'ask you a question with buttons when only you can decide',
           ];
@@ -417,6 +421,60 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                             ),
                           ),
                         ],
+                      ),
+                    )
+                  : null,
+            ),
+            _cap(
+              label: 'Let it read the web (web_fetch)',
+              title:
+                  'On by default in this demo (off in the library), limited to the hosts below. '
+                  'Off, the agent has no way to make a request of its own. On, it gets one tool, '
+                  'web_fetch.',
+              checked: s.egress,
+              onChanged: (v) => _set('egress', v),
+              on: s.egress,
+              state: !s.egress
+                  ? 'off'
+                  : s.egressHosts.isEmpty
+                  ? 'on: any host'
+                  : 'on: ${s.egressHosts.length} host${s.egressHosts.length == 1 ? '' : 's'}',
+              child: s.egress
+                  ? Field(
+                      label: 'Allowed hosts',
+                      below: Builder(
+                        builder: (context) => Note(
+                          '',
+                          spans: [
+                            const TextSpan(text: 'Comma-separated; '),
+                            codeSpan(context, '*.host'),
+                            // A browser cannot pin DNS and reads only what CORS lets it; an
+                            // app on a device has neither limit.
+                            if (kIsWeb) ...[
+                              const TextSpan(
+                                text:
+                                    ' covers subdomains. Empty = any public https host — risky '
+                                    'in a browser, which cannot pin DNS; keep a list. Only sites '
+                                    'that allow cross-origin reads (CORS) answer at all; for the '
+                                    'rest hand ',
+                              ),
+                              codeSpan(context, 'egress.fetch'),
+                              const TextSpan(text: ' a gateway.'),
+                            ] else
+                              const TextSpan(
+                                text:
+                                    ' covers subdomains. Empty = any public https host; keep a '
+                                    'list.',
+                              ),
+                          ],
+                        ),
+                      ),
+                      child: TextBox(
+                        key: const ValueKey('input-egressAllow'),
+                        semanticLabel: 'Allowed hosts',
+                        value: s.egressAllow,
+                        placeholder: 'en.wikipedia.org, *.github.com',
+                        onChanged: (v) => _set('egressAllow', v),
                       ),
                     )
                   : null,
