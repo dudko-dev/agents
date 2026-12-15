@@ -13,6 +13,8 @@ import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:test/test.dart';
 
+import 'helpers/scripted_openai.dart';
+
 /// A PNG header of [w] x [h] (enough for the type and the size to be read).
 Uint8List png([int w = 64, int h = 64]) {
   final b = BytesBuilder()
@@ -596,6 +598,76 @@ void main() {
     });
   });
 
+  group('in a run', () {
+    test('guard: generate_image is mounted for the agent and never for a helper it starts; '
+        'the call is charged as a media usage', () async {
+      final server = await startLocalOpenAI((req) {
+        if (stageOf(req) != 'executor') return const ScriptedReply(text: 'final');
+        if (userOf(req).contains('SUBTASK')) return const ScriptedReply(text: 'helper done');
+        final results = toolResults(req);
+        if (results.isEmpty) {
+          return const ScriptedReply(
+            toolCalls: [
+              (name: 'generate_image', args: {'prompt': 'a cat'}),
+            ],
+          );
+        }
+        if (results.length == 1) {
+          return const ScriptedReply(
+            toolCalls: [
+              (
+                name: 'spawn_subagent',
+                args: {
+                  'task': 'SUBTASK: think',
+                  'tools': ['note'],
+                },
+              ),
+            ],
+          );
+        }
+        return const ScriptedReply(text: 'done');
+      });
+      addTearDown(server.close);
+      final images = <Uint8List>[];
+      final events = <AgentEvent>[];
+      final agent = await createAgent(
+        AgentConfig(
+          model: ProviderModelSpec(
+            providerType: 'openai-compatible',
+            model: 'scripted',
+            baseURL: server.baseURL,
+          ),
+          media: MediaConfig(imageModel: _Painter(images), files: VirtualFileSystem()),
+          tools: {
+            'note': defineTool(
+              description: 'Keep a note.',
+              readOnly: true,
+              execute: (_, _) => 'ok',
+            ),
+          },
+          subagents: const SubagentsConfig(dynamic: true),
+          toolApproval: const ToolApprovalConfig(),
+          planning: false,
+          synthesize: false,
+          logLevel: 'silent',
+        ),
+      );
+      await agent.run('Draw a cat', RunOptions(onEvent: events.add));
+      expect(images, hasLength(1));
+      expect(events.whereType<MediaGeneratedEvent>(), hasLength(1));
+      final media = events.whereType<UsageEvent>().where((e) => e.phase == 'media').toList();
+      expect(media.single.usage.imagesGenerated, 1);
+      final helper = server.requests.where((r) => userOf(r).contains('SUBTASK')).toList();
+      expect(helper, isNotEmpty);
+      for (final r in helper) {
+        expect(toolNames(r), contains('note'));
+        expect(toolNames(r), isNot(contains('generate_image')));
+      }
+      // The picture's bytes never reach the language model through a Chat Completions adapter.
+      expect(jsonEncode(server.requests), isNot(contains(base64Encode(images.single))));
+    });
+  });
+
   group('the picture shown to the model (media.viewGenerated)', () {
     test('guard: shown once in the request after the call, then taken out', () async {
       final pictures = GeneratedPictures()..open = true;
@@ -702,4 +774,21 @@ class _Transcriber implements TranscriptionModel {
   @override
   Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) async =>
       Transcription(text: text, durationInSeconds: 2);
+}
+
+class _Painter implements ImageModel {
+  _Painter(this.made);
+  final List<Uint8List> made;
+  @override
+  String get provider => 'test.image';
+  @override
+  String get modelId => 'painter';
+  @override
+  bool? get supportsFileInputs => false;
+  @override
+  Future<Uint8List> generate(ImageRequest request, AbortSignal signal) async {
+    final bytes = png(32, 32);
+    made.add(bytes);
+    return bytes;
+  }
 }
