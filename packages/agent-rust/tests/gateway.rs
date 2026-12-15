@@ -7,8 +7,10 @@ mod common;
 
 use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with};
 use dudko_agent::gateway::{
-    BearerCheck, FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, GatewaySubagent, Route,
-    bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
+    AnonymousVisitors, BearerCheck, FileGatewayStore, Gateway, GatewayAuth, GatewayOptions,
+    GatewaySubagent, ParkedKind, RateDecision, RateLimiter, RateRule, Route, VisitorAuth,
+    VisitorClaims, bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
+    sign_anonymous_cookie, sign_visitor_token,
 };
 use dudko_agent::{
     AgentConfig, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
@@ -1622,4 +1624,671 @@ async fn guard_the_subagent_calls_of_a_round_are_capped() {
         "{last}"
     );
     assert!(!events.iter().any(|e| e["type"] == "subagent.started"));
+}
+
+// ── visitor auth ─────────────────────────────────────────────────────────
+
+const VISITOR_SECRET: &str = "a-test-secret-that-is-long-enough-0001";
+const OPERATOR: &str = "operator-token-for-the-tests";
+
+fn now_s() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+}
+
+fn visitor_token(user: &str, session: Option<&str>, lives: u64) -> String {
+    sign_visitor_token(
+        VISITOR_SECRET,
+        &VisitorClaims {
+            user_id: user.into(),
+            session_id: session.map(str::to_string),
+            expires_at: now_s() + lives,
+        },
+    )
+    .unwrap()
+}
+
+fn visitor_auth(change: impl FnOnce(&mut VisitorAuth)) -> GatewayAuth {
+    let mut auth = VisitorAuth {
+        secret: VISITOR_SECRET.into(),
+        operator_tokens: vec![OPERATOR.into()],
+        ..VisitorAuth::default()
+    };
+    change(&mut auth);
+    GatewayAuth::Visitor(Box::new(auth))
+}
+
+struct Answered {
+    status: u16,
+    headers: reqwest::header::HeaderMap,
+    body: Value,
+}
+
+async fn call(method: &str, url: &str, headers: &[(&str, &str)], body: Option<Value>) -> Answered {
+    let mut r = client().request(method.parse().unwrap(), url);
+    for (k, v) in headers {
+        r = r.header(*k, *v);
+    }
+    if let Some(body) = body {
+        r = r.json(&body);
+    }
+    let r = r.send().await.unwrap();
+    let (status, headers) = (r.status().as_u16(), r.headers().clone());
+    let body = r.json().await.unwrap_or(Value::Null);
+    Answered {
+        status,
+        headers,
+        body,
+    }
+}
+
+fn bearer(token: &str) -> String {
+    format!("Bearer {token}")
+}
+
+async fn visitor_session(s: &Served, token: &str, message: &str) -> String {
+    let a = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[("authorization", &bearer(token))],
+        Some(json!({"message": message})),
+    )
+    .await;
+    assert_eq!(a.status, 201, "{}", a.body);
+    a.body["sessionId"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+async fn guard_a_visitor_reaches_only_the_sessions_it_started() {
+    let s = served(|o| o.auth = visitor_auth(|_| {})).await;
+    let alice = visitor_token("alice", None, 600);
+    let bob = visitor_token("bob", None, 600);
+    let id = visitor_session(&s, &alice, "hi").await;
+    let operators = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[("authorization", &bearer(OPERATOR))],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(operators.status, 201);
+    let operators = operators.body["sessionId"].as_str().unwrap().to_string();
+    // Alice reads hers; Bob gets the same 404 as for a session that is not there.
+    let own = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("authorization", &bearer(&alice))],
+        None,
+    )
+    .await;
+    assert_eq!(own.status, 200);
+    let missing = call(
+        "GET",
+        &format!("{}/sessions/nope", s.url),
+        &[("authorization", &bearer(&bob))],
+        None,
+    )
+    .await;
+    for path in [
+        format!("/sessions/{id}"),
+        format!("/sessions/{id}/events"),
+        format!("/sessions/{id}/subagents"),
+        format!("/sessions/{id}/pipelines"),
+    ] {
+        let a = call(
+            "GET",
+            &format!("{}{path}", s.url),
+            &[("authorization", &bearer(&bob))],
+            None,
+        )
+        .await;
+        assert_eq!(
+            (a.status, &a.body["error"]["code"]),
+            (404, &missing.body["error"]["code"]),
+            "{path}"
+        );
+    }
+    for (path, body) in [
+        (
+            format!("/sessions/{id}/messages"),
+            json!({"text": "mine now"}),
+        ),
+        (format!("/sessions/{id}/stop"), json!({})),
+        (
+            format!("/sessions/{id}/answers/x"),
+            json!({"approved": true}),
+        ),
+    ] {
+        let a = call(
+            "POST",
+            &format!("{}{path}", s.url),
+            &[("authorization", &bearer(&bob))],
+            Some(body),
+        )
+        .await;
+        assert_eq!(a.status, 404, "{path}");
+    }
+    // An operator's session has no owner: no visitor reaches it.
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{operators}", s.url),
+        &[("authorization", &bearer(&alice))],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 404);
+    // The operator reaches every session.
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("authorization", &bearer(OPERATOR))],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 200);
+    // A bad credential is refused, never taken for another.
+    for bad in [
+        bearer("not-a-token"),
+        bearer(&alice.replacen("alice", "bob", 1)),
+        "Basic abc".into(),
+    ] {
+        let a = call(
+            "GET",
+            &format!("{}/sessions/{id}", s.url),
+            &[("authorization", &bad)],
+            None,
+        )
+        .await;
+        assert_eq!(a.status, 401, "{bad}");
+    }
+    let a = call("GET", &format!("{}/sessions/{id}", s.url), &[], None).await;
+    assert_eq!(a.status, 401);
+}
+
+#[tokio::test]
+async fn guard_a_session_bound_token_reaches_its_session_and_starts_it_once() {
+    let s = served(|o| o.auth = visitor_auth(|_| {})).await;
+    let bound = visitor_token("alice", Some("chat-1"), 600);
+    let id = visitor_session(&s, &bound, "hi").await;
+    assert_eq!(id, "chat-1");
+    let again = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[("authorization", &bearer(&bound))],
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(
+        (again.status, &again.body["error"]["code"]),
+        (409, &json!("session_exists"))
+    );
+    // Another session of the same visitor is out of a bound token's reach.
+    let free = visitor_token("alice", None, 600);
+    let other = visitor_session(&s, &free, "hi").await;
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{other}", s.url),
+        &[("authorization", &bearer(&bound))],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 404);
+    // Someone else's token bound to that session id does not reach it.
+    let mallory = visitor_token("mallory", Some("chat-1"), 600);
+    let a = call(
+        "GET",
+        &format!("{}/sessions/chat-1", s.url),
+        &[("authorization", &bearer(&mallory))],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 404);
+}
+
+#[tokio::test]
+async fn guard_a_token_in_the_url_only_on_a_stream_bound_and_short_lived() {
+    let s = served(|o| o.auth = visitor_auth(|_| {})).await;
+    let short = visitor_token("alice", Some("chat-2"), 200);
+    let id = visitor_session(&s, &short, "hi").await;
+    let stream = |token: &str| format!("{}/sessions/{id}/events?access_token={token}", s.url);
+    // Bound and short: the stream opens.
+    let r = client().get(stream(&short)).send().await.unwrap();
+    assert_eq!(r.status().as_u16(), 200);
+    drop(r);
+    for refused in [
+        visitor_token("alice", Some("chat-2"), 400),
+        visitor_token("alice", None, 200),
+        OPERATOR.to_string(),
+        short.replacen("alice", "bob", 1),
+    ] {
+        let a = call("GET", &stream(&refused), &[], None).await;
+        assert_eq!(a.status, 401, "{refused}");
+    }
+    // An operator token in a URL is refused before it is checked, and told where it belongs.
+    let a = call("GET", &stream(OPERATOR), &[], None).await;
+    let message = a.body["error"]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("Authorization header"), "{message}");
+    // Not a stream: the URL carries no credential.
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}?access_token={short}", s.url),
+        &[],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 401);
+}
+
+#[tokio::test]
+async fn guard_a_visitor_answers_only_the_kinds_it_is_allowed() {
+    // None by default: refused before anything is looked up.
+    let s = served(|o| o.auth = visitor_auth(|_| {})).await;
+    let alice = visitor_token("alice", None, 600);
+    let id = visitor_session(&s, &alice, "WRITE-THE-NOTE").await;
+    let view = operator_state_when(&s, &id, |v| v["status"] == "parked").await;
+    let item = view["parked"]["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let answers = format!("{}/sessions/{id}/answers/{item}", s.url);
+    let a = call(
+        "POST",
+        &answers,
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"approved": true})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (403, &json!("answer_not_allowed"))
+    );
+    let a = call(
+        "POST",
+        &format!("{}/sessions/{id}/answers/nothing", s.url),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"approved": true})),
+    )
+    .await;
+    assert_eq!(a.status, 403);
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+
+    // `tool` only: an approval is still the operator's, an `ask_user` answer is the visitor's.
+    let s = served(|o| o.auth = visitor_auth(|v| v.answer_kinds = vec![ParkedKind::Tool])).await;
+    let id = visitor_session(&s, &alice, "WRITE-THE-NOTE").await;
+    let view = operator_state_when(&s, &id, |v| v["status"] == "parked").await;
+    let item = view["parked"]["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let a = call(
+        "POST",
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"approved": true})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (403, &json!("answer_not_allowed"))
+    );
+    let a = call(
+        "POST",
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        &[("authorization", &bearer(OPERATOR))],
+        Some(json!({"approved": true})),
+    )
+    .await;
+    assert_eq!(a.status, 202);
+    operator_state_when(&s, &id, |v| v["status"] == "idle").await;
+    let id = visitor_session(&s, &alice, "ASK-A-COLOUR").await;
+    let view = operator_state_when(&s, &id, |v| v["status"] == "parked").await;
+    let item = view["parked"]["requests"][0]["requestId"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let a = call(
+        "POST",
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"output": {"choice": ["red"]}})),
+    )
+    .await;
+    assert_eq!(a.status, 202, "{}", a.body);
+    // An answer held while a turn runs is checked for its kind too.
+    let id = visitor_session(&s, &alice, "PLEASE-HOLD").await;
+    operator_state_when(&s, &id, |v| v["status"] == "running").await;
+    let a = call(
+        "POST",
+        &format!("{}/sessions/{id}/answers/early", s.url),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"approved": true})),
+    )
+    .await;
+    assert_eq!(a.status, 403);
+}
+
+#[tokio::test]
+async fn guard_a_visitor_s_message_is_bounded_by_its_own_limit() {
+    let s = served(|o| o.auth = visitor_auth(|v| v.message_max_chars = Some(10))).await;
+    let alice = visitor_token("alice", None, 600);
+    let a = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"message": "x".repeat(11)})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (413, &json!("message_too_long"))
+    );
+    // The operator's limit is the gateway's.
+    let a = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[("authorization", &bearer(OPERATOR))],
+        Some(json!({"message": "x".repeat(11)})),
+    )
+    .await;
+    assert_eq!(a.status, 201);
+}
+
+/// The session's state as the operator reads it, once `ready` says so.
+async fn operator_state_when(s: &Served, id: &str, ready: impl Fn(&Value) -> bool) -> Value {
+    for _ in 0..400 {
+        let a = call(
+            "GET",
+            &format!("{}/sessions/{id}", s.url),
+            &[("authorization", &bearer(OPERATOR))],
+            None,
+        )
+        .await;
+        if ready(&a.body) {
+            return a.body;
+        }
+        tokio::time::sleep(Duration::from_millis(15)).await;
+    }
+    panic!("the session never got there")
+}
+
+fn anonymous() -> GatewayAuth {
+    visitor_auth(|v| {
+        v.anonymous = Some(AnonymousVisitors::default());
+    })
+}
+
+fn cookie_of(a: &Answered) -> Option<String> {
+    a.headers
+        .get("set-cookie")
+        .map(|v| v.to_str().unwrap().split(';').next().unwrap().to_string())
+}
+
+#[tokio::test]
+async fn guard_the_anonymous_cookie_names_a_visitor_on_create_only() {
+    let s = served(|o| {
+        o.auth = anonymous();
+        o.cors_origins = vec!["https://site.example".into()];
+    })
+    .await;
+    // No credential: only a new session names a new visitor.
+    let a = call("GET", &format!("{}/sessions/x", s.url), &[], None).await;
+    assert_eq!(a.status, 401);
+    let a = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(a.status, 201);
+    let set = a.headers["set-cookie"].to_str().unwrap().to_string();
+    assert!(set.starts_with("__Host-swarm-visitor=v1a.anon-"), "{set}");
+    assert!(set.contains("HttpOnly") && set.contains("Secure") && set.contains("SameSite=Strict"));
+    let cookie = cookie_of(&a).unwrap();
+    let id = a.body["sessionId"].as_str().unwrap().to_string();
+    // The cookie reaches the session, and is not renewed while it is young.
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("cookie", &cookie)],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 200);
+    assert!(a.headers.get("set-cookie").is_none());
+    // A listed origin may use it; another site may not; the gateway's own may.
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("cookie", &cookie), ("origin", "https://site.example")],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 200);
+    assert_eq!(a.headers["access-control-allow-credentials"], "true");
+    assert_eq!(
+        a.headers["access-control-allow-origin"],
+        "https://site.example"
+    );
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("cookie", &cookie), ("origin", "https://evil.example")],
+        None,
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (403, &json!("origin_not_allowed"))
+    );
+    let own = s.url.clone();
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("cookie", &cookie), ("origin", &own)],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 200);
+    // Tampered, or sent twice: no cookie at all.
+    let tampered = cookie.replacen("anon-", "anon-x", 1);
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("cookie", &tampered)],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 401);
+    let twice = format!("{cookie}; {cookie}");
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("cookie", &twice)],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 401);
+    // Another anonymous visitor does not reach it.
+    let a = call("POST", &format!("{}/sessions", s.url), &[], Some(json!({}))).await;
+    let stranger = cookie_of(&a).unwrap();
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("cookie", &stranger)],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 404);
+}
+
+#[tokio::test]
+async fn guard_an_old_cookie_is_renewed_but_not_on_a_stream() {
+    let s = served(|o| o.auth = anonymous()).await;
+    let ttl = 30 * 86_400;
+    let old = format!(
+        "__Host-swarm-visitor={}",
+        sign_anonymous_cookie(VISITOR_SECRET, "anon-old", now_s() + ttl / 2 - 100).unwrap()
+    );
+    let a = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[("cookie", &old)],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(a.status, 201);
+    let renewed = cookie_of(&a).expect("renewed");
+    assert!(renewed.contains(".anon-old.."), "{renewed}");
+    let id = a.body["sessionId"].as_str().unwrap();
+    let r = client()
+        .get(format!("{}/sessions/{id}/events", s.url))
+        .header("cookie", &old)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(r.status().as_u16(), 200);
+    assert!(r.headers().get("set-cookie").is_none());
+}
+
+#[tokio::test]
+async fn guard_the_visitors_writes_are_rate_limited() {
+    let s = served(|o| {
+        o.auth = visitor_auth(|v| {
+            v.rate.per_user = Some(RateRule {
+                capacity: 2.0,
+                refill_per_second: 0.01,
+            });
+            v.rate.per_ip = Some(RateRule {
+                capacity: 3.0,
+                refill_per_second: 0.01,
+            });
+            v.client_ip = Some(Arc::new(|_, peer| peer.map(|p| p.ip().to_string())));
+        })
+    })
+    .await;
+    let alice = visitor_token("alice", None, 600);
+    let id = visitor_session(&s, &alice, "hi").await;
+    let a = call(
+        "POST",
+        &format!("{}/sessions/{id}/messages", s.url),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"text": "again"})),
+    )
+    .await;
+    assert_eq!(a.status, 202);
+    let a = call(
+        "POST",
+        &format!("{}/sessions/{id}/messages", s.url),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({"text": "and again"})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (429, &json!("rate_limited"))
+    );
+    assert_eq!(a.headers["retry-after"], "100");
+    // Reads are not limited.
+    let a = call(
+        "GET",
+        &format!("{}/sessions/{id}", s.url),
+        &[("authorization", &bearer(&alice))],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 200);
+    // A new visitor from the same address meets the address' bucket.
+    let bob = visitor_token("bob", None, 600);
+    visitor_session(&s, &bob, "hi").await;
+    let a = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[("authorization", &bearer(&bob))],
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(a.status, 429);
+    // The operator is never limited.
+    let a = call(
+        "POST",
+        &format!("{}/sessions", s.url),
+        &[("authorization", &bearer(OPERATOR))],
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(a.status, 201);
+}
+
+struct FailingLimiter;
+
+#[async_trait::async_trait]
+impl RateLimiter for FailingLimiter {
+    async fn take(&self, _key: &str, _rule: RateRule) -> dudko_agent::Result<RateDecision> {
+        Err(dudko_agent::Error::msg("the limiter's store is down"))
+    }
+}
+
+#[tokio::test]
+async fn guard_a_limiter_that_fails_refuses() {
+    let model = Arc::new(serve_with(|_, seen| say(seen, "hello")).await);
+    let options = GatewayOptions {
+        auth: visitor_auth(|v| {
+            v.rate.global = Some(RateRule {
+                capacity: 100.0,
+                refill_per_second: 1.0,
+            })
+        }),
+        ..GatewayOptions::default()
+    };
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let gateway = Gateway::builder(config_of(&model), options)
+        .rate_limiter(Arc::new(FailingLimiter))
+        .open()
+        .await
+        .unwrap();
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway, listener, shutdown.clone()));
+    let alice = visitor_token("alice", None, 600);
+    let a = call(
+        "POST",
+        &format!("{url}/sessions"),
+        &[("authorization", &bearer(&alice))],
+        Some(json!({})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (503, &json!("unavailable"))
+    );
+    assert!(!a.body.to_string().contains("down"));
+    shutdown.cancel();
+}
+
+#[tokio::test]
+async fn guard_visitor_auth_refuses_a_cors_wildcard_and_may_listen_beyond_loopback() {
+    let mut options = GatewayOptions {
+        auth: visitor_auth(|_| {}),
+        cors_origins: vec!["*".into()],
+        ..GatewayOptions::default()
+    };
+    let model = serve_with(|_, seen| say(seen, "hello")).await;
+    assert!(
+        Gateway::builder(config_of(&model), options.clone())
+            .open()
+            .await
+            .is_err()
+    );
+    // Every request is authenticated: not held to loopback. Short secrets refuse to bind.
+    options.cors_origins = vec![];
+    options.host = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
+    assert!(bind(&options).await.is_ok());
+    options.auth = GatewayAuth::Visitor(Box::new(VisitorAuth {
+        secret: "short".into(),
+        ..VisitorAuth::default()
+    }));
+    assert!(bind(&options).await.is_err());
 }

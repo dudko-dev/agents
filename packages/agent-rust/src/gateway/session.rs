@@ -22,6 +22,7 @@ use super::rules::{
     answer_problem,
 };
 use super::store::{StoredRow, StoredSession};
+use super::visitor::answer_not_allowed;
 use crate::agent::{
     Agent, ParkedItem, ParkedRun, RunControl, RunOptions, RunPersistence, RunResult, RunStatus,
     create_run_control,
@@ -272,6 +273,9 @@ struct State {
     items: IndexMap<String, Row>,
     #[serde(default)]
     subagents_started: usize,
+    /// The visitor who started the session (`None`: an operator, or no auth).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    owner: Option<String>,
     #[serde(skip)]
     logs: HashMap<Option<String>, Log>,
     /// The children running now, by item: their stop.
@@ -358,11 +362,14 @@ fn turn_run_id(session: &str, turn: u32, run_no: u32) -> String {
 }
 
 impl Session {
-    pub fn new(id: String, env: Arc<Env>) -> Arc<Self> {
+    pub fn new(id: String, env: Arc<Env>, owner: Option<String>) -> Arc<Self> {
         let session = Arc::new(Session {
             id,
             env,
-            state: Mutex::new(State::default()),
+            state: Mutex::new(State {
+                owner,
+                ..State::default()
+            }),
             rows: watch::channel(0).0,
         });
         session.save(&session.state.lock().unwrap());
@@ -394,6 +401,11 @@ impl Session {
         }
         *session.state.lock().unwrap() = state;
         Ok(session)
+    }
+
+    /// The visitor who started the session.
+    pub fn owner(&self) -> Option<String> {
+        self.state.lock().unwrap().owner.clone()
     }
 
     fn save(&self, s: &State) {
@@ -555,11 +567,16 @@ impl Session {
 
     /// The client's answer to an item. `Ok(held)`: taken - `held` when its item is not on
     /// record yet (a turn runs; the answer is checked against the item when the turn parks).
+    ///
+    /// `allowed`: the kinds the caller may answer (`None`: every kind - an operator); an item of
+    /// another kind is refused (403) before anything else is told about it.
     pub fn accept_answer(
         self: &Arc<Self>,
         request_id: &str,
         value: Map<String, Value>,
+        allowed: Option<&[ParkedKind]>,
     ) -> std::result::Result<(ParkedKind, bool), HttpError> {
+        let refused = |kind: ParkedKind| allowed.is_some_and(|kinds| !kinds.contains(&kind));
         let mut s = self.state.lock().unwrap();
         let missing = || {
             HttpError::not_found(format!(
@@ -569,6 +586,12 @@ impl Session {
         };
         let invalid = |problem: String| HttpError::new(400, "invalid_answer", problem);
         if let Some(row) = s.items.get(request_id).cloned() {
+            if row.state == ItemState::Cancelled {
+                return Err(missing());
+            }
+            if refused(row.kind) {
+                return Err(answer_not_allowed(Some(row.kind)));
+            }
             match row.state {
                 ItemState::Cancelled => return Err(missing()),
                 ItemState::Answered => {
@@ -628,6 +651,9 @@ impl Session {
                     .into(),
             )
         })?;
+        if refused(kind) {
+            return Err(answer_not_allowed(Some(kind)));
+        }
         if let Some(problem) = answer_problem(kind, &value) {
             return Err(invalid(problem));
         }
@@ -1781,7 +1807,7 @@ mod tests {
                 subagents_per_session: 50,
             },
         };
-        Session::new("s-1".into(), Arc::new(env))
+        Session::new("s-1".into(), Arc::new(env), None)
     }
 
     fn running(turn: u32) -> RunningRec {
@@ -1823,10 +1849,10 @@ mod tests {
         with_running_turn(&s);
         // Held while the turn runs: checked by its own shape only.
         let (kind, held) = s
-            .accept_answer("a-1", answer(json!({"output": {"x": 1}})))
+            .accept_answer("a-1", answer(json!({"output": {"x": 1}})), None)
             .unwrap();
         assert_eq!((kind, held), (ParkedKind::Tool, true));
-        s.accept_answer("a-2", answer(json!({"approved": true})))
+        s.accept_answer("a-2", answer(json!({"approved": true})), None)
             .unwrap();
         park(&s, 1, vec![approval("a-1"), approval("a-2")]);
         let st = s.state.lock().unwrap();
@@ -1840,7 +1866,7 @@ mod tests {
     fn guard_an_early_answer_never_answers_a_subagent_s_call() {
         let s = session();
         with_running_turn(&s);
-        s.accept_answer("t-1", answer(json!({"output": "mine"})))
+        s.accept_answer("t-1", answer(json!({"output": "mine"})), None)
             .unwrap();
         park(
             &s,
@@ -1865,15 +1891,15 @@ mod tests {
         let s = session();
         with_running_turn(&s);
         for i in 0..HELD_MAX {
-            s.accept_answer(&format!("h-{i}"), answer(json!({"approved": true})))
+            s.accept_answer(&format!("h-{i}"), answer(json!({"approved": true})), None)
                 .unwrap();
         }
         let refused = s
-            .accept_answer("h-more", answer(json!({"approved": true})))
+            .accept_answer("h-more", answer(json!({"approved": true})), None)
             .unwrap_err();
         assert_eq!(refused.status, 404);
         // The same id again replaces its own answer: no new place taken.
-        s.accept_answer("h-0", answer(json!({"approved": false})))
+        s.accept_answer("h-0", answer(json!({"approved": false})), None)
             .unwrap();
         // Held answers the park does not name are dropped with it.
         park(&s, 1, vec![approval("h-3")]);
@@ -1889,7 +1915,7 @@ mod tests {
         // The item is still pending, but no parked turn names it (its turn went on).
         s.state.lock().unwrap().parked = None;
         let refused = s
-            .accept_answer("a-1", answer(json!({"approved": true})))
+            .accept_answer("a-1", answer(json!({"approved": true})), None)
             .unwrap_err();
         assert_eq!(refused.status, 404);
         assert!(s.state.lock().unwrap().answers.is_empty());
@@ -1899,7 +1925,7 @@ mod tests {
     fn guard_no_answer_is_held_without_a_running_turn() {
         let s = session();
         let refused = s
-            .accept_answer("x", answer(json!({"approved": true})))
+            .accept_answer("x", answer(json!({"approved": true})), None)
             .unwrap_err();
         assert_eq!(refused.status, 404);
     }

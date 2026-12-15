@@ -820,6 +820,29 @@ the next run id when it had no plan on record yet (the swarm's `planTurn`). `clo
 store INTERRUPTS what runs (it goes on after the restart) instead of stopping it. One process
 per store.
 
+**Visitors** (`GatewayAuth::Visitor(Box::new(VisitorAuth { .. }))`, the swarm's `GATEWAY_AUTH=visitor`): the
+people of a public page reach the gateway, each only their own sessions. A visitor is named by
+a token your backend signs (`sign_visitor_token(secret, &VisitorClaims { user_id, session_id,
+expires_at })`: `v1.<user>.<session or ->.<expiry>.<HMAC-SHA256>`, at most an hour, a little
+clock skew allowed) and sends as a bearer token, or - with `anonymous: Some(AnonymousVisitors)`
+- by a signed cookie (`__Host-swarm-visitor`, `v1a.`, 30 days) that only `POST /sessions`
+hands out to a caller without one, renewed past half its life. A session belongs to the
+visitor who created it (the owner is kept with it, in the store too); another visitor's session
+answers 404, as a missing one does. A token bound to a session reaches only that session, and
+creates it once. An `EventSource` sends no header: a stream may take `?access_token=`, but only
+a visitor token bound to that session and expiring within 5 minutes (a URL lands in logs). A
+visitor answers no parked item unless its kind is in `answer_kinds` (default none: an approval
+and an `ask_user` answer are the operator's); its message is bounded by `message_max_chars`;
+its writes (create, message, answer) are rate-limited per user, per address (an IPv6 address by
+its /64), per network (/48) and across all visitors, per minute and per day (`VisitorRates`,
+`MemoryRateLimiter` by default, or a `RateLimiter` of your own through
+`Gateway::builder(..).rate_limiter(..)`: one that fails refuses, `503`). `operator_tokens` reach
+every session next to the visitors. The settings Node refuses are refused here (a secret under
+32 characters, a cookie name without `__Host-`, a rate rule that never refills, CORS `*` with
+credentials, ...): `bind` / `build` answer `Error::Config`. Visitor auth counts as auth for
+`bind`, so such a gateway may listen beyond loopback. Every secret of a rotation
+(`previous_secrets`) is checked, in constant time.
+
 Its guards (each a `guard_*` test in `tests/gateway.rs` or beside the code, with a mutation
 check): loopback only unless a bearer token is set (`bind`); the token on every route but
 `/healthz`, compared in constant time (`subtle`: the digests of both sides, every token of a
@@ -840,7 +863,14 @@ item); an answer is checked for its kind, taken once, only in its own session an
 item of the parked turn; a refusal never runs the call; a stopped turn's item takes no answer;
 a subagent's item takes no client answer; a child's stream is served only for a child of THAT
 session; the subagent calls per round and per session; the page context only under its allowed
-keys, and only an object; the `steer` switch; a store that cannot be written is not ready.
+keys, and only an object; the `steer` switch; a store that cannot be written is not ready; and for visitors
+(`src/gateway/visitor.rs` and the `guard_*` tests after "Visitors" in `tests/gateway.rs`): a
+token checked field by field (tag, user id, session id, canonical expiry and signature), every
+secret of a rotation, its expiry and its maximum lifetime; a cookie sent twice counts as none; a
+cookie only from a listed or the gateway's own origin, a new visitor only on create, no renewal
+on a stream; a token in the URL only on a stream, bound and short-lived; only the visitor's own
+sessions, a bound token only its session; the answer kinds; the message limit; the rate rules
+and their keys; a limiter that fails refuses; the settings that cannot be safe are refused.
 
 Both 408s are the reference server's: its `node:http` answers a request that does not arrive in
 time with a bare `408 Request Timeout` and `Connection: close` - no JSON body, because the
@@ -852,7 +882,7 @@ does when an operator prunes its table; there is no gap marker in the protocol, 
 invented here.
 
 What it is not: pipelines as children (`/pipelines` is always empty, their streams 404) and
-the Orchestrator mode over the gateway; visitor auth; a store shared by several processes (the
+the Orchestrator mode over the gateway; a store shared by several processes (the
 swarm's Temporal + Postgres). The body's deadline is 10 s from the head (the reference has one
 30 s deadline for the whole request).
 
@@ -873,7 +903,7 @@ Nothing of these is in the public API, half-made or as a stub:
   servers behind its tools), human nodes (the planner is told there is no
   person to hand a node to - as in the Node core).
 - **Of the gateway**: pipelines (and an orchestrated turn's graph) as child workflows with
-  their streams, visitor auth, a store several processes share, a child that parks on a person
+  their streams, the swarm's `admit` / `checkContext` hooks, a store several processes share, a child that parks on a person
   (the swarm's `CHILD_ASK=park`). **Of the journal**: the Node core's
   `outputSanitizer` applied to a parked item's input. Of the shared limits: a subagent child's calls in a
   worker thread (the Node core asks the calling run's hooks over the worker's port; there is
