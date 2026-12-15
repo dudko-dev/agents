@@ -220,7 +220,10 @@ void main() {
     expect(all, isNot(contains(fakeKey)));
     expect(all, isNot(contains(fakeHeader)));
     expect(all, isNot(contains(base64Encode(utf8.encode(fakeKey)))));
-    expect(entries(made.bytes).keys, contains(Entry.keys));
+    final env = jsonDecode(utf8.decode(entries(made.bytes)[Entry.keys]!)) as Map;
+    final data = utf8.decode(base64Decode(env['data']! as String), allowMalformed: true);
+    expect(data, isNot(contains(fakeKey)));
+    expect(data, isNot(contains(fakeHeader)));
   });
 
   test('guard: a passphrase under $passphraseMin characters makes no backup', () async {

@@ -106,8 +106,26 @@ has (the app's Images and Voice are not here yet):
   on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
   usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
   dictation, slash commands, `/orchestrate`, the context meter: off takes the feature away),
-  Reset the settings, and Delete everything on this device (the keys, the settings, the chats,
-  the files, the notes and lessons, the MCP servers).
+  Backup (below), Reset the settings, and Delete everything on this device (the keys, the
+  settings, the chats, the files, the notes and lessons, the MCP servers; its question offers
+  "Back up first").
+- **Backup**, as the app's: one `.zip` with the chats, the settings, the model choice, your
+  skills, the MCP servers, the notes, the lessons and - unless "Include files" is unticked - the
+  files. The keys (and the MCP servers' header values) go in ONLY under a passphrase of at least
+  12 characters, typed twice: PBKDF2-SHA256 with 600,000 rounds, AES-GCM-256, the backup's id in
+  the authenticated data; without one, an MCP server keeps only its header NAMES. MCP sign-ins
+  (OAuth tokens) are never in a backup. "Restore from a backup" (in Settings, and on the start
+  screen for a new copy of the app) reads the whole file and checks every part before anything
+  is written, shows what is in it part by part (a part that fails its checks is left out), and
+  needs the backup's passphrase for the keys - a wrong one writes nothing. Each part is restored
+  all or nothing, by the app's rules: a chat in both stays in its newer version, a file never
+  replaces one (a free name beside it, `notes-2.md`; the very same bytes are skipped), a skill of
+  your own is replaced only when you tick it, an MCP server already here (by its address) is
+  kept, a key this device has is kept; the settings and the model choice are replaced. Then
+  "Restart the app" reads every store again. Its own format (`agent.dudko.dev/flutter-demo-backup`):
+  a backup of the web app is not read here, nor the other way round. What differs: the
+  passphrase is not NFC-normalised, and on the web the key derivation runs on the page's thread
+  (the dialog says "Working…" for a second or two).
 
 The settings and the chosen model are kept in the app's database on the device (sembast) and
 come back at the next start (the record is versioned: an older one is read with the new switches
