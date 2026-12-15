@@ -122,6 +122,7 @@ Future<StepOutcome> executeStep(
       updates: ctx.userUpdates?.call(),
       searchMode: searchMode && ctx.tools.containsKey(findToolsName),
       subagents: ctx.subagents ? spawnExecutorNote : null,
+      sandbox: ctx.sandbox?.executor,
       askUser: ctx.askUser ? askUserExecutorNote : null,
       skills: ctx.skills != null && ctx.skills!.isNotEmpty ? renderSkillIndex(ctx.skills!) : null,
       activeSkills: _active(ctx),

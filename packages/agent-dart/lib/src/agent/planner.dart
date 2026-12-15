@@ -73,6 +73,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
         history: ctx.historyMessages,
         searchMode: ctx.strategy == 'search',
         subagents: ctx.subagents ? spawnPlannerNote : null,
+        sandbox: ctx.sandbox?.planner,
         askUser: ctx.askUser ? askUserPlannerNote : null,
         tiers: ctx.tiers != null,
         skills: ctx.skills != null && ctx.skills!.isNotEmpty ? renderSkillIndex(ctx.skills!) : null,

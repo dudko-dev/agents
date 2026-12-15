@@ -10,6 +10,8 @@
 
 import 'dart:async';
 
+import '../sandbox/engine.dart' show runJsTool;
+import '../sandbox/sandbox.dart' show SandboxNotes;
 import '../skills.dart';
 import '../abort.dart';
 import '../agent/control.dart';
@@ -48,6 +50,7 @@ class SpawnSeed {
     this.elicitations,
     this.askUser,
     this.mcpSkills,
+    this.sandboxNotes,
   });
 
   /// The caller's approval state itself: one gate for the whole tree.
@@ -78,6 +81,9 @@ class SpawnSeed {
   /// The MCP servers' skills the caller acts on: the helper works for them too, so a tool of its
   /// that runs code is always asked while there is one.
   final List<String> Function()? mcpSkills;
+
+  /// The caller's sandbox sentences, when the helper was given the caller's own `run_js`.
+  final SandboxNotes? sandboxNotes;
 }
 
 final _seeds = Expando<SpawnSeed>('spawnSeed');
@@ -186,6 +192,7 @@ class DynamicSubagentDeps {
     required this.mayNest,
     required this.createAgent,
     this.skills,
+    this.sandboxNotes,
   });
   final ResolvedDynamicSubagents settings;
 
@@ -211,6 +218,9 @@ class DynamicSubagentDeps {
 
   /// The caller's skills, its lessons included (read live): a helper is given them as they are.
   final List<Skill> Function()? skills;
+
+  /// The caller's sandbox sentences while its `run_js` is the sandbox's own tool.
+  final SandboxNotes? Function()? sandboxNotes;
 }
 
 /// The names of the notebook's tools (learning): never given to a helper.
@@ -336,6 +346,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
             // by name): it never mounts a web_fetch / web_search of its own.
             'egress',
             'search',
+            'sandbox',
           },
         );
         seedHelperConfig(
@@ -353,6 +364,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
             elicitations: runCtx.elicitations,
             askUser: runCtx.askUser,
             mcpSkills: runCtx.mcpSkills,
+            sandboxNotes: tools[runJsTool] != null ? deps.sandboxNotes?.call() : null,
           ),
         );
 

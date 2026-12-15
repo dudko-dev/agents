@@ -121,6 +121,7 @@ class AgentConfig {
     this.learning,
     this.egress,
     this.search,
+    this.sandbox,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -289,6 +290,10 @@ class AgentConfig {
   /// are left out.
   final SearchConfig? search;
 
+  /// Let the model RUN JavaScript it wrote (the `run_js` tool): `true` or a `SandboxConfig`
+  /// (limits, the workspace binding, the worker its guest runs in). Off unless set.
+  final Object? sandbox;
+
   /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
   /// (a helper's config leaves out the caller's memory, session, ...).
   AgentConfig copyWith({
@@ -348,6 +353,7 @@ class AgentConfig {
     Object? learning,
     Object? egress,
     SearchConfig? search,
+    Object? sandbox,
     Set<String> clear = const {},
   }) => AgentConfig(
     model: model ?? this.model,
@@ -418,6 +424,7 @@ class AgentConfig {
     learning: clear.contains('learning') ? null : (learning ?? this.learning),
     egress: clear.contains('egress') ? null : (egress ?? this.egress),
     search: clear.contains('search') ? null : (search ?? this.search),
+    sandbox: clear.contains('sandbox') ? null : (sandbox ?? this.sandbox),
   );
 }
 

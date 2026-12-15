@@ -97,6 +97,10 @@ export 'src/providers/openai_reasoning.dart';
 export 'src/providers/reasoning.dart';
 export 'src/providers/registry.dart';
 export 'src/run_errors.dart';
+export 'src/sandbox/engine.dart';
+export 'src/sandbox/files.dart';
+export 'src/sandbox/sandbox.dart';
+export 'src/sandbox/workers.dart';
 export 'src/skills.dart';
 export 'src/subagent/dynamic.dart' show HelperAgent, saveSkillTool, forgetSkillTool;
 export 'src/subagent/dynamic_shared.dart'

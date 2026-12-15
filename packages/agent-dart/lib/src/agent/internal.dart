@@ -5,6 +5,7 @@
 
 import 'dart:async';
 
+import '../sandbox/sandbox.dart' show SandboxNotes;
 import '../abort.dart';
 import '../caching.dart';
 import '../config.dart';
@@ -85,6 +86,7 @@ class AgentContext {
     this.learning,
     this.images,
     this.attachmentsNote,
+    this.sandbox,
   });
 
   ResolvedConfig config;
@@ -114,6 +116,10 @@ class AgentContext {
   /// Set while `spawn_subagent` is among the tools (`config.subagents.dynamic`): the planner's
   /// and the executor's prompts say when a helper is worth it.
   final bool subagents;
+
+  /// The sandbox's prompt sentences while `run_js` is the sandbox's own tool (or, for a helper,
+  /// the caller's run_js it was given).
+  final SandboxNotes? sandbox;
 
   /// `config.decisionModel`, resolved. Absent when the feature is off.
   final DecisionModel? decisionModel;
@@ -161,6 +167,7 @@ class AgentContext {
     tiers: tiers,
     executorWindowTokens: t.windowTokens,
     synthesizerModel: synthesizerModel,
+    sandbox: sandbox,
     plannerMode: plannerMode,
     executorMode: t.mode,
     tools: tools,
