@@ -4,7 +4,7 @@ A Vite + React app showcasing [`@dudko.dev/agent-web-react`](../): an in-browser
 LLM agent driving tools. Pick a cloud model (bring your own key, stored
 encrypted) or an on-device one — everything runs in the browser.
 
-**Models** (December 2026): Gemini (3.5 Flash-Lite, 4 Hydrogen, 4 Carbon), Claude
+**Models** (December 2026): Gemini (3.5 Flash-Lite, 3.8 Flash, 4 Hydrogen, 4 Carbon), Claude
 (Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2), GPT-6 (Luna, 6.2 Sol, 6.3 Astra), Kimi
 (K3, K3.1 Pro), Groq and Cerebras for speed (GPT-OSS, Qwen3.8 with images), Mistral
 (Small 4, Large 4) and OpenRouter (type any model id). Every one of them
@@ -19,7 +19,7 @@ tools, and in this repository's CI a 360M and a 1.5B model never called one
 through the agent's loop, while Phi-4 mini (3.8B) did (`flutter-on-device.yml`:
 measured through llama.cpp, not in WebLLM). So the smallest download is 2.5 GB. A choice
 of a model the list no longer has, kept in the browser from an earlier visit,
-falls back to the default model (Gemini 4 Hydrogen).
+falls back to the default model (Gemini 3.8 Flash).
 
 The pipeline editor that used to be a second page here (`/pipeline/`) is
 [Pipeline Studio](../studio/README.md) now (`/studio/`; the old address redirects there): the same

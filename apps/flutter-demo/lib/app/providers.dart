@@ -114,7 +114,7 @@ List<DemoProvider> demoProviders({required bool device}) => [
     name: 'DeepSeek',
     blurb: 'DeepSeek models.',
     kind: ProviderKind.cloud,
-    modelId: 'deepseek-flash',
+    modelId: 'deepseek-chat',
   ),
   const DemoProvider(
     id: 'qwen',
@@ -129,7 +129,7 @@ List<DemoProvider> demoProviders({required bool device}) => [
     name: 'Kimi',
     blurb: 'Kimi models from Moonshot AI.',
     kind: ProviderKind.cloud,
-    modelId: 'kimi-k3',
+    modelId: 'kimi-k2_6',
     regions: kimiRegionChoices,
   ),
   const DemoProvider(

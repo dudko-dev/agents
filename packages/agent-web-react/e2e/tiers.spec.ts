@@ -8,7 +8,7 @@ import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts
  */
 
 const LIGHT = 'gemini-3.5-flash-lite'
-const STANDARD = 'gemini-4-hydrogen'
+const STANDARD = 'gemini-3.8-flash'
 const STRONG = 'gemini-4-carbon'
 
 const openWithKey = async (page: Page) => {
