@@ -224,6 +224,49 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('glass: a pill of the host is its own pane, no strip across the width', (
+    tester,
+  ) async {
+    final c = FakeController();
+    const pill = BoxDecoration(
+      color: Color(0x80123456),
+      borderRadius: BorderRadius.all(Radius.circular(999)),
+    );
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        title: 'T',
+        skin: 'glass',
+        headerStyle: const ChatHeaderStyle(
+          height: 62,
+          margin: EdgeInsets.fromLTRB(12, 12, 12, 0),
+          decoration: pill,
+        ),
+      ),
+    );
+    final box = find.byKey(const ValueKey('chat-header'));
+    expect(tester.widget<Container>(box).margin, isNull, reason: 'the margin is outside the blur');
+    expect(tester.getSize(box), const Size(390 - 24, 62), reason: 'the pill alone');
+    // Blurred inside the pill's own shape...
+    final clip = find.ancestor(of: box, matching: find.byType(ClipRRect)).first;
+    expect(tester.widget<ClipRRect>(clip).borderRadius, pill.borderRadius);
+    expect(find.ancestor(of: box, matching: find.byType(BackdropFilter)), findsOneWidget);
+    // ...and nothing painted behind it across the width (the glass pane's colour and edge).
+    final panes = find.ancestor(of: box, matching: find.byType(DecoratedBox));
+    expect(panes, findsNothing, reason: 'no full-width pane around the host pill');
+    c.dispose();
+  });
+
+  testWidgets('glass without a box of the host: the full-width pane, as before', (tester) async {
+    final c = FakeController();
+    await pumpChat(tester, AgentChat(controller: c, title: 'T', skin: 'glass'));
+    final box = find.byKey(const ValueKey('chat-header'));
+    expect(find.ancestor(of: box, matching: find.byType(BackdropFilter)), findsOneWidget);
+    expect(find.ancestor(of: box, matching: find.byType(DecoratedBox)), findsWidgets);
+    c.dispose();
+  });
+
   testWidgets('the empty state and the label a host gives', (tester) async {
     final c = FakeController();
     await pumpChat(
