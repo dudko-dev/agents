@@ -21,6 +21,7 @@ import '../files/sandboxed_surface.dart';
 import '../l10n/labels.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'icons.dart';
 import 'image_viewer.dart';
 import 'markdown_view.dart';
 import 'parts.dart';
@@ -114,12 +115,12 @@ class WorkspaceFiles extends ChangeNotifier {
   }
 }
 
-IconData _iconOf(String kind) => switch (kind) {
-  'image' => Icons.image_outlined,
-  'html' || 'code' || 'json' => Icons.code,
-  'csv' => Icons.table_chart_outlined,
-  'markdown' || 'text' => Icons.description_outlined,
-  _ => Icons.insert_drive_file_outlined,
+AwrIconData _iconOf(String kind) => switch (kind) {
+  'image' => AwrIcons.image,
+  'html' || 'code' || 'json' => AwrIcons.code,
+  'csv' => AwrIcons.table,
+  'markdown' || 'text' => AwrIcons.fileText,
+  _ => AwrIcons.file,
 };
 
 String _kindLabel(AgentLabels l, String kind) => switch (kind) {
@@ -414,7 +415,7 @@ class _FilePreviewState extends State<FilePreview> {
         children: [
           Row(
             children: [
-              Icon(_iconOf(kind), size: 16, color: t.icon),
+              AwrIcon(_iconOf(kind), size: 16, color: t.icon),
               SizedBox(width: t.gap(6)),
               Expanded(
                 child: Semantics(
@@ -439,7 +440,7 @@ class _FilePreviewState extends State<FilePreview> {
               ),
               if (canRender)
                 ChatIconButton(
-                  icon: source ? Icons.visibility_outlined : Icons.code,
+                  icon: source ? AwrIcons.eye : AwrIcons.code,
                   tooltip: source
                       ? (kind == 'html' ? l.t('preview') : l.t('fileRendered'))
                       : l.t('fileSource'),
@@ -447,19 +448,19 @@ class _FilePreviewState extends State<FilePreview> {
                 ),
               if (kind == 'html' && !source)
                 ChatIconButton(
-                  icon: _tall ? Icons.unfold_less : Icons.unfold_more,
+                  icon: _tall ? AwrIcons.shrink : AwrIcons.expand,
                   tooltip: _tall ? l.t('htmlShorter') : l.t('htmlTaller'),
                   onPressed: () => setState(() => _tall = !_tall),
                 ),
               if (f != null)
                 ChatIconButton(
-                  icon: Icons.download_outlined,
+                  icon: AwrIcons.download,
                   tooltip: l.t('fileDownload', {'name': name}),
                   onPressed: () => unawaited(widget.files.download(widget.path)),
                 ),
               if (widget.onClose != null)
                 ChatIconButton(
-                  icon: Icons.close,
+                  icon: AwrIcons.x,
                   tooltip: l.t('closePreview'),
                   onPressed: widget.onClose,
                 ),
@@ -542,7 +543,7 @@ class FileChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(_iconOf(kind), size: 16, color: gone ? t.muted : t.icon),
+                AwrIcon(_iconOf(kind), size: 16, color: gone ? t.muted : t.icon),
                 SizedBox(width: t.gap(6)),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 200),
@@ -705,8 +706,16 @@ class FilesPanel extends StatefulWidget {
     this.surfaceFactory,
     this.onOpenImage,
     this.initialPath,
+    this.headerEnd,
+    this.allowUpload = true,
   });
   final WorkspaceFiles files;
+
+  /// Drawn at the end of the panel's head (the chat's close button on a narrow screen).
+  final Widget? headerEnd;
+
+  /// The "+" that adds files (`allowUpload`).
+  final bool allowUpload;
 
   /// The picker for "Add files" (default: the platform's; null result: nothing added).
   final Future<List<PickedFile>> Function()? pick;
@@ -736,115 +745,197 @@ class _FilesPanelState extends State<FilesPanel> {
   }
 
   @override
+  void didUpdateWidget(FilesPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialPath != oldWidget.initialPath && widget.initialPath != null) {
+      _open = widget.initialPath;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
+    final bar = ChatPanelScope.barOf(context);
     return ListenableBuilder(
       listenable: widget.files,
       builder: (context, _) {
         final files = widget.files.files;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      '${l.t('files')} · ${files.length}',
-                      style: t.text(weight: FontWeight.w700),
+        final open = _open != null && widget.files.exists(_open!) ? _open : null;
+        return LayoutBuilder(
+          builder: (context, box) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ChatPanelHead(
+                title: l.t('files'),
+                children: [
+                  if (widget.allowUpload)
+                    ChatIconButton(
+                      key: const ValueKey('files-add'),
+                      icon: AwrIcons.plus,
+                      size: bar ? minTarget : null,
+                      tooltip: l.t('upload'),
+                      onPressed: () => unawaited(_add()),
+                    ),
+                  ?widget.headerEnd,
+                ],
+              ),
+              if (files.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Text(l.t('filesEmpty'), style: t.text(size: 12, color: t.muted)),
+                ),
+              // `.awr-filelist`: 6 px from the sides, the rows 2 px apart (8 px on a phone).
+              Expanded(
+                child: ListView.separated(
+                  primary: false,
+                  // `.awr-filelist`: 0 6 8, its rows 2 px apart (a narrow panel: the bar's 6 px
+                  // margin above, 12 px at the end).
+                  padding: EdgeInsets.fromLTRB(6, bar ? 6 : 0, 6, bar ? 12 : 8),
+                  itemCount: files.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 2),
+                  itemBuilder: (context, i) {
+                    final f = files[i];
+                    return _FileRow(
+                      key: ValueKey('files-item-${f.path}'),
+                      path: f.path,
+                      size: formatBytes(f.size),
+                      active: open == f.path,
+                      onOpen: () => setState(() => _open = _open == f.path ? null : f.path),
+                      onDownload: () => unawaited(widget.files.download(f.path)),
+                      onDelete: widget.allowDelete
+                          ? () => unawaited(widget.files.vfs.delete(f.path))
+                          : null,
+                    );
+                  },
+                ),
+              ),
+              // `.awr-filepreview`: under the list, half the panel at most.
+              if (open != null)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  constraints: BoxConstraints(
+                    maxHeight: box.maxHeight.isFinite ? box.maxHeight * 0.5 : 320,
+                  ),
+                  decoration: BoxDecoration(
+                    color: t.bg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: t.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: FilePreview(
+                      key: ValueKey('files-preview-$open'),
+                      files: widget.files,
+                      path: open,
+                      htmlScripts: widget.htmlScripts,
+                      surfaceFactory: widget.surfaceFactory,
+                      onOpenImage: widget.onOpenImage,
+                      onClose: () => setState(() => _open = null),
                     ),
                   ),
                 ),
-                ChatButton(
-                  key: const ValueKey('files-add'),
-                  icon: Icons.upload_file,
-                  label: l.t('upload'),
-                  onPressed: () => unawaited(_add()),
-                ),
-              ],
-            ),
-            SizedBox(height: t.gap(8)),
-            if (files.isEmpty)
-              Padding(
-                padding: EdgeInsets.all(t.gap(8)),
-                child: Text(l.t('filesEmpty'), style: t.text(color: t.muted)),
-              ),
-            Expanded(
-              child: ListView(
-                children: [
-                  for (final f in files) ...[
-                    Semantics(
-                      button: true,
-                      expanded: _open == f.path,
-                      child: InkWell(
-                        key: ValueKey('files-row-${f.path}'),
-                        onTap: () => setState(() => _open = _open == f.path ? null : f.path),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: minTarget),
-                          child: Row(
-                            children: [
-                              SizedBox(width: t.gap(4)),
-                              Icon(
-                                _iconOf(fileKindOf(f.path, f.mimeType)),
-                                size: 18,
-                                color: t.icon,
-                              ),
-                              SizedBox(width: t.gap(8)),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      fileNameOf(f.path),
-                                      overflow: TextOverflow.ellipsis,
-                                      style: t.text(weight: FontWeight.w600),
-                                    ),
-                                    Text(
-                                      '${f.path} · ${formatBytes(f.size)}',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: t.text(size: t.fontSize * 0.8, color: t.muted),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              ChatIconButton(
-                                icon: Icons.download_outlined,
-                                tooltip: l.t('fileDownload', {'name': fileNameOf(f.path)}),
-                                onPressed: () => unawaited(widget.files.download(f.path)),
-                              ),
-                              if (widget.allowDelete)
-                                ChatIconButton(
-                                  icon: Icons.delete_outline,
-                                  tooltip: '${l.t('delete')} ${fileNameOf(f.path)}',
-                                  onPressed: () => unawaited(widget.files.vfs.delete(f.path)),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (_open == f.path)
-                      Padding(
-                        padding: EdgeInsets.only(bottom: t.gap(8)),
-                        child: FilePreview(
-                          files: widget.files,
-                          path: f.path,
-                          htmlScripts: widget.htmlScripts,
-                          surfaceFactory: widget.surfaceFactory,
-                          onOpenImage: widget.onOpenImage,
-                          onClose: () => setState(() => _open = null),
-                        ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         );
       },
+    );
+  }
+}
+
+/// A row of the files panel (`.awr-filelist__item`): the file's icon, its path in the code font,
+/// its size; download and delete at its end.
+class _FileRow extends StatefulWidget {
+  const _FileRow({
+    super.key,
+    required this.path,
+    required this.size,
+    required this.active,
+    required this.onOpen,
+    required this.onDownload,
+    required this.onDelete,
+  });
+  final String path;
+  final String size;
+  final bool active;
+  final VoidCallback onOpen;
+  final VoidCallback onDownload;
+  final VoidCallback? onDelete;
+
+  @override
+  State<_FileRow> createState() => _FileRowState();
+}
+
+class _FileRowState extends State<_FileRow> {
+  var _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final bar = ChatPanelScope.barOf(context);
+    final name = fileNameOf(widget.path);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Container(
+        constraints: BoxConstraints(minHeight: bar ? minTarget : 0),
+        decoration: BoxDecoration(
+          color: widget.active || _hovered ? t.bg : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: ChatPressable(
+                key: ValueKey('files-row-${widget.path}'),
+                onPressed: widget.onOpen,
+                expanded: widget.active,
+                builder: (context, state) => Container(
+                  constraints: BoxConstraints(minHeight: bar ? minTarget : 0),
+                  foregroundDecoration: chatFocusRing(t, state.focused, 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(
+                    children: [
+                      AwrIcon(AwrIcons.file, size: 14, color: t.fg),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          widget.path,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.text(size: 12, mono: true),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(widget.size, style: t.text(size: 11, color: t.muted)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(width: bar ? 8 : 2),
+            ChatIconButton(
+              icon: AwrIcons.download,
+              iconSize: 14,
+              size: bar ? minTarget : null,
+              tooltip: l.t('fileDownload', {'name': name}),
+              onPressed: widget.onDownload,
+            ),
+            if (widget.onDelete != null) ...[
+              SizedBox(width: bar ? 8 : 2),
+              ChatIconButton(
+                icon: AwrIcons.x,
+                iconSize: 14,
+                size: bar ? minTarget : null,
+                tooltip: '${l.t('delete')} $name',
+                onPressed: widget.onDelete,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -878,7 +969,7 @@ Future<void> showFilesPanel(
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: ChatIconButton(
-                        icon: Icons.close,
+                        icon: AwrIcons.x,
                         tooltip: labels.t('close'),
                         onPressed: () => Navigator.of(ctx).pop(),
                       ),

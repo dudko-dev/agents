@@ -9,6 +9,8 @@ import 'dart:convert';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/web_targets.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
@@ -48,7 +50,7 @@ Future<void> enter(WidgetTester tester) async {
 Uint8List png(int w, int h) => img.encodePng(img.Image(width: w, height: h));
 
 Future<void> a11y(WidgetTester tester) async {
-  await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(webTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   await expectLater(tester, meetsGuideline(textContrastGuideline));
 }
@@ -91,7 +93,7 @@ void main() {
       await pumpChat(tester, AgentChat(controller: c));
       await tester.tap(find.byTooltip('Commands ( / )'));
       await tester.pump();
-      expect(find.text('Permissions'), findsOneWidget);
+      expect(find.text('Permissions'), findsWidgets);
       expect(find.text('/stop'), findsOneWidget);
       await tester.tap(input);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
@@ -199,16 +201,19 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('model-chip')));
       await tester.pumpAndSettle();
-      expect(find.text('Google'), findsOneWidget);
-      expect(find.text('OpenAI'), findsOneWidget);
+      expect(find.text('GOOGLE'), findsOneWidget);
+      expect(find.text('OPENAI'), findsOneWidget);
+      await tester.ensureVisible(find.text('GPT-5'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('GPT-5'));
       await tester.pumpAndSettle();
       expect(picked, ['gpt']);
-      await tester.ensureVisible(find.byKey(const ValueKey('thinking-chip')));
+      // One chip for both, as on the web: the levels are the menu's first section.
+      await tester.tap(find.byKey(const ValueKey('model-chip')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('thinking-chip')));
+      await tester.ensureVisible(find.byKey(const ValueKey('thinking-high')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('High'));
+      await tester.tap(find.byKey(const ValueKey('thinking-high')));
       await tester.pumpAndSettle();
       expect(picked, ['gpt', 'high']);
       // /think too.
@@ -484,11 +489,15 @@ void main() {
         [for (final id in thinkingChoices) label(id)],
         ['Default', 'No thinking', 'Low', 'Medium', 'High', 'Extra high', 'Max'],
       );
+      await tester.ensureVisible(find.byKey(const ValueKey('thinking-max')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('thinking-max')));
       await tester.pumpAndSettle();
       expect(c.value.thinking, 'max');
       expect(tester.getSemantics(chip()).label, 'Thinking: Max');
       await open(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('thinking-xhigh')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('thinking-xhigh')));
       await tester.pumpAndSettle();
       expect(c.value.thinking, 'xhigh');
@@ -508,6 +517,8 @@ void main() {
       for (final id in ['low', 'medium', 'xhigh', 'max']) {
         expect(find.byKey(ValueKey('thinking-$id')), findsNothing, reason: id);
       }
+      await tester.ensureVisible(find.byKey(const ValueKey('thinking-off')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('thinking-off')));
       await tester.pumpAndSettle();
       expect(c.value.thinking, 'off');
@@ -588,6 +599,8 @@ void main() {
       expect(find.byKey(const ValueKey('thinking-none')), findsOneWidget);
       expect(find.byKey(const ValueKey('thinking-auto')), findsNothing);
       expect(find.byKey(const ValueKey('thinking-max')), findsNothing);
+      await tester.ensureVisible(find.byKey(const ValueKey('thinking-high')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('thinking-high')));
       await tester.pumpAndSettle();
       expect(picked, ['high']);
@@ -615,18 +628,30 @@ void main() {
           brightness: brightness,
         );
         expect(tester.takeException(), isNull);
-        expect(tester.getSemantics(chip()).label, 'Thinking: Extra high');
+        // With a model chip the level is in the same chip, as on the web: one name for both.
+        final both = find.byKey(const ValueKey('model-chip'));
+        expect(chip(), findsNothing);
+        expect(tester.getSemantics(both).label, contains('Thinking: Extra high'));
         await a11y(tester);
-        await open(tester);
+        await tester.tap(both);
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        // Every level is on the screen, a full target each.
+        // The menu is 280 px at most and scrolls (`.awr-menu`); every level can be brought on
+        // the screen, a row of the web's height under a finger (10 + a line + 10) each.
+        final menu = tester.getRect(find.byKey(const ValueKey('model-menu')));
+        expect(menu.left, greaterThanOrEqualTo(0));
+        expect(menu.right, lessThanOrEqualTo(320));
+        expect(menu.top, greaterThanOrEqualTo(0));
+        expect(menu.bottom, lessThanOrEqualTo(640));
         for (final id in thinkingChoices) {
+          await tester.ensureVisible(find.byKey(ValueKey('thinking-$id')));
+          await tester.pumpAndSettle();
           final box = tester.getRect(find.byKey(ValueKey('thinking-$id')));
-          expect(box.left, greaterThanOrEqualTo(0), reason: id);
-          expect(box.right, lessThanOrEqualTo(320), reason: id);
-          expect(box.top, greaterThanOrEqualTo(0), reason: id);
-          expect(box.bottom, lessThanOrEqualTo(640), reason: id);
-          expect(box.height, greaterThanOrEqualTo(44), reason: id);
+          expect(box.left, greaterThanOrEqualTo(menu.left), reason: id);
+          expect(box.right, lessThanOrEqualTo(menu.right), reason: id);
+          expect(box.top, greaterThanOrEqualTo(menu.top), reason: id);
+          expect(box.bottom, lessThanOrEqualTo(menu.bottom), reason: id);
+          expect(box.height, greaterThanOrEqualTo(39), reason: id);
         }
         await a11y(tester);
       });

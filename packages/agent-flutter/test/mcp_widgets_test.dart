@@ -7,6 +7,8 @@
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/web_targets.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> pump(WidgetTester tester, Widget child, {double width = 320}) async {
@@ -24,7 +26,7 @@ Future<void> pump(WidgetTester tester, Widget child, {double width = 320}) async
 }
 
 Future<void> guidelines(WidgetTester tester) async {
-  await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(webTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   await expectLater(tester, meetsGuideline(textContrastGuideline));
 }

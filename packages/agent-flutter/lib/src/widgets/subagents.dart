@@ -5,6 +5,9 @@
 
 import 'dart:async';
 
+import 'dart:math' as math;
+
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/labels.dart';
@@ -12,6 +15,7 @@ import '../state/reducer.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'icons.dart';
 import 'parts.dart';
 
 /// Seconds a running node has been going, ticking (`useElapsed`).
@@ -80,7 +84,10 @@ class SubagentRow extends StatelessWidget {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final running = sub.status == 'running';
-    final small = t.text(size: t.fontSize * 0.8, color: t.muted);
+    // `.awr-subagent__meta` / `__tools`: 11 px, `__activity`: 12 px, the row itself 13 px.
+    final small = t
+        .text(size: 11, color: t.muted)
+        .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
     // A helper's role is what the model wrote for it: plain text, shown as its name.
     final role = sub.dynamic ? previewValue(sub.role ?? '', 48) : '';
     Widget meta(int? time) {
@@ -93,33 +100,27 @@ class SubagentRow extends StatelessWidget {
         sub.toolCalls > 0 ? l.n('toolCalls', sub.toolCalls) : '',
         time != null ? formatDuration(time) : '',
       ].where((p) => p.isNotEmpty);
-      return Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: l.t('subagentStatus.${sub.status}'),
-              style: small.copyWith(fontWeight: FontWeight.w600, color: _statusColor(t)),
-            ),
-            for (final p in parts) TextSpan(text: ' · $p'),
-          ],
-        ),
-        style: small,
+      return Wrap(
+        spacing: 6,
+        children: [
+          Text(
+            l.t('subagentStatus.${sub.status}'),
+            style: small.copyWith(fontWeight: FontWeight.w600, color: _statusColor(t)),
+          ),
+          for (final p in parts) Text('· $p', style: small),
+        ],
       );
     }
 
     final icon = running
-        ? SizedBox(
-            width: 13,
-            height: 13,
-            child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
-          )
-        : Icon(
+        ? AwrSpinner(size: 13, color: t.accent)
+        : AwrIcon(
             switch (sub.status) {
-              'done' => Icons.smart_toy_outlined,
-              'stopped' => Icons.stop_circle_outlined,
-              _ => Icons.error_outline,
+              'done' => AwrIcons.bot,
+              'stopped' => AwrIcons.stop,
+              _ => AwrIcons.alert,
             },
-            size: 14,
+            size: 13,
             color: _statusColor(t),
           );
     final activity = switch (sub.status) {
@@ -130,91 +131,213 @@ class SubagentRow extends StatelessWidget {
         '${sub.activity}${!showUsage && sub.toolCalls > 0 ? ' · ${l.n('toolCalls', sub.toolCalls)}' : ''}',
     };
     final started = sub.startedAt;
+    final name = role.isNotEmpty ? role : (sub.dynamic ? l.t('subagentHelper') : sub.name);
     return Semantics(
       container: true,
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: t.gap(3)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                icon,
-                SizedBox(width: t.gap(6)),
-                Flexible(
-                  child: Tooltip(
+      child: CustomPaint(
+        foregroundPainter: ChatDashedBorder(color: t.border, radius: 8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _HeadRow(
+                children: [
+                  Row(mainAxisSize: MainAxisSize.min, children: [icon, const SizedBox(width: 6)]),
+                  Tooltip(
                     message: sub.role ?? sub.name,
                     child: Text(
-                      role.isNotEmpty ? role : (sub.dynamic ? l.t('subagentHelper') : sub.name),
-                      style: t.text(size: t.fontSize * 0.9, weight: FontWeight.w600),
+                      name,
+                      style: t.text(size: 13, weight: FontWeight.w600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  // The tags give way first when the row is too narrow for them.
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (sub.dynamic && role.isNotEmpty)
+                        Flexible(child: _Tag(text: l.t('subagentHelper'))),
+                      if (sub.profile != null) Flexible(child: _Tag(text: sub.profile!)),
+                    ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 6),
+                    child: Text(
+                      previewValue(sub.task, 90),
+                      style: t.text(size: 13, color: t.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (running && onStop != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 6),
+                      child: ChatIconButton(
+                        key: ValueKey('subagent-stop-${sub.id}'),
+                        icon: AwrIcons.stop,
+                        iconSize: 12,
+                        tooltip: l.t('stopSubagent'),
+                        color: t.danger,
+                        onPressed: () => onStop!(sub.id),
+                      ),
+                    )
+                  else
+                    const SizedBox.shrink(),
+                ],
+              ),
+              if (showUsage)
+                Padding(
+                  padding: const EdgeInsets.only(left: 19),
+                  child: running && started != null && sub.durationMs == null
+                      ? _Elapsed(startedAt: started, builder: (_, ms) => meta(ms))
+                      : meta(sub.durationMs),
                 ),
-                if (sub.dynamic && role.isNotEmpty) _Tag(text: l.t('subagentHelper')),
-                if (sub.profile != null) _Tag(text: sub.profile!),
-                SizedBox(width: t.gap(6)),
-                Expanded(
+              if (showTools && sub.tools != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 19),
                   child: Text(
-                    previewValue(sub.task, 90),
-                    style: t.text(size: t.fontSize * 0.86, color: t.muted),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    sub.tools!.isNotEmpty
+                        ? l.t('subagentTools', {'names': sub.tools!.join(', ')})
+                        : l.t('subagentNoTools'),
+                    style: small,
                   ),
                 ),
-                if (running && onStop != null)
-                  ChatIconButton(
-                    icon: Icons.stop_circle_outlined,
-                    tooltip: l.t('stopSubagent'),
-                    color: t.danger,
-                    onPressed: () => onStop!(sub.id),
-                  ),
-              ],
-            ),
-            if (showUsage)
-              Padding(
-                padding: const EdgeInsets.only(left: 19),
-                child: running && started != null && sub.durationMs == null
-                    ? _Elapsed(startedAt: started, builder: (_, ms) => meta(ms))
-                    : meta(sub.durationMs),
-              ),
-            if (showTools && sub.tools != null)
-              Padding(
-                padding: const EdgeInsets.only(left: 19),
-                child: Text(
-                  sub.tools!.isNotEmpty
-                      ? l.t('subagentTools', {'names': sub.tools!.join(', ')})
-                      : l.t('subagentNoTools'),
-                  style: small,
-                ),
-              ),
-            if (activity.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 19),
-                child: Text(
-                  activity,
-                  style: t.text(
-                    size: t.fontSize * 0.86,
-                    color: sub.status == 'error' ? t.danger : null,
+              if (activity.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(left: 19),
+                  child: Text(
+                    activity,
+                    style: t.text(
+                      size: 12,
+                      color: switch (sub.status) {
+                        'error' => t.danger,
+                        'stopped' => t.warn,
+                        _ => t.muted,
+                      },
+                    ),
                   ),
                 ),
-              ),
-            if (children.isNotEmpty)
-              Container(
-                margin: const EdgeInsets.only(left: 6, top: 2),
-                padding: const EdgeInsets.only(left: 8),
-                decoration: BoxDecoration(
-                  border: Border(left: BorderSide(color: t.border)),
+              if (children.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(left: 6, top: 4),
+                  padding: const EdgeInsets.only(left: 8),
+                  decoration: BoxDecoration(
+                    border: Border(left: BorderSide(color: t.border)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, c) in children.indexed)
+                        Padding(
+                          padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
+                          child: c,
+                        ),
+                    ],
+                  ),
                 ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// `.awr-subagent__head`: the icon, the name at most 45% of the row, then the tags, the task in
+/// what is left and the stop button at the end - a row that also answers intrinsic sizes.
+class _HeadRow extends MultiChildRenderObjectWidget {
+  const _HeadRow({required super.children});
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderHeadRow()..rtl = Directionality.of(context) == TextDirection.rtl;
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderHeadRow renderObject) =>
+      renderObject.rtl = Directionality.of(context) == TextDirection.rtl;
+}
+
+class _HeadRowParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderHeadRow extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _HeadRowParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _HeadRowParentData> {
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _HeadRowParentData) child.parentData = _HeadRowParentData();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) {
+    final parts = getChildrenAsList();
+    return parts[0].getMinIntrinsicWidth(height) + parts[4].getMinIntrinsicWidth(height);
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    var width = 0.0;
+    for (final c in getChildrenAsList()) {
+      width += c.getMaxIntrinsicWidth(height);
+    }
+    return width;
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => computeMaxIntrinsicHeight(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) {
+    var height = 0.0;
+    for (final c in getChildrenAsList()) {
+      height = math.max(height, c.getMaxIntrinsicHeight(double.infinity));
+    }
+    return height;
+  }
+
+  @override
+  void performLayout() {
+    final parts = getChildrenAsList();
+    final width = constraints.maxWidth;
+    parts[0].layout(BoxConstraints(maxWidth: width), parentUsesSize: true);
+    parts[1].layout(BoxConstraints(maxWidth: width * 0.45), parentUsesSize: true);
+    var rest = math.max(0.0, width - parts[0].size.width - parts[1].size.width);
+    // The stop button keeps its size; the tags take what they need of the rest; the task the
+    // remainder.
+    parts[4].layout(BoxConstraints(maxWidth: rest), parentUsesSize: true);
+    rest = math.max(0.0, rest - parts[4].size.width);
+    parts[2].layout(BoxConstraints(maxWidth: rest), parentUsesSize: true);
+    rest = math.max(0.0, rest - parts[2].size.width);
+    parts[3].layout(BoxConstraints.tightFor(width: rest), parentUsesSize: true);
+    var height = 0.0;
+    for (final c in parts) {
+      height = math.max(height, c.size.height);
+    }
+    final rtl = _rtl;
+    var x = 0.0;
+    for (final c in parts) {
+      final left = rtl ? width - x - c.size.width : x;
+      (c.parentData! as _HeadRowParentData).offset = Offset(left, (height - c.size.height) / 2);
+      x += c.size.width;
+    }
+    size = constraints.constrain(Size(width, height));
+  }
+
+  bool _rtl = false;
+  set rtl(bool value) {
+    if (value == _rtl) return;
+    _rtl = value;
+    markNeedsLayout();
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) => defaultPaint(context, offset);
 }
 
 class _Tag extends StatelessWidget {
@@ -224,15 +347,17 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     return Container(
-      margin: EdgeInsets.only(left: t.gap(4)),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
         border: Border.all(color: t.border),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         text,
-        style: t.text(size: t.fontSize * 0.75, color: t.muted),
+        style: t.text(size: 11, color: t.muted).copyWith(height: 18 / 11),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }
@@ -281,7 +406,17 @@ class SubagentTree extends StatelessWidget {
     final roots = [
       for (final j in subagentTree([for (final s in subagents) s.json])) SubagentView(j),
     ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: branch(roots));
+    final rows = branch(roots);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, row) in rows.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
+            child: row,
+          ),
+      ],
+    );
   }
 }
 
@@ -313,93 +448,74 @@ class AgentsChip extends StatelessWidget {
     final running = subagents.where((s) => s.status == 'running').length;
     final graph = onOpenGraph != null ? this.graph : null;
     if (compact && subagents.isEmpty && graph == null) return const SizedBox.shrink();
-    return MenuAnchor(
-      menuChildren: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380, maxHeight: 480),
-          child: SingleChildScrollView(
-            primary: false,
-            padding: EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(10)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    l.t('agentsTitle'),
-                    style: t.text(size: t.fontSize * 0.92, weight: FontWeight.w600),
-                  ),
-                ),
-                SizedBox(height: t.gap(6)),
-                if (graph != null)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: t.gap(6)),
+    final width = math.min(380.0, MediaQuery.sizeOf(context).width - 24);
+    return ChatMenuAnchor(
+      menuKey: const ValueKey('agents-menu'),
+      semanticLabel: l.t('agentsTitle'),
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: math.min(MediaQuery.sizeOf(context).height * 0.6, 480),
+      builder: (context, open, toggle) => ToolbarChip(
+        key: const ValueKey('agents-chip'),
+        tooltip: l.t('agentsTitle'),
+        semanticLabel: '${l.t('agentsTitle')}: ${l.n('agents', running)}',
+        compact: compact,
+        open: open,
+        onPressed: toggle,
+        children: [
+          if (!compact || running > 0)
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: running > 0 ? t.ok : t.border,
+              ),
+            ),
+          AwrIcon(AwrIcons.bot, size: 14),
+          if (!compact) Text(l.n('agents', running)) else if (running > 0) Text('$running'),
+        ],
+      ),
+      // `.awr-agentsmenu`: 10 / 12 px inside (the menu's own 4 px are part of it).
+      menu: (menuContext, close) => [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(l.t('agentsTitle'), style: t.text(size: 13, weight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 6),
+              if (graph != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
                     child: ChatButton(
                       key: const ValueKey('agents-graph'),
-                      icon: Icons.smart_toy_outlined,
+                      icon: AwrIcons.bot,
+                      minHeight: 40,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       label:
                           '${l.t('graphOpen')} · ${l.t('graphVersion', {'count': graph.latest?.version ?? 1})}',
                       onPressed: () {
-                        MenuController.maybeOf(context)?.close();
+                        close();
                         onOpenGraph!();
                       },
                     ),
                   ),
-                if (subagents.isEmpty && graph == null)
-                  Text(l.t('agentsNone'), style: t.text(color: t.muted))
-                else
-                  SubagentTree(subagents: subagents, onStop: onStop),
-              ],
-            ),
+                ),
+              if (subagents.isEmpty)
+                Text(l.t('agentsNone'), style: t.text(size: 13, color: t.muted))
+              else
+                SubagentTree(subagents: subagents, onStop: onStop),
+            ],
           ),
         ),
       ],
-      builder: (context, menu, _) => Semantics(
-        button: true,
-        expanded: menu.isOpen,
-        label: '${l.t('agentsTitle')}: ${l.n('agents', running)}',
-        excludeSemantics: true,
-        child: Tooltip(
-          message: l.t('agentsTitle'),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () => menu.isOpen ? menu.close() : menu.open(),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: minTarget, minWidth: minTarget),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: t.gap(8)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!compact || running > 0)
-                      Container(
-                        width: 7,
-                        height: 7,
-                        margin: EdgeInsets.only(right: t.gap(4)),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: running > 0 ? t.accent : t.muted.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    Icon(Icons.smart_toy_outlined, size: 16, color: t.icon),
-                    if (compact)
-                      if (running > 0)
-                        Text(' $running', style: t.text(size: t.fontSize * 0.84))
-                      else
-                        const SizedBox.shrink()
-                    else
-                      Text(
-                        ' ${l.n('agents', running)}',
-                        style: t.text(size: t.fontSize * 0.84, color: t.muted),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

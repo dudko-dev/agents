@@ -3,6 +3,7 @@
 // question, its options, a tool's input - is drawn as plain text, never markup.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
 import 'mcp_app.dart';
+import 'icons.dart';
 import 'parts.dart';
 
 /// The consent cards: "The assistant wants to run …" with Allow once / Always allow / Deny.
@@ -41,129 +43,182 @@ class ToolApprovalPrompt extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final a in approvals)
-          if (a.skill != null)
-            Padding(
-              padding: EdgeInsets.only(bottom: t.gap(8)),
-              child: SkillConsentCard(
-                approval: a,
-                skill: a.skill!,
-                allowRemember: allowRemember,
-                showPreview: showSkillPreview,
-                onApprove: onApprove,
-                onDeny: onDeny,
-              ),
-            )
-          else
-            Padding(
-              padding: EdgeInsets.only(bottom: t.gap(8)),
-              child: Semantics(
-                container: true,
-                label: a.app != null
-                    ? '${l.t('approvalLeadApp', {'server': a.app!['server']})} ${a.app!['tool']}'
-                    : '${l.t('approvalLead')} ${a.name}',
-                child: ChatCard(
-                  accent: t.accent,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        a.app != null
-                            ? l.t('approvalLeadApp', {'server': a.app!['server']})
-                            : l.t('approvalLead'),
-                        style: t.text(size: t.fontSize * 0.88, color: t.muted),
-                      ),
-                      Wrap(
-                        spacing: t.gap(6),
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            a.app != null ? '${a.app!['tool']}' : a.name,
-                            style: t.text(weight: FontWeight.w700, mono: true),
+    Widget card(ApprovalView a) {
+      if (a.skill != null) {
+        return SkillConsentCard(
+          approval: a,
+          skill: a.skill!,
+          allowRemember: allowRemember,
+          showPreview: showSkillPreview,
+          onApprove: onApprove,
+          onDeny: onDeny,
+        );
+      }
+      final app = a.app;
+      final lead = app != null
+          ? l.t('approvalLeadApp', {'server': app['server']})
+          : l.t('approvalLead');
+      final name = app != null ? '${app['tool']}' : a.name;
+      final input = a.summary ?? previewValue(a.input, 300);
+      return Semantics(
+        container: true,
+        label: '$lead $name',
+        child: ChatPromptCard(
+          dashed: a.subagent != null,
+          children: [
+            // `.awr-approval__head`: the shield, the lead and the tool's name in its box.
+            Row(
+              crossAxisAlignment: app != null
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              children: [
+                Padding(
+                  padding: EdgeInsets.only(top: app != null ? 3 : 0),
+                  child: AwrIcon(AwrIcons.shield, size: 14, color: t.accent),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      style: t.text(size: 13),
+                      children: [
+                        TextSpan(text: '$lead '),
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.middle,
+                          child: ChatToolName(name, inline: true),
+                        ),
+                        if (a.readOnly && app == null) TextSpan(text: ' (${l.t('readOnlyTool')})'),
+                        if (a.subagent?['name'] != null)
+                          TextSpan(
+                            text: '  ${a.subagent!['name']}',
+                            style: TextStyle(color: t.muted, fontSize: 12),
                           ),
-                          if (a.readOnly && a.app == null)
-                            Text(
-                              l.t('readOnlyTool'),
-                              style: t.text(size: t.fontSize * 0.82, color: t.ok),
-                            ),
-                          if (a.subagent?['name'] != null)
-                            Text(
-                              '${a.subagent!['name']}',
-                              style: t.text(size: t.fontSize * 0.82, color: t.muted),
-                            ),
-                        ],
-                      ),
-                      SizedBox(height: t.gap(6)),
-                      Container(
-                        constraints: const BoxConstraints(maxHeight: 200),
-                        decoration: BoxDecoration(
-                          color: t.codeBg,
-                          borderRadius: BorderRadius.circular(t.radiusControl),
-                        ),
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.all(t.gap(8)),
-                          child: Text(
-                            a.summary ?? prettyValue(a.input),
-                            style: t.text(size: t.fontSize * 0.86, mono: a.summary == null),
-                          ),
-                        ),
-                      ),
-                      if (a.app != null) ...[
-                        SizedBox(height: t.gap(6)),
-                        Text(
-                          l.t(a.readOnly ? 'approvalFromAppRead' : 'approvalFromAppWrite', {
-                            'server': a.app!['server'],
-                          }),
-                          style: t.text(size: t.fontSize * 0.82, color: t.muted),
-                        ),
                       ],
-                      SizedBox(height: t.gap(8)),
-                      Wrap(
-                        spacing: t.gap(8),
-                        runSpacing: t.gap(6),
-                        children: [
-                          // An app chooses when its request appears: its "yes" takes a press only
-                          // once it has been shown and still for a moment (`ArmedButton`).
-                          if (a.app != null)
-                            ArmedButton(
-                              key: ValueKey('approve-${a.id}'),
-                              label: l.t('approve'),
-                              filled: true,
-                              onActivate: () => onApprove(a.id, remember: false),
-                            )
-                          else
-                            ChatButton(
-                              label: l.t('approve'),
-                              filled: true,
-                              onPressed: () => onApprove(a.id, remember: false),
-                            ),
-                          if (allowRemember && a.rule == null)
-                            a.app != null
-                                ? ArmedButton(
-                                    key: ValueKey('always-${a.id}'),
-                                    label: l.t('alwaysAllow'),
-                                    onActivate: () => onApprove(a.id, remember: true),
-                                  )
-                                : ChatButton(
-                                    label: l.t('alwaysAllow'),
-                                    onPressed: () => onApprove(a.id, remember: true),
-                                  ),
-                          ChatButton(
-                            label: l.t('deny'),
-                            danger: true,
-                            onPressed: () => onDeny(a.id, l.t('declinedReason')),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
+            if (input.isNotEmpty)
+              Container(
+                constraints: BoxConstraints(maxHeight: a.summary != null ? 240 : double.infinity),
+                decoration: BoxDecoration(color: t.subtle, borderRadius: BorderRadius.circular(6)),
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Text(input, style: t.text(size: 12, mono: true)),
+                ),
+              ),
+            if (app != null)
+              Text(
+                l.t(a.readOnly ? 'approvalFromAppRead' : 'approvalFromAppWrite', {
+                  'server': app['server'],
+                }),
+                style: t.text(size: 12, color: t.muted),
+              ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                // An app chooses when its request appears: its "yes" takes a press only
+                // once it has been shown and still for a moment (`ArmedButton`).
+                if (app != null)
+                  ArmedButton(
+                    key: ValueKey('approve-${a.id}'),
+                    label: l.t('approve'),
+                    filled: true,
+                    onActivate: () => onApprove(a.id, remember: false),
+                  )
+                else
+                  ChatButton(
+                    key: ValueKey('approve-${a.id}'),
+                    label: l.t('approve'),
+                    filled: true,
+                    onPressed: () => onApprove(a.id, remember: false),
+                  ),
+                if (allowRemember && a.rule == null)
+                  app != null
+                      ? ArmedButton(
+                          key: ValueKey('always-${a.id}'),
+                          label: l.t('alwaysAllow'),
+                          onActivate: () => onApprove(a.id, remember: true),
+                        )
+                      : ChatButton(
+                          key: ValueKey('always-${a.id}'),
+                          label: l.t('alwaysAllow'),
+                          onPressed: () => onApprove(a.id, remember: true),
+                        ),
+                ChatButton(
+                  key: ValueKey('deny-${a.id}'),
+                  label: l.t('deny'),
+                  danger: true,
+                  onPressed: () => onDeny(a.id, l.t('declinedReason')),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    // `.awr-approvals`: the cards 8 px apart.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < approvals.length; i++) ...[
+          if (i > 0) SizedBox(height: t.gap(8)),
+          card(approvals[i]),
+        ],
       ],
+    );
+  }
+}
+
+/// A card that waits for the person (`.awr-approval`, `.awr-question`): the accent mixed into the
+/// card's border (45%) and into the background (7%), the card's corner and shadow, its parts
+/// [gap] apart.
+class ChatPromptCard extends StatelessWidget {
+  const ChatPromptCard({
+    super.key,
+    required this.children,
+    this.padding,
+    this.gap = 8,
+    this.dashed = false,
+  });
+  final List<Widget> children;
+  final EdgeInsetsGeometry? padding;
+  final double gap;
+
+  /// A helper's request (`.awr-approval--helper`): the border dashed.
+  final bool dashed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final border = Color.lerp(t.cardBorder, t.accent, 0.45)!;
+    final radius = t.radiusCard;
+    return CustomPaint(
+      foregroundPainter: dashed ? ChatDashedBorder(color: border, radius: radius) : null,
+      child: Container(
+        padding: padding ?? EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(10)),
+        decoration: BoxDecoration(
+          color: Color.lerp(t.bg, t.accent, 0.07),
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: dashed ? const Color(0x00000000) : border),
+          boxShadow: t.shadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) SizedBox(height: t.gap(gap)),
+              children[i],
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -208,116 +263,140 @@ class _SkillConsentCardState extends State<SkillConsentCard> {
     final l = AgentLabels.of(context);
     final a = widget.approval;
     final s = widget.skill;
-    final small = t.text(size: t.fontSize * 0.82, color: t.muted);
+    final small = t.text(size: 12, color: t.muted);
     Widget quote(String text, {bool mono = false}) => Container(
       constraints: const BoxConstraints(maxHeight: 240),
-      decoration: BoxDecoration(
-        color: t.codeBg,
-        borderRadius: BorderRadius.circular(t.radiusControl),
-      ),
+      decoration: BoxDecoration(color: t.subtle, borderRadius: BorderRadius.circular(6)),
       child: SingleChildScrollView(
-        padding: EdgeInsets.all(t.gap(8)),
-        child: Text(
-          text,
-          style: t.text(size: t.fontSize * 0.86, mono: mono),
-        ),
+        primary: false,
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+        child: Text(text, style: t.text(size: 12.5, mono: mono)),
       ),
     );
     final more = s.fileCount - s.files.length;
     return Semantics(
       container: true,
       label: l.t('skillLead', {'server': s.server, 'skill': s.skill}),
-      child: ChatCard(
+      child: ChatPromptCard(
         key: ValueKey('skill-consent-${s.name}'),
-        accent: t.accent,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              l.t('skillLead', {'server': s.server, 'skill': s.skill}),
-              style: t.text(weight: FontWeight.w700),
-            ),
-            if (s.description.isNotEmpty) ...[SizedBox(height: t.gap(6)), quote(s.description)],
-            SizedBox(height: t.gap(6)),
-            Wrap(
-              spacing: t.gap(8),
-              children: [
-                Text(s.name, style: t.text(size: t.fontSize * 0.86, mono: true)),
-                Text(
-                  s.fileCount > 0
-                      ? l.t('skillSizeFiles', {'size': _kb(s.size), 'count': s.fileCount})
-                      : l.t('skillSize', {'size': _kb(s.size)}),
-                  style: small,
-                ),
-              ],
-            ),
-            if (s.byUri) Text(l.t('skillByUri'), style: small),
-            if (s.nestedIn != null)
-              Text(l.t('skillNested', {'enclosing': s.nestedIn}), style: small),
-            if (s.dynamic) Text(l.t('skillDynamic'), style: small),
-            if (s.dynamic && s.noFileListing) Text(l.t('skillNoFileListing'), style: small),
-            if (widget.showPreview && s.body != null) ...[
-              SizedBox(height: t.gap(4)),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Semantics(
-                  expanded: _open,
-                  child: ChatButton(
-                    label: l.t(_open ? 'skillHidePreview' : 'skillPreview'),
-                    onPressed: () => setState(() => _open = !_open),
+        dashed: a.subagent != null,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: AwrIcon(AwrIcons.shield, size: 14, color: t.accent),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l.t('skillLead', {'server': s.server, 'skill': s.skill}),
+                      style: t.text(size: 13),
+                    ),
+                  ),
+                ],
               ),
-              if (_open) ...[
-                quote(s.body!, mono: true),
-                if (s.files.isNotEmpty)
+              if (s.description.isNotEmpty) ...[SizedBox(height: t.gap(6)), quote(s.description)],
+              SizedBox(height: t.gap(6)),
+              Wrap(
+                spacing: t.gap(8),
+                children: [
+                  ChatToolName(s.name),
                   Text(
-                    more > 0
-                        ? l.t('skillFilesMore', {'paths': s.files.join(', '), 'count': more})
-                        : l.t('skillFiles', {'paths': s.files.join(', ')}),
+                    s.fileCount > 0
+                        ? l.t('skillSizeFiles', {'size': _kb(s.size), 'count': s.fileCount})
+                        : l.t('skillSize', {'size': _kb(s.size)}),
                     style: small,
                   ),
-              ],
-            ],
-            SizedBox(height: t.gap(6)),
-            Text(
-              l.t(s.consent == 'ask' ? 'skillNoteAsk' : 'skillNote', {'server': s.server}),
-              style: small,
-            ),
-            SizedBox(height: t.gap(8)),
-            Wrap(
-              spacing: t.gap(8),
-              runSpacing: t.gap(6),
-              children: [
-                ChatButton(
-                  label: l.t('approve'),
-                  filled: true,
-                  onPressed: () => widget.onApprove(a.id, remember: false),
-                ),
-                if (widget.allowRemember)
-                  ChatButton(
-                    label: l.t('skillAlways'),
-                    onPressed: () => widget.onApprove(a.id, remember: true),
+                ],
+              ),
+              if (s.byUri) Text(l.t('skillByUri'), style: small),
+              if (s.nestedIn != null)
+                Text(l.t('skillNested', {'enclosing': s.nestedIn}), style: small),
+              if (s.dynamic) Text(l.t('skillDynamic'), style: small),
+              if (s.dynamic && s.noFileListing) Text(l.t('skillNoFileListing'), style: small),
+              if (widget.showPreview && s.body != null) ...[
+                SizedBox(height: t.gap(4)),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Semantics(
+                    expanded: _open,
+                    child: ChatButton(
+                      label: l.t(_open ? 'skillHidePreview' : 'skillPreview'),
+                      onPressed: () => setState(() => _open = !_open),
+                    ),
                   ),
-                ChatButton(
-                  label: l.t('deny'),
-                  danger: true,
-                  onPressed: () => widget.onDeny(a.id, l.t('skillDeclined')),
                 ),
+                if (_open) ...[
+                  quote(s.body!, mono: true),
+                  if (s.files.isNotEmpty)
+                    Text(
+                      more > 0
+                          ? l.t('skillFilesMore', {'paths': s.files.join(', '), 'count': more})
+                          : l.t('skillFiles', {'paths': s.files.join(', ')}),
+                      style: small,
+                    ),
+                ],
               ],
-            ),
-          ],
-        ),
+              SizedBox(height: t.gap(6)),
+              Text(
+                l.t(s.consent == 'ask' ? 'skillNoteAsk' : 'skillNote', {'server': s.server}),
+                style: small,
+              ),
+              SizedBox(height: t.gap(8)),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  ChatButton(
+                    label: l.t('approve'),
+                    filled: true,
+                    onPressed: () => widget.onApprove(a.id, remember: false),
+                  ),
+                  if (widget.allowRemember)
+                    ChatButton(
+                      label: l.t('skillAlways'),
+                      onPressed: () => widget.onApprove(a.id, remember: true),
+                    ),
+                  ChatButton(
+                    label: l.t('deny'),
+                    danger: true,
+                    onPressed: () => widget.onDeny(a.id, l.t('skillDeclined')),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The consent mode: Auto / Ask / Ask always / Read only (`ApprovalModeSwitch`).
+/// The consent mode (`.awr-mode`, the composer's chip): its icon and name in the mode's colour -
+/// Auto the accent, Read only the "ok" green, the asking modes the warning - and a menu of the
+/// four with what each does.
 class ApprovalModeSwitch extends StatelessWidget {
-  const ApprovalModeSwitch({super.key, required this.mode, required this.onChanged});
+  const ApprovalModeSwitch({
+    super.key,
+    required this.mode,
+    required this.onChanged,
+    this.compact = false,
+    this.align = ChatMenuAlign.right,
+  });
   final String mode;
   final ValueChanged<String> onChanged;
+
+  /// A narrow bar: the icon alone.
+  final bool compact;
+
+  /// Which edge of the chip its menu is aligned to (the composer's chip sits at the bar's end).
+  final ChatMenuAlign align;
 
   static const modes = ['autopilot', 'ask-writes', 'ask-all', 'read-only'];
   static String keyOf(String mode) => switch (mode) {
@@ -327,57 +406,53 @@ class ApprovalModeSwitch extends StatelessWidget {
     _ => 'autopilot',
   };
 
+  /// `ModeIcon`: the bolt, the eye, the shield.
+  static AwrIconData iconOf(String mode) => switch (mode) {
+    'autopilot' => AwrIcons.bolt,
+    'read-only' => AwrIcons.eye,
+    _ => AwrIcons.shield,
+  };
+
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
-    return PopupMenuButton<String>(
-      tooltip: l.t('toolConsent'),
-      initialValue: mode,
-      onSelected: onChanged,
-      color: t.composerBg,
-      itemBuilder: (_) => [
+    final color = switch (mode) {
+      'autopilot' => t.accent,
+      'read-only' => t.ok,
+      _ => t.warn,
+    };
+    final name = l.t('mode.${keyOf(mode)}');
+    return ChatMenuAnchor(
+      align: align,
+      menuKey: const ValueKey('mode-menu'),
+      semanticLabel: l.t('toolConsent'),
+      builder: (context, open, toggle) => ToolbarChip(
+        key: const ValueKey('mode-chip'),
+        tooltip: l.t('mode.${keyOf(mode)}Hint'),
+        semanticLabel: '${l.t('toolConsent')}: $name',
+        compact: compact,
+        color: color,
+        open: open,
+        onPressed: toggle,
+        children: [AwrIcon(iconOf(mode), size: 14), if (!compact) Text(name)],
+      ),
+      menu: (menuContext, close) => [
+        ChatMenuHead(l.t('toolConsent')),
         for (final m in modes)
-          PopupMenuItem(
-            value: m,
-            height: minTarget,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  l.t('mode.${keyOf(m)}'),
-                  style: t.text(weight: m == mode ? FontWeight.w700 : FontWeight.w500),
-                ),
-                Text(
-                  l.t('mode.${keyOf(m)}Hint'),
-                  style: t.text(size: t.fontSize * 0.82, color: t.muted),
-                ),
-              ],
-            ),
+          ChatMenuItem(
+            key: ValueKey('mode-$m'),
+            leading: AwrIcon(iconOf(m), size: 14),
+            label: l.t('mode.${keyOf(m)}'),
+            description: l.t('mode.${keyOf(m)}Hint'),
+            active: m == mode,
+            checked: m == mode,
+            onPressed: () {
+              close();
+              onChanged(m);
+            },
           ),
       ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: minTarget, minWidth: minTarget),
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: t.gap(8)),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                mode == 'autopilot' ? Icons.bolt : Icons.verified_user_outlined,
-                size: 18,
-                color: t.icon,
-              ),
-              SizedBox(width: t.gap(4)),
-              Text(
-                l.t('mode.${keyOf(mode)}'),
-                style: t.text(size: t.fontSize * 0.86, color: t.muted),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -437,6 +512,7 @@ class _QuestionPromptState extends State<QuestionPrompt> {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final q = widget.questions.first;
+
     if (_forId != q.id) {
       _forId = q.id;
       _picked.clear();
@@ -459,11 +535,92 @@ class _QuestionPromptState extends State<QuestionPrompt> {
       }
     }
 
+    void sendOther() {
+      final text = _otherText.text.trim();
+      if (text.isNotEmpty) _answer(q, QuestionOther(text));
+    }
+
+    Widget option(int i) {
+      final o = q.options[i];
+      final on = _picked.contains(o.label);
+      return ChatPressable(
+        key: ValueKey('question-option-$i'),
+        onPressed: () => pick(i),
+        toggled: q.multiple ? on : null,
+        builder: (context, state) => Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          foregroundDecoration: chatFocusRing(t, state.focused, 8),
+          decoration: BoxDecoration(
+            color: on ? Color.lerp(t.bg, t.accent, 0.14) : t.bg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: on || state.hovered ? t.accent : t.border),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // No keyboard to press them with on a touch screen: the number badges go.
+              if (i < 9 && !ChatPointerScope.coarseOf(context)) ...[
+                // 22 px and its 1 px line around (content-box).
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: t.border),
+                  ),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      '${i + 1}',
+                      style: t.text(size: 12, color: t.muted, mono: true).copyWith(height: 1),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(o.label, style: t.text(size: 14, weight: FontWeight.w600)),
+                      if (o.description != null) ...[
+                        const SizedBox(height: 2),
+                        Text(o.description!, style: t.text(size: 12, color: t.muted)),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (q.multiple) ...[
+                const SizedBox(width: 10),
+                Container(
+                  width: 20,
+                  height: 20,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: on ? t.accent : null,
+                    borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: on ? t.accent : t.border),
+                  ),
+                  child: on ? AwrIcon(AwrIcons.check, size: 14, color: t.accentFg) : null,
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    const actionPadding = EdgeInsets.symmetric(horizontal: 14);
     return Focus(
       onKeyEvent: (_, event) {
         if (event is! KeyDownEvent || _other) return KeyEventResult.ignored;
         final digit = int.tryParse(event.character ?? '');
-        if (digit != null && digit >= 1 && digit <= 6) {
+        if (digit != null && digit >= 1 && digit <= 9) {
           pick(digit - 1);
           return KeyEventResult.handled;
         }
@@ -472,112 +629,170 @@ class _QuestionPromptState extends State<QuestionPrompt> {
       child: Semantics(
         container: true,
         label: q.question,
-        child: ChatCard(
-          accent: t.accent,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
+        child: ChatPromptCard(
+          padding: EdgeInsets.all(t.gap(12)),
+          gap: 10,
+          children: [
+            // `.awr-question__head`: who asks, and which of how many.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: AwrIcon(AwrIcons.question, size: 16, color: t.accent),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l.t('questionLead'),
+                    style: t.text(size: 13, weight: FontWeight.w600).copyWith(height: 1.4),
+                  ),
+                ),
+                if (widget.questions.length > 1)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: t.border),
+                    ),
                     child: Text(
-                      l.t('questionLead'),
-                      style: t.text(size: t.fontSize * 0.88, color: t.muted),
-                    ),
-                  ),
-                  if (widget.questions.length > 1)
-                    Text(
                       l.t('questionOf', {'index': 1, 'total': widget.questions.length}),
-                      style: t.text(size: t.fontSize * 0.82, color: t.muted),
+                      style: t.text(size: 12, color: t.muted, weight: FontWeight.w500),
                     ),
-                ],
-              ),
-              SizedBox(height: t.gap(4)),
-              Text(q.question, style: t.text(weight: FontWeight.w600)),
-              if (q.multiple)
-                Text(
-                  l.t('questionSeveral'),
-                  style: t.text(size: t.fontSize * 0.82, color: t.muted),
-                ),
-              SizedBox(height: t.gap(8)),
-              Wrap(
-                spacing: t.gap(8),
-                runSpacing: t.gap(6),
-                children: [
-                  for (var i = 0; i < q.options.length; i++)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 320),
-                      child: ChatButton(
-                        label: q.options[i].description == null
-                            ? q.options[i].label
-                            : '${q.options[i].label} — ${q.options[i].description}',
-                        selected: q.multiple ? _picked.contains(q.options[i].label) : null,
-                        onPressed: () => pick(i),
-                      ),
-                    ),
-                ],
-              ),
-              if (_other) ...[
-                SizedBox(height: t.gap(8)),
-                TextField(
-                  controller: _otherText,
-                  autofocus: true,
-                  style: t.text(),
-                  decoration: InputDecoration(
-                    labelText: l.t('questionOtherLabel'),
-                    isDense: true,
-                    border: const OutlineInputBorder(),
                   ),
-                  onSubmitted: (v) {
-                    if (v.trim().isNotEmpty) _answer(q, QuestionOther(v.trim()));
-                  },
-                ),
               ],
-              SizedBox(height: t.gap(8)),
-              Wrap(
-                spacing: t.gap(8),
-                runSpacing: t.gap(6),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  q.question,
+                  style: t.text(size: 15, weight: FontWeight.w600).copyWith(height: 1.45),
+                ),
+                if (q.multiple)
+                  Padding(
+                    padding: EdgeInsets.only(top: t.gap(6)),
+                    child: Text(l.t('questionSeveral'), style: t.text(size: 12, color: t.muted)),
+                  ),
+              ],
+            ),
+            // `.awr-question__options`: as many columns of 200 px and more as fit, 8 px apart.
+            LayoutBuilder(
+              builder: (context, box) {
+                final columns = math.max(1, ((box.maxWidth + 8) / 208).floor());
+                final used = math.min(columns, math.max(1, q.options.length));
+                final width = (box.maxWidth - 8 * (used - 1)) / used;
+                // A grid's row is as tall as its tallest cell.
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var from = 0; from < q.options.length; from += used) ...[
+                      if (from > 0) const SizedBox(height: 8),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (
+                              var i = from;
+                              i < math.min(from + used, q.options.length);
+                              i++
+                            ) ...[
+                              if (i > from) const SizedBox(width: 8),
+                              SizedBox(width: width, child: option(i)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+            if (_other)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (q.multiple || _other)
-                    ChatButton(
-                      label: l.t('send'),
-                      filled: true,
-                      onPressed: () {
-                        if (_other) {
-                          final text = _otherText.text.trim();
-                          if (text.isNotEmpty) _answer(q, QuestionOther(text));
-                        } else if (_picked.isNotEmpty) {
-                          _answer(
+                  Text(l.t('questionOtherLabel'), style: t.text(size: 13, weight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChatTextField(
+                          key: const ValueKey('question-other'),
+                          controller: _otherText,
+                          autofocus: true,
+                          semanticLabel: l.t('questionOtherLabel'),
+                          onChanged: (_) => setState(() {}),
+                          onSubmitted: (_) => sendOther(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ChatButton(
+                        key: const ValueKey('question-other-send'),
+                        label: l.t('send'),
+                        filled: true,
+                        minHeight: 40,
+                        padding: actionPadding,
+                        onPressed: _otherText.text.trim().isEmpty ? null : sendOther,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (q.multiple && !_other)
+                  ChatButton(
+                    key: const ValueKey('question-send'),
+                    label: l.t('send'),
+                    filled: true,
+                    minHeight: 40,
+                    padding: actionPadding,
+                    onPressed: _picked.isEmpty
+                        ? null
+                        : () => _answer(
                             q,
                             QuestionChoice([
                               for (final x in labels)
                                 if (_picked.contains(x)) x,
                             ]),
-                          );
-                        }
-                      },
-                    ),
-                  if (q.allowOther && !_other)
-                    ChatButton(
+                          ),
+                  ),
+                if (q.allowOther)
+                  Semantics(
+                    expanded: _other,
+                    child: ChatButton(
+                      key: const ValueKey('question-other-toggle'),
                       label: l.t('questionOther'),
-                      onPressed: () => setState(() => _other = true),
+                      minHeight: 40,
+                      padding: actionPadding,
+                      onPressed: () => setState(() => _other = !_other),
                     ),
-                  ChatButton(
-                    label: l.t('questionSkip'),
-                    onPressed: () => _answer(q, const QuestionDeclined()),
                   ),
-                ],
-              ),
-              if (widget.showExpiry && left != null)
-                Padding(
-                  padding: EdgeInsets.only(top: t.gap(6)),
-                  child: Text(
-                    l.t('questionExpiresIn', {'time': formatCountdown(left)}),
-                    style: t.text(size: t.fontSize * 0.8, color: t.muted),
-                  ),
+                ChatButton(
+                  key: const ValueKey('question-skip'),
+                  label: l.t('questionSkip'),
+                  ghost: true,
+                  minHeight: 40,
+                  padding: actionPadding,
+                  onPressed: () => _answer(q, const QuestionDeclined()),
                 ),
-            ],
-          ),
+              ],
+            ),
+            if (widget.showExpiry && left != null)
+              Text(
+                l.t('questionExpiresIn', {'time': formatCountdown(left)}),
+                style: t
+                    .text(size: 12, color: t.muted)
+                    .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+          ],
         ),
       ),
     );

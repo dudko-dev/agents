@@ -244,7 +244,14 @@ class AgentChatTheme {
   Color get userBg => readableFill(_c('--awr-user-bg', accent), userFg);
   Color get userFg => _c('--awr-user-fg', accentFg);
   Color get codeBg => _c('--awr-code-bg', subtle);
-  Color get link => _c('--awr-link', accent);
+
+  /// The colour of a link's words, at least 4.5:1 on each opaque surface a link is drawn on -
+  /// the panel, a notice, an answer (the stylesheet's dark accent as a link is 3.9:1 on a notice).
+  Color get link => [
+    bg,
+    subtle,
+    assistantBg,
+  ].fold(_c('--awr-link', accent), (text, on) => readableText(text, on));
   Color get focus => _c('--awr-focus', accent);
   Color get scrim => _c('--awr-scrim', const Color(0x52000000));
   double get radius => _px('--awr-radius', 12);
@@ -252,6 +259,12 @@ class AgentChatTheme {
   double get radiusBubble => _px('--awr-radius-bubble', 14);
   double get radiusControl => _px('--awr-radius-control', 8);
   double get fontSize => _px('--awr-font-size', 14);
+
+  /// The saved chats' panel beside a wide chat (`--awr-sidebar-width`), without its line.
+  double get sidebarWidth => _px('--awr-sidebar-width', 240);
+
+  /// The files panel beside a wide chat (`--awr-files-width`), without its line.
+  double get filesWidth => _px('--awr-files-width', 300);
   double get density => double.tryParse(tokens['--awr-density']?.trim() ?? '') ?? 1;
   List<BoxShadow> get shadow => parseCssShadows(tokens['--awr-shadow']);
   ({String? family, List<String> fallback}) get font => parseFontStack(tokens['--awr-font']);
@@ -274,6 +287,8 @@ class AgentChatTheme {
       fontWeight: weight,
       color: color ?? fg,
       height: 1.5,
+      // CSS's `letter-spacing: normal`: never Material's tracking of the text theme around.
+      letterSpacing: 0,
       fontFamily: f.family ?? (mono ? 'monospace' : null),
       fontFamilyFallback: f.fallback.isEmpty ? null : f.fallback,
     );
@@ -301,6 +316,19 @@ class AgentChatTheme {
       if (contrast(c, text) >= 4.5) return c;
     }
     return fill;
+  }
+
+  /// [text], moved away from the opaque [on] just enough for 4.5:1.
+  static Color readableText(Color text, Color on) {
+    if (on.a < 1 || text.a < 1 || contrast(text, on) >= 4.5) return text;
+    final towardWhite =
+        contrast(on, const Color(0xffffffff)) > contrast(on, const Color(0xff000000));
+    final target = towardWhite ? const Color(0xffffffff) : const Color(0xff000000);
+    for (var k = 1; k <= 40; k++) {
+      final c = Color.lerp(text, target, k / 40)!;
+      if (contrast(c, on) >= 4.5) return c;
+    }
+    return text;
   }
 
   /// The WCAG contrast ratio of two opaque colours.

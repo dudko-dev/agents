@@ -14,6 +14,8 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart' show RunFile;
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../composer/composer_logic.dart';
@@ -24,8 +26,11 @@ import '../l10n/labels.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import '../voice/recognizer.dart';
+import 'icons.dart';
+import 'messages.dart' show ChatFileChip;
 import 'model_menu.dart';
 import 'parts.dart';
+import 'prompts.dart' show ApprovalModeSwitch;
 import 'subagents.dart';
 
 export '../composer/composer_logic.dart'
@@ -224,6 +229,11 @@ class AgentComposer extends StatefulWidget {
     this.longText,
     this.showInputCounter = true,
     this.toolbar,
+    this.toolbarEnd,
+    this.showTimer = true,
+    this.approvalMode,
+    this.onApprovalMode,
+    this.compactWidth = 460,
     this.showQueued = true,
     this.showAgents = true,
     this.subagents = const [],
@@ -295,6 +305,20 @@ class AgentComposer extends StatefulWidget {
 
   /// Chips of the host's own beside the buttons.
   final Widget? toolbar;
+
+  /// Chips of the host's own at the bar's end, before the consent mode.
+  final Widget? toolbarEnd;
+
+  /// The run's clock in the bar (`showTimer`).
+  final bool showTimer;
+
+  /// The consent mode's chip at the bar's end (`showApprovalMode` on the web): drawn when both
+  /// are given.
+  final String? approvalMode;
+  final ValueChanged<String>? onApprovalMode;
+
+  /// Under this width of the composer the chips give up their words (`compactWidth`).
+  final double compactWidth;
   final bool showQueued;
 
   /// The agents chip (default true).
@@ -321,10 +345,11 @@ class AgentComposer extends StatefulWidget {
   final ({String id, String text})? draft;
 
   @override
-  State<AgentComposer> createState() => _AgentComposerState();
+  State<AgentComposer> createState() => AgentComposerState();
 }
 
-class _AgentComposerState extends State<AgentComposer> {
+/// The composer's state: a host (and the tests) adds picked files through [addFiles].
+class AgentComposerState extends State<AgentComposer> {
   final _text = TextEditingController();
   final _focus = FocusNode();
   final List<ComposerAttachment> _own = [];
@@ -342,6 +367,23 @@ class _AgentComposerState extends State<AgentComposer> {
     super.initState();
     _openSpeech();
     _takeDraft(null);
+    _text.addListener(_syncCommandMenu);
+  }
+
+  // The command list follows the box: shown while there is something to list. Shown at once,
+  // not a frame later; never from inside a build (the build's own check runs it after the frame).
+  void _syncCommandMenu() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) return;
+    final want = _palette.isNotEmpty;
+    if (want == _commandMenu.isShowing) return;
+    want ? _commandMenu.show() : _commandMenu.hide();
+  }
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _syncCommandMenu();
   }
 
   // ── speech-to-text ────────────────────────────────────────────────────────────
@@ -395,16 +437,17 @@ class _AgentComposerState extends State<AgentComposer> {
   }
 
   @override
-  void didUpdateWidget(AgentComposer old) {
-    super.didUpdateWidget(old);
-    final wanted = old.showMic && !old.textOnly;
-    if (wanted != _wantsMic || old.speech?.createRecognizer != widget.speech?.createRecognizer) {
+  void didUpdateWidget(AgentComposer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final wanted = oldWidget.showMic && !oldWidget.textOnly;
+    if (wanted != _wantsMic ||
+        oldWidget.speech?.createRecognizer != widget.speech?.createRecognizer) {
       _closeSpeech();
       _openSpeech();
     } else {
       _stt?.lang = widget.speech?.lang;
     }
-    _takeDraft(old.draft?.id);
+    _takeDraft(oldWidget.draft?.id);
     if (_waiting) {
       final step = waitingSendStep(
         status: widget.status ?? 'ready',
@@ -920,11 +963,14 @@ class _AgentComposerState extends State<AgentComposer> {
     return KeyEventResult.ignored;
   }
 
+  final _commandMenu = OverlayPortalController();
+
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final running = widget.running;
+    final coarse = ChatPointerScope.coarseOf(context);
     final own = _stt;
     // Drawn only where there is a recognizer.
     final stt = own != null && own.supported ? own : null;
@@ -942,385 +988,391 @@ class _AgentComposerState extends State<AgentComposer> {
                   ? l.t('placeholderBusy')
                   : (widget.commands.isNotEmpty ? l.t('placeholder') : '${l.t('message')}…'));
     final palette = _palette;
-    final compact = MediaQuery.sizeOf(context).width < 480;
+    // The command list follows the box: shown while there is something to list.
+    if (palette.isNotEmpty != _commandMenu.isShowing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _syncCommandMenu();
+      });
+    }
     final max = widget.longText?.maxInputChars;
     final count = boxLength(_text.text);
-    final canSend = _hasContent && (!running || widget.onSteer != null);
+    final hasText = _hasContent;
+    final canSend = hasText && !running;
+    final canSteer = running && widget.onSteer != null && _text.text.trim().isNotEmpty;
     final attachments = _all;
     final showSlash = widget.showCommands && widget.commands.isNotEmpty;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (widget.undelivered.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.gap(6)),
-            child: ChatCard(
-              accent: t.warn,
-              padding: EdgeInsets.all(t.gap(8)),
-              child: Wrap(
-                spacing: t.gap(8),
-                runSpacing: t.gap(4),
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    l.n('undelivered', widget.undelivered.length),
-                    style: t.text(size: t.fontSize * 0.88),
-                  ),
-                  if (widget.onSendUndelivered != null)
-                    ChatButton(label: l.t('sendUndelivered'), onPressed: widget.onSendUndelivered),
-                  if (widget.onDiscardUndelivered != null)
-                    ChatButton(
-                      label: l.t('discardUndelivered'),
-                      onPressed: widget.onDiscardUndelivered,
-                    ),
-                ],
-              ),
-            ),
-          ),
-        if (widget.showQueued)
-          for (final q in widget.queued)
-            Padding(
-              padding: EdgeInsets.only(bottom: t.gap(4)),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  '${q.text} · ${l.t('queuedWaiting')}',
-                  style: t.text(size: t.fontSize * 0.84, color: t.muted),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-        if (_waiting)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.gap(6)),
-            child: ChatCard(
-              key: const ValueKey('send-when-ready'),
-              padding: EdgeInsets.only(left: t.gap(12)),
-              child: Semantics(
-                liveRegion: true,
-                child: Row(
-                  children: [
-                    Expanded(child: Text(l.t('sendWhenReady'), style: t.text())),
-                    ChatButton(
-                      label: l.t('cancelSendWhenReady'),
-                      onPressed: () => setState(() => _waiting = false),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        for (final n in _notices)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.gap(6)),
-            child: ChatCard(
-              key: ValueKey('notice-${n.text}'),
-              accent: n.tone == 'error' ? t.danger : (n.tone == 'warn' ? t.warn : null),
-              padding: EdgeInsets.only(left: t.gap(12)),
-              child: Semantics(
-                liveRegion: true,
+    final mode = widget.approvalMode;
+
+    Widget notice(
+      String text, {
+      Key? key,
+      String tone = 'info',
+      required VoidCallback onDismiss,
+      String? dismissLabel,
+      List<Widget> actions = const [],
+    }) {
+      final color = switch (tone) {
+        'warn' => t.warn.withValues(alpha: 0.14),
+        'error' => t.danger.withValues(alpha: 0.12),
+        _ => t.subtle,
+      };
+      // `.awr-notice`: 12 px on a quiet fill, its × 22 px.
+      return Container(
+        key: key,
+        padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+        child: Semantics(
+          liveRegion: true,
+          child: Row(
+            children: [
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(n.text, style: t.text(size: t.fontSize * 0.9)),
-                        ),
-                        ChatIconButton(
-                          icon: Icons.close,
-                          tooltip: l.t('dismiss'),
-                          onPressed: () => setState(() => _notices.remove(n)),
-                        ),
-                      ],
-                    ),
-                    if (n.examples.isNotEmpty)
-                      Padding(
-                        padding: EdgeInsets.only(right: t.gap(8), bottom: t.gap(8)),
-                        child: Wrap(
-                          spacing: t.gap(6),
-                          runSpacing: t.gap(6),
-                          children: [
-                            for (final e in n.examples)
-                              ChatButton(
-                                label: l.t('commandUseExample', {'title': commandExampleTitle(e)}),
-                                onPressed: () => _takeExample(n.command!, e),
-                              ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        if (sttError != null && sttErrorId != _sttDismissed)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.gap(6)),
-            child: ChatCard(
-              key: const ValueKey('mic-problem'),
-              accent: t.warn,
-              padding: EdgeInsets.only(left: t.gap(12)),
-              child: Semantics(
-                liveRegion: true,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(sttError, style: t.text(size: t.fontSize * 0.9)),
-                    ),
-                    ChatIconButton(
-                      icon: Icons.close,
-                      tooltip: l.t('dismiss'),
-                      onPressed: () => setState(() => _sttDismissed = sttErrorId),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        if (palette.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.gap(6)),
-            child: ChatCard(
-              key: const ValueKey('command-palette'),
-              padding: EdgeInsets.symmetric(vertical: t.gap(4)),
-              child: ConstrainedBox(
-                // A short screen keeps room for the conversation.
-                constraints: BoxConstraints(
-                  maxHeight: (MediaQuery.sizeOf(context).height * 0.3).clamp(minTarget * 2, 260),
-                ),
-                child: Semantics(
-                  label: l.t('commands'),
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    children: [
-                      for (final s in menuSections(palette, (c) => c.group)) ...[
-                        if (s.section != null)
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(t.gap(12), t.gap(6), t.gap(12), t.gap(2)),
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                s.section!,
-                                style: t.text(
-                                  size: t.fontSize * 0.78,
-                                  color: t.muted,
-                                  weight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        for (final c in s.options)
-                          _CommandRow(
-                            command: c,
-                            active: palette.indexOf(c) == _active,
-                            onTap: () => _pick(c),
-                          ),
+                    Text(text, style: t.text(size: 12, color: tone == 'error' ? t.danger : t.fg)),
+                    if (actions.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 4),
+                        actions[i],
                       ],
                     ],
-                  ),
+                  ],
                 ),
               ),
-            ),
+              const SizedBox(width: 8),
+              ChatIconButton(
+                icon: AwrIcons.x,
+                iconSize: 14,
+                size: coarse ? null : 22,
+                tooltip: dismissLabel ?? l.t('dismiss'),
+                onPressed: onDismiss,
+              ),
+            ],
           ),
-        if (attachments.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.only(bottom: t.gap(6)),
-            child: Semantics(
-              label: l.t('attachments'),
-              child: Wrap(
-                spacing: t.gap(6),
-                runSpacing: t.gap(4),
+        ),
+      );
+    }
+
+    final notices = <Widget>[
+      if (_waiting)
+        notice(
+          l.t('sendWhenReady'),
+          key: const ValueKey('send-when-ready'),
+          dismissLabel: l.t('cancelSendWhenReady'),
+          onDismiss: () => setState(() => _waiting = false),
+        ),
+      for (final n in _notices)
+        notice(
+          n.text,
+          key: ValueKey('notice-${n.text}'),
+          tone: n.tone,
+          onDismiss: () => setState(() => _notices.remove(n)),
+          actions: [
+            for (final e in n.examples)
+              ChatLinkButton(
+                label: l.t('commandUseExample', {'title': commandExampleTitle(e)}),
+                onPressed: () => _takeExample(n.command!, e),
+              ),
+          ],
+        ),
+      if (sttError != null && sttErrorId != _sttDismissed)
+        notice(
+          sttError,
+          key: const ValueKey('mic-problem'),
+          tone: 'warn',
+          onDismiss: () => setState(() => _sttDismissed = sttErrorId),
+        ),
+    ];
+
+    // `.awr-queued__item`: a dashed box on the quiet fill, what waits and for what.
+    Widget queuedItem({
+      required AwrIconData icon,
+      required String text,
+      String? state,
+      bool undelivered = false,
+      List<Widget> actions = const [],
+    }) => CustomPaint(
+      foregroundPainter: ChatDashedBorder(color: undelivered ? t.warn : t.border, radius: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(color: t.subtle, borderRadius: BorderRadius.circular(8)),
+        child: Semantics(
+          liveRegion: true,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final a in attachments)
-                    InputChip(
-                      key: ValueKey('attachment-${a.id}'),
-                      avatar: Icon(
-                        a.kind == 'image'
-                            ? Icons.image_outlined
-                            : (a.kind == 'pdf'
-                                  ? Icons.picture_as_pdf_outlined
-                                  : Icons.description_outlined),
-                        size: 16,
-                        color: t.icon,
-                      ),
-                      label: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 220),
-                        child: Text(
-                          a.note != null ? '${a.name} · ${a.note}' : a.name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      onDeleted: () => _remove(a),
-                      deleteButtonTooltipMessage: l.t('remove', {'name': a.name}),
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                  AwrIcon(icon, size: 13, color: undelivered ? t.warn : t.muted),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.text(size: 12.5),
                     ),
+                  ),
                 ],
               ),
+              if (state != null) Text(state, style: t.text(size: 12.5, color: t.muted)),
+              ...actions,
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final queued = <Widget>[
+      if (widget.showQueued)
+        for (final q in widget.queued)
+          queuedItem(icon: AwrIcons.clock, text: q.text, state: l.t('queuedWaiting')),
+      if (widget.undelivered.isNotEmpty)
+        queuedItem(
+          icon: AwrIcons.alert,
+          undelivered: true,
+          text:
+              '${l.n('undelivered', widget.undelivered.length)}: ${widget.undelivered.join(' · ')}',
+          actions: [
+            if (widget.onSendUndelivered != null)
+              ChatLinkButton(label: l.t('sendUndelivered'), onPressed: widget.onSendUndelivered),
+            if (widget.onDiscardUndelivered != null)
+              ChatLinkButton(
+                label: l.t('discardUndelivered'),
+                onPressed: widget.onDiscardUndelivered,
+              ),
+          ],
+        ),
+    ];
+
+    final input = Focus(
+      onKeyEvent: _onKey,
+      skipTraversal: true,
+      canRequestFocus: false,
+      child: TextField(
+        key: const ValueKey('composer-input'),
+        controller: _text,
+        focusNode: _focus,
+        minLines: 1,
+        maxLines: 8,
+        keyboardType: TextInputType.multiline,
+        textInputAction: TextInputAction.newline,
+        textAlignVertical: TextAlignVertical.top,
+        // 16 px under a finger: iOS zooms into a smaller field.
+        style: t.text(size: coarse ? 16 : null),
+        cursorColor: t.accent,
+        inputFormatters: [
+          if (max != null)
+            _LongTextFormatter(
+              max: max,
+              attachments: _canAttach,
+              onAttach: (text) => scheduleMicrotask(() {
+                if (mounted) _attachLong(text, 'pasted');
+              }),
+              onRefuse: () => scheduleMicrotask(() {
+                if (mounted) _say(_Notice(l.n('longTextRefused', max), tone: 'warn'));
+              }),
             ),
-          ),
-        Container(
-          decoration: BoxDecoration(
-            color: t.composerBg,
-            borderRadius: BorderRadius.circular(t.radius),
-            border: Border.all(color: t.border),
-          ),
-          padding: EdgeInsets.symmetric(horizontal: t.gap(6), vertical: t.gap(4)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Focus(
-                onKeyEvent: _onKey,
-                skipTraversal: true,
-                canRequestFocus: false,
-                child: TextField(
-                  key: const ValueKey('composer-input'),
-                  controller: _text,
-                  focusNode: _focus,
-                  minLines: 1,
-                  maxLines: 6,
-                  keyboardType: TextInputType.multiline,
-                  textInputAction: TextInputAction.newline,
-                  style: t.text(),
-                  cursorColor: t.accent,
-                  inputFormatters: [
-                    if (max != null)
-                      _LongTextFormatter(
-                        max: max,
-                        attachments: _canAttach,
-                        onAttach: (text) => scheduleMicrotask(() {
-                          if (mounted) _attachLong(text, 'pasted');
-                        }),
-                        onRefuse: () => scheduleMicrotask(() {
-                          if (mounted) _say(_Notice(l.n('longTextRefused', max), tone: 'warn'));
-                        }),
-                      ),
-                  ],
-                  onChanged: (_) => setState(() {
-                    _active = 0;
-                    _paletteDismissed = false;
-                    if (_text.text.isNotEmpty) _paletteOpen = false;
-                  }),
-                  decoration: InputDecoration(
-                    hintText: hint,
-                    hintStyle: t.text(color: t.muted),
-                    border: InputBorder.none,
-                    isDense: true,
-                    // One line of text is still a 44 px target.
-                    constraints: const BoxConstraints(minHeight: minTarget),
-                    contentPadding: EdgeInsets.symmetric(horizontal: t.gap(6), vertical: t.gap(10)),
+        ],
+        onChanged: (_) => setState(() {
+          _active = 0;
+          _paletteDismissed = false;
+          if (_text.text.isNotEmpty) _paletteOpen = false;
+        }),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: t.text(size: coarse ? 16 : null, color: t.muted),
+          border: InputBorder.none,
+          isDense: true,
+          // `.awr-composer2__input`: 4 / 6 px inside, 2.6em at least.
+          constraints: BoxConstraints(minHeight: (coarse ? 16 : t.fontSize) * 2.6 + 8),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        ),
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        // `compactWidth`: under 460 px the chips give up their words.
+        final compact = box.maxWidth < widget.compactWidth;
+        // `.awr-toolbar`: 2 px between its parts - the ones that draw something.
+        final tools = <Widget>[
+          if (_canAttach)
+            _adding
+                ? SizedBox(
+                    width: coarse ? 38 : 30,
+                    height: coarse ? 38 : 30,
+                    child: Center(child: AwrSpinner(size: 16, color: t.icon)),
+                  )
+                : ChatIconButton(
+                    key: const ValueKey('composer-attach'),
+                    icon: AwrIcons.plus,
+                    iconSize: 18,
+                    tooltip: l.t('attach'),
+                    onPressed: widget.enabled ? () => unawaited(_attachFromPicker()) : null,
                   ),
+          if (showSlash)
+            ChatIconButton(
+              key: const ValueKey('composer-commands'),
+              icon: AwrIcons.slash,
+              iconSize: 18,
+              tooltip: l.t('commandsTitle'),
+              on: _paletteOpen,
+              expanded: _paletteOpen,
+              onPressed: () => setState(() {
+                _paletteOpen = !_paletteOpen;
+                _paletteDismissed = false;
+                _active = 0;
+              }),
+            ),
+          ?widget.toolbar,
+          if (widget.showTimer) _RunTimer(running: running, compact: compact),
+          if (widget.showAgents)
+            AgentsChip(
+              subagents: widget.subagents,
+              onStop: widget.onStopSubagent,
+              graph: widget.graph,
+              onOpenGraph: widget.onOpenGraph,
+              // On a narrow bar (a phone) an idle chip is its icon alone, shown once the
+              // run has agents.
+              compact: compact,
+            ),
+          if (widget.model != null || widget.thinking != null)
+            // The chip shrinks before anything else, and what is left of the row is the
+            // gap before the right-hand controls (`.awr-toolbar__spacer`).
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: ModelThinkingChip(
+                  model: widget.model,
+                  thinking: widget.thinking,
+                  compact: compact,
                 ),
               ),
-              if (max != null && widget.showInputCounter && inputCounterShown(count, max))
-                Padding(
-                  padding: EdgeInsets.only(right: t.gap(6)),
-                  child: Semantics(
-                    liveRegion: count >= max,
-                    label: count >= max ? l.n('inputLimitFull', max) : null,
-                    child: Text(
-                      l.t('inputCount', {'n': count, 'max': max}),
-                      key: const ValueKey('input-counter'),
-                      textAlign: TextAlign.end,
-                      style: t.text(
-                        size: t.fontSize * 0.78,
-                        color: count >= max ? t.danger : t.muted,
+            )
+          else
+            const Expanded(child: SizedBox.shrink()),
+          ?widget.toolbarEnd,
+          if (mode != null && widget.onApprovalMode != null)
+            ApprovalModeSwitch(mode: mode, onChanged: widget.onApprovalMode!, compact: compact),
+          if (canSteer) ...[
+            _SendButton(
+              key: const ValueKey('composer-steer'),
+              icon: const AwrIcon(AwrIcons.send, size: 16),
+              label: l.t('steer'),
+              onPressed: _send,
+            ),
+          ],
+          if (running)
+            _SendButton(
+              key: const ValueKey('composer-stop'),
+              icon: AwrIcon(AwrIcons.stop, size: 16),
+              label: l.t('stop'),
+              stop: true,
+              onPressed: widget.onStop,
+            )
+          else
+            _SendButton(
+              key: const ValueKey('composer-send'),
+              icon: _waiting ? const AwrSpinner(size: 16) : const AwrIcon(AwrIcons.send, size: 16),
+              label: l.t('send'),
+              onPressed: canSend ? _send : null,
+            ),
+        ];
+        final rtl = Directionality.of(context) == TextDirection.rtl;
+        final toolbar = Row(
+          children: [
+            for (final (i, w) in tools.indexed)
+              if (i == 0)
+                w
+              else if (w is Flexible)
+                Flexible(
+                  flex: w.flex,
+                  fit: w.fit,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 2),
+                    child: w.child,
+                  ),
+                )
+              else
+                _GapBefore(gap: 2, rtl: rtl, child: w),
+          ],
+        );
+
+        final parts = <Widget>[
+          if (queued.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < queued.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 4),
+                  queued[i],
+                ],
+              ],
+            ),
+          if (notices.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < notices.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 4),
+                  notices[i],
+                ],
+              ],
+            ),
+          if (attachments.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Semantics(
+                label: l.t('attachments'),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final a in attachments)
+                      ChatFileChip(
+                        key: ValueKey('attachment-${a.id}'),
+                        name: a.name,
+                        note: a.note,
+                        kind: a.mediaType.startsWith('audio/') ? 'audio' : 'file',
+                        thumb: a.kind == 'image' && a.data != null
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: Image.memory(
+                                  a.data!,
+                                  width: 28,
+                                  height: 28,
+                                  fit: BoxFit.cover,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, _, _) =>
+                                      AwrIcon(AwrIcons.image, size: 14, color: t.muted),
+                                ),
+                              )
+                            : null,
+                        removeLabel: l.t('remove', {'name': a.name}),
+                        onRemove: () => _remove(a),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-              // Words heard but not final yet; then, stopped, the last words on their way.
-              if (stt != null && stt.listening && !micBusy && stt.interim.isNotEmpty)
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: t.gap(6)),
-                  child: Text(
-                    stt.interim,
-                    key: const ValueKey('dictation-interim'),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: t
-                        .text(size: t.fontSize * 0.88, color: t.muted)
-                        .copyWith(fontStyle: FontStyle.italic),
-                  ),
-                ),
-              if (micBusy)
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: t.gap(6)),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      l.t('transcribing'),
-                      key: const ValueKey('dictation-finishing'),
-                      style: t.text(size: t.fontSize * 0.88, color: t.muted),
-                    ),
-                  ),
-                ),
+              ),
+            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_canAttach && !running)
-                    _adding
-                        ? SizedBox(
-                            width: minTarget,
-                            height: minTarget,
-                            child: Center(
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
-                              ),
-                            ),
-                          )
-                        : ChatIconButton(
-                            icon: Icons.add,
-                            tooltip: l.t('attach'),
-                            onPressed: () => unawaited(_attachFromPicker()),
-                          ),
-                  if (showSlash)
-                    ChatIconButton(
-                      icon: Icons.keyboard_command_key,
-                      tooltip: l.t('commandsTitle'),
-                      color: _paletteOpen ? t.accent : null,
-                      onPressed: () => setState(() {
-                        _paletteOpen = !_paletteOpen;
-                        _active = 0;
-                      }),
-                    ),
-                  if (widget.showAgents)
-                    AgentsChip(
-                      subagents: widget.subagents,
-                      onStop: widget.onStopSubagent,
-                      graph: widget.graph,
-                      onOpenGraph: widget.onOpenGraph,
-                      // On a narrow bar (a phone) an idle chip is its icon alone, shown once the
-                      // run has agents.
-                      compact: compact,
-                    ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (widget.model != null)
-                            ModelChipButton(chip: widget.model!, compact: compact),
-                          if (widget.thinking != null)
-                            ThinkingChipButton(chip: widget.thinking!, compact: compact),
-                          ?widget.toolbar,
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (running && widget.onStop != null)
-                    ChatIconButton(
-                      icon: Icons.stop_circle_outlined,
-                      tooltip: l.t('stop'),
-                      color: t.danger,
-                      onPressed: widget.onStop,
-                    ),
-                  if (stt != null)
+                  Expanded(child: input),
+                  if (stt != null) ...[
+                    const SizedBox(width: 4),
                     _MicButton(
                       on: micOn,
                       busy: micBusy,
@@ -1330,25 +1382,237 @@ class _AgentComposerState extends State<AgentComposer> {
                         stt.toggle();
                       },
                     ),
-                  ChatIconButton(
-                    icon: Icons.arrow_upward,
-                    tooltip: running ? l.t('steer') : l.t('send'),
-                    color: canSend ? t.accent : null,
-                    onPressed: canSend ? _send : null,
-                  ),
+                  ],
                 ],
               ),
+              if (max != null && widget.showInputCounter && inputCounterShown(count, max))
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Semantics(
+                    liveRegion: count >= max,
+                    label: count >= max ? l.n('inputLimitFull', max) : null,
+                    child: Text(
+                      l.t('inputCount', {'n': count, 'max': max}),
+                      key: const ValueKey('input-counter'),
+                      textAlign: TextAlign.end,
+                      style: t
+                          .text(size: 11, color: count >= max ? t.warn : t.muted)
+                          .copyWith(
+                            height: 14 / 11,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                    ),
+                  ),
+                ),
             ],
           ),
+          // Words heard but not final yet; then, stopped, the last words on their way.
+          if (stt != null && stt.listening && !micBusy && stt.interim.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
+                stt.interim,
+                key: const ValueKey('dictation-interim'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: t.text(size: 12, color: t.muted).copyWith(fontStyle: FontStyle.italic),
+              ),
+            ),
+          if (micBusy)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  l.t('transcribing'),
+                  key: const ValueKey('dictation-finishing'),
+                  style: t.text(size: 12, color: t.muted).copyWith(fontStyle: FontStyle.italic),
+                ),
+              ),
+            ),
+          toolbar,
+        ];
+
+        // `.awr-composer2`: the bubble's corner, a 1 px border that takes the accent while the
+        // box has the focus, 8 / 8 / 6 px inside, its parts 6 px apart.
+        return ChatMenuAnchor(
+          controller: _commandMenu,
+          align: ChatMenuAlign.stretch,
+          takeFocus: false,
+          menuKey: const ValueKey('command-palette'),
+          semanticLabel: l.t('commands'),
+          onDismiss: () => setState(() {
+            _paletteOpen = false;
+            _paletteDismissed = true;
+          }),
+          menu: (menuContext, close) => [
+            for (final c in _palette)
+              ChatMenuItem(
+                key: ValueKey('command-${c.name}'),
+                label: '/${c.name}',
+                mono: true,
+                description: c.description,
+                group: c.group,
+                active: _palette.indexOf(c) == _active,
+                checked: _palette.indexOf(c) == _active,
+                onPressed: () => _pick(c),
+              ),
+          ],
+          builder: (context, open, toggle) => ListenableBuilder(
+            listenable: _focus,
+            builder: (context, _) => Container(
+              padding: EdgeInsets.fromLTRB(t.gap(8), t.gap(8), t.gap(8), t.gap(6)),
+              decoration: BoxDecoration(
+                color: t.composerBg,
+                borderRadius: BorderRadius.circular(t.radiusBubble),
+                border: Border.all(
+                  color: _focus.hasFocus ? Color.lerp(t.border, t.accent, 0.55)! : t.border,
+                ),
+                boxShadow: t.shadow,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < parts.length; i++) ...[
+                    if (i > 0) SizedBox(height: t.gap(6)),
+                    parts[i],
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The round button at the bar's end (`.awr-sendbtn`): Send in the accent, Stop in the text's
+/// colour; 32 px (38 px under a finger).
+class _SendButton extends StatelessWidget {
+  const _SendButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.stop = false,
+  });
+  final Widget icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final bool stop;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final size = ChatPointerScope.coarseOf(context) ? 38.0 : 32.0;
+    final fg = stop ? t.bg : t.accentFg;
+    return ChatPressable(
+      onPressed: onPressed,
+      tooltip: label,
+      semanticLabel: label,
+      excludeSemantics: true,
+      builder: (context, state) => Opacity(
+        opacity: onPressed == null ? 0.4 : 1,
+        child: Container(
+          width: size,
+          height: size,
+          alignment: Alignment.center,
+          foregroundDecoration: state.focused
+              ? BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: t.focus, width: 2),
+                )
+              : const BoxDecoration(),
+          decoration: BoxDecoration(shape: BoxShape.circle, color: stop ? t.fg : t.accentFill),
+          child: IconTheme.merge(
+            data: IconThemeData(color: fg),
+            child: icon,
+          ),
         ),
+      ),
+    );
+  }
+}
+
+/// The run's clock (`.awr-tchip` with the clock): how long the run has gone, then how long the
+/// last one took. On a narrow bar only while a run goes. Its own widget: the clock - not the
+/// composer - is what is drawn every second.
+class _RunTimer extends StatefulWidget {
+  const _RunTimer({required this.running, required this.compact});
+  final bool running;
+  final bool compact;
+
+  @override
+  State<_RunTimer> createState() => _RunTimerState();
+}
+
+class _RunTimerState extends State<_RunTimer> {
+  final _watch = Stopwatch();
+  Timer? _tick;
+  Duration? _last;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.running) _start();
+  }
+
+  void _start() {
+    _watch
+      ..reset()
+      ..start();
+    _tick?.cancel();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didUpdateWidget(_RunTimer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.running == oldWidget.running) return;
+    if (widget.running) {
+      _start();
+    } else {
+      _watch.stop();
+      _last = _watch.elapsed;
+      _tick?.cancel();
+      _tick = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AgentLabels.of(context);
+    final elapsed = widget.running ? _watch.elapsed : _last;
+    if (elapsed == null || (!widget.running && widget.compact)) return const SizedBox.shrink();
+    final text = formatElapsed(elapsed.inMilliseconds);
+    final title = l.t(widget.running ? 'timerRunning' : 'timerLast');
+    return ToolbarChip(
+      key: const ValueKey('composer-timer'),
+      tooltip: title,
+      semanticLabel: '$title: $text',
+      compact: widget.compact,
+      children: [
+        AwrIcon(AwrIcons.clock, size: 14),
+        Text(text, style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()])),
       ],
     );
   }
 }
 
-/// The mic. Not a toggle: its name says what it is doing and what a tap does - Dictate /
-/// Listening, tap to finish / Transcribing - and it has three states, which pressed / not pressed
-/// cannot say. Listening, a tap stops it: the stop square, as on the recorder of a phone.
+/// The mic (`.awr-mic`). Not a toggle: its name says what it is doing and what a tap does -
+/// Dictate / Listening, tap to finish / Transcribing. Idle it is an icon button like the others;
+/// listening, a solid danger disc with the stop square and a ring around it; finishing, a quiet
+/// disc with a spinner.
 class _MicButton extends StatelessWidget {
   const _MicButton({
     required this.on,
@@ -1365,47 +1629,81 @@ class _MicButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
+    final size = ChatPointerScope.coarseOf(context) ? 38.0 : 30.0;
     final title = on ? l.t('stopDictation') : (busy ? l.t('transcribing') : l.t('dictateTitle'));
     return Stack(
       clipBehavior: Clip.none,
       alignment: Alignment.center,
       children: [
-        Semantics(
+        ChatPressable(
           key: const ValueKey('composer-mic'),
-          container: true,
-          button: true,
-          enabled: enabled,
-          label: busy ? l.t('transcribing') : (on ? l.t('micListening') : l.t('dictate')),
+          onPressed: enabled ? onPressed : null,
           tooltip: title,
-          onTap: enabled ? onPressed : null,
+          semanticLabel: busy ? l.t('transcribing') : (on ? l.t('micListening') : l.t('dictate')),
           excludeSemantics: true,
-          child: Tooltip(
-            message: title,
-            child: IconButton(
-              icon: busy
-                  ? SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: t.accent),
-                    )
-                  : Icon(on ? Icons.stop : Icons.mic_none),
-              color: on ? t.danger : t.icon,
-              disabledColor: t.muted.withValues(alpha: 0.5),
-              constraints: const BoxConstraints(minWidth: minTarget, minHeight: minTarget),
-              onPressed: enabled ? onPressed : null,
+          builder: (context, state) {
+            final lit = !on && !busy && state.hovered && enabled;
+            return Opacity(
+              opacity: enabled || busy ? 1 : 0.45,
+              child: Container(
+                width: size,
+                height: size,
+                alignment: Alignment.center,
+                foregroundDecoration: on
+                    ? const BoxDecoration()
+                    : busy
+                    ? BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: t.border, width: 2),
+                      )
+                    : chatFocusRing(t, state.focused, t.radiusControl),
+                decoration: on
+                    ? BoxDecoration(shape: BoxShape.circle, color: t.danger)
+                    : busy
+                    ? BoxDecoration(shape: BoxShape.circle, color: t.subtle)
+                    : BoxDecoration(
+                        color: lit ? t.subtle : null,
+                        borderRadius: BorderRadius.circular(t.radiusControl),
+                      ),
+                child: busy
+                    ? AwrSpinner(size: 18, color: t.fg)
+                    : on
+                    ? AwrIcon(AwrIcons.stop, size: 16, color: t.dangerFg)
+                    : AwrIcon(AwrIcons.mic, size: 18, color: lit ? t.fg : t.icon),
+              ),
+            );
+          },
+        ),
+        // The still ring of the listening mic (the web's pulses; still with reduced motion).
+        if (on)
+          Positioned(
+            left: -4,
+            top: -4,
+            right: -4,
+            bottom: -4,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: t.danger.withValues(alpha: 0.5), width: 2),
+                ),
+              ),
             ),
           ),
-        ),
         // The screen reader hears the button's name; the clock is for the eye. Out of the
-        // layout: starting dictation never narrows the bar.
-        if (on) const Positioned(top: -6, child: IgnorePointer(child: _DictationClock())),
+        // layout (`.awr-mic__time`): left of the button, over the input's end.
+        if (on)
+          Positioned(
+            right: size + 4,
+            child: const IgnorePointer(child: _DictationClock()),
+          ),
       ],
     );
   }
 }
 
-/// How long the mic has listened, above it: mounted only while it listens, so the clock - not the
-/// composer - is what is drawn twice a second, and its timer is gone the moment the mic stops.
+/// How long the mic has listened, beside it: mounted only while it listens, so the clock - not
+/// the composer - is what is drawn twice a second, and its timer is gone the moment the mic stops.
 class _DictationClock extends StatefulWidget {
   const _DictationClock();
 
@@ -1434,48 +1732,15 @@ class _DictationClockState extends State<_DictationClock> {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     return ExcludeSemantics(
-      child: Text(
-        formatClock(_halves * 500),
-        key: const ValueKey('dictation-clock'),
-        style: t.text(size: t.fontSize * 0.68, color: t.danger),
-      ),
-    );
-  }
-}
-
-class _CommandRow extends StatelessWidget {
-  const _CommandRow({required this.command, required this.active, required this.onTap});
-  final SlashCommand command;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = AgentChatTheme.of(context);
-    return Semantics(
-      button: true,
-      selected: active,
-      child: InkWell(
-        key: ValueKey('command-${command.name}'),
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: minTarget),
-          color: active ? t.accent.withValues(alpha: 0.12) : null,
-          padding: EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(6)),
-          child: Row(
-            children: [
-              Text('/${command.name}', style: t.text(weight: FontWeight.w600)),
-              SizedBox(width: t.gap(10)),
-              Expanded(
-                child: Text(
-                  command.description,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.text(size: t.fontSize * 0.86, color: t.muted),
-                ),
-              ),
-            ],
-          ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(999)),
+        child: Text(
+          formatClock(_halves * 500),
+          key: const ValueKey('dictation-clock'),
+          style: t
+              .text(size: 13, color: t.danger, weight: FontWeight.w600)
+              .copyWith(height: 1.4, fontFeatures: const [FontFeature.tabularFigures()]),
         ),
       ),
     );
@@ -1525,5 +1790,65 @@ class _LongTextFormatter extends TextInputFormatter {
       default: // 'stop'
         return oldValue;
     }
+  }
+}
+
+/// [gap] before a part of a row - unless the part draws nothing (an idle timer, an agents chip
+/// that waits for agents): a flex gap is between parts that are there.
+class _GapBefore extends SingleChildRenderObjectWidget {
+  const _GapBefore({required this.gap, required this.rtl, required super.child});
+  final double gap;
+  final bool rtl;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderGapBefore(gap, rtl);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderGapBefore renderObject) => renderObject
+    ..gap = gap
+    ..rtl = rtl;
+}
+
+class _RenderGapBefore extends RenderShiftedBox {
+  _RenderGapBefore(this._gap, this._rtl) : super(null);
+  double _gap;
+  set gap(double value) {
+    if (value == _gap) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  bool _rtl;
+  set rtl(bool value) {
+    if (value == _rtl) return;
+    _rtl = value;
+    markNeedsLayout();
+  }
+
+  double _with(double width) => width > 0 ? width + _gap : 0;
+
+  @override
+  double computeMinIntrinsicWidth(double height) => _with(child?.getMinIntrinsicWidth(height) ?? 0);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => _with(child?.getMaxIntrinsicWidth(height) ?? 0);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final s = child?.getDryLayout(constraints.deflate(EdgeInsets.only(left: _gap))) ?? Size.zero;
+    return constraints.constrain(Size(_with(s.width), s.height));
+  }
+
+  @override
+  void performLayout() {
+    final c = child;
+    if (c == null) {
+      size = constraints.smallest;
+      return;
+    }
+    c.layout(constraints.deflate(EdgeInsets.only(left: _gap)), parentUsesSize: true);
+    final there = c.size.width > 0;
+    (c.parentData! as BoxParentData).offset = Offset(there && !_rtl ? _gap : 0, 0);
+    size = constraints.constrain(Size(_with(c.size.width), c.size.height));
   }
 }
