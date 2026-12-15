@@ -65,7 +65,7 @@ class WebSessionLock implements SessionLock {
   Future<SessionHold> acquire(String name, {AbortSignal? signal}) async {
     if (signal?.aborted == true) throw signal!.reason ?? AbortError();
     final controller = web.AbortController();
-    final remove = signal?.addListener(controller.abort);
+    final remove = signal?.addListener(() => controller.abort());
     try {
       final hold = await _request(
         name,
