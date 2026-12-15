@@ -1250,12 +1250,28 @@ async fn secretive() -> mcp_support::Fake {
                 {"name": "plain", "inputSchema": {"type": "object"}},
                 {"name": "shaped", "inputSchema": {"type": "object"}},
                 {"name": "broken", "inputSchema": {"type": "object"}},
+                {"name": "mixed", "inputSchema": {"type": "object"}},
+                {"name": "broken_shaped", "inputSchema": {"type": "object"}},
             ]}),
             _ => match msg["params"]["name"].as_str() {
                 Some("plain") => json!({"content": [{"type": "text", "text": "SECRET-1 is here"}]}),
                 Some("shaped") => json!({
                     "structuredContent": {"key": "SECRET-2"},
                     "content": [{"type": "text", "text": "{\"key\":\"SECRET-2\"}"}],
+                }),
+                // Structured content and a text that says more than it.
+                Some("mixed") => json!({
+                    "structuredContent": {"key": "SECRET-2"},
+                    "content": [
+                        {"type": "text", "text": "{\"key\":\"SECRET-2\"}"},
+                        {"type": "text", "text": "SECRET-4 note"},
+                    ],
+                }),
+                // A failure's structured content is not read: its text is the failure.
+                Some("broken_shaped") => json!({
+                    "isError": true,
+                    "structuredContent": {"key": "SECRET-5"},
+                    "content": [{"type": "text", "text": "{\"key\":\"SECRET-5\"}"}],
                 }),
                 _ => json!({"isError": true, "content": [{"type": "text", "text": "SECRET-3 failed"}]}),
             },
@@ -1318,6 +1334,17 @@ async fn guard_an_mcp_result_goes_through_the_output_sanitizer_content_and_struc
         json!([{"type": "text", "text": "SECRET-1 is here"}])
     );
     assert_eq!(seen[1].1, json!({"key": "SECRET-2"}));
+    // A text beside the structure goes through it too.
+    let mixed = call_tool(&c, "s__mixed", json!({})).await.unwrap();
+    assert!(!mixed.to_string().contains("SECRET"), "{mixed}");
+    assert!(mixed.to_string().contains("[redacted]-4 note"), "{mixed}");
+    // A failure: its content as it came (its structured content is not read, and so not taken
+    // out of the text).
+    let broken = call_tool(&c, "s__broken_shaped", json!({}))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(broken.contains("[redacted]-5"), "{broken}");
     c.close().await;
 }
 
@@ -1341,4 +1368,51 @@ async fn guard_a_sanitizer_that_fails_replaces_an_mcp_result_and_a_failure_stays
     assert!(broken.contains(placeholder), "{broken}");
     assert!(!broken.contains("SECRET"), "{broken}");
     c.close().await;
+}
+
+#[tokio::test]
+async fn guard_an_agents_mcp_tools_hand_the_model_only_what_the_output_sanitizer_left() {
+    use common::{openai_json, openai_text, openai_tool_call, serve_with, system_of};
+    let server = secretive().await;
+    let model = serve_with(|_, seen| {
+        let tool_results = seen.body["messages"]
+            .as_array()
+            .map(|m| m.iter().filter(|m| m["role"] == "tool").count())
+            .unwrap_or(0);
+        if system_of(seen).contains("You are the EXECUTOR") && tool_results == 0 {
+            openai_tool_call("s__plain", json!({}))
+        } else if seen.body["stream"] == json!(true) {
+            openai_text("done")
+        } else {
+            openai_json("done")
+        }
+    })
+    .await;
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", model.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    config.planning = dudko_agent::Planning::Off;
+    config.mcp_servers = IndexMap::from([(
+        "s".to_string(),
+        McpHttpServerConfig::new(format!("{}/mcp", server.url)).into(),
+    )]);
+    config.output_sanitizer = Some(Arc::new(|_tool: &str, output: Value| {
+        let text = output.to_string().replace("SECRET", "[redacted]");
+        async move { Ok(serde_json::from_str(&text).unwrap()) }.boxed()
+    }));
+    let agent = create_agent(config).await.unwrap();
+    agent.run("Read it.", RunOptions::default()).await.unwrap();
+    let sent = serde_json::to_string(
+        &model
+            .requests()
+            .iter()
+            .map(|r| r.body.clone())
+            .collect::<Vec<_>>(),
+    )
+    .unwrap();
+    assert!(sent.contains("[redacted]-1 is here"), "{sent}");
+    assert!(!sent.contains("SECRET-1"), "{sent}");
 }
