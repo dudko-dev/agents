@@ -233,8 +233,11 @@ class LinkLine extends StatelessWidget {
             decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: look.accentStrong)),
             ),
-            child: Text(
-              text,
+            child: Text.rich(
+              TextSpan(
+                text: _withoutArrow(text),
+                children: [if (_hasArrow(text)) _arrowSpan(look.accentStrong, size)],
+              ),
               style: look.text(size: size, color: look.accentStrong),
             ),
           ),
@@ -244,10 +247,48 @@ class LinkLine extends StatelessWidget {
   }
 }
 
+/// A link's closing arrow is DRAWN: the glyph is in no font the app carries, and on the web the
+/// engine would fetch a fallback font for it from another host.
+bool _hasArrow(String text) => text.endsWith(' \u2192');
+String _withoutArrow(String text) => _hasArrow(text) ? text.substring(0, text.length - 1) : text;
+
+WidgetSpan _arrowSpan(Color color, double size) => WidgetSpan(
+  alignment: PlaceholderAlignment.middle,
+  child: CustomPaint(size: Size(size * 0.85, size * 0.7), painter: _ArrowPainter(color)),
+);
+
+class _ArrowPainter extends CustomPainter {
+  const _ArrowPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final y = size.height / 2;
+    final head = size.height * 0.36;
+    canvas.drawLine(Offset(0.5, y), Offset(size.width - 0.5, y), paint);
+    canvas.drawPath(
+      Path()
+        ..moveTo(size.width - 0.5 - head, y - head)
+        ..lineTo(size.width - 0.5, y)
+        ..lineTo(size.width - 0.5 - head, y + head),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter old) => old.color != color;
+}
+
 TextSpan linkSpan(BuildContext context, String text, VoidCallback onTap) {
   final look = DemoLook.read(context);
   return TextSpan(
-    text: text,
+    text: _withoutArrow(text),
+    children: [if (_hasArrow(text)) _arrowSpan(look.accentStrong, 13)],
     style: TextStyle(
       color: look.accentStrong,
       decoration: TextDecoration.underline,
