@@ -2798,7 +2798,13 @@ async fn guard_with_child_ask_deny_a_child_s_question_is_refused_inside_it() {
     let s = served_with(|o| o.child_ask = ChildAsk::Deny, child_setup()).await;
     let id = create(&s, "DELEGATE-NOTE").await;
     let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
-    assert_eq!(events.last().unwrap()["status"], "completed");
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed");
+    // The child went on, refused - it never parked.
+    assert!(
+        last["text"].as_str().unwrap().contains("child wrote it"),
+        "{last}"
+    );
     assert!(!events.iter().any(|e| e["type"] == "subagent.waiting"));
     assert_eq!(s.notes.load(Ordering::SeqCst), 0);
 }
