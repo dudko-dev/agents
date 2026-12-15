@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app/controls.dart';
 import '../memory/notes_card.dart';
 import '../memory/store.dart';
+import '../search/limits.dart';
 import '../skills/skills_section.dart';
 import '../skills/store.dart';
 import 'agent_config.dart';
@@ -174,7 +175,12 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       ),
       SettingsGroup.memory => KeyedSubtree(
         key: const ValueKey('group-memory'),
-        child: local ? _memory(context) : _byServer('Memory'),
+        child: local
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [_memory(context), _localSearch()],
+              )
+            : _byServer('Memory'),
       ),
       SettingsGroup.chatUi => KeyedSubtree(
         key: const ValueKey('group-chatui'),
@@ -472,6 +478,35 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             ),
           ),
         const Lead('"Delete everything on this device" (App and data) removes them too.'),
+      ],
+    );
+  }
+
+  /// The memory's index (the app's `LocalSearch`, under the notes and lessons): what is searched,
+  /// that the index is on this device only and free, and the switch (on by default). Off: no
+  /// search tools, and the index holds nothing. ("Search by meaning" is not in the demo.)
+  Widget _localSearch() {
+    final on = _s.localSearch;
+    return AppSection(
+      key: const ValueKey('local-search'),
+      title: "The memory's index of your files and chats",
+      children: [
+        const Lead(
+          "The assistant can find things in your workspace's text files (notes, Markdown, CSV, "
+          'JSON, HTML) and in your past chats, without being told where they are. The index it '
+          'searches lives on this device only and costs nothing: only what a search finds goes to '
+          'the model that answers, like the rest of the chat. Files over '
+          '${SearchLimits.maxFileBytes ~/ 1024 ~/ 1024} MB are left out.',
+        ),
+        _switch(
+          'localSearch',
+          'Search my files and chats',
+          on,
+          lead: on
+              ? null
+              : 'Off: the assistant cannot search your files and chats, and the index is deleted '
+                    'from this device. Turn it on to build it again.',
+        ),
       ],
     );
   }

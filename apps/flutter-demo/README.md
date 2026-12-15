@@ -82,6 +82,16 @@ has (the app's Images and Voice are not here yet):
   once, at most 100 notes of 300 characters and ~4,000 tokens) and go to the model with every
   request as data, framed. Lessons: the notebook, listed with Forget (`save_skill` asks first).
   Also: Delete per note, and Forget everything.
+- **Search my files and chats** (Settings → Memory, on by default), as the app's: `search_files`,
+  `search_chats` and `read_chat_excerpt` (read-only, no card) over an index of the workspace's
+  text files (Markdown, text, CSV, JSON, HTML; up to 2 MB each) and the saved chats, newest first
+  up to 8 million characters. Matching is by words: case and accents folded, bigrams for scripts
+  written without spaces, a prefix for a longer word, ranked by BM25F (`lib/search/`, held to the
+  app's own results by `test/local_search_test.dart`; `tool/gen_search_text.mjs` writes the fold
+  table and the cases from the app). Every result is marked as data, its lines cleaned; the chat
+  the run is in is left out. Unlike the app's, the index lives in memory and is brought up to date
+  when a search asks, words come from the app's fallback rule (no word segmentation in Dart), and
+  "Search by meaning" is not here.
 - **Skills**: the app's section - your skills and the built-in ones, each a switch, View (its text
   and files) and Delete. "Add a skill" takes a `.md`, a `.zip` or Anthropic's `.skill` file: read
   by the demo's own ZIP reader (`lib/skills/unzip.dart`: no links, no absolute or `..` names, no

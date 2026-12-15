@@ -155,6 +155,7 @@ String rebuildKeyOf(
   s.fastAnswers,
   e.window,
   s.learning,
+  s.localSearch,
   s.egress,
   s.egress ? s.egressHosts.join(',') : '',
   s.helpers,

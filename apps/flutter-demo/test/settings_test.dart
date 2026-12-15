@@ -206,6 +206,7 @@ void main() {
       {'egress': false},
       {'egressAllow': 'example.com'},
       {'learning': false},
+      {'localSearch': false},
       {'askUser': false},
       {'decision': false},
       {'fastAnswers': true},

@@ -17,6 +17,7 @@ import 'package:dudko_agent_demo/backup/backup_section.dart';
 import 'package:dudko_agent_demo/backup/keys.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/device_models.dart';
+import 'package:dudko_agent_demo/search/tools.dart';
 import 'package:dudko_agent_demo/settings/agent_config.dart';
 import 'package:dudko_agent_demo/settings/controls.dart';
 import 'package:dudko_agent_demo/settings/models.dart';
@@ -438,6 +439,26 @@ void main() {
     expect(app.settings.approvalMode, 'read-only');
   });
 
+  testWidgets('Search my files and chats: on by default, its switch takes the tools away', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    expect(app.settings.localSearch, isTrue);
+    expect(h.config.tools!.keys, containsAll(localSearchTools));
+    for (final name in localSearchTools) {
+      expect(h.config.tools![name]!.readOnly, isTrue, reason: name);
+    }
+    expect(h.config.systemPrompt, contains(localSearchLine));
+    await openSettings(tester, 'memory');
+    expect(find.byKey(const ValueKey('local-search')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('check-localSearch')));
+    expect(app.settings.localSearch, isFalse);
+    expect(h.config.tools!.keys, isNot(contains('search_files')));
+    expect(h.config.systemPrompt ?? '', isNot(contains(localSearchLine)));
+    expect(find.textContaining('Off: the assistant cannot search your files'), findsOneWidget);
+  });
+
   testWidgets('what the agent can do: each switch in its tab reaches the config', (tester) async {
     final h = await harness(tester);
     await pumpApp(tester, h);
@@ -446,14 +467,16 @@ void main() {
     expect(h.config.askUser, isNotNull);
     expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
     expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
-    expect(h.config.systemPrompt, startsWith('How you keep notes:'));
+    // The search line first, the notes last (data about the person, as the app frames them).
+    expect(h.config.systemPrompt, startsWith(localSearchLine));
+    expect(h.config.systemPrompt, contains('\n\nHow you keep notes:'));
     expect(h.config.toolApproval!.rules!['remember_fact'], ToolPermission.allow);
     await openSettings(tester, 'memory');
     await tap(tester, find.byKey(const ValueKey('check-learning')));
     expect(h.config.learning, isNull);
     // Off: no notes in the instruction, no note tools.
     expect(h.config.tools!.keys, isNot(contains('remember_fact')));
-    expect(h.config.systemPrompt, isNull);
+    expect(h.config.systemPrompt, localSearchLine);
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
