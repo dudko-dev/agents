@@ -764,20 +764,23 @@ compiles none of it): agent-protocol's API (protocol `1`) over this crate's agen
 process.
 
 ```rust,ignore
-use dudko_agent::gateway::{FileGatewayStore, Gateway, GatewayOptions, GatewaySubagent, bind, serve};
+use dudko_agent::gateway::{
+    FileGatewayStore, Gateway, GatewayOptions, GatewayPipeline, GatewaySubagent, bind, serve,
+};
 
 let options = GatewayOptions::default();          // 127.0.0.1, no auth
 let listener = bind(&options).await?;             // refuses a non-loopback address without a token
 let gateway = Gateway::builder(config, options)   // an AgentConfig, shared by every session
     .subagent(GatewaySubagent::new("research", "Research one question.", research_config))
+    .pipeline(GatewayPipeline::new("review", "Draft, then polish a text.", definition))
     .store(Arc::new(FileGatewayStore::new("/var/lib/agent-gateway")?))
     .open()                                       // the sessions the store has, going on
     .await?;
 serve(gateway, listener, shutdown).await?;        // or mount `gateway.router()` in your own axum app
 ```
 
-`Gateway::new(config, options)` is the same without subagents or a store (everything in
-memory). Sessions, messages (queued, or steered into the running turn), answers to a tool
+`Gateway::new(config, options)` is the same without subagents, pipelines or a store (everything
+in memory). Sessions, messages (queued, or steered into the running turn), answers to a tool
 approval and to `ask_user`, stop / end, the state view and the event stream with cursors,
 `Last-Event-ID` / `?after=`, keep-alives and `retry:`. `src/bin/gateway.rs` is the conformance
 profile (`--model <url> [--port n] [--host ip] [--store dir]`, a bearer token only from the
@@ -801,9 +804,57 @@ on a stream of its own (`GET /sessions/:id/subagents` lists them,
 child's answer is the call's result (`subagent.started` / `subagent.ended` in the parent's
 stream, at the swarm's marker positions). A client cannot answer such an item
 (`409 answered_by_subagent`); a stop gives up on it and stops the child. At most
-`subagents_per_round` (4) calls of one parked round and `subagents_per_session` (50) in a
-session start a child; the others are answered with the swarm's refusal. A child asks nobody:
-a question or an approval in it is refused (the swarm's `CHILD_ASK=deny`).
+`subagents_per_round` (4) calls of one round and `subagents_per_session` (50) in a session
+start a child: the cap is taken when the model makes the call (the call beyond it is answered at
+once with the swarm's refusal - "at most N subagent calls in one round - make fewer calls at
+once", "this session may start no more subagent calls - carry on without it" - and the turn does
+not park on it), and the session checks it again before it starts a child.
+
+**A child that asks** (`child_ask`, the swarm's `CHILD_ASK`): by default (`ChildAsk::Park`) an
+approval or an `ask_user` question inside a child parks the CHILD's run - its items are the
+session's, owned by the child (the state view shows them under `parked.waiting`, the parent's
+stream has `subagent.waiting` / `subagent.resumed`), the person answers them through the same
+answers route (`202` with `child: { itemId, workflowId }`), and once each has its answer the
+child's same run is resumed. Only in its own session, only while the child waits, once; a stop
+ends the child and its items take no answer; a waiting child outlives a restart.
+`ChildAsk::Deny`: nobody is asked inside a child, a question in it is refused.
+
+**Pipelines** (`GatewayPipeline`, the swarm's `PIPELINES`): each is a tool of the session's agent
+whose call parks the turn; the session runs the pipeline's graph (the core's definition, checked
+when the gateway is built) as a child - the core's graph engine the scheduler, every node visit
+an agent run of its own - and its answer is the call's result: the last node's text; cut short
+by `maxRuns` / `maxNodeVisits`, that text with the swarm's note; stopped or failed, the swarm's
+error. `pipeline.call.started` / `pipeline.call.ended` (`status`, `text` / `stoppedBy` /
+`error`, `nodeId` / `visit` of a failure, `runs`, `usage`) in the parent's stream; the engine's
+`pipeline.*` events on the call's own stream (`GET /sessions/:id/pipelines/:itemId/events`),
+each `pipeline.node.started` with the `workflowId` and `events` of its visit; a visit's run on
+its own stream (`GET /sessions/:id/pipelines/:itemId/nodes/:nodeId/:visit/events`: its
+`turn.started`, the run's events, `turn.ended`); `GET /sessions/:id/pipelines` lists the calls,
+the state view counts them (`pipelinesStarted`). A node is the gateway's agent narrowed to what
+it names (the swarm's `pipelineNodeConfig`): `model` (a model id on the same provider),
+`instructions` under the system prompt, `tools` (a native tool, or `<server>__<tool>` of its MCP
+servers) and `mcpServers` (every tool of those) - nothing named: no tool at all; no subagents,
+no conversation, and it asks nobody. A node that names skills, settings, a tool or a server the
+agent does not have, a model while the agent's model is a `ModelRef::Model`, or an id that is not
+`[A-Za-z0-9_-]{1,64}` is refused when the gateway is built (`Error::Config`). A client cannot
+answer the call's item (`409 answered_by_pipeline`); a stop gives up on it and stops the visit
+that runs. `pipelines_per_round` (2) / `pipelines_per_session` (20), as for subagents. After a
+restart the graph runs again and every visit that had finished is answered from its record, not
+run again; one that was running runs again from its start.
+
+**An orchestrated turn** (`config.mode = AgentMode::Orchestrator`, or `Auto`): the core lays the
+turn out as a graph and runs it INSIDE the turn's run - `orchestrator.graph`, the engine's
+`pipeline.*` events and the nodes' work are on the session's stream, in that turn.
+
+**The host's hooks** (`Gateway::builder(..)`): `admit(hook)` (swarm-shared's `admit`) is asked
+about every write that can make the model work (create, message, answer) after the credential,
+the session's owner and the visitors' rate buckets - the request's principal, route, session,
+headers and peer address; `AdmitError::Refused(HttpError)` reaches the client as it is, any
+other failure is a `503` that names nothing (`retry-after: 2`). `check_context(hook)`
+(`checkContext`) sees a message's page context after `context_keys` and the caps and may only
+narrow it (its answer is cleaned and capped again; an `Err` drops the context, not the message).
+`cors_allow_headers` adds header names (`[a-z0-9][a-z0-9-]*`, checked at build) to the
+preflight's `authorization, content-type, last-event-id`.
 
 **The page context**: a message (or a session's first message) may carry `context`, an object;
 the gateway keeps only the keys named in `context_keys` (none by default: then it is ignored),
@@ -817,8 +868,10 @@ change is written in order by one task; a write that fails makes `/readyz` answe
 gateway opened again on it has every session: a parked turn still waits for its answers, and a
 turn or a child that was running is resumed from its run's snapshot - or started again under
 the next run id when it had no plan on record yet (the swarm's `planTurn`). `close()` with a
-store INTERRUPTS what runs (it goes on after the restart) instead of stopping it. One process
-per store.
+store INTERRUPTS what runs (it goes on after the restart) instead of stopping it; a turn that
+starts again after a restart tells its conversation the message once. A stream's file holds
+every row written while the log in memory keeps the newest: once the file holds twice what is
+kept (and more than 32 rows) it is rewritten to what is kept. One process per store.
 
 **Visitors** (`GatewayAuth::Visitor(Box::new(VisitorAuth { .. }))`, the swarm's `GATEWAY_AUTH=visitor`): the
 people of a public page reach the gateway, each only their own sessions. A visitor is named by
@@ -861,8 +914,14 @@ dropped) and at most 16 answers that came before their item are held, only while
 (one of the wrong kind, or one for an item a subagent answers, is dropped, not given to the
 item); an answer is checked for its kind, taken once, only in its own session and only for an
 item of the parked turn; a refusal never runs the call; a stopped turn's item takes no answer;
-a subagent's item takes no client answer; a child's stream is served only for a child of THAT
-session; the subagent calls per round and per session; the page context only under its allowed
+a subagent's or a pipeline's item takes no client answer; a child's, a pipeline call's and a
+visit's stream are served only for a child of THAT session (and a visit that ran); the
+subagent and pipeline calls per round and per session, at the call and again at the start; a
+child's item answered only in its session, only while it waits, once, and its refusal runs
+nothing; `admit` after the credential, its refusal as it is and any other failure a `503` that
+names nothing; `check_context` only narrows; the CORS header names; a pipeline names only what
+the agent has, and a node gets only the tools it names; a stream's stored copy compacted to what
+is kept; a restarted turn's message remembered once; the page context only under its allowed
 keys, and only an object; the `steer` switch; a store that cannot be written is not ready; and for visitors
 (`src/gateway/visitor.rs` and the `guard_*` tests after "Visitors" in `tests/gateway.rs`): a
 token checked field by field (tag, user id, session id, canonical expiry and signature), every
@@ -881,10 +940,38 @@ stored frame after the cursor") applied to a log that was pruned, which is what 
 does when an operator prunes its table; there is no gap marker in the protocol, so none is
 invented here.
 
-What it is not: pipelines as children (`/pipelines` is always empty, their streams 404) and
-the Orchestrator mode over the gateway; a store shared by several processes (the
-swarm's Temporal + Postgres). The body's deadline is 10 s from the head (the reference has one
-30 s deadline for the whole request).
+### What still differs from the Node gateway
+
+The swarm (`examples/swarm`, swarm-shared) is the reference; this gateway is one process. What
+it does not do, or does otherwise:
+
+- **One process per store.** Nothing is shared between processes: no session lease, no fencing
+  of a late writer, no store or rate limiter that two gateways read and write together. What
+  Node SHIPS for that is interfaces and examples, not an implementation in the core: the core's
+  `persistence` / `runLease` / `sharedLimits` hooks (this crate has the same traits:
+  `RunPersistence`, `RunLease`, `SharedLimits`), `examples/persistence-sqlite.ts` and
+  `examples/scale-out-memory.ts` beside it, swarm-shared's `IRateLimiter` with
+  `createMemoryRateLimiter` only (this crate: `RateLimiter`, `MemoryRateLimiter`), and each
+  platform's own (Postgres + Temporal, Durable Objects, Firestore, DynamoDB). There is no
+  file-lock implementation in Node to port.
+- **An orchestrated turn's graph runs inside the turn's run**, not as child workflows: its
+  visits have no streams of their own (`/pipelines/graph-<turn>/nodes/...` is a 404 here), a
+  visit cut short by a restart is not resumed from its own journal (the turn resumes from its
+  snapshot), the graph versions are not recorded per session and turn (the swarm runs a node
+  only when it is byte for byte a recorded one), and the mode is the gateway's `config.mode`
+  (the swarm fixes `SESSION_MODE` per session).
+- **A pipeline node visit that a restart cut short runs again from its start** (the swarm's
+  resumes from the visit's journal); a finished one is answered from its record in both.
+- **A node that names one tool of an MCP server next to whole servers** (`mcpServers`) is
+  refused: the allowlist here is by exact name, and the servers' tools are not known before
+  they connect.
+- **No idle timeout** (`SESSION_IDLE_TIMEOUT_MS`): a session ends on `end` or when the memory
+  cap makes room. **No retries of a failed turn** (`TURN_MAX_ATTEMPTS`): a turn whose run fails
+  is `failed`.
+- The body's deadline is 10 s from the head (the reference has one 30 s deadline for the whole
+  request).
+- **Not ported from the Node core** that the gateway would carry: `outputSanitizer` on a parked
+  call's answer; a subagent child in a worker thread (in process or remote here).
 
 ## Not yet (later stages)
 
@@ -902,9 +989,9 @@ Nothing of these is in the public API, half-made or as a stub:
   looked up by `node_resolver`, and an Orchestrator graph names the run's skills and the MCP
   servers behind its tools), human nodes (the planner is told there is no
   person to hand a node to - as in the Node core).
-- **Of the gateway**: pipelines (and an orchestrated turn's graph) as child workflows with
-  their streams, the swarm's `admit` / `checkContext` hooks, a store several processes share, a child that parks on a person
-  (the swarm's `CHILD_ASK=park`). **Of the journal**: the Node core's
+- **Of the gateway**: an orchestrated turn's graph as child workflows with a stream per visit,
+  and a store several processes share (see "What still differs from the Node gateway").
+  **Of the journal**: the Node core's
   `outputSanitizer` applied to a parked item's input. Of the shared limits: a subagent child's calls in a
   worker thread (the Node core asks the calling run's hooks over the worker's port; there is
   no worker isolation here, and a remote dispatch is the host's - the Node core asks no hooks
