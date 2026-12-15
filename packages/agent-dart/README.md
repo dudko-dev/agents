@@ -62,9 +62,60 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 - **Providers over plain HTTP** (`package:http`, Server-Sent Events read by hand): OpenAI-compatible
   Chat Completions (OpenAI, OpenRouter, DeepSeek, xAI, Qwen, Kimi, Ollama, LM Studio, llama.cpp,
-  vLLM - any `baseURL`), Anthropic Messages, Google Gemini. Text, streaming, native tool calls,
+  vLLM - any `baseURL`; `openrouter`, `qwen` and `kimi` are provider types of their own), Anthropic
+  Messages, Google Gemini. Text, streaming, native tool calls,
   structured output (JSON Schema), thinking, retries of 408 / 409 / 429 / 5xx. A provider is one
   class implementing `LanguageModel`; `registerProvider` adds a provider type to the registry.
+- **The app's providers** (the provider types `openrouter` - `https://openrouter.ai/api/v1` -,
+  `qwen` - Alibaba Cloud Model Studio - and `kimi` - Moonshot AI): Qwen and Kimi have two regions
+  each, International (the default: `dashscope-intl.aliyuncs.com`, `api.moonshot.ai`) and China
+  (`dashscope.aliyuncs.com`, `api.moonshot.cn`); another region is the spec's `baseURL`,
+  `regionBaseUrl('qwen', 'cn')` (a region that is not one of the provider's is refused:
+  `invalid-credential`). An assistant turn's reasoning goes back as `reasoning_content` the way
+  each provider's AI SDK package sends it (`ReasoningHistory`): DeepSeek V4 and newer on every
+  turn (an empty one when the turn had none), DeepSeek before V4 never before the last user
+  message, Kimi, Qwen and any OpenAI-compatible server when the turn has any; Kimi's
+  fixed-sampling models get no temperature.
+- **Your own servers** (`ServerSpec`: "Your server (OpenAI-compatible)" of the app - Ollama, LM
+  Studio, llama.cpp, vLLM, a gateway - several of them, each the provider `local:<id>`): a name,
+  the base URL, the key's ref in the `CredentialStore` (none: no `Authorization` header at all),
+  extra headers (in the spec, or as a JSON object in the store: `headersRef`), the tool mode
+  (`ServerToolMode.prompted`, the default, or `native`), whether its models read images, its
+  window, its image and speech models. The rules are the app's (`checkLocalUrl`): http(s) only,
+  plain http only to `localhost` / `127.0.0.1`, no user name, password, query or fragment, no path
+  → `/v1`, a pasted endpoint cut back to its base; a header name that is forbidden, hop-by-hop,
+  `Proxy-*` / `Sec-*`, `Authorization` / `Content-Type` or not a token is refused, a value must be
+  one line without control characters, at most 8 headers. `spec.modelSpec(id)` is the model as a
+  `ProviderModelSpec`; `ServerClient` is an `http.Client` that refuses any request outside the
+  base before it leaves and never follows a redirect. `ServerSpec.fromCredential` reads the app's
+  key form's fields; `parseServers` the app's stored list.
+- **Model listings** (`listModels(provider, ListingConfig(...))`, opt-in): a provider's models,
+  read from its own API and normalised to the app's `ModelInfo` (`toJson()` is the app's object):
+  Google (paginated), Anthropic (paginated), OpenAI, OpenRouter (the key checked first, its
+  embedding models beside the chat models - never failing the listing: `embeddingsUnread`),
+  DeepSeek, Qwen, Kimi and your servers. Each response is untrusted: checked against the app's
+  schema (a page that does not fit is refused, `bad-response`; an item that does not fit is left
+  out), no redirect followed, the body capped at 16 MiB (declared and as it streams), JSON only (an
+  HTML page is refused). The key is read from the `CredentialStore` at each call
+  (`ListingConfig.keyRefs`, by default the provider's id) and sent in a header only - never in a
+  URL, an error or a log. `ListingConfig.enabled` names the providers that may be listed: none by
+  default (`disabled`, before anything is read or sent). The parsers are public
+  (`parseGoogleModels`, ..., `parseLocalModels`). Errors are `ProviderError`s with the app's codes.
+- **The model choice** (`lib/src/models/`, the app's `models/*.ts`, pure): the family tables
+  (`classify`, `googleClass`, `anthropicClass`, ..., `localClass`, `onDeviceClass`), which models
+  can run the agent (`unfitReason`: `not-chat` / `no-tools` / `too-small` under 3B, `chatList`,
+  `hiddenModels`, `choosable`), a provider's three roles (`pickTiers`: Smart, Balanced, Fast, each
+  with its reason), Auto across providers (`acrossPicks`, `rankAcross`, `classesOf`), the roles
+  with the person's choice per role on top (`resolveRoles`, with fallbacks `disconnected` /
+  `gone`), one model for everything (`singleRolePicks`, `effectivePicks`), what a run of them can
+  do (`runFacts`: the smallest window, images, prompted tools - set `toolMode` from it), a
+  provider's own screen (`providerRoles`, `offeredModels`) and the model menu's rows (`menuRows`,
+  `quickModels`, `parseQuickId`). The DATED data (the families, the classes, the windows, the
+  regions, the servers' rules) is `data.g.dart`, GENERATED from the app's TypeScript
+  (`tool/gen_model_data.mjs`; `dart:gen-check` fails when it is stale), and the tests hold the
+  port to what the app's own functions give on its recorded listings, field for field. The host's
+  switches are `ModelChoiceConfig`: the providers that take part (none by default; `local` for
+  every server) and `autoAcross` (off by default).
 - **Two tool modes**: native function calling, and the prompted JSON salvage (`parse.dart`) for
   small local models; `selectToolMode` picks per model, `toolMode` forces one.
 - **Tools**: `defineTool`, the consent gate (`toolApproval`: `autopilot` / `ask-writes` / `ask-all`
@@ -524,6 +575,17 @@ What the browser core has and this package does not:
   as by the same provider ids. Its provider id is `on-device.<runtime name>`. Structured output is
   asked through the prompt and checked by the agent; `OnDeviceRequest.jsonSchema` is a hint for a
   runtime with constrained decoding.
+- **The app's model choice**: the provider of a model on the device is `device` (the app's
+  `webllm`: here an `OnDeviceRuntime`, no WebLLM catalogue), its families `device:<size>`.
+  Auto across providers is OFF unless the host turns it on (`ModelChoiceConfig.autoAcross`; the
+  app's switch is on by default with two providers). The listings are opt-in per provider.
+  Nothing of the browser's alone is here: the CORS / local-network probe of a server that does
+  not answer (`unreachableError`), the browser's opt-in header for Anthropic, the WebLLM
+  catalogue. A server's listing refuses a redirect with `network` (the browser's fetch fails the
+  same way), and an HTML page as `bad-response` (the app reads it as JSON and fails there).
+  `localeCompare`, the last tie-break of Auto across providers, is ICU's root order for the ASCII
+  of model ids (`models/order.dart`). OpenRouter's reasoning is not sent back (its AI SDK provider
+  has a format of its own).
 
 ## Develop
 
@@ -534,6 +596,9 @@ dart format --output=none --set-exit-if-changed lib bin test
 dart test
 # the agent-protocol core scenarios through the harness (bin/conformance_harness.dart):
 pnpm nx run agent-dart:dart:conformance
+# the model choice's data and golden from apps/app (needs the workspace installed):
+node tool/gen_model_data.mjs            # write them
+pnpm nx run agent-dart:dart:gen-check   # fail when they are stale
 ```
 
 Releases to pub.dev: [PUBLISHING.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-dart/PUBLISHING.md).
