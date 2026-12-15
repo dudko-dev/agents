@@ -46,6 +46,16 @@ const main = async () => {
     log(`${what}: ${seconds(at)}`)
   }
   step('flutter pub get', ['pub', 'get', '--enforce-lockfile'])
+  // run_sql's web engine: the app's own SQL worker on @sqlite.org/sqlite-wasm, bundled into
+  // web/sqlite/ (git-ignored), which `flutter build web` copies into the build.
+  {
+    const at = Date.now()
+    const r = spawnSync(process.execPath, ['tool/sql_worker.mjs'], { cwd: app, stdio: 'inherit' })
+    if (r.error || r.status !== 0) {
+      throw new Error(`the SQL worker failed (${r.error?.message ?? `exit ${r.status}`})`)
+    }
+    log(`the SQL worker: ${seconds(at)}`)
+  }
   // A build left from before is never what gets mounted.
   rmSync(OUT, { recursive: true, force: true })
   step('flutter build web', [
@@ -59,7 +69,14 @@ const main = async () => {
     '--output',
     OUT,
   ])
-  for (const file of ['index.html', 'flutter_bootstrap.js', 'main.dart.wasm', 'main.dart.js']) {
+  for (const file of [
+    'index.html',
+    'flutter_bootstrap.js',
+    'main.dart.wasm',
+    'main.dart.js',
+    'sqlite/sql-worker.js',
+    'sqlite/sqlite3.wasm',
+  ]) {
     if (!existsSync(resolve(OUT, file))) throw new Error(`the build has no ${file} (${OUT})`)
   }
   if (!readFileSync(resolve(OUT, 'index.html'), 'utf8').includes(`<base href="${BASE}">`)) {
