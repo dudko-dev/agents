@@ -476,6 +476,18 @@ const ro: Catalog = {
   'set.subagents': 'Agenți ajutători',
   'set.subagentsLead':
     'Asistentul poate porni ajutoare pentru părți ale unei sarcini. Ele rulează pe aceleași modele, consumă bugetul acestei conversații și cer permisiunea înainte de modificări, la fel ca asistentul.',
+  'set.tools': 'Instrumente',
+  'set.toolsLead':
+    'Ce poate folosi asistentul în acest browser. Totul este gratuit și rulează aici. Dacă dezactivați unul, asistentul nu îl mai primește deloc.',
+  'set.runJs': 'Rulare JavaScript',
+  'set.runJsLead':
+    'Programe mici într-un mediu izolat pentru rezultate exacte: calcule, date, numărări, analiza datelor. Un program nu are acces la rețea.',
+  'set.runSql': 'Tabele SQL',
+  'set.runSqlLead':
+    'O bază de date în memorie pentru date în rânduri și coloane: totaluri, grupări, clasamente. Tabelele ei durează o sarcină.',
+  'set.workspace': 'Fișiere',
+  'set.workspaceLead':
+    'Ce atașați se păstrează în acest browser, asistentul vă poate citi fișierele și poate salva altele noi, iar panoul Fișiere le arată. Dezactivat, un atașament pleacă în continuare cu mesajul, dar nu se păstrează, iar asistentul nu poate citi sau salva fișiere. Dezactivarea nu șterge nimic: fișierele rămân și revin când îl activați.',
   'set.data': 'Datele dumneavoastră',
   'set.dataText':
     'Cheile, conversațiile și setările rămân în acest browser. Mesajele ajung doar la furnizorii ale căror modele răspund în conversație, fiecare cu propria cheie.',

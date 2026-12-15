@@ -2,6 +2,7 @@ import '../../zod-config.ts'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { MessageKey } from '../../i18n/en.ts'
 import { useI18n } from '../../i18n/react.tsx'
+import { ALL_FEATURES, builtinSkillsFor, type ToolFeatures } from '../../agent/features.ts'
 import { BUILTIN_SKILLS } from '../../skills/index.ts'
 import {
   SkillImportError,
@@ -167,10 +168,13 @@ const Review = ({ drafts, onDone }: { drafts: SkillDraft[]; onDone: () => void }
 export default function SkillsSection({
   off,
   onOff,
+  features = ALL_FEATURES,
 }: {
   /** The skills switched off, by name (Settings keeps them). */
   off: string[]
   onOff: (names: string[]) => void
+  /** The tools switched on (App and data → Tools): a built-in skill of one that is off is not listed. */
+  features?: ToolFeatures
 }) {
   const { t } = useI18n()
   const store = skills()
@@ -302,7 +306,7 @@ export default function SkillsSection({
 
       <h3 className="subsection-title">{t('sk.builtin')}</h3>
       <ul className="prows" role="list">
-        {BUILTIN_SKILLS.map((s) => (
+        {builtinSkillsFor(BUILTIN_SKILLS, features).map((s) => (
           <li className="card prow" key={s.name} data-skill={s.name}>
             <div className="prow__head">
               <span className="prow__name mono">{s.name}</span>

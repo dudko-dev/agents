@@ -100,7 +100,7 @@ describe('consent: what runs without a card, and what still asks', () => {
     // with the host's own rules over them (`withHostRules`: its tool names only; none on the web).
     assert.match(
       source,
-      /toolApproval: \{\s*mode: options\.approvalMode,\s*rules: withHostRules\(\s*agentRules\(extras\.mcp\.rules, \[/,
+      /toolApproval: \{\s*mode: options\.approvalMode,\s*rules: withHostRules\(\s*agentRules\(\s*extras\.mcp\.rules,\s*\[/,
     )
     assert.equal(source.match(/agentRules\(/g)?.length, 1)
     assert.equal(source.match(/withHostRules\(/g)?.length, 1)

@@ -92,6 +92,7 @@ import { SettingsScreen, type SettingsTab } from './ui/Settings.tsx'
 import type { SemanticSettings } from './ui/settings/MemorySection.tsx'
 import { ProviderModelsScreen, TiersScreen } from './ui/TiersScreen.tsx'
 import { useOnline } from './ui/use-online.ts'
+import type { ToolFeatures } from './agent/features.ts'
 
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
@@ -238,6 +239,12 @@ export const App = ({
   const setSkillsOff = useCallback((skillsOff: string[]) => update({ skillsOff }), [update])
   const setMemory = useCallback((memory: boolean) => update({ memory }), [update])
   const setSubagents = useCallback((subagents: boolean) => update({ subagents }), [update])
+  // App and data → Tools: each switch is a field of its own in the settings (absent = on).
+  const features = useMemo<ToolFeatures>(
+    () => ({ runJs: settings.runJs, runSql: settings.runSql, workspace: settings.workspace }),
+    [settings.runJs, settings.runSql, settings.workspace],
+  )
+  const setFeatures = useCallback((patch: Partial<ToolFeatures>) => update(patch), [update])
   // The chat's thinking chip: 'auto' is stored as nothing (a record without it is 'auto').
   const setThinking = useCallback(
     (level: ThinkingChoice) => update({ thinking: level === 'auto' ? undefined : level }),
@@ -1006,6 +1013,8 @@ export const App = ({
           onMemory={setMemory}
           subagents={settings.subagents}
           onSubagents={setSubagents}
+          features={features}
+          onFeatures={setFeatures}
           localSearch={settings.localSearch}
           onLocalSearch={setLocalSearch}
           semantic={semanticSettings}
@@ -1076,6 +1085,7 @@ export const App = ({
           skillsOff={settings.skillsOff}
           memory={settings.memory}
           subagents={settings.subagents}
+          features={features}
           localSearch={settings.localSearch}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}

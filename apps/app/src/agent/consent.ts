@@ -1,4 +1,5 @@
 import type { ToolPermission } from '@dudko.dev/agent-web'
+import { ALL_FEATURES, isToolOff, type ToolFeatures } from './features.ts'
 
 /**
  * The tools that run without a consent card, by their exact names (the core's
@@ -54,10 +55,13 @@ export const REPLACE_TOOL = 'fs_write'
  * guard of that boundary: a server's rule is ONE exact `server__tool` name (it has the `__` no
  * tool of the app or the core has, and no `*`), never one of the run's own tools (`own`), never
  * a name of `CONSENT_RULES` - so no choice in Settings touches a built-in. `tests/consent.test.ts`.
+ * A tool a feature switched off takes away (`features.ts`: the workspace off takes
+ * `pdf_to_markdown` / `vectorize_image`) is not named at all: a rule for a tool that is not there.
  */
 export const agentRules = (
   mcp: Readonly<Record<string, ToolPermission>>,
   own: Iterable<string>,
+  features: ToolFeatures = ALL_FEATURES,
 ): Record<string, ToolPermission> => {
   const mine = new Set(own)
   const out: Record<string, ToolPermission> = {}
@@ -67,5 +71,9 @@ export const agentRules = (
     if (permission !== 'allow' && permission !== 'ask' && permission !== 'deny') continue
     out[name] = permission
   }
-  return { ...out, ...CONSENT_RULES }
+  return { ...out, ...consentRulesFor(features) }
 }
+
+/** `CONSENT_RULES` without the tools of the features that are off. */
+export const consentRulesFor = (features: ToolFeatures): Record<string, ToolPermission> =>
+  Object.fromEntries(Object.entries(CONSENT_RULES).filter(([name]) => !isToolOff(name, features)))
