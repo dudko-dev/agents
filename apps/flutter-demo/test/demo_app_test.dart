@@ -14,6 +14,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/app/images.dart';
 import 'package:dudko_agent_demo/app/images_ui.dart';
 import 'package:dudko_agent_demo/app/tools_ui.dart';
+import 'package:dudko_agent_demo/app/voice_ui.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
 import 'package:dudko_agent_demo/app/empty_state.dart';
@@ -39,6 +40,51 @@ import 'package:sembast/sembast_memory.dart' hide Finder;
 import 'helpers/fake_device.dart';
 import 'helpers/fake_listings.dart';
 import 'helpers/scripted_gemini.dart';
+
+/// The device's voices, scripted: what was read, in order.
+class FakeSpeechEngine implements DeviceSpeechEngine {
+  final said = <String>[];
+  var cancelled = 0;
+  @override
+  Future<List<SpeechVoice>> voices() async => const [
+    SpeechVoice(id: 'Samantha|en-US', name: 'Samantha', lang: 'en-US'),
+    SpeechVoice(id: 'Daniel|en-GB', name: 'Daniel', lang: 'en-GB'),
+  ];
+  @override
+  Future<void> say(
+    String text, {
+    String? lang,
+    SpeechVoice? voice,
+    double rate = 1,
+    void Function()? onStart,
+  }) async {
+    said.add('${voice?.id ?? '-'}: $text');
+    onStart?.call();
+  }
+
+  @override
+  void cancel() => cancelled++;
+  @override
+  bool pause() => false;
+  @override
+  void resume() {}
+}
+
+/// A player that plays nothing (a provider's voice offered).
+class SilentPlayer extends SpeechAudioPlayer {
+  @override
+  Future<void> play(
+    SpeechAudio audio, {
+    required void Function() onEnded,
+    required void Function(Object error) onError,
+  }) async => onEnded();
+  @override
+  void pause() {}
+  @override
+  Future<void> resume() async {}
+  @override
+  Future<void> stop() async {}
+}
 
 // Shaped like a key, made here: no real credential is in this file.
 final fakeKey = 'AIza${'Zz09' * 9}';
@@ -94,6 +140,9 @@ Future<DemoAppState> pumpApp(
   McpServers? servers,
   bool listOnOpen = true,
   http.Client? modelClient,
+  DeviceSpeechEngine? speechEngine,
+  SpeechAudioPlayer Function()? audioPlayer,
+  DeviceVoiceWords? voiceWords,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -122,6 +171,9 @@ Future<DemoAppState> pumpApp(
         openLink: (_) async {},
         listingClient: h.listings.client,
         modelClient: modelClient,
+        speechEngine: speechEngine,
+        audioPlayer: audioPlayer,
+        voiceWords: voiceWords,
         listOnOpen: listOnOpen,
         createAgentWith: (config) {
           h.built.add(config);
@@ -400,7 +452,9 @@ void main() {
     // Off: no generate_image, no rule - the drawing stays - and the choice is kept.
     await choose(tester, 'image-provider', 'Off');
     expect(app.settings.imageGeneration, isFalse);
-    expect(h.config.media, isNull);
+    // The media stays for voice messages (Settings → Voice): only the image model goes.
+    expect(h.config.media?.imageModel, isNull);
+    expect(h.config.media?.transcriptionModel, isNotNull);
     expect(h.config.systemPrompt, isNot(contains('When the user asks for a picture, make it')));
     expect(h.config.systemPrompt, contains(generateSentence));
     expect(find.text(imagesLeadOff), findsOneWidget);
@@ -409,6 +463,106 @@ void main() {
     await choose(tester, 'image-provider', 'Google AI');
     expect(app.settings.imageModel, 'gemini-3-pro-image');
     expect((h.config.media!.imageModel! as ImageModel).modelId, 'gemini-3-pro-image');
+  });
+
+  testWidgets('Voice: voice messages through OpenAI\'s speech-to-text, with its bound key', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final openaiKey = 'sk-${'Hv8r' * 10}';
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: openaiKey);
+    final app = await pumpApp(tester, h, audioPlayer: SilentPlayer.new);
+    // On by default, on the chat's provider: the app's pick of Google's listing.
+    expect(app.settings.voiceMessages, isTrue);
+    final google = h.config.media!.transcriptionModel! as TranscriptionModel;
+    expect((google.provider, google.modelId), ('google.transcription', 'gemini-3.5-transcribe'));
+    await openSettings(tester, 'voice');
+    expect(find.byKey(const ValueKey('stt-none')), findsNothing);
+    // OpenAI chosen: the app's pick of its listing as `media.transcriptionModel`, built again.
+    await choose(tester, 'stt-provider', 'OpenAI');
+    expect(app.settings.sttProvider, 'openai');
+    final stt = h.config.media!.transcriptionModel! as TranscriptionModel;
+    expect((stt.provider, stt.modelId), ('openai.transcription', 'gpt-4o-transcribe'));
+    expect('${h.config}', isNot(contains(openaiKey)));
+    expect(find.text(sttSends('OpenAI')), findsOneWidget);
+    // Another of its models: the agent is built again with it.
+    await choose(tester, 'stt-model', 'whisper-1');
+    expect(app.settings.sttModel, 'whisper-1');
+    expect((h.config.media!.transcriptionModel! as TranscriptionModel).modelId, 'whisper-1');
+    // Off: no transcription model (the image model stays).
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('voice-messages')));
+    expect(app.settings.voiceMessages, isFalse);
+    expect(h.built.length, greaterThan(built));
+    expect(h.config.media?.transcriptionModel, isNull);
+    // Read by OpenAI's voice: the words of what it sends, its voices.
+    await choose(tester, 'tts-provider', readProviderLabel('OpenAI'));
+    expect((app.settings.readAloudEngine, app.settings.ttsProvider), ('provider', 'openai'));
+    expect(find.text(readSends('OpenAI')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tts-voice')), findsOneWidget);
+    expect(chatOf(tester).readAloud, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Voice: a key that turns no speech into text says so; nothing that reads, said so', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    await h.keys.saveKey(
+      ref: 'anthropic',
+      providerType: 'anthropic',
+      apiKey: 'sk-ant-${'Wm5p' * 9}',
+    );
+    await pumpApp(tester, h);
+    await openSettings(tester, 'voice');
+    expect(find.text(sttNone), findsOneWidget);
+    // No device engine and no player: nothing reads, said so.
+    expect(find.text(browserVoiceWords.cannotRead), findsOneWidget);
+    expect(find.byKey(const ValueKey('tts-provider')), findsNothing);
+  });
+
+  testWidgets('Voice: Listen reads the answer with the device voice chosen; off means no button', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final engine = FakeSpeechEngine();
+    final gemini = ScriptedGemini();
+    final app = await pumpApp(
+      tester,
+      h,
+      modelClient: gemini.client,
+      speechEngine: engine,
+      voiceWords: linuxVoiceWords,
+      size: const Size(1280, 900),
+    );
+    // The device's voices are the default; the platform's words about them.
+    await openSettings(tester, 'voice');
+    expect(find.text(linuxVoiceWords.note), findsOneWidget);
+    await choose(tester, 'device-voice', 'Daniel');
+    expect(app.settings.deviceVoice, 'Daniel|en-GB');
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    final speak = chatOf(tester).readAloud!.speak;
+    final c = chatOf(tester).controller;
+    final answer = await runTo(tester, c, 'What is the capital of France?');
+    await settle(tester);
+    // The same speaker while nothing about it changed (a run rebuilds the chat).
+    expect(identical(chatOf(tester).readAloud!.speak, speak), isTrue);
+    await tap(tester, find.byKey(ValueKey('read-aloud-${answer.id}')));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(engine.said, isNotEmpty);
+    expect(engine.said.first, startsWith('Daniel|en-GB: '));
+    expect(engine.said.join(' '), contains('Paris'));
+    // Off: no Listen button at all.
+    await openSettings(tester, 'voice');
+    await tap(tester, find.byKey(const ValueKey('read-aloud')));
+    expect(app.settings.readAloud, isFalse);
+    expect(chatOf(tester).readAloud, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 3));
   });
 
   testWidgets('Images: a key that can make none says so', (tester) async {

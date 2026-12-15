@@ -388,8 +388,9 @@ class SelectBox<T> extends StatelessWidget {
     final picked = await showMenu<T>(
       context: context,
       color: look.panel2,
+      // As wide as the box, between 240 and 520 (a box wider than 520: a menu of 520).
       constraints: BoxConstraints(
-        minWidth: box.size.width,
+        minWidth: box.size.width.clamp(0, 520),
         maxWidth: box.size.width.clamp(240, 520),
       ),
       position: RelativeRect.fromLTRB(

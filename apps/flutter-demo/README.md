@@ -363,6 +363,58 @@ What the platforms need for it (already in this app):
   `NSSpeechRecognitionUsageDescription` (without them the system ends the app at the first tap).
 - macOS, both `.entitlements`: `com.apple.security.device.audio-input`.
 
+## Voice
+
+Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.dart`):
+
+- **Voice messages** (on by default): an audio file you attach is turned into text by a connected
+  provider's speech-to-text first - the one you chose, else the chat's provider, else the first
+  that can (Google's Gemini transcription models, OpenAI's GPT transcribe models and Whisper),
+  picked from its listing as the app picks it. That is the core's `media.transcriptionModel`,
+  reading that provider's key from the vault at each call, bound to it (`ImageKeyStore`). It
+  shares the four media calls a run with `generate_image`. Off: an audio file is sent as a file.
+- **Dictation**: the composer's microphone button (below). "Recognised by" names the platform's
+  own service; a provider's dictation and recording a voice message come in the next part.
+- **Listen** (on by default): a button under each finished answer reads it aloud - by the
+  device's voices (free; the default), or by a provider's voice you choose (Google's Gemini TTS
+  models, OpenAI's GPT TTS and `tts-1`; the answer's text goes to that provider with your key at
+  each press, and nothing is retried). Code blocks are not read. Pause, Resume and Stop.
+
+What reads and plays, per platform:
+
+| Platform | The device's voices | A provider's voice is played by |
+| --- | --- | --- |
+| Web | the browser's `speechSynthesis` (no package) | `audioplayers_web` (an `<audio>` element) |
+| Android | `flutter_tts` (the system's TextToSpeech) | `audioplayers` (MediaPlayer) |
+| iOS, macOS | `flutter_tts` (AVSpeechSynthesizer) | `audioplayers` (AVPlayer) |
+| Windows | `flutter_tts` (WinRT SpeechSynthesizer) | `audioplayers` (Media Foundation) |
+| Linux | `spd-say` (speech-dispatcher), run as a program when it is on `PATH` | `audioplayers` (GStreamer) |
+
+On Linux `flutter_tts` has no implementation, so the device's voices are speech-dispatcher's,
+through its `spd-say` command (`lib/engines/spd_say.dart`: the text always after `--`, a language
+or voice name passed only when it has their shape - a test per guard in `test/voice_test.dart`).
+Without `spd-say`, Settings says the device cannot read and offers only a provider's voice.
+On iOS, macOS and Linux the player reads a file: each piece is written to a file of its own with
+a random name under the temporary directory and deleted when it has played or stopped
+(`lib/engines/speech_out_native.dart`).
+
+What the platforms need for it (already in this app):
+
+- Android, `AndroidManifest.xml`: in `<queries>`,
+  `<intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>` (Android 11+; not a
+  permission). Neither plugin adds a permission.
+- Linux build: the GStreamer development packages (`libgstreamer1.0-dev
+  libgstreamer-plugins-base1.0-dev`), in CI's apt line. GStreamer (LGPL) is a system library,
+  linked dynamically; nothing of it is in the app.
+- Windows build: `flutter_tts` fetches CppWinRT (MIT) through NuGet at build time.
+
+Licences: `audioplayers` and its platform packages, and `flutter_tts`, are MIT; their notices
+are on the app's licence page with every other package's (Flutter's `LicenseRegistry`). Neither
+ships an Apple privacy manifest; the microphone strings are dictation's, unchanged.
+
+Tested with a scripted engine, player and provider (`test/voice_test.dart`,
+`test/demo_app_test.dart`); **not yet run on a device's speakers**, `spd-say` included.
+
 ## Run
 
 ```bash

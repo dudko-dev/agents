@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart' hide Field;
@@ -35,6 +36,8 @@ import 'app/tune_screen.dart';
 import 'app/tuning.dart';
 import 'app/unavailable.dart';
 import 'app/unsaved.dart';
+import 'app/voice.dart';
+import 'app/voice_ui.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
 import 'memory/memory_section.dart';
@@ -71,6 +74,9 @@ class DemoDeps {
     this.device,
     this.models,
     this.recognizer,
+    this.speechEngine,
+    this.audioPlayer,
+    this.voiceWords,
     this.options = const {},
     this.createAgentWith,
     this.pickSkillFile,
@@ -102,6 +108,15 @@ class DemoDeps {
 
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
+
+  /// Read aloud with the device's voices (null: none here - the chat offers a provider's voice).
+  final DeviceSpeechEngine? speechEngine;
+
+  /// Plays a provider's voice, one player per reading (null: no provider's voice here).
+  final SpeechAudioPlayer Function()? audioPlayer;
+
+  /// The words about the device's voices on this platform (null: the browser's).
+  final DeviceVoiceWords? voiceWords;
 
   /// Start-up options: `backend`, `ask`, `preset`, `theme`, `lang`, `mcp`, `mcpTry`.
   final Map<String, String> options;
@@ -781,6 +796,13 @@ class DemoAppState extends State<DemoApp> {
       }
     }
     if (model == null) image = null;
+    // Voice messages: an audio attachment transcribed by the speech-to-text model first
+    // (`media.transcriptionModel`), its key read from the vault bound to its provider at each call.
+    final stt = _settings.voiceMessages ? _sttChoice : null;
+    final sttSpec = stt == null ? null : _specOn(stt.provider, stt.modelId);
+    final transcription = sttSpec == null
+        ? null
+        : transcriptionModelOf(sttSpec, _keys, client: _imageClient);
     final lines = imagesInstruction(
       choice: _settings.pictures,
       image: image,
@@ -789,11 +811,12 @@ class DemoAppState extends State<DemoApp> {
     final head = config.systemPrompt;
     return config.copyWith(
       systemPrompt: head == null || head.isEmpty ? lines : '$lines\n\n$head',
-      media: model == null
+      media: model == null && transcription == null
           ? config.media
           : MediaConfig(
               imageModel: model,
-              imageInputs: image!.references,
+              imageInputs: image?.references,
+              transcriptionModel: transcription,
               maxCalls: maxImagesPerRun,
               files: _files,
             ),
@@ -804,6 +827,97 @@ class DemoAppState extends State<DemoApp> {
     final i = _imageChoice;
     return i == null ? 'off' : '${i.provider}/${i.modelId}/${_settings.pictures}';
   }
+
+  /// The speech-to-text model in use (null: nothing connected transcribes, or the key lists no
+  /// such model yet).
+  VoiceChoice? get _sttChoice {
+    final provider = resolveVoiceProvider(
+      kind: 'transcription',
+      chosen: _settings.sttProvider.isEmpty ? null : _settings.sttProvider,
+      operator: _inUse?.id,
+      connected: _cloudConnected,
+    );
+    if (provider == null) return null;
+    final model = _settings.sttModel.isEmpty ? null : _settings.sttModel;
+    final pick = pickVoiceModel(
+      'transcription',
+      provider,
+      _listings.of(provider)?.models ?? const [],
+      model,
+    );
+    if (pick == null) return null;
+    return (provider: provider, modelId: pick.model.id, label: pick.model.label, voice: '');
+  }
+
+  /// The provider's voice that reads (null: the device's voices are chosen, or nothing connected
+  /// reads, or the key lists no speech model yet).
+  VoiceChoice? get _ttsChoice {
+    if (_settings.readAloudEngine != 'provider') return null;
+    final provider = resolveVoiceProvider(
+      kind: 'speech',
+      chosen: _settings.ttsProvider.isEmpty ? null : _settings.ttsProvider,
+      operator: _inUse?.id,
+      connected: _cloudConnected,
+    );
+    if (provider == null) return null;
+    final model = _settings.ttsModel.isEmpty ? null : _settings.ttsModel;
+    final pick = pickVoiceModel(
+      'speech',
+      provider,
+      _listings.of(provider)?.models ?? const [],
+      model,
+    );
+    if (pick == null) return null;
+    return (
+      provider: provider,
+      modelId: pick.model.id,
+      label: pick.model.label,
+      voice: providerVoice(provider, _settings.ttsVoice.isEmpty ? null : _settings.ttsVoice),
+    );
+  }
+
+  String _sttKey() {
+    final t = _settings.voiceMessages ? _sttChoice : null;
+    return t == null ? 'off' : '${t.provider}/${t.modelId}';
+  }
+
+  /// What reads the answers aloud: the device's voices (the default) or the provider's voice
+  /// chosen - one speaker while nothing about it changes, so a reading under way goes on.
+  ReadAloudOptions? _readAloud() {
+    if (!_settings.readAloud) return null;
+    final tts = _ttsChoice;
+    final player = _deps.audioPlayer;
+    final spec = tts == null || player == null ? null : _specOn(tts.provider, tts.modelId);
+    final engine = _deps.speechEngine;
+    final String key;
+    SpeakText Function() make;
+    if (tts != null && spec != null && spec.credentialRef != null) {
+      key = 'provider:${tts.provider}/${tts.modelId}/${tts.voice}';
+      make = () => createAudioSpeaker(
+        synthesize: synthesizeWith(tts, spec, _keys, client: _imageClient),
+        player: player!,
+      );
+    } else if (_settings.readAloudEngine == 'device' && engine != null) {
+      key = 'device:${_settings.deviceVoice}';
+      make = () => createDeviceSpeaker(
+        engine,
+        voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
+      );
+    } else {
+      return null;
+    }
+    if (_speakKey != key) {
+      _speakKey = key;
+      _speak = make();
+    }
+    return ReadAloudOptions(speak: _speak!, lang: _settings.lang);
+  }
+
+  String? _speakKey;
+  SpeakText? _speak;
+
+  /// The device's voices, read once for Settings → Voice.
+  Future<List<SpeechVoice>>? _deviceVoices;
 
   /// With "Search my files and chats" on: the instruction says when to search - before the
   /// notes, which stay last (data about the person, as the app frames them).
@@ -943,7 +1057,7 @@ class DemoAppState extends State<DemoApp> {
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|search${_searchKey()}'
               '|js${_settings.runJs}|sql${_settings.runSql}'
-              '|img${_imageKey()}'
+              '|img${_imageKey()}|stt${_sttKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -2038,6 +2152,66 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// Settings → Voice (always shown, as the app's tab).
+  Widget _voiceSection() {
+    final s = _settings;
+    final stt = resolveVoiceProvider(
+      kind: 'transcription',
+      chosen: s.sttProvider.isEmpty ? null : s.sttProvider,
+      operator: _inUse?.id,
+      connected: _cloudConnected,
+    );
+    final tts = resolveVoiceProvider(
+      kind: 'speech',
+      chosen: s.ttsProvider.isEmpty ? null : s.ttsProvider,
+      operator: _inUse?.id,
+      connected: _cloudConnected,
+    );
+    final engine = _deps.speechEngine;
+    // Who recognises dictation here: the browser's own service on the web, the device's where the
+    // host gave one; none on Linux.
+    final recognition = kIsWeb
+        ? (browserRecognizer() == null ? null : browserRecognition)
+        : (_deps.recognizer == null ? null : deviceRecognition);
+    return FutureBuilder<List<SpeechVoice>>(
+      future: engine == null ? null : _deviceVoices ??= engine.voices(),
+      builder: (context, voices) => VoiceSection(
+        connected: _cloudConnected,
+        nameOf: _nameOf,
+        sttProvider: stt,
+        // A provider chosen keeps the model chosen: another provider's listing does not have it,
+        // so there the app's pick holds (the app's `setSttProvider`).
+        onSttProvider: (id) => _update({'sttProvider': id}),
+        sttListing: stt == null ? null : _listings.of(stt)?.models,
+        sttModel: s.sttModel,
+        onSttModel: (id) => _update({'sttModel': id}),
+        dictation: s.dictation,
+        onDictation: (on) => _update({'dictation': on}),
+        recognition: recognition,
+        voiceMessages: s.voiceMessages,
+        onVoiceMessages: (on) => _update({'voiceMessages': on}),
+        readAloud: s.readAloud,
+        onReadAloud: (on) => _update({'readAloud': on}),
+        // No player here: a provider's voice cannot be offered.
+        readEngine: _deps.audioPlayer == null ? 'device' : s.readAloudEngine,
+        onReadEngine: (e) => _update({'readAloudEngine': e}),
+        ttsProvider: _deps.audioPlayer == null ? null : tts,
+        onTtsProvider: (id) => _update({'ttsProvider': id}),
+        ttsListing: tts == null ? null : _listings.of(tts)?.models,
+        ttsModel: s.ttsModel,
+        onTtsModel: (id) => _update({'ttsModel': id}),
+        ttsVoice: s.ttsVoice,
+        onTtsVoice: (v) => _update({'ttsVoice': v}),
+        deviceVoices: engine == null ? null : (voices.data ?? const []),
+        deviceWords: _deps.voiceWords ?? browserVoiceWords,
+        deviceVoice: s.deviceVoice,
+        onDeviceVoice: (id) => _update({'deviceVoice': id}),
+        locale: s.lang,
+        canProvide: _deps.audioPlayer != null,
+      ),
+    );
+  }
+
   AgentSettingsPanel _group(SettingsGroup group, AgentSnapshot? snapshot, bool remote, {Key? key}) {
     final c = _controller;
     return AgentSettingsPanel(
@@ -2245,6 +2419,8 @@ class DemoAppState extends State<DemoApp> {
             nameOf: _nameOf,
           ),
         ];
+      case 'voice':
+        return [_voiceSection()];
       case 'memory':
         return [_group(SettingsGroup.memory, snapshot, remote)];
       case 'skills':
@@ -2537,6 +2713,8 @@ class DemoAppState extends State<DemoApp> {
             ? const ComposerLongText(maxInputChars: 4000, excerptChars: 4000)
             : null,
         showMic: s.dictation,
+        // A Listen button on each answer (Settings → Voice): the device's voices, or a provider's.
+        readAloud: _readAloud(),
         speech: recognizer == null || !s.dictation
             ? null
             : ComposerSpeechOptions(createRecognizer: recognizer),
