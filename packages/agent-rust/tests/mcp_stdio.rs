@@ -113,6 +113,68 @@ async fn a_stdio_server_is_started_listed_and_called_past_its_banner_lines() {
 }
 
 #[tokio::test]
+async fn a_2026_stdio_server_s_tool_list_changes_are_followed_over_subscriptions_listen() {
+    let dir = std::env::temp_dir().join(format!("stdio-listen-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let calls = dir.join("calls");
+    let _ = std::fs::remove_file(&calls);
+    let path = calls.display().to_string();
+    let changed = Arc::new(AtomicUsize::new(0));
+    let seen = changed.clone();
+    let opts = ConnectMcpOptions {
+        on_tools_changed: Some(Arc::new(move |_: &str| {
+            seen.fetch_add(1, Ordering::SeqCst);
+        })),
+        ..Default::default()
+    };
+    let mut cfg = server(&[
+        ("STDIO_DISCOVER", "modern"),
+        ("STDIO_LISTEN", "1"),
+        ("STDIO_CALLS", &path),
+    ]);
+    cfg.protocol = McpProtocolMode::Auto;
+    let c = connect_with(cfg, opts.clone()).await;
+    assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
+    assert_eq!(c.protocols()[0].era, "modern");
+    let listens = || {
+        lines(&calls)
+            .into_iter()
+            .filter(|l| l.starts_with("listen "))
+            .count()
+    };
+    assert_eq!(listens(), 1, "{:?}", lines(&calls));
+    // A notice on the subscription reaches the handler.
+    call_tool(&c, "local__notify", json!({})).await.unwrap();
+    let until = Instant::now() + Duration::from_secs(3);
+    while changed.load(Ordering::SeqCst) == 0 && Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(changed.load(Ordering::SeqCst), 1);
+    // The server ends the subscription: this side listens again, and the list is read again
+    // (a change in between would be missed otherwise).
+    call_tool(&c, "local__unlisten", json!({})).await.unwrap();
+    let until = Instant::now() + Duration::from_secs(10);
+    while (listens() < 2 || changed.load(Ordering::SeqCst) < 2) && Instant::now() < until {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(listens(), 2, "{:?}", lines(&calls));
+    assert_eq!(changed.load(Ordering::SeqCst), 2);
+    c.close().await;
+
+    // A 2026 server that announces no changes is not asked, and says nothing.
+    let _ = std::fs::remove_file(&calls);
+    let changed_before = changed.load(Ordering::SeqCst);
+    let mut cfg = server(&[("STDIO_DISCOVER", "modern"), ("STDIO_CALLS", &path)]);
+    cfg.protocol = McpProtocolMode::Auto;
+    let c = connect_with(cfg, opts).await;
+    call_tool(&c, "local__notify", json!({})).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(listens(), 0, "{:?}", lines(&calls));
+    assert_eq!(changed.load(Ordering::SeqCst), changed_before);
+    c.close().await;
+}
+
+#[tokio::test]
 async fn a_command_that_does_not_start_fails_its_server_only() {
     let c = connect_mcp_servers(
         IndexMap::from([

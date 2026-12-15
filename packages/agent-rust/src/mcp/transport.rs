@@ -476,6 +476,11 @@ struct Inner {
     on_request: Mutex<Option<McpServerRequestHandler>>,
     on_sse_dropped: Mutex<Option<Arc<dyn Fn(&str) + Send + Sync>>>,
     waiting: Mutex<HashMap<String, Waiter>>,
+    /// stdio, 2026-07-28: the `subscriptions/listen` requests not yet acknowledged, by id (the
+    /// acknowledgement is a notice that names the subscription in its `_meta`).
+    listen_acks: Mutex<HashMap<String, oneshot::Sender<Map<String, Value>>>>,
+    /// stdio: the open subscriptions, by id - a server's `notifications/cancelled` for one ends it.
+    listen_ends: Mutex<HashMap<String, oneshot::Sender<()>>>,
     /// stdio: the child process. Dropped with the last handle of the transport, which kills it.
     process: Mutex<Option<Arc<StdioProcess>>>,
 }
@@ -499,6 +504,8 @@ impl McpTransport {
                 on_request: Mutex::new(None),
                 on_sse_dropped: Mutex::new(None),
                 waiting: Mutex::new(HashMap::new()),
+                listen_acks: Mutex::new(HashMap::new()),
+                listen_ends: Mutex::new(HashMap::new()),
                 process: Mutex::new(None),
             }),
         }
@@ -1524,7 +1531,7 @@ impl McpTransport {
                         let _ = w.send(Ok(msg.clone()));
                     }
                 }
-                (Some(_), _) => notices.push(msg.clone()),
+                (Some(_), _) if !self.take_listen_notice(msg) => notices.push(msg.clone()),
                 _ => {}
             }
         }
@@ -1655,6 +1662,9 @@ impl McpTransport {
             "listen:{}",
             self.inner.listen_seq.fetch_add(1, Ordering::Relaxed)
         );
+        if self.inner.cfg.stdio.is_some() {
+            return self.listen_stdio(id, filter, cancel, ack_timeout_ms).await;
+        }
         let body = json!({
             "jsonrpc": "2.0",
             "id": id,
@@ -1702,6 +1712,159 @@ impl McpTransport {
             honored_filter: honored,
             closed: closed_rx,
         })
+    }
+
+    /// stdio (the MCP SDK's `listen` over a pipe): the request is a line like any other; the
+    /// server acknowledges it with `notifications/subscriptions/acknowledged` naming the
+    /// subscription (`_meta["io.modelcontextprotocol/subscriptionId"]`), its notices come down
+    /// the pipe to the notice handler, and it ends the subscription with its result or with
+    /// `notifications/cancelled` for its id. This side ends it with `notifications/cancelled`.
+    async fn listen_stdio(
+        &self,
+        id: String,
+        filter: Value,
+        cancel: CancellationToken,
+        ack_timeout_ms: u64,
+    ) -> Result<McpListenSubscription, McpError> {
+        let process = self.inner.process.lock().unwrap().clone();
+        let process = process.ok_or_else(|| McpError::Protocol("Not connected".into()))?;
+        let key = id_key(&Value::String(id.clone()));
+        let (ack_tx, ack_rx) = oneshot::channel::<Map<String, Value>>();
+        let (end_tx, end_rx) = oneshot::channel::<()>();
+        let (done_tx, done_rx) = oneshot::channel::<Result<Value, McpError>>();
+        self.inner
+            .listen_acks
+            .lock()
+            .unwrap()
+            .insert(id.clone(), ack_tx);
+        self.inner
+            .listen_ends
+            .lock()
+            .unwrap()
+            .insert(id.clone(), end_tx);
+        self.inner
+            .waiting
+            .lock()
+            .unwrap()
+            .insert(key.clone(), done_tx);
+        let forget = |inner: &Inner| {
+            inner.listen_acks.lock().unwrap().remove(&id);
+            inner.listen_ends.lock().unwrap().remove(&id);
+            inner.waiting.lock().unwrap().remove(&key);
+        };
+        let body = json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "subscriptions/listen",
+            "params": self.with_meta(Some(&json!({"notifications": filter}))),
+        })
+        .to_string();
+        let sent = match process.ended() {
+            Some(why) => Err(McpError::Network(format!("Not connected: {why}"))),
+            None => process.write_line(&body).await,
+        };
+        if let Err(e) = sent {
+            forget(&self.inner);
+            return Err(e);
+        }
+        // What ends the subscription, and the answer that came before the acknowledgement (an
+        // error: the server refused it).
+        let (refused_tx, refused_rx) = oneshot::channel::<McpError>();
+        let (closed_tx, closed_rx) = oneshot::channel::<&'static str>();
+        let me = self.clone();
+        let stop = cancel.clone();
+        let listen_id = id.clone();
+        tokio::spawn(async move {
+            let cause = tokio::select! {
+                _ = stop.cancelled() => {
+                    let _ = me
+                        .notify("notifications/cancelled", Some(json!({"requestId": listen_id})))
+                        .await;
+                    "local"
+                }
+                _ = me.inner.closed.cancelled() => "local",
+                _ = end_rx => "remote",
+                answer = done_rx => match answer {
+                    Ok(Ok(msg)) => {
+                        if let Some(e) = msg.get("error").filter(|e| e.get("code").is_some()) {
+                            let _ = refused_tx.send(rpc_error_of(e));
+                        }
+                        "graceful"
+                    }
+                    _ => "remote",
+                },
+            };
+            me.inner.listen_acks.lock().unwrap().remove(&listen_id);
+            me.inner.listen_ends.lock().unwrap().remove(&listen_id);
+            me.inner
+                .waiting
+                .lock()
+                .unwrap()
+                .remove(&id_key(&Value::String(listen_id)));
+            let _ = closed_tx.send(cause);
+        });
+        let honored = tokio::select! {
+            a = ack_rx => a.map_err(|_| McpError::Protocol(
+                "subscriptions/listen ended before it was acknowledged".into(),
+            )),
+            e = refused_rx => Err(e.unwrap_or_else(|_| McpError::Protocol(
+                "subscriptions/listen ended before it was acknowledged".into(),
+            ))),
+            _ = tokio::time::sleep(Duration::from_millis(ack_timeout_ms)) => {
+                cancel.cancel();
+                Err(McpError::Timeout(format!(
+                    "subscriptions/listen was not acknowledged in {ack_timeout_ms} ms"
+                )))
+            }
+        };
+        let honored = match honored {
+            Ok(h) => h,
+            Err(e) => {
+                cancel.cancel();
+                return Err(e);
+            }
+        };
+        Ok(McpListenSubscription {
+            honored_filter: honored,
+            closed: closed_rx,
+        })
+    }
+
+    /// stdio: a notice that belongs to a `subscriptions/listen` of this side (its
+    /// acknowledgement, or the server ending it) - taken here, never passed on.
+    fn take_listen_notice(&self, msg: &Value) -> bool {
+        let method = msg.get("method").and_then(Value::as_str);
+        let params = msg.get("params");
+        match method {
+            Some("notifications/subscriptions/acknowledged") => {
+                let Some(id) = params
+                    .and_then(|p| p.get("_meta"))
+                    .and_then(|m| m.get("io.modelcontextprotocol/subscriptionId"))
+                    .and_then(Value::as_str)
+                else {
+                    return false;
+                };
+                let Some(tx) = self.inner.listen_acks.lock().unwrap().remove(id) else {
+                    return false;
+                };
+                let _ = tx.send(object(params.and_then(|p| p.get("notifications"))));
+                true
+            }
+            Some("notifications/cancelled") => {
+                let Some(id) = params
+                    .and_then(|p| p.get("requestId"))
+                    .and_then(Value::as_str)
+                else {
+                    return false;
+                };
+                let Some(tx) = self.inner.listen_ends.lock().unwrap().remove(id) else {
+                    return false;
+                };
+                let _ = tx.send(());
+                true
+            }
+            _ => false,
+        }
     }
 
     /// `Ok(true)`: the server ended the stream with its result.

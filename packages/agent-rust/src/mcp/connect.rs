@@ -773,16 +773,7 @@ async fn attempt(
                 on_notice();
             }
         }));
-        if hs.era == "modern" && t.is_stdio() {
-            // A notice comes down the pipe only on a `subscriptions/listen` request, which this
-            // client makes over HTTP only.
-            log(
-                "info",
-                &format!(
-                    "[mcp] {name}: tool list changes are not followed on 2026-07-28 over stdio; refresh_server lists again"
-                ),
-            );
-        } else if hs.era == "modern" {
+        if hs.era == "modern" {
             let changes = |of: &str| {
                 hs.capabilities.get(of).and_then(|c| c.get("listChanged"))
                     == Some(&Value::Bool(true))
