@@ -202,6 +202,14 @@ package, six private apps and private examples (with their shared package):
   the app with no service worker, `web/auth.html` is the MCP sign-in's redirect page (listed in
   the site's `oauth/client.json`; `lib/oauth_client.dart` names that document for that address
   only). `flutter-sdk.json` there is THE pin of the Flutter SDK (version, the archive's SHA-256).
+  The STORE build (`--dart-define=STORE=true`, read only in `lib/distribution.dart`): no agent on a
+  server, MCP Apps gone on iOS / macOS and off by default on Android, `run_js` off by default. In
+  every build a consent per provider / own server / MCP server before the first message, enforced
+  in the send path (`lib/privacy/`: a security boundary, `test/privacy_test.dart`, mutation-checked).
+  The platforms' icons are rendered from the site's mark by `tool/gen_icons.mjs` (iOS without
+  alpha; `--check`); `test/store_files_test.dart` holds the privacy manifests, the plists, the
+  release signing and the icons. `flutter-release.yml` (by hand only) builds the store bundles and
+  uploads them only when the owner's signing secrets are set (the README's "Releasing").
 - `apps/demo` — the Vite demo of the React package (private, never published), at `/demo/`. The
   pipeline editor page it had (`/pipeline/`) is Pipeline Studio now; `/pipeline/` redirects there.
 - `apps/studio` — `studio` (private, never published): Pipeline Studio at

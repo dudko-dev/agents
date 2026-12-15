@@ -337,3 +337,105 @@ flutter run -d linux --dart-define=backend=http://127.0.0.1:4000 --dart-define=p
 A server to try it on without a key: the reference backend of
 [`agent-protocol`](../../packages/agent-protocol) (`reference/serve.ts --model <an OpenAI-compatible
 model>`).
+
+## Store builds
+
+`--dart-define=STORE=true` makes the build that goes to Google Play and the App Store. It is read in
+one place, `lib/distribution.dart` (`Distribution`); without it nothing changes.
+
+- **No agent on a server.** The "server" choice is gone from the connect screen and the model menu,
+  the `backend` start-up option is ignored, and nothing connects to one: every call goes from the
+  device to the provider the person connected.
+- **MCP Apps**: removed on iOS and macOS (an app is someone else's code in a web view), off by
+  default on Android (the switch stays).
+- **`run_js`**: off by default (its setting's default; the person can turn it on).
+
+The tests run both ways: `flutter test` (the default) and `flutter test --dart-define=STORE=true
+test/privacy_test.dart test/store_files_test.dart` (the nx target `flutter:test-store`, in CI's
+"Flutter" job).
+
+In every build, store or not:
+
+- **Consent before a message leaves the device.** Before the first message to a provider, to your
+  own OpenAI-compatible server or to an MCP server, a dialog says what is sent and to whom (with the
+  provider's privacy policy). Cancel sends nothing; the answer is kept on the device. The check is in
+  the send path (`lib/privacy/consent.dart`, `ConsentedAgentController`), not only in the UI.
+- **Settings → App and data → Your data**: what the app keeps and sends (no server of ours), the
+  privacy policy (https://agent.dudko.dev/privacy/), and who may receive your messages, each with
+  Withdraw.
+
+The platform files the stores read are held by `test/store_files_test.dart`: the privacy manifests
+(`ios/Runner/PrivacyInfo.xcprivacy`, `macos/Runner/PrivacyInfo.xcprivacy`: no tracking, no data
+collected, the required-reason APIs - file timestamps and disk space, from the compiled-in SQLite),
+`ITSAppUsesNonExemptEncryption` false, the Mac's category (productivity), and the icons.
+
+The icons come from one source, the site's mark (`apps/site/public/favicon.svg`):
+`node tool/gen_icons.mjs` renders every platform's set (Playwright's Chromium) and writes the PNGs
+and the Windows ICO; the iOS ones have no alpha channel. `--check` fails when one is missing, has
+the wrong size or an iOS one has alpha.
+
+## Releasing
+
+`.github/workflows/flutter-release.yml`, run by hand (Actions → Flutter release builds → Run
+workflow; an optional build number, the run number otherwise). It makes no GitHub release and no
+tag. Each job builds with `STORE=true` and uploads only when its secrets are set; without them it
+builds what it can, keeps it as the run's artifact and says the upload was skipped.
+
+| Job | Result | Upload, when the secrets are set |
+| --- | --- | --- |
+| Android | the App Bundle (`.aab`), an artifact | Google Play, the internal track (a draft release) |
+| iOS | the archive | App Store Connect (TestFlight) |
+| macOS | the archive | App Store Connect (TestFlight) |
+| Linux, Windows | the release bundles, artifacts (not STORE) | - |
+
+The repository's secrets (Settings → Secrets and variables → Actions):
+
+| Secret | What it is |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | the upload keystore, base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | its password |
+| `ANDROID_KEY_ALIAS` | the key's alias (`upload` below) |
+| `ANDROID_KEY_PASSWORD` | the key's password |
+| `PLAY_SERVICE_ACCOUNT_JSON` | a Google Cloud service account's JSON key with release rights in Play Console |
+| `APP_STORE_CONNECT_API_KEY_P8` | the App Store Connect API key's `.p8` file, its text |
+| `APP_STORE_CONNECT_KEY_ID` | that key's ID |
+| `APP_STORE_CONNECT_ISSUER_ID` | the issuer ID (Users and Access → Integrations) |
+| `APPLE_TEAM_ID` | the developer team's ID |
+
+**The Android upload key** (once; keep the file and the passwords outside the repository - Play App
+Signing holds the key that signs what people install):
+
+```bash
+keytool -genkeypair -v -keystore upload-keystore.jks -alias upload \
+  -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 upload-keystore.jks   # → ANDROID_KEYSTORE_BASE64 (macOS: base64 -i upload-keystore.jks)
+```
+
+Locally, `android/key.properties` (git-ignored) or the environment variables
+`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
+sign the release build:
+
+```properties
+storeFile=/absolute/path/upload-keystore.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+
+Without all four the release is signed with the debug key - Gradle says so - and Google Play
+refuses it.
+
+**Google Play**: create the app in Play Console (package `dev.dudko.agent`), upload the first App
+Bundle by hand (the API cannot create the first release) and accept Play App Signing. Then in
+Google Cloud create a service account and a JSON key for it, enable the Google Play Android
+Developer API, and in Play Console → Users and permissions invite the service account's address
+with "Release to testing tracks" for this app. The key's JSON is `PLAY_SERVICE_ACCOUNT_JSON`.
+
+**App Store Connect**: create the app (bundle ID `dev.dudko.agent`, iOS and macOS) and, in Users
+and Access → Integrations → App Store Connect API, a team key with the App Manager role. Download the
+`.p8` (once), and take the key ID, the issuer ID and the team ID (Membership details). The workflow
+signs with automatic signing through that key (`-allowProvisioningUpdates`).
+
+Before a submission the store listings need what only the owner can give: the privacy answers
+(Play's Data safety, Apple's App Privacy - "no data collected" matches the manifests), the content
+rating, screenshots and the support address.
