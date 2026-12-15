@@ -58,13 +58,13 @@ String memoryDate(int ms) {
 TextStyle _body(DemoLook look, {double size = 16, FontWeight? weight, Color? color}) =>
     bodyText(look, size: size, weight: weight, color: color).copyWith(height: 1.55);
 
-/// `.subsection-title`: 16 px, 650, 8 px more above it.
+/// `.subsection-title`: an h3 of 16 px, 650 - 8 px more above it, its 1em margin below.
 class _Subsection extends StatelessWidget {
   const _Subsection(this.text);
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.only(top: 8, bottom: 16),
     child: Semantics(
       header: true,
       child: Text(text, style: _body(DemoLook.read(context), weight: const FontWeight(650))),
