@@ -176,10 +176,8 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       SettingsGroup.memory => KeyedSubtree(
         key: const ValueKey('group-memory'),
         child: local
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [_memory(context), _localSearch()],
-              )
+            // Two sections, as far apart as a tab's sections are.
+            ? Gapped(gap: 20, children: [_memory(context), _localSearch()])
             : _byServer('Memory'),
       ),
       SettingsGroup.chatUi => KeyedSubtree(
@@ -498,15 +496,13 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
           'the model that answers, like the rest of the chat. Files over '
           '${SearchLimits.maxFileBytes ~/ 1024 ~/ 1024} MB are left out.',
         ),
-        _switch(
-          'localSearch',
-          'Search my files and chats',
-          on,
-          lead: on
-              ? null
-              : 'Off: the assistant cannot search your files and chats, and the index is deleted '
-                    'from this device. Turn it on to build it again.',
-        ),
+        _switch('localSearch', 'Search my files and chats', on),
+        if (!on)
+          const AppNote(
+            key: ValueKey('local-search-off'),
+            'Off: the assistant cannot search your files and chats, and the index is deleted from '
+            'this device. Turn it on to build it again.',
+          ),
       ],
     );
   }
