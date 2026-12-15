@@ -313,11 +313,11 @@ Future<Object?> runQuickJsGuest(
 
   Map<String, Object?> describe(int handle) {
     if (sawInterrupt()) return timedOut();
-    // The allocator refused a block: an "out of memory" the guest let through is the limit's (the
-    // error object itself may not have fitted - QuickJS then throws null).
+    // The allocator refused a block: a null the guest let through is the limit's (QuickJS throws
+    // null when the error object itself did not fit).
     if (qjsf_oom(h) != 0) {
       final t = q.text(handle);
-      if (t == null || t == 'null' || t.contains('out of memory')) return outOfMemory();
+      if (t == null || t == 'null') return outOfMemory();
     }
     try {
       List<Object?>? raw;
@@ -331,6 +331,8 @@ Future<Object?> runQuickJsGuest(
       raw ??= ['Error', q.text(handle) ?? '', ''];
       final name = '${raw[0] ?? 'Error'}';
       final message = '${raw[1] ?? ''}';
+      // QuickJS's own refusal of an allocation (its limit, or the allocator's).
+      if (name == 'InternalError' && message == 'out of memory') return outOfMemory();
       final frames = '${raw.length > 2 ? raw[2] ?? '' : ''}'
           .split('\n')
           .where((line) => line.trim().isNotEmpty && !line.contains(_bootstrapFile))
