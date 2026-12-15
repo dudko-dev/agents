@@ -277,8 +277,8 @@ pub fn resolve_orchestrator(config: Option<&OrchestratorConfig>) -> Result<Resol
 
 // ── the resources a graph may name ───────────────────────────────────────
 
-/// A worker a node may run on. This port has no tiers and no host-defined subagents, so an
-/// agent's catalogue lists none; the type is the cores' (a graph naming a worker has it dropped).
+/// A worker a node may run on: an executor tier of the agent (`kind: tier`). Host-defined
+/// subagents as workers are not ported: a graph naming one has it dropped.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrchestratorWorker {
     pub name: String,

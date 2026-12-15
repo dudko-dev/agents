@@ -300,6 +300,9 @@ pub enum AgentEvent {
         id: String,
         name: String,
         task: String,
+        /// The profile the parent model chose, for a host-defined subagent with profiles.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        profile: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent_id: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

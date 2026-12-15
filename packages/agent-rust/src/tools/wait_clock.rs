@@ -1,7 +1,9 @@
 //! A clock that stands still while the run waits for a person (`wait-clock.ts`): a step's time
 //! limit does not run out while an approval or a question is on the screen.
 
-use std::sync::Mutex;
+use crate::events::AgentEvent;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::Instant;
 
@@ -26,7 +28,7 @@ impl Drop for PauseGuard<'_> {
 }
 
 /// Ends a pause when dropped; holds the clock (for a wait that outlives a borrow).
-pub struct OwnedPause(std::sync::Arc<WaitClock>);
+pub struct OwnedPause(Arc<WaitClock>);
 
 impl Drop for OwnedPause {
     fn drop(&mut self) {
@@ -50,7 +52,7 @@ impl WaitClock {
     }
 
     /// [`WaitClock::pause`] for a holder of the clock's `Arc`.
-    pub fn pause_owned(self: &std::sync::Arc<Self>) -> OwnedPause {
+    pub fn pause_owned(self: &Arc<Self>) -> OwnedPause {
         std::mem::forget(self.pause());
         OwnedPause(self.clone())
     }
@@ -92,5 +94,76 @@ impl WaitClock {
             };
             tokio::time::sleep(tick.max(Duration::from_millis(1))).await;
         }
+    }
+}
+
+const MAX_NESTING: usize = 64;
+
+/// Whether an event of a run (or of a subagent of it, at any depth) says that a person started
+/// or stopped being asked (`humanWaitOf`): a tool approval, an MCP elicitation or an `ask_user`
+/// question. The key pairs the two events of one question - the ids of the subagents the event
+/// passed through are part of it.
+pub fn human_wait_of(event: &AgentEvent) -> Option<(String, bool)> {
+    let mut current = event;
+    let mut path = String::new();
+    for _ in 0..MAX_NESTING {
+        match current {
+            AgentEvent::SubagentEvent { id, event, .. } => {
+                path.push_str(id);
+                path.push('/');
+                current = &event.event;
+            }
+            _ => break,
+        }
+    }
+    let (kind, id, waiting) = match current {
+        AgentEvent::ToolApprovalRequested { id, .. } => ("approval", id, true),
+        AgentEvent::ToolApprovalResolved { id, .. } => ("approval", id, false),
+        AgentEvent::McpElicitationRequested { id, .. } => ("elicitation", id, true),
+        AgentEvent::McpElicitationAnswered { id, .. } => ("elicitation", id, false),
+        AgentEvent::UserQuestionAsked { id, .. } => ("question", id, true),
+        AgentEvent::UserQuestionAnswered { id, .. } => ("question", id, false),
+        _ => return None,
+    };
+    Some((format!("{path}{kind}:{id}"), waiting))
+}
+
+/// Keep a clock stopped for as long as a subagent waits for a person, going by its events
+/// (`followHumanWaits`): a question that was put stops it until that same question is closed.
+pub struct HumanWaits {
+    clock: Arc<WaitClock>,
+    open: Mutex<HashMap<String, OwnedPause>>,
+}
+
+impl HumanWaits {
+    pub fn new(clock: Arc<WaitClock>) -> Self {
+        HumanWaits {
+            clock,
+            open: Mutex::default(),
+        }
+    }
+
+    /// Give it every event of the subagent, as it arrives.
+    pub fn see(&self, event: &AgentEvent) {
+        let Some((key, waiting)) = human_wait_of(event) else {
+            return;
+        };
+        let mut open = self.open.lock().unwrap();
+        if waiting {
+            open.entry(key).or_insert_with(|| self.clock.pause_owned());
+        } else {
+            open.remove(&key);
+        }
+    }
+
+    /// The subagent is over: any wait still counted ends here.
+    pub fn end(&self) {
+        self.open.lock().unwrap().clear();
+    }
+}
+
+impl Drop for HumanWaits {
+    fn drop(&mut self) {
+        self.end();
     }
 }

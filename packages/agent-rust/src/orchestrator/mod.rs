@@ -208,6 +208,38 @@ pub fn orchestrator_resources(tools: &ToolSet, hidden: &[String]) -> Orchestrato
     }
 }
 
+/// The workers a graph may name when the agent has executor tiers (`orchestratorResources`):
+/// `standard` and each configured tier.
+pub(crate) fn tier_workers(
+    tiers: Option<&crate::agent::context::ExecutorTiers>,
+) -> Vec<OrchestratorWorker> {
+    use crate::tiers::{MODEL_TIERS, ModelTier};
+    let Some(tiers) = tiers else {
+        return vec![];
+    };
+    MODEL_TIERS
+        .iter()
+        .filter(|t| **t == ModelTier::Standard || tiers.configured.contains(t))
+        .map(|t| {
+            let id = tiers
+                .by_tier
+                .get(t)
+                .map(|m| format!(" ({})", m.id))
+                .unwrap_or_default();
+            let what = match t {
+                ModelTier::Light => "cheap and fast, for simple work",
+                ModelTier::Strong => "the strongest, for hard work",
+                ModelTier::Standard => "the default",
+            };
+            OrchestratorWorker {
+                name: t.as_str().to_string(),
+                kind: "tier".to_string(),
+                description: format!("the {} model{id}: {what}", t.as_str()),
+            }
+        })
+        .collect()
+}
+
 // ── Laying the graph out ─────────────────────────────────────────────────────
 
 /// What the planner's graph call came to (`GraphPlanOutcome`).
@@ -423,6 +455,8 @@ pub(crate) struct NodeDeps {
     pub executor: Arc<dyn LanguageModel>,
     pub planner: Arc<dyn LanguageModel>,
     pub synthesizer: Arc<dyn LanguageModel>,
+    /// The agent's executor tiers, when it has them: a helper / a node runs on them too.
+    pub tiers: Option<Arc<crate::agent::context::ExecutorTiers>>,
     pub approval: Arc<ApprovalState>,
 }
 
@@ -565,9 +599,18 @@ async fn run_agent_node(
     config.search = None;
     // A node writes no checkpoint of its own.
     config.persistence = None;
-    // A helper runs on the agent's own executor model: no tiers, no escalation of its own.
-    config.executor_tiers = None;
-    config.escalation = None;
+    // A tier the graph named, else the run's models (its tiers included).
+    let tier = crate::tiers::ModelTier::parse(s(node, "model"));
+    match (tier, deps.tiers.as_deref()) {
+        (Some(tier), Some(tiers)) => {
+            if let Some(m) = tiers.by_tier.get(&tier) {
+                config.model = ModelRef::Model(m.model.clone());
+            }
+            config.executor_tiers = None;
+            config.escalation = None;
+        }
+        (_, tiers) => config.executor_tiers = tiers.map(|t| t.as_config()),
+    }
     config.seed = Some(SpawnSeed {
         approval: deps.approval.clone(),
         subagent: SubagentRef {
@@ -593,6 +636,7 @@ async fn run_agent_node(
         id: id.clone(),
         name: node_id.clone(),
         task: clip(request, 2000),
+        profile: None,
         parent_id: Some(run.run_id.clone()),
         depth: Some(1),
         dynamic: true,

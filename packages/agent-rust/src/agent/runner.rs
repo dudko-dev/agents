@@ -406,7 +406,10 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
     };
     let ask_max = match (&seed, &config.ask_user) {
         (Some(s), _) => s.ask_user.as_ref().map(|c| c.max_per_run),
-        (None, Some(c)) => Some(AskUserChannel::new(c)?.max_per_run),
+        (None, Some(c)) => match &config.ask_route {
+            Some(route) => Some(route.max_per_run),
+            None => Some(AskUserChannel::new(c)?.max_per_run),
+        },
         _ => None,
     };
     let approval = match (&seed, carry) {
@@ -597,6 +600,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
             executor: executor_model.clone(),
             planner: planner_model.clone(),
             synthesizer: synthesizer_model.clone(),
+            tiers: tiers.clone(),
             approval: approval.clone(),
             book: book.clone(),
         })),
@@ -613,6 +617,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
             executor: executor_model.clone(),
             planner: planner_model.clone(),
             synthesizer: synthesizer_model.clone(),
+            tiers: tiers.clone(),
             approval: approval.clone(),
         })
     });
@@ -1163,15 +1168,19 @@ impl Agent {
             seed.as_ref().map(|s| s.count_parent.clone()),
             resumed.as_ref().map_or(0, |r| r.tool_calls),
         ));
-        let ask_channel = match &seed {
-            Some(s) => s.ask_user.clone(),
-            None => config
+        let ask_channel = match (&seed, &config.ask_route) {
+            (Some(s), _) => s.ask_user.clone(),
+            // A host-defined subagent that may ask asks through the run that called it.
+            (None, Some(route)) if config.ask_user.is_some() => Some(route.clone()),
+            (None, _) => config
                 .ask_user
                 .as_ref()
                 .map(AskUserChannel::new)
                 .transpose()?,
         };
-        if let (Some(r), Some(channel), None) = (&resumed, &ask_channel, &seed) {
+        if let (Some(r), Some(channel), None, None) =
+            (&resumed, &ask_channel, &seed, &config.ask_route)
+        {
             channel
                 .asked
                 .store(r.questions_asked.unwrap_or(0), Ordering::Relaxed);
@@ -1622,7 +1631,8 @@ impl Run<'_> {
         self.check_abort()?;
 
         // The Orchestrator mode: the graph this run runs, laid out here.
-        let resources = orchestrator_resources(&core.tools, &core.builtins);
+        let mut resources = orchestrator_resources(&core.tools, &core.builtins);
+        resources.workers = crate::orchestrator::tier_workers(core.tiers.as_deref());
         let mut graph: Option<(serde_json::Value, serde_json::Value)> = None;
         let mut laid_out: Option<Plan> = None;
         if graph_first {

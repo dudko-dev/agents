@@ -21,6 +21,15 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::Semaphore;
 
+pub mod tool;
+
+pub use tool::{
+    REMOTE_SUBAGENT_LIMITS, RemoteSubagentContext, RemoteSubagentDispatch, RemoteSubagentLimits,
+    RemoteSubagentResult, RemoteSubagentTask, SUBAGENT_DEFAULT_MAX_CONCURRENT,
+    SUBAGENT_DEFAULT_OUTPUT_MAX_CHARS, SubagentIsolation, SubagentProfile, SubagentToolOptions,
+    clip_subagent_text, create_subagent_tool, remote_subagent_event_of, remote_subagent_usage_of,
+};
+
 pub const SPAWN_SUBAGENT_TOOL: &str = "spawn_subagent";
 pub const SUBAGENT_MAX_DEPTH_LIMIT: u32 = 4;
 pub const SUBAGENT_TASK_MAX_CHARS: usize = 8000;
@@ -449,6 +458,7 @@ fn deepen(event: AgentEvent) -> AgentEvent {
             id,
             name,
             task,
+            profile,
             parent_id,
             depth,
             dynamic,
@@ -458,6 +468,7 @@ fn deepen(event: AgentEvent) -> AgentEvent {
             id,
             name,
             task,
+            profile,
             parent_id,
             depth: Some(depth.unwrap_or(1) + 1),
             dynamic,
@@ -484,6 +495,7 @@ pub fn adopt_subagent_event(event: AgentEvent, parent_id: &str) -> AgentEvent {
             id,
             name,
             task,
+            profile,
             depth,
             dynamic,
             role,
@@ -493,6 +505,7 @@ pub fn adopt_subagent_event(event: AgentEvent, parent_id: &str) -> AgentEvent {
             id,
             name,
             task,
+            profile,
             parent_id: Some(parent_id.to_string()),
             depth: Some(depth.unwrap_or(1) + 1),
             dynamic,
@@ -535,6 +548,8 @@ pub(crate) struct SpawnDeps {
     pub executor: Arc<dyn LanguageModel>,
     pub planner: Arc<dyn LanguageModel>,
     pub synthesizer: Arc<dyn LanguageModel>,
+    /// The agent's executor tiers, when it has them: a helper / a node runs on them too.
+    pub tiers: Option<Arc<crate::agent::context::ExecutorTiers>>,
     pub approval: Arc<ApprovalState>,
     pub book: Option<Arc<crate::skills::SkillBook>>,
 }
@@ -655,9 +670,8 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             config.search = None;
             // A helper writes no checkpoint of its own: the run that started it does.
             config.persistence = None;
-            // A helper runs on the agent's own executor model: no tiers, no escalation of its own.
-            config.executor_tiers = None;
-            config.escalation = None;
+            // A helper runs on the run's models, its tiers (and their escalation) included.
+            config.executor_tiers = deps.tiers.as_deref().map(|t| t.as_config());
             config.mode = Default::default();
             config.orchestrator = None;
             if let Some(thinking) = &scope.thinking {
@@ -690,6 +704,7 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                 id: id.clone(),
                 name: name.clone(),
                 task: input.task.clone(),
+                profile: None,
                 parent_id: Some(run.run_id.clone()),
                 depth: Some(1),
                 dynamic: true,
@@ -707,6 +722,7 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
                         id: id.clone(),
                         name: name.clone(),
                         task: input.task.clone(),
+                        profile: None,
                         started_at: crate::util::now_ms(),
                         parent_id: run.subagent.as_ref().map(|s| s.id.clone()),
                         depth: Some(depth),
