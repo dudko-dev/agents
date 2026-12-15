@@ -233,14 +233,15 @@ fn base64_data_url(url: &str) -> Option<(&str, &str)> {
 /// `appendToolResultParts` / `appendLegacyToolResultParts`): on a model that takes files in a
 /// function response they go into its `parts`, the text into `response.content`; on any other
 /// a picture follows the response as a part of its own. A part neither can carry is written as
-/// JSON text (as the SDK does); a base64 file without a full media type is left out.
+/// JSON text (as the SDK does); a base64 file without a full media type gets its subtype from
+/// its bytes, and is left out when none matches (where the SDK throws).
 fn tool_content_parts(
     tool_name: &str,
     parts: &[ToolContentPart],
     files_inside: bool,
 ) -> Vec<Value> {
     use crate::llm::model::ToolFileData;
-    use crate::providers::{is_full_media_type, top_level_media_type};
+    use crate::providers::{is_full_media_type, resolve_full_media_type, top_level_media_type};
     let mut out = vec![];
     if files_inside {
         let (mut files, mut texts) = (vec![], vec![]);
@@ -250,10 +251,13 @@ fn tool_content_parts(
                 ToolContentPart::File {
                     media_type, data, ..
                 } => match data {
-                    ToolFileData::Base64(_) if !is_full_media_type(media_type) => {}
-                    ToolFileData::Base64(b64) => files.push(json!({
-                        "inlineData": {"mimeType": media_type, "data": b64},
-                    })),
+                    ToolFileData::Base64(b64) => {
+                        if let Some(full) = resolve_full_media_type(media_type, data) {
+                            files.push(json!({
+                                "inlineData": {"mimeType": full, "data": b64},
+                            }))
+                        }
+                    }
                     ToolFileData::Url(url) => match base64_data_url(url) {
                         Some((mime, data)) => files.push(json!({
                             "inlineData": {"mimeType": mime, "data": data},
@@ -299,18 +303,18 @@ fn tool_content_parts(
             })),
             ToolContentPart::File {
                 media_type,
-                data: ToolFileData::Base64(b64),
+                data: data @ ToolFileData::Base64(b64),
                 ..
             } => {
-                if !is_full_media_type(media_type) {
+                let Some(full) = resolve_full_media_type(media_type, data) else {
                     continue;
-                }
-                let what = if top_level_media_type(media_type) == "image" {
+                };
+                let what = if top_level_media_type(&full) == "image" {
                     "image"
                 } else {
                     "file"
                 };
-                out.push(json!({"inlineData": {"mimeType": media_type, "data": b64}}));
+                out.push(json!({"inlineData": {"mimeType": full, "data": b64}}));
                 out.push(json!({
                     "text": format!("Tool executed successfully and returned this {what} as a response"),
                 }));

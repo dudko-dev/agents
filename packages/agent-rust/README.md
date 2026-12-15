@@ -960,8 +960,11 @@ Nothing of these is in the public API, half-made or as a stub:
   pass what they are given to the AI SDK. A bad attachment is an `Err` of `run` before any
   event. On a resume the attachments are the ones passed to that call; a snapshot stores their
   count.
-- **A file part of a tool's picture needs a full media type** (`image/png`, not `image/*`):
-  the providers here leave one without it out, where the AI SDK sniffs the bytes. A message's
+- **A file part of a tool's picture without a full media type** (`image/*`, `audio`) gets its
+  subtype from its bytes, as the AI SDK's `resolveFullMediaType` does on Anthropic and Gemini
+  (the same signature tables, an ID3 tag skipped up to 128 KiB, only the front of the base64
+  decoded); when no signature matches, or the file is a URL, the part is left out of the request
+  where the AI SDK throws `UnsupportedFunctionalityError`. A message's
   page context is `RunControl::send_with_context(text, context)` (the cores' `send(text, {
   context })`: Rust has no optional arguments).
 - **A reasoning level on an Anthropic model is manual thinking here** (the provider turns the
