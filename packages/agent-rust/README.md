@@ -699,6 +699,14 @@ result - without holding a process: it parks, and a later resume goes on with th
   goes on record (a tool entry `answered: true`, or an `answer` entry) before the run goes on;
   an item without an answer parks the run again; an answer the resumed run never reached is
   logged.
+- `output_sanitizer` (the Node core's `outputSanitizer`: `(tool name, output) -> output`, async,
+  idempotent) is the host's redaction of what a tool hands the model. A parked call's answer goes
+  through it after it is cleaned and before it is recorded and shown (an `ask_user` answer: the
+  words the tool made of it); an MCP tool's result before its content is flattened - the raw
+  content and the structured content each in a call of their own, whether the call failed read
+  first. An `Err` leaves `OUTPUT_SANITIZER_PLACEHOLDER` (`[output redacted: sanitizer failed]`)
+  in place of the output; an MCP failure stays a failure. Native tools bypass it, as in the Node
+  core.
 
 ### Resuming a graph
 
@@ -970,8 +978,9 @@ it does not do, or does otherwise:
   is `failed`.
 - The body's deadline is 10 s from the head (the reference has one 30 s deadline for the whole
   request).
-- **Not ported from the Node core** that the gateway would carry: `outputSanitizer` on a parked
-  call's answer; a subagent child in a worker thread (in process or remote here).
+- **Not ported from the Node core** that the gateway would carry: `inputSanitizer` (a tool's
+  input redacted before it runs and before it is shown); a subagent child in a worker thread (in
+  process or remote here).
 
 ## Not yet (later stages)
 
@@ -991,8 +1000,8 @@ Nothing of these is in the public API, half-made or as a stub:
   person to hand a node to - as in the Node core).
 - **Of the gateway**: an orchestrated turn's graph as child workflows with a stream per visit,
   and a store several processes share (see "What still differs from the Node gateway").
-  **Of the journal**: the Node core's
-  `outputSanitizer` applied to a parked item's input. Of the shared limits: a subagent child's calls in a
+  **Of the sanitizers**: the Node core's `inputSanitizer` (`output_sanitizer` is ported). Of the
+  shared limits: a subagent child's calls in a
   worker thread (the Node core asks the calling run's hooks over the worker's port; there is
   no worker isolation here, and a remote dispatch is the host's - the Node core asks no hooks
   for it either).

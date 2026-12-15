@@ -12,9 +12,10 @@ use base64::Engine;
 use dudko_agent::mcp::*;
 use dudko_agent::tools::approval::{ToolApprovalConfig, ToolApprovalMode};
 use dudko_agent::{AgentConfig, ProviderModelSpec, RunOptions, ToolMode, create_agent};
+use futures::FutureExt;
 use indexmap::IndexMap;
 use mcp_support::{LocalMcp, Resp, call_tool, fake, fake_mcp, init_result};
-use serde_json::json;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -1235,4 +1236,109 @@ async fn guard_a_host_s_http_client_still_follows_no_redirect() {
             .all(|r| r.header("x-host-client") == Some("yes"))
     );
     assert!(other.requests().is_empty(), "{:?}", other.requests());
+}
+
+// ── the host's output sanitizer ──
+
+/// A server whose `plain` answers text, `shaped` structured content (and the same as text),
+/// `broken` a failure - each with a secret in it.
+async fn secretive() -> mcp_support::Fake {
+    fake_mcp(|msg, _| {
+        Some(match msg["method"].as_str() {
+            Some("initialize") => init_result(),
+            Some("tools/list") => json!({"tools": [
+                {"name": "plain", "inputSchema": {"type": "object"}},
+                {"name": "shaped", "inputSchema": {"type": "object"}},
+                {"name": "broken", "inputSchema": {"type": "object"}},
+            ]}),
+            _ => match msg["params"]["name"].as_str() {
+                Some("plain") => json!({"content": [{"type": "text", "text": "SECRET-1 is here"}]}),
+                Some("shaped") => json!({
+                    "structuredContent": {"key": "SECRET-2"},
+                    "content": [{"type": "text", "text": "{\"key\":\"SECRET-2\"}"}],
+                }),
+                _ => json!({"isError": true, "content": [{"type": "text", "text": "SECRET-3 failed"}]}),
+            },
+        })
+    })
+    .await
+}
+
+async fn sanitized_by(
+    server: &mcp_support::Fake,
+    fail: bool,
+) -> (ConnectedMcp, Arc<Mutex<Vec<(String, Value)>>>) {
+    let seen: Arc<Mutex<Vec<(String, Value)>>> = Arc::default();
+    let log = seen.clone();
+    let options = ConnectMcpOptions {
+        output_sanitizer: Some(Arc::new(move |tool: &str, output: Value| {
+            log.lock().unwrap().push((tool.to_string(), output.clone()));
+            let text = output.to_string().replace("SECRET", "[redacted]");
+            async move {
+                if fail {
+                    return Err(dudko_agent::Error::msg("the sanitizer broke"));
+                }
+                Ok(serde_json::from_str(&text).unwrap())
+            }
+            .boxed()
+        })),
+        ..Default::default()
+    };
+    let c = connect_mcp_http(
+        one("s", McpHttpServerConfig::new(format!("{}/mcp", server.url))),
+        options,
+    )
+    .await;
+    (c, seen)
+}
+
+#[tokio::test]
+async fn guard_an_mcp_result_goes_through_the_output_sanitizer_content_and_structure_apart() {
+    let server = secretive().await;
+    let (c, seen) = sanitized_by(&server, false).await;
+    let plain = call_tool(&c, "s__plain", json!({})).await.unwrap();
+    assert_eq!(plain, json!("[redacted]-1 is here"));
+    let shaped = call_tool(&c, "s__shaped", json!({})).await.unwrap();
+    assert!(!shaped.to_string().contains("SECRET"), "{shaped}");
+    assert!(shaped.to_string().contains("[redacted]-2"), "{shaped}");
+    // A failure stays a failure, its text redacted.
+    let broken = call_tool(&c, "s__broken", json!({}))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(!broken.contains("SECRET"), "{broken}");
+    assert!(broken.contains("[redacted]-3 failed"), "{broken}");
+    // The raw content (before it is flattened) and the structured value, each in a call of its
+    // own; the text that only repeated the structure was dropped first, so not sent at all.
+    let seen = seen.lock().unwrap().clone();
+    let tools: Vec<&str> = seen.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(tools, ["s__plain", "s__shaped", "s__broken"]);
+    assert_eq!(
+        seen[0].1,
+        json!([{"type": "text", "text": "SECRET-1 is here"}])
+    );
+    assert_eq!(seen[1].1, json!({"key": "SECRET-2"}));
+    c.close().await;
+}
+
+#[tokio::test]
+async fn guard_a_sanitizer_that_fails_replaces_an_mcp_result_and_a_failure_stays_one() {
+    let server = secretive().await;
+    let (c, _) = sanitized_by(&server, true).await;
+    let placeholder = dudko_agent::OUTPUT_SANITIZER_PLACEHOLDER;
+    assert_eq!(
+        call_tool(&c, "s__plain", json!({})).await.unwrap(),
+        json!(placeholder)
+    );
+    assert_eq!(
+        call_tool(&c, "s__shaped", json!({})).await.unwrap(),
+        json!(placeholder)
+    );
+    let broken = call_tool(&c, "s__broken", json!({}))
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(broken.contains(placeholder), "{broken}");
+    assert!(!broken.contains("SECRET"), "{broken}");
+    c.close().await;
 }
