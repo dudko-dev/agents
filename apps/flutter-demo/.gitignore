@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# The web build's SQLite worker, built from the app's sources by tool/sql_worker.mjs.
+/web/sqlite/

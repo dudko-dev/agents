@@ -53,53 +53,12 @@ final List<Skill> builtinSkills = [
   ),
 ];
 
-const skillTemplate =
-    '---\n'
-    'name: my-skill\n'
-    'description: When the agent should use this skill, in one line.\n'
-    '---\n'
-    '# Instructions\n'
-    '- Step-by-step guidance the agent follows when the skill applies.\n';
-
-/// A SKILL.md a person adds is DATA: at most this many characters of it are read.
+/// The skills a person added BEFORE they had a store of their own (`skills/store.dart`): kept
+/// in the settings, at most this many characters each. Read only to move them there.
 const maxSkillMarkdownChars = 20000;
 
-/// At most this many skills of the person's own.
+/// At most this many of those.
 const maxCustomSkills = 24;
-
-/// A SKILL.md as a skill of the person's own. Refused: more than [maxSkillMarkdownChars], no
-/// frontmatter, a bad name (the core's rule), a credential in it. Nothing in the text is
-/// followed: no file it names is read, no address fetched - the skill is its name, its
-/// description and its instructions.
-Skill parseHostSkill(String markdown) {
-  if (markdown.length > maxSkillMarkdownChars) {
-    throw FormatException(
-      'the SKILL.md is too long (${markdown.length} characters; at most $maxSkillMarkdownChars)',
-    );
-  }
-  final Skill parsed;
-  try {
-    parsed = parseSkillMarkdown(markdown);
-  } on ArgumentError catch (e) {
-    throw FormatException('${e.message}');
-  }
-  final secret = findSecret('${parsed.description}\n${parsed.content}');
-  if (secret != null) {
-    throw FormatException('the SKILL.md holds $secret: a skill is no place for a key');
-  }
-  // A new object with the three fields only: nothing else of the parse travels on.
-  return Skill(name: parsed.name, description: parsed.description, content: parsed.content);
-}
-
-/// Where a SKILL.md may be imported from: an https address without credentials in it. Null when
-/// [text] is not one.
-Uri? skillImportUrl(String text) {
-  final uri = Uri.tryParse(text.trim());
-  if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
-    return null;
-  }
-  return uri;
-}
 
 /// Everything the panels control.
 class DemoSettings {
@@ -139,6 +98,8 @@ class DemoSettings {
   /// The window compaction works with; 0 = the model's own.
   int get contextWindowTokens => _v('contextWindowTokens');
   List<String> get enabledSkills => List<String>.from(_v<List<Object?>>('enabledSkills'));
+
+  /// The skills kept here before they had a store of their own: moved there at start-up.
   List<Skill> get customSkills => [for (final s in _v<List<Object?>>('customSkills')) ?_skillOf(s)];
 
   /// The agent writes lessons down as skills of its own (the notebook).
@@ -167,6 +128,10 @@ class DemoSettings {
 
   /// The model may search the web (`web_search`) through a connected provider's own search.
   bool get webSearch => _v('webSearch');
+
+  /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file`): Settings → App and data → Tools, as
+  /// the app's `runSql` - on unless switched off; off, the agent does not get them at all.
+  bool get runSql => _v('runSql');
 
   /// The provider that searches ('' : the chat's own when it can, else the first that can).
   String get searchProvider => _v('searchProvider');
@@ -215,12 +180,9 @@ class DemoSettings {
 
   DemoSettings update(Map<String, Object?> patch) => DemoSettings({..._set, ...patch});
 
-  /// All skills the person can toggle: the built-in examples and their own.
-  List<Skill> get allSkills => [...builtinSkills, ...customSkills];
-
-  /// The enabled skills an agent gets.
-  List<Skill> get activeSkills => [
-    for (final s in allSkills)
+  /// The enabled skills an agent gets: the built-in examples and the person's own ([user]).
+  List<Skill> activeSkillsWith(List<Skill> user) => [
+    for (final s in [...builtinSkills, ...user])
       if (enabledSkills.contains(s.name)) s,
   ];
 
@@ -283,6 +245,8 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   'webSearch': false,
   'searchProvider': '',
   'searchModel': '',
+  // The app's tools the person can switch off (Settings → App and data → Tools): on by default.
+  'runSql': true,
   'lang': 'en',
   'skin': 'default',
   'preset': 'default',

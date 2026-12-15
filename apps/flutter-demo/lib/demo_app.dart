@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart' hide Field;
@@ -26,18 +27,20 @@ import 'app/providers.dart';
 import 'app/roles_screen.dart';
 import 'app/search.dart';
 import 'app/search_ui.dart';
+import 'app/tools_ui.dart';
 import 'app/screens.dart';
 import 'app/tune_screen.dart';
 import 'app/tuning.dart';
 import 'app/unsaved.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
-import 'memory/notes_card.dart';
+import 'memory/memory_section.dart';
 import 'memory/store.dart';
 import 'memory/tools.dart';
 import 'memory/facts.dart';
 import 'chat_commands.dart';
 import 'device_models.dart';
+import 'engines/sql.dart';
 import 'mcp_screen.dart';
 import 'settings/agent_config.dart';
 import 'settings/agent_settings_panel.dart';
@@ -46,6 +49,9 @@ import 'settings/demo_settings.dart';
 import 'settings/look.dart';
 import 'settings/model_panel.dart';
 import 'settings/models.dart';
+import 'skills/import.dart';
+import 'skills/skills_section.dart';
+import 'skills/store.dart';
 
 /// What the app is given by its platform (and a test by its fakes).
 class DemoDeps {
@@ -58,7 +64,7 @@ class DemoDeps {
     this.recognizer,
     this.options = const {},
     this.createAgentWith,
-    this.fetchSkill,
+    this.pickSkillFile,
     this.openLink,
     this.remoteClient,
     this.listingClient,
@@ -90,8 +96,8 @@ class DemoDeps {
   /// Builds the agent (a test's scripted one).
   final Future<Agent> Function(AgentConfig config)? createAgentWith;
 
-  /// Fetches a SKILL.md from an address.
-  final Future<String> Function(Uri url)? fetchSkill;
+  /// The platform's file picker for a skill's `.md`, `.zip` or `.skill`.
+  final PickSkillFile? pickSkillFile;
 
   /// The HTTP client of an agent on a server (a test's; null: the platform's).
   final http.Client? remoteClient;
@@ -124,6 +130,11 @@ class DemoAppState extends State<DemoApp> {
     store: SembastVfsStore(_deps.db),
     namespace: 'demo',
   );
+
+  /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file` on the workspace): one in-memory
+  /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
+  late final SqlToolSet _sql = createSqlTools(worker: sqlWorker(), files: _files);
+  bool _wasRunning = false;
   late final List<ModelOption> _options = modelOptions(
     device: _deps.models != null
         ? false
@@ -162,6 +173,11 @@ class DemoAppState extends State<DemoApp> {
   /// The assistant's notes (Settings → Memory), in the demo's database.
   late final FactsStore _facts = FactsStore(_deps.db);
 
+  /// The person's own skills (Settings → Skills), in the demo's database.
+  late final UserSkillsStore _skills = UserSkillsStore(_deps.db, [
+    for (final s in builtinSkills) s.name,
+  ]);
+
   /// Why the last Undo of a memory card did not go through, by the card.
   final Map<String, String> _undoProblems = {};
   bool _pending = false;
@@ -188,6 +204,7 @@ class DemoAppState extends State<DemoApp> {
     _deps.models?.device.addListener(_changed);
     _listings.addListener(_listingsChanged);
     _facts.addListener(_factsChanged);
+    _skills.addListener(_skillsChanged);
     unawaited(_open());
   }
 
@@ -198,6 +215,7 @@ class DemoAppState extends State<DemoApp> {
     final saved = await _readKeys();
     await _listings.load();
     await _facts.load();
+    settings = await _moveOldSkills(settings);
     // A link's options: for this visit, on top of what is kept.
     settings = settings.update({
       'preset': ?chatPresetIdOf(o['preset']),
@@ -225,6 +243,34 @@ class DemoAppState extends State<DemoApp> {
         if (_listings.of(p) == null) unawaited(_refresh(p).catchError((Object _) {}));
       }
     }
+  }
+
+  /// The skills a person added before they had a store of their own (three texts in the
+  /// settings): kept in the store, then taken out of the settings. One that the store refuses
+  /// (its name now a built-in's, the store full) stays where it was.
+  Future<DemoSettings> _moveOldSkills(DemoSettings settings) async {
+    await _skills.load();
+    final old = settings.customSkills;
+    if (old.isEmpty) return settings;
+    for (final s in old) {
+      await _skills.save(SkillDraft(name: s.name, description: s.description, content: s.content));
+    }
+    final kept = {for (final s in _skills.skills) s.name};
+    final next = settings.update({
+      'customSkills': [
+        for (final s in old)
+          if (!kept.contains(s.name))
+            {'name': s.name, 'description': s.description, 'content': s.content},
+      ],
+    });
+    await _store.save(next);
+    return next;
+  }
+
+  void _skillsChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _apply();
   }
 
   // ── the roles (the providers' own listings) ───────────────────────────────
@@ -474,6 +520,8 @@ class DemoAppState extends State<DemoApp> {
           ...createFileTools(_files),
           // The assistant's notes, with memory on (the app's `remember_fact` / `forget_fact`).
           if (_settings.learning) ...createMemoryTools(_facts),
+          // SQL tables, unless switched off in Settings → App and data → Tools.
+          if (_settings.runSql) ..._sql.tools,
         },
       ),
       settings: _settings,
@@ -481,8 +529,13 @@ class DemoAppState extends State<DemoApp> {
       choice: _choice,
       notebook: SembastSkillStore(_deps.db),
       onDevice: onDevice,
+      userSkills: _skills.skills,
     );
-    final memory = _settings.learning ? _withMemory(config) : config;
+    final noted = _settings.learning ? _withMemory(config) : config;
+    // The app's "How you compute" lines, only while the tools are there.
+    final memory = _settings.runSql
+        ? noted.copyWith(systemPrompt: [?noted.systemPrompt, sqlInstruction].join('\n\n'))
+        : noted;
     final roles = _roles;
     final withRoles = roles == null || onDevice ? memory : _withHelpers(_withRoles(memory, roles));
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
@@ -636,7 +689,7 @@ class DemoAppState extends State<DemoApp> {
       _helperProfiles,
       specOf: (p) => _specOn(p.provider, p.model.id),
       credentials: _keys,
-      tools: createFileTools(_files),
+      tools: {...createFileTools(_files), if (_settings.runSql) ..._sql.tools},
     );
     if (tool == null) return config;
     return config.copyWith(tools: {...?config.tools, helperTool: tool});
@@ -664,12 +717,14 @@ class DemoAppState extends State<DemoApp> {
     final current = _controller;
     final key = stage == null
         ? ''
-        : '${rebuildKeyOf(_settings, _effect, model, _choice)}|mcp${_settings.mcp ? _deps.mcp.version : 'off'}'
+        : '${rebuildKeyOf(_settings, _effect, model, _choice, userSkills: _skills.skills)}'
+              '|skills${_skills.rev}|mcp${_settings.mcp ? _deps.mcp.version : 'off'}'
               '|roles${[for (final t in tiers) ?_roles?[t].key].join(',')}'
               '|mem${_settings.learning ? _facts.rev : 'off'}'
               '|tune${_tuneKey()}'
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|search${_searchKey()}'
+              '|sql${_settings.runSql}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -740,6 +795,9 @@ class DemoAppState extends State<DemoApp> {
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
     if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
+    // A run ended: its SQL database goes with it, as the app's.
+    if (_wasRunning && !c.value.isRunning) _sql.closeAll();
+    _wasRunning = c.value.isRunning;
   }
 
   void _update(Map<String, Object?> patch, {bool apply = true}) {
@@ -1035,9 +1093,12 @@ class DemoAppState extends State<DemoApp> {
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
     _facts.removeListener(_factsChanged);
+    _skills.removeListener(_skillsChanged);
     _facts.dispose();
+    _skills.dispose();
     _controller?.removeListener(_controllerChanged);
     _controller?.dispose();
+    _sql.closeAll();
     super.dispose();
   }
 
@@ -1176,6 +1237,7 @@ class DemoAppState extends State<DemoApp> {
       await StoreRef<Object, Object?>(name).drop(_deps.db);
     }
     await _facts.reload();
+    await _skills.reload();
     if (!mounted) return;
     _listings.clear();
     final old = _controller;
@@ -1737,9 +1799,11 @@ class DemoAppState extends State<DemoApp> {
       lessons: snapshot?.learned ?? const [],
       onForget: c is LocalAgentController ? c.forgetSkill : null,
       facts: remote ? null : _facts,
+      lessonDetails: remote ? null : () async => SembastSkillStore(_deps.db).list(),
       remote: remote,
       onDevice: _model.runtime == ModelRuntime.device,
-      fetchSkill: _deps.fetchSkill,
+      userSkills: remote ? null : _skills,
+      pickSkillFile: _deps.pickSkillFile,
       onOpenLink: _openLink,
     );
   }
@@ -1948,6 +2012,7 @@ class DemoAppState extends State<DemoApp> {
               ),
             ],
           ),
+          ToolsSection(runSql: _settings.runSql, onRunSql: (on) => _update({'runSql': on})),
           _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
           AppSection(

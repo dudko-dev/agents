@@ -17,6 +17,10 @@ dependencies:
     path: ../../packages/agent-dart
   dudko_agent_flutter:
     path: ../../packages/agent-flutter
+  # run_sql (SQL tables): off the web SQLite compiled from source by its build hook (no download),
+  # on the web the app's own SQL worker (web/sqlite/, tool/sql_worker.mjs).
+  dudko_agent_sqlite:
+    path: ../../packages/agent-dart-sqlite
   sembast: ^3.10.1
   url_launcher: ^6.3.2
   speech_to_text: ^7.5.0
@@ -33,6 +37,9 @@ dependencies:
   file_picker: ^13.6.1
   path: ^1.9.0
   http: ^1.6.0
+  # A skill's .zip / .skill: its pure-Dart Inflate (MIT), under the demo's own reader and bounds
+  # (lib/skills/unzip.dart).
+  archive: ^4.7.1
 
 dev_dependencies:
   flutter_secure_storage: ^11.2.0

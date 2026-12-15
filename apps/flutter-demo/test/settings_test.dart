@@ -15,6 +15,7 @@ AgentConfig _config(
   String model = 'google',
   Set<String> keys = const {'google'},
   bool onDevice = false,
+  List<Skill> userSkills = const [],
 }) {
   final s = DemoSettings(set);
   final m = _model(model);
@@ -27,6 +28,7 @@ AgentConfig _config(
     settings: s,
     effect: effectOf(s, m, keys),
     onDevice: onDevice,
+    userSkills: userSkills,
   );
 }
 
@@ -156,13 +158,13 @@ void main() {
   });
 
   test('skills: the enabled ones, the person\'s own among them', () {
-    final own = parseHostSkill('---\nname: tone\ndescription: Be brief.\n---\nShort answers.');
-    final c = _config({
-      'customSkills': [
-        {'name': own.name, 'description': own.description, 'content': own.content},
-      ],
-      'enabledSkills': ['tone'],
-    });
+    final own = Skill(name: 'tone', description: 'Be brief.', content: 'Short answers.');
+    final c = _config(
+      {
+        'enabledSkills': ['tone'],
+      },
+      userSkills: [own],
+    );
     expect(c.skills?.map((s) => s.name), ['tone']);
     expect(_config({'enabledSkills': <String>[]}).skills, isNull);
   });
