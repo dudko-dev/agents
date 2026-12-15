@@ -87,8 +87,9 @@ package, six private apps and private examples (with their shared package):
   enterprise authorization, MCP skills - a security boundary, its guards in the crate's
   `CLAUDE.md`), stage 2b the pipeline engine and the Orchestrator mode, stage 3 MCP elicitation,
   run persistence (snapshots, resume) and `RunControl`, stage 4 the call journal of a resume and
-  agent-protocol's HTTP + SSE gateway (the cargo feature `gateway`, in memory; held to the
-  protocol's gateway scenarios by `rust:server-conformance`). Its README's "Not yet" has the rest. A change
+  agent-protocol's HTTP + SSE gateway (the cargo feature `gateway`: turns that park and
+  resume, static subagent children on their own streams, the page context, a file store a
+  restart goes on from; held to the protocol's gateway scenarios by `rust:server-conformance`). Its README's "Not yet" has the rest. A change
   to what the cores do that the port has is made there too. Its nx targets are `rust:*` (never
   `test` / `format:check`: the machines that run `pnpm check` have no Rust); CI runs them in
   `ci.yml`'s "Rust core" job. Its own `CLAUDE.md` has the rules.

@@ -93,6 +93,8 @@ async fn served_with(change: impl FnOnce(&mut GatewayOptions), setup: Setup) -> 
             openai_tool_call("research", json!({"task": "look up CHILD-TASK"}))
         } else if text.contains("ASK-RESEARCH") {
             say(seen, &format!("research said {}", last_tool_result(seen)))
+        } else if text.contains("CHILD-TASK") && held.load(Ordering::SeqCst) {
+            Reply::hang()
         } else if text.contains("CHILD-TASK") {
             say(seen, "found it")
         } else {
@@ -1403,7 +1405,7 @@ async fn a_static_subagent_runs_as_a_child_on_its_own_stream_and_answers_the_cal
 }
 
 #[tokio::test]
-async fn guard_a_subagent_s_item_takes_no_client_answer() {
+async fn guard_a_subagent_s_item_takes_no_client_answer_and_a_stop_ends_its_child() {
     let s = served_with(
         |_| {},
         Setup {
@@ -1412,18 +1414,35 @@ async fn guard_a_subagent_s_item_takes_no_client_answer() {
         },
     )
     .await;
-    let (id, children) = researched(&s).await;
-    let item = children[0]["itemId"].as_str().unwrap();
+    // The child's model call is held: the turn is parked on a child that runs.
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "ASK-RESEARCH").await;
+    let view = state_when(&s, &id, |v| v["status"] == "parked").await;
+    let request = &view["parked"]["requests"][0];
+    assert_eq!(request["subagent"]["name"], "research", "{view}");
+    let item = request["requestId"].as_str().unwrap().to_string();
     let (status, body) = post(
         &format!("{}/sessions/{id}/answers/{item}", s.url),
         json!({"output": "my own answer"}),
     )
     .await;
-    assert_eq!(status, 409, "{body}");
-    assert!(
-        ["answered_by_subagent", "already_answered"]
-            .contains(&body["error"]["code"].as_str().unwrap())
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("answered_by_subagent"))
     );
+    // A stop gives up on the call: the turn ends stopped, the child with it.
+    let (status, _) = post(&format!("{}/sessions/{id}/stop", s.url), json!({})).await;
+    assert_eq!(status, 202);
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "stopped");
+    let (_, body) = get(&format!("{}/sessions/{id}/subagents", s.url)).await;
+    assert_eq!(body["subagents"][0]["state"], "cancelled");
+    let own = events_until(
+        &format!("{}/sessions/{id}/subagents/{item}/events", s.url),
+        ended,
+    )
+    .await;
+    assert_eq!(own.last().unwrap()["status"], "stopped");
 }
 
 #[tokio::test]
@@ -1580,4 +1599,27 @@ async fn guard_steering_can_be_switched_off() {
     )
     .await;
     assert_eq!(status, 202);
+}
+
+#[tokio::test]
+async fn guard_the_subagent_calls_of_a_round_are_capped() {
+    let s = served_with(
+        |o| o.subagents_per_round = 0,
+        Setup {
+            research: true,
+            ..Setup::default()
+        },
+    )
+    .await;
+    let id = create(&s, "ASK-RESEARCH").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert!(
+        last["text"]
+            .as_str()
+            .unwrap()
+            .contains("at most 0 subagent calls in one round"),
+        "{last}"
+    );
+    assert!(!events.iter().any(|e| e["type"] == "subagent.started"));
 }

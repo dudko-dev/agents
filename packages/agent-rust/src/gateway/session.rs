@@ -8,7 +8,7 @@
 //! A turn is one `Agent::run`. A question of the approval gate or `ask_user` PARKS it (the core's
 //! journal): the run ends with its items, the session records them and waits for their answers;
 //! once every item is answered the turn goes on as a resume of the same run (`resume_from_run_id`
-//! + `answers`), under its next attempt. A call of a static subagent parks the same way, and the
+//! with `answers`), under its next attempt. A call of a static subagent parks the same way, and the
 //! session starts the child itself: the child's answer is the call's result.
 //!
 //! What must outlive the process is written to the gateway's store (`store.rs`) in the order it
@@ -1880,6 +1880,19 @@ mod tests {
         let st = s.state.lock().unwrap();
         assert_eq!(st.answers.len(), 1);
         assert!(st.answers.contains_key("h-3"));
+    }
+
+    #[test]
+    fn guard_an_item_takes_an_answer_only_while_its_turn_is_parked_on_it() {
+        let s = session();
+        park(&s, 1, vec![approval("a-1")]);
+        // The item is still pending, but no parked turn names it (its turn went on).
+        s.state.lock().unwrap().parked = None;
+        let refused = s
+            .accept_answer("a-1", answer(json!({"approved": true})))
+            .unwrap_err();
+        assert_eq!(refused.status, 404);
+        assert!(s.state.lock().unwrap().answers.is_empty());
     }
 
     #[test]

@@ -483,7 +483,8 @@ mod tests {
         let mut text = std::fs::read_to_string(s1.join("events.jsonl")).unwrap();
         text.push_str("{\"cursor\":\"2:0");
         std::fs::write(s1.join("events.jsonl"), text).unwrap();
-        std::fs::write(s1.join("not an id.jsonl"), "{}\n").unwrap();
+        let valid = "{\"cursor\":\"1:0:1\",\"event\":{\"type\":\"x\"}}\n";
+        std::fs::write(s1.join("not an id.jsonl"), valid).unwrap();
         std::fs::create_dir_all(root.join("sessions/not an id")).unwrap();
         std::fs::write(root.join("sessions/not an id/state.json"), "{}").unwrap();
         let loaded = store.load_sessions().await.unwrap();
