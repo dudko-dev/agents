@@ -104,9 +104,11 @@ pub struct RunSnapshot {
     pub plan: Plan,
     pub remaining: Vec<PlanStep>,
     pub trace: Vec<StepResult>,
-    /// The Orchestrator mode's part (the graph, its definition, the visits that finished). This
-    /// crate does not write it and refuses to resume a snapshot that has it (the README's
-    /// "Not yet").
+    /// The Orchestrator mode's part (`IOrchestratorSnapshot`): the graph and the definition the
+    /// engine runs, the visits that finished in the order they did, the applied edits
+    /// (`versions`, and `revisions` - what the engine was handed at which wave) and the last wave
+    /// boundary passed (`wave`). A resume answers the visits from here and hands the edits again
+    /// at the same waves; it runs the rest.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orchestrator: Option<Value>,
     #[serde(default)]
@@ -184,6 +186,25 @@ impl RunSnapshot {
             if !readable {
                 return Err(Error::msg(
                     "not a run snapshot: its orchestrator visits are not readable",
+                ));
+            }
+            // A resume hands the recorded edits to the engine again by their wave: one it cannot
+            // place is not guessed at.
+            let int = |v: &Value, key: &str| v.get(key).is_some_and(|n| n.is_i64() || n.is_u64());
+            let edits = ["versions", "revisions"]
+                .iter()
+                .all(|key| match o.get(*key) {
+                    None | Some(Value::Null) => true,
+                    Some(Value::Array(list)) => list.iter().all(|e| {
+                        int(e, "version")
+                            && (*key == "versions" || int(e, "atWave"))
+                            && (*key == "revisions" || e.get("graph").is_some_and(Value::is_object))
+                    }),
+                    Some(_) => false,
+                });
+            if !edits || !o.get("wave").is_none_or(|w| w.is_null() || w.is_i64()) {
+                return Err(Error::msg(
+                    "not a run snapshot: its orchestrator edits are not readable",
                 ));
             }
         }
@@ -356,12 +377,7 @@ pub async fn resolve_resume(
             "Run \"{id}\" is already complete; nothing to resume"
         )));
     }
-    if snapshot.orchestrator.is_some() {
-        return Err(Error::msg(format!(
-            "Run \"{id}\" ran in the Orchestrator mode; this core does not resume a graph"
-        )));
-    }
-    if snapshot.remaining.is_empty() {
+    if snapshot.remaining.is_empty() && snapshot.orchestrator.is_none() {
         return Err(Error::msg(format!(
             "Run \"{id}\" has no steps left to run (status=\"{}\"); nothing to resume",
             snapshot.status.as_str()

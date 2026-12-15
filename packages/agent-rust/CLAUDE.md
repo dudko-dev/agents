@@ -98,7 +98,12 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   plan, a node as a helper, the run on the engine, the graph editor). With executor tiers the
   catalogue lists them as workers (`tier_workers`), and the run's skills (its own, lessons,
   its servers') under SKILLS; a node that names one runs on it, any other
-  on the run's tiers. The graph editor takes the run's messages at each wave's end
+  on the run's tiers; a subagent the host defined (`AgentTool::subagent_worker`, set by
+  `create_subagent_tool`) is a worker too, and a node on it is that tool's call through the run's
+  wrapped tools. A run's graph state (`GraphState`: graph, definition, visits, versions,
+  revisions, wave) is the snapshot's `orchestrator` part: each live visit and each applied edit
+  reaches the runner as a `GraphNote` it checkpoints before the graph goes on; a resume answers
+  the recorded visits from it and the reviser replays the recorded edits up to its `wave`. The graph editor takes the run's messages at each wave's end
   (`GraphReviser::take_messages`, the runner's `deliver("step")`: the `message` trigger). A node
   is a helper: the
   subagents' privilege rules apply, and a node never orchestrates.
@@ -153,7 +158,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   child process with proxy variables set), `web_search.rs` (the search tool against a loopback
   imitation of a grounded Gemini answer), `subagent_tool.rs` (host-defined subagents, and the
   tiers of a helper and a graph node), `pipeline_control.rs` (`PipelineControl`, `before_node`,
-  a message into an orchestrated run). `mcp.rs` (the
+  a message into an orchestrated run), `orchestrator_resume.rs` (a graph's resume, a subagent
+  worker). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
   `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
   token file, a held key - its keys made by Node at test time -, `mcp_servers` in the config):
@@ -325,8 +331,15 @@ must not be inherited) and end what it left behind.
 
 The checks of a resume (`agent/persistence.rs`, `tests/persistence.rs`, `guard_*`): a run id
 that names a record and nothing else, a snapshot with the id asked for, not complete, with steps
-left, a sane attempt, no graph part; a fresh `run_id` safe, not taken and never with a resume;
-the attempt recorded before a resume's first event; a helper and a node without a store.
+left, a sane attempt; a fresh `run_id` safe, not taken and never with a resume;
+the attempt recorded before a resume's first event; a helper and a node without a store. A
+graph's resume (`orchestrator/mod.rs`, `tests/orchestrator_resume.rs`, `guard_*`): a recorded
+visit never runs again, a recorded edit is replayed at its wave and the editor never asked about
+a boundary passed, a replayed visit's untrusted tools taint the next edit, every live visit is a
+checkpoint before the graph goes on, a graph record a resume cannot place refused when read
+(`tests/persistence.rs`). A node on a subagent worker passes the run's consent gate (the run's
+wrapped tools, never the agent's own), and a remote worker's answer taints the next edit. A
+change to one needs its mutation check again.
 
 The call journal (`agent/journal.rs`, `tools/wrap.rs`, `tests/journal.rs`, `guard_*`): a recorded
 tool call is not made again; a replayed call counts against the budget; a reply is replayed only

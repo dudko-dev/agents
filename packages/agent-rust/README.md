@@ -620,6 +620,29 @@ stream (`src/agent/journal.rs`).
 A helper's run (`spawn_subagent`) and a graph node's write no snapshot and no journal entry of
 their own: the store holds the run the host started, nothing else.
 
+### Resuming a graph
+
+An Orchestrator-mode run is resumed as well (the Node core's `IOrchestratorSnapshot`, the
+snapshot's `orchestrator` part): every visit of a node that finished is a checkpoint
+(`on_step_complete`) written before the graph goes on, and so is every applied edit. The part
+holds the planner's graph and definition, the finished visits in order (`nodeId`, `visit`,
+`text`, `route`, `reason`, `failed`, `untrusted`), the applied edits (`versions`, and
+`revisions`: what the engine was handed at which wave) and the last wave boundary passed
+(`wave`). A resume starts the engine again on the recorded definition: a visit on record is
+answered from its record (its node does not run, its route is not asked again, the untrusted
+tools it followed still taint the next edit), the recorded edits are handed to the engine again
+at the same waves (announced again as `orchestrator.edit` with status `applied`; the editor is
+never asked about a boundary the run had passed), and the rest runs live. A graph's record the
+resume cannot place (a revision without its wave or version, a version without its graph) is
+refused when it is read. A node's own run is not journaled: the graph is replayed by its visits.
+
+A graph's node may run on a subagent the host defined (`create_subagent_tool`): the catalogue
+lists such a tool and each of its profiles under WORKERS (`writer`, `writer:fast`; `remote` when
+it runs elsewhere), never under TOOLS, and a node that names one is that tool's call
+(`{ task, profile }`) through the run's own wrapper - its consent gate and call budget. A
+remote worker's answer is untrusted: the next edit of the graph is tainted by it. A node on a
+worker with routes picks its route with the run's own route call, as the Node core does.
+
 ## The HTTP + SSE gateway
 
 Behind the cargo feature `gateway` (axum, with hyper's connection builder for the accept loop
@@ -689,8 +712,7 @@ Nothing of these is in the public API, half-made or as a stub:
   converts a document to the engine's definition; a node's `skills` and `mcpServers` names ARE
   looked up by `node_resolver`, and an Orchestrator graph names the run's skills and the MCP
   servers behind its tools), human nodes (the planner is told there is no
-  person to hand a node to - as in the Node core); resume of a graph (replay of recorded visits and edits); a host-defined
-  subagent as a node's worker (a node names a tier: `light` / `standard` / `strong`).
+  person to hand a node to - as in the Node core).
 - **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
   (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node
   core's `pending` / `answer` entries (a parked call), nested scopes (a helper's calls are not
@@ -698,9 +720,7 @@ Nothing of these is in the public API, half-made or as a stub:
   position, with its rerun marks and parked calls, which is not ported - and a graph node's run
   is not journaled in the Node core either: a resumed graph replays its recorded visits, which
   is the graph resume named above), compaction calls. Of persistence: the run lease and
-  shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
-  an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
-  to resume a snapshot that has one).
+  shared limits of a scaled-out deployment, a resumed turn's marks in memory.
 - Of the decision model: the Node core's `typesafe` provider (TypeSafe's own API) and
   `decisionModelFromAiSdk` (a decision model from a model object).
 - Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):

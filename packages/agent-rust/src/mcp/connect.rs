@@ -1129,6 +1129,7 @@ fn mount(shared: &Arc<Shared>, name: &str, descriptors: &[Json]) {
         );
         let tool = AgentTool {
             code_execution: false,
+            subagent_worker: None,
             description: description.clone(),
             input_schema,
             execute: Arc::new(move |input, ctx| {

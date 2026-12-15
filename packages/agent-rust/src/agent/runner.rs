@@ -33,10 +33,10 @@ use crate::memory::compress::{
 };
 use crate::memory::store::{ContextStore, StoredMessage};
 use crate::orchestrator::{
-    AgentMode, GraphPlan, GraphReviser, GraphVisit, NodeDeps, NodeRun, OrchestratedRun,
-    ResolvedOrchestrator, create_graph_plan, failure_parts, graph_as_plan, orchestrator_resources,
-    render_graph_failure, resolve_orchestrator, run_orchestrated_graph, single_terminal,
-    visited_nodes,
+    AgentMode, GraphNote, GraphPlan, GraphReviser, GraphState, GraphVisit, NodeDeps, NodeRun,
+    OrchestratedRun, ResolvedOrchestrator, create_graph_plan, failure_parts, graph_as_plan,
+    orchestrator_resources, render_graph_failure, resolve_orchestrator, run_orchestrated_graph,
+    single_terminal, visited_nodes,
 };
 use crate::prompts::HistoryMessage;
 use crate::providers::registry::{build_model, resolve_stage};
@@ -754,6 +754,9 @@ struct Progress {
     findings: Vec<String>,
     iter: u32,
     revisions: u32,
+    /// The Orchestrator mode's part of the record (the graph, its visits and edits): shared with
+    /// the graph's reviser, which keeps its edits there.
+    graph: Option<GraphState>,
 }
 
 impl Run<'_> {
@@ -790,7 +793,7 @@ impl Run<'_> {
             plan: p.plan.clone(),
             remaining: p.in_flight.iter().chain(&p.remaining).cloned().collect(),
             trace: result.trace.clone(),
-            orchestrator: None,
+            orchestrator: p.graph.as_ref().map(|g| g.lock().unwrap().clone()),
             done: p.done.clone(),
             findings: p.findings.clone(),
             usage: self.usage(),
@@ -846,6 +849,33 @@ impl Run<'_> {
             )
             .await;
         }
+    }
+
+    /// A graph's visit that finished live, as a step of the run: the trace, the step log, the
+    /// findings.
+    fn take_visit(&self, p: &mut Progress, result: &mut RunResult, step: StepResult) {
+        p.iter += 1;
+        result.applied += step.tool_calls.iter().filter(|c| c.ok).count() as u32;
+        p.done.push(format!(
+            "{} — {}",
+            step.step.description,
+            clip_for_log(&step.summary, 600)
+        ));
+        for c in step.tool_calls.iter().filter(|c| c.ok) {
+            if self.core.builtins.contains(&c.name) {
+                continue;
+            }
+            p.findings.push(format!(
+                "- {}: {}",
+                c.name,
+                clip_for_log(&c.output.to_string(), 600)
+            ));
+        }
+        while p.findings.len() > 1 && len16(&p.findings.join("\n")) > 6000 {
+            p.findings.remove(0);
+        }
+        result.trace.push(step);
+        result.steps = result.trace.len() as u32;
     }
 
     fn bump(&self, usage: &Usage, phase: &str) {
@@ -1631,8 +1661,8 @@ impl Run<'_> {
         self.check_abort()?;
 
         // The Orchestrator mode: the graph this run runs, laid out here.
-        let mut resources = orchestrator_resources(&core.tools, &core.builtins);
-        resources.workers = crate::orchestrator::tier_workers(core.tiers.as_deref());
+        let mut resources =
+            orchestrator_resources(&core.tools, &core.builtins, core.tiers.as_deref());
         // The skills a node may load (the agent's own, its lessons and its servers'): a graph names
         // them, a node is told to load them.
         resources.skills = core
@@ -1646,7 +1676,17 @@ impl Run<'_> {
                 description: s.description,
             })
             .collect();
+        // A resumed graph is the checkpoint's: its graph, its visits and its edits.
         let mut graph: Option<(serde_json::Value, serde_json::Value)> = None;
+        if let Some(o) = resumed.as_ref().and_then(|r| r.orchestrator.as_ref()) {
+            if core.node_deps.is_none() {
+                return Err(Error::msg(
+                    "this run ran in the Orchestrator mode, which a helper does not run",
+                ));
+            }
+            graph = Some((o["graph"].clone(), o["definition"].clone()));
+            p.graph = Some(Arc::new(Mutex::new(o.clone())));
+        }
         let mut laid_out: Option<Plan> = None;
         if graph_first {
             let (outcome, spent) =
@@ -1659,6 +1699,11 @@ impl Run<'_> {
                     definition,
                 } => {
                     laid_out = Some(graph_as_plan(&laid));
+                    p.graph = Some(Arc::new(Mutex::new(serde_json::json!({
+                        "graph": laid,
+                        "definition": definition,
+                        "visits": [],
+                    }))));
                     graph = Some((laid, definition));
                 }
                 GraphPlan::Empty { thought } => {
@@ -1826,7 +1871,9 @@ impl Run<'_> {
         // Each finished visit is a step of the trace. A node that fails ends the graph, not the
         // run: the answer is written from what was p.done.
         let mut graph_run: Option<OrchestratedRun> = None;
-        if let (Some((laid, definition)), Some(deps)) = (&graph, &core.node_deps) {
+        if let (Some((_, definition)), Some(deps), Some(state)) =
+            (&graph, &core.node_deps, p.graph.clone())
+        {
             if let Some(journal) = &self.journal {
                 journal.start_segment("g");
             }
@@ -1854,14 +1901,27 @@ impl Run<'_> {
                 elicitations: shared.elicitations.clone(),
                 thinking: self.thinking.clone(),
                 running: Mutex::new(vec![]),
+                run_tools: self.ctx.tools.clone(),
+                route: crate::pipeline::agents::RouteParts {
+                    config: self.ctx.config.clone(),
+                    r: self.ctx.r.clone(),
+                    model: self.ctx.planner_model.clone(),
+                    reasoning: self.ctx.reasoning.clone(),
+                },
             });
-            let log: Arc<Mutex<Vec<GraphVisit>>> = Arc::default();
+            // The visits the resumed run already has: answered from its record, not run again.
+            let recorded: Vec<serde_json::Value> = state.lock().unwrap()["visits"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let (notes, mut noted) = tokio::sync::mpsc::unbounded_channel();
             let mut reviser = GraphReviser::new(
                 Arc::new(self.ctx.clone()),
-                laid.clone(),
+                state.clone(),
                 goal,
                 resources.clone(),
                 core.orchestrator.clone(),
+                Some(notes.clone()),
             );
             // Edits while it runs: the person's messages are taken at each pause between waves.
             if self.ctx.take_round_updates.is_some() {
@@ -1869,35 +1929,28 @@ impl Run<'_> {
                 reviser.take_messages = Some(Arc::new(move || deliver("step")));
             }
             let reviser = Arc::new(reviser);
-            let ran =
-                run_orchestrated_graph(&self.ctx, goal, definition, node_run, log.clone(), reviser)
-                    .await;
-            let visits = std::mem::take(&mut *log.lock().unwrap());
-            let visited = visited_nodes(&visits);
-            for GraphVisit { step, .. } in visits {
-                p.iter += 1;
-                result.applied += step.tool_calls.iter().filter(|c| c.ok).count() as u32;
-                p.done.push(format!(
-                    "{} — {}",
-                    step.step.description,
-                    clip_for_log(&step.summary, 600)
-                ));
-                for c in step.tool_calls.iter().filter(|c| c.ok) {
-                    if core.builtins.contains(&c.name) {
-                        continue;
+            let ran = run_orchestrated_graph(
+                &self.ctx, goal, definition, node_run, &recorded, notes, reviser,
+            );
+            tokio::pin!(ran);
+            // Each finished visit is a step of the trace and a checkpoint, written before the
+            // graph goes on; so is an applied edit.
+            let ran = loop {
+                tokio::select! {
+                    ran = &mut ran => break ran,
+                    Some((n, taken)) = noted.recv() => {
+                        if let GraphNote::Visit(visit) = n {
+                            let GraphVisit { record, step } = *visit;
+                            if let Some(v) = state.lock().unwrap()["visits"].as_array_mut() {
+                                v.push(record);
+                            }
+                            self.take_visit(p, result, step);
+                        }
+                        self.checkpoint(p, result).await;
+                        let _ = taken.send(());
                     }
-                    p.findings.push(format!(
-                        "- {}: {}",
-                        c.name,
-                        clip_for_log(&c.output.to_string(), 600)
-                    ));
                 }
-                while p.findings.len() > 1 && len16(&p.findings.join("\n")) > 6000 {
-                    p.findings.remove(0);
-                }
-                result.trace.push(step);
-                result.steps = result.trace.len() as u32;
-            }
+            };
             let ran = ran?;
             if let Some(failure) = &ran.error {
                 let message = failure.to_string();
@@ -1909,9 +1962,18 @@ impl Run<'_> {
                     code: None,
                 });
                 // The answer says plainly which node failed, why, and what was never made.
+                let visits: Vec<serde_json::Value> = state.lock().unwrap()["visits"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
                 let (node_id, visit, cause) = failure_parts(failure);
                 p.done.push(render_graph_failure(
-                    definition, &visited, &message, node_id, visit, cause,
+                    definition,
+                    &visited_nodes(&visits),
+                    &message,
+                    node_id,
+                    visit,
+                    cause,
                 ));
             }
             graph_run = Some(ran);
