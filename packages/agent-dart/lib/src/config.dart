@@ -65,6 +65,12 @@ class AgentInputs {
   final bool? files;
 }
 
+/// `sessionRelay`'s object form: whether another instance may write to or stop the run.
+class SessionRelayConfig {
+  const SessionRelayConfig({this.control = true});
+  final bool control;
+}
+
 class AgentConfig {
   AgentConfig({
     required this.model,
@@ -86,6 +92,8 @@ class AgentConfig {
     this.describeState,
     this.memory,
     this.sessionId,
+    this.sessionLock,
+    this.sessionRelay,
     this.maxIterations,
     this.maxStepsPerTask,
     this.maxRevisions,
@@ -174,6 +182,29 @@ class AgentConfig {
   final Future<String?> Function()? describeState;
   final ContextStore? memory;
   final String? sessionId;
+
+  /// One session, one runner across the app's instances. With a `memory` the instances share (a
+  /// store with a `SyncScope`: `SharedStore`), a run holds the session's lock for its whole
+  /// duration, and the instance holding it relays the run to the others (`watchSession`). A
+  /// second run of the same session - in another instance, or in this one:
+  /// - `'wait'` (default): waits for the first to end - `session.busy` says so (and where it
+  ///   runs), `session.acquired` when it may go; it reads the session's memory only then.
+  ///   Stopping the run ends the wait.
+  /// - `'fail'`: `run()` throws `SessionBusyError` at once; nothing of the run happens.
+  /// - `'off'`: no lock and no relay - two instances may run one session at once.
+  ///
+  /// Without a shared `memory` (an in-memory store, or none) nothing is locked; a scope whose tab
+  /// has no lock manager locks nothing either (one warning). A subagent of the run that uses the
+  /// same session runs under the run's hold.
+  final String? sessionLock;
+
+  /// What the instance that holds a session's lock offers the others (`watchSession`). Default
+  /// `SessionRelayConfig()` (control on): the run is relayed - its events, once an instance asks,
+  /// and a replay for one that joins late - and another instance may send it a message (marked
+  /// `origin: 'another-tab'` on `message.queued` / `message.delivered`) or stop it, through the
+  /// run's `control`. `SessionRelayConfig(control: false)`: watched, never steered. `false`: the
+  /// lock only, nothing relayed.
+  final Object? sessionRelay;
 
   /// Hard cap on executed steps incl. replans (default 8).
   final int? maxIterations;
@@ -329,6 +360,8 @@ class AgentConfig {
     Future<String?> Function()? describeState,
     ContextStore? memory,
     String? sessionId,
+    String? sessionLock,
+    Object? sessionRelay,
     int? maxIterations,
     int? maxStepsPerTask,
     int? maxRevisions,
@@ -394,6 +427,8 @@ class AgentConfig {
     describeState: clear.contains('describeState') ? null : (describeState ?? this.describeState),
     memory: clear.contains('memory') ? null : (memory ?? this.memory),
     sessionId: clear.contains('sessionId') ? null : (sessionId ?? this.sessionId),
+    sessionLock: clear.contains('sessionLock') ? null : (sessionLock ?? this.sessionLock),
+    sessionRelay: clear.contains('sessionRelay') ? null : (sessionRelay ?? this.sessionRelay),
     maxIterations: clear.contains('maxIterations') ? null : (maxIterations ?? this.maxIterations),
     maxStepsPerTask: clear.contains('maxStepsPerTask')
         ? null

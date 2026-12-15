@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Several instances of one store (the browser core's tabs): `sessionLock` (`wait` / `fail` /
+  `off`, `SessionBusyError`), `sessionRelay` (`SessionRelayConfig`), `watchSession`, the storage
+  notices (`StorageChange`, `postStorageChange`, `onStorageChange`), the events `session.busy` /
+  `session.acquired` and `origin` on `message.queued` / `message.delivered`; the platform as a
+  seam (`SyncTab`, `SessionLock`, `SyncChannel`, `SyncScope`, `SharedStore`) with
+  `MemorySyncOrigin` and `singleInstanceSyncTab` here.
 - The provider types `openrouter`, `qwen` and `kimi` (Qwen's and Kimi's two regions:
   `regionBaseUrl`); an assistant turn's reasoning sent back as `reasoning_content` the way each
   provider's AI SDK package sends it (DeepSeek, Kimi, Qwen, any OpenAI-compatible server), and no

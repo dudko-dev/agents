@@ -97,6 +97,14 @@ avoided goes in the README.
   `test/viewer_test.dart` with the context meter and the saved chats' list);
   `composer/save_attachments.dart`; `SembastVfsStore` in `store/chat_store.dart`.
   `test/files_test.dart` (the chat with a workspace, a fake surface, 320 / 390 px).
+- `lib/src/sync/` — the platforms of the core's session lock, relay and notices: `sync.dart`
+  (`openSyncScope`), `sync_platform.dart` (conditional export), `sync_web.dart` (Web Locks +
+  `BroadcastChannel`), `sync_io.dart` (Android / iOS: `singleInstanceSyncTab`; desktop:
+  `file_sync.dart` - an OS file lock per session with an in-process table, since fcntl locks
+  belong to the process, and a mailbox directory as the relay, its reasons in its header). The
+  stores and `ProviderCredentialStore` take `sync:` and post notices. Tests:
+  `test/file_sync_test.dart` (two real processes through `test/helpers/lock_holder.dart`, a
+  SIGKILL), `test/web/sync_web_test.dart` (Chrome).
 - `lib/src/store/chat_binding.dart` — `ChatBinding`, `isChatId`, `ChatChangeCause`: a port of
   agent-web-ui's `chat-binding.ts` (`AgentChat`'s `chatId` / `onChatChange`); a change to one is
   made in the other. `test/chat_binding_test.dart`.
@@ -251,5 +259,8 @@ not a skill skipped, a bad name never written, Undo once); a model on the device
 unsupported device never reaching the engine, a superseded load and `dispose` freeing the model;
 no recognizer built and nothing asked before the microphone button is tapped, leaving the chat or
 turning the button off aborting the recognizer - `test/local_model_test.dart`,
-`test/voice_test.dart`, `test/web/browser_recognizer_web_test.dart`): each guard has a test, and a change to one needs a mutation check (break it, see
+`test/voice_test.dart`, `test/web/browser_recognizer_web_test.dart`) and the session lock's
+platforms (two holders never at once - in one process and across processes -, a dead holder's
+lock freed, a notice never the data, a window never hearing its own message - `test/file_sync_test.dart`,
+`test/web/sync_web_test.dart`): each guard has a test, and a change to one needs a mutation check (break it, see
 a test fail).

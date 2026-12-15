@@ -692,6 +692,46 @@ card asks for it.
   of its own: `AgentChat(toolCardBuilder: (context, call, message) => ...)` draws a card for the
   tool calls the host says are memory, above the answer's text (`TranscriptOptions.showToolCards`).
 
+### Several windows or tabs on one store
+
+Two instances of an app on one database - two windows of a desktop app, two tabs of the web page
+- never run one conversation at once, and each hears what the other changed (the core's
+`sessionLock`, `sessionRelay`, `watchSession` and storage notices; the Dart core's README has the
+semantics). `openSyncScope(dbName: 'dudko-agent.db')` gives this platform's `SyncScope`; hand it
+to the stores as `sync:` and the memory becomes shared:
+
+```dart
+final sync = await openSyncScope();
+final memory = SembastContextStore(db, sync: sync);       // runs of one session take turns
+final chats = ChatStore(db, sync: sync);                   // saves / renames / deletes are told
+final keys = ProviderCredentialStore(vault, sync: sync);   // "credentials changed", never which
+final off = onStorageChange(sync, (c) { if (c.kind == 'chats') reloadList(); });
+final watch = watchSession(sync, sessionId: 's1', onEvent: show);   // the other window's run
+```
+
+`SembastSkillStore`, `SembastRunStore` and `SembastVfsStore` take `sync:` too. A notice names a
+kind, an operation, a key and a namespace - never the data, and no key for credentials or OAuth.
+
+What holds the lock, per platform:
+
+- **Web**: Web Locks (`navigator.locks`, the lock's name the browser core's) and `BroadcastChannel`
+  - a tab running the browser core on the same origin and database takes turns with this one.
+- **Desktop** (Linux, macOS, Windows): an OS file lock (`RandomAccessFile.lock`) on a file per
+  session under `<app support>/<dbName>.sync/locks` - the OS frees it when the process dies, a
+  crashed window never keeps a conversation. The relay is a mailbox directory beside it
+  (`channels/`): a message is a file written and renamed into place, read by the other windows
+  every 40 ms in each writer's order, swept after 30 s, 8 MB at most. Chosen over a loopback socket
+  because it has the database's own trust boundary (the app's support directory, as a
+  `BroadcastChannel` is bounded by its origin): a port on 127.0.0.1 is open to every process and
+  user on the machine and would need a secret of its own, and nobody has to be the server.
+- **Android / iOS**: one instance of an app runs at a time, so the lock is always given at once
+  (`singleInstanceSyncTab`) and there is nobody to tell - the same API.
+
+Limits: sembast keeps the database in memory once it is open, so on a desktop another window's
+writes are seen when the database is opened again - the notices say when to. Isolates in ONE
+process are not kept apart (the OS lock belongs to the process, the package's own table to an
+isolate): run one process's agents in one isolate.
+
 ## Not yet
 
 The other chat parts of the React package: generated media, the rest of voice (read aloud, voice
@@ -705,7 +745,7 @@ Where the composer's dictation differs from the web's: off the web there is no d
 `ModelLoadBar` has no default text (the web's falls back to an English "Loading model…": the
 catalogs have no such label).
 And in the core: a graph's skills; an on-device ENGINE (the seam is there, an engine is the
-host's); speech in an attachment (the core's transcription); other tabs / several windows on one conversation.
+host's); speech in an attachment (the core's transcription).
 
 ## Develop
 

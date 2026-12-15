@@ -42,6 +42,8 @@ import '../sandbox/sandbox.dart';
 import '../subagent/dynamic.dart';
 import '../subagent/dynamic_shared.dart';
 import '../subagent/tool.dart';
+import '../sync/session.dart';
+import '../sync/tab.dart';
 import '../tiers.dart';
 import '../tools/approval.dart';
 import '../tools/ask_user.dart';
@@ -671,10 +673,32 @@ class Agent implements HelperAgent {
 
   /// Summarise the stored transcript (needs `memory`) now, whatever its size (`force`, default
   /// true): the before / after size and what the summary cost. A manual call (`/compact`).
-  Future<CompactResult> compact({String? sessionId, AbortSignal? signal, bool force = true}) async {
+  ///
+  /// With a session lock (`sessionLock`, a shared `memory`) it waits for a run of the session
+  /// that is going ([wait], default true; [signal] ends the wait), or - [wait] false - throws
+  /// [SessionBusyError] at once: a summary written over a running turn would lose it.
+  Future<CompactResult> compact({
+    String? sessionId,
+    AbortSignal? signal,
+    bool force = true,
+    bool wait = true,
+  }) async {
     final memory = config.memory;
     if (memory == null) return const CompactResult();
     final id = sessionId ?? _cfg.sessionId;
+    final hold = await _lockSession(
+      RunOptions(sessionId: id, signal: signal),
+      !wait || _lockMode == 'fail' ? 'fail' : 'wait',
+    );
+    try {
+      return await _compactSession(id, signal, force);
+    } finally {
+      await hold?.release();
+    }
+  }
+
+  Future<CompactResult> _compactSession(String id, AbortSignal? signal, bool force) async {
+    final memory = config.memory!;
     final transcript = await memory.load(id);
     final beforeTokens = estimateMessagesTokens(transcript);
     var spent = Usage.empty;
@@ -830,20 +854,128 @@ class Agent implements HelperAgent {
   Future<RunResult> run(String goal, [RunOptions opts = const RunOptions()]) async {
     final port = opts.control;
     final track = _RunTrack();
-    RunResult result;
+    SessionHold? hold;
     try {
-      result = await _runCore(goal, opts, port, track);
+      hold = await _lockSession(opts);
     } catch (err) {
-      // Unreachable by design (the core reports its own failures), but a run with a checkpoint
-      // must still be closed out, not left looking as if it is executing.
-      port?.detach();
-      track.error ??= errorMessage(err);
-      await track.complete?.call(null);
-      rethrow;
+      if (opts.signal?.aborted != true) rethrow;
+      // Stopped while it waited: the run never started.
+      _announce(opts.onEvent, StoppedEvent());
+      return RunResult(
+        runId: opts.resumeFromRunId ?? opts.runId ?? randomUuid(),
+        goal: goal.trim(),
+        plan: const Plan(thought: '', steps: []),
+        trace: [],
+        stopped: true,
+      );
     }
-    if (port != null) result.undelivered = port.detach();
-    await track.complete?.call(result);
-    return result;
+    if (hold != null) {
+      final held = hold;
+      track.hold = held;
+      track.end = (stopped) {
+        track.relay?.end(stopped);
+        return held.release();
+      };
+    }
+    var stopped = false;
+    try {
+      RunResult result;
+      try {
+        result = await _runCore(goal, opts, port, track);
+      } catch (err) {
+        // Unreachable by design (the core reports its own failures), but a run with a checkpoint
+        // must still be closed out, not left looking as if it is executing.
+        port?.detach();
+        track.error ??= errorMessage(err);
+        await track.complete?.call(null);
+        rethrow;
+      }
+      if (port != null) result.undelivered = port.detach();
+      await track.complete?.call(result);
+      stopped = result.stopped;
+      return result;
+    } finally {
+      // Its last write is done: the other instances hear it is over, and the session is free -
+      // before run() completes, so the next run of the session finds it free.
+      await track.end?.call(stopped);
+    }
+  }
+
+  // ── `sessionLock` ──
+
+  /// The scope a shared `memory` lives in (null: nothing is shared, nothing is locked).
+  SyncScope? get _sharedScope {
+    final memory = config.memory;
+    return memory is SharedStore ? (memory as SharedStore).sync : null;
+  }
+
+  String get _lockMode => config.sessionLock ?? 'wait';
+  bool _warnedNoLocks = false;
+  bool _warnedBusy = false;
+
+  void _announce(AgentEventHandler? onEvent, AgentEvent event) {
+    try {
+      onEvent?.call(event);
+    } catch (_) {
+      // A bad handler must not break the run.
+    }
+  }
+
+  SessionHold? _noLocks(String why) {
+    if (!_warnedNoLocks) {
+      _warnedNoLocks = true;
+      log.warn('sessionLock: $why - runs of one session in two instances are not kept apart');
+    }
+    return null;
+  }
+
+  /// `sessionLock`: take the session's lock before the run reads or writes anything of it, so
+  /// that what the lookups see is what the run before it left. Null when nothing is locked (no
+  /// shared memory, `'off'`, no lock manager, or the caller already holds it - a subagent).
+  /// Throws [SessionBusyError] (`'fail'`) and an [AbortError] (stopped while it waited).
+  Future<SessionHold?> _lockSession(RunOptions given, [String? mode]) async {
+    final scope = _sharedScope;
+    if (scope == null || _lockMode == 'off') return null;
+    // A malformed id is refused before any wait, as without the lock.
+    if (given.runId != null) assertSafeRunId(given.runId, 'runId');
+    final sessionId = given.resumeFromRunId != null
+        ? (await resolveResume(config.persistence, given.resumeFromRunId))!.sessionId
+        : (given.sessionId ?? _cfg.sessionId);
+    final name = sessionLockName(scope.dbName, sessionId);
+    if (sessionLocksOf().contains(name)) return null;
+    final locks = scope.tab.locks;
+    if (locks == null) return _noLocks('this platform has no lock manager');
+    final taken = await acquireSessionLock(
+      locks: locks,
+      tab: scope.tab,
+      name: name,
+      sessionId: sessionId,
+      mode: mode ?? (_lockMode == 'fail' ? 'fail' : 'wait'),
+      signal: given.signal,
+      onBusy: (heldBy) {
+        // Said once per agent where a host may not listen for `session.busy`: a run that waits
+        // with nothing on screen looks hung.
+        final where = heldBy == 'this-tab' ? 'in this tab' : 'in another tab';
+        if (!_warnedBusy) {
+          _warnedBusy = true;
+          log.warn(
+            'session "$sessionId" is already running $where: this run waits for it (sessionLock \'wait\'; \'fail\' refuses, \'off\' runs both)',
+          );
+        } else {
+          log.info('session "$sessionId" is running $heldBy; waiting for it');
+        }
+        _announce(given.onEvent, SessionBusyEvent(sessionId, heldBy));
+      },
+    );
+    // The platform refused the lock: as if there were none.
+    final hold = taken.hold;
+    if (taken.unavailable != null || hold == null) {
+      return _noLocks('the lock manager refused (${errorMessage(taken.unavailable)})');
+    }
+    if (taken.waitedMs != null) {
+      _announce(given.onEvent, SessionAcquiredEvent(sessionId, taken.waitedMs!));
+    }
+    return hold;
   }
 
   Future<RunResult> _runCore(
@@ -860,6 +992,31 @@ class Agent implements HelperAgent {
     // A resumed run is the SAME run: its goal, session and id come from the checkpoint.
     final sessionId = resumed?.sessionId ?? opts.sessionId ?? cfg.sessionId;
     final runId = resumed?.runId ?? ownRunId ?? randomUuid();
+    final hold = track.hold;
+    final scope = _sharedScope;
+    if (hold != null && scope != null && sessionLockName(scope.dbName, sessionId) != hold.name) {
+      throw StateError(
+        'persistence changed the session of run "$runId" while it waited for it; refusing to run it',
+      );
+    }
+    // The session's runner relays the run to the other instances and answers them (a message, a
+    // stop).
+    final relayConfig = config.sessionRelay;
+    if (hold != null && scope != null && relayConfig != false) {
+      track.relay = startSessionRelay(
+        tab: scope.tab,
+        dbName: scope.dbName,
+        sessionId: sessionId,
+        runId: runId,
+        remoteControl: relayConfig is SessionRelayConfig ? relayConfig.control : true,
+        control: opts.control,
+        signal: opts.signal,
+      );
+    }
+    final relay = track.relay;
+    if (relay != null) opts = _withSignal(opts, relay.signal);
+    // What the run's subagents run under: its callers' locks and its own.
+    final sessionLocks = <String>[...sessionLocksOf(), ?hold?.name];
     // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events of
     // one attempt from 1 - (attempt, seq) is their total order across crashes.
     final attempt = resumed != null ? resumeAttemptOf(resumed) : 1;
@@ -886,6 +1043,7 @@ class Agent implements HelperAgent {
       } catch (_) {
         // A bad handler must not break the run.
       }
+      relay?.event(event);
     }
 
     // The resumed attempt goes on record before it says anything: a crash before its first
@@ -1128,6 +1286,7 @@ class Agent implements HelperAgent {
     final tools = wrapToolsForRun(
       {...baseTools, ...builtins},
       WrapToolsOptions(
+        sessionLocks: () => sessionLocks,
         pictures: pictureDesk,
         mcpSkills: mcpSkillsActing,
         fetched: fetched,
@@ -1157,7 +1316,7 @@ class Agent implements HelperAgent {
       final taken = port.drain();
       for (final m in taken) {
         userUpdates.add((text: m.text, reconciled: false));
-        emit(MessageDeliveredEvent(m.id, m.text, at));
+        emit(MessageDeliveredEvent(m.id, m.text, at, origin: m.origin));
         log.info('message from the user (delivered at $at):', m.text);
         // A context sent with the message replaces the run's: only the latest one is shown.
         final sent = m.context != null ? cleanPageContext(m.context, pageContextConfig) : null;
@@ -2226,7 +2385,29 @@ class Agent implements HelperAgent {
 class _RunTrack {
   String? error;
   Future<void> Function(RunResult? result)? complete;
+
+  /// The session's lock this run holds, and its relay (`sessionLock`, `sessionRelay`).
+  SessionHold? hold;
+  SessionRelay? relay;
+
+  /// Say the run is over to the other instances and give the lock back.
+  Future<void> Function(bool stopped)? end;
 }
+
+/// [opts] with another signal (the relay's: the host's and another instance's stop).
+RunOptions _withSignal(RunOptions o, AbortSignal signal) => RunOptions(
+  onEvent: o.onEvent,
+  signal: signal,
+  sessionId: o.sessionId,
+  control: o.control,
+  planning: o.planning,
+  runId: o.runId,
+  resumeFromRunId: o.resumeFromRunId,
+  mode: o.mode,
+  images: o.images,
+  files: o.files,
+  thinking: o.thinking,
+);
 
 /// `splitComplexityTag` with the parse module's shape.
 ({String description, String? complexity}) splitComplexityTagOf(String step) {
@@ -2248,6 +2429,15 @@ Future<Agent> createAgent(AgentConfig config) async {
   // A bad mode or orchestrator setting is a configuration error, here and not mid-run.
   resolveAgentMode(config.mode);
   final orchestratorSettings = resolveOrchestrator(config.orchestrator);
+  // One session, one runner (`sessionLock`): a bad mode is a configuration error.
+  final lockMode = config.sessionLock ?? 'wait';
+  if (!sessionLockModes.contains(lockMode)) {
+    throw ArgumentError('unknown sessionLock "$lockMode" (${sessionLockModes.join(' | ')})');
+  }
+  final relay = config.sessionRelay;
+  if (relay != null && relay != false && relay is! SessionRelayConfig) {
+    throw ArgumentError('sessionRelay must be false or SessionRelayConfig');
+  }
   final log = AgentLogger(cfg.logLevel, config.logger);
   Future<LanguageModel> build(StageInput? override, String stage) => buildModelFromStage(
     resolveStage(config.model, override, stage),
