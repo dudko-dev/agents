@@ -718,7 +718,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                   semanticLabel: 'Window',
                   value: s.contextWindowTokens,
                   options: [
-                    SelectOption(0, 'auto (${shortTokens(modelWindow ?? defaultWindow)})'),
+                    SelectOption(0, 'auto (${shortTokens(modelWindow ?? demoWindow)})'),
                     for (final n in {
                       ..._windows,
                       if (s.contextWindowTokens > 0) s.contextWindowTokens,

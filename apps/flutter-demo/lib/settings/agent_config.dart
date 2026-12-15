@@ -20,7 +20,7 @@ class SettingsEffect {
     this.strongMissingKey,
     this.decision = false,
     this.decisionNeedsGoogleModel = false,
-    this.window = defaultWindow,
+    this.window = demoWindow,
   });
 
   /// The tier models that are built and in the agent's config.
@@ -95,7 +95,7 @@ SettingsEffect effectOf(
     decisionNeedsGoogleModel: wantsDecision && hasGoogleKey && !googleStage,
     window: s.contextWindowTokens > 0
         ? s.contextWindowTokens
-        : (modelWindow ?? model.contextWindow ?? defaultWindow),
+        : (modelWindow ?? model.contextWindow ?? demoWindow),
   );
 }
 

@@ -33,7 +33,7 @@ const chatThemes = ['auto', 'light', 'dark'];
 const tierAuto = 'auto';
 
 /// The model's window when it is not known.
-const defaultWindow = 128000;
+const demoWindow = 128000;
 
 /// Example skills (agentskills.io shape): the web demo's one that is not about its board or its
 /// chess game.

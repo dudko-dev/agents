@@ -39,10 +39,7 @@ void main() {
     expect(c.limits, isNull, reason: 'no token budget');
     expect(c.maxToolCalls, isNull);
     expect(c.compaction?.auto, isTrue);
-    expect(
-      c.compaction?.contextWindowTokens,
-      _model('google-flash').contextWindow ?? defaultWindow,
-    );
+    expect(c.compaction?.contextWindowTokens, _model('google-flash').contextWindow ?? demoWindow);
     expect(c.planning, isNull, reason: 'planning as the core decides');
     expect(c.replan, isNull);
     expect(c.synthesize, isNull);
