@@ -121,6 +121,9 @@ export 'src/subagent/dynamic_shared.dart'
         SpawnReservation,
         SpawnBudget,
         createSpawnGate;
+export 'src/subagent/protocol.dart';
+export 'src/subagent/worker.dart';
+export 'src/subagent/workers.dart';
 export 'src/subagent/tool.dart'
     show createSubagentTool, SubagentToolOptions, SubagentProfile, subagentWorkerOf;
 export 'src/thinking.dart';

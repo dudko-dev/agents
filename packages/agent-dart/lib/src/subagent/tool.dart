@@ -5,9 +5,10 @@
 //
 // The parent sees `subagent.start` / `subagent.event` / `subagent.complete` / `subagent.error`
 // events, and the child's tokens are charged to the parent run (a `usage` event with phase
-// 'subagent'), so the parent's limits apply. The browser core can also run a child in a Web
-// Worker (`worker`); the Dart port runs every child in-process (README, "Where the Dart port
-// differs").
+// 'subagent'), so the parent's limits apply. With `worker` the child runs isolated instead - on
+// the VM in an isolate per task (`subagentIsolateWorker`), the browser core's Web Worker - built
+// from a serializable `workerConfig`, the parent's host tools proxied back and run here behind
+// the parent's consent gate (`subagent/protocol.dart`, `worker.dart`).
 
 import 'dart:async';
 
@@ -18,6 +19,7 @@ import '../config.dart';
 import '../events.dart';
 import '../json.dart';
 import '../loop_types.dart';
+import '../providers/registry.dart';
 import '../tools/ask_user.dart';
 import '../tools/tool.dart';
 import '../tools/wrap.dart';
@@ -25,12 +27,14 @@ import '../util.dart';
 import '../wait_clock.dart';
 import 'dynamic.dart';
 import 'dynamic_shared.dart';
+import 'protocol.dart';
+import 'worker.dart';
 
 /// A named way to run the same subagent (`SubagentProfile`). Its config is laid OVER the base
 /// `config` by [SubagentProfile.apply]; the PARENT model picks one per call with the optional
 /// `profile` argument.
 class SubagentProfile {
-  const SubagentProfile({required this.description, this.apply});
+  const SubagentProfile({required this.description, this.apply, this.workerConfig});
 
   /// When to pick this profile - shown to the parent model, which chooses by it.
   final String description;
@@ -38,13 +42,19 @@ class SubagentProfile {
   /// The fields this profile changes, laid over the base config (a cheaper model, thinking,
   /// other limits, another system prompt, a narrower tool set).
   final AgentConfig Function(AgentConfig base)? apply;
+
+  /// Worker subagent: the fields laid over `workerConfig` (a set field wins; the model always).
+  final SubagentWorkerConfig? workerConfig;
 }
 
 class SubagentToolOptions {
   const SubagentToolOptions({
     required this.name,
     required this.description,
-    required this.config,
+    this.config,
+    this.worker,
+    this.workerConfig,
+    this.credentials,
     this.tools,
     this.maxConcurrent,
     this.timeoutMs,
@@ -59,8 +69,20 @@ class SubagentToolOptions {
   /// What the subagent is for - the parent model reads this to decide when to delegate.
   final String description;
 
-  /// The child agent's config (models, tools, ...).
-  final AgentConfig config;
+  /// The child agent's config (models, tools, ...), for a child in this isolate. Exactly one of
+  /// [config] and [worker].
+  final AgentConfig? config;
+
+  /// Worker subagent: builds a fresh worker per delegated task (`subagentIsolateWorker(...)` on
+  /// the VM). The child is built there from [workerConfig].
+  final SubagentWorkerPort Function()? worker;
+
+  /// Worker subagent: the child's serializable config.
+  final SubagentWorkerConfig? workerConfig;
+
+  /// Resolves `workerConfig.model.credentialRef` here; the key is posted to the worker for that
+  /// one task and never stored there.
+  final CredentialStore? credentials;
 
   /// Host tools the subagent may call: merged into the child's tools, each call passing the
   /// PARENT's consent gate.
@@ -139,6 +161,26 @@ AgentTool createSubagentTool(
   final create = createAgent ?? runner.createAgent;
   final profiles = opts.profiles ?? const {};
   final profileNames = profiles.keys.toList();
+  if ((opts.config == null) == (opts.worker == null)) {
+    throw ArgumentError(
+      'subagent "${opts.name}": pass exactly one of `config` (in-process) or `worker`',
+    );
+  }
+  if (opts.worker != null && opts.workerConfig == null) {
+    throw ArgumentError('subagent "${opts.name}": a worker subagent needs `workerConfig`');
+  }
+  for (final e in profiles.entries) {
+    if (opts.worker != null && e.value.apply != null) {
+      throw ArgumentError(
+        'subagent "${opts.name}": profile "${e.key}" sets `config`, which does not apply to a worker subagent — use `workerConfig`',
+      );
+    }
+    if (opts.worker == null && e.value.workerConfig != null) {
+      throw ArgumentError(
+        'subagent "${opts.name}": profile "${e.key}" sets `workerConfig`, which does not apply to an in-process subagent — use `config`',
+      );
+    }
+  }
   for (final e in profiles.entries) {
     if (e.key.trim().isEmpty) {
       throw ArgumentError('subagent "${opts.name}": a profile needs a non-empty name');
@@ -272,7 +314,45 @@ AgentTool createSubagentTool(
         },
       );
       try {
-        final base = profile?.apply?.call(opts.config) ?? opts.config;
+        if (opts.worker != null) {
+          final outcome =
+              await _runInWorker(
+                opts,
+                task,
+                controller.signal,
+                (e) {
+                  waits.see(e.toJson());
+                  emit(
+                    SubagentEventEvent(id: id, name: opts.name, event: adoptSubagentEvent(e, id)),
+                  );
+                },
+                gatedHostTools(runCtx),
+                profile,
+                clock,
+              ).catchError((Object err) {
+                if (stoppedByUser) {
+                  throw StateError(
+                    'subagent "${opts.name}" was stopped by the user before it finished — carry on without its result, or take another approach',
+                  );
+                }
+                if (timedOut) {
+                  throw StateError('subagent "${opts.name}" timed out after ${opts.timeoutMs} ms');
+                }
+                throw err;
+              });
+          runCtx?.addUsage(outcome.usage);
+          emit(
+            SubagentCompleteEvent(
+              id: id,
+              name: opts.name,
+              text: outcome.text,
+              usage: outcome.usage,
+            ),
+          );
+          return clip(outcome.text, outputMax);
+        }
+        final config = opts.config!;
+        final base = profile?.apply?.call(config) ?? config;
         // One child per task: its host tools are gated by THIS parent run.
         final childConfig = base.copyWith(tools: {...?base.tools, ...gatedHostTools(runCtx)});
         // A child the host lets ask (`askUser` in its config) asks through THIS run.
@@ -349,3 +429,119 @@ final _workerMarks = Expando<({Map<String, String> profiles, bool remote})>('sub
 /// and whether it runs on a server. Null for any other tool.
 ({Map<String, String> profiles, bool remote})? subagentWorkerOf(AgentTool? tool) =>
     tool == null ? null : _workerMarks[tool];
+
+/// The JSON-safe input schema of a host tool, for the worker's proxy.
+Future<List<Map<String, Object?>>> _proxiedSpecs(ToolSet tools) async => [
+  for (final e in tools.entries)
+    ProxiedToolSpec(
+      name: e.key,
+      description: e.value.description ?? '',
+      inputSchema: toCloneable(e.value.inputSchema),
+      readOnly: e.value.readOnly,
+    ).toJson(),
+];
+
+Future<Map<String, Object?>> _workerConfigFor(
+  SubagentToolOptions opts,
+  SubagentProfile? profile,
+) async {
+  final cfg = opts.workerConfig!.overlay(profile?.workerConfig);
+  String? apiKey;
+  final ref = cfg.model.credentialRef;
+  if (ref != null && cfg.model.apiKey == null && opts.credentials != null) {
+    apiKey = await opts.credentials!.getApiKey(ref);
+    if (apiKey == null) throw StateError('no API key stored under "$ref" for the subagent');
+  }
+  return cfg.toJson(apiKey: apiKey);
+}
+
+/// Post one task to a fresh worker and wait for it (`runInWorker` of `subagent/tool.ts`).
+Future<({String text, Usage usage})> _runInWorker(
+  SubagentToolOptions opts,
+  String task,
+  AbortSignal signal,
+  void Function(AgentEvent event) forward,
+  ToolSet hostTools,
+  SubagentProfile? profile,
+  WaitClock clock,
+) async {
+  if (signal.aborted) throw AbortError('The subagent was aborted');
+  final config = await _workerConfigFor(opts, profile);
+  final proxied = await _proxiedSpecs(hostTools);
+  // Stopped while the config was being resolved (a credential read): the abort has fired.
+  if (signal.aborted) throw AbortError('The subagent was aborted');
+  final worker = opts.worker!();
+  final done = Completer<({String text, Usage usage})>();
+  var settled = false;
+  void Function()? unwatch;
+  void Function()? removeAbort;
+  void finish(void Function() fn) {
+    if (settled) return;
+    settled = true;
+    unwatch?.call();
+    removeAbort?.call();
+    // A worker is single-use: terminating frees its memory.
+    worker.terminate();
+    fn();
+  }
+
+  Future<void> callHostTool(Object? callId, Object? name, Object? input) async {
+    final t = name is String ? hostTools[name] : null;
+    try {
+      if (t == null || t.execute == null) throw StateError('unknown host tool "$name"');
+      final output = await t.execute!(
+        input,
+        ToolCallOptions(toolCallId: '$callId', abortSignal: signal),
+      );
+      if (!settled) {
+        worker.post(
+          toCloneable({'type': 'tool-result', 'callId': callId, 'ok': true, 'output': output}),
+        );
+      }
+    } catch (err) {
+      if (!settled) {
+        worker.post({
+          'type': 'tool-result',
+          'callId': callId,
+          'ok': false,
+          'output': errorMessage(err),
+        });
+      }
+    }
+  }
+
+  removeAbort = signal.addListener(() {
+    if (!settled) worker.post({'type': 'abort'});
+    finish(() => done.completeError(AbortError('The subagent was aborted')));
+  });
+  worker.listen((message) {
+    if (settled || message is! Map) return;
+    switch (message['type']) {
+      case 'event':
+        forward(workerEventOf(message['event']));
+      case 'tool-call':
+        unawaited(callHostTool(message['callId'], message['name'], message['input']));
+      case 'done':
+        final usage = message['usage'];
+        finish(
+          () => done.complete((
+            text: '${message['text'] ?? ''}',
+            usage: usage is Map ? Usage.fromJson(Map<String, Object?>.from(usage)) : Usage.empty,
+          )),
+        );
+      case 'error':
+        finish(() => done.completeError(StateError('${message['error']}')));
+    }
+  }, (reason) => finish(() => done.completeError(StateError('subagent worker failed: $reason'))));
+  // A host tool the child calls runs HERE, behind this run's consent gate: while this run waits
+  // for a person its clock is stopped, and the worker is told, so a step of the child waiting for
+  // a host tool's result does not run out of time meanwhile.
+  void tell(bool waiting) {
+    if (!settled) worker.post({'type': 'tool-wait', 'waiting': waiting});
+  }
+
+  unwatch = clock.watch(tell);
+  if (clock.paused) tell(true);
+  worker.post({'type': 'run', 'task': task, 'config': config, 'proxied': proxied});
+  return done.future;
+}
