@@ -255,8 +255,8 @@ void main() {
     expect(find.text('Header value'), findsNothing);
     await guidelines(tester);
     // An address that is not one: said, nothing saved.
-    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'docs');
-    await tester.enterText(find.widgetWithText(TextField, 'Address (https)'), 'ftp://x');
+    await tester.enterText(find.byKey(const ValueKey('mcp-name')), 'docs');
+    await tester.enterText(find.byKey(const ValueKey('mcp-url')), 'ftp://x');
     await tester.tap(find.text('Save'));
     await tester.pump();
     expect(find.textContaining('not an http(s) address'), findsOneWidget);

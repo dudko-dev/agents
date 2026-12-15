@@ -419,7 +419,9 @@ class ChatToolName extends StatelessWidget {
 }
 
 /// A one-line field of a card (`.awr-question__input`): 40 px high, a 1 px border and an 8 px
-/// corner on the background; focused, the accent border and the focus ring.
+/// corner on the background; focused, the accent border and the focus ring. [minHeight] and
+/// [fontSize] draw a settings form's `.input` (44 px, 16 px words); the padding is the field's own,
+/// so the whole box is its tap target.
 class ChatTextField extends StatefulWidget {
   const ChatTextField({
     super.key,
@@ -431,7 +433,11 @@ class ChatTextField extends StatefulWidget {
     this.onSubmitted,
     this.obscureText = false,
     this.focusNode,
+    this.minHeight = 40,
+    this.fontSize = 14,
   });
+  final double minHeight;
+  final double fontSize;
   final TextEditingController controller;
   final bool autofocus;
   final String? semanticLabel;
@@ -471,9 +477,8 @@ class _ChatTextFieldState extends State<ChatTextField> {
     final t = AgentChatTheme.of(context);
     final on = _focus.hasFocus;
     return Container(
-      constraints: const BoxConstraints(minHeight: 40),
+      constraints: BoxConstraints(minHeight: widget.minHeight),
       alignment: AlignmentDirectional.centerStart,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       foregroundDecoration: chatFocusRing(t, on, 8),
       decoration: BoxDecoration(
         color: t.bg,
@@ -487,13 +492,22 @@ class _ChatTextFieldState extends State<ChatTextField> {
           focusNode: _focus,
           autofocus: widget.autofocus,
           obscureText: widget.obscureText,
-          style: t.text(size: 14),
+          style: t.text(size: widget.fontSize),
           cursorColor: t.accent,
           onChanged: widget.onChanged,
           onSubmitted: widget.onSubmitted,
-          decoration: InputDecoration.collapsed(
+          decoration: InputDecoration(
+            isDense: true,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: math.max(8, (widget.minHeight - 2 - widget.fontSize * 1.5) / 2),
+            ),
             hintText: widget.hintText,
-            hintStyle: t.text(size: 14, color: t.muted),
+            hintStyle: t.text(size: widget.fontSize, color: t.muted),
           ),
         ),
       ),
