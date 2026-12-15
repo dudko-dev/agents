@@ -230,6 +230,9 @@ class DemoBackupIo implements BackupIo {
   Future<void> deleteFile(String path) async => workspace.delete(path);
 
   @override
+  Future<List<String>> filePaths() async => [for (final f in await workspace.list()) f.path];
+
+  @override
   Future<List<String>> keyRefs() async => [for (final b in await _keys.bindings()) b.ref];
 
   @override

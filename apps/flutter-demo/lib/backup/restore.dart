@@ -62,6 +62,9 @@ abstract class RestoreTarget {
   });
   Future<void> deleteFile(String path);
 
+  /// Every file's path in the workspace.
+  Future<List<String>> filePaths();
+
   Future<List<String>> keyRefs();
   Future<void> saveKey(BackupKey key);
   Future<void> deleteKey(String ref);
@@ -145,13 +148,22 @@ bool _same(Uint8List a, Uint8List b) {
   return true;
 }
 
-/// A free name beside [path]: `notes (2).md`, `notes (3).md`, …
+/// The longest file name the app makes (`FILE_LIMITS.maxNameChars`).
+const maxFileNameChars = 80;
+
+/// The [n]th free name beside [path], as the app's `freeName` makes it: `notes-2.md`,
+/// `notes-3.md`, … - an extension of up to 12 characters kept, the stem cut so the name stays
+/// within [maxFileNameChars].
 String besideName(String path, int n) {
   final slash = path.lastIndexOf('/');
   final dir = path.substring(0, slash + 1);
   final name = path.substring(slash + 1);
   final dot = name.lastIndexOf('.');
-  return dot > 0 ? '$dir${name.substring(0, dot)} ($n)${name.substring(dot)}' : '$dir$name ($n)';
+  final ext = dot > 0 && name.length - dot <= 12 ? name.substring(dot) : '';
+  final stem = ext.isEmpty ? name : name.substring(0, dot);
+  final suffix = '-$n$ext';
+  final keep = (maxFileNameChars - suffix.length).clamp(1, stem.length);
+  return '$dir${stem.substring(0, keep)}$suffix';
 }
 
 Future<RestoreResult> restoreBackup(
@@ -190,18 +202,23 @@ Future<RestoreResult> restoreBackup(
   if (choice.files && files != null && files.ok) {
     result.parts['files'] = await _allOrNothing((undo) async {
       final c = {'added': 0, 'renamed': 0, 'same': 0};
+      // A name is taken whatever its case (as the app's `place`: Windows and macOS ignore it).
+      final taken = {for (final p in await target.filePaths()) p.toLowerCase(): p};
       for (final (info, bytes) in backupFiles(backup)) {
         var path = info.path;
         var written = true;
         for (var n = 2; ; n++) {
-          final here = await target.readFile(path);
-          if (here == null) break;
-          if (_same(here.bytes, bytes)) {
-            written = false;
-            break;
+          final there = taken[path.toLowerCase()];
+          if (there == null) break;
+          if (there == path) {
+            final here = await target.readFile(path);
+            if (here != null && _same(here.bytes, bytes)) {
+              written = false;
+              break;
+            }
           }
+          if (n > 9999) throw StateError('no free name beside ${info.path}');
           path = besideName(info.path, n);
-          if (n > 999) throw StateError('no free name beside ${info.path}');
         }
         if (!written) {
           c['same'] = c['same']! + 1;
@@ -210,6 +227,7 @@ Future<RestoreResult> restoreBackup(
         final placed = path;
         undo(() => target.deleteFile(placed));
         await target.writeFile(placed, bytes, text: info.text, mimeType: info.mimeType);
+        taken[placed.toLowerCase()] = placed;
         c['added'] = c['added']! + 1;
         if (placed != info.path) c['renamed'] = c['renamed']! + 1;
       }
