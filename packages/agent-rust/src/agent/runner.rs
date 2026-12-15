@@ -1843,13 +1843,19 @@ impl Run<'_> {
                 running: Mutex::new(vec![]),
             });
             let log: Arc<Mutex<Vec<GraphVisit>>> = Arc::default();
-            let reviser = Arc::new(GraphReviser::new(
+            let mut reviser = GraphReviser::new(
                 Arc::new(self.ctx.clone()),
                 laid.clone(),
                 goal,
                 resources.clone(),
                 core.orchestrator.clone(),
-            ));
+            );
+            // Edits while it runs: the person's messages are taken at each pause between waves.
+            if self.ctx.take_round_updates.is_some() {
+                let deliver = self.deliver.clone();
+                reviser.take_messages = Some(Arc::new(move || deliver("step")));
+            }
+            let reviser = Arc::new(reviser);
             let ran =
                 run_orchestrated_graph(&self.ctx, goal, definition, node_run, log.clone(), reviser)
                     .await;

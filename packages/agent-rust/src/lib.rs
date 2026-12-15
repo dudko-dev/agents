@@ -71,9 +71,10 @@ pub use orchestrator::{
     AgentMode, GraphEditTrigger, NodePlanning, OrchestratorConfig, OrchestratorDefaultTools,
 };
 pub use pipeline::{
-    Pipeline, PipelineError, PipelineNodeInput, PipelineNodeOutput, PipelineOptions,
-    PipelineResult, PipelineRunOptions, create_pipeline, node_resolver, prepare_pipeline,
-    run_pipeline_graph, validate_pipeline,
+    Pipeline, PipelineBeforeNode, PipelineControl, PipelineError, PipelineNodeInput,
+    PipelineNodeOutput, PipelineOptions, PipelineResult, PipelineRunOptions, PipelineVisitStart,
+    create_pipeline, create_pipeline_control, node_resolver, prepare_pipeline, run_pipeline_graph,
+    validate_pipeline,
 };
 pub use providers::anthropic::AnthropicModel;
 pub use providers::google::GoogleModel;
