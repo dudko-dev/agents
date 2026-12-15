@@ -84,7 +84,10 @@ Dart port differs").
   (`RunSnapshot`, `RunPersistence`, the checks of a resume).
 - `lib/src/subagent/` — `dynamic_shared` (the rules of `spawn_subagent`: input, narrowing, depth,
   budgets, the gate, the event tree - a privilege boundary), `dynamic` (the tool, the helper's
-  seed: one consent state and one count for the tree), `tool` (`createSubagentTool`, in-process).
+  seed: one consent state and one count for the tree), `tool` (`createSubagentTool`, in-process
+  or in a worker), `protocol` (the worker protocol's messages, `SubagentWorkerConfig`,
+  `ProxiedToolSpec`), `worker` (`serveSubagentWorker`: the child side), `workers` (conditional:
+  `subagentIsolateWorker` on the VM, a refusal on the web).
 - `lib/src/decision.dart` (the judge: threshold, options, timeout), `decision_logprobs.dart`,
   `decision_provider.dart` (the spec, the three Decisions APIs over HTTP, the guarded post - a
   security boundary), `agent/triage.dart` (`planning: 'auto'`), `tools/search.dart` (`find_tools`).
@@ -167,7 +170,10 @@ these in `ci.yml`'s "Dart core" job (the SDK pinned there). Dart's formatter, pa
 The consent gate (`tools/approval.dart`), the call budget, the output cap and the write guard
 (`tools/wrap.dart`), `ask_user` (`tools/ask_user.dart`), the run-level limits, the wait clock and
 the subagents' rules (`subagent/`: refused keys, narrowing, depth, the shares of budgets, a
-helper's calls counted up the tree, the shared consent state - `test/subagent_test.dart`) and the
+helper's calls counted up the tree, the shared consent state - `test/subagent_test.dart`; a
+subagent in an isolate: the key read here and refused when missing, host tools behind the
+parent's gate, the child's gate never asking, only allow / deny rules crossing, a stop told and
+the isolate killed, the caller's wait clock followed - `test/subagent_worker_test.dart`) and the
 decision model's (the threshold and the options, the guarded post's origin / private address /
 redirect / size / time, the spec's validation, triage's safe side - `test/decision_test.dart`) and
 the checks of a resume (`test/persistence_test.dart`) and the pipeline engine's (the caps, the
