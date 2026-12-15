@@ -1,0 +1,198 @@
+// The providers' own model listings and the person's model per role - the app's `models/store.ts`
+// and `settings.roleModels` / `autoAcross`: only the listing and the choices are kept (sembast, the
+// store `model_listings`), the picks are made again from them each time (the Dart core's
+// `resolveRoles`), so a better table helps an old install too. A listing is read with the
+// provider's own key, bound to its endpoint in the vault (`ProviderCredentialStore.keyFor`), and
+// nothing else: no key is ever in the store, in a log or in a widget's state.
+
+import 'dart:async';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:sembast/sembast.dart';
+
+/// The demo's providers whose roles come from a listing (the app's cloud providers).
+const listedProviders = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi'];
+
+/// The store's key that holds the choices (a provider's id never has an underscore first).
+const _choicesKey = '_roles';
+
+/// A listing read through [keyOf]: the provider's key, bound to its own endpoint.
+class _BoundKeys implements CredentialStore {
+  _BoundKeys(this.keyOf);
+  final Future<String?> Function(String ref) keyOf;
+  @override
+  Future<String?> getApiKey(String credentialRef) => keyOf(credentialRef);
+}
+
+class ModelListings extends ChangeNotifier {
+  ModelListings(this.db, {this.client});
+
+  final Database db;
+
+  /// The HTTP client of the listings (a test's; null: the platform's).
+  final http.Client? client;
+
+  final _store = StoreRef<String, Object?>('model_listings');
+
+  final Map<String, Listing> _listings = {};
+  Map<String, RoleModel> _choices = const {};
+  bool? _across;
+  final Set<String> _reading = {};
+  final Map<String, ProviderError> _errors = {};
+
+  /// A provider's listing, when one was read.
+  Listing? of(String provider) => _listings[provider];
+
+  /// The person's model per role (`smart`, `medium`, `cheap`).
+  Map<String, RoleModel> get choices => _choices;
+
+  /// "Auto across providers" as the person set it (null: the default - on with two providers).
+  bool? get across => _across;
+
+  bool isReading(String provider) => _reading.contains(provider);
+  ProviderError? errorOf(String provider) => _errors[provider];
+
+  /// The listings of [connected], as the core's role helpers take them.
+  List<ProviderListing> listingsOf(Iterable<String> connected) => [
+    for (final p in connected)
+      if (_listings[p] case final l?) (provider: p, models: l.models),
+  ];
+
+  Future<void> load() async {
+    final records = await _store.find(db);
+    _listings.clear();
+    for (final r in records) {
+      if (r.key == _choicesKey) {
+        _readChoices(r.value);
+        continue;
+      }
+      final v = r.value;
+      if (v is! Map || !listedProviders.contains(r.key)) continue;
+      final models = [for (final m in (v['models'] as List?) ?? const []) ?ModelInfo.fromJson(m)];
+      final at = v['fetchedAt'];
+      _listings[r.key] = Listing(
+        provider: r.key,
+        models: models,
+        fetchedAt: at is int ? at : 0,
+        embeddingsUnread: v['embeddingsUnread'] == true,
+      );
+    }
+    notifyListeners();
+  }
+
+  void _readChoices(Object? v) {
+    if (v is! Map) return;
+    final roles = v['roles'];
+    final out = <String, RoleModel>{};
+    if (roles is Map) {
+      for (final tier in tiers) {
+        final c = roles[tier];
+        if (c is Map && c['provider'] is String && c['id'] is String) {
+          out[tier] = (provider: c['provider'] as String, id: c['id'] as String);
+        }
+      }
+    }
+    _choices = out;
+    _across = v['across'] is bool ? v['across'] as bool : null;
+  }
+
+  Future<void> _saveChoices() => _store.record(_choicesKey).put(db, {
+    'roles': {
+      for (final e in _choices.entries) e.key: {'provider': e.value.provider, 'id': e.value.id},
+    },
+    'across': ?_across,
+  });
+
+  /// A role's model: [model] null = Automatic (the choice cleared).
+  Future<void> choose(String tier, RoleModel? model) async {
+    final next = {..._choices};
+    if (model == null) {
+      next.remove(tier);
+    } else {
+      next[tier] = model;
+    }
+    _choices = next;
+    notifyListeners();
+    await _saveChoices();
+  }
+
+  Future<void> setAcross(bool on) async {
+    _across = on;
+    notifyListeners();
+    await _saveChoices();
+  }
+
+  /// Read [provider]'s listing with the key [keyOf] gives (the vault's, bound to its endpoint -
+  /// or, before a key is stored, the one typed: the key check). Kept only when [keep]. Throws the
+  /// listing's [ProviderError].
+  Future<Listing> read(
+    String provider, {
+    required Future<String?> Function(String ref) keyOf,
+    Map<String, String> regions = const {},
+    bool keep = true,
+  }) async {
+    _reading.add(provider);
+    _errors.remove(provider);
+    notifyListeners();
+    try {
+      final listing = await listModels(
+        provider,
+        ListingConfig(
+          enabled: {provider},
+          credentials: _BoundKeys(keyOf),
+          regions: regions,
+          client: client,
+        ),
+      );
+      if (keep) await put(listing);
+      return listing;
+    } on ProviderError catch (e) {
+      if (keep) _errors[provider] = e;
+      rethrow;
+    } catch (_) {
+      final e = ProviderError('network');
+      if (keep) _errors[provider] = e;
+      throw e;
+    } finally {
+      _reading.remove(provider);
+      notifyListeners();
+    }
+  }
+
+  /// Keep a listing read elsewhere (the key form's check).
+  Future<void> put(Listing listing) async {
+    _listings[listing.provider] = listing;
+    _errors.remove(listing.provider);
+    notifyListeners();
+    await _store.record(listing.provider).put(db, listing.toJson());
+  }
+
+  /// A provider's key was removed: its listing goes with it (its choices stay - Auto says so).
+  Future<void> forget(String provider) async {
+    _listings.remove(provider);
+    _errors.remove(provider);
+    notifyListeners();
+    await _store.record(provider).delete(db);
+  }
+
+  /// "Delete everything": the store was dropped; nothing stays in memory either.
+  void clear() {
+    _listings.clear();
+    _errors.clear();
+    _choices = const {};
+    _across = null;
+    notifyListeners();
+  }
+}
+
+/// The key of [ref] the vault holds for that provider's own endpoint - the only way a listing
+/// reads a key.
+Future<String?> Function(String ref) boundKeyOf(
+  ProviderCredentialStore keys, {
+  required String providerType,
+  String? baseURL,
+}) =>
+    (ref) => keys.keyFor(ref, providerType: providerType, baseURL: baseURL);

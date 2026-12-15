@@ -323,11 +323,20 @@ class SelectBox<T> extends StatelessWidget {
     required this.options,
     required this.onChanged,
     this.semanticLabel,
+    this.app = false,
+    this.placeholder,
   });
   final T value;
   final List<SelectOption<T>> options;
   final ValueChanged<T>? onChanged;
   final String? semanticLabel;
+
+  /// The app's `.select`: min-height 44, padding 10px 12px, the strong border, `--radius-md`,
+  /// a 16px chevron 14px from the end.
+  final bool app;
+
+  /// What the box says while [value] is none of [options] (the app's disabled first option).
+  final String? placeholder;
 
   Future<void> _open(BuildContext context) async {
     final look = DemoLook.read(context);
@@ -387,39 +396,75 @@ class SelectBox<T> extends StatelessWidget {
     return Semantics(
       button: true,
       // One name a reader hears and a test finds: "Model: Gemini ...".
-      label: [?semanticLabel, ?current?.label].join(': '),
+      label: [?semanticLabel, ?(current?.label ?? placeholder)].join(': '),
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onChanged == null ? null : () => unawaited(_open(context)),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
-          child: DecoratedBox(
-            decoration: _fieldBox(look),
-            child: Padding(
-              // The select's own 4px inside its 10px padding; the chevron's box at the end.
-              padding: const EdgeInsets.fromLTRB(15, 11, 9, 11),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      current?.label ?? '',
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.clip,
-                      style: look.text(),
+          child: app
+              ? _appBox(look, current)
+              : DecoratedBox(
+                  decoration: _fieldBox(look),
+                  child: Padding(
+                    // The select's own 4px inside its 10px padding; the chevron's box at the end.
+                    padding: const EdgeInsets.fromLTRB(15, 11, 9, 11),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            current?.label ?? '',
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.clip,
+                            style: look.text(),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        CustomPaint(size: const Size(10, 6), painter: _ChevronPainter(look.fg)),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  CustomPaint(size: const Size(10, 6), painter: _ChevronPainter(look.fg)),
-                ],
-              ),
-            ),
-          ),
+                ),
         ),
       ),
     );
   }
+}
+
+extension<T> on SelectBox<T> {
+  Widget _appBox(DemoLook look, SelectOption<T>? current) => Container(
+    constraints: const BoxConstraints(minHeight: 44),
+    decoration: BoxDecoration(
+      color: look.bg,
+      border: Border.all(color: look.borderStrong),
+      borderRadius: BorderRadius.circular(look.radius),
+    ),
+    // padding 10px 12px, the chevron's 16px box 14px from the end (padding-end 40px).
+    padding: const EdgeInsets.fromLTRB(13, 10, 15, 10),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            current?.label ?? placeholder ?? '',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: look.text(size: 16, color: current == null ? look.muted : look.fg),
+          ),
+        ),
+        const SizedBox(width: 12),
+        SizedBox(
+          width: 16,
+          height: 16,
+          child: Center(
+            child: CustomPaint(size: const Size(10, 6), painter: _ChevronPainter(look.muted)),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ChevronPainter extends CustomPainter {
@@ -460,6 +505,8 @@ class TextBox extends StatefulWidget {
     this.semanticLabel,
     this.keyForm = false,
     this.keyboardType,
+    this.app = false,
+    this.trailing,
   });
   final String value;
   final ValueChanged<String> onChanged;
@@ -473,6 +520,13 @@ class TextBox extends StatefulWidget {
   /// `.awr-keyform__input`: padding 8px 10px, an 8px radius, the browser's own field colours.
   final bool keyForm;
   final TextInputType? keyboardType;
+
+  /// The app's `.input`: min-height 44, padding 10px 12px, the strong border, `--radius-md`,
+  /// 16px text.
+  final bool app;
+
+  /// A button inside the field at its end (`.keyform__reveal`: the field's padding-end is 48px).
+  final Widget? trailing;
 
   @override
   State<TextBox> createState() => _TextBoxState();
@@ -510,6 +564,7 @@ class _TextBoxState extends State<TextBox> {
         ? (dark ? const Color(0xffffffff) : const Color(0xff000000))
         : look.fg;
     final hint = widget.keyForm ? const Color(0xff757575) : look.muted;
+    if (widget.app) return _app(look);
     return Opacity(
       opacity: widget.enabled ? 1 : 0.6,
       child: DecoratedBox(
@@ -546,6 +601,56 @@ class _TextBoxState extends State<TextBox> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+extension on _TextBoxState {
+  Widget _app(DemoLook look) {
+    final field = Semantics(
+      label: widget.semanticLabel,
+      child: TextField(
+        controller: _controller,
+        enabled: widget.enabled,
+        obscureText: widget.obscure,
+        autocorrect: false,
+        enableSuggestions: false,
+        keyboardType: widget.keyboardType ?? TextInputType.text,
+        style: look.text(size: 16),
+        cursorColor: look.fg,
+        onChanged: widget.onChanged,
+        onSubmitted: (_) => widget.onSubmitted?.call(),
+        decoration: InputDecoration.collapsed(
+          hintText: widget.placeholder,
+          hintStyle: look.text(size: 16, color: look.faintText),
+        ),
+      ),
+    );
+    return Opacity(
+      opacity: widget.enabled ? 1 : 0.6,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
+        decoration: BoxDecoration(
+          color: look.bg,
+          border: Border.all(color: look.borderStrong),
+          borderRadius: BorderRadius.circular(look.radius),
+        ),
+        child: Stack(
+          alignment: AlignmentDirectional.centerEnd,
+          children: [
+            Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                13,
+                11,
+                widget.trailing == null ? 13 : 49,
+                11,
+              ),
+              child: field,
+            ),
+            ?widget.trailing,
+          ],
         ),
       ),
     );
