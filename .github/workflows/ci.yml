@@ -483,6 +483,8 @@ jobs:
       # `flutter test` and `flutter build linux` both run that hook and share one download.
       - run: pnpm install --frozen-lockfile
       - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter flutter-demo --parallel=1
+      # The demo's providers are generated from the app's (`tool/gen_providers.mjs`): stale = red.
+      - run: pnpm nx run flutter-demo:flutter:gen-check
       - run: pnpm nx run agent-flutter:flutter:test
       - run: pnpm nx run agent-flutter:flutter:test-web
       - run: pnpm nx run flutter-demo:flutter:test

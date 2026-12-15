@@ -73,7 +73,7 @@ const languageNames = <String, String>{
 };
 
 /// The groups of the agent's settings, each drawn where its tab puts it.
-enum SettingsGroup { consent, abilities, tiers, advanced, memory, chatUi, mcp, skills }
+enum SettingsGroup { consent, abilities, advanced, memory, chatUi, mcp, skills }
 
 class AgentSettingsPanel extends StatefulWidget {
   const AgentSettingsPanel({
@@ -245,10 +245,6 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       SettingsGroup.abilities => KeyedSubtree(
         key: const ValueKey('group-caps'),
         child: local ? _capabilities(context) : _byServer('What the agent can do'),
-      ),
-      SettingsGroup.tiers => KeyedSubtree(
-        key: const ValueKey('group-tiers'),
-        child: local ? _tiers(context) : _byServer('Model tiers', bare: true),
       ),
       SettingsGroup.advanced => KeyedSubtree(
         key: const ValueKey('group-loop'),
@@ -574,74 +570,6 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         await forget(l.name);
       }
     }
-  }
-
-  // ── Model tiers ───────────────────────────────────────────────────────────
-
-  ({bool on, String text}) _tierState(bool light) {
-    final setting = light ? _s.tierLight : _s.tierStrong;
-    if (setting.isEmpty) return (on: false, text: 'off');
-    if (widget.onDevice) return (on: false, text: 'off on a device model');
-    final auto = autoTiers(widget.model);
-    final chosen = tierModelOf(setting, light ? auto.light : auto.strong);
-    if (chosen == null) {
-      return (
-        on: false,
-        text: widget.model.rank == null
-            ? 'off: no auto tier for this model'
-            : 'off: no ${light ? 'lighter' : 'stronger'} model of this provider',
-      );
-    }
-    final built = light ? widget.effect.light : widget.effect.strong;
-    if (built != null) return (on: true, text: 'on: ${chosen.short}');
-    return (on: false, text: _missing('a ${chosen.keyLabel ?? 'key'}'));
-  }
-
-  /// The In use card's Fast and Smart rows: the light and the strong executor (the app's roles).
-  Widget _tiers(BuildContext context) {
-    final s = _s;
-    final auto = autoTiers(widget.model);
-    Widget tier(String key, String label, String hint, bool light) {
-      final state = _tierState(light);
-      final autoModel = light ? auto.light : auto.strong;
-      return Gapped(
-        gap: 4,
-        children: [
-          Field(
-            label: label,
-            child: SelectBox<String>(
-              key: ValueKey('select-$key'),
-              semanticLabel: label,
-              value: light ? s.tierLight : s.tierStrong,
-              options: [
-                SelectOption(tierAuto, 'Automatic (${autoModel?.short ?? 'none here'})'),
-                const SelectOption('', 'None'),
-                for (final m in tierModels) SelectOption(m.id, '${m.group} · ${m.label}'),
-              ],
-              onChanged: (v) => _set(key, v),
-            ),
-          ),
-          StateText(state.text, on: state.on),
-          Lead(hint),
-        ],
-      );
-    }
-
-    final e = widget.effect;
-    return Gapped(
-      gap: 12,
-      children: [
-        tier('tierStrong', 'Smart', 'Hard steps; a failed step is retried on it.', false),
-        tier('tierLight', 'Fast', 'Simple steps, at the lowest cost.', true),
-        // A tier of the chosen model's own provider waits for the key of its provider.
-        for (final (tier, m) in [('Fast', e.lightMissingKey), ('Smart', e.strongMissingKey)])
-          if (m != null && m.credentialRef != widget.model.credentialRef)
-            Note(
-              '$tier is off: no ${m.keyLabel ?? 'key'} saved yet. Connect ${m.group} in Providers.',
-              tone: NoteTone.warn,
-            ),
-      ],
-    );
   }
 
   // ── Advanced: the loop ────────────────────────────────────────────────────

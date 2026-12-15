@@ -43,7 +43,7 @@ export const RANK_DATA = {
     // $3 / $15; Hydrogen $1.50 / $7.50. Free tier: Hydrogen only ("Free of charge"; Carbon, Argon
     // and Neon "Not available"). These classes hold no date, so the cost is the price in force
     // from 2026-12-01: Carbon and Argon as GPT-6 Astra ($4 / $20), Neon as Sonnet ($3 / $15),
-    // Hydrogen between Haiku ($1 / $5) and GPT-6.1 Sol ($1.25 / $10) - the others at their
+    // Hydrogen between Haiku 4.5 ($1 / $5) and GPT-6.2 Sol ($2 / $10) - the others at their
     // prices in the recorded OpenRouter listing (`tests/fixtures/openrouter-models.json`).
     // Quality: Carbon Google's strongest, Argon its frontier model a step lighter, Neon the
     // middle, Hydrogen the fast everyday one - a generation above Flash-Lite and Haiku.
@@ -54,6 +54,8 @@ export const RANK_DATA = {
     'openai:gpt-': [5, 4],
     'openai:gpt-astra': [5, 5],
     'openai:gpt-sol': [4, 3],
+    // GPT-6.1 Terra, "fast, efficient", $1 / $5 (developers.openai.com, read 2026-12-15).
+    'openai:gpt-terra': [3, 2],
     'openai:gpt-mini': [3, 2],
     'openai:gpt-luna': [2, 1],
     'openai:gpt-nano': [1, 1],

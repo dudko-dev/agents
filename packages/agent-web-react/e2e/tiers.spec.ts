@@ -9,7 +9,7 @@ import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts
 
 const LIGHT = 'gemini-3.5-flash-lite'
 const STANDARD = 'gemini-3.8-flash'
-const STRONG = 'gemini-3.1-pro-preview'
+const STRONG = 'gemini-4-carbon'
 
 const openWithKey = async (page: Page) => {
   await page.goto('/')
@@ -55,8 +55,8 @@ test('a step the light model gives up on is escalated, and the two attempts are 
   await expect(page.locator('.agentset__state').filter({ hasText: 'Flash-Lite' })).toHaveText(
     'on: Gemini 3.5 Flash-Lite',
   )
-  await expect(page.locator('.agentset__state').filter({ hasText: 'Pro' })).toHaveText(
-    'on: Gemini 3.1 Pro',
+  await expect(page.locator('.agentset__state').filter({ hasText: 'Carbon' })).toHaveText(
+    'on: Gemini 4 Carbon',
   )
   await expect(page.getByText('The planner rates each step')).toBeVisible()
 

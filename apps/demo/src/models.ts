@@ -110,7 +110,8 @@ const WEBLLM = { group: 'Local · WebLLM (WebGPU, no key)', runtime: 'web-llm' }
  * The models the demo can drive: cloud providers called straight from the
  * page with the user's key (every one sends CORS headers — checked October
  * 2026), and on-device models in two runtimes. Cloud ids are concrete
- * versions, current as of October 2026; the demo builds each model itself
+ * versions, current as of December 2026 (checked against each provider's own
+ * model pages on 2026-12-15); the demo builds each model itself
  * (see `cloud.ts` and `local-engines.ts`).
  */
 export const MODELS: ModelOption[] = [
@@ -129,21 +130,31 @@ export const MODELS: ModelOption[] = [
     id: 'google-flash',
     rank: 2,
     group: 'Google · Gemini',
-    label: 'Gemini 3.8 Flash — balanced',
+    label: 'Gemini 3.8 Flash — balanced, cheaper',
     model: 'gemini-3.8-flash',
     ...GOOGLE,
     contextWindow: 1_048_576,
-    note: 'The newest Flash and the demo’s default: strong tool use, images and PDFs, a free tier ($0.75 / $3.75 per 1M until the end of 2026).',
+    note: 'The latest Flash and the demo’s default: tool use, images and PDFs, a free tier ($0.75 / $3.75 per 1M tokens through December 31, 2026, then $1.50 / $7.50).',
+  },
+  {
+    id: 'google-hydrogen',
+    rank: 3,
+    group: 'Google · Gemini',
+    label: 'Gemini 4 Hydrogen — balanced',
+    model: 'gemini-4-hydrogen',
+    ...GOOGLE,
+    contextWindow: 1_048_576,
+    note: 'Google’s everyday Gemini 4: stronger tool use, images and PDFs, a free tier ($1.50 / $7.50 per 1M tokens).',
   },
   {
     id: 'google-pro',
-    rank: 3,
+    rank: 4,
     group: 'Google · Gemini',
-    label: 'Gemini 3.1 Pro — smart',
-    model: 'gemini-3.1-pro-preview',
+    label: 'Gemini 4 Carbon — smart',
+    model: 'gemini-4-carbon',
     ...GOOGLE,
     contextWindow: 1_048_576,
-    note: 'The most capable Gemini (a preview; no free tier).',
+    note: 'Google’s strongest reasoning model, images and PDFs ($4 / $20 per 1M tokens; no free tier).',
   },
 
   // ── Anthropic (Claude) ───────────────────────────────────────────────────────
@@ -181,11 +192,11 @@ export const MODELS: ModelOption[] = [
     id: 'anthropic-fable',
     rank: 4,
     group: 'Anthropic · Claude',
-    label: 'Claude Fable 5.1 — top tier',
-    model: 'claude-fable-5-1',
+    label: 'Claude Fable 5.2 — top tier',
+    model: 'claude-fable-5-2',
     ...ANTHROPIC,
     contextWindow: 1_000_000,
-    note: 'The most capable Claude ($10 / $50 per 1M tokens).',
+    note: 'The most capable Claude ($8 / $40 per 1M tokens), a 1M window.',
   },
 
   // ── OpenAI (GPT-6) ───────────────────────────────────────────────────────────
@@ -203,43 +214,43 @@ export const MODELS: ModelOption[] = [
     id: 'openai-sol',
     rank: 2,
     group: 'OpenAI · GPT',
-    label: 'GPT-6.1 Sol — balanced',
-    model: 'gpt-6.1-sol',
+    label: 'GPT-6.2 Sol — balanced',
+    model: 'gpt-6.2-sol',
     ...OPENAI,
     contextWindow: 922_000,
-    note: 'Balanced GPT-6 (tools through the Responses API, which the AI SDK uses).',
+    note: 'OpenAI’s everyday model ($2 / $10 per 1M tokens), images (tools through the Responses API, which the AI SDK uses).',
   },
   {
     id: 'openai-astra',
     rank: 3,
     group: 'OpenAI · GPT',
-    label: 'GPT-6 Astra — smart',
-    model: 'gpt-6-astra',
+    label: 'GPT-6.3 Astra — smart',
+    model: 'gpt-6.3-astra',
     ...OPENAI,
     contextWindow: 922_000,
-    note: 'OpenAI’s flagship.',
+    note: 'OpenAI’s flagship, for complex coding and research ($8 / $40 per 1M tokens), images.',
   },
 
   // ── Moonshot (Kimi) ──────────────────────────────────────────────────────────
   {
-    id: 'kimi-k2_6',
+    id: 'kimi-k3',
     rank: 1,
     group: 'Moonshot · Kimi',
-    label: 'Kimi K2.6 — balanced',
-    model: 'kimi-k2.6',
-    ...KIMI,
-    contextWindow: 262_144,
-    note: 'Cheap ($0.95 / $4 per 1M tokens), images and video, thinking you can switch off. No PDFs (convert them first).',
-  },
-  {
-    id: 'kimi-k3',
-    rank: 2,
-    group: 'Moonshot · Kimi',
-    label: 'Kimi K3 — smart',
+    label: 'Kimi K3 — balanced',
     model: 'kimi-k3',
     ...KIMI,
     contextWindow: 1_048_576,
-    note: 'Kimi’s flagship (open weights): always thinks, images and video, a 1M window ($3 / $15 per 1M).',
+    note: 'Kimi’s previous flagship (open weights): always thinks, images and video, a 1M window.',
+  },
+  {
+    id: 'kimi-k3_1-pro',
+    rank: 2,
+    group: 'Moonshot · Kimi',
+    label: 'Kimi K3.1 Pro — smart',
+    model: 'kimi-k3.1-pro',
+    ...KIMI,
+    contextWindow: 1_048_576,
+    note: 'Kimi’s newest model (open weights, K3 with more training): always thinks, images and video, a 1M window.',
   },
 
   // ── Fast inference (Groq, Cerebras) ──────────────────────────────────────────
@@ -294,22 +305,22 @@ export const MODELS: ModelOption[] = [
     note: 'Cheap ($0.15 / $0.60 per 1M tokens) and quick, images.',
   },
   {
-    id: 'mistral-medium',
+    id: 'mistral-large',
     rank: 2,
     group: 'Mistral',
-    label: 'Mistral Medium 3.5 — balanced',
-    model: 'mistral-medium-2604',
+    label: 'Mistral Large 4 — smart',
+    model: 'mistral-large-4-0',
     ...MISTRAL,
-    contextWindow: 262_144,
-    note: 'Mistral’s balanced model, images.',
+    contextWindow: 1_000_000,
+    note: 'Mistral’s most capable model ($0.70 / $2.10 per 1M tokens), images, a 1M window.',
   },
 
   // ── OpenRouter: one key, any model ───────────────────────────────────────────
   {
     id: 'openrouter-kimi',
     group: 'OpenRouter (any model)',
-    label: 'Kimi K3 via OpenRouter',
-    model: 'moonshotai/kimi-k3',
+    label: 'Kimi K3.1 Pro via OpenRouter',
+    model: 'moonshotai/kimi-k3.1-pro',
     ...OPENROUTER,
     contextWindow: 1_048_576,
     note: 'One OpenRouter key reaches every provider it lists.',

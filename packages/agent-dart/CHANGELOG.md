@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Anthropic structured output and tool choice as `@ai-sdk/anthropic` sends them
+  (`anthropic_structured.dart`): native `output_config.format` where the model and the schema
+  take it, the forced `json` tool (`any`, no parallel use) only where they do not, and `auto`
+  in place of a forced choice on Opus 5.5, Sonnet 5.5 and Fable 5.1 / 5.2 and under a thinking
+  budget - those models answered the planner's and the replanner's calls with a 400.
 - Anthropic thinking as `@ai-sdk/anthropic` sends it (`anthropic_thinking.dart`): adaptive
   thinking with `output_config.effort` for a level on Claude 4.6 and later - Claude 5 refused the
   budget it was sent before -, a budget asked for there made adaptive, `'none'` where thinking

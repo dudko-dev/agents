@@ -103,6 +103,8 @@ const REMOVED = [
   'local-llama-3b',
   'tjs-smolvlm',
   'tjs-gemma4-e2b',
+  'kimi-k2_6',
+  'mistral-medium',
 ]
 
 test('a stored model the list no longer has: the default model, not a blank picker', async ({

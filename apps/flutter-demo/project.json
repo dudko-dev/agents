@@ -23,6 +23,11 @@
       "cache": true,
       "inputs": ["default"]
     },
+    "flutter:gen-check": {
+      "command": "node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_providers.mjs --check",
+      "options": { "cwd": "apps/flutter-demo" },
+      "cache": false
+    },
     "flutter:test": {
       "command": "flutter test",
       "options": { "cwd": "apps/flutter-demo" },

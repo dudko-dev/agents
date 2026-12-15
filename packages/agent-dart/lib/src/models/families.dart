@@ -127,7 +127,7 @@ Found? googleClass(String id, [String vendor = 'google']) {
 
 final _openaiPro = RegExp(r'^(?:gpt-(\d+(?:\.\d+)?)|o(\d+))-pro(?:-(\d{4})-(\d{2})-(\d{2}))?$');
 final _openaiGpt = RegExp(
-  r'^gpt-(\d+(?:\.\d+)?)o?(?:-(mini|nano|astra|sol|luna))?(?:-(\d{4})-(\d{2})-(\d{2}))?$',
+  r'^gpt-(\d+(?:\.\d+)?)o?(?:-(mini|nano|astra|sol|terra|luna))?(?:-(\d{4})-(\d{2})-(\d{2}))?$',
 );
 final _openaiO = RegExp(r'^o(\d+)(-mini)?(?:-(\d{4})-(\d{2})-(\d{2}))?$');
 
@@ -152,6 +152,7 @@ Found? openaiClass(String id, [String vendor = 'openai']) {
       key: '$vendor:gpt-${gpt[2] ?? ''}',
       version: _num(gpt[1]),
       date: _ymd(gpt[3], gpt[4], gpt[5]),
+      priority: data.openaiVariantPriority[gpt[2] ?? ''] ?? 0,
     );
   }
   final o = _openaiO.firstMatch(id);

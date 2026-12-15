@@ -181,7 +181,7 @@ test('a model of another provider: the Google key that media and the decision mo
     'auto (Claude Haiku 5.5)',
   )
   await expect(page.getByLabel('Strong model').locator('option').first()).toHaveText(
-    'auto (Claude Fable 5.1)',
+    'auto (Claude Fable 5.2)',
   )
 
   const form = page.locator('.agentset__key')

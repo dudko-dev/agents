@@ -6,7 +6,7 @@
 library;
 
 // ── models/families.ts ──
-const familyDataAsOf = '2026-11-30';
+const familyDataAsOf = '2026-12-15';
 const defaultWindow = 128000;
 const anthropicFamilies = <String, (String, String)>{
   'opus': ('smart', 'Opus'),
@@ -14,7 +14,7 @@ const anthropicFamilies = <String, (String, String)>{
   'haiku': ('cheap', 'Haiku'),
   'fable': ('premium', 'Fable'),
 };
-const anthropicMillionFrom5 = <String>['Opus', 'Sonnet', 'Fable'];
+const anthropicMillionFrom5 = <String>['Opus', 'Sonnet', 'Fable', 'Haiku'];
 const googleReviewedOutside = <String>[];
 const googleFamilies = <String, (String, String)>{
   'pro': ('smart', 'Gemini Pro'),
@@ -35,9 +35,11 @@ const openaiVariants = <String, (String, String)>{
   'astra': ('smart', 'GPT Astra'),
   'mini': ('medium', 'GPT mini'),
   'sol': ('medium', 'GPT Sol'),
+  'terra': ('medium', 'GPT Terra'),
   'nano': ('cheap', 'GPT nano'),
   'luna': ('cheap', 'GPT Luna'),
 };
+const openaiVariantPriority = <String, int>{'terra': 1};
 final openaiNonChat = RegExp(
   '(audio|realtime|tts|transcribe|whisper|embedding|image|dall-e|moderation|search|computer-use|babbage|davinci|sora|codex)',
 );
@@ -119,6 +121,7 @@ const rankFamilies = <String, (int, int)>{
   'openai:gpt-': (5, 4),
   'openai:gpt-astra': (5, 5),
   'openai:gpt-sol': (4, 3),
+  'openai:gpt-terra': (3, 2),
   'openai:gpt-mini': (3, 2),
   'openai:gpt-luna': (2, 1),
   'openai:gpt-nano': (1, 1),

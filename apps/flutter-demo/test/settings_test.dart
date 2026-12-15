@@ -12,7 +12,7 @@ ModelOption _model(String id) => modelOptions(device: true).firstWhere((m) => m.
 
 AgentConfig _config(
   Map<String, Object?> set, {
-  String model = 'google-flash',
+  String model = 'google',
   Set<String> keys = const {'google'},
   bool onDevice = false,
 }) {
@@ -39,7 +39,7 @@ void main() {
     expect(c.limits, isNull, reason: 'no token budget');
     expect(c.maxToolCalls, isNull);
     expect(c.compaction?.auto, isTrue);
-    expect(c.compaction?.contextWindowTokens, _model('google-flash').contextWindow ?? demoWindow);
+    expect(c.compaction?.contextWindowTokens, _model('google').contextWindow ?? demoWindow);
     expect(c.planning, isNull, reason: 'planning as the core decides');
     expect(c.replan, isNull);
     expect(c.synthesize, isNull);
@@ -48,7 +48,7 @@ void main() {
     expect(c.learning, isNotNull);
     expect(c.skills?.map((s) => s.name), ['precise-answers']);
     expect((c.decisionModel! as DecisionModelSpec).model, decisionModelId);
-    expect(c.executorTiers?.keys, containsAll([ModelTier.light, ModelTier.strong]));
+    expect(c.executorTiers, isNull, reason: 'the roles come from the listings (the app)');
   });
 
   test('tool consent', () {
@@ -91,38 +91,47 @@ void main() {
   test('the decision model needs a Google key and a Google model in use', () {
     expect(_config(const {}, keys: const {}).decisionModel, isNull, reason: 'no key');
     final s = DemoSettings();
-    final other = effectOf(s, _model('anthropic-sonnet'), {'anthropic', 'google'});
+    final other = effectOf(s, _model('anthropic'), {'anthropic', 'google'});
     expect(other.decision, isFalse);
     expect(other.decisionNeedsGoogleModel, isTrue);
-    // A Google tier makes Google a stage of the agent.
-    final withTier = effectOf(
-      DemoSettings({'tierLight': 'google-flash-lite'}),
-      _model('anthropic-sonnet'),
-      {'anthropic', 'google'},
-    );
-    expect(withTier.decision, isTrue);
+    expect(effectOf(s, _model('google'), {'google'}).decision, isTrue);
   });
 
-  test('model tiers: auto follows the chosen model, a tier without a key stays off', () {
-    final auto = effectOf(DemoSettings(), _model('google-flash'), {'google'});
-    expect(auto.light?.id, 'google-flash-lite');
-    expect(auto.strong?.id, 'google-pro');
-    final c = _config({'tierLight': '', 'tierStrong': 'anthropic-opus'}, keys: {'google'});
-    expect(c.executorTiers, isNull, reason: 'no light tier, and the strong one has no key');
-    final e = effectOf(
-      DemoSettings({'tierLight': '', 'tierStrong': 'anthropic-opus'}),
-      _model('google-flash'),
-      {'google'},
+  test('the cloud entries are the app\'s providers, in its order, models from their listings', () {
+    expect(
+      [for (final m in cloudModels) m.id],
+      [
+        'google',
+        'anthropic',
+        'openai',
+        'openrouter',
+        'deepseek',
+        'qwen',
+        'kimi',
+        ownServerModelOptionId,
+      ],
     );
-    expect(e.strongMissingKey?.id, 'anthropic-opus');
-    final keyed = _config(
-      {'tierLight': '', 'tierStrong': 'anthropic-opus'},
-      keys: {'google', 'anthropic'},
-    );
-    final strong = keyed.executorTiers![ModelTier.strong]! as ProviderModelSpec;
-    expect(strong.providerType, 'anthropic');
-    expect(strong.credentialRef, 'anthropic');
-    expect(keyed.executorTiers!.containsKey(ModelTier.light), isFalse);
+    for (final m in cloudModels.where((m) => m.listed)) {
+      expect(m.model, isEmpty, reason: '${m.id}: no model of its own');
+      expect(m.credentialRef, m.id);
+      expect(m.keyUrl, startsWith('https://'));
+    }
+    // OpenRouter's key stays bound where it always was: its OpenAI-compatible endpoint.
+    final router = _model('openrouter');
+    expect(router.providerType, 'openai-compatible');
+    expect(router.baseURL, 'https://openrouter.ai/api/v1');
+    expect(defaultModelId, 'google');
+  });
+
+  test('an id an earlier version stored is its provider\'s entry now', () {
+    expect(currentModelId('google-flash'), 'google');
+    expect(currentModelId('openrouter-custom'), 'openrouter');
+    expect(currentModelId('kimi-k2_6'), 'kimi');
+    expect(currentModelId('anthropic'), 'anthropic');
+    expect(currentModelId(ownServerModelOptionId), ownServerModelOptionId);
+    expect(currentModelId(deviceModelOptionId), deviceModelOptionId);
+    expect(currentModelId(serverModelOptionId), serverModelOptionId);
+    expect(ModelChoice.fromStored({'id': 'qwen-plus'}).id, 'qwen');
   });
 
   test('the loop', () {
@@ -170,16 +179,16 @@ void main() {
 
   test('a typed model id and your own server\'s address reach the model\'s spec', () {
     const choice = ModelChoice(
-      customModelIds: {'openrouter-custom': 'vendor/some-model'},
+      customModelIds: {ownServerModelOptionId: 'vendor/some-model'},
       ownServerUrl: 'http://localhost:11434/v1',
     );
-    expect(modelSpecOf(_model('openrouter-custom'), choice)?.model, 'vendor/some-model');
+    expect(modelSpecOf(_model('own-server'), choice)?.model, 'vendor/some-model');
     expect(modelSpecOf(_model('own-server'), choice)?.baseURL, 'http://localhost:11434/v1');
     expect(modelSpecOf(_model('own-server'), const ModelChoice()), isNull, reason: 'no address');
   });
 
   test('the agent is rebuilt for what is baked in, not for consent or thinking', () {
-    final m = _model('google-flash');
+    final m = _model('google');
     String key(Map<String, Object?> set) {
       final s = DemoSettings(set);
       return rebuildKeyOf(s, effectOf(s, m, {'google'}), m, const ModelChoice());
@@ -200,7 +209,6 @@ void main() {
       {'fastAnswers': true},
       {'autoCompact': false},
       {'contextWindowTokens': 8000},
-      {'tierLight': ''},
       {'enabledSkills': <String>[]},
     ]) {
       expect(key(patch), isNot(base), reason: '$patch');
@@ -213,7 +221,6 @@ void main() {
       'maxIterations': 999,
       'lang': 'xx',
       'theme': 7,
-      'tierLight': 'no-such-model',
       'showUsage': 'yes',
     });
     expect(s.overrides, isEmpty);
