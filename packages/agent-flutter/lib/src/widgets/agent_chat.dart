@@ -1127,7 +1127,9 @@ class _AgentChatState extends State<AgentChat> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (header != null) pane(header),
+        // A host that draws the header's own box ([ChatHeaderStyle.decoration], the app's pill)
+        // gets the glass on that box (`_header`), not a full-width pane behind it.
+        if (header != null) widget.headerStyle?.decoration != null ? header : pane(header),
         ?notHere,
         Expanded(child: transcript),
         if (composer != null || widget.showContext != null)
@@ -1258,9 +1260,13 @@ class _AgentChatState extends State<AgentChat> {
       ?widget.headerEnd,
     ];
     final style = widget.headerStyle;
-    final fallback = Container(
+    final own = style?.decoration;
+    // On glass, a box of the host's own is the pane: blurred inside its own shape, the margin
+    // left clear (the web's `.app .awr-chat__header` pill: `backdrop-filter` on the pill alone).
+    final glassBox = t.isGlass && own != null;
+    final box = Container(
       key: const ValueKey('chat-header'),
-      margin: style?.margin,
+      margin: glassBox ? null : style?.margin,
       padding: style?.padding ?? EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
       decoration:
           style?.decoration ??
@@ -1280,6 +1286,19 @@ class _AgentChatState extends State<AgentChat> {
         ],
       ),
     );
+    final radius = own is BoxDecoration ? own.borderRadius : null;
+    final fallback = glassBox
+        ? Padding(
+            padding: style!.margin ?? EdgeInsets.zero,
+            child: ClipRRect(
+              borderRadius: radius ?? BorderRadius.zero,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: t.glassBlur / 2, sigmaY: t.glassBlur / 2),
+                child: box,
+              ),
+            ),
+          )
+        : box;
     return widget.headerBuilder?.call(context, s, fallback) ?? fallback;
   }
 }
