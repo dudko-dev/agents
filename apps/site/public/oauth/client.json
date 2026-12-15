@@ -6,7 +6,7 @@
   "redirect_uris": [
     "https://agent.dudko.dev/demo/",
     "https://agent.dudko.dev/studio/",
-    "https://agent.dudko.dev/demo-flutter/auth.html"
+    "https://agent.dudko.dev/app-flutter/auth.html"
   ],
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],

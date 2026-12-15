@@ -1,13 +1,13 @@
 import { expect, test, type Page } from './test.ts'
 
-// The Flutter demo at /demo-flutter/ on the BUILT site, served as Cloudflare serves it
+// The Flutter demo at /app-flutter/ on the BUILT site, served as Cloudflare serves it
 // (e2e/serve.mjs: public/_headers, public/_redirects, the static assets' html handling): the page
 // says what it is before and without the app, Flutter starts and shows the chat under its
 // settings, nothing is fetched from another host, an unknown path there is a real 404, the
 // headers are the ones meant, the MCP sign-in's redirect page hands the registered address back,
 // and no other page of the site loads anything of Flutter.
 
-const BASE = '/demo-flutter/'
+const BASE = '/app-flutter/'
 
 /** Every request the page makes to another host is refused and recorded. */
 const refuseOtherHosts = async (page: Page) => {
@@ -38,15 +38,15 @@ test('the page in its HTML: head, one h1, the description and links, a <noscript
   expect(res.status()).toBe(200)
   const html = await res.text()
   expect(html).toContain('<html lang="en">')
-  expect(html).toContain('<base href="/demo-flutter/">')
+  expect(html).toContain('<base href="/app-flutter/">')
   expect(html).toContain('<title>Flutter demo · dudko.dev agents</title>')
-  expect(html).toContain('<link rel="canonical" href="https://agent.dudko.dev/demo-flutter/">')
-  expect(html).toContain('content="https://agent.dudko.dev/og/demo-flutter.png"')
+  expect(html).toContain('<link rel="canonical" href="https://agent.dudko.dev/app-flutter/">')
+  expect(html).toContain('content="https://agent.dudko.dev/og/app-flutter.png"')
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
   expect(html).toMatch(/<noscript><p>[^<]*JavaScript and WebAssembly/)
   expect(html).not.toMatch(/name="robots"[^>]*noindex/)
   // The card and the icon it names are in the site.
-  for (const path of ['/og/demo-flutter.png', `${BASE}favicon.svg`, `${BASE}manifest.json`]) {
+  for (const path of ['/og/app-flutter.png', `${BASE}favicon.svg`, `${BASE}manifest.json`]) {
     expect((await request.get(path)).status(), path).toBe(200)
   }
 })
@@ -67,7 +67,8 @@ test('without JavaScript the page still says what it is (320 px, no sideways scr
   const noscript = page.locator('#intro noscript p')
   await expect(noscript).toBeVisible()
   await expect(noscript).toContainText('The demo needs JavaScript and WebAssembly')
-  await expect(page.getByRole('link', { name: 'The web demo' })).toBeVisible()
+  // A separate app: no link to the web demo or the app.
+  await expect(page.getByRole('link', { name: 'The web demo' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'The Flutter package on pub.dev' })).toBeVisible()
   const box = await page.locator('#intro').boundingBox()
   expect(box!.x).toBeGreaterThanOrEqual(0)
@@ -82,7 +83,7 @@ test('while the app loads the page is not blank: its words and "Loading the demo
   // The app's code never arrives: the loading state is what stays on the screen.
   let release = () => {}
   const held = new Promise<void>((done) => (release = done))
-  await page.route(/\/demo-flutter\/main\.dart\.(wasm|mjs|js)$/, async (route) => {
+  await page.route(/\/app-flutter\/main\.dart\.(wasm|mjs|js)$/, async (route) => {
     await held
     await route.abort()
   })
@@ -151,10 +152,10 @@ for (const width of [320, 390, 1280])
     })
   })
 
-test('/demo-flutter goes to /demo-flutter/, and an unknown path under it is a real 404', async ({
+test('/app-flutter goes to /app-flutter/, and an unknown path under it is a real 404', async ({
   request,
 }) => {
-  const bare = await request.get('/demo-flutter', { maxRedirects: 0 })
+  const bare = await request.get('/app-flutter', { maxRedirects: 0 })
   expect(bare.status()).toBe(307)
   expect(bare.headers()['location']).toBe(BASE)
   for (const path of [
@@ -163,11 +164,23 @@ test('/demo-flutter goes to /demo-flutter/, and an unknown path under it is a re
     `${BASE}index.htm`,
     `${BASE}assets/missing.js`,
     `${BASE}canvaskit/missing.wasm`,
-    '/demo-flutter.html',
+    '/app-flutter.html',
   ]) {
     const res = await request.get(path, { maxRedirects: 0 })
     expect(res.status(), path).toBe(404)
     expect(await res.text(), path).toMatch(/noindex/)
+  }
+})
+
+test("the old address /demo-flutter/ is not redirected: it is the site's 404 page", async ({
+  request,
+}) => {
+  for (const path of ['/demo-flutter/', '/demo-flutter', '/demo-flutter/auth.html']) {
+    const res = await request.get(path, { maxRedirects: 0 })
+    expect(res.status(), path).toBe(404)
+    const html = await res.text()
+    expect(html, path).toMatch(/noindex/)
+    expect(html, path).not.toContain('flutter_bootstrap')
   }
 })
 
@@ -227,11 +240,13 @@ test('the MCP sign-in comes back: auth.html hands the REGISTERED address to the 
     .toEqual([{ 'flutter-web-auth-2': `${origin}${BASE}auth.html?code=abc&state=xyz` }])
 })
 
-test('the site links the demo, and loads nothing of Flutter on its own pages', async ({ page }) => {
+test('only the home page links the Flutter app, and no page loads anything of Flutter', async ({
+  page,
+}) => {
   await refuseOtherHosts(page)
   const flutter: string[] = []
   page.on('request', (r) => {
-    if (/demo-flutter|main\.dart|canvaskit|flutter/i.test(new URL(r.url()).pathname))
+    if (/app-flutter|main\.dart|canvaskit|flutter/i.test(new URL(r.url()).pathname))
       flutter.push(r.url())
   })
   await page.setViewportSize({ width: 1280, height: 800 })
@@ -241,10 +256,10 @@ test('the site links the demo, and loads nothing of Flutter on its own pages', a
   }
   expect(flutter).toEqual([])
   await page.goto('/')
-  const link = page.getByRole('navigation', { name: 'Footer' }).getByRole('link', {
-    name: 'Flutter demo',
-  })
-  await expect(link).toHaveAttribute('href', BASE)
-  await page.goto('/docs/')
-  await expect(page.locator(`nav.sidebar a[href="${BASE}"]`)).toHaveText(/Flutter demo/)
+  await expect(page.getByRole('link', { name: 'a Flutter app' })).toHaveAttribute('href', BASE)
+  await expect(page.locator(`footer a[href="${BASE}"]`)).toHaveCount(0)
+  for (const path of ['/docs/', '/support/', '/nothing-here/']) {
+    await page.goto(path)
+    await expect(page.locator(`a[href="${BASE}"]`), path).toHaveCount(0)
+  }
 })

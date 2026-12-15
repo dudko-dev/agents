@@ -46,7 +46,11 @@ has (the app's Images and Voice are not here yet):
 - **Models**: In use - Smart (plans and answers), Balanced (the steps) and Fast (the light
   steps), picked from the connected providers' listings as the app picks them, each any model of
   any connected provider by hand ("Auto across providers" with several; a failed step is retried
-  on Smart), and a note while the chat's menu has one model for everything; what the agent
+  on Smart), and a note while the chat's menu has one model for everything. A model the key
+  cannot use - a free Google key has no quota at all for Gemini 4 Carbon, Argon and Neon, which
+  Auto picks for Smart and Balanced - is asked once, never again (`lib/app/unavailable.dart`, the
+  app's rule), and the chat says which model, in which role, is not available with this key, with
+  "Choose another model"; nothing is switched by itself. What the agent
   can do: read the web (`web_fetch`, from the hosts you list: the core's egress policy), start
   helper agents (`spawn_subagent`), ask you a question with buttons (`ask_user`), and Google's
   small decision model for the replanner's continue / finish (in use when a Google key is saved
@@ -134,7 +138,7 @@ on, a newer one is not guessed at); a key never is - keys are only in the vault.
 
 ## On the web
 
-The web build is published at **https://agent.dudko.dev/demo-flutter/**. `web/index.html` says
+The web build is published at **https://agent.dudko.dev/app-flutter/**. `web/index.html` says
 what the page is before the app's first frame and to a reader that runs no script;
 `web/flutter_bootstrap.js` starts the app (no service worker); `web/auth.html` is where an MCP
 server's OAuth sign-in comes back. Served under another path, build it with that path:

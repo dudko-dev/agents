@@ -196,7 +196,7 @@ package, six private apps and private examples (with their shared package):
   platform's speech recognition (`speech_to_text`, BSD-3-Clause; the microphone / speech entries
   in the Android manifest and the Apple plists are its). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
-  Android, iOS, macOS and Windows. Its web build is a page of the site, https://agent.dudko.dev/demo-flutter/,
+  Android, iOS, macOS and Windows. Its web build is a page of the site, https://agent.dudko.dev/app-flutter/,
   compiled by the SITE's build (`apps/site/scripts/flutter-demo.mjs`, below): `web/index.html` is
   that page's head and its words before / without the canvas, `web/flutter_bootstrap.js` starts
   the app with no service worker, `web/auth.html` is the MCP sign-in's redirect page (listed in
@@ -278,8 +278,8 @@ package, six private apps and private examples (with their shared package):
   (`scripts/assemble.mjs` copies them from `apps/demo/dist`, `apps/app/dist` and
   `apps/studio/dist` and adds `/demo/`, `/app/` and `/studio/` to the sitemap; it refuses a build in
   which one of them is `noindex` or lacks its own canonical), and the FLUTTER demo under
-  `/demo-flutter/`: the site's nx target `flutter-demo` (`scripts/flutter-demo.mjs`, which `build`
-  depends on) runs `flutter build web --wasm --release --base-href /demo-flutter/
+  `/app-flutter/`: the site's nx target `flutter-demo` (`scripts/flutter-demo.mjs`, which `build`
+  depends on) runs `flutter build web --wasm --release --base-href /app-flutter/
   --no-web-resources-cdn` into `apps/flutter-demo/build/site` with the PINNED Flutter
   (`scripts/flutter-sdk.mjs`: `flutter` on PATH when it is the version of
   `apps/flutter-demo/flutter-sdk.json`, else the SDK's own archive downloaded into
@@ -287,13 +287,15 @@ package, six private apps and private examples (with their shared package):
   SHA-256 before it is unpacked: Cloudflare's build machine has no Flutter), and `assemble.mjs`
   mounts it. The build FAILS when the demo cannot be compiled - never a site without it, never
   built Flutter output in git, never an artefact built elsewhere. Flutter's files have no hash in
-  their names: `/demo-flutter/*` is revalidated, never `immutable`; no COOP / COEP there
-  (`_headers` says why); no service worker; its manifest's scope is `/demo-flutter/`; its
-  `auth.html` (the MCP sign-in's redirect, served at `/demo-flutter/auth` after Cloudflare's 307)
+  their names: `/app-flutter/*` is revalidated, never `immutable`; no COOP / COEP there
+  (`_headers` says why); no service worker; its manifest's scope is `/app-flutter/`; its
+  `auth.html` (the MCP sign-in's redirect, served at `/app-flutter/auth` after Cloudflare's 307)
   is the one page besides the 404 that is `noindex` and out of the sitemap; an unknown path under
-  it is the site's 404 (no rewrite). It draws its own Flutter header, not the service bar; the
-  footer, the docs' sidebar, the 404 page and `llms.txt` link it (the header does not: no room at
-  320 px). `tests/flutter-demo.test.ts` and `e2e/demo-flutter.spec.ts` hold all of it. Every public page - the landing page,
+  it is the site's 404 (no rewrite). It draws its own Flutter header, not the service bar. It is
+  a separate app with no cross-links: on the site ONLY the home page links it (no footer, docs
+  sidebar, 404 or header entry; the app and the demo do not link it, and it links neither them
+  nor the web demo); `llms.txt` and the sitemap still list it (files for machines). The old
+  address `/demo-flutter/` is gone with no redirect: the site's 404. `tests/flutter-demo.test.ts` and `e2e/app-flutter.spec.ts` hold all of it. Every public page - the landing page,
   the docs, the app, the demo, the Studio - is indexable, in `sitemap.xml` (robots.txt names it),
   with its own title (≤ 60), description (120-160, unique), canonical, Open Graph with its part's
   card, JSON-LD and one h1 in the HTML; the app, the demo and the Studio carry a static description

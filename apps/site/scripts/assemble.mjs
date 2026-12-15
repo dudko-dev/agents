@@ -1,5 +1,5 @@
 // The site is one directory as it is served: the Astro build, the demo under /demo/, the app under
-// /app/, Pipeline Studio under /studio/ and the Flutter demo under /demo-flutter/. The demo is
+// /app/, Pipeline Studio under /studio/ and the Flutter demo under /app-flutter/. The demo is
 // built by apps/demo (nx runs it first: `demo` is a dependency of this project); the Flutter demo
 // by scripts/flutter-demo.mjs (this project's nx target `flutter-demo`, which `build` depends on). The app is apps/app (also a dependency), its own Vite project
 // with base /app/. The pipeline editor that was at /pipeline/ is Pipeline Studio now:
@@ -77,13 +77,13 @@ if (/<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/i.test(studio
   throw new Error('the Studio page has an inline script: its Content-Security-Policy refuses it')
 }
 
-// The Flutter demo: apps/flutter-demo/build/site as a whole, under /demo-flutter/ - the build
-// scripts/flutter-demo.mjs made for that address (`--base-href /demo-flutter/`, the engine served
+// The Flutter demo: apps/flutter-demo/build/site as a whole, under /app-flutter/ - the build
+// scripts/flutter-demo.mjs made for that address (`--base-href /app-flutter/`, the engine served
 // from the page's own canvaskit/ and not from a CDN). A public page like the demo: in the sitemap,
 // indexable. Flutter's files carry no hash in their names, so nothing of it is cached as immutable
 // (public/_headers). Not copied: the engine's `.symbols` (debug symbol tables, ~10 MB nobody loads).
 const flutterBuilt = resolve(here, '../../flutter-demo/build/site')
-const FLUTTER_BASE = '/demo-flutter/'
+const FLUTTER_BASE = '/app-flutter/'
 for (const file of [
   'index.html',
   'auth.html',
@@ -101,7 +101,7 @@ for (const file of [
     )
   }
 }
-const flutterTarget = resolve(dist, 'demo-flutter')
+const flutterTarget = resolve(dist, 'app-flutter')
 rmSync(flutterTarget, { recursive: true, force: true })
 cpSync(flutterBuilt, flutterTarget, {
   recursive: true,
@@ -124,7 +124,7 @@ if (!/<h1[\s>]/.test(flutterPage) || !/<noscript>/.test(flutterPage)) {
   throw new Error('the Flutter demo page must describe itself in its HTML (an h1, a <noscript>)')
 }
 // No service worker: Flutter's is deprecated (it only unregisters itself), and one registered
-// here must never reach past /demo-flutter/ - the app's own worker has the scope /app/.
+// here must never reach past /app-flutter/ - the app's own worker has the scope /app/.
 const flutterBootstrap = readFileSync(resolve(flutterTarget, 'flutter_bootstrap.js'), 'utf8')
 // Flutter's loader registers one only when `load` is handed `serviceWorkerSettings`: the page's
 // one call hands it nothing.
@@ -136,7 +136,7 @@ if (flutterLoads.join() !== '_flutter.loader.load()') {
 if (!/"useLocalCanvasKit"\s*:\s*true/.test(flutterBootstrap)) {
   throw new Error('the Flutter demo must be built with --no-web-resources-cdn')
 }
-// Its manifest (an installed copy): scoped to /demo-flutter/ and nothing wider.
+// Its manifest (an installed copy): scoped to /app-flutter/ and nothing wider.
 const flutterManifest = JSON.parse(readFileSync(resolve(flutterTarget, 'manifest.json'), 'utf8'))
 for (const key of ['id', 'scope', 'start_url']) {
   const at = new URL(flutterManifest[key] ?? '', `${SITE}${FLUTTER_BASE}manifest.json`)
@@ -192,7 +192,7 @@ if (rewrites.length !== DEEP_LINKS.length || rewrites.some((line) => line.includ
 // The pages Astro did not build - the demo, the Flutter demo, the app and the Studio - are public
 // pages of the site: indexable, each with its own canonical. A `noindex` here would hide one from
 // search.
-const MOUNTED = ['/demo/', '/demo-flutter/', '/app/', '/studio/']
+const MOUNTED = ['/demo/', '/app-flutter/', '/app/', '/studio/']
 for (const path of MOUNTED) {
   const page = readFileSync(resolve(dist, `.${path}index.html`), 'utf8')
   if (/<meta[^>]+name="robots"[^>]+noindex/i.test(page)) {
@@ -283,5 +283,5 @@ if (
 }
 
 console.log(
-  `assembled: the demo is under dist/demo/, the app under dist/app/, the Studio under dist/studio/, the Flutter demo under dist/demo-flutter/`,
+  `assembled: the demo is under dist/demo/, the app under dist/app/, the Studio under dist/studio/, the Flutter demo under dist/app-flutter/`,
 )

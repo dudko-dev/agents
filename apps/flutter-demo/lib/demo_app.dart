@@ -31,6 +31,7 @@ import 'app/tools_ui.dart';
 import 'app/screens.dart';
 import 'app/tune_screen.dart';
 import 'app/tuning.dart';
+import 'app/unavailable.dart';
 import 'app/unsaved.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
@@ -77,6 +78,7 @@ class DemoDeps {
     this.openLink,
     this.remoteClient,
     this.listingClient,
+    this.modelClient,
     this.listOnOpen = true,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
@@ -131,6 +133,10 @@ class DemoDeps {
   /// The HTTP client of the providers' model listings (a test's; null: the platform's).
   final http.Client? listingClient;
 
+  /// The HTTP client of the agent's model calls (a test's; null: the platform's) - watched for a
+  /// model the key cannot use (`app/unavailable.dart`).
+  final http.Client? modelClient;
+
   /// Read the listing of every connected provider that has none yet when the app opens (the
   /// app's `useListings`); a test turns it off and reads them through its own client.
   final bool listOnOpen;
@@ -178,6 +184,19 @@ class DemoAppState extends State<DemoApp> {
 
   /// The searches that did not run, per answer (the id of the assistant's message).
   final Map<String, List<SearchFailure>> _searchFailures = {};
+
+  /// The models the key could not use, per answer (`useUnavailableRun`), and those of the run
+  /// going on.
+  final Map<String, List<UnavailableModel>> _unavailable = {};
+  final List<({String provider, String id})> _runUnavailable = [];
+
+  /// The model calls' client, watched (the app's `watchModel`): a model the key cannot use is
+  /// reported and never asked again.
+  late final _modelClient = UnavailableWatch(
+    _deps.modelClient ?? http.Client(),
+    providerOf: _providerOfUrl,
+    onUnavailable: (provider, id) => _runUnavailable.add((provider: provider, id: id)),
+  );
   bool _advancedOpen = false;
 
   DemoSettings _settings = DemoSettings();
@@ -609,6 +628,7 @@ class DemoAppState extends State<DemoApp> {
         model: stage,
         credentials: _keys,
         memory: SembastContextStore(_deps.db),
+        httpClient: _modelClient,
         // The workspace's tools: the agent reads what was attached and writes reports, pages
         // and data the person opens from the chat.
         tools: {
@@ -689,6 +709,28 @@ class DemoAppState extends State<DemoApp> {
     final answer = messages.where((m) => !m.isUser).lastOrNull;
     if (answer == null) return;
     setState(() => (_searchFailures[answer.id] ??= []).add(failure));
+  }
+
+  /// The connected provider a model call goes to, by the origin of its endpoint (its region's).
+  String? _providerOfUrl(Uri url) {
+    for (final p in _cloudConnected) {
+      final option = _optionOf(p);
+      final spec = option == null ? null : modelSpecOf(option, _choice);
+      if (spec == null) continue;
+      if (credentialOriginOf(spec.providerType, spec.baseURL) == url.origin) return p;
+    }
+    return null;
+  }
+
+  /// A run ended: the models its key could not use go under its answer, named with their roles.
+  void _unavailableAfterRun(AgentController c) {
+    if (_runUnavailable.isEmpty || !mounted) return;
+    final answer = c.value.messages.where((m) => !m.isUser).lastOrNull;
+    final failures = [..._runUnavailable];
+    _runUnavailable.clear();
+    if (answer == null) return;
+    final models = describeUnavailable(failures, _roles, _helperProfiles);
+    setState(() => _unavailable[answer.id] = models);
   }
 
   /// Memory on: the notes as the last part of the instruction (data, framed - `memoryInstruction`)
@@ -785,6 +827,7 @@ class DemoAppState extends State<DemoApp> {
       specOf: (p) => _specOn(p.provider, p.model.id),
       credentials: _keys,
       tools: {...createFileTools(_files), if (_settings.runSql) ..._sql.tools},
+      httpClient: _modelClient,
     );
     if (tool == null) return config;
     return config.copyWith(tools: {...?config.tools, helperTool: tool});
@@ -892,8 +935,13 @@ class DemoAppState extends State<DemoApp> {
     }
     if (patch.isNotEmpty) _update(patch, apply: false);
     if (_pending && !c.value.isRunning) scheduleMicrotask(_apply);
+    // A run starts: nothing of an earlier one is its (`takeUnavailable`).
+    if (!_wasRunning && c.value.isRunning) _runUnavailable.clear();
     // A run ended: its SQL database goes with it, as the app's.
-    if (_wasRunning && !c.value.isRunning) _sql.closeAll();
+    if (_wasRunning && !c.value.isRunning) {
+      _sql.closeAll();
+      _unavailableAfterRun(c);
+    }
     _wasRunning = c.value.isRunning;
   }
 
@@ -1203,6 +1251,7 @@ class DemoAppState extends State<DemoApp> {
     _controller?.removeListener(_controllerChanged);
     _controller?.dispose();
     _sql.closeAll();
+    _modelClient.close();
     super.dispose();
   }
 
@@ -1386,6 +1435,7 @@ class DemoAppState extends State<DemoApp> {
       _stack = [];
       _tab = 'providers';
       _searchFailures.clear();
+      _unavailable.clear();
     });
     old?.dispose();
     await _store.save(_settings);
@@ -2310,21 +2360,36 @@ class DemoAppState extends State<DemoApp> {
         // A run that failed says so in the app's words (`RunError`), never the provider's text;
         // one about the window or the output cap leads to that model's fine settings.
         // A search that did not run: the app's notice under the answer (`SearchFailed`).
+        // A model the key could not use (`Unavailable`): in place of the run's error, or above
+        // the answer when the run went on without it.
         contentBuilder: (context, m, fallback) {
-          final content = m.error ? _runError(context, c, m) : fallback;
+          final gone = _unavailable[m.id] ?? const <UnavailableModel>[];
+          final unavailable = gone.isEmpty
+              ? null
+              : UnavailableNotice(
+                  models: gone,
+                  named: (_rolesInput?.connected.length ?? 0) > 1,
+                  nameOf: _nameOf,
+                  onModels: () => _open2(const (name: 'tiers', provider: null)),
+                );
+          final content = m.error ? (unavailable ?? _runError(context, c, m)) : fallback;
+          final above = m.error ? null : unavailable;
           final failed = _searchFailures[m.id];
-          if (failed == null || failed.isEmpty) return content;
+          if ((failed == null || failed.isEmpty) && above == null) return content;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (above != null) ...[above, const SizedBox(height: 8)],
               content,
-              const SizedBox(height: 8),
-              SearchFailedNotice(
-                failures: failed,
-                nameOf: _nameOf,
-                onSettings: () => openSettings('search'),
-              ),
+              if (failed != null && failed.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                SearchFailedNotice(
+                  failures: failed,
+                  nameOf: _nameOf,
+                  onSettings: () => openSettings('search'),
+                ),
+              ],
             ],
           );
         },

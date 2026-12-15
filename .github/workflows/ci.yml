@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
-      # The site's build needs Flutter (the Flutter demo at /demo-flutter/): the pinned SDK.
+      # The site's build needs Flutter (the Flutter demo at /app-flutter/): the pinned SDK.
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       # Every package and the demo: typecheck, format, build, unit + integration tests. nx orders
@@ -225,7 +225,7 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-      # The site's build compiles the Flutter demo (/demo-flutter/), which these tests open too.
+      # The site's build compiles the Flutter demo (/app-flutter/), which these tests open too.
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
@@ -233,7 +233,7 @@ jobs:
       # The site's support chat on the built site under its own headers (nx builds the site
       # first): the button, the lazy load, the phone sheet; the support Worker and Turnstile are
       # routes in the test - nothing leaves the runner. And the site's own pages: the header, the
-      # redirects, the service bar, the Flutter demo at /demo-flutter/.
+      # redirects, the service bar, the Flutter demo at /app-flutter/.
       - run: pnpm nx run site:test:e2e
       - name: Upload traces on failure
         if: failure()
@@ -463,7 +463,7 @@ jobs:
   # `flutter build linux`. Flutter is pinned (apps/flutter-demo/flutter-sdk.json: the SDK's own
   # archive, checked against its SHA-256, no third-party action - .github/actions/flutter-sdk); the
   # nx targets are `flutter:*`, never run by the Checks job (the site's build compiles the demo for
-  # /demo-flutter/ itself: its own target `site:flutter-demo`).
+  # /app-flutter/ itself: its own target `site:flutter-demo`).
   flutter:
     name: Flutter
     needs: changes
