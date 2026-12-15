@@ -319,6 +319,17 @@ pub enum AgentEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         server: Option<String>,
     },
+    /// A request of the `web_fetch` tool: allowed or refused by the egress policy. `url` is
+    /// origin and path only (a query string can carry a secret).
+    #[serde(rename = "egress.request")]
+    EgressRequest {
+        url: String,
+        allowed: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        status: Option<u16>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+    },
     #[serde(rename = "skill.learned")]
     SkillLearned {
         name: String,

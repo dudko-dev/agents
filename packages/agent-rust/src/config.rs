@@ -167,6 +167,14 @@ pub struct AgentConfig {
     pub skills: Vec<crate::skills::Skill>,
     /// The agent's notebook of lessons (`save_skill` / `forget_skill`).
     pub learning: Option<crate::learning::LearningConfig>,
+    /// Outbound requests the MODEL may make: the `web_fetch` tool (`egress`). Off (`None`) unless
+    /// set; `Some(EgressPolicy::default())` is the Node core's `egress: true` - any public host
+    /// over https on 443, GET / HEAD. Every request goes through the safe fetch: its own DNS
+    /// lookup inside the connect, private / metadata ranges refused, allow / deny, redirects
+    /// judged again, size and time bounded. A tool of the same name in `tools` wins. A helper
+    /// the model starts, or a graph node, never mounts a `web_fetch` of its own: it reaches the
+    /// network only through its caller's tools, picked by name.
+    pub egress: Option<crate::tools::safe_fetch::EgressPolicy>,
     pub prompts: Prompts,
     /// Mark the system prompt as a cache breakpoint, roll one over a step's tool loop and send
     /// OpenAI a prompt cache key per stage (default true).
@@ -265,6 +273,7 @@ impl AgentConfig {
             subagents: None,
             skills: vec![],
             learning: None,
+            egress: None,
             prompts: Prompts::default(),
             prompt_caching: None,
             prompt_cache: None,

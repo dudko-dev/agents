@@ -474,6 +474,9 @@ pub(crate) async fn execute_step(
         search_mode: search && ctx.tools.contains_key(FIND_TOOLS_NAME),
         updates: ctx.updates(),
         learning: ctx.learning_nudge,
+        learning_fetch: ctx
+            .tools
+            .contains_key(crate::tools::web_fetch::WEB_FETCH_TOOL),
         subagents: ctx
             .subagents
             .then(|| DYNAMIC_SHARED__SPAWN_EXECUTOR_NOTE.to_string()),
