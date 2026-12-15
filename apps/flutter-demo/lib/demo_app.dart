@@ -34,7 +34,7 @@ import 'app/tuning.dart';
 import 'app/unsaved.dart';
 import 'app/words.dart';
 import 'memory/cards.dart';
-import 'memory/notes_card.dart';
+import 'memory/memory_section.dart';
 import 'memory/store.dart';
 import 'memory/tools.dart';
 import 'memory/facts.dart';
@@ -1756,6 +1756,7 @@ class DemoAppState extends State<DemoApp> {
       lessons: snapshot?.learned ?? const [],
       onForget: c is LocalAgentController ? c.forgetSkill : null,
       facts: remote ? null : _facts,
+      lessonDetails: remote ? null : () async => SembastSkillStore(_deps.db).list(),
       remote: remote,
       onDevice: _model.runtime == ModelRuntime.device,
       fetchSkill: _deps.fetchSkill,
