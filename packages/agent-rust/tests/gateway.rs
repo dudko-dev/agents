@@ -72,6 +72,8 @@ struct Setup {
     admit: Option<AdmitHook>,
     /// The host's check of a page context.
     check_context: Option<CheckContextHook>,
+    /// The planner on (the tests' agents run without it).
+    planning: bool,
 }
 
 async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
@@ -149,6 +151,9 @@ async fn start(
     setup: Setup,
 ) -> Served {
     let mut config = config_of(&model);
+    if setup.planning {
+        config.planning = Planning::On;
+    }
     let count = notes.clone();
     config.tools.insert(
         "write_note".into(),
@@ -2578,9 +2583,12 @@ async fn guard_a_streams_stored_copy_is_compacted_to_what_is_kept() {
 
 #[tokio::test]
 async fn guard_a_turn_started_again_after_a_restart_tells_the_conversation_its_message_once() {
+    // A restart while the planner works: the run's snapshot has no step yet, so the turn starts
+    // afresh - and its first attempt had already told the conversation the message.
     let dir = store_dir("memory-once");
     let setup = Setup {
         store: Some(dir.clone()),
+        planning: true,
         ..Setup::default()
     };
     let s = served_with(|_| {}, setup.clone()).await;
@@ -2592,17 +2600,19 @@ async fn guard_a_turn_started_again_after_a_restart_tells_the_conversation_its_m
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    let first = s.model.requests()[0].body["messages"].to_string();
+    assert!(!s.model.requests().is_empty());
     let hold = s.hold.clone();
     let s = restarted(s, setup).await;
     hold.store(false, Ordering::SeqCst);
     state_when(&s, &id, |v| v["status"] == "idle").await;
-    let again = s.model.requests().last().unwrap().body["messages"].to_string();
-    let count = |t: &str| t.matches("HOLD-WHILE-SET").count();
-    assert_eq!(count(&again), count(&first), "{again}");
-    // And the conversation holds the turn once.
-    let (_, view) = get(&format!("{}/sessions/{id}", s.url)).await;
-    assert_eq!(view["history"].as_array().unwrap().len(), 2, "{view}");
+    s.gateway.flush().await;
+    let memory = std::fs::read_to_string(dir.join("memory").join(format!("{id}.json"))).unwrap();
+    let said: Vec<Value> = serde_json::from_str::<Vec<Value>>(&memory)
+        .unwrap()
+        .into_iter()
+        .filter(|m| m["role"] == "user")
+        .collect();
+    assert_eq!(said.len(), 1, "{memory}");
     drop(s);
     let _ = std::fs::remove_dir_all(&dir);
 }
