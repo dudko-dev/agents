@@ -37,6 +37,7 @@ class ToolRunContext {
     this.elicitations,
     this.mcpSkills,
     this.fetched,
+    this.sessionLocks,
   });
   final void Function(AgentEvent event) emit;
 
@@ -80,6 +81,10 @@ class ToolRunContext {
 
   /// What `web_fetch` read in this run (origin and path): where a lesson written later came from.
   final List<String>? fetched;
+
+  /// Internal - the session locks the run holds (its own and its callers', `sessionLock`): an
+  /// in-process subagent runs under them rather than wait for its own parent.
+  final List<String> Function()? sessionLocks;
 }
 
 /// The run context the agent passes to a tool's execute (null outside a run).
@@ -138,6 +143,7 @@ class WrapToolsOptions {
     this.elicitations,
     this.mcpSkills,
     this.fetched,
+    this.sessionLocks,
   });
   final ApprovalState approval;
 
@@ -175,6 +181,9 @@ class WrapToolsOptions {
 
   /// The run's list of what `web_fetch` read.
   final List<String>? fetched;
+
+  /// The session locks the run holds, handed to tools through their run context.
+  final List<String> Function()? sessionLocks;
 }
 
 /// Wrap every tool for one run: the consent gate, the tool-call budget, the model-facing output
@@ -273,6 +282,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   elicitations: o.elicitations,
                   mcpSkills: o.mcpSkills,
                   fetched: o.fetched,
+                  sessionLocks: o.sessionLocks,
                 );
                 return execute(input, options.withRun(agentRun));
               }

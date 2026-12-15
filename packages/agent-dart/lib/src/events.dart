@@ -493,26 +493,59 @@ class UserQuestionAnsweredEvent extends AgentEvent {
 }
 
 class MessageQueuedEvent extends AgentEvent {
-  MessageQueuedEvent(this.id, this.text);
+  MessageQueuedEvent(this.id, this.text, {this.origin});
   final String id;
   final String text;
+
+  /// 'another-tab': another instance of the app sent it (the session relay), not this host.
+  final String? origin;
   @override
   String get type => 'message.queued';
   @override
-  Map<String, Object?> body() => {'id': id, 'text': text};
+  Map<String, Object?> body() => {'id': id, 'text': text, 'origin': ?origin};
 }
 
 class MessageDeliveredEvent extends AgentEvent {
-  MessageDeliveredEvent(this.id, this.text, this.at);
+  MessageDeliveredEvent(this.id, this.text, this.at, {this.origin});
   final String id;
   final String text;
 
   /// 'round' | 'step' | 'final'
   final String at;
+
+  /// 'another-tab': another instance of the app sent it (the session relay), not this host.
+  final String? origin;
   @override
   String get type => 'message.delivered';
   @override
-  Map<String, Object?> body() => {'id': id, 'text': text, 'at': at};
+  Map<String, Object?> body() => {'id': id, 'text': text, 'at': at, 'origin': ?origin};
+}
+
+/// `sessionLock: 'wait'`: the run's session is running already - in another instance of the app
+/// ('another-tab'), or in another run of this one ('this-tab') - and this run waits for it. It
+/// has not started: nothing of the session was read. Comes before `run.start`, without `seq` /
+/// `attempt`. Stopping the run ends the wait (`stopped`, no `run.start`).
+class SessionBusyEvent extends AgentEvent {
+  SessionBusyEvent(this.sessionId, this.heldBy);
+  final String sessionId;
+
+  /// 'another-tab' | 'this-tab'
+  final String heldBy;
+  @override
+  String get type => 'session.busy';
+  @override
+  Map<String, Object?> body() => {'sessionId': sessionId, 'heldBy': heldBy};
+}
+
+/// The wait is over: the run has the session and starts ([waitedMs] it waited). Unnumbered too.
+class SessionAcquiredEvent extends AgentEvent {
+  SessionAcquiredEvent(this.sessionId, this.waitedMs);
+  final String sessionId;
+  final int waitedMs;
+  @override
+  String get type => 'session.acquired';
+  @override
+  Map<String, Object?> body() => {'sessionId': sessionId, 'waitedMs': waitedMs};
 }
 
 /// A file tool (`fs_write`) wrote a file of the workspace: emitted after a successful write.

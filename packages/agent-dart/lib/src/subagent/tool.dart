@@ -17,6 +17,7 @@ import '../agent/runner.dart' as runner;
 import '../config.dart';
 import '../events.dart';
 import '../json.dart';
+import '../sync/session.dart' show withSessionLocks;
 import '../loop_types.dart';
 import '../tools/ask_user.dart';
 import '../tools/tool.dart';
@@ -289,15 +290,20 @@ AgentTool createSubagentTool(
         try {
           if (controller.signal.aborted) throw AbortError('The subagent was aborted');
           final agent = await create(childConfig);
-          result = await agent.runHelper(
-            task,
-            signal: controller.signal,
-            onEvent: (e) {
-              if (e is ErrorEvent && e.phase == 'run') runError = e.error;
-              if (e is UsageEvent) spent = spent + e.usage;
-              waits.see(e.toJson());
-              emit(SubagentEventEvent(id: id, name: opts.name, event: adoptSubagentEvent(e, id)));
-            },
+          // A child whose config names the parent's session runs under the parent's hold of its
+          // lock: waiting for it would wait for the run that waits for the child.
+          result = await withSessionLocks(
+            runCtx?.sessionLocks?.call() ?? const <String>[],
+            () => agent.runHelper(
+              task,
+              signal: controller.signal,
+              onEvent: (e) {
+                if (e is ErrorEvent && e.phase == 'run') runError = e.error;
+                if (e is UsageEvent) spent = spent + e.usage;
+                waits.see(e.toJson());
+                emit(SubagentEventEvent(id: id, name: opts.name, event: adoptSubagentEvent(e, id)));
+              },
+            ),
           );
           if (result.stopped) throw AbortError('The subagent was aborted');
           if (runError != null) throw StateError(runError!);

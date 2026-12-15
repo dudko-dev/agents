@@ -9,9 +9,12 @@ import '../events.dart';
 import '../json.dart';
 
 class QueuedMessage {
-  const QueuedMessage(this.id, this.text);
+  const QueuedMessage(this.id, this.text, [this.origin]);
   final String id;
   final String text;
+
+  /// 'another-tab' when another instance of the app sent it (the session relay), not this host.
+  final String? origin;
 }
 
 /// One running subagent, as the host sees it (`SubagentInfo`).
@@ -71,13 +74,19 @@ class RunControl {
 
   /// Queue a message for the run. false when there is nothing to deliver it to (an empty text,
   /// or the run is over).
-  bool send(String text) {
+  bool send(String text) => _queueMessage(text, null);
+
+  /// Internal (the runner's port): [send], for a message another instance of the app sent (the
+  /// session relay) - marked as such on its events.
+  bool sendFrom(String text, String origin) => _queueMessage(text, origin);
+
+  bool _queueMessage(String text, String? origin) {
     final clean = text.trim();
     if (clean.isEmpty || _ended) return false;
     _seq += 1;
-    final m = QueuedMessage('msg-$_seq', clean);
+    final m = QueuedMessage('msg-$_seq', clean, origin);
     _queue.add(m);
-    _emit?.call(MessageQueuedEvent(m.id, m.text));
+    _emit?.call(MessageQueuedEvent(m.id, m.text, origin: m.origin));
     return true;
   }
 
@@ -108,7 +117,7 @@ class RunControl {
     _emit = emit;
     _ended = false;
     for (final m in _queue) {
-      emit(MessageQueuedEvent(m.id, m.text));
+      emit(MessageQueuedEvent(m.id, m.text, origin: m.origin));
     }
   }
 
