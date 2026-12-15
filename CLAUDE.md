@@ -126,9 +126,21 @@ package, six private apps and private examples (with their shared package):
   `CLAUDE.md` has the rules.
 - `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
   no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
-  web (CanvasKit / skwasm, `flutter build web --wasm`) - connect a provider key (an agent on the
-  device, the key in the vault) or an agent-protocol server's URL, then the chat with saved chats,
-  the presets, light / dark and the 33 languages; start-up options (`backend`, `ask`, `preset`,
+  web (CanvasKit / skwasm, `flutter build web --wasm`) - drawn as `apps/app`'s shell
+  (`lib/demo_app.dart` + `lib/app/`): its start screen (a card per provider the Dart core has,
+  "Your server", "Chat on this device", "A server (agent backend)"), a provider's Connect screen,
+  Settings as a screen with pill tabs (Providers, Models, Memory, Skills, MCP servers, App and
+  data - no tab for a feature the demo lacks), one page per level (Back one level up, Close / Esc
+  to the chat, typed text not saved asked about first: `app/unsaved.dart`), its service bar as
+  the chat's header, its four looks (`app/look.dart`: Standard, Glass, Paper, High contrast on the
+  package's presets) and its palette as host tokens; the controls (`app/controls.dart`, and
+  `lib/settings/`: `model_panel.dart` a provider's form - key in the vault, region, address,
+  device, server -, `agent_settings_panel.dart` the switches by tab), every setting reaching the
+  agent's config (`agent_config.dart`), kept on the device (`demo_settings.dart`: sembast, never a
+  key - a guard with a test), the model switched from the chat's chip without a new chat. A switch
+  for something the Dart core cannot do is not shown. The cloud models are GENERATED from the web
+  demo's list (`tool/gen_models.mjs` -> `lib/settings/cloud_models.g.dart`: run it after a change
+  to `apps/demo/src/models.ts`). Start-up options (`backend`, `ask`, `preset`,
   `theme`, `lang`) from the web's query string or `--dart-define`. The ENGINES live here, never in
   the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one
   (the Prompt API, no package), on Android / iOS / macOS / Linux / Windows llama.cpp through

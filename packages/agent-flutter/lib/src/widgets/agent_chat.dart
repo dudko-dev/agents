@@ -283,6 +283,9 @@ class AgentChat extends StatefulWidget {
     this.allowRemember,
     this.narrowWidth = 760,
     this.headerBuilder,
+    this.headerStart,
+    this.headerEnd,
+    this.headerStyle,
     this.messageBuilder,
     this.toolCallBuilder,
     this.approvalBuilder,
@@ -382,6 +385,17 @@ class AgentChat extends StatefulWidget {
   final double narrowWidth;
 
   final Widget Function(BuildContext context, AgentSnapshot s, Widget fallback)? headerBuilder;
+
+  /// In the header, before the title (the web's `slots.headerStart`): a brand, a menu.
+  final Widget? headerStart;
+
+  /// In the header, after the usage badge and the files button (`slots.headerEnd`): a host's
+  /// own buttons - a Settings gear, an install button.
+  final Widget? headerEnd;
+
+  /// The header's box, where a host draws it its own way (the web host's CSS on
+  /// `.awr-chat__header`, e.g. a pill): null keeps the chat's own (a line under it).
+  final ChatHeaderStyle? headerStyle;
   final MessageBuilder? messageBuilder;
   final Widget Function(BuildContext, ToolCallView, Widget)? toolCallBuilder;
   final Widget Function(BuildContext context, List<ApprovalView> approvals, Widget fallback)?
@@ -1199,6 +1213,7 @@ class _AgentChatState extends State<AgentChat> {
             if (narrow && !historyOpen) _filesOpen = false;
           }),
         ),
+      ?widget.headerStart,
       Expanded(
         child: widget.title == null
             ? const SizedBox.shrink()
@@ -1234,18 +1249,26 @@ class _AgentChatState extends State<AgentChat> {
             if (narrow && _filesOpen) _historyChoice = false;
           }),
         ),
+      ?widget.headerEnd,
     ];
+    final style = widget.headerStyle;
     final fallback = Container(
-      padding: EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: t.border)),
-      ),
+      key: const ValueKey('chat-header'),
+      margin: style?.margin,
+      padding: style?.padding ?? EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
+      decoration:
+          style?.decoration ??
+          BoxDecoration(
+            border: Border(bottom: BorderSide(color: t.border)),
+          ),
       // The web's `min-height: 44px` is the content's (content-box): 60 px and the line.
-      constraints: BoxConstraints(minHeight: 44 + 2 * t.gap(8) + 1),
+      constraints: style?.height != null
+          ? BoxConstraints.tightFor(height: style!.height)
+          : BoxConstraints(minHeight: 44 + 2 * t.gap(8) + 1),
       child: Row(
         children: [
           for (var i = 0; i < parts.length; i++) ...[
-            if (i > 0) SizedBox(width: t.gap(8)),
+            if (i > 0) SizedBox(width: style?.gap ?? t.gap(8)),
             parts[i],
           ],
         ],
@@ -1297,4 +1320,17 @@ class _GlassBackdrop extends CustomPainter {
   @override
   bool shouldRepaint(_GlassBackdrop old) =>
       canvasColor != old.canvasColor || tint1 != old.tint1 || tint2 != old.tint2;
+}
+
+/// The header's box drawn by a host ([AgentChat.headerStyle]): what the web host does with CSS
+/// on `.awr-chat__header` - its margin, padding, decoration (a pill, a bar), a fixed height and
+/// the gap between its parts. A part left null is the chat's own.
+@immutable
+class ChatHeaderStyle {
+  const ChatHeaderStyle({this.margin, this.padding, this.decoration, this.height, this.gap});
+  final EdgeInsetsGeometry? margin;
+  final EdgeInsetsGeometry? padding;
+  final Decoration? decoration;
+  final double? height;
+  final double? gap;
 }
