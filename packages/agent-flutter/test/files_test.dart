@@ -275,6 +275,89 @@ void main() {
     },
   );
 
+  testWidgets('keepAttachments false: an attachment goes with the message only, nothing kept', (
+    tester,
+  ) async {
+    final vfs = VirtualFileSystem();
+    final c = FakeController();
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        files: vfs,
+        keepAttachments: false,
+        attachmentOptions: ComposerAttachmentOptions(
+          pick: () async => [
+            PickedFile(
+              name: 'notes.md',
+              mediaType: 'text/markdown',
+              bytes: Uint8List.fromList(utf8.encode('# N')),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('Attach files'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    await tester.enterText(find.byKey(const ValueKey('composer-input')), 'Read it');
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('Send'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pump();
+    final goal = c.calls.firstWhere((x) => x.startsWith('run:'));
+    expect(goal, contains('### notes.md'));
+    expect(goal, contains('# N'));
+    expect(goal, isNot(contains('also saved as')));
+    expect(await tester.runAsync(vfs.list), isEmpty);
+  });
+
+  testWidgets('showFiles false: no Files button or panel, the chips stay, a link opens nothing', (
+    tester,
+  ) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('See `/notes/a.md`.'));
+    await pumpChat(tester, AgentChat(controller: c, files: vfs, title: 'A', showFiles: false));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('files-open')), findsNothing);
+    expect(find.byType(FilesPanel), findsNothing);
+    expect(find.text('Files written in this answer: 1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('file-chip-/notes/a.md')), findsOneWidget);
+    for (final m in tester.widgetList<MessageList>(find.byType(MessageList))) {
+      expect(m.onOpenFile, isNull);
+    }
+  });
+
+  testWidgets('showFiles on: a workspace link of an answer opens the panel at that file', (
+    tester,
+  ) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('Done.'));
+    await pumpChat(tester, AgentChat(controller: c, files: vfs, title: 'A'));
+    await settle(tester);
+    final list = tester.widget<MessageList>(find.byType(MessageList));
+    expect(list.onOpenFile, isNotNull);
+    list.onOpenFile!('/r.csv');
+    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(find.byType(FilesPanel), findsOneWidget);
+  });
+
+  testWidgets('showFileChips false: no chips under the answer, the panel still there', (
+    tester,
+  ) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('See `/notes/a.md`.'));
+    await pumpChat(tester, AgentChat(controller: c, files: vfs, title: 'A', showFileChips: false));
+    await settle(tester);
+    expect(find.text('Files written in this answer: 1'), findsNothing);
+    expect(find.byKey(const ValueKey('file-chip-/notes/a.md')), findsNothing);
+    expect(find.byKey(const ValueKey('files-open')), findsOneWidget);
+  });
+
   testWidgets('a save that fails: the message does not go, said in words, files kept', (
     tester,
   ) async {

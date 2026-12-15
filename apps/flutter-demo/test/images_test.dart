@@ -161,6 +161,27 @@ void main() {
       final refs = on.indexOf('sees the picture');
       expect(draw < rule && rule < refs, isTrue);
     });
+
+    test('Files off: nothing drawn, generate_image without asking, no reference', () {
+      const image = (
+        provider: 'google',
+        modelId: 'gemini-3.1-flash-image',
+        label: 'Nano Banana 2',
+        references: true,
+      );
+      for (final choice in ['ask', 'draw', 'generate']) {
+        final off = imagesInstruction(choice: choice, image: image, runJs: true, files: false);
+        expect(off, startsWith(noFilesLines.substring(0, 40)));
+        expect(off, contains(noFilesPictureRule('Nano Banana 2')));
+        expect(off, contains(noFilesReferenceLine));
+        expect(off, isNot(contains('fs_write')));
+        expect(off, isNot(contains('/media')));
+        expect(off, isNot(contains('ask_user')));
+      }
+      final none = imagesInstruction(choice: 'ask', runJs: true, files: false);
+      expect(none, noFilesLines.trimRight());
+      expect(noFilesPictureRule(null), isEmpty);
+    });
   });
 
   group('the settings', () {

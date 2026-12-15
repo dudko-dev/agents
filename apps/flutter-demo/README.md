@@ -118,8 +118,8 @@ has (the app's Voice is not here yet):
   agent on this device; their questions show as a card in the chat.
 - **App and data**: the language (the chat's 33), the appearance - the app's four looks,
   Standard, Glass, Paper and High contrast, each a combination of the package's presets, skin
-  and light / dark -, Tools ("Run JavaScript" and "SQL tables", below: each on until you switch it
-  off - off, the assistant does not get the tool at all), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
+  and light / dark -, Tools ("Run JavaScript", "SQL tables" and "Files", below: each on until you
+  switch it off - off, the assistant does not get the tool at all), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
   applied at once, mid-run even; the composer's own switch is the same setting; this demo starts
   on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
   usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
@@ -177,6 +177,19 @@ call (a call past it ends the task's database), 200 rows and 32,000 characters o
 Built and tested: the package's tests on Linux (a test per guard), the switch and the tools in
 this app's tests, the web build. Not built here: Android, iOS, macOS and Windows (the same hook
 and sources; `flutter-platforms.yml` builds them).
+
+## Files
+
+The workspace, as the app has it (Settings → App and data → Tools → Files, on by default): what
+you attach is kept in the app's files, the assistant reads and saves files (`fs_*`), and the Files
+panel shows them. Off: none of the file tools, nor a tool on a file (`sql_load_file`,
+`search_files`; the core's own `transcribe_audio` is excluded too), no Files panel or its button,
+an attachment goes with its message only and is not kept (a long text goes whole), no reference
+picture for an image model, and the instruction's file lines are the app's "files are off" ones -
+a picture is never drawn as SVG, since that writes a file. The pictures an image model makes still
+go to `/media` and show under the answer. Turning it off deletes nothing: the files are back when
+it is on again. Tested in this app's tests (`test/tools_test.dart`, the switch in
+`test/demo_app_test.dart`).
 
 ## Run JavaScript
 

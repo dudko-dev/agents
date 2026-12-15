@@ -317,6 +317,8 @@ class AgentChat extends StatefulWidget {
     this.beforeSend,
     this.files,
     this.showFiles = true,
+    this.showFileChips = true,
+    this.keepAttachments = true,
     this.htmlScripts = false,
     this.sandboxedFrameFactory,
     this.chatId,
@@ -479,8 +481,21 @@ class AgentChat extends StatefulWidget {
   /// composer's attachments are saved there first (under `/attachments/`, named to the model).
   final VirtualFileSystem? files;
 
-  /// The Files button and the chips (default true, with [files]).
+  /// The Files panel and its header button (default true, with [files]) - the web's
+  /// `showFilesPanel`. Off, [files] is still what the transcript reads (the pictures and files an
+  /// answer made, their chips: [showFileChips]), but the panel is not offered and a workspace link
+  /// of an answer opens nothing; set [keepAttachments] false too when attachments should not be
+  /// saved there.
   final bool showFiles;
+
+  /// The chips under an answer: the files its run wrote and the workspace files its text names
+  /// (default true, with [files]) - the web's `showFileChips`.
+  final bool showFileChips;
+
+  /// The composer's attachments saved in [files] before a message goes (default true). Off, an
+  /// attachment goes with its message only and is not kept - the web's `composer.files:
+  /// undefined`.
+  final bool keepAttachments;
 
   /// Run an `.html` file's own inline scripts in its sandboxed frame (default off).
   final bool htmlScripts;
@@ -981,7 +996,7 @@ class _AgentChatState extends State<AgentChat> {
         if (gate != null && !await gate(text)) return '';
         // The attachments go into the workspace first (all or nothing), named to the model there.
         final vfs = widget.files;
-        if (vfs != null && attachments.isNotEmpty && !textOnly) {
+        if (vfs != null && widget.keepAttachments && attachments.isNotEmpty && !textOnly) {
           final saved = await saveAttachments(vfs, attachments);
           if (saved.failed.isNotEmpty) {
             return AgentLabels.of(
@@ -1080,9 +1095,11 @@ class _AgentChatState extends State<AgentChat> {
             onOpenLink: widget.onOpenLink,
             onOpenFile:
                 widget.onOpenFile ??
-                (_workspace == null ? null : (path) => _openFile(context, path)),
+                (_workspace == null || !widget.showFiles
+                    ? null
+                    : (path) => _openFile(context, path)),
             onOpenGraph: (id, focus) => _openGraph(context, id, focus),
-            filesBuilder: _workspace == null || !widget.showFiles
+            filesBuilder: _workspace == null || !widget.showFileChips
                 ? null
                 : (context, m) {
                     final written = [

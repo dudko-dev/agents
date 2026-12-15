@@ -180,6 +180,36 @@ String picturesLines({required bool runJs}) =>
     'to change it. If the user wants a photo or a generated image and nothing else, do not draw: '
     'say that it cannot be made here and why.\n';
 
+/// The files lines with Files OFF (the app's `NO_FILES_LINES`, Settings → App and data → Tools):
+/// no file tool, no file kept - an attachment is in the message only -, no picture drawn as a
+/// file. (Its sentence about an attached PDF comes with the demo's PDF reader.)
+const noFilesLines =
+    "- Files are switched off in the user's settings: what they attach reaches you in their "
+    'message only and is not kept, and you have no tools to list, read or save files. When they '
+    'want something as a file, give its content in your answer and say that files are off in '
+    'Settings → App and data.\n'
+    '- $generateSentence\n'
+    '- When the user asks for a picture and you have no generate_image, or generate_image failed '
+    'for good (refused again after the reworded attempt, no quota for images on this key, no '
+    'image came back): say in one sentence why a picture could not be made. You cannot draw one '
+    'here: drawing writes a file, and files are off.\n';
+
+/// With Files off a picture is never drawn (that writes a file): generate_image makes it,
+/// without asking how - whatever the picture setting (the app's `noFilesPictureRule`). Empty
+/// without an image model.
+String noFilesPictureRule(String? imageModel) => imageModel == null
+    ? ''
+    : '- When the user asks for a picture, make it with generate_image (the image model '
+          '${_modelName(imageModel)}) without asking how.';
+
+/// With Files off an attached picture is not kept: there is no path to pass (the app's
+/// `NO_FILES_REFERENCE_LINE`).
+const noFilesReferenceLine =
+    '- Pictures the user attaches are not kept as files here (files are off), so generate_image '
+    'cannot take one as a reference: when the user wants a generated picture of themselves or of '
+    'something in a photo they gave you, say before you make it that it will be made from a '
+    'description and will not look like their photo.';
+
 /// The name of the image model as the instruction gives it (`modelName`).
 String _modelName(String name) {
   final one = name.replaceAll(RegExp(r'\s+'), ' ');
@@ -239,11 +269,17 @@ String referenceRule(String? imageModel, bool references) {
 }
 
 /// The pictures part of the instruction: the lines about generate_image and drawing, then - with
-/// an image model - the rule of the setting and the one about the person's own pictures.
-String imagesInstruction({required String choice, ImageChoice? image, required bool runJs}) {
-  final rules = [
-    pictureRule(choice, image?.label),
-    referenceRule(image?.label, image?.references ?? false),
-  ].where((r) => r.isNotEmpty);
-  return '${picturesLines(runJs: runJs)}${rules.map((r) => '$r\n').join()}'.trimRight();
+/// an image model - the rule of the setting and the one about the person's own pictures. With
+/// Files off ([files] false): the app's files-off lines and rules - nothing drawn, no reference.
+String imagesInstruction({
+  required String choice,
+  ImageChoice? image,
+  required bool runJs,
+  bool files = true,
+}) {
+  final rules = files
+      ? [pictureRule(choice, image?.label), referenceRule(image?.label, image?.references ?? false)]
+      : [noFilesPictureRule(image?.label), if (image != null) noFilesReferenceLine];
+  final lines = files ? picturesLines(runJs: runJs) : noFilesLines;
+  return '$lines${rules.where((r) => r.isNotEmpty).map((r) => '$r\n').join()}'.trimRight();
 }
