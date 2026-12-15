@@ -304,6 +304,30 @@ void main() {
     expect(app.screens, isEmpty);
   });
 
+  testWidgets('web search: off until turned on, then Google\'s own with its bound key', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    expect(h.config.search, isNull);
+    await openSettings(tester, 'search');
+    expect(find.text('Search the web'), findsWidgets);
+    // Off: what a search would send, to whom, and its cost - no model picker yet.
+    expect(find.byKey(const ValueKey('search-sends')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-cost')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-model')), findsNothing);
+    await tap(tester, find.byKey(const ValueKey('search-on')));
+    expect(app.settings.webSearch, isTrue);
+    final search = h.config.search!;
+    expect((search.provider, search.credentialRef), ('google', 'google'));
+    expect(find.byKey(const ValueKey('search-model')), findsOneWidget);
+    // Google's key by name, from the vault - bound to Google - and never in the config's text.
+    expect(await h.config.credentials!.getApiKey('google'), fakeKey);
+    expect('${h.config}', isNot(contains(fakeKey)));
+    await tap(tester, find.byKey(const ValueKey('search-on')));
+    expect(h.config.search, isNull);
+  });
+
   testWidgets('tool consent: applied live, the agent is not built again', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
