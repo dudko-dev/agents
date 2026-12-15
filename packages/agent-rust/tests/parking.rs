@@ -743,3 +743,19 @@ async fn guard_memory_keeps_the_answer_with_the_runners_record_a_park_keeps_it_f
         kept[1].content
     );
 }
+
+#[tokio::test]
+async fn guard_a_pending_call_of_the_steps_last_round_parks_the_run() {
+    // The step's tool loop ends with the round that deferred (no model call after it to park
+    // on): the run parks there all the same.
+    let server = bench(("wait_for_bob", json!({"q": "may I?"}))).await;
+    let store = Arc::new(MemoryRunStore::with_journal());
+    let waits = Arc::new(AtomicU32::new(0));
+    let mut config = resumed_config(&server, &store, &waits);
+    config.max_steps_per_task = Some(1);
+    let (result, events) = run(config, "PARENT-GOAL: ask Bob", fresh("run-L")).await;
+    let result = result.unwrap();
+    assert!(result.parked.is_some(), "{}", result.final_text);
+    assert_eq!(of(&events, "run.parked").len(), 1);
+    assert_eq!(store.get("run-L").unwrap()["status"], "waiting");
+}
