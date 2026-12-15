@@ -1,21 +1,43 @@
-//! A session of the gateway, in memory: its inbox, its turns (one `Agent::run` each, in this
-//! process), the items a turn waits for a person on, and its event log. One lock per session,
-//! never held across an await: the single writer of everything the session is.
+//! A session of the gateway: its inbox, its turns, a turn that PARKS on a person and goes on
+//! with the answers, the static subagent calls a parked turn waits for (each a child run on a
+//! stream of its own), and its event streams. One lock per session, never held across an await:
+//! the single writer of everything the session is - swarm-shared's `session-state.ts` reducer
+//! (accept a message, an answer, a stop; take a turn; finish it; start and finish children) with
+//! the turn's run in this process.
+//!
+//! A turn is one `Agent::run`. A question of the approval gate or `ask_user` PARKS it (the core's
+//! journal): the run ends with its items, the session records them and waits for their answers;
+//! once every item is answered the turn goes on as a resume of the same run (`resume_from_run_id`
+//! + `answers`), under its next attempt. A call of a static subagent parks the same way, and the
+//! session starts the child itself: the child's answer is the call's result.
+//!
+//! What must outlive the process is written to the gateway's store (`store.rs`) in the order it
+//! changed: the state after every change of it, every event of every stream. A gateway that
+//! opens on a store finds its sessions as they were: a parked turn still waits, and a turn (or a
+//! child) that was running is planned again from its run's snapshot - as the swarm's `planTurn`
+//! does: resumed, reported parked, done, or started afresh under its next run id.
 
 use super::rules::{
     Cursor, HttpError, Incoming, ParkedKind, TURN_END_ATTEMPT, TURN_START_ATTEMPT, answer_kind_of,
     answer_problem,
 };
-use crate::agent::{Agent, RunControl, RunOptions, create_run_control};
+use super::store::{StoredRow, StoredSession};
+use crate::agent::{
+    Agent, ParkedItem, ParkedRun, RunControl, RunOptions, RunPersistence, RunResult, RunStatus,
+    create_run_control,
+};
 use crate::error::{Error, Result};
 use crate::events::EventEnvelope;
+use crate::loop_types::Usage;
 use crate::thinking::ThinkingConfig;
 use crate::util::now_ms;
+use futures::future::BoxFuture;
 use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
-use tokio::sync::{oneshot, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
 /// Ids of accepted messages kept to refuse a repeat.
@@ -23,79 +45,241 @@ const SEEN_KEPT: usize = 200;
 /// Turn records kept in the state.
 const TURNS_KEPT: usize = 20;
 /// Items (answered or cancelled) kept to answer a late or repeated answer exactly.
-const ITEMS_KEPT: usize = 256;
+pub(crate) const ITEMS_KEPT: usize = 256;
 /// Answers held for a running turn before their item is on record.
-const HELD_MAX: usize = 16;
+pub(crate) const HELD_MAX: usize = 16;
+/// A subagent child's answer at most (the swarm's `SUBAGENT_TEXT_MAX_CHARS`).
+pub(crate) const SUBAGENT_TEXT_MAX_CHARS: usize = 32_000;
+/// Where the child markers go in a turn's order (swarm-shared's): the parked attempt's slot,
+/// `subagent.started` from this seq on, every later marker from SEQ + SPAN on.
+pub(crate) const SUBAGENT_MARKER_SEQ: u32 = 1_073_741_824;
+pub(crate) const SUBAGENT_MARKER_SPAN: u32 = 1_048_576;
 
 /// The limits of a session.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SessionLimits {
     pub max_queued_messages: usize,
     pub history_max_chars: usize,
-    /// The event log: rows at most, and their JSON's bytes at most.
+    /// A stream's log: rows at most, and their JSON's bytes at most.
     pub max_events: usize,
     pub max_event_bytes: usize,
+    /// Static subagent calls: started per round of a turn, and per session.
+    pub subagents_per_round: usize,
+    pub subagents_per_session: usize,
 }
 
-#[derive(Debug, Clone)]
-struct Message {
+/// A write to the store, in the order the session changed.
+pub(crate) enum Write {
+    State(String, Value),
+    Row(String, StoredRow),
+    Remove(String),
+    Barrier(oneshot::Sender<()>),
+}
+
+/// How a session gets the agent of a turn, and a subagent's.
+pub(crate) type AgentOf =
+    Arc<dyn Fn(Option<String>) -> BoxFuture<'static, Result<Arc<Agent>>> + Send + Sync>;
+
+/// What every session of a gateway shares.
+pub(crate) struct Env {
+    /// `None`: the session's agent; `Some(name)`: that static subagent's.
+    pub agent_of: AgentOf,
+    /// The static subagents' names (a parked call of one is a child the session starts).
+    pub subagents: HashSet<String>,
+    /// The agents' runs (snapshots and journal): a turn after a restart is planned from them.
+    pub runs: Arc<dyn RunPersistence>,
+    /// The store's writer; `None`: nothing outlives the process.
+    pub persist: Option<mpsc::UnboundedSender<Write>>,
+    pub limits: SessionLimits,
+}
+
+impl Env {
+    fn durable(&self) -> bool {
+        self.persist.is_some()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Message {
     id: String,
     text: String,
     at: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     thinking: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<Map<String, Value>>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum ItemState {
+/// Who answered an item: the client, or the static subagent child the session started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum By {
+    Client,
+    Subagent,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Answer {
+    value: Map<String, Value>,
+    by: By,
+    at: u64,
+}
+
+/// A call of a static subagent, read from its parked item (swarm's `subagentCallOf`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SubagentCall {
+    pub name: String,
+    pub task: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Request {
+    request_id: String,
+    kind: ParkedKind,
+    question: Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    subagent: Option<SubagentCall>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Parked {
+    turn: u32,
+    run_id: String,
+    run_no: u32,
+    requests: Vec<Request>,
+    input: String,
+    message_ids: Vec<String>,
+    started_at: u64,
+    /// The steered messages the run took before it parked: the resumed run has them.
+    #[serde(default)]
+    steered: Vec<Message>,
+    /// The parked attempt's slot in the turn's order (the child markers go there).
+    turn_attempt: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    thinking: Option<String>,
+    /// The requests a child was started for, in start order, and how many markers came after.
+    #[serde(default)]
+    children: Vec<String>,
+    #[serde(default)]
+    ended: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum ItemState {
     Pending,
     Answered,
     Cancelled,
 }
 
-struct Item {
-    kind: ParkedKind,
-    turn: u32,
-    state: ItemState,
-    question: Value,
-    answer: Option<oneshot::Sender<Map<String, Value>>>,
+/// An item a parked turn waits for, as the answers route looks it up (swarm's parked row).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Row {
+    pub kind: ParkedKind,
+    pub turn: u32,
+    pub run_id: String,
+    pub state: ItemState,
+    pub by: By,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subagent: Option<SubagentCall>,
 }
 
-struct Running {
+/// What a running turn's run is: a fresh run or the resume of a parked or interrupted one.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RunningRec {
     turn: u32,
     message_ids: Vec<String>,
     started_at: u64,
+    input: String,
     run_id: String,
+    run_no: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    thinking: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    context: Option<Map<String, Value>>,
+    /// The answers this run resumes with (`None`: not a resume of a park).
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "pairs_opt")]
+    answers: Option<IndexMap<String, Map<String, Value>>>,
+    /// A resume (of a park, or after a restart): the run is on record.
+    #[serde(default)]
+    resume: bool,
+    #[serde(default = "one")]
+    attempt: u32,
+    /// Steered messages from before a park: already the run's.
+    #[serde(default)]
+    steered_before: Vec<Message>,
+    /// Steered messages offered to this run, in order, and the ids it took.
+    #[serde(default)]
+    steering: Vec<Message>,
+    #[serde(default)]
+    delivered: Vec<String>,
+    #[serde(skip)]
+    live: Option<Live>,
+}
+
+fn one() -> u32 {
+    1
+}
+
+/// What only the process has of a running turn.
+#[derive(Clone)]
+struct Live {
     cancel: CancellationToken,
     control: RunControl,
-    /// Steered messages offered to the run, in order.
-    steering: Vec<Message>,
-    /// Their ids, until the run's `message.queued` names each.
+    /// Steered ids, until the run's `message.queued` names each.
     awaiting_queued: VecDeque<String>,
     /// The run's own id of a steered message -> the client's.
     by_control: HashMap<String, String>,
-    delivered: Vec<String>,
-    held: IndexMap<String, Map<String, Value>>,
-    attempt: u32,
     /// The run's own `error` event of phase `run`: the turn failed.
     failed: Option<String>,
 }
 
+/// One stream's log in memory: bounded, the newest kept.
 #[derive(Default)]
+struct Log {
+    rows: VecDeque<(Cursor, Arc<str>)>,
+    bytes: usize,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct State {
     turn: u32,
     inbox: Vec<Message>,
     seen: VecDeque<String>,
     dropped: u32,
-    running: Option<Running>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    running: Option<RunningRec>,
     stopping: bool,
     ending: bool,
     ended: bool,
     history: Vec<(String, String)>,
     turns: Vec<Value>,
-    rows: VecDeque<(Cursor, Arc<str>)>,
-    /// The size of `rows` as JSON.
-    rows_bytes: usize,
-    items: IndexMap<String, Item>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    parked: Option<Parked>,
+    /// Answers: to the parked turn's requests, and those held while a turn runs.
+    #[serde(default, with = "pairs")]
+    answers: IndexMap<String, Answer>,
+    #[serde(default, with = "pairs")]
+    items: IndexMap<String, Row>,
+    #[serde(default)]
+    subagents_started: usize,
+    #[serde(skip)]
+    logs: HashMap<Option<String>, Log>,
+    /// The children running now, by item: their stop.
+    #[serde(skip)]
+    children: HashMap<String, CancellationToken>,
+    /// The gateway is shutting down: what runs is interrupted, not stopped.
+    #[serde(skip)]
+    closing: bool,
 }
 
 /// What became of a message.
@@ -109,58 +293,171 @@ pub(crate) enum Accepted {
 
 pub(crate) struct Session {
     pub id: String,
-    limits: SessionLimits,
+    env: Arc<Env>,
     state: Mutex<State>,
     /// Bumped on every new row: what an event stream waits on.
     rows: watch::Sender<u64>,
 }
 
-/// How a session gets the agent of a turn (the gateway builds one per session).
-pub(crate) type AgentOf = Arc<
-    dyn Fn(Arc<Session>) -> futures::future::BoxFuture<'static, Result<Arc<Agent>>> + Send + Sync,
->;
-
 fn ended(id: &str) -> HttpError {
     HttpError::new(409, "session_ended", format!("session {id} has ended"))
 }
 
+/// What a turn's run came to.
+enum Outcome {
+    Completed {
+        text: String,
+        usage: Usage,
+    },
+    Parked(ParkedRun),
+    Stopped(Option<Usage>),
+    Failed(String),
+    /// The gateway shut down under it: nothing is recorded, a later open plans it again.
+    Interrupted,
+}
+
+/// How a turn (or a child) on record goes on after a restart: swarm's `planTurn`.
+enum Plan {
+    Fresh,
+    Resume,
+    Done(Outcome),
+}
+
+/// How a run starts.
+struct Start {
+    run_id: String,
+    resume: bool,
+    input: String,
+    context: Option<Map<String, Value>>,
+    thinking: Option<String>,
+    answers: Option<HashMap<String, Value>>,
+}
+
+/// A child's stream id (a static subagent's run in its own stream: `<session>/<item>`).
+pub(crate) fn subagent_workflow_id(session: &str, run_id: &str, item: &str) -> String {
+    format!("subagent-{session}-{run_id}-{item}")
+}
+
+/// A child's run id: from the session and the item (stable over attempts and restarts).
+fn child_run_id(session: &str, item: &str, run_no: u32) -> String {
+    let base = format!("sub-{session}-{item}");
+    let base: String = base.chars().take(120).collect();
+    if run_no <= 1 {
+        base
+    } else {
+        format!("{base}-{run_no}")
+    }
+}
+
+fn turn_run_id(session: &str, turn: u32, run_no: u32) -> String {
+    if run_no <= 1 {
+        format!("run-{session}-{turn}")
+    } else {
+        format!("run-{session}-{turn}-{run_no}")
+    }
+}
+
 impl Session {
-    pub fn new(id: String, limits: SessionLimits) -> Arc<Self> {
-        Arc::new(Session {
+    pub fn new(id: String, env: Arc<Env>) -> Arc<Self> {
+        let session = Arc::new(Session {
             id,
-            limits,
+            env,
             state: Mutex::new(State::default()),
             rows: watch::channel(0).0,
-        })
+        });
+        session.save(&session.state.lock().unwrap());
+        session
     }
 
-    fn append(&self, s: &mut State, cursor: Cursor, event: &Value) {
+    /// A session as a store gave it back. Its turn and children are not started here
+    /// ([`Session::recover`]).
+    pub fn restore(stored: StoredSession, env: Arc<Env>) -> Result<Arc<Self>> {
+        let mut state: State = serde_json::from_value(stored.state)
+            .map_err(|e| Error::msg(format!("gateway store: session {}: {e}", stored.id)))?;
+        let mut rows = stored.rows;
+        rows.sort_by(|a, b| (&a.stream, a.cursor).cmp(&(&b.stream, b.cursor)));
+        let session = Arc::new(Session {
+            id: stored.id,
+            env,
+            state: Mutex::new(State::default()),
+            rows: watch::channel(0).0,
+        });
+        for row in rows {
+            let log = state.logs.entry(row.stream.clone()).or_default();
+            if log.rows.back().is_some_and(|r| r.0 >= row.cursor) {
+                continue;
+            }
+            let json: Arc<str> = row.event.into();
+            log.bytes += json.len();
+            log.rows.push_back((row.cursor, json));
+            session.bound(log);
+        }
+        *session.state.lock().unwrap() = state;
+        Ok(session)
+    }
+
+    fn save(&self, s: &State) {
+        if let (Some(tx), Ok(state)) = (&self.env.persist, serde_json::to_value(s)) {
+            let _ = tx.send(Write::State(self.id.clone(), state));
+        }
+    }
+
+    fn bound(&self, log: &mut Log) {
+        // The log is bounded: the oldest rows go first, the newest always stays.
+        while log.rows.len() > 1
+            && (log.rows.len() > self.env.limits.max_events
+                || log.bytes > self.env.limits.max_event_bytes)
+        {
+            let Some((_, json)) = log.rows.pop_front() else {
+                break;
+            };
+            log.bytes -= json.len();
+        }
+    }
+
+    fn append_to(&self, s: &mut State, stream: Option<&str>, cursor: Cursor, event: &Value) {
+        let log = s.logs.entry(stream.map(str::to_string)).or_default();
         // A cursor is written once: a frame is never served twice.
-        let at = s.rows.partition_point(|r| r.0 < cursor);
-        if s.rows.get(at).is_some_and(|r| r.0 == cursor) {
+        let at = log.rows.partition_point(|r| r.0 < cursor);
+        if log.rows.get(at).is_some_and(|r| r.0 == cursor) {
             return;
         }
         let json: Arc<str> = event.to_string().into();
-        s.rows_bytes += json.len();
-        s.rows.insert(at, (cursor, json));
-        // The log is bounded: the oldest rows go first, the newest always stays.
-        while s.rows.len() > 1
-            && (s.rows.len() > self.limits.max_events || s.rows_bytes > self.limits.max_event_bytes)
-        {
-            let Some((_, json)) = s.rows.pop_front() else {
-                break;
-            };
-            s.rows_bytes -= json.len();
+        log.bytes += json.len();
+        log.rows.insert(at, (cursor, json.clone()));
+        self.bound(log);
+        if let Some(tx) = &self.env.persist {
+            let _ = tx.send(Write::Row(
+                self.id.clone(),
+                StoredRow {
+                    stream: stream.map(str::to_string),
+                    cursor,
+                    event: json.to_string(),
+                },
+            ));
         }
         self.rows.send_modify(|n| *n += 1);
     }
 
-    /// The rows after `after`, at most `limit`. A cursor older than the kept rows gets them
-    /// from the oldest one: every stored row after the cursor, and no word about the rest.
-    pub fn rows_after(&self, after: Cursor, limit: usize) -> Vec<(Cursor, Arc<str>)> {
+    fn append(&self, s: &mut State, cursor: Cursor, event: &Value) {
+        self.append_to(s, None, cursor, event);
+    }
+
+    /// The rows of a stream after `after`, at most `limit`. A cursor older than the kept rows
+    /// gets them from the oldest one: every stored row after the cursor, and no word about the
+    /// rest.
+    pub fn rows_after(
+        &self,
+        stream: Option<&str>,
+        after: Cursor,
+        limit: usize,
+    ) -> Vec<(Cursor, Arc<str>)> {
         let s = self.state.lock().unwrap();
-        let from = s.rows.partition_point(|r| r.0 <= after);
-        s.rows.iter().skip(from).take(limit).cloned().collect()
+        let Some(log) = s.logs.get(&stream.map(str::to_string)) else {
+            return vec![];
+        };
+        let from = log.rows.partition_point(|r| r.0 <= after);
+        log.rows.iter().skip(from).take(limit).cloned().collect()
     }
 
     pub fn subscribe(&self) -> watch::Receiver<u64> {
@@ -169,7 +466,12 @@ impl Session {
 
     pub fn is_idle_or_ended(&self) -> bool {
         let s = self.state.lock().unwrap();
-        s.ended || (s.running.is_none() && s.inbox.is_empty())
+        s.ended || (s.running.is_none() && s.parked.is_none() && s.inbox.is_empty())
+    }
+
+    /// The item `request_id` of this session, as the answers route sees it.
+    pub fn item(&self, request_id: &str) -> Option<Row> {
+        self.state.lock().unwrap().items.get(request_id).cloned()
     }
 
     // ── the routes ──
@@ -184,6 +486,7 @@ impl Session {
             text: m.text,
             at: now_ms(),
             thinking: m.thinking,
+            context: m.context,
         };
         let offered = {
             let mut s = self.state.lock().unwrap();
@@ -194,8 +497,9 @@ impl Session {
                 return Ok(Accepted::Duplicate);
             }
             let waiting = s.inbox.len() + s.running.as_ref().map_or(0, |r| r.steering.len());
-            if waiting >= self.limits.max_queued_messages {
+            if waiting >= self.env.limits.max_queued_messages {
                 s.dropped += 1;
+                self.save(&s);
                 return Ok(Accepted::Full);
             }
             s.seen.push_back(message.id.clone());
@@ -204,37 +508,55 @@ impl Session {
             }
             // Into the RUNNING turn only: never one being stopped, never a turn to come.
             let stopping = s.stopping;
-            match s.running.as_mut().filter(|_| steer && !stopping) {
-                Some(running) => {
-                    running.steering.push(message.clone());
-                    running.awaiting_queued.push_back(message.id.clone());
-                    Some(running.control.clone())
-                }
+            let offered = match s.running.as_mut().filter(|_| steer && !stopping) {
+                Some(running) => match running.live.as_mut() {
+                    Some(live) => {
+                        running.steering.push(message.clone());
+                        live.awaiting_queued.push_back(message.id.clone());
+                        Some(live.control.clone())
+                    }
+                    None => {
+                        s.inbox.push(message.clone());
+                        None
+                    }
+                },
                 None => {
                     s.inbox.push(message.clone());
                     None
                 }
-            }
+            };
+            self.save(&s);
+            offered
         };
         // Outside the lock: the control announces the message through the turn's event sink.
         if let Some(control) = offered {
-            if control.send(&message.text) {
+            let sent = match &message.context {
+                Some(context) => {
+                    control.send_with_context(&message.text, &Value::Object(context.clone()))
+                }
+                None => control.send(&message.text),
+            };
+            if sent {
                 return Ok(Accepted::Steered);
             }
             // The run was over already: an ordinary message after all.
             let mut s = self.state.lock().unwrap();
             if let Some(running) = s.running.as_mut() {
                 running.steering.retain(|x| x.id != message.id);
-                running.awaiting_queued.retain(|x| *x != message.id);
+                if let Some(live) = running.live.as_mut() {
+                    live.awaiting_queued.retain(|x| *x != message.id);
+                }
             }
             s.inbox.push(message);
+            self.save(&s);
         }
         Ok(Accepted::Queued)
     }
 
-    /// The answer to an item. `Ok(held)`: taken - `held` when its item is not on record yet.
+    /// The client's answer to an item. `Ok(held)`: taken - `held` when its item is not on
+    /// record yet (a turn runs; the answer is checked against the item when the turn parks).
     pub fn accept_answer(
-        &self,
+        self: &Arc<Self>,
         request_id: &str,
         value: Map<String, Value>,
     ) -> std::result::Result<(ParkedKind, bool), HttpError> {
@@ -246,42 +568,60 @@ impl Session {
             ))
         };
         let invalid = |problem: String| HttpError::new(400, "invalid_answer", problem);
-        if let Some(item) = s.items.get_mut(request_id) {
-            return match item.state {
-                ItemState::Cancelled => Err(missing()),
-                ItemState::Answered => Err(HttpError::new(
-                    409,
-                    "already_answered",
-                    format!("{request_id} is answered already"),
-                )),
-                ItemState::Pending => {
-                    if let Some(problem) = answer_problem(item.kind, &value) {
-                        return Err(invalid(problem));
-                    }
-                    item.state = ItemState::Answered;
-                    if let Some(tx) = item.answer.take() {
-                        // The turn that waited is gone: nothing to do with the answer.
-                        let _ = tx.send(value);
-                    }
-                    Ok((item.kind, false))
+        if let Some(row) = s.items.get(request_id).cloned() {
+            match row.state {
+                ItemState::Cancelled => return Err(missing()),
+                ItemState::Answered => {
+                    return Err(HttpError::new(
+                        409,
+                        "already_answered",
+                        format!("{request_id} is answered already"),
+                    ));
                 }
-            };
+                ItemState::Pending => {}
+            }
+            if row.by == By::Subagent {
+                return Err(HttpError::new(
+                    409,
+                    "answered_by_subagent",
+                    format!("a subagent answers {request_id}; stop the turn to give up on it"),
+                ));
+            }
+            // A pending item is a request of the parked turn: anything else is none.
+            let open = s.parked.as_ref().is_some_and(|p| {
+                p.run_id == row.run_id && p.requests.iter().any(|r| r.request_id == request_id)
+            });
+            if !open {
+                return Err(missing());
+            }
+            if let Some(problem) = answer_problem(row.kind, &value) {
+                return Err(invalid(problem));
+            }
+            s.answers.insert(
+                request_id.to_string(),
+                Answer {
+                    value,
+                    by: By::Client,
+                    at: now_ms(),
+                },
+            );
+            if let Some(item) = s.items.get_mut(request_id) {
+                item.state = ItemState::Answered;
+            }
+            self.save(&s);
+            drop(s);
+            self.pump();
+            return Ok((row.kind, false));
         }
         if s.ended {
             return Err(ended(&self.id));
         }
-        // No item of that id. While the turn RUNS the event naming an item can reach the
-        // client before the item is on record: the answer is held for the turn, and checked
-        // against the real item when it comes. A turn that waits on other items has none.
-        let turn = s.running.as_ref().map(|r| r.turn);
-        let parked = turn.is_some_and(|t| {
-            s.items
-                .values()
-                .any(|i| i.turn == t && i.state == ItemState::Pending)
-        });
-        let Some(running) = s.running.as_mut().filter(|_| !parked) else {
+        // No item of that id. While a turn RUNS the event naming an item can reach the client
+        // before the item is on record: the answer is held for the turn, and checked against the
+        // real item when the turn parks.
+        if s.running.is_none() {
             return Err(missing());
-        };
+        }
         let kind = answer_kind_of(&value).ok_or_else(|| {
             invalid(
                 "an answer is { \"approved\": true | false, \"reason\"?: \"...\" } or { \"output\": <JSON> } / { \"error\": \"...\" }"
@@ -291,18 +631,27 @@ impl Session {
         if let Some(problem) = answer_problem(kind, &value) {
             return Err(invalid(problem));
         }
-        if running.held.len() >= HELD_MAX && !running.held.contains_key(request_id) {
+        let held = s
+            .answers
+            .keys()
+            .filter(|id| !s.items.contains_key(*id))
+            .count();
+        if held >= HELD_MAX && !s.answers.contains_key(request_id) {
             return Err(missing());
         }
-        running.held.insert(request_id.to_string(), value);
+        s.answers.insert(
+            request_id.to_string(),
+            Answer {
+                value,
+                by: By::Client,
+                at: now_ms(),
+            },
+        );
+        self.save(&s);
         Ok((kind, true))
     }
 
-    pub fn accept_stop(
-        self: &Arc<Self>,
-        end: bool,
-        agent_of: &AgentOf,
-    ) -> std::result::Result<(), HttpError> {
+    pub fn accept_stop(self: &Arc<Self>, end: bool) -> std::result::Result<(), HttpError> {
         {
             let mut s = self.state.lock().unwrap();
             if s.ended {
@@ -313,12 +662,49 @@ impl Session {
                 s.ending = true;
             }
             if let Some(running) = &s.running {
-                running.cancel.cancel();
+                if let Some(live) = &running.live {
+                    live.cancel.cancel();
+                }
                 s.stopping = true;
             }
+            // A parked turn ends as stopped: what it waited for is over with it.
+            if let Some(parked) = s.parked.take() {
+                for id in parked.requests.iter().map(|r| &r.request_id) {
+                    s.answers.shift_remove(id);
+                    if let Some(token) = s.children.remove(id) {
+                        token.cancel();
+                    }
+                }
+                let steered: Vec<String> = parked.steered.iter().map(|m| m.id.clone()).collect();
+                let mut record = json!({
+                    "turn": parked.turn,
+                    "status": "stopped",
+                    "messageIds": parked.message_ids,
+                    "startedAt": parked.started_at,
+                    "endedAt": now_ms(),
+                    "runId": parked.run_id,
+                });
+                let mut end = json!({"type": "turn.ended", "turn": parked.turn, "status": "stopped", "runId": parked.run_id});
+                if !steered.is_empty() {
+                    record["steered"] = json!(steered);
+                    end["steered"] = json!(steered);
+                }
+                record_turn(&mut s, record);
+                Self::cancel_items(&mut s, parked.turn);
+                self.append(&mut s, (parked.turn, TURN_END_ATTEMPT, 0), &end);
+            }
+            self.save(&s);
         }
-        self.pump(agent_of);
+        self.pump();
         Ok(())
+    }
+
+    fn cancel_items(s: &mut State, turn: u32) {
+        for item in s.items.values_mut().filter(|i| i.turn == turn) {
+            if item.state == ItemState::Pending {
+                item.state = ItemState::Cancelled;
+            }
+        }
     }
 
     /// The session's state as the API shows it (swarm-shared's `view`).
@@ -327,19 +713,11 @@ impl Session {
         if s.ended {
             return Err(ended(&self.id));
         }
-        let of_turn = |turn: u32| -> Vec<(&String, &Item)> {
-            s.items.iter().filter(|(_, i)| i.turn == turn).collect()
-        };
-        let waiting = s
-            .running
-            .as_ref()
-            .map(|r| of_turn(r.turn))
-            .filter(|items| items.iter().any(|(_, i)| i.state == ItemState::Pending));
-        let status = match (&s.running, &waiting) {
+        let status = match (&s.running, &s.parked) {
             (Some(_), _) if s.stopping => "stopping",
-            (Some(_), Some(_)) => "parked",
-            (Some(_), None) => "running",
-            (None, _) => "idle",
+            (Some(_), _) => "running",
+            (None, Some(_)) => "parked",
+            (None, None) => "idle",
         };
         let mut view = json!({
             "sessionId": self.id,
@@ -356,191 +734,305 @@ impl Session {
                 "messageIds": r.message_ids,
                 "startedAt": r.started_at,
             });
-            if !r.steering.is_empty() {
-                view["steering"] = r
-                    .steering
-                    .iter()
-                    .filter(|m| !r.delivered.contains(&m.id))
-                    .map(|m| json!({"id": m.id, "at": m.at}))
-                    .collect();
+            let steering: Vec<Value> = r
+                .steering
+                .iter()
+                .filter(|m| !r.delivered.contains(&m.id))
+                .map(|m| json!({"id": m.id, "at": m.at}))
+                .collect();
+            if !steering.is_empty() {
+                view["steering"] = json!(steering);
             }
-            if let (Some(items), false) = (&waiting, s.stopping) {
-                let live = |i: &&(&String, &Item)| i.1.state != ItemState::Cancelled;
-                view["parked"] = json!({
-                    "turn": r.turn,
-                    "runId": r.run_id,
-                    "requests": items.iter().filter(live).map(|(id, i)| json!({
-                        "requestId": id,
-                        "kind": i.kind.as_str(),
-                        "question": i.question,
-                    })).collect::<Vec<_>>(),
-                    "answered": items.iter().filter(|(_, i)| i.state == ItemState::Answered).map(|(id, _)| (*id).clone()).collect::<Vec<_>>(),
-                });
-            }
+        }
+        if let Some(p) = &s.parked {
+            view["parked"] = json!({
+                "turn": p.turn,
+                "runId": p.run_id,
+                "requests": p.requests.iter().map(|r| {
+                    let mut out = json!({
+                        "requestId": r.request_id,
+                        "kind": r.kind.as_str(),
+                        "question": r.question,
+                    });
+                    if let Some(call) = &r.subagent {
+                        out["subagent"] = json!(call);
+                    }
+                    out
+                }).collect::<Vec<_>>(),
+                "answered": p.requests.iter().filter(|r| s.answers.contains_key(&r.request_id)).map(|r| r.request_id.clone()).collect::<Vec<_>>(),
+            });
+        }
+        if s.subagents_started > 0 {
+            view["subagentsStarted"] = json!(s.subagents_started);
         }
         Ok(view)
     }
 
-    // ── a turn's questions ──
+    /// The static subagent calls of the session (GET /sessions/:id/subagents).
+    pub fn subagents(&self) -> Vec<Value> {
+        let s = self.state.lock().unwrap();
+        s.items
+            .iter()
+            .filter(|(_, row)| row.by == By::Subagent)
+            .map(|(id, row)| {
+                let mut out = json!({
+                    "itemId": id,
+                    "turn": row.turn,
+                    "runId": row.run_id,
+                    "state": row.state,
+                    "workflowId": subagent_workflow_id(&self.id, &row.run_id, id),
+                    "events": format!("/sessions/{}/subagents/{id}/events", self.id),
+                });
+                if let Some(call) = &row.subagent {
+                    out["name"] = json!(call.name);
+                    out["task"] = json!(call.task);
+                    if let Some(profile) = &call.profile {
+                        out["profile"] = json!(profile);
+                    }
+                }
+                out
+            })
+            .collect()
+    }
 
-    /// A turn asks a person: the item goes on record and the turn waits for its answer - or
-    /// takes the one that came early, when it fits the item.
-    pub async fn ask(
-        &self,
-        id: &str,
-        kind: ParkedKind,
-        question: Value,
-        cancel: CancellationToken,
-    ) -> Result<Map<String, Value>> {
-        let waiting = {
-            let mut s = self.state.lock().unwrap();
-            let Some(running) = s.running.as_mut() else {
-                return Err(Error::aborted());
-            };
-            let turn = running.turn;
-            // An answer that came before the item: taken only if it is one to an item of this
-            // kind (it was checked by its own shape, which the client chose).
-            let early = running.held.shift_remove(id).filter(|held| {
-                answer_kind_of(held) == Some(kind) && answer_problem(kind, held).is_none()
-            });
-            let (tx, rx) = oneshot::channel();
-            let answered = early.is_some();
-            s.items.insert(
-                id.to_string(),
-                Item {
-                    kind,
-                    turn,
-                    state: if answered {
-                        ItemState::Answered
-                    } else {
-                        ItemState::Pending
-                    },
-                    question,
-                    answer: (!answered).then_some(tx),
-                },
-            );
-            while s.items.len() > ITEMS_KEPT {
-                let Some(old) = s
-                    .items
-                    .iter()
-                    .position(|(_, i)| i.state != ItemState::Pending)
-                else {
-                    break;
-                };
-                s.items.shift_remove_index(old);
-            }
-            match early {
-                Some(value) => return Ok(value),
-                None => rx,
-            }
-        };
-        tokio::select! {
-            answer = waiting => answer.map_err(|_| Error::aborted()),
-            _ = cancel.cancelled() => Err(Error::aborted()),
-        }
+    /// Whether `item` is a static subagent call of this session (its stream is served).
+    pub fn has_child(&self, item: &str) -> bool {
+        self.state
+            .lock()
+            .unwrap()
+            .items
+            .get(item)
+            .is_some_and(|row| row.by == By::Subagent)
     }
 
     // ── turns ──
 
-    /// Start the next turn when there is one to start; end the session when it is to end.
-    pub fn pump(self: &Arc<Self>, agent_of: &AgentOf) {
-        let (turn, input, thinking, cancel, control, run_id) = {
+    /// Start what there is to start: children of the parked turn, the parked turn's resume
+    /// once every item has its answer, else the next turn; end the session when it is to end.
+    pub fn pump(self: &Arc<Self>) {
+        self.start_children();
+        let start = {
             let mut s = self.state.lock().unwrap();
-            if s.running.is_some() || s.ended {
+            if s.running.is_some() || s.ended || s.closing {
                 return;
             }
-            if s.ending {
+            if let Some(parked) = &s.parked {
+                let ready = parked
+                    .requests
+                    .iter()
+                    .all(|r| s.answers.contains_key(&r.request_id));
+                if !ready {
+                    return;
+                }
+                let parked = s.parked.take().unwrap_or_else(|| unreachable!());
+                let mut answers = IndexMap::new();
+                for r in &parked.requests {
+                    if let Some(a) = s.answers.shift_remove(&r.request_id) {
+                        answers.insert(r.request_id.clone(), a.value);
+                    }
+                }
+                s.running = Some(RunningRec {
+                    turn: parked.turn,
+                    message_ids: parked.message_ids,
+                    started_at: parked.started_at,
+                    input: parked.input,
+                    run_id: parked.run_id,
+                    run_no: parked.run_no,
+                    thinking: parked.thinking,
+                    context: None,
+                    answers: Some(answers),
+                    resume: true,
+                    attempt: parked.turn_attempt,
+                    steered_before: parked.steered,
+                    steering: vec![],
+                    delivered: vec![],
+                    live: None,
+                });
+                s.stopping = false;
+            } else if s.ending {
                 s.ended = true;
                 s.inbox.clear();
+                self.save(&s);
                 return;
-            }
-            if s.inbox.is_empty() {
+            } else if s.inbox.is_empty() {
                 return;
-            }
-            let batch: Vec<Message> = s.inbox.drain(..).collect();
-            s.turn += 1;
-            let turn = s.turn;
-            let input = batch
-                .iter()
-                .map(|m| m.text.as_str())
-                .collect::<Vec<_>>()
-                .join("\n\n");
-            let message_ids: Vec<String> = batch.iter().map(|m| m.id.clone()).collect();
-            // Several queued messages, one turn: the latest message's thinking wins.
-            let thinking = batch.iter().rev().find_map(|m| m.thinking.clone());
-            let (cancel, control) = (CancellationToken::new(), create_run_control());
-            let run_id = format!("run-{}-{turn}", self.id);
-            self.append(
-                &mut s,
-                (turn, TURN_START_ATTEMPT, 0),
-                &json!({"messageIds": message_ids, "input": input, "type": "turn.started", "turn": turn}),
-            );
-            s.running = Some(Running {
-                turn,
-                message_ids,
-                started_at: now_ms(),
-                run_id: run_id.clone(),
-                cancel: cancel.clone(),
-                control: control.clone(),
-                steering: vec![],
-                awaiting_queued: VecDeque::new(),
-                by_control: HashMap::new(),
-                delivered: vec![],
-                held: IndexMap::new(),
-                attempt: 1,
-                failed: None,
-            });
-            s.stopping = false;
-            (turn, input, thinking, cancel, control, run_id)
-        };
-        let (session, agent_of) = (self.clone(), agent_of.clone());
-        tokio::spawn(async move {
-            let outcome = session
-                .run_turn(
-                    &agent_of,
+            } else {
+                let batch: Vec<Message> = s.inbox.drain(..).collect();
+                s.turn += 1;
+                let turn = s.turn;
+                let input = batch
+                    .iter()
+                    .map(|m| m.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n\n");
+                let message_ids: Vec<String> = batch.iter().map(|m| m.id.clone()).collect();
+                // Several queued messages, one turn: the latest message's thinking wins, and
+                // only the latest context is shown (what the person looks at now).
+                let thinking = batch.iter().rev().find_map(|m| m.thinking.clone());
+                let context = batch.iter().rev().find_map(|m| m.context.clone());
+                s.running = Some(RunningRec {
                     turn,
-                    &input,
+                    message_ids,
+                    started_at: now_ms(),
+                    input,
+                    run_id: turn_run_id(&self.id, turn, 1),
+                    run_no: 1,
                     thinking,
-                    cancel.clone(),
-                    control,
-                    run_id,
-                )
-                .await;
-            session.finish_turn(turn, &input, outcome, cancel.is_cancelled());
-            session.pump(&agent_of);
+                    context,
+                    answers: None,
+                    resume: false,
+                    attempt: 1,
+                    steered_before: vec![],
+                    steering: vec![],
+                    delivered: vec![],
+                    live: None,
+                });
+                s.stopping = false;
+            }
+            self.begin(&mut s)
+        };
+        self.spawn_turn(start, None);
+    }
+
+    /// The running record's turn begins in this process: its marker, its live parts.
+    fn begin(&self, s: &mut State) -> (u32, Start, CancellationToken, RunControl) {
+        let (cancel, control) = (CancellationToken::new(), create_run_control());
+        let r = s.running.as_mut().unwrap_or_else(|| unreachable!());
+        r.live = Some(Live {
+            cancel: cancel.clone(),
+            control: control.clone(),
+            awaiting_queued: VecDeque::new(),
+            by_control: HashMap::new(),
+            failed: None,
+        });
+        let turn = r.turn;
+        let start = Start {
+            run_id: r.run_id.clone(),
+            resume: r.resume,
+            input: r.input.clone(),
+            context: r.context.clone(),
+            thinking: r.thinking.clone(),
+            answers: r.answers.as_ref().map(|a| {
+                a.iter()
+                    .map(|(k, v)| (k.clone(), Value::Object(v.clone())))
+                    .collect()
+            }),
+        };
+        let started = json!({"messageIds": r.message_ids, "input": r.input, "type": "turn.started", "turn": turn});
+        self.append(s, (turn, TURN_START_ATTEMPT, 0), &started);
+        self.save(s);
+        (turn, start, cancel, control)
+    }
+
+    fn spawn_turn(
+        self: &Arc<Self>,
+        (turn, start, cancel, control): (u32, Start, CancellationToken, RunControl),
+        plan: Option<Plan>,
+    ) {
+        let session = self.clone();
+        tokio::spawn(async move {
+            let outcome = match plan {
+                Some(Plan::Done(outcome)) => outcome,
+                _ => {
+                    let result = session.run(None, turn, &start, cancel.clone(), Some(control));
+                    session.outcome_of(turn, result.await, cancel.is_cancelled())
+                }
+            };
+            session.finish_turn(turn, outcome);
+            session.pump();
         });
     }
 
-    #[allow(clippy::too_many_arguments)]
-    async fn run_turn(
+    async fn run(
         self: &Arc<Self>,
-        agent_of: &AgentOf,
+        child: Option<String>,
         turn: u32,
-        input: &str,
-        thinking: Option<String>,
+        start: &Start,
         cancel: CancellationToken,
-        control: RunControl,
-        run_id: String,
-    ) -> Result<crate::agent::RunResult> {
-        let agent = agent_of(self.clone()).await?;
-        let on_event = {
-            let (session, run_id) = (self.clone(), run_id.clone());
-            Arc::new(move |e: &EventEnvelope| session.record(turn, &run_id, e))
+        control: Option<RunControl>,
+    ) -> Result<RunResult> {
+        let name = match &child {
+            None => None,
+            Some(item) => self
+                .item(item)
+                .and_then(|r| r.subagent)
+                .map(|c| c.name)
+                .or_else(|| Some(String::new())),
         };
-        agent
-            .run(
-                input,
-                RunOptions {
-                    on_event: Some(on_event),
-                    cancel: Some(cancel),
-                    session_id: Some(self.id.clone()),
-                    run_id: Some(run_id),
-                    control: Some(control),
-                    thinking: thinking.map(ThinkingConfig::level),
-                    ..Default::default()
+        let agent = (self.env.agent_of)(name).await?;
+        let on_event = {
+            let (session, run_id, child) = (self.clone(), start.run_id.clone(), child.clone());
+            Arc::new(move |e: &EventEnvelope| match &child {
+                None => session.record(turn, &run_id, e),
+                Some(item) => session.record_child(item, &run_id, e),
+            })
+        };
+        let session_id = match &child {
+            None => self.id.clone(),
+            Some(item) => format!("{}-{item}", self.id),
+        };
+        let options = RunOptions {
+            on_event: Some(on_event),
+            cancel: Some(cancel),
+            session_id: Some(session_id),
+            control,
+            thinking: start.thinking.clone().map(ThinkingConfig::level),
+            ..Default::default()
+        };
+        if start.resume {
+            agent
+                .run(
+                    "",
+                    RunOptions {
+                        resume_from_run_id: Some(start.run_id.clone()),
+                        answers: start.answers.clone(),
+                        ..options
+                    },
+                )
+                .await
+        } else {
+            agent
+                .run(
+                    &start.input,
+                    RunOptions {
+                        run_id: Some(start.run_id.clone()),
+                        context: start.context.clone().map(Value::Object),
+                        ..options
+                    },
+                )
+                .await
+        }
+    }
+
+    fn outcome_of(&self, turn: u32, result: Result<RunResult>, stop_asked: bool) -> Outcome {
+        let s = self.state.lock().unwrap();
+        let failed = s
+            .running
+            .as_ref()
+            .filter(|r| r.turn == turn)
+            .and_then(|r| r.live.as_ref())
+            .and_then(|l| l.failed.clone());
+        let user_stop = stop_asked && s.stopping;
+        let interrupted = stop_asked && s.closing && !s.stopping && self.env.durable();
+        drop(s);
+        match result {
+            _ if interrupted => Outcome::Interrupted,
+            Ok(r) if r.parked.is_some() && !user_stop => {
+                Outcome::Parked(r.parked.unwrap_or_else(|| unreachable!()))
+            }
+            Ok(r) if r.stopped || (stop_asked && failed.is_some()) => {
+                Outcome::Stopped(Some(r.usage))
+            }
+            Ok(r) => match failed {
+                Some(why) => Outcome::Failed(why),
+                None => Outcome::Completed {
+                    text: r.final_text,
+                    usage: r.usage,
                 },
-            )
-            .await
+            },
+            Err(_) if stop_asked => Outcome::Stopped(None),
+            Err(err) => Outcome::Failed(err.to_string()),
+        }
     }
 
     /// One event of the turn's run, into the session's log: tagged with its run, and - for a
@@ -556,23 +1048,25 @@ impl Session {
         event["runId"] = json!(run_id);
         running.attempt = envelope.attempt;
         let own_id = event["id"].as_str().map(str::to_string);
-        match (event["type"].as_str(), own_id) {
-            (Some("message.queued"), Some(id)) => {
-                if let Some(message_id) = running.awaiting_queued.pop_front() {
-                    event["messageId"] = json!(message_id);
-                    running.by_control.insert(id, message_id);
+        if let Some(live) = running.live.as_mut() {
+            match (event["type"].as_str(), own_id) {
+                (Some("message.queued"), Some(id)) => {
+                    if let Some(message_id) = live.awaiting_queued.pop_front() {
+                        event["messageId"] = json!(message_id);
+                        live.by_control.insert(id, message_id);
+                    }
                 }
-            }
-            (Some("message.delivered"), Some(id)) => {
-                if let Some(message_id) = running.by_control.get(&id).cloned() {
-                    event["messageId"] = json!(message_id);
-                    running.delivered.push(message_id);
+                (Some("message.delivered"), Some(id)) => {
+                    if let Some(message_id) = live.by_control.get(&id).cloned() {
+                        event["messageId"] = json!(message_id);
+                        running.delivered.push(message_id);
+                    }
                 }
+                (Some("error"), _) if event["phase"] == "run" => {
+                    live.failed = Some(event["error"].as_str().unwrap_or("the run failed").into());
+                }
+                _ => {}
             }
-            (Some("error"), _) if event["phase"] == "run" => {
-                running.failed = Some(event["error"].as_str().unwrap_or("the run failed").into());
-            }
-            _ => {}
         }
         self.append(
             &mut s,
@@ -581,54 +1075,55 @@ impl Session {
         );
     }
 
-    fn finish_turn(
-        &self,
-        turn: u32,
-        input: &str,
-        outcome: Result<crate::agent::RunResult>,
-        stop_asked: bool,
-    ) {
+    fn finish_turn(&self, turn: u32, outcome: Outcome) {
         let mut s = self.state.lock().unwrap();
-        let Some(running) = s.running.take().filter(|r| r.turn == turn) else {
+        if matches!(outcome, Outcome::Interrupted) {
+            // On record as running: the next open of the store plans the turn again.
+            if let Some(r) = s.running.as_mut() {
+                r.live = None;
+            }
+            return;
+        }
+        let Some(mut running) = s.running.take().filter(|r| r.turn == turn) else {
             return;
         };
+        let stopping = s.stopping;
         s.stopping = false;
-        // Nothing waits for this turn's items any more.
-        for item in s.items.values_mut().filter(|i| i.turn == turn) {
-            if item.state == ItemState::Pending {
-                item.state = ItemState::Cancelled;
-                item.answer = None;
-            }
-        }
-        let (status, text, error, usage) = match &outcome {
-            Ok(r) if r.stopped || (stop_asked && running.failed.is_some()) => {
-                ("stopped", None, None, Some(r.usage))
-            }
-            Ok(r) => match &running.failed {
-                Some(why) => ("failed", None, Some(why.clone()), None),
-                None => ("completed", Some(r.final_text.clone()), None, Some(r.usage)),
-            },
-            Err(_) if stop_asked => ("stopped", None, None, None),
-            Err(err) => ("failed", None, Some(err.to_string()), None),
-        };
         // The steered messages the run took stay with the turn; the rest become ordinary
         // messages, in place - or are dropped with a stopped turn.
-        let (taken, left): (Vec<Message>, Vec<Message>) = running
-            .steering
+        let (taken, left): (Vec<Message>, Vec<Message>) = std::mem::take(&mut running.steering)
             .into_iter()
             .partition(|m| running.delivered.contains(&m.id));
-        if status != "stopped" {
+        let mut steered_all = running.steered_before.clone();
+        steered_all.extend(taken);
+        let stopped = matches!(outcome, Outcome::Stopped(_)) || stopping;
+        if !stopped {
             s.inbox.splice(0..0, left);
         }
-        let steered: Vec<String> = taken.iter().map(|m| m.id.clone()).collect();
+        let steered: Vec<String> = steered_all.iter().map(|m| m.id.clone()).collect();
+        if let Outcome::Parked(parked) = &outcome
+            && !stopping
+        {
+            self.park(&mut s, running.clone_rec(), parked, steered_all, steered);
+            return;
+        }
+        // Nothing waits for this turn's items any more.
+        Self::cancel_items(&mut s, turn);
+        let (status, text, error, usage) = match outcome {
+            Outcome::Completed { text, usage } => ("completed", Some(text), None, Some(usage)),
+            Outcome::Stopped(usage) => ("stopped", None, None, usage),
+            Outcome::Parked(_) => ("stopped", None, None, None),
+            Outcome::Failed(error) => ("failed", None, Some(error), None),
+            Outcome::Interrupted => unreachable!("handled above"),
+        };
         if status == "completed" {
-            let mut said = vec![input.to_string()];
-            said.extend(taken.iter().map(|m| m.text.clone()));
+            let mut said = vec![running.input.clone()];
+            said.extend(steered_all.iter().map(|m| m.text.clone()));
             s.history.push(("user".into(), said.join("\n\n")));
             s.history
                 .push(("assistant".into(), text.clone().unwrap_or_default()));
             let size = |h: &[(String, String)]| h.iter().map(|t| t.1.len()).sum::<usize>();
-            while s.history.len() > 2 && size(&s.history) > self.limits.history_max_chars {
+            while s.history.len() > 2 && size(&s.history) > self.env.limits.history_max_chars {
                 s.history.drain(0..2);
             }
         }
@@ -660,285 +1155,605 @@ impl Session {
         if !steered.is_empty() {
             both("steered", json!(steered));
         }
-        s.turns.push(record);
-        if s.turns.len() > TURNS_KEPT {
-            let extra = s.turns.len() - TURNS_KEPT;
-            s.turns.drain(0..extra);
-        }
+        record_turn(&mut s, record);
         self.append(&mut s, (turn, TURN_END_ATTEMPT, 0), &end);
+        self.save(&s);
     }
 
-    /// Stop what runs (the gateway closes).
+    /// The turn parked: its items on record, the answers that came early kept where they fit.
+    fn park(
+        &self,
+        s: &mut State,
+        running: RunningRec,
+        parked: &ParkedRun,
+        steered_all: Vec<Message>,
+        steered: Vec<String>,
+    ) {
+        let requests: Vec<Request> = parked
+            .items
+            .iter()
+            .map(|item| self.request_of(item))
+            .collect();
+        for r in &requests {
+            let by = if r.subagent.is_some() {
+                By::Subagent
+            } else {
+                By::Client
+            };
+            // An answer that came before the item: taken only if it is the client's to give and
+            // fits an item of this kind (it was checked by its own shape, which the client chose).
+            let early = s.answers.get(&r.request_id).is_some_and(|a| {
+                by == By::Client
+                    && a.by == By::Client
+                    && answer_kind_of(&a.value) == Some(r.kind)
+                    && answer_problem(r.kind, &a.value).is_none()
+            });
+            if !early {
+                s.answers.shift_remove(&r.request_id);
+            }
+            s.items.insert(
+                r.request_id.clone(),
+                Row {
+                    kind: r.kind,
+                    turn: running.turn,
+                    run_id: running.run_id.clone(),
+                    state: if early {
+                        ItemState::Answered
+                    } else {
+                        ItemState::Pending
+                    },
+                    by,
+                    subagent: r.subagent.clone(),
+                },
+            );
+        }
+        // Answers held for ids this park did not name answer nothing.
+        let open: HashSet<&str> = requests.iter().map(|r| r.request_id.as_str()).collect();
+        s.answers.retain(|id, _| open.contains(id.as_str()));
+        while s.items.len() > ITEMS_KEPT {
+            let Some(old) = s
+                .items
+                .iter()
+                .position(|(_, i)| i.state != ItemState::Pending)
+            else {
+                break;
+            };
+            s.items.shift_remove_index(old);
+        }
+        record_turn(
+            s,
+            json!({
+                "turn": running.turn,
+                "status": "parked",
+                "messageIds": running.message_ids,
+                "startedAt": running.started_at,
+                "runId": running.run_id,
+                "attempt": running.attempt,
+            })
+            .as_object()
+            .map(|o| {
+                let mut o = o.clone();
+                if !steered.is_empty() {
+                    o.insert("steered".into(), json!(steered));
+                }
+                Value::Object(o)
+            })
+            .unwrap_or_default(),
+        );
+        s.parked = Some(Parked {
+            turn: running.turn,
+            run_id: running.run_id,
+            run_no: running.run_no,
+            requests,
+            input: running.input,
+            message_ids: running.message_ids,
+            started_at: running.started_at,
+            steered: steered_all,
+            turn_attempt: running.attempt,
+            thinking: running.thinking,
+            children: vec![],
+            ended: 0,
+        });
+        self.save(s);
+    }
+
+    /// A parked item as a request (swarm's `requestsOf`): a tool item of a static subagent
+    /// whose input has a `task` is that subagent's call.
+    fn request_of(&self, item: &ParkedItem) -> Request {
+        let mut question = serde_json::to_value(item).unwrap_or_default();
+        if let Some(o) = question.as_object_mut() {
+            o.remove("id");
+            o.remove("kind");
+        }
+        let subagent = match item {
+            ParkedItem::Tool {
+                tool_name, input, ..
+            } if self.env.subagents.contains(tool_name) => {
+                input["task"].as_str().map(|task| SubagentCall {
+                    name: tool_name.clone(),
+                    task: task.to_string(),
+                    profile: input["profile"].as_str().map(str::to_string),
+                })
+            }
+            _ => None,
+        };
+        Request {
+            request_id: item.id().to_string(),
+            kind: match item {
+                ParkedItem::Approval { .. } => ParkedKind::Approval,
+                ParkedItem::Tool { .. } => ParkedKind::Tool,
+            },
+            question,
+            subagent,
+        }
+    }
+
+    // ── children ──
+
+    /// The children the parked turn needs: one per subagent call that has no answer and no
+    /// child yet - within the caps per round and per session; a call beyond them is answered at
+    /// once with an error the model reads (no child starts). Swarm-shared's `startChildren`.
+    fn start_children(self: &Arc<Self>) {
+        let starts = {
+            let mut s = self.state.lock().unwrap();
+            if s.closing || s.running.is_some() {
+                return;
+            }
+            let Some(parked) = s.parked.clone() else {
+                return;
+            };
+            let mut starts = vec![];
+            let mut changed = false;
+            let mut this_round = 0;
+            let mut children = parked.children.clone();
+            for r in &parked.requests {
+                let Some(call) = &r.subagent else {
+                    continue;
+                };
+                if s.answers.contains_key(&r.request_id) || children.contains(&r.request_id) {
+                    continue;
+                }
+                let refused = if this_round >= self.env.limits.subagents_per_round {
+                    Some(format!(
+                        "at most {} subagent calls in one round",
+                        self.env.limits.subagents_per_round
+                    ))
+                } else if s.subagents_started >= self.env.limits.subagents_per_session {
+                    Some(format!(
+                        "at most {} subagent calls in one session",
+                        self.env.limits.subagents_per_session
+                    ))
+                } else {
+                    None
+                };
+                if let Some(why) = refused {
+                    s.answers.insert(
+                        r.request_id.clone(),
+                        Answer {
+                            value: json!({"error": format!("subagent \"{}\" refused: {why}", call.name)})
+                                .as_object()
+                                .cloned()
+                                .unwrap_or_default(),
+                            by: By::Subagent,
+                            at: now_ms(),
+                        },
+                    );
+                    if let Some(row) = s.items.get_mut(&r.request_id) {
+                        row.state = ItemState::Answered;
+                    }
+                    changed = true;
+                    continue;
+                }
+                this_round += 1;
+                s.subagents_started += 1;
+                children.push(r.request_id.clone());
+                let seq = SUBAGENT_MARKER_SEQ + children.len() as u32 - 1;
+                let mut body = json!({
+                    "type": "subagent.started",
+                    "itemId": r.request_id,
+                    "name": call.name,
+                    "task": call.task,
+                    "workflowId": subagent_workflow_id(&self.id, &parked.run_id, &r.request_id),
+                    "events": format!("/sessions/{}/subagents/{}/events", self.id, r.request_id),
+                    "turn": parked.turn,
+                });
+                if let Some(profile) = &call.profile {
+                    body["profile"] = json!(profile);
+                }
+                self.append(&mut s, (parked.turn, parked.turn_attempt, seq), &body);
+                starts.push((r.request_id.clone(), call.clone(), 1u32, None));
+            }
+            if let Some(p) = s.parked.as_mut() {
+                p.children = children;
+            }
+            if changed || !starts.is_empty() {
+                self.save(&s);
+            }
+            starts
+        };
+        for (item, call, run_no, plan) in starts {
+            self.spawn_child(item, call, run_no, plan);
+        }
+    }
+
+    fn spawn_child(
+        self: &Arc<Self>,
+        item: String,
+        call: SubagentCall,
+        run_no: u32,
+        plan: Option<Plan>,
+    ) {
+        let cancel = CancellationToken::new();
+        {
+            let mut s = self.state.lock().unwrap();
+            let Some(p) = &s.parked else {
+                return;
+            };
+            let parent = (p.turn, p.run_id.clone());
+            s.children.insert(item.clone(), cancel.clone());
+            // The child's own stream: its turn.started (written once).
+            let started = json!({
+                "type": "turn.started",
+                "turn": 1,
+                "input": call.task,
+                "name": call.name,
+                "parent": {"sessionId": self.id, "turn": parent.0, "runId": parent.1},
+                "itemId": item,
+            });
+            self.append_to(&mut s, Some(&item), (1, TURN_START_ATTEMPT, 0), &started);
+        }
+        let session = self.clone();
+        tokio::spawn(async move {
+            let run_id = child_run_id(&session.id, &item, run_no);
+            let start = Start {
+                run_id: run_id.clone(),
+                resume: matches!(plan, Some(Plan::Resume)),
+                input: call.task.clone(),
+                context: None,
+                thinking: None,
+                answers: None,
+            };
+            let outcome = match plan {
+                Some(Plan::Done(outcome)) => outcome,
+                _ => {
+                    let result = session
+                        .run(Some(item.clone()), 1, &start, cancel.clone(), None)
+                        .await;
+                    let interrupted =
+                        cancel.is_cancelled() && session.state.lock().unwrap().closing;
+                    match result {
+                        _ if interrupted && session.env.durable() => Outcome::Interrupted,
+                        Ok(r) if r.parked.is_some() => Outcome::Failed(
+                            "the subagent stopped to wait for an answer, and nobody can give one inside a subagent here".into(),
+                        ),
+                        Ok(r) if r.stopped => Outcome::Stopped(Some(r.usage)),
+                        Ok(r) => Outcome::Completed {
+                            text: r.final_text,
+                            usage: r.usage,
+                        },
+                        Err(_) if cancel.is_cancelled() => Outcome::Stopped(None),
+                        Err(err) => Outcome::Failed(err.to_string()),
+                    }
+                }
+            };
+            session.child_finished(&item, &call, &run_id, outcome);
+            session.pump();
+        });
+    }
+
+    /// One event of a child's run, into the child's own stream.
+    fn record_child(&self, item: &str, run_id: &str, envelope: &EventEnvelope) {
+        let Ok(mut event) = serde_json::to_value(envelope) else {
+            return;
+        };
+        event["runId"] = json!(run_id);
+        let mut s = self.state.lock().unwrap();
+        if !s.children.contains_key(item) {
+            return;
+        }
+        self.append_to(
+            &mut s,
+            Some(item),
+            (1, envelope.attempt, envelope.seq as u32),
+            &event,
+        );
+    }
+
+    /// A child is over: its outcome answers its item, `subagent.ended` goes into the parent's
+    /// stream and `turn.ended` into the child's. Nothing changes for a child of a park that is
+    /// over (stopped) or an item answered already. Swarm-shared's `childFinished`.
+    fn child_finished(&self, item: &str, call: &SubagentCall, run_id: &str, outcome: Outcome) {
+        let mut s = self.state.lock().unwrap();
+        if matches!(outcome, Outcome::Interrupted) {
+            return;
+        }
+        s.children.remove(item);
+        let (status, value, text, error, usage) = match outcome {
+            Outcome::Completed { text, usage } => {
+                let text: String = text.chars().take(SUBAGENT_TEXT_MAX_CHARS).collect();
+                (
+                    "completed",
+                    json!({"output": text}),
+                    Some(text),
+                    None,
+                    Some(usage),
+                )
+            }
+            Outcome::Stopped(_) | Outcome::Parked(_) => (
+                "stopped",
+                json!({"error": "the subagent was stopped before it answered"}),
+                None,
+                None,
+                None,
+            ),
+            Outcome::Failed(error) => (
+                "failed",
+                json!({"error": format!("the subagent failed: {error}")}),
+                None,
+                Some(error),
+                None,
+            ),
+            Outcome::Interrupted => unreachable!("handled above"),
+        };
+        let mut end = json!({"type": "turn.ended", "turn": 1, "status": status});
+        if status != "failed" {
+            end["runId"] = json!(run_id);
+        }
+        if let Some(text) = &text {
+            end["text"] = json!(text);
+        }
+        if let Some(error) = &error {
+            end["error"] = json!(error);
+        }
+        self.append_to(&mut s, Some(item), (1, TURN_END_ATTEMPT, 0), &end);
+        let Some(parked) = s.parked.as_ref() else {
+            self.save(&s);
+            return;
+        };
+        let is_child = parked.children.iter().any(|c| c == item)
+            && parked
+                .requests
+                .iter()
+                .any(|r| r.request_id == item && r.subagent.is_some());
+        if !is_child || s.answers.contains_key(item) {
+            self.save(&s);
+            return;
+        }
+        let (turn, slot, n) = (parked.turn, parked.turn_attempt, parked.ended);
+        s.answers.insert(
+            item.to_string(),
+            Answer {
+                value: value.as_object().cloned().unwrap_or_default(),
+                by: By::Subagent,
+                at: now_ms(),
+            },
+        );
+        if let Some(row) = s.items.get_mut(item) {
+            row.state = ItemState::Answered;
+        }
+        if let Some(p) = s.parked.as_mut() {
+            p.ended += 1;
+        }
+        let mut marker = json!({
+            "type": "subagent.ended",
+            "itemId": item,
+            "name": call.name,
+            "status": status,
+            "turn": turn,
+        });
+        if let (Some(text), Some(usage)) = (&text, &usage) {
+            marker["text"] = json!(text);
+            marker["usage"] = json!(usage);
+        }
+        if let Some(error) = &error {
+            marker["error"] = json!(error);
+        }
+        if status != "failed" {
+            marker["runId"] = json!(run_id);
+        }
+        self.append(
+            &mut s,
+            (turn, slot, SUBAGENT_MARKER_SEQ + SUBAGENT_MARKER_SPAN + n),
+            &marker,
+        );
+        self.save(&s);
+    }
+
+    // ── a restart ──
+
+    /// A session read back from the store goes on: a turn that was running is planned again
+    /// from its run's snapshot, and so is every child of a parked turn that had not answered.
+    pub fn recover(self: &Arc<Self>) {
+        let session = self.clone();
+        tokio::spawn(async move {
+            let (running, children) = {
+                let s = session.state.lock().unwrap();
+                let running = s.running.clone_rec_opt().map(|r| (r, s.stopping));
+                let children: Vec<(String, SubagentCall)> = s
+                    .parked
+                    .iter()
+                    .flat_map(|p| p.requests.iter())
+                    .filter(|r| {
+                        s.parked
+                            .as_ref()
+                            .is_some_and(|p| p.children.contains(&r.request_id))
+                            && !s.answers.contains_key(&r.request_id)
+                    })
+                    .filter_map(|r| r.subagent.clone().map(|c| (r.request_id.clone(), c)))
+                    .collect();
+                (running, children)
+            };
+            if let Some((rec, stopping)) = running {
+                let plan = session
+                    .plan(&rec.run_id, stopping, rec.answers.is_some())
+                    .await;
+                let begun = {
+                    let mut s = session.state.lock().unwrap();
+                    let Some(r) = s.running.as_mut() else {
+                        return;
+                    };
+                    match &plan {
+                        Plan::Fresh => {
+                            r.run_no += 1;
+                            r.run_id = turn_run_id(&session.id, r.turn, r.run_no);
+                            r.resume = false;
+                            r.answers = None;
+                        }
+                        Plan::Resume => r.resume = true,
+                        Plan::Done(_) => {}
+                    }
+                    // Steered messages that were offered and not taken go back to the queue:
+                    // the run that was offered them is gone.
+                    let delivered = r.delivered.clone();
+                    let mut left: Vec<Message> = vec![];
+                    r.steering.retain(|m| {
+                        let keep = delivered.contains(&m.id);
+                        if !keep {
+                            left.push(m.clone());
+                        }
+                        keep
+                    });
+                    s.inbox.splice(0..0, left);
+                    session.begin(&mut s)
+                };
+                session.spawn_turn(begun, Some(plan));
+            }
+            for (item, call) in children {
+                let run_id = child_run_id(&session.id, &item, 1);
+                let plan = session.plan(&run_id, false, false).await;
+                let plan = match plan {
+                    Plan::Done(Outcome::Parked(_)) => Plan::Done(Outcome::Failed(
+                        "the subagent stopped to wait for an answer, and nobody can give one inside a subagent here".into(),
+                    )),
+                    p => p,
+                };
+                match plan {
+                    Plan::Fresh => session.spawn_child(item, call, 2, Some(Plan::Fresh)),
+                    plan => session.spawn_child(item, call, 1, Some(plan)),
+                }
+            }
+            session.pump();
+        });
+    }
+
+    /// How a run on record goes on (swarm's `planTurn`): no snapshot, or one with nothing left
+    /// to run, starts afresh; a finished one is its outcome; a parked one is parked again
+    /// unless the turn had its answers; a stopped one is stopped when the person stopped it (a
+    /// shutdown is not a stop: it is resumed); anything else is resumed.
+    async fn plan(&self, run_id: &str, stop_asked: bool, has_answers: bool) -> Plan {
+        let snapshot = match self.env.runs.load_run(run_id).await {
+            Ok(Some(s)) => s,
+            Ok(None) => return Plan::Fresh,
+            Err(e) => return Plan::Done(Outcome::Failed(e.to_string())),
+        };
+        match snapshot.status {
+            RunStatus::Complete => Plan::Done(Outcome::Completed {
+                text: snapshot.text.unwrap_or_default(),
+                usage: snapshot.usage,
+            }),
+            RunStatus::Failed => Plan::Done(Outcome::Failed(
+                snapshot.error.unwrap_or_else(|| "the run failed".into()),
+            )),
+            RunStatus::Cancelled if stop_asked => {
+                Plan::Done(Outcome::Stopped(Some(snapshot.usage)))
+            }
+            RunStatus::Waiting if !has_answers => match snapshot.parked {
+                Some(parked) => Plan::Done(Outcome::Parked(parked)),
+                None => Plan::Fresh,
+            },
+            _ if snapshot.remaining.is_empty() && snapshot.orchestrator.is_none() => Plan::Fresh,
+            _ => Plan::Resume,
+        }
+    }
+
+    /// Stop what runs (the gateway closes). With a store, nothing of the session changes: what
+    /// runs is interrupted, and the next open plans it again. Without one, the session ends.
     pub fn close(&self) {
         let mut s = self.state.lock().unwrap();
-        s.ending = true;
-        s.inbox.clear();
-        if let Some(running) = &s.running {
-            running.cancel.cancel();
-            s.stopping = true;
+        s.closing = true;
+        if !self.env.durable() {
+            s.ending = true;
+            s.inbox.clear();
+            if s.running.is_some() {
+                s.stopping = true;
+            }
+        }
+        if let Some(live) = s.running.as_ref().and_then(|r| r.live.as_ref()) {
+            live.cancel.cancel();
+        }
+        for token in s.children.values() {
+            token.cancel();
         }
     }
 }
 
-/// The parts of a session no request can reach on purpose: an item's id is the run's own (a
-/// time and a counter), so a client cannot name one before it exists. Each `guard_*` test here
-/// has a mutation check, like those of `tests/gateway.rs`.
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use futures::FutureExt;
-    use std::time::Duration;
+/// An ordered map as a list of `[key, value]` pairs (the order is kept).
+mod pairs {
+    use indexmap::IndexMap;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    /// A session whose first turn runs and never ends (its agent is never built).
-    fn running() -> Arc<Session> {
-        let session = Session::new(
-            "s".into(),
-            SessionLimits {
-                max_queued_messages: 10,
-                history_max_chars: 1000,
-                max_events: 1000,
-                max_event_bytes: 1_000_000,
-            },
-        );
-        let message = Incoming {
-            id: "m".into(),
-            text: "hello".into(),
-            thinking: None,
-        };
-        assert_eq!(session.accept_message(message, false), Ok(Accepted::Queued));
-        let never: AgentOf = Arc::new(|_| futures::future::pending().boxed());
-        session.pump(&never);
-        assert!(session.state.lock().unwrap().running.is_some());
-        session
+    pub fn serialize<T: Serialize, S: Serializer>(
+        map: &IndexMap<String, T>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        s.collect_seq(map.iter())
     }
 
-    fn object(value: Value) -> Map<String, Value> {
-        value.as_object().cloned().unwrap()
+    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<IndexMap<String, T>, D::Error> {
+        Ok(Vec::<(String, T)>::deserialize(d)?.into_iter().collect())
     }
+}
 
-    fn approve() -> Map<String, Value> {
-        object(json!({"approved": true}))
-    }
+mod pairs_opt {
+    use indexmap::IndexMap;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-    fn held(session: &Session) -> usize {
-        let s = session.state.lock().unwrap();
-        s.running.as_ref().map_or(0, |r| r.held.len())
-    }
-
-    fn code(result: std::result::Result<(ParkedKind, bool), HttpError>) -> &'static str {
-        result.err().map_or("", |e| e.code)
-    }
-
-    #[tokio::test]
-    async fn an_answer_that_came_early_is_the_items_answer_when_it_fits() {
-        let session = running();
-        assert_eq!(
-            session.accept_answer("a1", approve()),
-            Ok((ParkedKind::Approval, true))
-        );
-        let answer = session
-            .ask(
-                "a1",
-                ParkedKind::Approval,
-                json!({}),
-                CancellationToken::new(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(answer, approve());
-        // Taken once: the item is answered, and nothing is held any more.
-        assert_eq!(held(&session), 0);
-        assert_eq!(
-            code(session.accept_answer("a1", approve())),
-            "already_answered"
-        );
-    }
-
-    #[tokio::test]
-    async fn guard_a_held_answer_of_the_wrong_kind_is_dropped_not_given_to_the_item() {
-        let session = running();
-        // Held as a tool result (its shape says so) ...
-        assert_eq!(
-            session.accept_answer("x1", object(json!({"output": {"approved": true}}))),
-            Ok((ParkedKind::Tool, true))
-        );
-        // ... and the item of that id turns out to be an approval: the question is asked for
-        // real, the held answer decides nothing.
-        let asking = {
-            let session = session.clone();
-            tokio::spawn(async move {
-                session
-                    .ask(
-                        "x1",
-                        ParkedKind::Approval,
-                        json!({}),
-                        CancellationToken::new(),
-                    )
-                    .await
-            })
-        };
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(!asking.is_finished(), "the held answer answered the item");
-        assert_eq!(held(&session), 0, "a dropped answer is not kept");
-        {
-            let s = session.state.lock().unwrap();
-            assert!(s.items["x1"].state == ItemState::Pending);
+    pub fn serialize<T: Serialize, S: Serializer>(
+        map: &Option<IndexMap<String, T>>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        match map {
+            Some(map) => s.collect_seq(map.iter()),
+            None => s.serialize_none(),
         }
-        // Still not an answer to an approval when it is sent again ...
-        assert_eq!(
-            code(session.accept_answer("x1", object(json!({"output": 1})))),
-            "invalid_answer"
-        );
-        // ... and the person's own decides it.
-        let refuse = object(json!({"approved": false}));
-        assert_eq!(
-            session.accept_answer("x1", refuse.clone()),
-            Ok((ParkedKind::Approval, false))
-        );
-        assert_eq!(asking.await.unwrap().unwrap(), refuse);
-
-        // The other way round: an approval held for what turns out to be a question.
-        assert_eq!(
-            session.accept_answer("x2", approve()),
-            Ok((ParkedKind::Approval, true))
-        );
-        let asking = {
-            let session = session.clone();
-            tokio::spawn(async move {
-                session
-                    .ask("x2", ParkedKind::Tool, json!({}), CancellationToken::new())
-                    .await
-            })
-        };
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        assert!(!asking.is_finished());
-        asking.abort();
     }
 
-    #[tokio::test]
-    async fn guard_at_most_sixteen_answers_are_held_for_a_turn() {
-        let session = running();
-        for i in 0..HELD_MAX {
-            assert_eq!(
-                session.accept_answer(&format!("h{i}"), approve()),
-                Ok((ParkedKind::Approval, true)),
-                "{i}"
-            );
-        }
-        assert_eq!(HELD_MAX, 16);
-        assert_eq!(held(&session), 16);
-        // One more id has no place: it is not an answer to anything.
-        let refused = session.accept_answer("one-more", approve());
-        assert_eq!(refused.as_ref().err().map(|e| e.status), Some(404));
-        assert_eq!(held(&session), 16);
-        // An id already held is answered again in place, not counted twice.
-        let other = object(json!({"approved": false}));
-        assert_eq!(
-            session.accept_answer("h0", other.clone()),
-            Ok((ParkedKind::Approval, true))
-        );
-        assert_eq!(held(&session), 16);
-        // A held answer that is taken frees its place.
-        let answer = session
-            .ask(
-                "h0",
-                ParkedKind::Approval,
-                json!({}),
-                CancellationToken::new(),
-            )
-            .await
-            .unwrap();
-        assert_eq!(answer, other);
-        assert_eq!(
-            session.accept_answer("one-more", approve()),
-            Ok((ParkedKind::Approval, true))
-        );
-        // And the refused one was never held: its item, when it comes, waits for a person.
-        let session = running();
-        for i in 0..=HELD_MAX {
-            let _ = session.accept_answer(&format!("h{i}"), approve());
-        }
-        let last = format!("h{HELD_MAX}");
-        let asked = session.ask(
-            &last,
-            ParkedKind::Approval,
-            json!({}),
-            CancellationToken::new(),
-        );
-        assert!(
-            tokio::time::timeout(Duration::from_millis(100), asked)
-                .await
-                .is_err(),
-            "the seventeenth answer was held after all"
-        );
+    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+        d: D,
+    ) -> Result<Option<IndexMap<String, T>>, D::Error> {
+        Ok(Option::<Vec<(String, T)>>::deserialize(d)?.map(|v| v.into_iter().collect()))
     }
+}
 
-    #[tokio::test]
-    async fn guard_at_most_256_items_are_kept_and_one_that_waits_is_never_dropped() {
-        let session = running();
-        // An item that waits for its person, older than everything that follows.
-        let waiting = {
-            let session = session.clone();
-            tokio::spawn(async move {
-                session
-                    .ask(
-                        "waits",
-                        ParkedKind::Approval,
-                        json!({}),
-                        CancellationToken::new(),
-                    )
-                    .await
-            })
-        };
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        // Then more answered items than are kept.
-        for i in 0..ITEMS_KEPT + 40 {
-            let id = format!("i{i}");
-            // (Sent to the item itself: nothing is held while the turn waits for a person.)
-            let asking = {
-                let (session, id) = (session.clone(), id.clone());
-                tokio::spawn(async move {
-                    session
-                        .ask(
-                            &id,
-                            ParkedKind::Approval,
-                            json!({}),
-                            CancellationToken::new(),
-                        )
-                        .await
-                })
-            };
-            while !session.state.lock().unwrap().items.contains_key(&id) {
-                tokio::task::yield_now().await;
-            }
-            assert_eq!(
-                session.accept_answer(&id, approve()),
-                Ok((ParkedKind::Approval, false))
-            );
-            asking.await.unwrap().unwrap();
+fn record_turn(s: &mut State, record: Value) {
+    let turn = record["turn"].as_u64();
+    match s.turns.iter().position(|t| t["turn"].as_u64() == turn) {
+        Some(i) => s.turns[i] = record,
+        None => s.turns.push(record),
+    }
+    if s.turns.len() > TURNS_KEPT {
+        let extra = s.turns.len() - TURNS_KEPT;
+        s.turns.drain(0..extra);
+    }
+}
+
+impl RunningRec {
+    fn clone_rec(&self) -> RunningRec {
+        RunningRec {
+            live: None,
+            ..self.clone()
         }
-        assert_eq!(ITEMS_KEPT, 256);
-        {
-            let s = session.state.lock().unwrap();
-            assert_eq!(s.items.len(), 256);
-            // The oldest answered ones went; the newest are on record.
-            assert!(!s.items.contains_key("i0") && !s.items.contains_key("i40"));
-            assert!(s.items.contains_key("i41"));
-            assert!(s.items.contains_key(&format!("i{}", ITEMS_KEPT + 39)));
-            assert!(s.items["waits"].state == ItemState::Pending);
-        }
-        // A kept one still says it was answered; a dropped one is nothing the turn waits for.
-        let newest = format!("i{}", ITEMS_KEPT + 39);
-        assert_eq!(
-            code(session.accept_answer(&newest, approve())),
-            "already_answered"
-        );
-        assert_eq!(code(session.accept_answer("i0", approve())), "not_found");
-        // The one that waited all along is answered now.
-        assert_eq!(
-            session.accept_answer("waits", approve()),
-            Ok((ParkedKind::Approval, false))
-        );
-        assert_eq!(waiting.await.unwrap().unwrap(), approve());
+    }
+}
+
+trait CloneRecOpt {
+    fn clone_rec_opt(&self) -> Option<RunningRec>;
+}
+
+impl CloneRecOpt for Option<RunningRec> {
+    fn clone_rec_opt(&self) -> Option<RunningRec> {
+        self.as_ref().map(RunningRec::clone_rec)
     }
 }
