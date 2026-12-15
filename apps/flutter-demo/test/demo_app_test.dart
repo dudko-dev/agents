@@ -1002,7 +1002,8 @@ void main() {
     expect(h.config.systemPrompt, contains(localSearchLine));
     expect(h.config.media!.imageInputs, isTrue);
     var chat = chatOf(tester);
-    expect((chat.files, chat.showFiles, chat.keepAttachments), (isNotNull, true, true));
+    expect(chat.files, isNotNull);
+    expect((chat.showFiles, chat.keepAttachments), (true, true));
     expect(chat.longText?.excerptChars, 4000);
     await tester.runAsync(() => chat.files!.write('/notes/kept.md', 'mine'));
     await openSettings(tester, 'app');
