@@ -40,12 +40,14 @@
 //! subagent answers; a child's stream only for a child of THAT session; the page context only
 //! under its allowed keys.
 
+mod pipelines;
 mod rules;
 mod serving;
 mod session;
 mod store;
 pub mod visitor;
 
+pub use pipelines::GatewayPipeline;
 pub use rules::{
     BearerCheck, Cursor, HttpError, PROTOCOL_VERSION, PROTOCOL_VERSION_HEADER, ParkedKind, Route,
     answer_kind_of, answer_problem, check_bind, constant_time_equal, format_cursor, is_id,
@@ -222,6 +224,11 @@ pub struct GatewayOptions {
     /// call beyond them is answered with an error the model reads.
     pub subagents_per_round: usize,
     pub subagents_per_session: usize,
+    /// Pipeline calls started per round of a turn (default 2) and per session (20) (swarm's
+    /// `PIPELINES_PER_ROUND` / `PIPELINES_PER_SESSION`); a call beyond them is answered with an
+    /// error the model reads.
+    pub pipelines_per_round: usize,
+    pub pipelines_per_session: usize,
     /// What a static subagent's questions (an approval to ask, `ask_user`) do (swarm's
     /// `CHILD_ASK`, default [`ChildAsk::Park`]).
     pub child_ask: ChildAsk,
@@ -263,6 +270,8 @@ impl Default for GatewayOptions {
             steer: true,
             subagents_per_round: 4,
             subagents_per_session: 50,
+            pipelines_per_round: 2,
+            pipelines_per_session: 20,
             child_ask: ChildAsk::Park,
         }
     }
@@ -271,8 +280,8 @@ impl Default for GatewayOptions {
 /// A static subagent of the gateway (the swarm's `SUBAGENTS`): a tool of the session's agent
 /// whose call PARKS the turn, and an agent of its own that the session runs as a child, on a
 /// stream of its own (`GET /sessions/:id/subagents/:itemId/events`); the child's answer is the
-/// call's result. A child asks nobody: its config's approval handler and `ask_user` are taken
-/// out (a question in it is refused, as the swarm's `CHILD_ASK=deny`).
+/// call's result. A question in it (an approval to ask, `ask_user`) parks the child for the
+/// person, or is refused - [`GatewayOptions::child_ask`].
 #[derive(Clone)]
 pub struct GatewaySubagent {
     /// The tool's name: `[a-z][a-z0-9_-]{0,47}`, no `__`, not a tool of the agent's.
@@ -358,6 +367,7 @@ pub struct GatewayBuilder {
     config: AgentConfig,
     options: GatewayOptions,
     subagents: Vec<GatewaySubagent>,
+    pipelines: Vec<GatewayPipeline>,
     store: Option<Arc<dyn GatewayStore>>,
     limiter: Option<Arc<dyn RateLimiter>>,
     admit: Option<AdmitHook>,
@@ -368,6 +378,12 @@ impl GatewayBuilder {
     /// A static subagent (see [`GatewaySubagent`]).
     pub fn subagent(mut self, subagent: GatewaySubagent) -> Self {
         self.subagents.push(subagent);
+        self
+    }
+
+    /// A pipeline (see [`GatewayPipeline`]).
+    pub fn pipeline(mut self, pipeline: GatewayPipeline) -> Self {
+        self.pipelines.push(pipeline);
         self
     }
 
@@ -425,6 +441,7 @@ impl GatewayBuilder {
             mut config,
             options,
             subagents,
+            pipelines,
             store,
             limiter,
             admit,
@@ -474,6 +491,8 @@ impl GatewayBuilder {
             None,
             config.memory.clone().unwrap_or_else(|| memory.clone()),
         );
+        // What a pipeline's nodes resolve against: the worker as the host configured it.
+        let base = config.clone();
         let mut names = HashSet::new();
         let mut children: HashMap<String, AgentConfig> = HashMap::new();
         for sub in subagents {
@@ -538,6 +557,49 @@ impl GatewayBuilder {
             };
             children.insert(sub.name, child);
         }
+        let mut plans = HashMap::new();
+        let mut nodes: HashMap<(String, String), AgentConfig> = HashMap::new();
+        for p in pipelines {
+            if !subagent_name_ok(&p.name) {
+                return Err(Error::Config(format!(
+                    "pipeline \"{}\" must match [a-z][a-z0-9_-]{{0,47}} (and have no \"__\")",
+                    p.name
+                )));
+            }
+            if config.tools.contains_key(&p.name) || names.contains(&p.name) {
+                return Err(Error::Config(format!(
+                    "pipeline \"{}\" is already a tool of the agent",
+                    p.name
+                )));
+            }
+            let plan = pipelines::check_pipeline(&p, &base)?;
+            for node in plan.definition["nodes"].as_array().into_iter().flatten() {
+                let id = node["id"].as_str().unwrap_or_default().to_string();
+                nodes.insert(
+                    (p.name.clone(), id),
+                    pipelines::pipeline_node_config(&base, node),
+                );
+            }
+            let (name, budgets) = (p.name.clone(), budgets.clone());
+            let dispatch: RemoteSubagentDispatch = Arc::new(move |task, _ctx| {
+                let taken =
+                    session::take_dispatch(&budgets, task.parent_run_id.as_deref(), true, &name);
+                let note = pipelines::pipeline_note(&name);
+                async move {
+                    match taken {
+                        Ok(()) => Err(defer_result(Some(&note))),
+                        Err(refusal) => Err(Error::msg(refusal)),
+                    }
+                }
+                .boxed()
+            });
+            let mut tool = SubagentToolOptions::remote(&p.name, &p.description, dispatch);
+            tool.read_only = p.read_only;
+            config
+                .tools
+                .insert(p.name.clone(), create_subagent_tool(tool)?);
+            plans.insert(p.name, Arc::new(plan));
+        }
         let config = park_questions(config);
         let bearer = match &options.auth {
             GatewayAuth::None => None,
@@ -559,6 +621,8 @@ impl GatewayBuilder {
             persist,
             budgets,
             memories,
+            pipelines: plans,
+            node_agent_of: node_agents(nodes),
             limits: SessionLimits {
                 max_queued_messages: options.max_queued_messages,
                 history_max_chars: options.history_max_chars,
@@ -567,6 +631,8 @@ impl GatewayBuilder {
                 subagents_per_round: options.subagents_per_round,
                 subagents_per_session: options.subagents_per_session,
                 child_ask_park: options.child_ask == ChildAsk::Park,
+                pipelines_per_round: options.pipelines_per_round,
+                pipelines_per_session: options.pipelines_per_session,
             },
         });
         Ok(Gateway(Arc::new(Inner {
@@ -647,6 +713,30 @@ fn agents(config: AgentConfig, children: HashMap<String, AgentConfig>) -> AgentO
     })
 }
 
+/// The pipelines' node agents, each built once, when its node first runs.
+fn node_agents(nodes: HashMap<(String, String), AgentConfig>) -> session::NodeAgentOf {
+    let nodes: Arc<HashMap<(String, String), (AgentConfig, OnceCell<Arc<Agent>>)>> = Arc::new(
+        nodes
+            .into_iter()
+            .map(|(k, v)| (k, (v, OnceCell::new())))
+            .collect(),
+    );
+    Arc::new(move |pipeline: String, node: String| {
+        let nodes = nodes.clone();
+        async move {
+            let (config, cell) = nodes
+                .get(&(pipeline.clone(), node.clone()))
+                .ok_or_else(|| {
+                    Error::msg(format!("no node \"{node}\" in pipeline \"{pipeline}\""))
+                })?;
+            cell.get_or_try_init(|| async { create_agent(config.clone()).await.map(Arc::new) })
+                .await
+                .cloned()
+        }
+        .boxed()
+    })
+}
+
 /// The agent's questions PARK its turn: an approval the gate asks and an `ask_user` question
 /// wait for the answers route, without holding the run (the core's journal).
 fn park_questions(mut config: AgentConfig) -> AgentConfig {
@@ -685,6 +775,7 @@ impl Gateway {
             config,
             options,
             subagents: vec![],
+            pipelines: vec![],
             store: None,
             limiter: None,
             admit: None,
@@ -1193,27 +1284,40 @@ async fn route(
             ))
         }
         Route::Pipelines(id) => {
-            gateway.session(&id)?;
-            Ok(json_response(200, &json!({"pipelines": []}), cors))
+            let session = gateway.session(&id)?;
+            Ok(json_response(
+                200,
+                &json!({"pipelines": session.pipelines()}),
+                cors,
+            ))
         }
-        Route::PipelineEvents(id) => {
-            cursor_of(&parts)?;
-            Err(HttpError::not_found(format!(
-                "no such stream of session {id}"
-            )))
-        }
+        Route::PipelineEvents(id, item, visit) => events(
+            gateway,
+            &parts,
+            cors,
+            &id,
+            Some(Stream::Pipeline(item, visit)),
+        ),
         Route::Events(id) => events(gateway, &parts, cors, &id, None),
-        Route::SubagentEvents(id, item) => events(gateway, &parts, cors, &id, Some(item)),
+        Route::SubagentEvents(id, item) => {
+            events(gateway, &parts, cors, &id, Some(Stream::Child(item)))
+        }
     }
 }
 
-/// An event stream: the session's own (`item` `None`) or a static subagent child's.
+/// A child's stream: a static subagent's, or a pipeline call's (its own, or a node visit's).
+enum Stream {
+    Child(String),
+    Pipeline(String, Option<(String, u32)>),
+}
+
+/// An event stream: the session's own (`stream` `None`) or a child's.
 fn events(
     gateway: &Gateway,
     parts: &axum::http::request::Parts,
     cors: &[(&'static str, String)],
     id: &str,
-    item: Option<String>,
+    stream: Option<Stream>,
 ) -> std::result::Result<Response<Body>, HttpError> {
     let inner = &gateway.0;
     let from = cursor_of(parts)?;
@@ -1228,12 +1332,20 @@ fn events(
     }
     let no_stream = || HttpError::not_found(format!("no such stream: {id}"));
     let session = gateway.session(id).map_err(|_| no_stream())?;
-    // A child's stream only for an item a subagent of THIS session answers.
-    if let Some(item) = &item
-        && !session.has_child(item)
-    {
-        return Err(no_stream());
-    }
+    // A child's stream only for an item a child of THIS session answers.
+    let item = match stream {
+        None => None,
+        Some(Stream::Child(item)) if session.has_child(&item) => Some(item),
+        Some(Stream::Pipeline(item, None)) if session.has_pipeline_stream(&item, None) => {
+            Some(item)
+        }
+        Some(Stream::Pipeline(item, Some((node, visit))))
+            if session.has_pipeline_stream(&item, Some((&node, visit))) =>
+        {
+            Some(session::visit_stream(&item, &node, visit))
+        }
+        Some(_) => return Err(no_stream()),
+    };
     let response = Response::builder()
         .status(StatusCode::OK)
         .header("content-type", "text/event-stream; charset=utf-8")

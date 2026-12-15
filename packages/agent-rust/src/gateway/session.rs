@@ -74,7 +74,29 @@ pub(crate) struct SessionLimits {
     /// A child whose run parks waits for the person (swarm's `CHILD_ASK=park`); otherwise its
     /// questions were refused inside it, and a park fails it.
     pub child_ask_park: bool,
+    /// Pipeline calls: started per round of a turn, and per session.
+    pub pipelines_per_round: usize,
+    pub pipelines_per_session: usize,
 }
+
+/// A pipeline's answer (and a node's text), at most (swarm-shared's `PIPELINE_TEXT_MAX_CHARS`).
+pub(crate) const PIPELINE_TEXT_MAX_CHARS: usize = 32_000;
+/// A pipeline's error, as its item's answer carries it (`PIPELINE_ERROR_MAX_CHARS`).
+pub(crate) const PIPELINE_ERROR_MAX_CHARS: usize = 2_000;
+
+/// A pipeline call's id for a client (swarm-shared's `pipelineWorkflowIdOf`).
+pub(crate) fn pipeline_workflow_id(session: &str, run_id: &str, item: &str) -> String {
+    format!("pipeline-{session}-{run_id}-{item}")
+}
+
+/// A node visit's stream key in the session (`<item>/<node>/<visit>`).
+pub(crate) fn visit_stream(item: &str, node: &str, visit: u32) -> String {
+    format!("{item}/{node}/{visit}")
+}
+
+/// How a pipeline's node gets its agent: by pipeline and node id.
+pub(crate) type NodeAgentOf =
+    Arc<dyn Fn(String, String) -> BoxFuture<'static, Result<Arc<Agent>>> + Send + Sync>;
 
 /// A write to the store, in the order the session changed.
 pub(crate) enum Write {
@@ -162,6 +184,9 @@ pub(crate) struct Env {
     /// The conversations (each agent's `memory`: `None` the session's, `Some(name)` a static
     /// subagent's), by the run's session id.
     pub memories: HashMap<Option<String>, Arc<dyn ContextStore>>,
+    /// The pipelines, by name: their graphs (a parked call of one is a child the session starts).
+    pub pipelines: HashMap<String, Arc<crate::pipeline::PipelinePlan>>,
+    pub node_agent_of: NodeAgentOf,
 }
 
 impl Env {
@@ -188,6 +213,7 @@ pub(crate) struct Message {
 pub(crate) enum By {
     Client,
     Subagent,
+    Pipeline,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -215,6 +241,9 @@ struct Request {
     question: Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     subagent: Option<SubagentCall>,
+    /// A pipeline's call (`name`, `task`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pipeline: Option<SubagentCall>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -407,6 +436,11 @@ struct State {
     items: IndexMap<String, Row>,
     #[serde(default)]
     subagents_started: usize,
+    #[serde(default)]
+    pipelines_started: usize,
+    /// The finished node visits of each running pipeline call: a restart replays them.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pipeline_visits: HashMap<String, Vec<Value>>,
     /// The children's waits for a person, by the parent item.
     #[serde(default, skip_serializing_if = "HashMap::is_empty")]
     child_waits: HashMap<String, ChildWait>,
@@ -787,6 +821,13 @@ impl Session {
                     format!("a subagent answers {request_id}; stop the turn to give up on it"),
                 ));
             }
+            if row.by == By::Pipeline {
+                return Err(HttpError::new(
+                    409,
+                    "answered_by_pipeline",
+                    format!("a pipeline answers {request_id}; stop the turn to give up on it"),
+                ));
+            }
             if let Some(owner) = &row.owner {
                 return self.answer_child(s, request_id, &row, owner, value);
             }
@@ -1026,6 +1067,9 @@ impl Session {
                     if let Some(call) = &r.subagent {
                         out["subagent"] = json!(call);
                     }
+                    if let Some(call) = &r.pipeline {
+                        out["pipeline"] = json!(call);
+                    }
                     out
                 }).collect::<Vec<_>>(),
                 "answered": p.requests.iter().filter(|r| s.answers.contains_key(&r.request_id)).map(|r| r.request_id.clone()).collect::<Vec<_>>(),
@@ -1036,6 +1080,9 @@ impl Session {
         }
         if s.subagents_started > 0 {
             view["subagentsStarted"] = json!(s.subagents_started);
+        }
+        if s.pipelines_started > 0 {
+            view["pipelinesStarted"] = json!(s.pipelines_started);
         }
         Ok(view)
     }
@@ -1169,7 +1216,7 @@ impl Session {
     /// The running record's turn begins in this process: its marker, its live parts.
     fn begin(&self, s: &mut State) -> (u32, Start, CancellationToken, RunControl) {
         let (cancel, control) = (CancellationToken::new(), create_run_control());
-        let started = s.subagents_started;
+        let (started, pipelines) = (s.subagents_started, s.pipelines_started);
         let r = s.running.as_mut().unwrap_or_else(|| unreachable!());
         r.live = Some(Live {
             cancel: cancel.clone(),
@@ -1188,7 +1235,11 @@ impl Session {
                     remaining: limits.subagents_per_session.saturating_sub(started),
                     dispatched: 0,
                 },
-                pipelines: Budget::default(),
+                pipelines: Budget {
+                    per_round: limits.pipelines_per_round,
+                    remaining: limits.pipelines_per_session.saturating_sub(pipelines),
+                    dispatched: 0,
+                },
             },
         );
         let start = Start {
@@ -1465,6 +1516,8 @@ impl Session {
         for r in &requests {
             let by = if r.subagent.is_some() {
                 By::Subagent
+            } else if r.pipeline.is_some() {
+                By::Pipeline
             } else {
                 By::Client
             };
@@ -1491,7 +1544,7 @@ impl Session {
                         ItemState::Pending
                     },
                     by,
-                    subagent: r.subagent.clone(),
+                    subagent: r.subagent.clone().or_else(|| r.pipeline.clone()),
                     owner: None,
                 },
             );
@@ -1567,8 +1620,21 @@ impl Session {
             }
             _ => None,
         };
+        let pipeline = match item {
+            ParkedItem::Tool {
+                tool_name, input, ..
+            } if self.env.pipelines.contains_key(tool_name) => {
+                input["task"].as_str().map(|task| SubagentCall {
+                    name: tool_name.clone(),
+                    task: task.to_string(),
+                    profile: None,
+                })
+            }
+            _ => None,
+        };
         Request {
             request_id: item.id().to_string(),
+            pipeline,
             kind: match item {
                 ParkedItem::Approval { .. } => ParkedKind::Approval,
                 ParkedItem::Tool { .. } => ParkedKind::Tool,
@@ -1594,25 +1660,39 @@ impl Session {
             };
             let mut starts = vec![];
             let mut changed = false;
-            let mut this_round = 0;
+            let (mut subagents_now, mut pipelines_now) = (0, 0);
             let mut children = parked.children.clone();
             for r in &parked.requests {
-                let Some(call) = &r.subagent else {
-                    continue;
+                let (call, pipeline) = match (&r.subagent, &r.pipeline) {
+                    (Some(call), _) => (call, false),
+                    (None, Some(call)) => (call, true),
+                    (None, None) => continue,
                 };
                 if s.answers.contains_key(&r.request_id) || children.contains(&r.request_id) {
                     continue;
                 }
-                let refused = if this_round >= self.env.limits.subagents_per_round {
-                    Some(format!(
-                        "at most {} subagent calls in one round",
-                        self.env.limits.subagents_per_round
-                    ))
-                } else if s.subagents_started >= self.env.limits.subagents_per_session {
-                    Some(format!(
-                        "at most {} subagent calls in one session",
-                        self.env.limits.subagents_per_session
-                    ))
+                let limits = &self.env.limits;
+                let (what, this_round, per_round, started, per_session) = if pipeline {
+                    (
+                        "pipeline",
+                        pipelines_now,
+                        limits.pipelines_per_round,
+                        s.pipelines_started,
+                        limits.pipelines_per_session,
+                    )
+                } else {
+                    (
+                        "subagent",
+                        subagents_now,
+                        limits.subagents_per_round,
+                        s.subagents_started,
+                        limits.subagents_per_session,
+                    )
+                };
+                let refused = if this_round >= per_round {
+                    Some(format!("at most {per_round} {what} calls in one round"))
+                } else if started >= per_session {
+                    Some(format!("at most {per_session} {what} calls in one session"))
                 } else {
                     None
                 };
@@ -1620,11 +1700,12 @@ impl Session {
                     s.answers.insert(
                         r.request_id.clone(),
                         Answer {
-                            value: json!({"error": format!("subagent \"{}\" refused: {why}", call.name)})
-                                .as_object()
-                                .cloned()
-                                .unwrap_or_default(),
-                            by: By::Subagent,
+                            value:
+                                json!({"error": format!("{what} \"{}\" refused: {why}", call.name)})
+                                    .as_object()
+                                    .cloned()
+                                    .unwrap_or_default(),
+                            by: if pipeline { By::Pipeline } else { By::Subagent },
                             at: now_ms(),
                         },
                     );
@@ -1634,24 +1715,39 @@ impl Session {
                     changed = true;
                     continue;
                 }
-                this_round += 1;
-                s.subagents_started += 1;
                 children.push(r.request_id.clone());
                 let seq = SUBAGENT_MARKER_SEQ + children.len() as u32 - 1;
-                let mut body = json!({
-                    "type": "subagent.started",
-                    "itemId": r.request_id,
-                    "name": call.name,
-                    "task": call.task,
-                    "workflowId": subagent_workflow_id(&self.id, &parked.run_id, &r.request_id),
-                    "events": format!("/sessions/{}/subagents/{}/events", self.id, r.request_id),
-                    "turn": parked.turn,
-                });
-                if let Some(profile) = &call.profile {
-                    body["profile"] = json!(profile);
-                }
+                let body = if pipeline {
+                    pipelines_now += 1;
+                    s.pipelines_started += 1;
+                    json!({
+                        "type": "pipeline.call.started",
+                        "itemId": r.request_id,
+                        "name": call.name,
+                        "task": call.task,
+                        "workflowId": pipeline_workflow_id(&self.id, &parked.run_id, &r.request_id),
+                        "events": format!("/sessions/{}/pipelines/{}/events", self.id, r.request_id),
+                        "turn": parked.turn,
+                    })
+                } else {
+                    subagents_now += 1;
+                    s.subagents_started += 1;
+                    let mut body = json!({
+                        "type": "subagent.started",
+                        "itemId": r.request_id,
+                        "name": call.name,
+                        "task": call.task,
+                        "workflowId": subagent_workflow_id(&self.id, &parked.run_id, &r.request_id),
+                        "events": format!("/sessions/{}/subagents/{}/events", self.id, r.request_id),
+                        "turn": parked.turn,
+                    });
+                    if let Some(profile) = &call.profile {
+                        body["profile"] = json!(profile);
+                    }
+                    body
+                };
                 self.append(&mut s, (parked.turn, parked.turn_attempt, seq), &body);
-                starts.push((r.request_id.clone(), call.clone(), 1u32, None));
+                starts.push((r.request_id.clone(), call.clone(), pipeline));
             }
             if let Some(p) = s.parked.as_mut() {
                 p.children = children;
@@ -1661,8 +1757,299 @@ impl Session {
             }
             starts
         };
-        for (item, call, run_no, plan) in starts {
-            self.spawn_child(item, call, run_no, plan);
+        for (item, call, pipeline) in starts {
+            if pipeline {
+                self.spawn_pipeline(item, call);
+            } else {
+                self.spawn_child(item, call, 1, None);
+            }
+        }
+    }
+
+    // ── pipelines ──
+
+    /// A pipeline call as a child (swarm's `pipeline` workflow): the core's graph engine runs
+    /// the graph, each node visit an agent run on a stream of its own; the engine's events go
+    /// into the call's own stream. A visit that finished is on record: after a restart the graph
+    /// runs again and those visits are answered from the record, not run again.
+    fn spawn_pipeline(self: &Arc<Self>, item: String, call: SubagentCall) {
+        let Some(plan) = self.env.pipelines.get(&call.name).cloned() else {
+            return;
+        };
+        let cancel = CancellationToken::new();
+        let workflow_id = {
+            let mut s = self.state.lock().unwrap();
+            let Some(p) = &s.parked else {
+                return;
+            };
+            let workflow_id = pipeline_workflow_id(&self.id, &p.run_id, &item);
+            s.children.insert(item.clone(), cancel.clone());
+            workflow_id
+        };
+        let session = self.clone();
+        tokio::spawn(async move {
+            let tally: Arc<Mutex<(u32, Usage)>> = Arc::default();
+            let runner = Arc::new(GatewayNodes {
+                session: session.clone(),
+                item: item.clone(),
+                pipeline: call.name.clone(),
+                tally: tally.clone(),
+            });
+            // After a restart the engine's frames go on after the ones already served.
+            let seq = Arc::new(std::sync::atomic::AtomicU32::new(
+                session.last_cursor(&item).2,
+            ));
+            let on_event = {
+                let (session, item, workflow_id) =
+                    (session.clone(), item.clone(), workflow_id.clone());
+                Arc::new(
+                    move |event: &AgentEvent, tag: Option<&crate::events::NodeTag>| {
+                        if tag.is_some() {
+                            return;
+                        }
+                        let Ok(mut value) = serde_json::to_value(event) else {
+                            return;
+                        };
+                        if let AgentEvent::PipelineNodeStarted { node_id, visit, .. } = event {
+                            value["workflowId"] = json!(format!("{workflow_id}.{node_id}.{visit}"));
+                            value["events"] = json!(format!(
+                                "/sessions/{}/pipelines/{item}/nodes/{node_id}/{visit}/events",
+                                session.id
+                            ));
+                        }
+                        let n = seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                        let mut s = session.state.lock().unwrap();
+                        if !s.children.contains_key(&item) {
+                            return;
+                        }
+                        session.append_to(&mut s, Some(&item), (1, 1, n), &value);
+                    },
+                )
+            };
+            let result = crate::pipeline::run_pipeline_graph(
+                plan,
+                runner,
+                crate::pipeline::PipelineRunSettings {
+                    input: call.task.clone(),
+                    cancel: Some(cancel.clone()),
+                    on_event: Some(on_event),
+                    on_abort: crate::pipeline::OnAbort::Reject,
+                    start: None,
+                    revise: None,
+                },
+            )
+            .await;
+            let (runs, usage) = *tally.lock().unwrap();
+            let closing = session.state.lock().unwrap().closing;
+            let outcome = match result {
+                _ if cancel.is_cancelled() && closing && session.env.durable() => None,
+                Ok(r) => Some(PipelineOutcome::Completed {
+                    text: crate::util::clip(&r.text, PIPELINE_TEXT_MAX_CHARS),
+                    stopped_by: r
+                        .stopped_by
+                        .filter(|w| w == "maxRuns" || w == "maxNodeVisits"),
+                    runs: r.runs,
+                    usage,
+                }),
+                Err(_) if cancel.is_cancelled() => Some(PipelineOutcome::Stopped { runs, usage }),
+                Err(err) => {
+                    let at = match &err {
+                        crate::pipeline::PipelineError::Node { node_id, visit, .. } => {
+                            Some((node_id.clone(), *visit))
+                        }
+                        _ => None,
+                    };
+                    Some(PipelineOutcome::Failed {
+                        error: crate::util::clip(&err.to_string(), PIPELINE_ERROR_MAX_CHARS),
+                        at,
+                        runs,
+                        usage,
+                    })
+                }
+            };
+            if let Some(outcome) = outcome {
+                session.pipeline_finished(&item, &call, outcome);
+            }
+            session.pump();
+        });
+    }
+
+    /// The last cursor of a child stream below its end frame: where a run of it after a restart
+    /// goes on writing (a cursor is written once, so the rerun's frames must come after it).
+    fn last_cursor(&self, stream: &str) -> Cursor {
+        let s = self.state.lock().unwrap();
+        s.logs
+            .get(&Some(stream.to_string()))
+            .and_then(|log| log.rows.iter().rev().find(|r| r.0.1 < TURN_END_ATTEMPT))
+            .map(|r| r.0)
+            .unwrap_or((0, 0, 0))
+    }
+
+    /// A node visit that finished on an earlier run of this pipeline call.
+    fn recorded_visit(&self, item: &str, node: &str, visit: u32) -> Option<Value> {
+        let s = self.state.lock().unwrap();
+        s.pipeline_visits
+            .get(item)?
+            .iter()
+            .find(|v| v["nodeId"] == node && v["visit"] == visit)
+            .cloned()
+    }
+
+    fn record_visit(&self, item: &str, record: Value) {
+        let mut s = self.state.lock().unwrap();
+        if !s.children.contains_key(item) {
+            return;
+        }
+        s.pipeline_visits
+            .entry(item.to_string())
+            .or_default()
+            .push(record);
+        self.save(&s);
+    }
+
+    /// One event of a node visit's run (or its start / end), into the visit's own stream - while
+    /// the call runs; its end frame (`last`) also after a stop gave up on the call.
+    fn record_visit_event(
+        &self,
+        item: &str,
+        stream: &str,
+        cursor: Cursor,
+        event: &Value,
+        last: bool,
+    ) {
+        let mut s = self.state.lock().unwrap();
+        if !last && !s.children.contains_key(item) {
+            return;
+        }
+        self.append_to(&mut s, Some(stream), cursor, event);
+    }
+
+    /// A pipeline call is over: its outcome answers its item, `pipeline.call.ended` goes into
+    /// the parent's stream (swarm-shared's `pipelineFinished`).
+    fn pipeline_finished(&self, item: &str, call: &SubagentCall, outcome: PipelineOutcome) {
+        let mut s = self.state.lock().unwrap();
+        s.children.remove(item);
+        s.pipeline_visits.remove(item);
+        let name = &call.name;
+        let (status, value, mut marker) = match &outcome {
+            PipelineOutcome::Completed {
+                text,
+                stopped_by,
+                runs,
+                ..
+            } => {
+                let output = match stopped_by {
+                    Some(by) => format!(
+                        "{text}\n\n[pipeline \"{name}\" was cut short by its {by} limit after {runs} node runs: this is the output of its last finished step]"
+                    ),
+                    None => text.clone(),
+                };
+                let mut marker = json!({"text": text});
+                if let Some(by) = stopped_by {
+                    marker["stoppedBy"] = json!(by);
+                }
+                ("completed", json!({"output": output}), marker)
+            }
+            PipelineOutcome::Stopped { .. } => (
+                "stopped",
+                json!({"error": format!("pipeline \"{name}\" was stopped before it answered")}),
+                json!({}),
+            ),
+            PipelineOutcome::Failed { error, at, .. } => {
+                let mut marker = json!({"error": error});
+                if let Some((node, visit)) = at {
+                    marker["nodeId"] = json!(node);
+                    marker["visit"] = json!(visit);
+                }
+                (
+                    "failed",
+                    json!({"error": format!("pipeline \"{name}\" failed: {error}")}),
+                    marker,
+                )
+            }
+        };
+        let (runs, usage) = match &outcome {
+            PipelineOutcome::Completed { runs, usage, .. }
+            | PipelineOutcome::Stopped { runs, usage }
+            | PipelineOutcome::Failed { runs, usage, .. } => (*runs, *usage),
+        };
+        let Some(parked) = s.parked.as_ref() else {
+            self.save(&s);
+            return;
+        };
+        let is_child = parked.children.iter().any(|c| c == item)
+            && parked
+                .requests
+                .iter()
+                .any(|r| r.request_id == item && r.pipeline.is_some());
+        if !is_child || s.answers.contains_key(item) {
+            self.save(&s);
+            return;
+        }
+        let (turn, slot, n) = (parked.turn, parked.turn_attempt, parked.ended);
+        s.answers.insert(
+            item.to_string(),
+            Answer {
+                value: value.as_object().cloned().unwrap_or_default(),
+                by: By::Pipeline,
+                at: now_ms(),
+            },
+        );
+        if let Some(row) = s.items.get_mut(item) {
+            row.state = ItemState::Answered;
+        }
+        if let Some(p) = s.parked.as_mut() {
+            p.ended += 1;
+        }
+        marker["type"] = json!("pipeline.call.ended");
+        marker["itemId"] = json!(item);
+        marker["name"] = json!(name);
+        marker["status"] = json!(status);
+        marker["runs"] = json!(runs);
+        marker["usage"] = json!(usage);
+        marker["turn"] = json!(turn);
+        self.append(
+            &mut s,
+            (turn, slot, SUBAGENT_MARKER_SEQ + SUBAGENT_MARKER_SPAN + n),
+            &marker,
+        );
+        self.save(&s);
+    }
+
+    /// The pipeline calls of the session (GET /sessions/:id/pipelines).
+    pub fn pipelines(&self) -> Vec<Value> {
+        let s = self.state.lock().unwrap();
+        s.items
+            .iter()
+            .filter(|(_, row)| row.by == By::Pipeline)
+            .map(|(id, row)| {
+                let mut out = json!({
+                    "itemId": id,
+                    "turn": row.turn,
+                    "runId": row.run_id,
+                    "state": row.state,
+                    "workflowId": pipeline_workflow_id(&self.id, &row.run_id, id),
+                    "events": format!("/sessions/{}/pipelines/{id}/events", self.id),
+                });
+                if let Some(call) = &row.subagent {
+                    out["name"] = json!(call.name);
+                    out["task"] = json!(call.task);
+                }
+                out
+            })
+            .collect()
+    }
+
+    /// Whether `item` is a pipeline call of this session and `stream` one of its streams: its
+    /// own (`None`), or a node visit's that was started.
+    pub fn has_pipeline_stream(&self, item: &str, visit: Option<(&str, u32)>) -> bool {
+        let s = self.state.lock().unwrap();
+        if !s.items.get(item).is_some_and(|row| row.by == By::Pipeline) {
+            return false;
+        }
+        match visit {
+            None => true,
+            Some((node, n)) => s.logs.contains_key(&Some(visit_stream(item, node, n))),
         }
     }
 
@@ -1803,6 +2190,7 @@ impl Session {
             .iter()
             .map(|i| Request {
                 subagent: None,
+                pipeline: None,
                 ..self.request_of(i)
             })
             .collect();
@@ -2108,7 +2496,7 @@ impl Session {
     pub fn recover(self: &Arc<Self>) {
         let session = self.clone();
         tokio::spawn(async move {
-            let (running, children) = {
+            let (running, children, pipelines) = {
                 let s = session.state.lock().unwrap();
                 let running = s.running.clone_rec_opt().map(|r| (r, s.stopping));
                 let children: Vec<(String, SubagentCall)> = s
@@ -2123,8 +2511,24 @@ impl Session {
                     })
                     .filter_map(|r| r.subagent.clone().map(|c| (r.request_id.clone(), c)))
                     .collect();
-                (running, children)
+                let pipelines: Vec<(String, SubagentCall)> = s
+                    .parked
+                    .iter()
+                    .flat_map(|p| p.requests.iter())
+                    .filter(|r| {
+                        s.parked
+                            .as_ref()
+                            .is_some_and(|p| p.children.contains(&r.request_id))
+                            && !s.answers.contains_key(&r.request_id)
+                    })
+                    .filter_map(|r| r.pipeline.clone().map(|c| (r.request_id.clone(), c)))
+                    .collect();
+                (running, children, pipelines)
             };
+            // A pipeline call goes on: its graph runs again, its finished visits from the record.
+            for (item, call) in pipelines {
+                session.spawn_pipeline(item, call);
+            }
             if let Some((rec, stopping)) = running {
                 let plan = session
                     .plan(&rec.run_id, stopping, rec.answers.is_some())
@@ -2333,6 +2737,231 @@ impl CloneRecOpt for Option<RunningRec> {
     }
 }
 
+/// What a pipeline call came to.
+enum PipelineOutcome {
+    Completed {
+        text: String,
+        stopped_by: Option<String>,
+        runs: u32,
+        usage: Usage,
+    },
+    Stopped {
+        runs: u32,
+        usage: Usage,
+    },
+    Failed {
+        error: String,
+        at: Option<(String, u32)>,
+        runs: u32,
+        usage: Usage,
+    },
+}
+
+/// The node visits of one pipeline call (swarm's `pipelineNode` children): a visit on record is
+/// answered from it; any other runs the node's agent on the visit's own stream, and goes on
+/// record once it answered.
+struct GatewayNodes {
+    session: Arc<Session>,
+    item: String,
+    pipeline: String,
+    /// The visits started, and what the finished ones spent.
+    tally: Arc<Mutex<(u32, Usage)>>,
+}
+
+/// A node visit's `turn.ended`, written once.
+struct VisitEnd {
+    session: Arc<Session>,
+    item: String,
+    stream: String,
+    done: bool,
+}
+
+impl VisitEnd {
+    fn end(&mut self, status: &str, extra: Value) {
+        if std::mem::replace(&mut self.done, true) {
+            return;
+        }
+        if self.session.state.lock().unwrap().closing {
+            return;
+        }
+        let mut end = json!({"type": "turn.ended", "turn": 1, "status": status});
+        if let (Some(end), Some(extra)) = (end.as_object_mut(), extra.as_object()) {
+            end.extend(extra.clone());
+        }
+        self.session.record_visit_event(
+            &self.item,
+            &self.stream,
+            (1, TURN_END_ATTEMPT, 0),
+            &end,
+            true,
+        );
+    }
+}
+
+impl Drop for VisitEnd {
+    fn drop(&mut self) {
+        self.end("stopped", json!({}));
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
+    async fn run_node(
+        &self,
+        node: &Value,
+        input: crate::pipeline::PipelineNodeInput,
+        ctx: crate::pipeline::PipelineNodeContext,
+    ) -> Result<crate::pipeline::PipelineNodeOutput> {
+        let node_id = node["id"].as_str().unwrap_or_default().to_string();
+        let visit = input.visit;
+        self.tally.lock().unwrap().0 += 1;
+        if let Some(done) = self.session.recorded_visit(&self.item, &node_id, visit) {
+            let usage: Usage = serde_json::from_value(done["usage"].clone()).unwrap_or_default();
+            self.tally.lock().unwrap().1.add(&usage);
+            return Ok(crate::pipeline::PipelineNodeOutput {
+                text: done["text"].as_str().unwrap_or_default().to_string(),
+                usage: Some(usage),
+                route: done["route"].as_str().map(str::to_string),
+                reason: done["reason"].as_str().map(str::to_string),
+                failed: None,
+            });
+        }
+        let stream = visit_stream(&self.item, &node_id, visit);
+        let request = crate::pipeline::render_pipeline_node_input(&input);
+        let session = &self.session;
+        session.record_visit_event(
+            &self.item,
+            &stream,
+            (1, TURN_START_ATTEMPT, 0),
+            &json!({
+                "type": "turn.started",
+                "turn": 1,
+                "input": request,
+                "name": self.pipeline,
+                "itemId": self.item,
+                "nodeId": node_id,
+                "visit": visit,
+            }),
+            false,
+        );
+        // The visit's end frame: written once, also when the engine gives up on the visit (a
+        // stop drops its future) - never on a shutdown, after which the visit runs again.
+        let mut end = VisitEnd {
+            session: session.clone(),
+            item: self.item.clone(),
+            stream: stream.clone(),
+            done: false,
+        };
+        // A visit run again after a restart writes its attempts after the earlier run's.
+        let base = session.last_cursor(&stream).1;
+        let ran = async {
+            let agent = (session.env.node_agent_of)(self.pipeline.clone(), node_id.clone()).await?;
+            let failure: Arc<Mutex<Option<String>>> = Arc::default();
+            let on_event = {
+                let (session, item, stream, seen) = (
+                    session.clone(),
+                    self.item.clone(),
+                    stream.clone(),
+                    failure.clone(),
+                );
+                Arc::new(move |e: &EventEnvelope| {
+                    if let AgentEvent::Error { phase, error, .. } = &e.event
+                        && phase == "run"
+                    {
+                        *seen.lock().unwrap() = Some(error.clone());
+                    }
+                    if let Ok(event) = serde_json::to_value(e) {
+                        session.record_visit_event(
+                            &item,
+                            &stream,
+                            (1, base + e.attempt, e.seq as u32),
+                            &event,
+                            false,
+                        );
+                    }
+                })
+            };
+            let result = agent
+                .run(
+                    &request,
+                    RunOptions {
+                        cancel: Some(ctx.cancel.clone()),
+                        on_event: Some(on_event),
+                        ..Default::default()
+                    },
+                )
+                .await?;
+            if result.stopped || ctx.cancel.is_cancelled() {
+                return Err(Error::msg("the visit was stopped before it answered"));
+            }
+            if result.parked.is_some() {
+                return Err(Error::msg(
+                    "the node stopped to wait for an answer, and nobody can give one inside a pipeline here",
+                ));
+            }
+            if let Some(why) = failure.lock().unwrap().take() {
+                return Err(Error::msg(why));
+            }
+            let mut usage = result.usage;
+            let text = crate::util::clip(&result.final_text, PIPELINE_TEXT_MAX_CHARS);
+            let (mut route, mut reason) = (None, None);
+            if !crate::pipeline::definition::labels_of(node).is_empty() {
+                let picked = crate::pipeline::pick_pipeline_route(
+                    node,
+                    &text,
+                    &agent,
+                    &ctx.cancel,
+                    Some(&input),
+                    None,
+                )
+                .await?;
+                usage.add(&picked.usage);
+                reason = picked.route.as_ref().and(picked.reason);
+                route = picked.route;
+            }
+            Ok(crate::pipeline::PipelineNodeOutput {
+                text,
+                usage: Some(usage),
+                route,
+                reason,
+                failed: None,
+            })
+        }
+        .await;
+        match ran {
+            Ok(output) => {
+                let usage = output.usage.unwrap_or_default();
+                self.tally.lock().unwrap().1.add(&usage);
+                let mut record = json!({
+                    "nodeId": node_id,
+                    "visit": visit,
+                    "text": output.text,
+                    "usage": usage,
+                });
+                if let Some(route) = &output.route {
+                    record["route"] = json!(route);
+                }
+                if let Some(reason) = &output.reason {
+                    record["reason"] = json!(reason);
+                }
+                // On record before the engine hears of it: a restart from here replays it.
+                session.record_visit(&self.item, record);
+                end.end("completed", json!({"text": output.text}));
+                Ok(output)
+            }
+            Err(err) => {
+                if ctx.cancel.is_cancelled() {
+                    end.end("stopped", json!({}));
+                    Err(Error::msg("the visit was stopped before it answered"))
+                } else {
+                    end.end("failed", json!({"error": err.to_string()}));
+                    Err(err)
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2357,7 +2986,13 @@ mod tests {
                 subagents_per_round: 4,
                 subagents_per_session: 50,
                 child_ask_park: true,
+                pipelines_per_round: 2,
+                pipelines_per_session: 20,
             },
+            pipelines: HashMap::new(),
+            node_agent_of: Arc::new(|_, _| {
+                async { Err(Error::Config("no agent in these tests".into())) }.boxed()
+            }),
         };
         Session::new("s-1".into(), Arc::new(env), None)
     }

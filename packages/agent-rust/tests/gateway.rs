@@ -5,16 +5,16 @@
 
 mod common;
 
-use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with};
+use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with, system_of};
 use dudko_agent::gateway::{
     AdmitError, AdmitHook, AdmitRoute, AnonymousVisitors, BearerCheck, CheckContextHook, ChildAsk,
-    FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, GatewaySubagent, HttpError, ParkedKind,
-    RateDecision, RateLimiter, RateRule, Route, VisitorAuth, VisitorClaims, bind, check_bind,
-    constant_time_equal, is_id, match_route, parse_cursor, serve, sign_anonymous_cookie,
-    sign_visitor_token,
+    FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, GatewayPipeline, GatewaySubagent,
+    HttpError, ParkedKind, RateDecision, RateLimiter, RateRule, Route, VisitorAuth, VisitorClaims,
+    bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
+    sign_anonymous_cookie, sign_visitor_token,
 };
 use dudko_agent::{
-    AgentConfig, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
+    AgentConfig, AgentMode, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
     ToolApprovalConfig, ToolMode, ToolPermission, define_tool,
 };
 use futures::{FutureExt, StreamExt};
@@ -77,6 +77,47 @@ struct Setup {
     planning: bool,
     /// `research` has `write_note` too (asked): a child that asks.
     child_asks: bool,
+    /// The pipeline `review` (see [`review`]).
+    review: bool,
+    /// `review`'s `limits.maxRuns`.
+    review_max_runs: Option<u32>,
+}
+
+/// The pipeline `review`: `draft` (no tools) then `polish` (`write_note` only).
+fn review() -> GatewayPipeline {
+    GatewayPipeline::new(
+        "review",
+        "Review a text in two steps.",
+        json!({
+            "version": 1,
+            "entry": "draft",
+            "nodes": [
+                {"id": "draft", "instructions": "You draft."},
+                {"id": "polish", "instructions": "You polish.", "tools": ["write_note"]},
+            ],
+            "edges": [{"from": "draft", "to": "polish"}],
+        }),
+    )
+}
+
+/// The requests the model had from one node of `review` (by its instructions).
+fn node_requests(s: &Served, instructions: &str) -> Vec<Seen> {
+    s.model
+        .requests()
+        .into_iter()
+        .filter(|r| r.body["messages"].to_string().contains(instructions))
+        .collect()
+}
+
+fn tool_names(seen: &Seen) -> Vec<String> {
+    seen.body["tools"]
+        .as_array()
+        .map(|t| {
+            t.iter()
+                .filter_map(|t| t["function"]["name"].as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
@@ -109,6 +150,16 @@ async fn served_with(change: impl FnOnce(&mut GatewayOptions), setup: Setup) -> 
             openai_tool_call("write_note", json!({"text": "from the child"}))
         } else if text.contains("CHILD-NOTE") {
             say(seen, &format!("child wrote it: {}", last_tool_result(seen)))
+        } else if text.contains("ASK-REVIEW") && tool_results(seen) == 0 {
+            openai_tool_call("review", json!({"task": "REVIEW-TASK"}))
+        } else if text.contains("ASK-REVIEW") {
+            say(seen, &format!("review said {}", last_tool_result(seen)))
+        } else if text.contains("You polish.") && held.load(Ordering::SeqCst) {
+            Reply::hang()
+        } else if text.contains("You polish.") {
+            say(seen, "POLISHED")
+        } else if text.contains("You draft.") {
+            say(seen, "DRAFTED")
         } else if text.contains("ASK-RESEARCH") && tool_results(seen) == 0 {
             openai_tool_call("research", json!({"task": "look up CHILD-TASK"}))
         } else if text.contains("ASK-RESEARCH") {
@@ -186,6 +237,13 @@ async fn start(
             "Research one question.",
             child,
         ));
+    }
+    if setup.review {
+        let mut p = review();
+        if let Some(n) = setup.review_max_runs {
+            p.definition["limits"] = json!({"maxRuns": n});
+        }
+        builder = builder.pipeline(p);
     }
     if let Some(admit) = &setup.admit {
         builder = builder.admit(admit.clone());
@@ -2849,4 +2907,466 @@ async fn a_waiting_child_outlives_a_restart_and_takes_its_answer_after_it() {
     assert_eq!(s.notes.load(Ordering::SeqCst), 1);
     drop(s);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ── pipelines as children ───────────────────────────────────────────────
+
+fn review_setup() -> Setup {
+    Setup {
+        review: true,
+        research: true,
+        ..Setup::default()
+    }
+}
+
+#[tokio::test]
+async fn a_pipeline_runs_as_a_child_on_its_own_streams_and_answers_the_call() {
+    let s = served_with(|_| {}, review_setup()).await;
+    let id = create(&s, "ASK-REVIEW").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("POLISHED"),
+        "{last}"
+    );
+    let started = events
+        .iter()
+        .find(|e| e["type"] == "pipeline.call.started")
+        .unwrap();
+    let item = started["itemId"].as_str().unwrap().to_string();
+    assert_eq!(
+        (&started["name"], &started["task"], &started["events"]),
+        (
+            &json!("review"),
+            &json!("REVIEW-TASK"),
+            &json!(format!("/sessions/{id}/pipelines/{item}/events"))
+        )
+    );
+    let call_ended = events
+        .iter()
+        .find(|e| e["type"] == "pipeline.call.ended")
+        .unwrap();
+    assert_eq!(
+        (
+            &call_ended["status"],
+            &call_ended["text"],
+            &call_ended["runs"]
+        ),
+        (&json!("completed"), &json!("POLISHED"), &json!(2)),
+        "{call_ended}"
+    );
+    // The listing.
+    let (status, body) = get(&format!("{}/sessions/{id}/pipelines", s.url)).await;
+    assert_eq!(status, 200);
+    let listed = &body["pipelines"][0];
+    assert_eq!(
+        (&listed["itemId"], &listed["name"], &listed["state"]),
+        (&json!(item), &json!("review"), &json!("answered"))
+    );
+    // The call's own stream: the engine's events, a node's with the path of its visit's stream.
+    let own = events_until(
+        &format!("{}/sessions/{id}/pipelines/{item}/events", s.url),
+        |e| e["type"] == "pipeline.finished",
+    )
+    .await;
+    let node = own
+        .iter()
+        .find(|e| e["type"] == "pipeline.node.started" && e["nodeId"] == "polish")
+        .unwrap();
+    assert_eq!(
+        node["events"],
+        format!("/sessions/{id}/pipelines/{item}/nodes/polish/1/events")
+    );
+    // A visit's own stream: the node's run, its input the draft.
+    let visit = events_until(
+        &format!("{}{}", s.url, node["events"].as_str().unwrap()),
+        ended,
+    )
+    .await;
+    assert_eq!(visit[0]["type"], "turn.started");
+    assert!(
+        visit[0]["input"].as_str().unwrap().contains("DRAFTED"),
+        "{}",
+        visit[0]
+    );
+    assert_eq!(
+        (
+            &visit.last().unwrap()["status"],
+            &visit.last().unwrap()["text"]
+        ),
+        (&json!("completed"), &json!("POLISHED"))
+    );
+}
+
+#[tokio::test]
+async fn guard_a_pipeline_node_gets_only_the_tools_it_names() {
+    let s = served_with(|_| {}, review_setup()).await;
+    let id = create(&s, "ASK-REVIEW").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    // The worker has write_note, ask_user, research and review: a node has what it names only.
+    let draft = node_requests(&s, "You draft.");
+    assert!(!draft.is_empty());
+    for r in &draft {
+        assert_eq!(tool_names(r), Vec::<String>::new());
+    }
+    let polish = node_requests(&s, "You polish.");
+    assert!(!polish.is_empty());
+    for r in &polish {
+        assert_eq!(tool_names(r), vec!["write_note".to_string()]);
+    }
+}
+
+#[tokio::test]
+async fn guard_a_pipeline_s_item_takes_no_client_answer_and_a_stop_ends_it() {
+    let s = served_with(|_| {}, review_setup()).await;
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "ASK-REVIEW").await;
+    let view = state_when(&s, &id, |v| v["status"] == "parked").await;
+    let request = &view["parked"]["requests"][0];
+    assert_eq!(request["pipeline"]["name"], "review", "{view}");
+    let item = request["requestId"].as_str().unwrap().to_string();
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"output": "my own answer"}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("answered_by_pipeline"))
+    );
+    // The polish visit runs (its model call held): a stop ends the turn and the visit with it.
+    for _ in 0..400 {
+        if !node_requests(&s, "You polish.").is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let (status, _) = post(&format!("{}/sessions/{id}/stop", s.url), json!({})).await;
+    assert_eq!(status, 202);
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "stopped");
+    let visit = events_until(
+        &format!(
+            "{}/sessions/{id}/pipelines/{item}/nodes/polish/1/events",
+            s.url
+        ),
+        ended,
+    )
+    .await;
+    assert_eq!(visit.last().unwrap()["status"], "stopped");
+}
+
+#[tokio::test]
+async fn guard_a_pipeline_s_streams_are_served_only_for_a_call_of_that_session() {
+    let s = served_with(|_| {}, review_setup()).await;
+    let id = create(&s, "ASK-REVIEW").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let (_, body) = get(&format!("{}/sessions/{id}/pipelines", s.url)).await;
+    let item = body["pipelines"][0]["itemId"].as_str().unwrap().to_string();
+    let ok = |path: String| async move { get(&path).await.0 };
+    // Its own streams are there ...
+    let base = format!("{}/sessions/{id}/pipelines/{item}", s.url);
+    let open = client().get(format!("{base}/events")).send().await.unwrap();
+    assert_eq!(open.status().as_u16(), 200);
+    drop(open);
+    // ... a visit that never ran, a node it does not have, are not.
+    assert_eq!(ok(format!("{base}/nodes/polish/2/events")).await, 404);
+    assert_eq!(ok(format!("{base}/nodes/nothing/1/events")).await, 404);
+    // Another session has no such call.
+    let other = one_turn(&s).await;
+    assert_eq!(
+        ok(format!(
+            "{}/sessions/{other}/pipelines/{item}/events",
+            s.url
+        ))
+        .await,
+        404
+    );
+    // A subagent's item is no pipeline call, and a pipeline's no subagent child.
+    let (rid, children) = researched(&s).await;
+    let child = children[0]["itemId"].as_str().unwrap();
+    assert_eq!(
+        ok(format!("{}/sessions/{rid}/pipelines/{child}/events", s.url)).await,
+        404
+    );
+    assert_eq!(
+        ok(format!("{}/sessions/{id}/subagents/{item}/events", s.url)).await,
+        404
+    );
+}
+
+#[tokio::test]
+async fn guard_the_pipeline_calls_of_a_session_are_capped() {
+    let s = served_with(|o| o.pipelines_per_session = 1, review_setup()).await;
+    let id = create(&s, "ASK-REVIEW").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "ASK-REVIEW again"}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    let view = state_when(&s, &id, |v| v["turn"] == 2 && v["status"] == "idle").await;
+    assert!(
+        view["turns"][1]["text"]
+            .as_str()
+            .unwrap()
+            .contains("refused: this session may start no more pipeline calls"),
+        "{view}"
+    );
+    let (_, body) = get(&format!("{}/sessions/{id}/pipelines", s.url)).await;
+    assert_eq!(body["pipelines"].as_array().unwrap().len(), 1);
+    assert_eq!(view["pipelinesStarted"], 1);
+}
+
+#[tokio::test]
+async fn guard_a_pipeline_names_only_what_the_worker_has() {
+    let model = serve_with(|_, seen| say(seen, "hello")).await;
+    let build = |p: GatewayPipeline| {
+        let mut config = config_of(&model);
+        with_note(&mut config, &Arc::new(AtomicU32::new(0)));
+        Gateway::builder(config, GatewayOptions::default())
+            .subagent(GatewaySubagent::new("research", "R.", config_of(&model)))
+            .pipeline(p)
+    };
+    let graph = |node: Value| json!({"version": 1, "entry": "a", "nodes": [node], "edges": []});
+    let refused = async |p: GatewayPipeline| match build(p).open().await {
+        Ok(_) => panic!("the pipeline was taken"),
+        Err(e) => e.to_string(),
+    };
+    let one = |node: Value| GatewayPipeline::new("flow", "F.", graph(node));
+    assert!(
+        refused(one(json!({"id": "a", "skills": ["s"]})))
+            .await
+            .contains("\"skills\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "settings": {"human": true}})))
+            .await
+            .contains("\"settings\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "tools": ["shell"]})))
+            .await
+            .contains("tool \"shell\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "tools": ["docs__search"]})))
+            .await
+            .contains("tool \"docs__search\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "mcpServers": ["docs"]})))
+            .await
+            .contains("MCP server \"docs\"")
+    );
+    assert!(
+        refused(one(json!({"id": "a", "model": ""})))
+            .await
+            .contains("\"model\"")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "flow",
+            "F.",
+            json!({"version": 1, "entry": "a.b", "nodes": [{"id": "a.b"}], "edges": []})
+        ))
+        .await
+        .contains("its id must match")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "research",
+            "R.",
+            graph(json!({"id": "a"}))
+        ))
+        .await
+        .contains("already a tool")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "write_note",
+            "W.",
+            graph(json!({"id": "a"}))
+        ))
+        .await
+        .contains("already a tool")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "Flow",
+            "F.",
+            graph(json!({"id": "a"}))
+        ))
+        .await
+        .contains("must match")
+    );
+    assert!(
+        refused(GatewayPipeline::new(
+            "flow",
+            "F.",
+            json!({"version": 1, "entry": "x", "nodes": [], "edges": []})
+        ))
+        .await
+        .contains("not a valid pipeline")
+    );
+    // What the worker has is taken.
+    assert!(
+        build(one(
+            json!({"id": "a", "tools": ["write_note"], "model": "other-model"})
+        ))
+        .open()
+        .await
+        .is_ok()
+    );
+}
+
+#[tokio::test]
+async fn a_pipeline_call_outlives_a_restart_and_its_finished_visits_are_not_run_again() {
+    let dir = store_dir("pipeline-restart");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..review_setup()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "ASK-REVIEW").await;
+    for _ in 0..400 {
+        if !node_requests(&s, "You polish.").is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(node_requests(&s, "You draft.").len(), 1);
+    let hold = s.hold.clone();
+    let s = restarted(s, setup).await;
+    hold.store(false, Ordering::SeqCst);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("POLISHED"),
+        "{last}"
+    );
+    // draft answered from its record; polish ran again, after its first attempt's frames.
+    assert_eq!(node_requests(&s, "You draft.").len(), 1);
+    let (_, body) = get(&format!("{}/sessions/{id}/pipelines", s.url)).await;
+    let item = body["pipelines"][0]["itemId"].as_str().unwrap().to_string();
+    let visit = events_until(
+        &format!(
+            "{}/sessions/{id}/pipelines/{item}/nodes/polish/1/events",
+            s.url
+        ),
+        ended,
+    )
+    .await;
+    assert_eq!(
+        visit.iter().filter(|e| e["type"] == "turn.started").count(),
+        1
+    );
+    assert_eq!(visit.last().unwrap()["text"], "POLISHED");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_pipeline_cut_short_by_its_limit_answers_with_its_last_step_and_says_so() {
+    let s = served_with(
+        |_| {},
+        Setup {
+            review_max_runs: Some(1),
+            ..review_setup()
+        },
+    )
+    .await;
+    let id = create(&s, "ASK-REVIEW").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let call_ended = events
+        .iter()
+        .find(|e| e["type"] == "pipeline.call.ended")
+        .unwrap();
+    assert_eq!(
+        (
+            &call_ended["status"],
+            &call_ended["text"],
+            &call_ended["stoppedBy"]
+        ),
+        (&json!("completed"), &json!("DRAFTED"), &json!("maxRuns")),
+        "{call_ended}"
+    );
+    assert!(node_requests(&s, "You polish.").is_empty());
+    // The parent model read the draft with the note that the pipeline was cut short.
+    let last = events.last().unwrap();
+    assert!(
+        last["text"].as_str().unwrap().contains(
+            "was cut short by its maxRuns limit after 1 node runs: this is the output of its last finished step"
+        ),
+        "{last}"
+    );
+}
+
+// ── the Orchestrator mode over the gateway ─────────────────────────────
+
+#[tokio::test]
+async fn an_orchestrated_turn_runs_its_graph_inside_the_turn_on_the_session_s_stream() {
+    let model = serve_with(|_, seen| {
+        let system = system_of(seen);
+        let user = seen.body["messages"].to_string();
+        if system.contains("You are the Orchestrator") {
+            openai_json(
+                &json!({
+                    "thought": "Draft, then build.",
+                    "entry": "draft",
+                    "nodes": [
+                        {"id": "draft", "role": "Writes the draft", "instructions": "Write a draft."},
+                        {"id": "build", "role": "Builds the page", "instructions": "Build the page."},
+                    ],
+                    "edges": [{"from": "draft", "to": "build"}],
+                })
+                .to_string(),
+            )
+        } else if user.contains("You are the node \\\"build\\\"") {
+            say(seen, "the page is built")
+        } else {
+            say(seen, "drafted")
+        }
+    })
+    .await;
+    let mut config = config_of(&model);
+    config.mode = AgentMode::Orchestrator;
+    config.synthesize = Synthesize::Auto;
+    let options = GatewayOptions::default();
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let gateway = Gateway::new(config, options);
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    let (status, body) = post(
+        &format!("{url}/sessions"),
+        json!({"message": "Write a page."}),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap();
+    let events = events_until(&format!("{url}/sessions/{id}/events"), ended).await;
+    let kinds: Vec<&str> = events.iter().filter_map(|e| e["type"].as_str()).collect();
+    for kind in [
+        "orchestrator.graph",
+        "pipeline.started",
+        "pipeline.node.started",
+        "pipeline.finished",
+    ] {
+        assert!(kinds.contains(&kind), "{kind} in {kinds:?}");
+    }
+    let last = events.last().unwrap();
+    assert_eq!(
+        (&last["status"], &last["text"]),
+        (&json!("completed"), &json!("the page is built")),
+        "{last}"
+    );
+    // The graph ran inside the turn: no pipeline call, no child.
+    let (_, listed) = get(&format!("{url}/sessions/{id}/pipelines")).await;
+    assert_eq!(listed["pipelines"], json!([]));
+    shutdown.cancel();
 }
