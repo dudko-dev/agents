@@ -1,0 +1,243 @@
+// Reading a backup a person picked (the app's `backup/read.ts`): the file is somebody else's
+// bytes. It goes through the demo's ZIP reader (`unzip.dart`: its caps, its refusals) with the
+// backup's caps, every entry must be one a backup has, the manifest must say exactly what the
+// archive holds, and each part is checked whole (`format.dart`) before anything is written. A
+// part that fails is left out WHOLE; what makes the file itself unreadable is a [BackupError].
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+
+import '../memory/facts.dart';
+import '../skills/import.dart';
+import '../skills/unzip.dart';
+import 'format.dart';
+import 'keys.dart';
+
+class OpenedBackup {
+  OpenedBackup(this.manifest, this.archive);
+  final Manifest manifest;
+
+  /// The archive itself: the files are unpacked from it again when they are written.
+  final Uint8List archive;
+  Part<List<ChatRecord>>? chats;
+  Part<Map<String, Object?>>? settings;
+  Part<List<Map<String, Object?>>>? models;
+  Part<List<SkillDraft>>? skills;
+  Part<List<BackupServer>>? mcp;
+  Part<List<Fact>>? facts;
+  Part<List<Skill>>? lessons;
+  Part<List<BackupFileInfo>>? files;
+
+  /// The envelope, checked; the keys are opened only with the passphrase.
+  Part<Object?>? keys;
+}
+
+({bool ok, Object? value}) _json(Uint8List? bytes) {
+  if (bytes == null) return (ok: false, value: null);
+  final text = utf8Text(bytes);
+  if (text == null) return (ok: false, value: null);
+  try {
+    return (ok: true, value: jsonDecode(text));
+  } on FormatException {
+    return (ok: false, value: null);
+  }
+}
+
+BackupError _unzipProblem(Object err) {
+  if (err is UnzipError) {
+    if (err.code == UnzipCode.notZip) return BackupError('not-backup', err.message);
+    if (err.code == UnzipCode.tooLarge || err.code == UnzipCode.tooMany) {
+      return BackupError('too-large', err.message);
+    }
+    return BackupError('damaged', err.message);
+  }
+  return BackupError('damaged', '$err');
+}
+
+/// Before a byte is read: a file larger than any backup can be is refused by its size.
+void checkBackupSize(int size) {
+  if (size > backupUnzipLimits.maxArchiveBytes) {
+    throw BackupError('too-large', 'more than ${backupUnzipLimits.maxArchiveBytes} bytes');
+  }
+}
+
+Map<String, Uint8List> _unzip(Uint8List archive, bool Function(String name) accept) {
+  try {
+    return {
+      for (final f in unzipEach(archive, limits: backupUnzipLimits, accept: accept))
+        f.name: f.bytes,
+    };
+  } on Object catch (err) {
+    throw _unzipProblem(err);
+  }
+}
+
+Part<List<T>>? _counted<T>(Part<List<T>> part, int count) =>
+    part.ok && part.value!.length != count ? Part<List<T>>.fail() : part;
+
+/// Read a backup: the directory, the manifest (another format, or a newer version, refused in
+/// words), the parts. Every file of the workspace is unpacked once here and checked (its size,
+/// its CRC-32, text that is text) and dropped: it is unpacked again when it is written.
+OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSkills}) {
+  checkBackupSize(archive.length);
+  final List<String> names;
+  try {
+    names = [
+      for (final e in listZip(archive, backupUnzipLimits)) e.directory ? '${e.name}/' : e.name,
+    ];
+  } on Object catch (err) {
+    throw _unzipProblem(err);
+  }
+  if (!names.contains(Entry.manifest)) throw const BackupError('not-backup', 'no manifest');
+  // The manifest first: a newer version is said to be one before anything else of it is read.
+  final head = _json(_unzip(archive, (n) => n == Entry.manifest)[Entry.manifest]);
+  final headValue = head.value;
+  if (!head.ok || headValue is! Map || headValue['format'] != backupFormat) {
+    throw const BackupError('not-backup', 'no manifest of a backup');
+  }
+  final version = headValue['version'];
+  if (version is! int || version < 1) throw const BackupError('not-backup', 'no version');
+  if (version > backupVersion) throw BackupError('newer', 'version $version');
+  // Every entry is one a backup has: anything else, and this is not a backup of this demo.
+  final kinds = names.map(entryKind).toList();
+  if (kinds.any((k) => k == null)) throw const BackupError('not-backup', 'not a backup');
+  final manifest = checkManifest(headValue);
+  if (manifest == null) throw const BackupError('damaged', 'the manifest does not fit');
+  final json = _unzip(archive, (n) => entryKind(n)?.kind != 'file' && n != Entry.manifest);
+
+  // What the manifest says is what the archive has.
+  final chatNumbers = [
+    for (final k in kinds)
+      if (k!.kind == 'chat') k.n,
+  ];
+  final fileNumbers = {
+    for (final k in kinds)
+      if (k!.kind == 'file') k.n,
+  };
+  bool hasAll(int count, String Function(int) entry) =>
+      [for (var i = 1; i <= count; i++) entry(i)].every(names.contains);
+  bool has(String entry) => names.contains(entry);
+  if (chatNumbers.length != manifest['chats'] ||
+      !hasAll(manifest['chats'], chatEntry) ||
+      fileNumbers.length != manifest['files'] ||
+      !hasAll(manifest['files'], fileEntry) ||
+      has(Entry.settings) != (manifest['settings'] == 1) ||
+      has(Entry.keys) != (manifest['keys'] == 1) ||
+      (manifest['files'] > 0) != has(Entry.files) ||
+      (manifest['models'] > 0) != has(Entry.models) ||
+      (manifest['skills'] > 0) != has(Entry.skills) ||
+      (manifest['mcp'] > 0) != has(Entry.mcp) ||
+      (manifest['facts'] > 0) != has(Entry.facts) ||
+      (manifest['lessons'] > 0) != has(Entry.lessons)) {
+    throw const BackupError('damaged', 'the manifest does not say what is in the archive');
+  }
+
+  final opened = OpenedBackup(manifest, archive);
+  if (manifest['chats'] > 0) {
+    final values = <Object?>[];
+    var ok = true;
+    for (var n = 1; n <= manifest['chats'] && ok; n++) {
+      final read = _json(json[chatEntry(n)]);
+      if (read.ok) {
+        values.add(read.value);
+      } else {
+        ok = false;
+      }
+    }
+    opened.chats = ok ? checkChats(values) : const Part.fail();
+  }
+  Object? partOf(String entry) {
+    final read = _json(json[entry]);
+    return read.ok ? read.value : const _Bad();
+  }
+
+  if (has(Entry.settings)) {
+    final v = partOf(Entry.settings);
+    opened.settings = v is _Bad ? const Part.fail() : checkSettings(v);
+  }
+  if (has(Entry.models)) {
+    final v = partOf(Entry.models);
+    opened.models = _counted(v is _Bad ? const Part.fail() : checkModels(v), manifest['models']);
+  }
+  if (has(Entry.skills)) {
+    final v = partOf(Entry.skills);
+    opened.skills = _counted(
+      v is _Bad ? const Part.fail() : checkSkills(v, builtinSkills),
+      manifest['skills'],
+    );
+  }
+  if (has(Entry.mcp)) {
+    final v = partOf(Entry.mcp);
+    opened.mcp = _counted(v is _Bad ? const Part.fail() : checkMcp(v), manifest['mcp']);
+  }
+  if (has(Entry.facts)) {
+    final v = partOf(Entry.facts);
+    opened.facts = _counted(v is _Bad ? const Part.fail() : checkFacts(v), manifest['facts']);
+  }
+  if (has(Entry.lessons)) {
+    final v = partOf(Entry.lessons);
+    opened.lessons = _counted(v is _Bad ? const Part.fail() : checkLessons(v), manifest['lessons']);
+  }
+  if (has(Entry.files)) {
+    final v = partOf(Entry.files);
+    var files = _counted(
+      v is _Bad ? const Part<List<BackupFileInfo>>.fail() : checkFiles(v, fileNumbers),
+      manifest['files'],
+    )!;
+    if (files.ok && files.value!.isNotEmpty) {
+      // Each file unpacked once (the reader's caps, its CRC), its size and its text checked.
+      final byEntry = {for (final f in files.value!) fileEntry(f.n): f};
+      try {
+        for (final file in unzipEach(
+          archive,
+          limits: backupUnzipLimits,
+          accept: (n) => entryKind(n)?.kind == 'file',
+        )) {
+          final info = byEntry[file.name];
+          if (info == null ||
+              file.bytes.length != info.size ||
+              file.bytes.length > BackupLimits.maxFileBytes ||
+              (info.text && utf8Text(file.bytes) == null)) {
+            files = const Part.fail();
+            break;
+          }
+        }
+      } on Object catch (err) {
+        throw _unzipProblem(err);
+      }
+    }
+    opened.files = files;
+  }
+  if (has(Entry.keys)) {
+    final v = partOf(Entry.keys);
+    try {
+      if (v is _Bad) throw const KeysError('damaged', 'not JSON');
+      parseKeysEnvelope(v, backupFormat: backupFormat);
+      opened.keys = Part.ok(v);
+    } on KeysError {
+      opened.keys = const Part.fail();
+    }
+  }
+  return opened;
+}
+
+class _Bad {
+  const _Bad();
+}
+
+/// The files of a checked backup, unpacked again one by one as they are written.
+Iterable<(BackupFileInfo, Uint8List)> backupFiles(OpenedBackup opened) sync* {
+  final files = opened.files;
+  if (files == null || !files.ok) return;
+  final byEntry = {for (final f in files.value!) fileEntry(f.n): f};
+  for (final file in unzipEach(
+    opened.archive,
+    limits: backupUnzipLimits,
+    accept: (n) => byEntry.containsKey(n),
+  )) {
+    yield (byEntry[file.name]!, file.bytes);
+  }
+}
