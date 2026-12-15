@@ -6,8 +6,8 @@ use super::journal::{JournalScope, JournaledModel, load_journal};
 use super::lifecycle::{AgentInner, AgentSlot, Carry, CloseOptions, Remake, tools_changed_handler};
 use super::persistence::ConversationTurn;
 use super::persistence::{
-    RunPersistence, RunSnapshot, RunStatus, UserUpdate, record_resume, resolve_resume,
-    resolve_run_id, resume_attempt_of,
+    RunPersistence, RunSnapshot, RunStatus, UserUpdate, assert_safe_run_id, record_resume,
+    resolve_resume, resolve_run_id, resume_attempt_of,
 };
 use super::stages::{
     StepAttempt, create_plan, decide_replan, decide_replan_with_decision_model, execute_step,
@@ -33,13 +33,18 @@ use crate::memory::compress::{
 };
 use crate::memory::store::{ContextStore, StoredMessage};
 use crate::orchestrator::{
-    AgentMode, GraphPlan, GraphReviser, GraphVisit, NodeDeps, NodeRun, OrchestratedRun,
-    ResolvedOrchestrator, create_graph_plan, failure_parts, graph_as_plan, orchestrator_resources,
-    render_graph_failure, resolve_orchestrator, run_orchestrated_graph, single_terminal,
-    visited_nodes,
+    AgentMode, GraphNote, GraphPlan, GraphReviser, GraphState, GraphVisit, NodeDeps, NodeRun,
+    OrchestratedRun, ResolvedOrchestrator, create_graph_plan, failure_parts, graph_as_plan,
+    orchestrator_resources, render_graph_failure, resolve_orchestrator, run_orchestrated_graph,
+    single_terminal, visited_nodes,
 };
 use crate::prompts::HistoryMessage;
 use crate::providers::registry::{build_model, resolve_stage};
+use crate::run_lease::{
+    FencedPersistence, HeldRunLease, OwnedLease, ResolvedRunLease, hold_run_lease,
+    resolve_run_lease,
+};
+use crate::shared_limits::{OuterRun, limited};
 use crate::skills::{
     LOAD_SKILL_TOOL, READ_SKILL_FILE_TOOL, SkillBook, SkillRunState, acquire_mcp_skill,
     create_load_skill_tool, create_read_skill_file_tool,
@@ -164,6 +169,9 @@ pub(crate) struct Core {
     orchestrator: ResolvedOrchestrator,
     /// What the nodes of this agent's graphs are built from (a helper lays out no graph).
     node_deps: Option<Arc<NodeDeps>>,
+    /// `config.run_lease`, checked (a helper, a node and an in-process subagent have none: they
+    /// run under their caller's).
+    lease: Option<ResolvedRunLease>,
 }
 
 impl Core {
@@ -204,6 +212,11 @@ fn filter_tools(tools: ToolSet, only: Option<&[String]>, never: Option<&[String]
 /// Build an agent: connect its MCP servers, resolve the models, mount the tools, check the
 /// config.
 pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
+    // The scale-out hooks, checked before anything connects: a lease that cannot work is a
+    // configuration error. Its owner is made once, here: a rebuilt core keeps it.
+    if let Some(lease) = resolve_run_lease(config.run_lease.as_ref())? {
+        config.run_lease = Some(Arc::new(OwnedLease(lease)));
+    }
     // `decision_model_spec`: checked and built here, so a spec that cannot work fails now and
     // not mid-run; what the agent keeps is the model.
     if let Some(spec) = config.decision_model_spec.take() {
@@ -314,6 +327,11 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
     }
     let r = resolve_config(&config)?;
     let orchestrator = resolve_orchestrator(config.orchestrator.as_ref())?;
+    // Two layers with the configs that drop it: a run inside another runs under that run's lease.
+    let lease = match (&config.seed, &config.outer_run) {
+        (None, None) => resolve_run_lease(config.run_lease.as_ref())?,
+        _ => None,
+    };
     let warn = config.on_warning.clone();
     let warn = move |m: &str| {
         if let Some(w) = &warn {
@@ -648,6 +666,31 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
         memory,
         orchestrator,
         node_deps,
+        lease,
+    })
+}
+
+/// The run the host started (this run, or the one an outer run names) and the shared limits in
+/// force: the agent's own, else the outer run's.
+fn outer_of(config: &AgentConfig, run_id: &str) -> OuterRun {
+    let outer = config.outer_run.as_ref();
+    OuterRun {
+        root_run_id: outer.map_or_else(|| run_id.to_string(), |o| o.root_run_id.clone()),
+        shared_limits: config
+            .shared_limits
+            .clone()
+            .or_else(|| outer.and_then(|o| o.shared_limits.clone())),
+    }
+}
+
+/// A warning of a model wrapper, as a `log` event of the run.
+fn warn_of(emit: &Emit) -> Arc<dyn Fn(String) + Send + Sync> {
+    let emit = emit.clone();
+    Arc::new(move |message: String| {
+        emit(AgentEvent::Log {
+            level: "warn".into(),
+            message,
+        })
     })
 }
 
@@ -715,6 +758,11 @@ struct Run<'a> {
     person_answers: Arc<AtomicU64>,
     fixed: u64,
     summary_input: u64,
+    /// The model of the compaction summaries (the synthesizer's), behind the run's shared
+    /// limits and its journal as the `compaction` stage.
+    summary_model: Arc<dyn LanguageModel>,
+    /// The planner's model as a graph's route call makes it (the `route` stage).
+    route_model: Arc<dyn LanguageModel>,
     mode: AgentMode,
     thinking: Option<ThinkingConfig>,
     /// The checkpoint this run continues, when it is a resume.
@@ -754,6 +802,9 @@ struct Progress {
     findings: Vec<String>,
     iter: u32,
     revisions: u32,
+    /// The Orchestrator mode's part of the record (the graph, its visits and edits): shared with
+    /// the graph's reviser, which keeps its edits there.
+    graph: Option<GraphState>,
 }
 
 impl Run<'_> {
@@ -790,7 +841,7 @@ impl Run<'_> {
             plan: p.plan.clone(),
             remaining: p.in_flight.iter().chain(&p.remaining).cloned().collect(),
             trace: result.trace.clone(),
-            orchestrator: None,
+            orchestrator: p.graph.as_ref().map(|g| g.lock().unwrap().clone()),
             done: p.done.clone(),
             findings: p.findings.clone(),
             usage: self.usage(),
@@ -814,6 +865,7 @@ impl Run<'_> {
             subagents_spawned: (top && spawned > 0).then_some(spawned),
             questions_asked: (top && asked > 0).then_some(asked),
             attempt: Some(i64::from(self.attempt)),
+            lease_owner: None,
             text: None,
             error: None,
             completed_at: None,
@@ -846,6 +898,33 @@ impl Run<'_> {
             )
             .await;
         }
+    }
+
+    /// A graph's visit that finished live, as a step of the run: the trace, the step log, the
+    /// findings.
+    fn take_visit(&self, p: &mut Progress, result: &mut RunResult, step: StepResult) {
+        p.iter += 1;
+        result.applied += step.tool_calls.iter().filter(|c| c.ok).count() as u32;
+        p.done.push(format!(
+            "{} — {}",
+            step.step.description,
+            clip_for_log(&step.summary, 600)
+        ));
+        for c in step.tool_calls.iter().filter(|c| c.ok) {
+            if self.core.builtins.contains(&c.name) {
+                continue;
+            }
+            p.findings.push(format!(
+                "- {}: {}",
+                c.name,
+                clip_for_log(&c.output.to_string(), 600)
+            ));
+        }
+        while p.findings.len() > 1 && len16(&p.findings.join("\n")) > 6000 {
+            p.findings.remove(0);
+        }
+        result.trace.push(step);
+        result.steps = result.trace.len() as u32;
     }
 
     fn bump(&self, usage: &Usage, phase: &str) {
@@ -987,10 +1066,33 @@ impl Agent {
         Arc<Mutex<HashSet<Stage>>>,
     ) {
         let core = self.core();
+        // The route call is a language-model call too: behind the agent's shared limits (or,
+        // for an agent inside a run, the run's).
+        let outer = core.config.outer_run.as_ref();
+        let hooks = core
+            .config
+            .shared_limits
+            .clone()
+            .or_else(|| outer.and_then(|o| o.shared_limits.clone()));
+        let warn: Arc<dyn Fn(String) + Send + Sync> = {
+            let w = core.config.on_warning.clone();
+            Arc::new(move |m: String| {
+                if let Some(w) = &w {
+                    w(&m)
+                }
+            })
+        };
+        let model = limited(
+            &core.planner_model,
+            "route",
+            hooks.as_ref(),
+            outer.map(|o| o.root_run_id.as_str()),
+            warn,
+        );
         (
             core.config.clone(),
             core.r.clone(),
-            core.planner_model.clone(),
+            model,
             core.reasoning.clone(),
         )
     }
@@ -1009,11 +1111,72 @@ impl Agent {
         self.run_on(core, goal, options).await
     }
 
+    /// With `config.run_lease`: who this agent is to the lease (its `owner`, or a random id made
+    /// at `create_agent`). `None` without a lease.
+    pub fn lease_owner(&self) -> Option<String> {
+        self.core().lease.as_ref().map(|l| l.owner.clone())
+    }
+
+    /// A run under the run's lease, when the agent has one: taken before anything of the run
+    /// happens (its snapshot is read under it), released however it ends. A run whose lease was
+    /// lost fails with the lease's error, whatever it looked like on its way out.
     async fn run_on(
         &self,
         core_arc: Arc<Core>,
         goal: &str,
         options: RunOptions,
+    ) -> Result<RunResult> {
+        let Some(lease) = core_arc.lease.clone() else {
+            return self.run_attempt(core_arc, goal, options, None).await;
+        };
+        // The run's id, settled before the lease is taken: a refusal leaves no trace.
+        let run_id = match (&options.run_id, &options.resume_from_run_id) {
+            (Some(_), Some(_)) => {
+                return Err(Error::Config(
+                    "runId names a fresh run and cannot be combined with resumeFromRunId: a resume keeps the id of the run it resumes".into(),
+                ));
+            }
+            (Some(id), None) => {
+                assert_safe_run_id(id, "runId")?;
+                id.clone()
+            }
+            (None, Some(id)) => {
+                assert_safe_run_id(id, "resumeFromRunId")?;
+                id.clone()
+            }
+            (None, None) => random_uuid(),
+        };
+        let held = hold_run_lease(&lease, &run_id).await?;
+        let out = self
+            .run_attempt(
+                core_arc.clone(),
+                goal,
+                options,
+                Some((run_id, held.clone())),
+            )
+            .await;
+        // Lost at the very end, after the last await of the run: it still does not count as
+        // done here.
+        let lost = held.lost();
+        let warn = core_arc.config.on_warning.clone();
+        held.release(&move |m: String| {
+            if let Some(w) = &warn {
+                w(&m)
+            }
+        })
+        .await;
+        match lost {
+            Some(err) => Err(err),
+            None => out,
+        }
+    }
+
+    async fn run_attempt(
+        &self,
+        core_arc: Arc<Core>,
+        goal: &str,
+        options: RunOptions,
+        leased: Option<(String, Arc<HeldRunLease>)>,
     ) -> Result<RunResult> {
         let core = &*core_arc;
         // The run's thinking in place of the config's: every stage without an entry of its own.
@@ -1040,9 +1203,16 @@ impl Agent {
             Arc::new(files.iter().map(attachment_kind).collect());
         let seed = config.seed.clone();
         // A helper's run and a graph node's write no checkpoint: the run that started them does.
-        let persistence = match &seed {
-            None => config.persistence.clone(),
-            Some(_) => None,
+        let persistence = match (&seed, &leased) {
+            (Some(_), _) => None,
+            // Under the run's lease: once it is lost, nothing more is written.
+            (None, Some((_, held))) => config.persistence.clone().map(|inner| {
+                Arc::new(FencedPersistence {
+                    inner,
+                    held: held.clone(),
+                }) as Arc<dyn RunPersistence>
+            }),
+            (None, None) => config.persistence.clone(),
         };
         let resume_id = options.resume_from_run_id.as_deref();
         // Validated BEFORE anything is emitted or spent: a bad id is the caller's error.
@@ -1053,7 +1223,9 @@ impl Agent {
         let run_id = match (&resumed, own_run_id) {
             (Some(r), _) => r.run_id.clone(),
             (None, Some(id)) => id,
-            (None, None) => random_uuid(),
+            (None, None) => leased
+                .as_ref()
+                .map_or_else(random_uuid, |(id, _)| id.clone()),
         };
         // `attempt` is 1 for a fresh run and one more for every resume; `seq` counts the events
         // of one attempt from 1 - (attempt, seq) is their total order across crashes.
@@ -1110,9 +1282,10 @@ impl Agent {
         let host_cancel = options.cancel.clone().unwrap_or_default();
         // With a journal the run has a token of its own under the host's: an append that fails
         // stops the run without cancelling what the host passed.
-        let cancel = match &journal_hook {
-            Some(_) => host_cancel.child_token(),
-            None => host_cancel.clone(),
+        // So has a run under a lease: a lost lease stops the run at once, its tools included.
+        let cancel = match (&journal_hook, &leased) {
+            (None, None) => host_cancel.clone(),
+            _ => host_cancel.child_token(),
         };
         let journal = journal_hook.map(|hook| {
             Arc::new(JournalScope::new(
@@ -1149,6 +1322,13 @@ impl Agent {
             let tagged = emit_tagged.clone();
             Arc::new(move |event: AgentEvent| tagged(event, None))
         };
+        if let Some((_, held)) = &leased {
+            let (emit, cancel) = (emit.clone(), cancel.clone());
+            held.on_lost(Box::new(move |event: &AgentEvent| {
+                emit(event.clone());
+                cancel.cancel();
+            }));
+        }
         let usage = Arc::new(Mutex::new(
             resumed.as_ref().map(|r| r.usage).unwrap_or_default(),
         ));
@@ -1241,18 +1421,35 @@ impl Agent {
             max_tool_output_chars: core.r.compaction.max_tool_output_chars,
             step_writes: Mutex::new(None),
             fetched: Mutex::new(vec![]),
+            outer: outer_of(config, &run_id),
         });
         if let Some(journal) = &journal {
             journal.attach(emit.clone());
         }
-        let journaled = |model: &Arc<dyn LanguageModel>, stage: &'static str| match &journal {
-            Some(scope) => Arc::new(JournaledModel {
-                inner: model.clone(),
-                stage,
-                scope: scope.clone(),
-            }) as Arc<dyn LanguageModel>,
-            None => model.clone(),
-        };
+        // A stage's model: behind the run's shared limits (asked with the stage the call is
+        // for), then behind its journal (outside: a replayed call never reaches the limits).
+        let limits = shared
+            .outer
+            .shared_limits
+            .clone()
+            .map(|hooks| (hooks, shared.outer.root_run_id.clone()));
+        let journaled =
+            |model: &Arc<dyn LanguageModel>, limit_stage: &'static str, stage: &'static str| {
+                let model = match &limits {
+                    Some((hooks, root)) => {
+                        limited(model, limit_stage, Some(hooks), Some(root), warn_of(&emit))
+                    }
+                    None => model.clone(),
+                };
+                match &journal {
+                    Some(scope) => Arc::new(JournaledModel {
+                        inner: model,
+                        stage,
+                        scope: scope.clone(),
+                    }) as Arc<dyn LanguageModel>,
+                    None => model,
+                }
+            };
         let memory = config.memory.clone();
         let session = match &resumed {
             Some(r) => r.session_id.clone(),
@@ -1319,9 +1516,10 @@ impl Agent {
         let ctx = RunCtx {
             config: config.clone(),
             r: core.r.clone(),
-            planner_model: journaled(&core.planner_model, "planner"),
-            executor_model: journaled(&core.executor_model, "executor"),
-            synthesizer_model: journaled(&core.synthesizer_model, "synthesizer"),
+            planner_model: journaled(&core.planner_model, "planner", "planner"),
+            replanner_model: journaled(&core.planner_model, "replanner", "planner"),
+            executor_model: journaled(&core.executor_model, "executor", "executor"),
+            synthesizer_model: journaled(&core.synthesizer_model, "synthesizer", "synthesizer"),
             planner_prompted: core.planner_prompted,
             executor_prompted: core.executor_prompted,
             tools: wrap_tools_for_run(&core.tools, &shared),
@@ -1363,7 +1561,7 @@ impl Agent {
                             (
                                 *tier,
                                 TierModel {
-                                    model: journaled(&m.model, "executor"),
+                                    model: journaled(&m.model, "executor", "executor"),
                                     prompted: m.prompted,
                                     id: m.id.clone(),
                                 },
@@ -1385,6 +1583,8 @@ impl Agent {
             person_answers,
             fixed,
             summary_input: (core.r.compaction.context_window_tokens as f64 * 0.6).floor() as u64,
+            summary_model: journaled(&core.synthesizer_model, "compaction", "compaction"),
+            route_model: journaled(&core.planner_model, "route", "planner"),
             // A helper never orchestrates; a resume keeps the mode it started in (a checkpoint
             // this core resumes is a plan's).
             mode: match (&seed, &core.node_deps, &resumed) {
@@ -1521,7 +1721,7 @@ impl Run<'_> {
         let core = self.core;
         let r = &core.r;
         let by_tokens = core.config.compaction.is_some();
-        let summary_model = core.synthesizer_model.clone();
+        let summary_model = self.summary_model.clone();
         let emit = self.ctx.emit.clone();
 
         // The conversation so far, compacted first when it no longer fits.
@@ -1631,8 +1831,8 @@ impl Run<'_> {
         self.check_abort()?;
 
         // The Orchestrator mode: the graph this run runs, laid out here.
-        let mut resources = orchestrator_resources(&core.tools, &core.builtins);
-        resources.workers = crate::orchestrator::tier_workers(core.tiers.as_deref());
+        let mut resources =
+            orchestrator_resources(&core.tools, &core.builtins, core.tiers.as_deref());
         // The skills a node may load (the agent's own, its lessons and its servers'): a graph names
         // them, a node is told to load them.
         resources.skills = core
@@ -1646,7 +1846,17 @@ impl Run<'_> {
                 description: s.description,
             })
             .collect();
+        // A resumed graph is the checkpoint's: its graph, its visits and its edits.
         let mut graph: Option<(serde_json::Value, serde_json::Value)> = None;
+        if let Some(o) = resumed.as_ref().and_then(|r| r.orchestrator.as_ref()) {
+            if core.node_deps.is_none() {
+                return Err(Error::msg(
+                    "this run ran in the Orchestrator mode, which a helper does not run",
+                ));
+            }
+            graph = Some((o["graph"].clone(), o["definition"].clone()));
+            p.graph = Some(Arc::new(Mutex::new(o.clone())));
+        }
         let mut laid_out: Option<Plan> = None;
         if graph_first {
             let (outcome, spent) =
@@ -1659,6 +1869,11 @@ impl Run<'_> {
                     definition,
                 } => {
                     laid_out = Some(graph_as_plan(&laid));
+                    p.graph = Some(Arc::new(Mutex::new(serde_json::json!({
+                        "graph": laid,
+                        "definition": definition,
+                        "visits": [],
+                    }))));
                     graph = Some((laid, definition));
                 }
                 GraphPlan::Empty { thought } => {
@@ -1826,7 +2041,9 @@ impl Run<'_> {
         // Each finished visit is a step of the trace. A node that fails ends the graph, not the
         // run: the answer is written from what was p.done.
         let mut graph_run: Option<OrchestratedRun> = None;
-        if let (Some((laid, definition)), Some(deps)) = (&graph, &core.node_deps) {
+        if let (Some((_, definition)), Some(deps), Some(state)) =
+            (&graph, &core.node_deps, p.graph.clone())
+        {
             if let Some(journal) = &self.journal {
                 journal.start_segment("g");
             }
@@ -1854,14 +2071,28 @@ impl Run<'_> {
                 elicitations: shared.elicitations.clone(),
                 thinking: self.thinking.clone(),
                 running: Mutex::new(vec![]),
+                run_tools: self.ctx.tools.clone(),
+                route: crate::pipeline::agents::RouteParts {
+                    config: self.ctx.config.clone(),
+                    r: self.ctx.r.clone(),
+                    model: self.route_model.clone(),
+                    reasoning: self.ctx.reasoning.clone(),
+                },
+                outer: shared.outer.clone(),
             });
-            let log: Arc<Mutex<Vec<GraphVisit>>> = Arc::default();
+            // The visits the resumed run already has: answered from its record, not run again.
+            let recorded: Vec<serde_json::Value> = state.lock().unwrap()["visits"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let (notes, mut noted) = tokio::sync::mpsc::unbounded_channel();
             let mut reviser = GraphReviser::new(
                 Arc::new(self.ctx.clone()),
-                laid.clone(),
+                state.clone(),
                 goal,
                 resources.clone(),
                 core.orchestrator.clone(),
+                Some(notes.clone()),
             );
             // Edits while it runs: the person's messages are taken at each pause between waves.
             if self.ctx.take_round_updates.is_some() {
@@ -1869,35 +2100,28 @@ impl Run<'_> {
                 reviser.take_messages = Some(Arc::new(move || deliver("step")));
             }
             let reviser = Arc::new(reviser);
-            let ran =
-                run_orchestrated_graph(&self.ctx, goal, definition, node_run, log.clone(), reviser)
-                    .await;
-            let visits = std::mem::take(&mut *log.lock().unwrap());
-            let visited = visited_nodes(&visits);
-            for GraphVisit { step, .. } in visits {
-                p.iter += 1;
-                result.applied += step.tool_calls.iter().filter(|c| c.ok).count() as u32;
-                p.done.push(format!(
-                    "{} — {}",
-                    step.step.description,
-                    clip_for_log(&step.summary, 600)
-                ));
-                for c in step.tool_calls.iter().filter(|c| c.ok) {
-                    if core.builtins.contains(&c.name) {
-                        continue;
+            let ran = run_orchestrated_graph(
+                &self.ctx, goal, definition, node_run, &recorded, notes, reviser,
+            );
+            tokio::pin!(ran);
+            // Each finished visit is a step of the trace and a checkpoint, written before the
+            // graph goes on; so is an applied edit.
+            let ran = loop {
+                tokio::select! {
+                    ran = &mut ran => break ran,
+                    Some((n, taken)) = noted.recv() => {
+                        if let GraphNote::Visit(visit) = n {
+                            let GraphVisit { record, step } = *visit;
+                            if let Some(v) = state.lock().unwrap()["visits"].as_array_mut() {
+                                v.push(record);
+                            }
+                            self.take_visit(p, result, step);
+                        }
+                        self.checkpoint(p, result).await;
+                        let _ = taken.send(());
                     }
-                    p.findings.push(format!(
-                        "- {}: {}",
-                        c.name,
-                        clip_for_log(&c.output.to_string(), 600)
-                    ));
                 }
-                while p.findings.len() > 1 && len16(&p.findings.join("\n")) > 6000 {
-                    p.findings.remove(0);
-                }
-                result.trace.push(step);
-                result.steps = result.trace.len() as u32;
-            }
+            };
             let ran = ran?;
             if let Some(failure) = &ran.error {
                 let message = failure.to_string();
@@ -1909,9 +2133,18 @@ impl Run<'_> {
                     code: None,
                 });
                 // The answer says plainly which node failed, why, and what was never made.
+                let visits: Vec<serde_json::Value> = state.lock().unwrap()["visits"]
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
                 let (node_id, visit, cause) = failure_parts(failure);
                 p.done.push(render_graph_failure(
-                    definition, &visited, &message, node_id, visit, cause,
+                    definition,
+                    &visited_nodes(&visits),
+                    &message,
+                    node_id,
+                    visit,
+                    cause,
                 ));
             }
             graph_run = Some(ran);

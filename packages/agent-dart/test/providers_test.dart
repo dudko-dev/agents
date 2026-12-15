@@ -1248,6 +1248,27 @@ void main() {
       expect((own as OpenAICompatibleModel).baseURL, 'https://gw.example/v1');
     });
 
+    test('anthropic: the browser opt-in header on every call (Flutter web); a host may override '
+        'it', () async {
+      final m = await buildModelFromStage(
+        SpecStage(const ProviderModelSpec(providerType: 'anthropic', model: 'claude-x')),
+      );
+      expect((m as AnthropicModel).headers['anthropic-dangerous-direct-browser-access'], 'true');
+      final own = await buildModelFromStage(
+        SpecStage(
+          const ProviderModelSpec(
+            providerType: 'anthropic',
+            model: 'claude-x',
+            headers: {'anthropic-dangerous-direct-browser-access': 'false', 'x-own': '1'},
+          ),
+        ),
+      );
+      expect((own as AnthropicModel).headers, {
+        'anthropic-dangerous-direct-browser-access': 'false',
+        'x-own': '1',
+      });
+    });
+
     test('MemoryCredentialStore: set, read, delete; nothing kept elsewhere', () async {
       final store = MemoryCredentialStore({'a': 'one'});
       expect(await store.getApiKey('a'), 'one');

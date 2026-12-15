@@ -1,0 +1,56 @@
+name: Dart QuickJS engine
+
+# packages/agent-dart-quickjs (`dudko_agent_quickjs`: QuickJS as the engine of the Dart core's
+# `run_js` sandbox on the VM) - its analyze, format and tests. The package's build hook COMPILES
+# QuickJS from the C sources in the package (`third_party/quickjs-ng`) with the runner's C
+# compiler: nothing is downloaded but pub packages. The tests include a test per guard (time,
+# memory, stack, no host access, output caps, the isolate's kill), run one file at a time
+# (`--concurrency=1`: the time limits are measured).
+#
+# Linux only, as `flutter-on-device.yml`: the hook's macOS / Windows builds are not exercised here.
+# Not a required check.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/agent-dart-quickjs/**'
+      - 'packages/agent-dart/**'
+      - 'packages/agent-web/src/sandbox/engine.ts'
+      - '.github/workflows/dart-quickjs.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/agent-dart-quickjs/**'
+      - 'packages/agent-dart/**'
+      - 'packages/agent-web/src/sandbox/engine.ts'
+      - '.github/workflows/dart-quickjs.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.ref || github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: QuickJS engine (Linux x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: packages/agent-dart-quickjs
+    steps:
+      - uses: actions/checkout@v7
+      # The same pin as ci.yml's "Dart core" job: bump both together.
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.14.3
+      # The commands of the package's nx targets (`dart:*` in its project.json), run directly: no
+      # Node and no pnpm install for a Dart package. Keep the two the same.
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: dart format --output=none --set-exit-if-changed lib test hook
+      # The first `dart test` runs the build hook: QuickJS is compiled here.
+      - run: dart test --concurrency=1

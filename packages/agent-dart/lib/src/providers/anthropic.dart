@@ -25,6 +25,10 @@ const anthropicLevelBudgets = {
   'max': 49152,
 };
 
+/// The opt-in header Anthropic's API needs to answer a browser's call (CORS): the registry and
+/// the model listing send it on every platform, as the web core does.
+const anthropicBrowserAccess = {'anthropic-dangerous-direct-browser-access': 'true'};
+
 const _jsonTool = 'json';
 
 class AnthropicModel extends LanguageModel {

@@ -249,6 +249,25 @@ pub struct AgentConfig {
     /// Checkpoints of a run (`on_run_start`, `on_step_complete`, `on_run_complete`) and what
     /// `RunOptions::resume_from_run_id` reads. A helper's run and a graph node's write none.
     pub persistence: Option<Arc<dyn crate::agent::RunPersistence>>,
+    /// Scale-out hook: one worker at a time owns a run. The host's lease is acquired before a
+    /// run - fresh or resumed - does anything, renewed every `ttl_ms / 3` while it goes and
+    /// released at the end. A refused acquire ends the run before it starts
+    /// (`Error::RunLease`, `lost: false`, nothing persisted); a renew that answers `false`,
+    /// fails or does not answer before the lease runs out stops the run at once and every
+    /// persistence write after it (`Error::RunLease`, `lost: true`, a `lease.lost` event).
+    /// Helpers, graph nodes and in-process subagents run under their caller's lease: one in
+    /// their config is dropped. Off unless set.
+    pub run_lease: Option<Arc<dyn crate::run_lease::RunLease>>,
+    /// Scale-out hook: limits shared by many workers (a provider's rate limit, a tenant's
+    /// budget). `before_model_call` is asked before EVERY language-model call - the stages,
+    /// compaction summaries, a graph's route call, helpers, graph nodes, in-process subagents,
+    /// escalated tiers - and may wait or refuse (`Error::ModelCallRefused`, never retried);
+    /// `after_model_call` is told the call's usage. Decision models and the search grounding
+    /// call do not go through it. Off unless set: without it the models are not even wrapped.
+    pub shared_limits: Option<Arc<dyn crate::shared_limits::SharedLimits>>,
+    /// The run this agent runs inside (a helper, a graph node, an in-process subagent): its
+    /// root run's id and its hooks. Out of band, like the seed.
+    pub(crate) outer_run: Option<crate::shared_limits::OuterRun>,
     pub(crate) seed: Option<crate::subagent::SpawnSeed>,
     /// The question channel of the run that called this agent as a host-defined subagent
     /// (`routeAskUser`): used instead of a channel of its own when `ask_user` is set. Out of
@@ -321,6 +340,9 @@ impl AgentConfig {
             mode: Default::default(),
             orchestrator: None,
             persistence: None,
+            run_lease: None,
+            shared_limits: None,
+            outer_run: None,
             seed: None,
             ask_route: None,
         }

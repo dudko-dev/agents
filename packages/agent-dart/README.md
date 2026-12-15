@@ -233,6 +233,17 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   createAgent(AgentConfig(model: model, sandbox: SandboxConfig(worker: sandboxWebWorker('sandbox-worker.js'))));
   ```
 
+  On the VM (Android, iOS, macOS, Linux, Windows, a server) the engine is the separate package
+  `dudko_agent_quickjs` (`packages/agent-dart-quickjs`): QuickJS compiled from source by a build
+  hook, the browser core's guest ported, the time, memory and stack limits held by the engine
+  itself.
+
+  ```dart
+  import 'package:dudko_agent_quickjs/dudko_agent_quickjs.dart';
+
+  createAgent(AgentConfig(model: model, sandbox: SandboxConfig(worker: quickJsSandboxWorker())));
+  ```
+
 - **Prompt caching** (`promptCaching`: `true` - the default -, `false`, or `PromptCaching(ttl:
   '5m' | '1h', key)`): on Anthropic a breakpoint on the system prompt and a rolling one on the
   newest message of every round, with the `ttl` asked for; on OpenAI itself a routing key
@@ -608,8 +619,9 @@ core is here, or has an analogue under "Where the Dart port differs".
   `quickjs-emscripten` and runs the guest in a Web Worker - or, without one, on the page's thread.
   The Dart port runs it ONLY in a worker (no page-thread fallback: `sandbox.engine` does not exist)
   and carries no JavaScript engine: on the web the worker is the browser core's own; on the VM the
-  host plugs one in through `sandboxIsolateWorker(engine)`. Engines checked for the VM, none
-  shipped: `quickjs_runtime` 0.4.9 (MIT, QuickJS by FFI - no interrupt handler or memory limit in
+  host plugs one in through `sandboxIsolateWorker(engine)` - `dudko_agent_quickjs`
+  (`quickJsSandboxWorker()`) is that engine, in a package of its own so that this one carries no
+  native code. Engines checked for the VM before it was written, none of them fit: `quickjs_runtime` 0.4.9 (MIT, QuickJS by FFI - no interrupt handler or memory limit in
   its API, one callback table for the process), `flutter_js` 0.8.7 (MIT - JavaScriptCore on Apple,
   no memory limit or interrupt), `fjs` 3.3.2 (MIT, QuickJS in Rust - a Flutter plugin whose build
   downloads or compiles native code, no per-run interrupt but its own shutdown), `flutter_qjs` 0.3.7

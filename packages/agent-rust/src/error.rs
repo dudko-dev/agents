@@ -58,6 +58,26 @@ pub enum Error {
     /// record.
     #[error("{0}")]
     Journal(String),
+    /// `config.run_lease`: the run's lease could not be taken (`lost: false` - nothing ran,
+    /// nothing was persisted) or was lost while it went (`lost: true` - the run was stopped and
+    /// nothing more was persisted). `reason`: `refused` | `error` | `expired`.
+    #[error("{message}")]
+    RunLease {
+        message: String,
+        run_id: String,
+        owner: String,
+        lost: bool,
+        reason: String,
+    },
+    /// A failure that says what it spent before it failed (the Node core's "an error with
+    /// `usage`"): a remote subagent's `dispatch` returns it to be charged that. Its message and
+    /// name are the failure's own.
+    #[error("{error}")]
+    Spent { error: Box<Error>, usage: Usage },
+    /// `config.shared_limits`: `before_model_call` refused the call. Never retried, never
+    /// escalated to a stronger tier.
+    #[error("{0}")]
+    ModelCallRefused(String),
     /// A tool failed, or anything else: the message is the whole story.
     #[error("{0}")]
     Other(String),
@@ -67,6 +87,27 @@ impl Error {
     /// A plain failure with this message (what a tool returns).
     pub fn msg(message: impl Into<String>) -> Self {
         Error::Other(message.into())
+    }
+
+    /// `error`, saying it spent `usage` before it failed (a remote subagent's `dispatch`
+    /// returns this to have the calling run charged that).
+    pub fn with_usage(error: Error, usage: Usage) -> Self {
+        Error::Spent {
+            error: Box::new(error),
+            usage,
+        }
+    }
+
+    /// What a failure says it spent, when it says anything but zeros (`usageOfError`).
+    pub fn usage(&self) -> Option<Usage> {
+        match self {
+            Error::Spent { usage, .. }
+                if usage.input_tokens > 0 || usage.output_tokens > 0 || usage.total_tokens > 0 =>
+            {
+                Some(*usage)
+            }
+            _ => None,
+        }
     }
 
     /// The stop of a run.
@@ -92,6 +133,9 @@ impl Error {
             Error::AttachmentsNotSupported { .. } => "AttachmentsNotSupportedError",
             Error::InvalidAttachment(_) => "InvalidAttachmentError",
             Error::Journal(_) => "JournalError",
+            Error::RunLease { .. } => "RunLeaseError",
+            Error::Spent { error, .. } => error.name(),
+            Error::ModelCallRefused(_) => "ModelCallRefusedError",
             Error::Other(_) => "Error",
         }
     }
@@ -104,12 +148,16 @@ impl Error {
                 Some(s) => matches!(s, 408 | 409 | 429) || *s >= 500,
                 None => true,
             },
+            Error::Spent { error, .. } => error.is_retryable(),
             _ => false,
         }
     }
 
     pub fn is_abort(&self) -> bool {
-        matches!(self, Error::Aborted(_))
+        match self {
+            Error::Spent { error, .. } => error.is_abort(),
+            other => matches!(other, Error::Aborted(_)),
+        }
     }
 }
 

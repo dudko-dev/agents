@@ -278,6 +278,17 @@ pub enum AgentEvent {
     },
     /// A resumed run stopped replaying its journal: the call made at `position` is not the one
     /// on record there. The run goes on live from it.
+    /// `config.run_lease`: a renew answered `false` (`refused`), failed (`error`, its message in
+    /// `error`) or did not answer before the lease ran out (`expired`). The run is stopped at
+    /// once and persists nothing more. Fires once, before the run fails with
+    /// `Error::RunLease` (`lost: true`).
+    #[serde(rename = "lease.lost")]
+    LeaseLost {
+        owner: String,
+        reason: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
     #[serde(rename = "journal.diverged")]
     JournalDiverged {
         position: String,

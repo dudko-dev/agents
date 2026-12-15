@@ -142,14 +142,20 @@ async fn guard_a_resume_is_refused_unless_the_snapshot_can_be_continued() {
     assert!(refused(&store, "r1").await.contains("already complete"));
     store.put("r1", snapshot("r1", json!({"remaining": []})));
     assert!(refused(&store, "r1").await.contains("no steps left to run"));
+    // A graph's run has no steps left by the plan's count: its visits are what is left.
     store.put(
         "r1",
         snapshot(
             "r1",
-            json!({"orchestrator": {"graph": {}, "definition": {}, "visits": []}}),
+            json!({"remaining": [], "orchestrator": {"graph": {}, "definition": {}, "visits": []}}),
         ),
     );
-    assert!(refused(&store, "r1").await.contains("Orchestrator mode"));
+    assert!(
+        resolve_resume(Some(&store), Some("r1"))
+            .await
+            .unwrap()
+            .is_some()
+    );
     for attempt in [
         json!(0),
         json!(-3),
@@ -265,6 +271,45 @@ fn a_snapshot_is_the_typescript_object_and_reads_back() {
     }
     assert!(RunSnapshot::from_json(&json!([])).is_err());
     assert!(RunSnapshot::from_json(&snapshot("r1", json!({"orchestrator": 5}))).is_err());
+}
+
+#[test]
+fn guard_a_graphs_record_is_read_only_when_a_resume_can_place_it() {
+    let graph = |patch: Value| {
+        let mut o = json!({"graph": {}, "definition": {}, "visits": [{"nodeId": "a", "visit": 1, "text": "x"}]});
+        for (k, v) in patch.as_object().unwrap() {
+            o[k] = v.clone();
+        }
+        RunSnapshot::from_json(&snapshot("r1", json!({"orchestrator": o})))
+    };
+    let full = json!({
+        "versions": [{"version": 2, "graph": {}, "ops": [], "reason": "r", "atWave": 1}],
+        "revisions": [{"atWave": 1, "version": 2, "definition": {}}],
+        "wave": 1,
+    });
+    let read = graph(full.clone()).unwrap();
+    // As the Node core writes it, read back the same.
+    assert_eq!(
+        read.orchestrator.as_ref().unwrap()["revisions"],
+        full["revisions"]
+    );
+    assert!(graph(json!({})).is_ok());
+    for bad in [
+        json!({"graph": null}),
+        json!({"definition": []}),
+        json!({"visits": {}}),
+        json!({"visits": [{"nodeId": 1, "visit": 1}]}),
+        json!({"visits": [{"nodeId": "a", "visit": "1"}]}),
+        json!({"revisions": [{"version": 2}]}),
+        json!({"revisions": [{"atWave": "1", "version": 2}]}),
+        json!({"revisions": {}}),
+        json!({"versions": [{"graph": {}}]}),
+        json!({"versions": [{"version": 2}]}),
+        json!({"wave": "1"}),
+    ] {
+        let err = graph(bad.clone()).unwrap_err().to_string();
+        assert!(err.contains("not a run snapshot"), "{bad}: {err}");
+    }
 }
 
 // ── whole runs ───────────────────────────────────────────────────────────
