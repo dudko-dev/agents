@@ -34,6 +34,7 @@ Future<SynthesizedAnswer> synthesizeAnswer(
       pageContext: pageContextOf(ctx),
       goal: goal,
       attachments: ctx.attachmentsNote,
+      sandbox: ctx.sandbox?.synthesizer,
       state: state,
       done: done,
       findings: findings,
