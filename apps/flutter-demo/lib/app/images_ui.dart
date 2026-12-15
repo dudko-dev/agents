@@ -81,7 +81,7 @@ class ImagesSection extends StatelessWidget {
     final small = look.text(size: 14, color: look.muted).copyWith(height: 1.55);
     Widget label(String text) =>
         Text(text, style: look.text(weight: const FontWeight(550)).copyWith(height: 1.55));
-    // `.capick__attached`: under the provider, a line of the strong border at its start.
+    // `.capick__attached`: the model under the provider, a line of the strong border at its start.
     Widget attached(List<Widget> children) => Container(
       margin: const EdgeInsetsDirectional.only(start: 12),
       padding: const EdgeInsetsDirectional.only(start: 12),
@@ -122,40 +122,40 @@ class ImagesSection extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (p != null && (pick != null || listing != null))
+                    if (p != null && pick != null && auto != null)
                       attached([
-                        if (pick != null && auto != null)
-                          Gapped(
-                            gap: 6,
-                            children: [
-                              label('Image model'),
-                              SelectBox<String>(
-                                key: const ValueKey('image-model'),
-                                app: true,
-                                value: pick.chosen ? pick.model.id : '',
-                                semanticLabel: 'Image model',
-                                options: [
-                                  SelectOption('', 'Automatic: ${auto.model.label}'),
-                                  for (final m in candidates)
-                                    SelectOption(
-                                      m.id,
-                                      m.label == m.id ? m.id : '${m.label} · ${m.id}',
-                                    ),
-                                ],
-                                onChanged: onModel,
-                              ),
-                            ],
-                          ),
-                        if (listing != null && pick == null) AppNote(imagesNoModel(name)),
-                        if (pick != null)
-                          Text(
-                            imagesTakeReferences(p, pick.model)
-                                ? imagesReferences(name)
-                                : imagesNoReferences,
-                            key: const ValueKey('image-references'),
-                            style: small,
-                          ),
+                        Gapped(
+                          gap: 6,
+                          children: [
+                            label('Image model'),
+                            SelectBox<String>(
+                              key: const ValueKey('image-model'),
+                              app: true,
+                              value: pick.chosen ? pick.model.id : '',
+                              semanticLabel: 'Image model',
+                              options: [
+                                SelectOption('', 'Automatic: ${auto.model.label}'),
+                                for (final m in candidates)
+                                  SelectOption(
+                                    m.id,
+                                    m.label == m.id ? m.id : '${m.label} · ${m.id}',
+                                  ),
+                              ],
+                              onChanged: onModel,
+                            ),
+                          ],
+                        ),
                       ]),
+                    if (p != null && listing != null && pick == null) AppNote(imagesNoModel(name)),
+                    // What leaves with a picture of the person: their own picture, to this provider.
+                    if (p != null && pick != null)
+                      Text(
+                        imagesTakeReferences(p, pick.model)
+                            ? imagesReferences(name)
+                            : imagesNoReferences,
+                        key: const ValueKey('image-references'),
+                        style: small,
+                      ),
                   ],
                 ),
                 // Only with an image model: without one the assistant always draws.
