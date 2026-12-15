@@ -41,6 +41,7 @@ import 'memory/tools.dart';
 import 'memory/facts.dart';
 import 'chat_commands.dart';
 import 'device_models.dart';
+import 'engines/js.dart';
 import 'engines/sql.dart';
 import 'mcp_screen.dart';
 import 'search/index.dart';
@@ -619,9 +620,12 @@ class DemoAppState extends State<DemoApp> {
     // The app's order: "How you compute" (only while the tools are there), the line about
     // searching the files and chats, then the notes.
     final searched = _withLocalSearch(noted);
-    final memory = _settings.runSql
-        ? searched.copyWith(systemPrompt: [sqlInstruction, ?searched.systemPrompt].join('\n'))
-        : searched;
+    final compute = computeInstruction(runJs: _settings.runJs, runSql: _settings.runSql);
+    final memory = _withSandbox(
+      compute.isEmpty
+          ? searched
+          : searched.copyWith(systemPrompt: [compute, ?searched.systemPrompt].join('\n')),
+    );
     final roles = _roles;
     final withRoles = roles == null || onDevice ? memory : _withHelpers(_withRoles(memory, roles));
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
@@ -711,6 +715,22 @@ class DemoAppState extends State<DemoApp> {
     final id = _controller?.value.sessionId ?? '';
     return id.isEmpty ? null : id;
   }
+
+  /// Run JavaScript on: the core's sandbox (`run_js`) with the app's limits, its guest bound to the
+  /// workspace through the file tools (fs.readFile / fs.writeFile pass the consent gate as fs_read
+  /// / fs_write do). Off: no sandbox at all, and `run_js` excluded as a second lock (the app's
+  /// `excludedFor`).
+  AgentConfig _withSandbox(AgentConfig config) => _settings.runJs
+      ? config.copyWith(
+          sandbox: SandboxConfig(
+            worker: jsWorker(),
+            timeoutMs: sandboxTimeoutMs,
+            memoryLimitBytes: sandboxMemoryLimitBytes,
+            maxOutputChars: sandboxMaxOutputChars,
+            maxCodeChars: sandboxMaxCodeChars,
+          ),
+        )
+      : config.copyWith(excludedTools: {...?config.excludedTools, runJsTool}.toList());
 
   /// With "Search my files and chats" on: the instruction says when to search - before the
   /// notes, which stay last (data about the person, as the app frames them).
@@ -849,7 +869,7 @@ class DemoAppState extends State<DemoApp> {
               '|tune${_tuneKey()}'
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|search${_searchKey()}'
-              '|sql${_settings.runSql}'
+              '|js${_settings.runJs}|sql${_settings.runSql}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -2173,7 +2193,12 @@ class DemoAppState extends State<DemoApp> {
               ),
             ],
           ),
-          ToolsSection(runSql: _settings.runSql, onRunSql: (on) => _update({'runSql': on})),
+          ToolsSection(
+            runJs: _settings.runJs,
+            onRunJs: (on) => _update({'runJs': on}),
+            runSql: _settings.runSql,
+            onRunSql: (on) => _update({'runSql': on}),
+          ),
           _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
           BackupSection(deps: _backup),

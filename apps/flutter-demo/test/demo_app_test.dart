@@ -448,7 +448,7 @@ void main() {
     for (final name in sqlTools) {
       expect(h.config.tools![name]?.readOnly, isTrue, reason: name);
     }
-    expect(h.config.systemPrompt, contains(sqlInstruction));
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
     expect(h.config.tools![runSqlTool]!.description, runSqlDescription());
     await openSettings(tester, 'app');
     expect(find.byKey(const ValueKey('tools-setting')), findsOneWidget);
@@ -465,8 +465,51 @@ void main() {
       expect(h.config.tools!.containsKey(name), isFalse, reason: name);
     }
     expect(h.config.systemPrompt ?? '', isNot(contains('run_sql')));
+    expect(h.config.systemPrompt, contains(computeInstruction(runJs: true, runSql: false)));
     await tap(tester, find.byKey(const ValueKey('runsql-switch')));
     expect(h.config.tools!.keys, containsAll(sqlTools));
+  });
+
+  testWidgets('Run JavaScript: on by default with the app\'s limits; off means no sandbox', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On: the core's sandbox with the app's limits and an engine of this platform, the app's lines.
+    expect(app.settings.runJs, isTrue);
+    final sandbox = h.config.sandbox! as SandboxConfig;
+    expect(
+      (sandbox.timeoutMs, sandbox.memoryLimitBytes, sandbox.maxOutputChars, sandbox.maxCodeChars),
+      (10000, 64 * 1024 * 1024, 8000, 20000),
+    );
+    expect(sandbox.worker, isNotNull);
+    expect(h.config.excludedTools ?? const <String>[], isNot(contains(runJsTool)));
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
+    await openSettings(tester, 'app');
+    expect(find.text(runJsName), findsOneWidget);
+    expect(find.text(runJsLead), findsOneWidget);
+    // The app's order: Run JavaScript, then SQL tables.
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('runjs-setting'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('runsql-setting'))).dy),
+    );
+    // Off: no sandbox, run_js excluded as a second lock, not a word of it in the instruction -
+    // and the agent built again.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('runjs-switch')));
+    expect(app.settings.runJs, isFalse);
+    expect(h.built.length, greaterThan(built));
+    expect(h.config.sandbox, isNull);
+    expect(h.config.excludedTools, contains(runJsTool));
+    expect(h.config.systemPrompt ?? '', isNot(contains('run_js')));
+    expect(h.config.systemPrompt, contains(sqlInstruction));
+    // Both off: no "How you compute" at all.
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(h.config.systemPrompt ?? '', isNot(contains('How you compute')));
+    await tap(tester, find.byKey(const ValueKey('runjs-switch')));
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(h.config.sandbox, isA<SandboxConfig>());
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
   });
 
   testWidgets('tool consent: applied live, the agent is not built again', (tester) async {
@@ -515,15 +558,15 @@ void main() {
     expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
     expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
     // The app's order: how it computes, the search line, the notes last (data about the person).
-    expect(h.config.systemPrompt, startsWith('$sqlInstruction\n$localSearchLine\n\n'));
+    expect(h.config.systemPrompt, startsWith('$computeAllInstruction\n$localSearchLine\n\n'));
     expect(h.config.systemPrompt, contains('\n\nHow you keep notes:'));
     expect(h.config.toolApproval!.rules!['remember_fact'], ToolPermission.allow);
     await openSettings(tester, 'memory');
     await tap(tester, find.byKey(const ValueKey('check-learning')));
     expect(h.config.learning, isNull);
-    // Off: no notes in the instruction (only the SQL tables' lines and the search's), no note tools.
+    // Off: no notes in the instruction (only the compute lines and the search's), no note tools.
     expect(h.config.tools!.keys, isNot(contains('remember_fact')));
-    expect(h.config.systemPrompt, '$sqlInstruction\n$localSearchLine');
+    expect(h.config.systemPrompt, '$computeAllInstruction\n$localSearchLine');
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);

@@ -41,7 +41,7 @@
       "cache": false
     },
     "flutter:build-web": {
-      "command": "node tool/sql_worker.mjs && flutter build web --wasm",
+      "command": "node tool/sql_worker.mjs && node tool/sandbox_worker.mjs && flutter build web --wasm",
       "options": { "cwd": "apps/flutter-demo" },
       "dependsOn": ["flutter:get"],
       "cache": false
