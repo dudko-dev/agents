@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Several windows or tabs on one store: `openSyncScope` - Web Locks and `BroadcastChannel` on the
+  web, an OS file lock and a mailbox directory on a desktop, one instance on Android / iOS - and
+  `sync:` on `ChatStore`, `SembastContextStore`, `SembastSkillStore`, `SembastRunStore`,
+  `SembastVfsStore` and `ProviderCredentialStore` (notices without the data).
+
 ## 0.1.0
 
 The first release on pub.dev.
