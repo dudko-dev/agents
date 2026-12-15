@@ -107,8 +107,12 @@ const _prefix = 'credential:';
 
 /// The person's API keys in a [SecretVault], each bound to its provider and endpoint.
 class ProviderCredentialStore implements CredentialStore {
-  ProviderCredentialStore(this.vault);
+  ProviderCredentialStore(this.vault, {this.sync});
   final SecretVault vault;
+
+  /// Where the app's other instances hear that a key was saved or removed (a `credentials`
+  /// notice: no ref, never a key).
+  final SyncScope? sync;
 
   /// Save [apiKey] under [ref] for [providerType] (at [baseURL], for `openai-compatible` and a
   /// provider's own endpoint). Refused: an empty key, a ref that is not `[A-Za-z0-9._-]{1,64}`,
@@ -135,10 +139,14 @@ class ProviderCredentialStore implements CredentialStore {
       '$_prefix$ref',
       jsonEncode({'v': 1, 'provider': providerType, 'origin': origin, 'key': key}),
     );
+    postStorageChange(sync, const StorageChange(kind: 'credentials', op: 'put'));
   }
 
   /// Forget the key under [ref].
-  Future<void> deleteKey(String ref) => vault.deleteSecret('$_prefix$ref');
+  Future<void> deleteKey(String ref) async {
+    await vault.deleteSecret('$_prefix$ref');
+    postStorageChange(sync, const StorageChange(kind: 'credentials', op: 'delete'));
+  }
 
   /// The saved keys' bindings - never a key.
   Future<List<CredentialBinding>> bindings() async {

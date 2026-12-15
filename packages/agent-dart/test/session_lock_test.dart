@@ -44,6 +44,9 @@ class GateModel extends LanguageModel {
   GateModel({this.answer = 'answer', this.live, this.fail = false});
   final String answer;
   final List<int>? live;
+
+  /// Each answer takes this long (from the call).
+  int delayMs = 0;
   final bool fail;
   Completer<void>? gate;
   final calls = <ModelCallOptions>[];
@@ -64,6 +67,7 @@ class GateModel extends LanguageModel {
     try {
       final g = gate;
       if (g != null) await g.future;
+      if (delayMs > 0) await Future<void>.delayed(Duration(milliseconds: delayMs));
       if (fail) throw StateError('the provider is down');
       yield TextDeltaPart(answer);
       yield const FinishPart(finishReason: 'stop', usage: Usage(inputTokens: 1, outputTokens: 1));
@@ -377,9 +381,7 @@ void main() {
       for (var t = 0; t < 5; t += 1) {
         final scope = o.scope();
         for (var r = 0; r < 2; r += 1) {
-          final m = GateModel(answer: 'answer $t.$r', live: live)
-            ..gate = (Completer<void>()
-              ..complete(Future<void>.delayed(const Duration(milliseconds: 5))));
+          final m = GateModel(answer: 'answer $t.$r', live: live)..delayMs = 5;
           models.add(m);
           final agent = await o.agent(scope, m);
           runs.add(agent.run('go $t.$r'));
