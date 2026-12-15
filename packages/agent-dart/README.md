@@ -152,6 +152,17 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `dynamic`, `role`, `tools`), `subagent.event` (the child's events nested, at any depth),
   `subagent.complete`, `subagent.error` (`stopped` when the host stopped it); the child's tokens
   charged to the parent (`usage`, phase `subagent`).
+  A subagent the host defines can run in ANOTHER ISOLATE on the Dart VM (the browser core's
+  `isolation: 'worker'`): `createSubagentTool(worker: subagentIsolateWorker(resolveModel: ...),
+  workerConfig: SubagentWorkerConfig(model: ..., ...))` instead of `config`. The isolate runs
+  `serveSubagentWorker` and speaks the browser core's worker protocol message for message (`run`,
+  `abort`, `tool-result`, `tool-wait` in; `event`, `tool-call`, `done`, `error` out). Only data
+  crosses: the config (no functions, the toJson shape), the API key - read from the PARENT's
+  `credentials` at each call, the isolate holds no store - and the host tools as names and
+  schemas. Every call of a host tool runs back here behind the parent's consent gate and budgets;
+  the child's own gate allows only `autopilot` (any other mode is `read-only`: it cannot ask), and
+  only `allow` / `deny` rules reach it. A stop posts `abort` and kills the isolate; the time a
+  person spends answering a host tool's question stops the child's clock (`tool-wait`).
 - **The decision model** (`decisionModel`, `decision`): a [DecisionModel] of yours, or a
   `DecisionModelSpec` the agent resolves - Google's, OpenAI's and OpenRouter's Decisions APIs, or an
   OpenAI-compatible server of yours that returns token logprobs (the question as a lettered
@@ -200,6 +211,28 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `date`) are untrusted: cleaned of invisible characters, capped, de-duplicated, and - when
   `egress` is set - filtered to links the model could fetch; the provider's tokens are a `usage`
   event of phase `'search'`. `webSearchTool` is the tool's name.
+- **The sandbox** (`sandbox: true` or `SandboxConfig(timeoutMs, memoryLimitBytes, maxOutputChars,
+  maxCodeChars, files, worker)`; `run_js`): the model runs JavaScript it wrote and gets back what it
+  printed and the value of its last expression - the browser core's tool, its limits (5 s / 32 MiB /
+  8000 characters by default, capped at 60 s / 256 MiB), its prompt sentences, the module resolver
+  (workspace `.js` / `.mjs` / `.json` by path only), the guest's `fs` bound to the agent's file tools
+  and passed through the consent gate under their names, `file.written` for what it wrote, and the
+  worker protocol message for message. The guest never runs in the agent's isolate: one worker per
+  run, killed at `timeoutMs` + a grace whatever the guest does, its clock stopped while a file call
+  waits for a person, everything it sends back bounded and re-parsed on the agent's side. The
+  worker is the host's: on the web `sandboxWebWorker(url)` - the browser core's own sandbox worker
+  (`@dudko.dev/agent-web/sandbox-worker`: QuickJS compiled to WebAssembly) served by the page -;
+  on the VM `sandboxIsolateWorker(engine)` - an isolate per run, killed at the limit, serving the
+  protocol with an engine the host supplies (`SandboxGuest`); or any `SandboxPort` that speaks the
+  protocol. Without a worker `run_js` is mounted and refuses every call, saying why. A helper never
+  mounts a sandbox of its own.
+
+  ```dart
+  // Flutter web: bundle @dudko.dev/agent-web/sandbox-worker with quickjs-emscripten (esbuild,
+  // Vite) into web/sandbox-worker.js; the page serves it next to the app.
+  createAgent(AgentConfig(model: model, sandbox: SandboxConfig(worker: sandboxWebWorker('sandbox-worker.js'))));
+  ```
+
 - **Prompt caching** (`promptCaching`: `true` - the default -, `false`, or `PromptCaching(ttl:
   '5m' | '1h', key)`): on Anthropic a breakpoint on the system prompt and a rolling one on the
   newest message of every round, with the `ttl` asked for; on OpenAI itself a routing key
@@ -455,10 +488,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 ## Not yet
 
-What the browser core has and this package does not:
-
-- **The sandbox** (`sandbox`: the `run_js` tool).
-- **A subagent in a Web Worker** (`isolation: 'worker'`, `serveSubagentWorker`).
+What the browser core has and this package does not: nothing - every feature of the browser
+core is here, or has an analogue under "Where the Dart port differs".
 
 ## Where the Dart port differs
 
@@ -509,8 +540,12 @@ What the browser core has and this package does not:
   The SDK's warnings (a level was mapped) are not reported. There is no WebLLM switch
   (`extra_body.enable_thinking`): the port runs no model on the device.
 - **Errors in events** are their messages (the TypeScript core's errors serialise the same way).
-- **Subagents run in this isolate**: the browser core can also run a subagent in a Web Worker
-  (`worker`, `workerConfig`); here every child is in-process. A profile is a function over the
+- **Subagents in a worker**: on the Dart VM the worker is an isolate (`subagentIsolateWorker`,
+  the same protocol messages); on the web a child runs in-process, because a Web Worker there is
+  a second compiled program (`dart compile js` of the host's own entry with `serveSubagentWorker`)
+  the package cannot ship for the host - a host that builds one gives it as its own
+  `SubagentWorkerPort`. A profile's `apply` is refused with a worker (a function cannot cross);
+  its `workerConfig` overlay is used instead. A profile is a function over the
   base config (`SubagentProfile.apply`) rather than a partial config object. The subagent tools'
   input reaches them unchecked (`AgentTool.rawInput`, as the AI SDK's `jsonSchema()` without a
   validator), so `spawn_subagent` REFUSES an unknown key instead of the schema check dropping it.
@@ -569,13 +604,24 @@ What the browser core has and this package does not:
 - **The `gateway` provider type** speaks the Vercel AI Gateway's OpenAI-compatible endpoint
   (`https://ai-gateway.vercel.sh/v1`, model ids `provider/model`), not the AI SDK's gateway
   protocol.
+- **The sandbox's engine is the host's**: the browser core brings the optional peer
+  `quickjs-emscripten` and runs the guest in a Web Worker - or, without one, on the page's thread.
+  The Dart port runs it ONLY in a worker (no page-thread fallback: `sandbox.engine` does not exist)
+  and carries no JavaScript engine: on the web the worker is the browser core's own; on the VM the
+  host plugs one in through `sandboxIsolateWorker(engine)`. Engines checked for the VM, none
+  shipped: `quickjs_runtime` 0.4.9 (MIT, QuickJS by FFI - no interrupt handler or memory limit in
+  its API, one callback table for the process), `flutter_js` 0.8.7 (MIT - JavaScriptCore on Apple,
+  no memory limit or interrupt), `fjs` 3.3.2 (MIT, QuickJS in Rust - a Flutter plugin whose build
+  downloads or compiles native code, no per-run interrupt but its own shutdown), `flutter_qjs` 0.3.7
+  (MIT, unmaintained since 2022), `js_interpreter` 0.0.5 (MIT, a JavaScript interpreter in Dart -
+  killable with its isolate, no memory limit). An engine that blocks in native code is stopped by
+  `Isolate.kill` only when it returns to Dart: it must hold its own time limit (QuickJS's interrupt
+  handler) and memory limit, as the browser core's does.
 - **Prompt caching's `ttl`** reaches the Anthropic provider as
   `providerOptions.anthropic.cacheControl` (the AI SDK takes it per message part). A message's own
   `providerOptions` (`ModelMessage.providerOptions`) is read for one thing only: the Anthropic
   provider takes `anthropic.cacheControl` on the LAST message as its breakpoint - what
   `withRollingBreakpoint` puts there for a host that builds its own conversation.
-- **The action record** has no `run_js` of this package to describe; it still reads that name (a
-  host's tool) the way the TypeScript file does.
 - **`VfsSkillStore`** posts no storage notice (the Flutter package's stores do).
 - **Several instances**: the browser core reads its tab and database name from the store itself
   (IndexedDB has both); here a store opts in by being a `SharedStore` whose `sync` is a

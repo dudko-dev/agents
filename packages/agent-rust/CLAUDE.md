@@ -31,6 +31,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/attachments.rs` — a run's attachments (`RunFile`; the caps, the media-type allow-list,
   the strict base64, the URL rules, `attachment_parts`), what a model takes (`accepts`,
   `supports_images`, `supports_pdf`: the browser core's capability table), the memory mark.
+- `src/decision.rs` — the decision model (`DecisionModel`, `ask_decision_model`: the threshold,
+  the options, the range, the time limit, the fallback; the event and the usage); asked from
+  `agent/stages.rs` (the replanner's and the triage's questions).
 - `src/tiers.rs` — executor tiers and escalation, pure: `pick_tier`, `next_stronger_tier`,
   `resolve_escalation`, `escalation_reason_of`, `is_escalatable_error`, the earlier attempts'
   text, and `StepWrites` (the write-replay guard; its place in a call is `tools/wrap.rs`).
@@ -48,7 +51,11 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   update them from there, never from memory). `tests/providers.rs` pins the request bodies.
 - `src/tools/` — `tool` (`AgentTool`, `define_tool`, the catalogue, prompted dispatch), `schema`
   (the JSON Schema subset checker), `approval`, `wrap` (the gate, the call budget and the output
-  cap around every tool's `execute`), `ask_user`, `mode`, `search` (`find_tools`), `wait_clock`.
+  cap around every tool's `execute`), `ask_user`, `mode`, `search` (`find_tools`), `wait_clock`,
+  `safe_fetch` (the Node core's `safe-fetch.ts`: `EgressPolicy`, the address classes, the host
+  patterns, the URL check, `SafeFetch` on reqwest with its own resolver) and `web_fetch` (the
+  tool, `html_to_text`, `create_egress_tools`; mounted by `runner::create_agent` from
+  `config.egress`, never for a helper or a node).
 - `src/agent/` — `context` (a run's state, a stage's call), `stages` (planner, executor,
   replanner, synthesizer, triage), `runner` (`create_agent`, `Agent::run`: the checkpoints, a
   resume, the deliveries of `RunControl` at `round` / `step` / `final`), `persistence`
@@ -116,12 +123,15 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs), `agent_lifecycle.rs` (refresh
-  between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
+  `orchestrator.rs` (the rules and whole Orchestrator runs), `decision.rs` (the decision model's judging and whole runs), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
   checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
   guards), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
-  prompt caching, the provider registry, provider options, the logger). `mcp.rs` (the
+  prompt caching, the provider registry, provider options, the logger), `safe_fetch.rs` (the
+  egress guard, case by case from the Node core's `safe-fetch.test.ts`, `web-fetch.test.ts` and
+  `egress-integration.test.ts`: real sockets on loopback, a TLS server under a CA openssl makes
+  at test time, brotli bytes made by Node, and a probe that runs this test binary again in a
+  child process with proxy variables set). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
   `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
   token file, a held key - its keys made by Node at test time -, `mcp_servers` in the config):
@@ -173,8 +183,27 @@ pipeline's caps and validator (`pipeline/limits.rs`, `definition.rs`, the engine
 widens the run, a node that never orchestrates: `tests/pipeline.rs`, `tests/orchestrator.rs`), the retry
 rule and a spec that never prints its key: each guard has a test (`tests/guards.rs`,
 `tests/agent.rs`, `tests/core.rs`, `tests/providers.rs`), and a change to one needs a mutation
-check (break it, see a test fail). The crate ships no tool that fetches a URL or runs code; one
-added later is a security boundary of its own (the cores' safe fetch is the model).
+check (break it, see a test fail). The crate ships no tool that runs code; one added later is a
+security boundary of its own.
+
+The safe fetch and `web_fetch` (`tools/safe_fetch.rs`, `tools/web_fetch.rs`, `tests/safe_fetch.rs`,
+`guard_*`) are a security boundary, a port of the Node core's (`packages/agent/src/safe-fetch.ts`,
+`web-fetch.ts`: change them together). Its guards, each with a test and a mutation check - the
+lookup inside the connect (reqwest's `dns_resolver`; an IP literal never reaches it and is judged
+by the URL check), one bad address condemns the name, no address is a `dns` failure, no proxy from
+the environment (`no_proxy`: its test runs the binary again with the proxy variables set), the
+never / private tables, IPv4 inside IPv6 unwrapped, canonical IPv4 only, global unicast only,
+private only when allowed and never-routable never, deny wins and a CIDR on it judges resolved
+addresses, allow exclusive, the wildcard (not the apex, not a suffix), scheme / policy protocols /
+port / method / credentials, every redirect judged again by us (the client follows none), the cap
+on redirects, `RedirectMode::Error`, never https → http, credentials dropped cross-origin, the
+declared length, the cap after decoding (gzip, deflate, brotli: a sink that refuses past it), one
+time limit over the headers and the body, the caller's stop, verification never off, text
+content types only, the event without the query, read-only only with an allow list, off unless
+`egress`, `html_to_text` linear, a helper never mounts its own (two layers: `config.egress = None`
+in `subagent/mod.rs` / `orchestrator/mod.rs`, and the runner's seed check - a mutation check
+removes both). A new connection per request (`pool_max_idle_per_host(0)`) has no test. A change
+to one needs its mutation check again.
 
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a
@@ -256,6 +285,13 @@ path; the cursor; the caps on queued messages, sessions and streams (a closed st
 place); the answer checks (kind, once, own session); a refusal never runs the call; a stopped
 turn's item. No route may ever read a file or fetch a URL. A change to one needs its mutation
 check again.
+
+The decision model (`src/decision.rs`, `tests/decision.rs`, `guard_*`) is never a security
+control, but what it may decide is held: only one of the question's options (the triage's
+`graph` only in `mode: Auto` - two layers, the options and the check), a confidence in 0..1 at
+least the threshold, within the time limit (a `decide` that ignores its token does not hold the
+run), an error or `revise` leaves it to the language model, a question switched off is never
+asked. A change to one needs its mutation check again.
 
 Attachments (`src/attachments.rs`, `tests/parity.rs`, `guard_*`): the count, per-file and total
 size caps; the media-type allow-list (no type is guessed); base64 decoded strictly; a URL

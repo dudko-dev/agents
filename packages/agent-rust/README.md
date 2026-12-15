@@ -81,7 +81,16 @@ failure, the step is reported as blocked and the replanner decides what is next.
   (`replan`, `replan_after`, `max_revisions`), the synthesizer (`synthesize: On | Off | Auto`),
   the budgets (`max_iterations`, `max_steps_per_task`, `max_plan_steps`, `max_tool_calls`,
   `chat_timeout_ms`), the token limits (`limits`: total / input / output / reasoning, `per_call`)
-  with `budget.exceeded`, the per-call output caps and their notices.
+    with `budget.exceeded`, the per-call output caps and their notices.
+- **A decision model** (`decision_model`, `decision`): a host's `DecisionModel` (or a
+  `FunctionDecisionModel`) asked a closed question before the replanner (continue / finish /
+  revise) and the triage (direct / plan, and graph in `mode: Auto`). Its answer is used only
+  when it is one of the options with a confidence in 0..1 at least `confidence_threshold`
+  (0.8), within `timeout_ms` (5000; 0 = none); anything else - `revise`, an error, a timeout -
+  leaves it to the ordinary model call. The `decision` event says what it answered and why it
+  was or was not used; `usage.decision_calls` counts the questions (phase `decision`);
+  `replan.decision` carries `cause: decision-model` and its `confidence`. Never a security
+  control: nothing that approves or widens anything asks it.
 - **Providers over plain HTTP** (`reqwest`, rustls with the system's roots): OpenAI-compatible
   Chat Completions (`openai`, `xai`, `deepseek`, `openai-compatible`), Anthropic Messages, Google
   Gemini - streaming, tool calls, structured output, thinking (a level mapped per model: the
@@ -132,7 +141,10 @@ failure, the step is reported as blocked and the replanner decides what is next.
   of its tools, a share of its budgets, its consent state and its call count; its events arrive
   as `subagent.event`).
 - **Skills and lessons**: `skills` (`load_skill`) and `learning` (`save_skill` / `forget_skill`
-  behind the gate, a secret scan, caps, a `SkillStore`).
+  behind the gate, a secret scan, caps, a `SkillStore`; a lesson records the pages `web_fetch`
+  read in its run as `origin.fetched`).
+- **Web access** (`egress`, off by default): the `web_fetch` tool behind the Node core's safe
+  fetch (`SafeFetch`, `create_safe_fetch`, `EgressPolicy`) - see [Web access](#web-access) below.
 - **MCP** (`dudko_agent::mcp`, see [MCP](#mcp) below): `mcp_servers` in the config (the
   agent connects and closes them), or `connect_mcp_http` / `connect_mcp_servers` for a host that
   mounts the tools itself - remote servers over Streamable HTTP in both protocol revisions and
@@ -371,6 +383,50 @@ its keys under the server's namespace, no token, key or path in its errors); a h
 only under its own algorithm, refused unless a fitting private key, never shown, struck out of
 what a server says back).
 
+## Web access
+
+`AgentConfig.egress = Some(policy)` mounts `web_fetch({ url, maxChars? })`: one page or API
+response over GET, HTML reduced to text (`html_to_text`, one pass, linear whatever the page),
+JSON / XML / plain text as they are, anything else refused with a reason; at most `maxChars`
+(default 20 000, 200 to 100 000) characters, `truncated` said, the result marked
+`untrusted: true`. `Some(EgressPolicy::default())` is the Node core's `egress: true`. Every request
+goes through `SafeFetch` (the port of `safe-fetch.ts`, the same rules and codes):
+
+- **Its own DNS lookup inside the connect** (reqwest's `dns_resolver`): the addresses that were
+  judged are the ones connected to, so a name cannot resolve one way for the check and another
+  for the connect. One bad address condemns the name; a name with no address is a `dns`
+  failure. No proxy from the environment is used (a proxy would resolve the name itself), and a
+  connection is never reused across requests.
+- **Addresses**: loopback, private, link-local, CGNAT and benchmarking ranges are refused unless
+  `allow_private_network`; cloud metadata (169.254.169.254, 100.100.100.200, 192.0.0.192,
+  fd00:ec2::254), "this network", documentation, multicast, reserved, the 6to4 relay, discard,
+  Teredo and anything outside IPv6 global unicast are refused ALWAYS; IPv4 inside IPv6 (mapped,
+  compatible, NAT64, 6to4) is judged as the IPv4 it is; an IPv4 written with a leading zero is
+  not an address. An IP literal in a URL is judged by the URL check (the URL parser already
+  normalizes decimal, hex and octal forms).
+- **Lists**: `deny` wins over `allow`; a non-empty `allow` is exclusive; patterns are a host, a
+  `*.example.com` (subdomains, not the apex) or an IP / CIDR - a CIDR on `deny` also judges the
+  addresses a NAME resolves to.
+- **The request**: https on 443 and GET / HEAD by default (`protocols`, `ports`, `methods`
+  widen it); no credentials in a URL; at most `max_redirects` (3) redirects, each judged again,
+  never https → http, `authorization` / `cookie` / `proxy-authorization` dropped on a move to
+  another origin, `RedirectMode::Manual` / `Error`; one time limit (`timeout_ms`, 15 000) over
+  the headers AND the body; `max_response_bytes` (2 000 000) on what is read AFTER gzip /
+  deflate / brotli decoding (a declared length over it is refused before the body is read);
+  `ca` adds a PEM root for a server behind an internal CA - verification is never switched off.
+- **What it says**: an `egress.request` event per request, allowed (with its `status`) or
+  refused (with `reason: "<code>: <message>"`), its `url` origin and path only - a query can
+  carry a secret. A refusal is the tool's error, so the model can choose another source.
+- **The gate**: `web_fetch` is read-only for the approval gate only when `allow` names the hosts
+  it may reach - an open-internet GET can leak data through its URL, so it asks like a write.
+- A tool of your own named `web_fetch` in `tools` wins. A helper the model starts and a graph
+  node never mount a `web_fetch` of their own: they reach the network only through their
+  caller's tools, given by name.
+
+`create_safe_fetch(&policy)` is the same fetch for a host's own use (`fetch(url, FetchInit)` ->
+`SafeResponse`: `status`, `headers`, `url` after redirects, the body by `chunk()` / `bytes()` /
+`text()` under the same limits).
+
 ## Persistence and RunControl
 
 ```rust,no_run
@@ -541,9 +597,11 @@ Nothing of these is in the public API, half-made or as a stub:
   shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
   an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
-- The decision model (`decisionModel` / `decision`: a closed question asked before the
-  replanner, triage and a pipeline's route call; the `decision` event, `usage.decisionCalls`),
-  static subagents (`createSubagentTool`).
+- Of the decision model: the Node core's provider specs (`decisionModel` given as `{ providerType,
+  model, ... }`: Google's / OpenAI's / OpenRouter's decision APIs and an OpenAI-compatible
+  server's logprobs, behind their own guarded post) - here a decision model is the host's own
+  `DecisionModel` -, and a pipeline node's route by it (`decision.route` is read by nothing yet).
+  Static subagents (`createSubagentTool`).
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
   not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a
@@ -551,8 +609,10 @@ Nothing of these is in the public API, half-made or as a stub:
   agent's own executor model). Of prompt caching: Bedrock's cache points. Of the logger: the
   Node core's `log` events for every stage (this crate emits them for an escalation and for
   cleared tool results only).
-- A tool that fetches URLs or runs code: the crate ships none, so it has no egress guard to get
-  wrong. On-device models, any UI, crates.io.
+- Of web access: `web_search` (the Node core's `config.search` and its providers), a host's own
+  fetch for `web_fetch` (`IWebFetchOptions.fetch`: the tool always fetches through its own
+  `SafeFetch`), the decision model's guarded posts (`decisionEgressPolicy`). A tool that runs
+  code (the sandbox): none. On-device models, any UI, crates.io.
 
 ## Where the Rust port differs
 
@@ -638,6 +698,21 @@ Nothing of these is in the public API, half-made or as a stub:
   `ClientBuilder` (a proxy, a client certificate, root certificates, headers) and returns it;
   the crate sets "no redirect" after it, so a host cannot turn redirects back on (a Node host's
   `fetch` can).
+
+- **`web_fetch` decodes UTF-8 and windows-1252 only** (every Latin-1 / ASCII label, as WHATWG's
+  `TextDecoder` reads them); a page in another charset (Shift_JIS, UTF-16, …) is read as UTF-8,
+  invalid bytes replaced - the Node core decodes every label its `TextDecoder` knows. HTML is
+  lower-cased as ASCII to find its tags (the Node core lower-cases the whole page, which shifts
+  positions after a character whose lower case is longer).
+- **`EgressPolicy.lookup`** is an async function of the host name returning
+  `Result<Vec<ResolvedAddress>, String>`; the default is the system resolver
+  (`tokio::net::lookup_host`). A failure of it is a transport error (`FetchError::Transport`),
+  as the Node core's `dns.lookup` rejection is not an `EgressError`. `protocols` is typed
+  (`EgressProtocol::Https | Http`).
+- **A safe fetch's errors** are `FetchError`: `Egress(EgressError { code, message })` for a
+  refusal, `Aborted` for the caller's stop, `Transport` for the network, TLS or a body that does
+  not decode. A refusal while the body is read (the size cap, the time limit) is an `Egress`
+  error of `chunk()` / `bytes()`, as the Node core's body stream errors with an `EgressError`.
 
 ## Develop
 

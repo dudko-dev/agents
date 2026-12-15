@@ -4,6 +4,10 @@ use super::context::{
     RunCtx, context_overflow_of, stage_call, usage_of_error, with_cap_hint, with_reasoning_room,
 };
 use crate::config::ToolSelectionStrategy;
+use crate::decision::{
+    DecisionOption, DecisionQuestion, ask_decision_model, decision_event_of, decision_usage_of,
+    replan_decision_question,
+};
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
 use crate::llm::context_editing::ToolResultClearing;
@@ -474,6 +478,9 @@ pub(crate) async fn execute_step(
         search_mode: search && ctx.tools.contains_key(FIND_TOOLS_NAME),
         updates: ctx.updates(),
         learning: ctx.learning_nudge,
+        learning_fetch: ctx
+            .tools
+            .contains_key(crate::tools::web_fetch::WEB_FETCH_TOOL),
         subagents: ctx
             .subagents
             .then(|| DYNAMIC_SHARED__SPAWN_EXECUTOR_NOTE.to_string()),
@@ -600,6 +607,65 @@ pub(crate) struct ReplanOutcome {
     pub usage: Usage,
     pub failed: bool,
     pub error: Option<String>,
+    /// Set when the decision model decided (the replanner was not called).
+    pub confidence: Option<f64>,
+}
+
+/// `config.decision_model`, asked before the replanner: "continue or finish?". `None` when it is
+/// off, not confident enough, or chose `revise` (a revised plan is text only the replanner
+/// writes): the replanner runs as before. `usage` gets what the question cost.
+pub(crate) async fn decide_replan_with_decision_model(
+    ctx: &RunCtx,
+    goal: &str,
+    done: &[String],
+    remaining: &[String],
+    usage: &mut Option<Usage>,
+) -> Result<Option<ReplanOutcome>> {
+    let Some(model) = ctx.config.decision_model.clone() else {
+        return Ok(None);
+    };
+    let config = ctx.config.decision.as_ref();
+    if config.and_then(|c| c.replan) == Some(false) {
+        return Ok(None);
+    }
+    let parts = ctx.config.prompts.replanner(&ReplannerPromptContext {
+        goal: goal.to_string(),
+        state: ctx.state(),
+        done: done.to_vec(),
+        remaining: remaining.to_vec(),
+        prompted: false,
+        active_skills: (ctx.active_skills)(),
+        new_updates: 0,
+        updates: vec![],
+        answered: false,
+        tiers: ctx.tiers.is_some(),
+    });
+    let mut outcome = ask_decision_model(
+        &*model,
+        &replan_decision_question(&parts.prompt),
+        config,
+        Some(&ctx.cancel),
+    )
+    .await?;
+    *usage = Some(decision_usage_of(&outcome));
+    if outcome.accepted && outcome.choice.as_deref() == Some("revise") {
+        outcome = outcome.not_accepted("needs-model");
+    }
+    ctx.emit(decision_event_of("replan", &outcome, Some(&*model)));
+    let choice = match outcome.choice.as_deref() {
+        Some(c @ ("continue" | "finish")) if outcome.accepted => c.to_string(),
+        _ => return Ok(None),
+    };
+    let confidence = outcome.confidence.unwrap_or(0.0);
+    Ok(Some(ReplanOutcome {
+        reason: format!("decision model: {choice} (confidence {confidence:.2})"),
+        decision: choice,
+        plan: vec![],
+        usage: Usage::default(),
+        failed: false,
+        error: None,
+        confidence: Some(confidence),
+    }))
 }
 
 pub(crate) async fn decide_replan(
@@ -660,6 +726,7 @@ pub(crate) async fn decide_replan(
                     usage,
                     failed: false,
                     error: None,
+                    confidence: None,
                 });
             }
             Err(err) => {
@@ -703,6 +770,7 @@ pub(crate) async fn decide_replan(
                 usage,
                 failed: false,
                 error: None,
+                confidence: None,
             })
         }
         Err(err) => {
@@ -718,6 +786,7 @@ pub(crate) async fn decide_replan(
                 usage: wasted,
                 failed: true,
                 error: Some(error),
+                confidence: None,
             })
         }
     }
@@ -867,6 +936,49 @@ pub(crate) struct TriageOutcome {
     /// `mode: Auto` only: `orchestrator` (a graph of agents; then `planning` is true).
     pub mode: Option<&'static str>,
     pub usage: Usage,
+    /// What the decision model's call cost, when it was asked.
+    pub decision_usage: Option<Usage>,
+}
+
+fn triage_options(graph: bool) -> Vec<DecisionOption> {
+    let mut options = vec![
+        DecisionOption::new(
+            "direct",
+            Some(
+                "One piece of work: a question to answer, a lookup, a greeting, or one action - at most a few tool calls in a row, with nothing to lay out in advance.",
+            ),
+        ),
+        DecisionOption::new(
+            "plan",
+            Some(
+                "Several distinct pieces of work, or work whose parts depend on each other: it needs a plan of steps before it starts.",
+            ),
+        ),
+    ];
+    if graph {
+        options.push(DecisionOption::new(
+            "graph",
+            Some(
+                "Work for SEVERAL agents: parts that run in parallel, work that is checked by a reviewer and sent back for changes, or parts that need different tools or models - a graph of agents.",
+            ),
+        ));
+    }
+    options
+}
+
+/// The triage's closed question, for `config.decision_model`.
+fn triage_question(context: &str, graph: bool) -> DecisionQuestion {
+    DecisionQuestion {
+        id: "triage".into(),
+        prompt: if graph {
+            TRIAGE__GRAPH_PROMPT
+        } else {
+            TRIAGE__PROMPT
+        }
+        .to_string(),
+        options: triage_options(graph),
+        context: Some(context.to_string()),
+    }
 }
 
 static WS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
@@ -936,6 +1048,41 @@ pub(crate) async fn triage(
     }
     blocks.push(format!("The request:\n{}", clip(goal, 4000)));
     let prompt = blocks.join("\n\n");
+    // `config.decision_model` first: a closed question. Anything but a confident, valid answer
+    // leaves the decision to the language model below.
+    let mut decision_usage = None;
+    let decider = ctx.config.decision_model.clone();
+    let decision_config = ctx.config.decision.as_ref();
+    if let Some(decider) = decider
+        && decision_config.and_then(|c| c.triage) != Some(false)
+    {
+        let outcome = ask_decision_model(
+            &*decider,
+            &triage_question(&prompt, graph),
+            decision_config,
+            Some(&ctx.cancel),
+        )
+        .await?;
+        decision_usage = Some(decision_usage_of(&outcome));
+        ctx.emit(decision_event_of("triage", &outcome, Some(&*decider)));
+        let choice = outcome.choice.as_deref().unwrap_or("");
+        if outcome.accepted
+            && (choice == "direct" || choice == "plan" || (graph && choice == "graph"))
+        {
+            let to_graph = choice == "graph";
+            return Ok(TriageOutcome {
+                planning: to_graph || choice == "plan",
+                reason: format!(
+                    "decision model: {choice} (confidence {:.2})",
+                    outcome.confidence.unwrap_or(0.0)
+                ),
+                by: "decision-model",
+                mode: to_graph.then_some("orchestrator"),
+                usage: Usage::default(),
+                decision_usage,
+            });
+        }
+    }
     // The light tier when `executor_tiers` names one, else the planner's model.
     let light = ctx
         .tiers
@@ -987,6 +1134,7 @@ pub(crate) async fn triage(
                 by: "model",
                 mode: graph.then_some("orchestrator"),
                 usage,
+                decision_usage,
             })
         }
         Err(err) => {
@@ -999,6 +1147,7 @@ pub(crate) async fn triage(
                 by: "fallback",
                 mode: None,
                 usage: usage_of_error(&err),
+                decision_usage,
             })
         }
     }

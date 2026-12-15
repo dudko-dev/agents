@@ -46,6 +46,10 @@ pub struct SkillOrigin {
     pub run_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sources: Option<Vec<String>>,
+    /// The pages `web_fetch` read in the run that wrote it (origin + path) - recorded by the
+    /// harness, not the model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fetched: Option<Vec<String>>,
 }
 
 /// A file a host's skill bundles: its path inside the skill (relative, never leaving it) and its
@@ -172,6 +176,7 @@ pub fn learned_preamble(skill: &Skill) -> String {
         .sources
         .iter()
         .flatten()
+        .chain(o.fetched.iter().flatten())
         .take(4)
         .map(String::as_str)
         .collect();

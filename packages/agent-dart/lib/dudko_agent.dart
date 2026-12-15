@@ -108,6 +108,10 @@ export 'src/providers/reasoning.dart';
 export 'src/providers/registry.dart';
 export 'src/providers/server.dart';
 export 'src/run_errors.dart';
+export 'src/sandbox/engine.dart';
+export 'src/sandbox/files.dart';
+export 'src/sandbox/sandbox.dart';
+export 'src/sandbox/workers.dart';
 export 'src/skills.dart';
 export 'src/sync/memory_sync.dart';
 export 'src/sync/notices.dart';
@@ -143,6 +147,9 @@ export 'src/subagent/dynamic_shared.dart'
         SpawnReservation,
         SpawnBudget,
         createSpawnGate;
+export 'src/subagent/protocol.dart';
+export 'src/subagent/worker.dart';
+export 'src/subagent/workers.dart';
 export 'src/subagent/tool.dart'
     show createSubagentTool, SubagentToolOptions, SubagentProfile, subagentWorkerOf;
 export 'src/thinking.dart';

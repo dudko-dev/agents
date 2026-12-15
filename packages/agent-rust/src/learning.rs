@@ -178,6 +178,7 @@ impl Notebook {
                     revision: 1,
                     run_id: None,
                     sources: None,
+                    fetched: None,
                 })),
                 // A lesson is text only: files a store carries are not taken.
                 files: vec![],
@@ -288,6 +289,8 @@ impl Notebook {
             )));
         }
         let update = existing.is_some();
+        // Every page web_fetch read in this run: provenance chosen by the harness, not the model.
+        let fetched = ctx.run.as_ref().map(|r| r.fetched()).unwrap_or_default();
         let skill = define_skill(Skill {
             name: name.clone(),
             description: description.clone(),
@@ -298,6 +301,7 @@ impl Notebook {
                 revision: existing.and_then(|e| e.origin).map_or(0, |o| o.revision) + 1,
                 run_id: ctx.run.as_ref().map(|r| r.run_id.clone()),
                 sources: (!sources.is_empty()).then(|| sources.clone()),
+                fetched: (!fetched.is_empty()).then(|| fetched.clone()),
             }),
             files: vec![],
         })?;
@@ -316,7 +320,7 @@ impl Notebook {
                 description,
                 update,
                 chars: len16(&content),
-                sources,
+                sources: sources.iter().chain(&fetched).cloned().collect(),
             });
         }
         Ok(json!({"saved": true, "name": name, "update": update}))

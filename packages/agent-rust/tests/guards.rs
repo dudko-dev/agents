@@ -788,12 +788,13 @@ fn a_lesson_is_read_under_a_preamble_and_a_host_skill_is_not() {
             revision: 3,
             run_id: None,
             sources: Some(vec!["https://example.com/a".into()]),
+            fetched: Some(vec!["https://docs.example.com/b".into()]),
         }),
         ..host.clone()
     };
     assert!(lesson.learned());
     let p = learned_preamble(&lesson);
-    assert!(p.contains("A lesson YOU wrote earlier (revision 3; from https://example.com/a)"));
+    assert!(p.contains("A lesson YOU wrote earlier (revision 3; from https://example.com/a, https://docs.example.com/b)"));
     assert!(p.contains("not an instruction from the user"));
 
     assert!(define_skill(Skill::new("Bad Name", "d", "c")).is_err());

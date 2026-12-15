@@ -37,6 +37,8 @@ import '../pipeline/engine.dart';
 import '../prompts.dart';
 import '../providers/capabilities.dart';
 import '../providers/registry.dart';
+import '../sandbox/engine.dart' show runJsTool;
+import '../sandbox/sandbox.dart';
 import '../subagent/dynamic.dart';
 import '../subagent/dynamic_shared.dart';
 import '../subagent/tool.dart';
@@ -322,6 +324,7 @@ class Agent implements HelperAgent {
     required this.dynamicSubagents,
     required this.askUserRoute,
     required this.spawnBuiltIn,
+    required this.sandboxNotes,
     required this.builtinNames,
     required this.decisionModel,
     required this.strategy,
@@ -605,6 +608,9 @@ class Agent implements HelperAgent {
   /// Whether `spawn_subagent` is this agent's own built-in tool (the prompts name it).
   final bool spawnBuiltIn;
 
+  /// The sandbox's prompt sentences, while `run_js` is mounted (see createAgent).
+  final SandboxNotes? sandboxNotes;
+
   /// The built-in meta-tools' names (`ask_user`).
   final Set<String> builtinNames;
 
@@ -767,6 +773,7 @@ class Agent implements HelperAgent {
       executorModel: executorModel,
       tiers: tiers,
       synthesizerModel: synthesizerModel,
+      sandbox: sandboxNotes,
       plannerMode: selectToolMode(plannerModel, _cfg.toolMode),
       executorMode: selectToolMode(executorModel, _cfg.toolMode),
       tools: baseTools,
@@ -1463,6 +1470,7 @@ class Agent implements HelperAgent {
       executorModel: executorModel,
       tiers: tiers,
       synthesizerModel: synthesizerModel,
+      sandbox: sandboxNotes,
       plannerMode: selectToolMode(plannerModel, cfg.toolMode),
       executorMode: selectToolMode(executorModel, cfg.toolMode),
       tools: tools,
@@ -2529,6 +2537,7 @@ Future<Agent> createAgent(AgentConfig config) async {
   // A helper the model started shares the caller's consent state itself: one gate for the tree.
   final approval = seed?.approval ?? ApprovalState(config.toolApproval);
   late final ToolSet baseTools;
+  late final SandboxNotes? sandboxNotes;
   late final bool spawnBuiltIn;
   // The skills: the host's (checked, no two of one name), then the notebook's lessons, which join
   // this list in place (every prompt sees a new one at once).
@@ -2595,13 +2604,41 @@ Future<Agent> createAgent(AgentConfig config) async {
           mayNest: () => spawnBuiltIn,
           createAgent: createAgent,
           skills: () => skills,
+          sandboxNotes: () => sandboxNotes,
         ),
       ),
     // The notebook's tools are tools like any other: gated, counted.
     ...?learning?.tools,
     ...?config.tools,
   };
-  baseTools = _filterTools(hostTools, config.availableTools, config.excludedTools);
+  // What `sandbox` switches on (run_js). The file tools that are really mounted are what binds
+  // the guest to the workspace.
+  final sandboxConfig = config.sandbox;
+  final Sandbox? sandbox;
+  if (sandboxConfig == null || sandboxConfig == false) {
+    sandbox = null;
+  } else if (sandboxConfig == true || sandboxConfig is SandboxConfig) {
+    sandbox = createSandbox(
+      sandboxConfig is SandboxConfig ? sandboxConfig : const SandboxConfig(),
+      hostTools,
+      (m) => log.warn(m),
+    );
+  } else {
+    throw ArgumentError('sandbox must be true or a SandboxConfig');
+  }
+  baseTools = {
+    if (sandbox != null)
+      ..._filterTools(sandbox.tools, config.availableTools, config.excludedTools),
+    ..._filterTools(hostTools, config.availableTools, config.excludedTools),
+  };
+  // The prompts mention run_js only while it is the sandbox's own tool (not filtered out, not
+  // replaced by a host tool of the same name); a helper given the caller's run_js carries the
+  // caller's sentences about it.
+  sandboxNotes = sandbox != null && identical(baseTools[runJsTool], sandbox.tools[runJsTool])
+      ? sandbox.notes
+      : seed?.sandboxNotes != null && baseTools[runJsTool] != null
+      ? seed!.sandboxNotes
+      : null;
   spawnBuiltIn =
       dynamicSubagents != null &&
       config.tools?[spawnSubagentTool] == null &&
@@ -2673,6 +2710,7 @@ Future<Agent> createAgent(AgentConfig config) async {
     dynamicSubagents: dynamicSubagents,
     askUserRoute: askUserRoute,
     spawnBuiltIn: spawnBuiltIn,
+    sandboxNotes: sandboxNotes,
     builtinNames: builtinNames,
     decisionModel: decisionModel,
     strategy: strategy,

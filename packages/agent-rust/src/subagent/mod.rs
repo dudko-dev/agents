@@ -649,6 +649,9 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             config.session_id = None;
             config.ask_user = None;
             config.learning = None;
+            // A helper reaches the network only through its caller's tool objects (picked by
+            // name): it never mounts a web_fetch of its own.
+            config.egress = None;
             // A helper writes no checkpoint of its own: the run that started it does.
             config.persistence = None;
             // A helper runs on the agent's own executor model: no tiers, no escalation of its own.

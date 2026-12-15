@@ -10,7 +10,8 @@ use super::persistence::{
     resolve_run_id, resume_attempt_of,
 };
 use super::stages::{
-    StepAttempt, create_plan, decide_replan, execute_step, should_replan, synthesize_answer, triage,
+    StepAttempt, create_plan, decide_replan, decide_replan_with_decision_model, execute_step,
+    should_replan, synthesize_answer, triage,
 };
 use crate::attachments::{
     AttachmentKind, RunFile, accepts, attached_mark, attachment_kind, attachment_parts,
@@ -454,6 +455,13 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
             notebook.push(name.clone());
             host.insert(name, tool);
         }
+    }
+    // What `egress` switches on (web_fetch); a tool of the same name in `tools` wins. Never for
+    // a helper or a graph node (`seed`): they reach the network through their caller's tools.
+    if seed.is_none()
+        && let Some(tools) = crate::tools::web_fetch::create_egress_tools(config.egress.as_ref())
+    {
+        host.extend(tools);
     }
     let spawn_built_in =
         host.contains_key(SPAWN_SUBAGENT_TOOL) && !config.tools.contains_key(SPAWN_SUBAGENT_TOOL);
@@ -1200,6 +1208,7 @@ impl Agent {
             journal: journal.clone(),
             max_tool_output_chars: core.r.compaction.max_tool_output_chars,
             step_writes: Mutex::new(None),
+            fetched: Mutex::new(vec![]),
         });
         if let Some(journal) = &journal {
             journal.attach(emit.clone());
@@ -1572,6 +1581,9 @@ impl Run<'_> {
             let names: Vec<String> = core.tools.keys().cloned().collect();
             let decided =
                 triage(&self.ctx, goal, &history, &names, mode == AgentMode::Auto).await?;
+            if let Some(spent) = &decided.decision_usage {
+                self.bump(spent, "decision");
+            }
             if decided.usage.total_tokens > 0 {
                 self.bump(&decided.usage, "plan");
             }
@@ -2151,8 +2163,30 @@ impl Run<'_> {
                 continue;
             }
             let left: Vec<String> = p.remaining.iter().map(|s| s.description.clone()).collect();
-            let decision = decide_replan(&self.ctx, goal, &p.done, &left, fresh, by_answer).await?;
-            self.bump(&decision.usage, "replan");
+            // A message from the user is weighed by the replanner itself: what the user wants
+            // now is not a closed question.
+            let quick = if by_user || by_answer {
+                None
+            } else {
+                let mut spent = None;
+                let quick =
+                    decide_replan_with_decision_model(&self.ctx, goal, &p.done, &left, &mut spent)
+                        .await?;
+                if let Some(spent) = &spent {
+                    self.bump(spent, "decision");
+                }
+                quick
+            };
+            let by_model = quick.is_some();
+            let decision = match quick {
+                Some(d) => d,
+                None => {
+                    let d =
+                        decide_replan(&self.ctx, goal, &p.done, &left, fresh, by_answer).await?;
+                    self.bump(&d.usage, "replan");
+                    d
+                }
+            };
             if let Some(error) = &decision.error {
                 emit(AgentEvent::Error {
                     phase: "replan".into(),
@@ -2169,12 +2203,15 @@ impl Run<'_> {
                         "user-message"
                     } else if by_answer {
                         "user-answer"
+                    } else if by_model {
+                        "decision-model"
                     } else {
                         "llm-decision"
                     }
                     .to_string(),
                 ),
                 failed: decision.failed,
+                confidence: decision.confidence,
             });
             if !decision.failed {
                 for u in self.updates.lock().unwrap().iter_mut() {
