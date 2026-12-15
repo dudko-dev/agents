@@ -122,7 +122,9 @@ Dart port differs").
   names), `sandbox` (`createSandbox`, the tool), `workers` (`sandboxWebWorker` - the browser
   core's own sandbox worker through `dart:js_interop` - and `sandboxIsolateWorker` - an isolate per
   run; a conditional export, `dart:isolate` only in `workers_io.dart`). NO JavaScript engine here,
-  ever: the engine is the host's (a `SandboxGuest`). `test/sandbox_test.dart`.
+  ever: the engine is the host's (a `SandboxGuest`) - on the VM `packages/agent-dart-quickjs`
+  (`dudko_agent_quickjs`, QuickJS by FFI, its own package). A change to the worker protocol or to
+  `SandboxGuest` runs that package's tests too. `test/sandbox_test.dart`.
 - `lib/src/tools/media.dart` (`config.media`: `generate_image`, `speak`, `transcribe`, the
   attachments' transcripts - the port of `tools/media.ts`), `tools/media_shared.dart` (a port of
   `media-shared.ts`, word for word: the caps, the byte checks, the file names, the picture shown

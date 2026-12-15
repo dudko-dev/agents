@@ -1,0 +1,20 @@
+dudko_agent_quickjs
+Copyright (c) 2026 Siarhei Dudko - MIT (LICENSE).
+
+This package contains, in third_party/quickjs-ng/, the source code of QuickJS (quickjs-ng
+v0.18.0), compiled into the package's native library by its build hook:
+
+  The MIT License (MIT)
+  Copyright (c) 2017-2026 Fabrice Bellard
+  Copyright (c) 2017-2024 Charlie Gordon
+  Copyright (c) 2023-2026 Ben Noordhuis
+  Copyright (c) 2023-2026 Saúl Ibarra Corretgé
+  (the full text: third_party/quickjs-ng/LICENSE)
+
+third_party/quickjs-ng/libunicode-table.h is generated from the Unicode Character Database,
+Copyright (c) 1991-2026 Unicode, Inc., under the Unicode License v3 (the text is in the file's
+header).
+
+An app that ships this package ships QuickJS's notice with it (MIT requires the copyright and
+permission notice in copies): add third_party/quickjs-ng/LICENSE to the app's licences (Flutter:
+LicenseRegistry.addLicense).
