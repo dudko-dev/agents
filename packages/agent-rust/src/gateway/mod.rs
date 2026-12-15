@@ -566,7 +566,8 @@ impl GatewayBuilder {
                     p.name
                 )));
             }
-            if config.tools.contains_key(&p.name) || names.contains(&p.name) {
+            // (A subagent's name is a tool of the agent by now, and so is an earlier pipeline's.)
+            if config.tools.contains_key(&p.name) {
                 return Err(Error::Config(format!(
                     "pipeline \"{}\" is already a tool of the agent",
                     p.name
