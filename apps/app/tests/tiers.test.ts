@@ -199,6 +199,26 @@ describe('picks per provider (recorded-shape listings)', () => {
     const picks = pickTiers('openai', openai)!
     assert.deepEqual(ids(picks), ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna'])
   })
+  test('OpenAI, December 2026: GPT-6.3 Astra / GPT-6.2 Sol / Luna; Terra is Balanced only without Sol', () => {
+    const listing = ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna'].map((id) =>
+      model(id),
+    )
+    assert.deepEqual(openaiClass('gpt-6.1-terra')?.kind, 'medium')
+    assert.deepEqual(ids(pickTiers('openai', listing)), [
+      'gpt-6.3-astra',
+      'gpt-6.2-sol',
+      'gpt-6-luna',
+    ])
+    assert.deepEqual(
+      ids(
+        pickTiers(
+          'openai',
+          listing.filter((m) => m.id !== 'gpt-6.2-sol'),
+        ),
+      ),
+      ['gpt-6.3-astra', 'gpt-6.1-terra', 'gpt-6-luna'],
+    )
+  })
   test('OpenAI without GPT-6: gpt-5.5 > gpt-5.5-mini > gpt-5-nano, the undated alias over a snapshot', () => {
     const five = openai.filter((m) => !m.id.startsWith('gpt-6'))
     assert.deepEqual(ids(pickTiers('openai', five)), ['gpt-5.5', 'gpt-5.5-mini', 'gpt-5-nano'])

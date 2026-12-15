@@ -47,6 +47,28 @@ void main() {
         ['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna'],
       );
     });
+    test('OpenAI, December 2026: 6.3 Astra / 6.2 Sol / Luna; Terra Balanced only without Sol', () {
+      final listing = [
+        for (final id in ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna']) model(id),
+      ];
+      final picks = pickTiers('openai', listing)!;
+      expect(
+        [for (final t in tiers) picks[t].model.id],
+        ['gpt-6.3-astra', 'gpt-6.2-sol', 'gpt-6-luna'],
+      );
+      final noSol = pickTiers('openai', [
+        for (final m in listing)
+          if (m.id != 'gpt-6.2-sol') m,
+      ])!;
+      expect(
+        [for (final t in tiers) noSol[t].model.id],
+        ['gpt-6.3-astra', 'gpt-6.1-terra', 'gpt-6-luna'],
+      );
+    });
+    test("Anthropic's window: Haiku 5.5 has 1M", () {
+      expect(anthropicWindow('claude-haiku-5-5'), 1000000);
+      expect(anthropicWindow('claude-haiku-4-5'), 200000);
+    });
     test('OpenRouter: the cheapest light one, said as cheapest', () {
       final picks = pickTiers('openrouter', listingOf('openrouter'))!;
       expect(
