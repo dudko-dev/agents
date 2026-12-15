@@ -141,19 +141,6 @@ pub fn html_to_text(html: &str) -> PageText {
     }
     let mut out = String::with_capacity(n);
     let mut i = 0;
-    // The next `>` at or after a position, remembered: once there is none, there is none later.
-    let mut gt: Option<Option<usize>> = None;
-    let mut next_gt = |from: usize| -> Option<usize> {
-        match gt {
-            Some(None) => None,
-            Some(Some(g)) if g >= from => Some(g),
-            _ => {
-                let found = find_byte(low, b'>', from);
-                gt = Some(found);
-                found
-            }
-        }
-    };
     // The same for each element's end tag: a page of unclosed `<script>`s searches the rest once.
     let mut ends: HashMap<String, Option<usize>> = HashMap::new();
     let mut next_end = |tag: &str, from: usize| -> Option<usize> {
@@ -178,7 +165,8 @@ pub fn html_to_text(html: &str) -> PageText {
             i = end.map_or(n, |e| e + 3);
             continue;
         }
-        let Some(close) = next_gt(lt + 1) else {
+        // Each `<` is passed once: `i` moves past the `>` it found, so no `>` is searched for twice.
+        let Some(close) = find_byte(low, b'>', lt + 1) else {
             out.push_str(&html[lt..]);
             break;
         };

@@ -1093,6 +1093,20 @@ async fn guard_input_that_is_not_a_plain_http_url_is_refused_before_anything_hap
         code_of(get(&f, "data:text/plain,hi").await),
         Some(BadProtocol)
     );
+    // The scheme is judged on its own, not only through the policy's protocols and ports: with
+    // both protocols and the URL's port allowed, another scheme with a host is still refused.
+    let wide = create_safe_fetch(&EgressPolicy {
+        allow_private_network: true,
+        protocols: vec![EgressProtocol::Https, EgressProtocol::Http],
+        ports: vec![1],
+        lookup: Some(Arc::new(|host: String| {
+            Box::pin(async move { Err(format!("no lookup expected, got {host}")) })
+        })),
+        ..policy()
+    });
+    for url in ["gopher://example.com:1/", "ftp://example.com:1/"] {
+        assert_eq!(code_of(get(&wide, url).await), Some(BadProtocol), "{url}");
+    }
 }
 
 // ── no proxy from the environment ────────────────────────────────────────────
