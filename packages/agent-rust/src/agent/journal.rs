@@ -842,6 +842,9 @@ impl JournalSession {
 
 /// Where a model call is in the run.
 pub(crate) struct ModelCallAt {
+    /// Made inside a tool call (`<call>.m<k>`): looked up when that call's reply was replayed,
+    /// and never the run's own place in the journal.
+    inside: bool,
     base: String,
     n: usize,
     position: String,
@@ -1238,7 +1241,12 @@ impl JournalScope {
         Ok(())
     }
 
-    fn begin_model_call(&self, stage: &'static str, options: &CallOptions) -> Result<ModelCallAt> {
+    fn begin_model_call(
+        &self,
+        stage: &'static str,
+        options: &CallOptions,
+        inside: Option<&CallRef>,
+    ) -> Result<ModelCallAt> {
         // The end of a tool round with a pending call: the next model call is not made.
         if self.state.lock().unwrap().pending_round {
             return Err(self.park());
@@ -1246,10 +1254,17 @@ impl JournalScope {
         let hash = request_hash(options);
         let (base, n, look_up) = {
             let mut s = self.state.lock().unwrap();
-            s.loose = None;
-            let base = format!("{}{}.", self.prefix, s.segment);
+            let (base, look_up) = match inside {
+                // A call made inside a tool call is looked up when that call's reply was
+                // replayed; the calls of the run itself until the run is live.
+                Some(call) => (format!("{}.m", call.position), call.replay),
+                None => {
+                    s.loose = None;
+                    (format!("{}{}.", self.prefix, s.segment), !s.live)
+                }
+            };
             let n = s.counts.get(&base).copied().unwrap_or(0);
-            (base, n, !s.live)
+            (base, n, look_up)
         };
         let position = format!("{base}{n}");
         let mut hit = None;
@@ -1273,13 +1288,16 @@ impl JournalScope {
                 .find(|e| e.stage == stage && e.hash == hash)
                 .map(|e| (*e).clone());
             if hit.is_none() {
-                self.state.lock().unwrap().live = true;
+                if inside.is_none() {
+                    self.state.lock().unwrap().live = true;
+                }
                 if !here.is_empty() {
                     self.diverge(&position, "model", Some(stage));
                 }
             }
         }
         Ok(ModelCallAt {
+            inside: inside.is_some(),
             base,
             n,
             position,
@@ -1301,6 +1319,11 @@ impl JournalScope {
                     replay,
                 ),
             );
+        }
+        // A call inside a tool call: the run's numbering of a text reply's calls goes on
+        // untouched.
+        if at.inside {
+            return;
         }
         s.loose = ids.is_empty().then(|| Loose {
             position: at.position.clone(),
@@ -1516,6 +1539,12 @@ impl JournalScope {
         Ok(())
     }
 
+    /// The id of the item the call would park as.
+    pub(crate) fn item_id_of(&self, at: &ToolCallAt) -> String {
+        self.session
+            .item_id(&at.call.position, &at.call.parent, &at.hash)
+    }
+
     /// A call deferred on an earlier attempt: answered from `answers` (cleaned, recorded, then
     /// what the model is shown), or pending again.
     pub(crate) async fn answer_deferred(
@@ -1523,6 +1552,7 @@ impl JournalScope {
         at: &ToolCallAt,
         entry: &JournalPendingEntry,
         shown: &(dyn Fn(Value) -> futures::future::BoxFuture<'static, Value> + Send + Sync),
+        words: Option<&(dyn Fn(&Value, &str) -> Value + Send + Sync)>,
     ) -> Result<Value> {
         let s = &self.session;
         let id = entry.item.id().to_string();
@@ -1530,7 +1560,20 @@ impl JournalScope {
             self.hold_item(entry.item.clone(), &at.call.position);
             return Ok(Value::String(PENDING_OUTPUT.into()));
         };
-        s.st.lock().unwrap().used.insert(id);
+        s.st.lock().unwrap().used.insert(id.clone());
+        // The tool words the answer itself (a question: checked, announced); what it makes is
+        // recorded like any result.
+        if let Some(words) = words {
+            let given = match answer.get("error") {
+                Some(_) => answer.clone(),
+                None => json!({"output": clean_json(answer.get("output").unwrap_or(&Value::Null))}),
+            };
+            let made = words(&given, &id);
+            let model = shown(made.clone()).await;
+            self.record_tool_result(at, &Ok(made.clone()), Some(model), 0, true)
+                .await?;
+            return Ok(made);
+        }
         if let Some(error) = answer.get("error") {
             let message = clean_text(error.as_str().unwrap_or(""), JOURNAL_ERROR_CHARS);
             let mut e = self.tool_entry(at, false);
@@ -1557,13 +1600,30 @@ impl JournalScope {
         tool: &str,
         input: &Value,
     ) -> JournalQuestion {
+        self.question_of(call, "tool", tool, input, None)
+    }
+
+    /// [`JournalScope::question`] of a kind (`tool` | `skill`: an MCP skill's consent card,
+    /// whose `skill` is hashed with it).
+    pub(crate) fn question_of(
+        self: &Arc<Self>,
+        call: &Arc<CallRef>,
+        kind: &str,
+        tool: &str,
+        input: &Value,
+        skill: Option<&Value>,
+    ) -> JournalQuestion {
         let s = &self.session;
         let position = format!(
             "{}.q{}",
             call.position,
             call.questions.fetch_add(1, Ordering::SeqCst)
         );
-        let hash = journal_hash(&json!({"kind": "tool", "tool": tool, "input": input}));
+        let mut what = json!({"kind": kind, "tool": tool, "input": input});
+        if let Some(skill) = skill {
+            what["skill"] = skill.clone();
+        }
+        let hash = journal_hash(&what);
         let id = s.item_id(&position, &call.parent, &hash);
         let mine: Vec<&JournalEntry> = s
             .by_position
@@ -1663,6 +1723,8 @@ pub(crate) struct JournaledModel {
     pub inner: Arc<dyn LanguageModel>,
     pub stage: &'static str,
     pub scope: Arc<JournalScope>,
+    /// A model a tool calls inside its own call (`ToolRun::model`): journaled under it.
+    pub inside: Option<Arc<CallRef>>,
 }
 
 #[async_trait]
@@ -1676,7 +1738,9 @@ impl LanguageModel for JournaledModel {
     }
 
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream> {
-        let at = self.scope.begin_model_call(self.stage, &options)?;
+        let at = self
+            .scope
+            .begin_model_call(self.stage, &options, self.inside.as_deref())?;
         if let Some(hit) = &at.hit {
             self.scope.replayed(&at, hit);
             let parts = parts_of(&hit.response);
@@ -1730,7 +1794,9 @@ impl LanguageModel for JournaledModel {
     }
 
     async fn do_generate(&self, options: CallOptions) -> Result<ModelResponse> {
-        let at = self.scope.begin_model_call(self.stage, &options)?;
+        let at = self
+            .scope
+            .begin_model_call(self.stage, &options, self.inside.as_deref())?;
         if let Some(hit) = &at.hit {
             self.scope.replayed(&at, hit);
             let mut out = ModelResponse::default();
@@ -1815,6 +1881,7 @@ mod tests {
                 vec![],
                 CancellationToken::new(),
             )),
+            inside: None,
         }
     }
 

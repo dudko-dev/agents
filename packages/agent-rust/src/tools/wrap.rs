@@ -210,6 +210,9 @@ pub struct ToolRun {
     /// The call's place in the run's journal: a run started inside it (a helper, an in-process
     /// subagent) journals under it.
     pub(crate) journal: Option<crate::agent::journal::JournalCall>,
+    /// The id of the item this call would park as (`persistence.journal`): a question asked in
+    /// it uses it as its own, so the host answers the question it saw.
+    pub(crate) item_id: Option<String>,
 }
 
 impl ToolRun {
@@ -228,6 +231,7 @@ impl ToolRun {
             step: None,
             subagent: None,
             journal: None,
+            item_id: None,
             shared: Arc::new(RunShared {
                 emit: Arc::new(emit),
                 step: Mutex::new(None),
@@ -272,6 +276,52 @@ impl ToolRun {
     /// Count tokens a tool spent, under the phase it names (`search` for a grounded web search).
     pub fn add_usage_as(&self, usage: &Usage, phase: &str) {
         (self.shared.add_usage)(usage, phase)
+    }
+
+    /// `model` as a call this tool makes inside its own call is made (the Node core's model
+    /// calls inside a tool call, `<call>.m<k>` in the journal): under the run's shared limits
+    /// (`stage` is the hooks' stage), and with `persistence.journal` recorded under this call -
+    /// a resume that replays the call's reply answers it from the record, the model not asked
+    /// again. Outside a run, or a run without either, it is `model` itself. The Node core does
+    /// this for every model a tool calls inside a run (AsyncLocalStorage); here the tool asks
+    /// for it, as it reaches its run through its context.
+    pub fn model(
+        &self,
+        model: Arc<dyn crate::llm::model::LanguageModel>,
+        stage: &'static str,
+    ) -> Arc<dyn crate::llm::model::LanguageModel> {
+        let outer = &self.shared.outer;
+        let emit = self.shared.emit.clone();
+        let model = crate::shared_limits::limited(
+            &model,
+            stage,
+            outer.shared_limits.as_ref(),
+            Some(&outer.root_run_id),
+            Arc::new(move |message: String| {
+                emit(AgentEvent::Log {
+                    level: "warn".into(),
+                    message,
+                })
+            }),
+        );
+        match &self.journal {
+            // Only a call of this run's own journal scope (the Node core's `call.scope === scope`).
+            Some(call)
+                if self
+                    .shared
+                    .journal
+                    .as_ref()
+                    .is_some_and(|j| Arc::ptr_eq(j, &call.scope)) =>
+            {
+                Arc::new(crate::agent::journal::JournaledModel {
+                    inner: model,
+                    stage,
+                    scope: call.scope.clone(),
+                    inside: Some(call.call.clone()),
+                })
+            }
+            _ => model,
+        }
     }
 
     /// Cancelled when the run stops.
@@ -381,7 +431,19 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         let answered = match &at.state {
                             CallState::Replay(hit) => crate::agent::journal::replayed_result(hit),
                             CallState::Pending(entry) => {
-                                journal.answer_deferred(at, entry, &shown_of).await
+                                // A question parked on: its answer is checked against the
+                                // question and worded for the model, as a live one is.
+                                let (asked, emit) = (input.clone(), shared.emit.clone());
+                                let words = move |answer: &serde_json::Value, id: &str| {
+                                    serde_json::Value::String(
+                                        crate::tools::ask_user::answer_parked_question(
+                                            &asked, answer, id, &*emit,
+                                        ),
+                                    )
+                                };
+                                let words: Option<&(dyn Fn(&serde_json::Value, &str) -> serde_json::Value + Send + Sync)> =
+                                    (name == crate::tools::ask_user::ASK_USER_TOOL).then_some(&words);
+                                journal.answer_deferred(at, entry, &shown_of, words).await
                             }
                             CallState::Live => unreachable!(),
                         };
@@ -447,6 +509,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                     input: &input,
                                     read_only,
                                     step: step.clone(),
+                                    run_id: Some(shared.run_id.clone()),
                                     subagent: shared.subagent.clone(),
                                     tool_call_id: Some(ctx.tool_call_id.clone()),
                                     code_execution,
@@ -504,6 +567,10 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         step: step.clone(),
                         subagent: shared.subagent.clone(),
                         shared: shared.clone(),
+                        item_id: match (&journal, &at) {
+                            (Some(j), Some(at)) => Some(j.item_id_of(at)),
+                            _ => None,
+                        },
                         journal: call.clone(),
                     });
                     inner(

@@ -668,7 +668,23 @@ result - without holding a process: it parks, and a later resume goes on with th
   call the run's model did not ask for) the call fails instead, saying so.
 - The approval handler answers `ToolApprovalDecision::park()`: the question is on record with
   a stable id (`tool.approval-resolved` with `parked: true`), and the run parks the same way.
-  Without a journal that is a denial ("cannot park: ...").
+  Without a journal that is a denial ("cannot park: ..."). The request names the run
+  (`runId`).
+- The `ask_user` handler answers `AskUserAnswer::Park` (the Node core's `{ park: true }`): the
+  call is pending, its item's id is the question's (`user.question-asked`) and its `note` the
+  question with its options and how to answer. The answer, `{output: {choice: [...]} | {other}
+  | {declined: true}}` or `{error}`, is checked against the question as a live one is
+  (`user.question-answered`; one that does not fit is `invalid-answer`, an error
+  `handler-error`) and worded for the model. Without a journal the question counts as not
+  answered (`reason: "cannot-park"`).
+- An MCP skill's consent card (`load_skill`, `read_skill_file`) answered `park()` parks the
+  same way, with a stable id and the skill on the request; the answer decides the skill. A card
+  the planner's pick raises is not a tool call and cannot wait: there `park()` is a refusal
+  ("cannot park: ...").
+- A model call a tool makes itself through `ToolRun::model(model, stage)` (the Node core's
+  `.m<k>`): under the run's shared limits, and with a journal recorded under the tool's call
+  (`<call position>.m<k>`); a resume that runs the call again (its reply replayed) answers it
+  from the record.
 - A helper's or an in-process subagent's call that parks parks the run that called it. An
   in-process subagent parked by a journal of its own (the calling run has none) is an error: only
   the run the host started can wait.
@@ -812,11 +828,8 @@ Nothing of these is in the public API, half-made or as a stub:
   servers behind its tools), human nodes (the planner is told there is no
   person to hand a node to - as in the Node core).
 - **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
-  (static subagents, pipelines), visitor auth, the page context. **Of the journal**: a model
-  call a tool makes inside its own call (the Node core's `.m<k>` positions: there is no ambient
-  run context in Rust), `ask_user` answered by parking (`{ park: true }` from the host's
-  handler), an MCP skill's consent card that parks, and the Node core's `outputSanitizer`
-  applied to a parked item's input. Of the shared limits: a subagent child's calls in a
+  (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node core's
+  `outputSanitizer` applied to a parked item's input. Of the shared limits: a subagent child's calls in a
   worker thread (the Node core asks the calling run's hooks over the worker's port; there is
   no worker isolation here, and a remote dispatch is the host's - the Node core asks no hooks
   for it either).
@@ -846,7 +859,9 @@ Nothing of these is in the public API, half-made or as a stub:
   the agent is, not on the first question.
 - **A tool reaches its run through its context**, not through ambient state: `execute` gets a
   `ToolCallContext` with `run: Option<Arc<ToolRun>>` (the run's id, the current step, `emit`,
-  `add_usage`, the cancel token). There is no AsyncLocalStorage / Zone in Rust.
+  `add_usage`, the cancel token). There is no AsyncLocalStorage / Zone in Rust. So a model a tool
+  calls itself is journaled and held to the shared limits only when the tool asks for it with
+  `ToolRun::model(model, stage)`: the Node core does it for every model called inside a tool call.
 - **Cancellation** is a `CancellationToken` (`RunOptions.cancel`, `ToolCallContext.cancel`, the
   handlers' second argument), not an AbortSignal.
 - **`shared_limits` is asked once per call, its retries included**: a provider's retries of a
@@ -894,8 +909,7 @@ Nothing of these is in the public API, half-made or as a stub:
   `[A-Za-z0-9_-]`) on every run that gives one, with or without a store. `SubagentInfo` has no `profile` (static subagents are not ported).
 - **The call journal**: a model entry's stage is the model slot (`planner`, `executor`,
   `synthesizer`); a tool's whole result is kept. A tool that runs a run inside it is marked
-  with `AgentTool::journal_rerun` (the Node core's `markJournalRerun`). A parked approval's
-  request has no `runId` (the item's place is the run that parked). `RunSnapshot.history` (the conversation, written
+  with `AgentTool::journal_rerun` (the Node core's `markJournalRerun`). `RunSnapshot.history` (the conversation, written
   only with a journal) is this crate's addition: the other cores ignore the field.
 - **Elicitation's settings cannot be wrong**: `McpElicitationOptions` takes `Option<NonZeroU32>`
   caps and a `u64` time limit, so the other cores' configuration errors have nothing to refuse

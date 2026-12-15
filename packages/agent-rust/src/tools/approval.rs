@@ -58,6 +58,8 @@ pub struct ToolApprovalRequest {
     pub input: Value,
     pub read_only: bool,
     pub step: Option<PlanStep>,
+    /// The run that asks (the cores' `runId`): a parked item's request names it too.
+    pub run_id: Option<String>,
     pub subagent: Option<SubagentRef>,
     /// The rule that asked, when an explicit `ask` rule did.
     pub rule: Option<String>,
@@ -134,6 +136,9 @@ pub(crate) fn request_json(req: &ToolApprovalRequest) -> Value {
             serde_json::to_value(step).unwrap_or(Value::Null),
         );
     }
+    if let Some(id) = &req.run_id {
+        o.insert("runId".into(), Value::String(id.clone()));
+    }
     if let Some(s) = &req.subagent {
         o.insert(
             "subagent".into(),
@@ -148,6 +153,9 @@ pub(crate) fn request_json(req: &ToolApprovalRequest) -> Value {
     }
     if let Some(r) = &req.rule {
         o.insert("rule".into(), Value::String(r.clone()));
+    }
+    if let Some(skill) = &req.skill {
+        o.insert("skill".into(), skill.clone());
     }
     Value::Object(o)
 }
@@ -333,6 +341,8 @@ pub struct GatedCall<'a> {
     pub input: &'a Value,
     pub read_only: bool,
     pub step: Option<PlanStep>,
+    /// The run that asks.
+    pub run_id: Option<String>,
     pub subagent: Option<SubagentRef>,
     pub tool_call_id: Option<String>,
     /// The tool runs code.
@@ -433,6 +443,7 @@ pub(crate) async fn gate_tool_call_in(
         input: call.input.clone(),
         read_only: call.read_only,
         step: call.step,
+        run_id: call.run_id,
         subagent: call.subagent,
         rule: by_rule
             .filter(|(_, p)| *p == ToolPermission::Ask)
@@ -555,12 +566,66 @@ pub async fn ask_mcp_skill_consent(
     events: ApprovalEvents<'_>,
     cancel: &CancellationToken,
 ) -> Result<McpSkillAnswer> {
-    let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
-    let id = format!(
-        "approval-{}-{seq}",
-        crate::util::base36(crate::util::now_ms())
-    );
+    ask_mcp_skill_consent_in(
+        state,
+        McpSkillQuestion {
+            input,
+            skill,
+            step,
+            run_id: None,
+            subagent,
+        },
+        events,
+        cancel,
+        Err("parking a run needs config.persistence.journal"),
+        &|_| {},
+    )
+    .await
+}
+
+/// What an MCP skill's consent card is about, and who asks.
+pub(crate) struct McpSkillQuestion {
+    pub input: Value,
+    pub skill: Value,
+    pub step: Option<PlanStep>,
+    pub run_id: Option<String>,
+    pub subagent: Option<SubagentRef>,
+}
+
+/// [`ask_mcp_skill_consent`] with the run's journal: the card's id is stable (its place in the
+/// tool call that loads the skill), an answer on record or given with a resume is used, and a
+/// `park()` decision parks the run ([`Error::RunParked`]) - or why it cannot park. `parked`
+/// hears the card's id when the run parks on it.
+pub(crate) async fn ask_mcp_skill_consent_in(
+    state: &ApprovalState,
+    q: McpSkillQuestion,
+    events: ApprovalEvents<'_>,
+    cancel: &CancellationToken,
+    journal: std::result::Result<&crate::agent::journal::JournalCall, &str>,
+    parked: &(dyn Fn(&str) + Send + Sync),
+) -> Result<McpSkillAnswer> {
     let name = crate::skills::LOAD_SKILL_TOOL;
+    // persistence.journal: the question's stable id, and what is on record for it.
+    let (question, refusal) = match journal {
+        Ok(j) => (
+            Some(
+                j.scope
+                    .question_of(&j.call, "skill", name, &q.input, Some(&q.skill)),
+            ),
+            "",
+        ),
+        Err(refusal) => (None, refusal),
+    };
+    let id = match &question {
+        Some(q) => q.id.clone(),
+        None => {
+            let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+            format!(
+                "approval-{}-{seq}",
+                crate::util::base36(crate::util::now_ms())
+            )
+        }
+    };
     let refused = |reason: String, by: &'static str| {
         (events.resolved)(&id, name, false, Some(&reason), true);
         McpSkillAnswer {
@@ -570,63 +635,115 @@ pub async fn ask_mcp_skill_consent(
             by,
         }
     };
-    let Some(on_request) = state.config.on_request.clone() else {
+    let known = question
+        .as_ref()
+        .and_then(|q| q.recorded.clone().or_else(|| q.given.clone()));
+    let waits = question.as_ref().is_some_and(|q| q.pending);
+    let on_request = state.config.on_request.clone();
+    if on_request.is_none() && known.is_none() && !waits {
         return Ok(refused(
             "no approval handler configured".into(),
             "no-handler",
         ));
-    };
+    }
     let req = ToolApprovalRequest {
         id: id.clone(),
         tool_name: name.to_string(),
-        input,
+        input: q.input,
         read_only: true,
-        step,
-        subagent,
+        step: q.step,
+        run_id: q.run_id,
+        subagent: q.subagent,
         rule: None,
         tool_call_id: None,
-        skill: Some(skill),
+        skill: Some(q.skill),
         mcp_skills: None,
     };
     (events.requested)(&req);
-    let asked = CancellationToken::new();
-    let answer = on_request(req, asked.clone());
-    let timeout = async {
-        if state.timeout_ms > 0 {
-            tokio::time::sleep(std::time::Duration::from_millis(state.timeout_ms)).await
-        } else {
-            futures::future::pending::<()>().await
-        }
-    };
-    let decision = tokio::select! {
-        biased;
-        _ = cancel.cancelled() => Err(Error::Aborted("the run was stopped while waiting for approval".into())),
-        d = answer => d,
-        _ = timeout => Err(Error::Timeout(format!("no approval decision within {} ms", state.timeout_ms))),
-    };
-    match decision {
-        // Parking a skill's consent is not ported (the README says so): a refusal.
-        Ok(d) if d.park => Ok(refused(
-            "cannot park: the question is not asked from a tool call of the run, so it cannot wait"
-                .into(),
-            "no-answer",
-        )),
-        Ok(d) => {
-            (events.resolved)(&id, name, d.approved, d.reason.as_deref(), false);
-            Ok(McpSkillAnswer {
-                approved: d.approved,
-                remember: d.remember,
-                reason: d.reason,
-                by: "person",
-            })
-        }
-        Err(err) => {
-            asked.cancel();
-            let answer = refused(err.to_string(), "no-answer");
-            if cancel.is_cancelled() {
-                return Err(err);
-            }
-            Ok(answer)
-        }
+    let shown = request_json(&req);
+    async fn park(
+        q: &crate::agent::journal::JournalQuestion,
+        shown: Value,
+        id: &str,
+        parked: &(dyn Fn(&str) + Send + Sync),
+    ) -> Result<McpSkillAnswer> {
+        q.park(shown).await?;
+        parked(id);
+        Err(Error::RunParked)
     }
+    let decision = match (&question, known) {
+        (Some(q), None) if waits => return park(q, shown, &id, parked).await,
+        (Some(_), Some(k)) => ToolApprovalDecision {
+            approved: k.approved,
+            reason: k.reason,
+            remember: k.remember == Some(true),
+            park: false,
+        },
+        _ => {
+            let Some(on_request) = on_request else {
+                return Ok(refused(
+                    "no approval handler configured".into(),
+                    "no-handler",
+                ));
+            };
+            let asked = CancellationToken::new();
+            let answer = on_request(req, asked.clone());
+            let timeout = async {
+                if state.timeout_ms > 0 {
+                    tokio::time::sleep(std::time::Duration::from_millis(state.timeout_ms)).await
+                } else {
+                    futures::future::pending::<()>().await
+                }
+            };
+            let decision = tokio::select! {
+                biased;
+                _ = cancel.cancelled() => Err(Error::Aborted("the run was stopped while waiting for approval".into())),
+                d = answer => d,
+                _ = timeout => Err(Error::Timeout(format!("no approval decision within {} ms", state.timeout_ms))),
+            };
+            match decision {
+                Ok(d) if d.park => {
+                    // Parking needs the journal and a tool call to come back to: elsewhere it
+                    // is a refusal.
+                    return match &question {
+                        Some(q) => park(q, shown, &id, parked).await,
+                        None => Ok(refused(format!("cannot park: {refusal}"), "no-answer")),
+                    };
+                }
+                Ok(d) => d,
+                Err(err) => {
+                    asked.cancel();
+                    let answer = refused(err.to_string(), "no-answer");
+                    if cancel.is_cancelled() {
+                        return Err(err);
+                    }
+                    return Ok(answer);
+                }
+            }
+        }
+    };
+    // On record before the skill goes on: a crash after the answer does not ask again.
+    if let Some(q) = &question
+        && q.recorded.is_none()
+    {
+        q.record(&crate::agent::journal::JournalApproval {
+            approved: decision.approved,
+            reason: decision.reason.clone(),
+            remember: decision.remember.then_some(true),
+        })
+        .await?;
+    }
+    (events.resolved)(
+        &id,
+        name,
+        decision.approved,
+        decision.reason.as_deref(),
+        false,
+    );
+    Ok(McpSkillAnswer {
+        approved: decision.approved,
+        remember: decision.remember,
+        reason: decision.reason,
+        by: "person",
+    })
 }

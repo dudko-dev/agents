@@ -17,7 +17,7 @@ use crate::mcp::skills::{
     mcp_skill_preamble, mcp_skill_room_refusal, mcp_skill_uri_refusal, record_mcp_skill_consent,
     resolve_mcp_skill_server, select_mcp_skills,
 };
-use crate::tools::approval::{ApprovalEvents, ask_mcp_skill_consent};
+use crate::tools::approval::{ApprovalEvents, McpSkillQuestion, ask_mcp_skill_consent_in};
 use crate::tools::tool::{AgentTool, ToolCallContext, define_tool};
 use crate::tools::wrap::RunShared;
 use crate::util::clip;
@@ -582,6 +582,7 @@ pub(crate) async fn acquire_mcp_skill(
     book: &SkillBook,
     name: &str,
     run: Option<&RunShared>,
+    call: Option<&crate::agent::journal::JournalCall>,
     cancel: &CancellationToken,
 ) -> Result<()> {
     let Some(mcp) = book.mcp_state(name) else {
@@ -692,17 +693,20 @@ pub(crate) async fn acquire_mcp_skill(
             snapshot_listed: fetched.snapshot.map(|s| s.listed),
         },
     );
-    let (emit, emit2) = (run.emit.clone(), run.emit.clone());
+    let (emit, emit2, emit3) = (run.emit.clone(), run.emit.clone(), run.emit.clone());
     let step = run.step.lock().unwrap().clone();
     let answer = {
         // The run's clock is stopped while a person decides.
         let _pause = run.clock.pause();
-        ask_mcp_skill_consent(
+        ask_mcp_skill_consent_in(
             &run.approval,
-            json!({"name": name}),
-            view,
-            step,
-            run.subagent.clone(),
+            McpSkillQuestion {
+                input: json!({"name": name}),
+                skill: view,
+                step,
+                run_id: Some(run.run_id.clone()),
+                subagent: run.subagent.clone(),
+            },
             ApprovalEvents {
                 requested: &move |req| {
                     emit(AgentEvent::ToolApprovalRequested {
@@ -730,6 +734,25 @@ pub(crate) async fn acquire_mcp_skill(
                 },
             },
             cancel,
+            // Parked only from the tool call that loads it (`load_skill`, `read_skill_file`):
+            // the planner's picks and a resume's are not asked from a tool call.
+            match (call, &run.journal) {
+                (Some(c), _) => Ok(c),
+                (None, Some(_)) => {
+                    Err("the question is not asked from a tool call of the run, so it cannot wait")
+                }
+                (None, None) => Err("parking a run needs config.persistence.journal"),
+            },
+            &move |id| {
+                emit3(AgentEvent::ToolApprovalResolved {
+                    id: id.to_string(),
+                    name: LOAD_SKILL_TOOL.to_string(),
+                    approved: false,
+                    reason: Some(crate::tools::approval::PARKED_REASON.into()),
+                    automatic: false,
+                    parked: true,
+                })
+            },
         )
         .await?
     };
@@ -843,7 +866,14 @@ pub(crate) fn create_read_skill_file_tool(book: Arc<SkillBook>) -> AgentTool {
                     .and_then(|s| s.skills.as_deref())
                     .is_some_and(|state| book.mcp_allowed(&mcp, state));
                 if !allowed {
-                    acquire_mcp_skill(&book, &name, shared.as_deref(), &ctx.cancel).await?;
+                    acquire_mcp_skill(
+                        &book,
+                        &name,
+                        shared.as_deref(),
+                        ctx.run.as_ref().and_then(|r| r.journal.as_ref()),
+                        &ctx.cancel,
+                    )
+                    .await?;
                 }
                 let loaded = mcp.loaded.lock().unwrap().clone();
                 let Some(loaded) = loaded else {
@@ -944,7 +974,14 @@ pub(crate) fn create_load_skill_tool(book: Arc<SkillBook>) -> AgentTool {
             // An MCP server's skill: its SKILL.md is read and verified now (fails on a
             // mismatch), and enters the context only once the person let it in.
             let shared = ctx.run.as_ref().map(|r| r.shared.clone());
-            acquire_mcp_skill(&book, &name, shared.as_deref(), &ctx.cancel).await?;
+            acquire_mcp_skill(
+                        &book,
+                        &name,
+                        shared.as_deref(),
+                        ctx.run.as_ref().and_then(|r| r.journal.as_ref()),
+                        &ctx.cancel,
+                    )
+                    .await?;
             let skill = find_skill(&book, &name)?;
             let files = match book.mcp_state(&name) {
                 Some(m) => json!({

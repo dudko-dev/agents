@@ -1561,6 +1561,7 @@ impl Agent {
                         inner: model,
                         stage,
                         scope: scope.clone(),
+                        inside: None,
                     }) as Arc<dyn LanguageModel>,
                     None => model,
                 }
@@ -2042,9 +2043,14 @@ impl Run<'_> {
         if let (Some(r), Some(book), Some(state)) = (&resumed, &core.book, &self.ctx.shared.skills)
         {
             for name in &r.skills {
-                if let Err(e) =
-                    acquire_mcp_skill(book, name, Some(&self.ctx.shared), &self.ctx.shared.cancel)
-                        .await
+                if let Err(e) = acquire_mcp_skill(
+                    book,
+                    name,
+                    Some(&self.ctx.shared),
+                    None,
+                    &self.ctx.shared.cancel,
+                )
+                .await
                 {
                     self.check_abort()?;
                     self.ctx
@@ -2167,6 +2173,7 @@ impl Run<'_> {
                         book,
                         name,
                         Some(&self.ctx.shared),
+                        None,
                         &self.ctx.shared.cancel,
                     )
                     .await
