@@ -55,8 +55,8 @@ pub use agent::{
 };
 pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
 pub use config::{
-    AgentConfig, ExecutorTiersConfig, LoggerSink, Planning, PromptCacheOptions, ReplanAfter,
-    Synthesize, ToolSelectionStrategy,
+    AgentConfig, ExecutorTiersConfig, LoggerSink, OUTPUT_SANITIZER_PLACEHOLDER, OutputSanitizer,
+    Planning, PromptCacheOptions, ReplanAfter, Synthesize, ToolSelectionStrategy,
 };
 pub use decision::{
     DecisionAnswer, DecisionConfig, DecisionModel, DecisionOption, DecisionQuestion, DecisionUsage,

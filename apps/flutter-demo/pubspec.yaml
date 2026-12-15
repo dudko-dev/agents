@@ -40,6 +40,8 @@ dependencies:
   # A skill's .zip / .skill: its pure-Dart Inflate (MIT), under the demo's own reader and bounds
   # (lib/skills/unzip.dart).
   archive: ^4.7.1
+  # A backup's keys under a passphrase: PBKDF2-SHA-256 and AES-GCM (MIT; already in the graph).
+  pointycastle: ^4.0.0
 
 dev_dependencies:
   flutter_secure_storage: ^11.2.0

@@ -43,6 +43,9 @@ import 'device_models.dart';
 import 'distribution.dart';
 import 'engines/sql.dart';
 import 'mcp_screen.dart';
+import 'backup/backup_section.dart';
+import 'backup/io.dart';
+import 'backup/keys.dart' show DeriveKey, pbkdf2Sha256;
 import 'privacy/consent.dart';
 import 'privacy/privacy_ui.dart';
 import 'settings/agent_config.dart';
@@ -68,6 +71,9 @@ class DemoDeps {
     this.options = const {},
     this.createAgentWith,
     this.pickSkillFile,
+    this.saveBackup,
+    this.pickBackup,
+    this.backupDerive,
     this.openLink,
     this.remoteClient,
     this.listingClient,
@@ -106,6 +112,15 @@ class DemoDeps {
 
   /// The platform's file picker for a skill's `.md`, `.zip` or `.skill`.
   final PickSkillFile? pickSkillFile;
+
+  /// Saves a backup (a download on the web, a save dialog elsewhere); null: no "Back up".
+  final SaveBackupFile? saveBackup;
+
+  /// The platform's file picker for a backup; null: no "Restore from a backup".
+  final PickBackupFile? pickBackup;
+
+  /// The backup passphrase's key derivation (a test's fast one; null: PBKDF2-SHA256).
+  final DeriveKey? backupDerive;
 
   /// The HTTP client of an agent on a server (a test's; null: the platform's).
   final http.Client? remoteClient;
@@ -196,6 +211,25 @@ class DemoAppState extends State<DemoApp> {
   late final UserSkillsStore _skills = UserSkillsStore(_deps.db, [
     for (final s in builtinSkills) s.name,
   ]);
+
+  /// Settings → App and data → Backup: what it reads and writes, and how.
+  late final BackupDeps _backup = BackupDeps(
+    io: DemoBackupIo(
+      db: _deps.db,
+      vault: _deps.vault,
+      mcpServers: _deps.mcp,
+      factStore: _facts,
+      skillStore: _skills,
+      workspace: _files,
+    ),
+    save: _deps.saveBackup,
+    pick: _deps.pickBackup,
+    builtinSkills: [for (final s in builtinSkills) s.name],
+    readLast: () => readLastBackup(_deps.db),
+    writeLast: (at) => writeLastBackup(_deps.db, at),
+    onRestored: _restart,
+    derive: _deps.backupDerive ?? pbkdf2Sha256,
+  );
 
   /// Why the last Undo of a memory card did not go through, by the card.
   final Map<String, String> _undoProblems = {};
@@ -1284,6 +1318,28 @@ class DemoAppState extends State<DemoApp> {
     await _keysChanged();
   }
 
+  /// After a restore ("Restart the app"): the agent and the chat let go, and every store read
+  /// again - the settings, the model choices, the keys, the listings, the notes, the skills, the
+  /// MCP servers - as the app's page reload does.
+  Future<void> _restart() async {
+    _disconnectServer();
+    await _facts.reload();
+    await _skills.reload();
+    if (!mounted) return;
+    final old = _controller;
+    old?.removeListener(_controllerChanged);
+    setState(() {
+      _controller = null;
+      _source = null;
+      _activeId = null;
+      _built = '';
+      _stack = [];
+    });
+    old?.dispose();
+    await _open();
+    await _keysChanged();
+  }
+
   /// App and data → Delete everything on this device: the keys, the settings, the chats, the
   /// files, the notebook, the MCP servers.
   Future<void> _deleteEverything(BuildContext context) async {
@@ -1295,6 +1351,12 @@ class DemoAppState extends State<DemoApp> {
           'device. This cannot be undone.',
       confirm: 'Delete everything',
       danger: true,
+      first: _deps.saveBackup == null
+          ? null
+          : (
+              label: 'Back up first',
+              onPressed: () => unawaited(showBackupDialog(context, _backup)),
+            ),
     );
     if (!go || !mounted) return;
     _disconnectServer();
@@ -1394,6 +1456,7 @@ class DemoAppState extends State<DemoApp> {
             connected: connected,
             onPick: _openConnect,
             tools: [_language(compact: true)],
+            restore: _deps.pickBackup == null ? null : RestoreStart(deps: _backup),
           )
         : _chat(context, tokens);
     return Navigator(
@@ -2089,6 +2152,7 @@ class DemoAppState extends State<DemoApp> {
           ToolsSection(runSql: _settings.runSql, onRunSql: (on) => _update({'runSql': on})),
           _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
+          BackupSection(deps: _backup),
           AppSection(
             title: 'Your data',
             children: [

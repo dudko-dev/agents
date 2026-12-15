@@ -1,0 +1,369 @@
+// Writing a checked backup (`read.dart`) into the demo's stores, after the person said so (the
+// app's `backup/restore.ts`). Each part is all or nothing: it was checked whole before anything
+// is written, and a write that fails half way undoes what that part wrote - the part is then
+// failed, and the others go on. Nothing of the person's is lost to a restore:
+//
+// - chats are merged by id: of two with one id, the one updated later stays;
+// - a file never replaces one: a name that is taken gets a free one beside it, and a file with
+//   the very same bytes is not written twice;
+// - a skill of a name the person has is replaced only when they said so;
+// - an MCP server already in the list (its address) stays as it is;
+// - a note the assistant has already is not added twice, and when the notes are full the rest is
+//   left out (counted, and said);
+// - a lesson of a name the assistant has here stays as it is here;
+// - a provider key saved here stays (this device has its own);
+// - the settings and the model choice are the backup's (the dialog says so first).
+
+import 'dart:typed_data';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+
+import '../memory/facts.dart';
+import '../skills/import.dart';
+import 'format.dart';
+import 'read.dart';
+
+/// Where a backup is written (the demo's stores: `io.dart`; fakes in the tests).
+abstract class RestoreTarget {
+  Future<ChatRecord?> chat(String id);
+  Future<void> putChat(ChatRecord record);
+  Future<void> deleteChat(String id);
+  Future<List<StoredMessage>> memory(String id);
+  Future<void> setMemory(String id, List<StoredMessage> messages);
+
+  Future<void> writeSettings(Map<String, Object?> set);
+  Future<void> writeModel(Map<String, Object?> stored);
+
+  Future<List<SkillDraft>> ownSkills();
+
+  /// Null when it was kept; its refusal in words otherwise.
+  Future<String?> saveSkill(SkillDraft skill, {required bool replace});
+  Future<void> removeSkill(String name);
+
+  List<McpServerSpec> servers();
+  Future<void> addServer(McpServerSpec spec, Map<String, String>? headers);
+  Future<void> removeServer(String name);
+
+  /// The note put back, or its problem.
+  Future<({Fact? fact, FactProblem? problem})> putBackFact(Fact fact);
+  Future<void> removeFact(String id);
+
+  Future<List<String>> lessonNames();
+  Future<void> saveLesson(Skill lesson);
+  Future<void> removeLesson(String name);
+
+  Future<({Uint8List bytes, bool text})?> readFile(String path);
+  Future<void> writeFile(
+    String path,
+    Uint8List bytes, {
+    required bool text,
+    required String mimeType,
+  });
+  Future<void> deleteFile(String path);
+
+  /// Every file's path in the workspace.
+  Future<List<String>> filePaths();
+
+  Future<List<String>> keyRefs();
+  Future<void> saveKey(BackupKey key);
+  Future<void> deleteKey(String ref);
+}
+
+/// What the person chose to restore.
+class RestoreChoice {
+  const RestoreChoice({
+    this.chats = true,
+    this.settings = true,
+    this.models = true,
+    this.skills = true,
+    this.mcp = true,
+    this.facts = true,
+    this.lessons = true,
+    this.files = true,
+    this.replaceSkills = false,
+    this.keys,
+  });
+  final bool chats;
+  final bool settings;
+  final bool models;
+  final bool skills;
+  final bool mcp;
+  final bool facts;
+  final bool lessons;
+  final bool files;
+  final bool replaceSkills;
+
+  /// What the passphrase opened, checked (`checkKeys`).
+  final ({List<BackupKey> keys, Map<String, Map<String, String>> headers})? keys;
+}
+
+/// One part's outcome: its counts, or failed (nothing of it kept).
+class Outcome {
+  const Outcome.ok(this.counts) : ok = true;
+  const Outcome.failed() : ok = false, counts = const {};
+  final bool ok;
+  final Map<String, int> counts;
+  int operator [](String k) => counts[k] ?? 0;
+}
+
+class RestoreResult {
+  final Map<String, Outcome> parts = {};
+  Outcome? operator [](String part) => parts[part];
+}
+
+/// The agent's memory of a chat, from its messages: what a person and the assistant said.
+List<StoredMessage> memoryOf(ChatRecord record) => [
+  for (final m in record.messages)
+    if ((m['role'] == 'user' || m['role'] == 'assistant') &&
+        m['content'] is String &&
+        (m['content'] as String).trim().isNotEmpty &&
+        m['error'] != true)
+      StoredMessage(role: m['role']! as String, content: m['content']! as String),
+];
+
+Future<Outcome> _allOrNothing(
+  Future<Map<String, int>> Function(void Function(Future<void> Function()) undo) part,
+) async {
+  final undos = <Future<void> Function()>[];
+  try {
+    return Outcome.ok(await part(undos.add));
+  } on Object {
+    for (final step in undos.reversed) {
+      try {
+        await step();
+      } on Object {
+        // Best effort: the part is reported failed either way.
+      }
+    }
+    return const Outcome.failed();
+  }
+}
+
+bool _same(Uint8List a, Uint8List b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+/// The longest file name the app makes (`FILE_LIMITS.maxNameChars`).
+const maxFileNameChars = 80;
+
+/// The [n]th free name beside [path], as the app's `freeName` makes it: `notes-2.md`,
+/// `notes-3.md`, … - an extension of up to 12 characters kept, the stem cut so the name stays
+/// within [maxFileNameChars].
+String besideName(String path, int n) {
+  final slash = path.lastIndexOf('/');
+  final dir = path.substring(0, slash + 1);
+  final name = path.substring(slash + 1);
+  final dot = name.lastIndexOf('.');
+  final ext = dot > 0 && name.length - dot <= 12 ? name.substring(dot) : '';
+  final stem = ext.isEmpty ? name : name.substring(0, dot);
+  final suffix = '-$n$ext';
+  final keep = (maxFileNameChars - suffix.length).clamp(1, stem.length);
+  return '$dir${stem.substring(0, keep)}$suffix';
+}
+
+Future<RestoreResult> restoreBackup(
+  OpenedBackup backup,
+  RestoreChoice choice,
+  RestoreTarget target,
+) async {
+  final result = RestoreResult();
+  final chats = backup.chats;
+  if (choice.chats && chats != null && chats.ok) {
+    result.parts['chats'] = await _allOrNothing((undo) async {
+      final c = {'added': 0, 'updated': 0, 'kept': 0};
+      for (final chat in chats.value!) {
+        final before = await target.chat(chat.id);
+        if (before != null && before.updatedAt >= chat.updatedAt) {
+          c['kept'] = c['kept']! + 1;
+          continue;
+        }
+        final memory = await target.memory(chat.id);
+        undo(() async {
+          if (before != null) {
+            await target.putChat(before);
+          } else {
+            await target.deleteChat(chat.id);
+          }
+          await target.setMemory(chat.id, memory);
+        });
+        await target.putChat(chat);
+        await target.setMemory(chat.id, memoryOf(chat));
+        c[before != null ? 'updated' : 'added'] = c[before != null ? 'updated' : 'added']! + 1;
+      }
+      return c;
+    });
+  }
+  final files = backup.files;
+  if (choice.files && files != null && files.ok) {
+    result.parts['files'] = await _allOrNothing((undo) async {
+      final c = {'added': 0, 'renamed': 0, 'same': 0};
+      // A name is taken whatever its case (as the app's `place`: Windows and macOS ignore it).
+      final taken = {for (final p in await target.filePaths()) p.toLowerCase(): p};
+      for (final (info, bytes) in backupFiles(backup)) {
+        var path = info.path;
+        var written = true;
+        for (var n = 2; ; n++) {
+          final there = taken[path.toLowerCase()];
+          if (there == null) break;
+          if (there == path) {
+            final here = await target.readFile(path);
+            if (here != null && _same(here.bytes, bytes)) {
+              written = false;
+              break;
+            }
+          }
+          if (n > 9999) throw StateError('no free name beside ${info.path}');
+          path = besideName(info.path, n);
+        }
+        if (!written) {
+          c['same'] = c['same']! + 1;
+          continue;
+        }
+        final placed = path;
+        undo(() => target.deleteFile(placed));
+        await target.writeFile(placed, bytes, text: info.text, mimeType: info.mimeType);
+        taken[placed.toLowerCase()] = placed;
+        c['added'] = c['added']! + 1;
+        if (placed != info.path) c['renamed'] = c['renamed']! + 1;
+      }
+      return c;
+    });
+  }
+  final skills = backup.skills;
+  if (choice.skills && skills != null && skills.ok) {
+    result.parts['skills'] = await _allOrNothing((undo) async {
+      final c = {'added': 0, 'replaced': 0, 'kept': 0};
+      final before = await target.ownSkills();
+      for (final skill in skills.value!) {
+        final own = before.where((s) => s.name == skill.name).firstOrNull;
+        if (own != null && !choice.replaceSkills) {
+          c['kept'] = c['kept']! + 1;
+          continue;
+        }
+        final problem = await target.saveSkill(skill, replace: own != null);
+        if (problem != null) throw StateError(problem);
+        undo(() async {
+          if (own != null) {
+            await target.saveSkill(own, replace: true);
+          } else {
+            await target.removeSkill(skill.name);
+          }
+        });
+        c[own != null ? 'replaced' : 'added'] = c[own != null ? 'replaced' : 'added']! + 1;
+      }
+      return c;
+    });
+  }
+  final mcp = backup.mcp;
+  if (choice.mcp && mcp != null && mcp.ok) {
+    result.parts['mcp'] = await _allOrNothing((undo) async {
+      final c = {'added': 0, 'kept': 0, 'signIn': 0, 'noHeaders': 0, 'allowed': 0};
+      final here = target.servers();
+      final names = [for (final s in here) s.name];
+      for (final server in mcp.value!) {
+        if (here.any((s) => s.url == server.spec.url)) {
+          c['kept'] = c['kept']! + 1;
+          continue;
+        }
+        final name = names.contains(server.spec.name)
+            ? mcpServerNameOf(server.spec.name, server.spec.url, names)
+            : server.spec.name;
+        names.add(name);
+        final spec = McpServerSpec.fromJson({...server.spec.toJson(), 'name': name})!;
+        Map<String, String>? headers;
+        if (spec.auth == McpAuthKind.headers) {
+          headers = choice.keys?.headers[server.spec.name];
+          if (headers == null) c['noHeaders'] = c['noHeaders']! + 1;
+        }
+        if (spec.auth == McpAuthKind.oauth) c['signIn'] = c['signIn']! + 1;
+        c['allowed'] =
+            c['allowed']! +
+            spec.toolPermissions.values.where((p) => p == ToolPermission.allow).length;
+        undo(() => target.removeServer(name));
+        await target.addServer(spec, headers);
+        c['added'] = c['added']! + 1;
+      }
+      return c;
+    });
+  }
+  final facts = backup.facts;
+  if (choice.facts && facts != null && facts.ok) {
+    result.parts['facts'] = await _allOrNothing((undo) async {
+      final c = {'added': 0, 'kept': 0, 'full': 0};
+      for (final fact in facts.value!) {
+        final put = await target.putBackFact(fact);
+        final kept = put.fact;
+        if (kept != null) {
+          undo(() => target.removeFact(kept.id));
+          c['added'] = c['added']! + 1;
+        } else if (put.problem == FactProblem.duplicate) {
+          c['kept'] = c['kept']! + 1;
+        } else if (put.problem == FactProblem.full || put.problem == FactProblem.tokens) {
+          c['full'] = c['full']! + 1;
+        } else {
+          throw StateError('${put.problem}');
+        }
+      }
+      return c;
+    });
+  }
+  final lessons = backup.lessons;
+  if (choice.lessons && lessons != null && lessons.ok) {
+    result.parts['lessons'] = await _allOrNothing((undo) async {
+      final c = {'added': 0, 'kept': 0, 'full': 0};
+      final here = (await target.lessonNames()).toSet();
+      for (final lesson in lessons.value!) {
+        if (here.contains(lesson.name)) {
+          c['kept'] = c['kept']! + 1;
+          continue;
+        }
+        if (here.length >= defaultMaxLearnedSkills) {
+          c['full'] = c['full']! + 1;
+          continue;
+        }
+        undo(() => target.removeLesson(lesson.name));
+        await target.saveLesson(lesson);
+        here.add(lesson.name);
+        c['added'] = c['added']! + 1;
+      }
+      return c;
+    });
+  }
+  final models = backup.models;
+  if (choice.models && models != null && models.ok && models.value!.isNotEmpty) {
+    result.parts['models'] = await _allOrNothing((undo) async {
+      await target.writeModel(models.value!.single);
+      return {'restored': 1};
+    });
+  }
+  final settings = backup.settings;
+  if (choice.settings && settings != null && settings.ok) {
+    result.parts['settings'] = await _allOrNothing((undo) async {
+      await target.writeSettings(settings.value!);
+      return {'restored': 1};
+    });
+  }
+  final keys = choice.keys;
+  if (keys != null) {
+    result.parts['keys'] = await _allOrNothing((undo) async {
+      final c = {'added': 0, 'kept': 0};
+      final here = (await target.keyRefs()).toSet();
+      for (final key in keys.keys) {
+        if (here.contains(key.ref)) {
+          c['kept'] = c['kept']! + 1;
+          continue;
+        }
+        undo(() => target.deleteKey(key.ref));
+        await target.saveKey(key);
+        c['added'] = c['added']! + 1;
+      }
+      return c;
+    });
+  }
+  return result;
+}
