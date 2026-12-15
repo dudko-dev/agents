@@ -1042,3 +1042,42 @@ class _RestoreBodyState extends State<_RestoreBody> {
     ),
   );
 }
+
+/// The start screen's way in for a new copy of the app (`RestoreStart`): restore the old copy's
+/// backup.
+class RestoreStart extends StatelessWidget {
+  const RestoreStart({super.key, required this.deps});
+  final BackupDeps deps;
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    return Container(
+      key: const ValueKey('restore-start'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 16),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: look.border)),
+      ),
+      child: Gapped(
+        gap: 8,
+        children: [
+          const SectionTitle('Backup'),
+          Text(
+            'Moving from another copy of the app? Restore its backup here.',
+            style: bodyText(look, size: 14, color: look.muted),
+          ),
+          Wrap(
+            children: [
+              AppButton(
+                key: const ValueKey('restore-start-open'),
+                label: 'Restore from a backup',
+                small: true,
+                onPressed: () => unawaited(showRestoreDialog(context, deps)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

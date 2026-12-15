@@ -1364,6 +1364,7 @@ class DemoAppState extends State<DemoApp> {
             connected: connected,
             onPick: _openConnect,
             tools: [_language(compact: true)],
+            restore: _deps.pickBackup == null ? null : RestoreStart(deps: _backup),
           )
         : _chat(context, tokens);
     return Navigator(
