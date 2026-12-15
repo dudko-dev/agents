@@ -721,6 +721,7 @@ class McpServersPanel extends StatefulWidget {
     this.showAdd = true,
     this.showTitle = true,
     this.offerApps = false,
+    this.lead = const [],
   });
   final McpServers servers;
   final bool showAdd;
@@ -731,6 +732,10 @@ class McpServersPanel extends StatefulWidget {
 
   /// The screen's heading (off under an app bar that says it).
   final bool showTitle;
+
+  /// The host's own words above the list (the app's lead: what a server gets, whose
+  /// responsibility it is, its questions in the chat). Empty by default.
+  final List<Widget> lead;
 
   @override
   State<McpServersPanel> createState() => _McpServersPanelState();
@@ -761,6 +766,7 @@ class _McpServersPanelState extends State<McpServersPanel> {
             ),
             SizedBox(height: t.gap(8)),
           ],
+          for (final w in widget.lead) ...[w, SizedBox(height: t.gap(10))],
           if (list.isEmpty) ...[
             Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
             SizedBox(height: t.gap(10)),
@@ -1050,8 +1056,13 @@ class _McpServerFormState extends State<McpServerForm> {
   }
 
   Future<void> _save() async {
-    final name = _name.text.trim();
     final url = _url.text.trim();
+    // As the app: the name is optional - from the host when left empty, never one taken.
+    final name = mcpServerNameOf(
+      _name.text.trim(),
+      url,
+      widget.servers.servers.map((s) => s.spec.name),
+    );
     try {
       await widget.servers.add(
         McpServerSpec(
@@ -1089,6 +1100,11 @@ class _McpServerFormState extends State<McpServerForm> {
     // `.keyform`: the fields 14 px apart.
     const gap = SizedBox(height: 14);
     final sseOnly = _transport == 'sse';
+    final kinds = [
+      for (final k in McpAuthKind.values)
+        // Enterprise sign-in is the app's configuration: offered only when it has one.
+        if (k != McpAuthKind.enterprise || widget.servers.enterpriseProvider != null) k,
+    ];
     return ChatCard(
       key: const ValueKey('mcp-add'),
       padding: EdgeInsets.all(t.gap(16)),
@@ -1097,7 +1113,10 @@ class _McpServerFormState extends State<McpServerForm> {
         children: [
           Semantics(
             header: true,
-            child: Text(l.t('mcpAdd'), style: t.text(weight: FontWeight.w700)),
+            child: Text(
+              l.t('mcpAdd'),
+              style: t.text(size: t.fontSize * 1.15, weight: FontWeight.w700),
+            ),
           ),
           gap,
           _McpField(
@@ -1112,6 +1131,7 @@ class _McpServerFormState extends State<McpServerForm> {
             ),
           ),
           gap,
+          // Optional: left empty, the server is named after its host (`mcpServerNameOf`).
           _McpField(
             label: l.t('mcpName'),
             child: ChatTextField(
@@ -1123,68 +1143,29 @@ class _McpServerFormState extends State<McpServerForm> {
             ),
           ),
           gap,
-          _McpField(
-            label: l.t('mcpTransport'),
-            child: _McpSelect<String>(
-              key: const ValueKey('mcp-transport'),
-              label: l.t('mcpTransport'),
-              value: _transport,
-              options: [for (final p in mcpHttpTransports) (p, l.t('mcpTransport.$p'))],
-              onChanged: (v) => setState(() => _transport = v),
-            ),
-          ),
-          // HTTP+SSE has no 2026-07-28 form: the protocol is the 2025 revisions there.
-          if (!sseOnly) ...[
-            gap,
-            _McpField(
-              label: l.t('mcpProtocol'),
-              child: _McpSelect<String>(
-                key: const ValueKey('mcp-protocol'),
-                label: l.t('mcpProtocol'),
-                value: _protocol,
-                options: [for (final p in mcpProtocolModes) (p, p)],
-                onChanged: (v) => setState(() => _protocol = v),
-              ),
-            ),
-          ],
-          // A server's skills: the Skills extension is written against 2026-07-28.
-          if (!sseOnly && _protocol != 'legacy') ...[
-            const SizedBox(height: 6),
-            _McpSwitchRow(
-              key: const ValueKey('mcp-skills'),
-              label: l.t('mcpSkills'),
-              value: _skills,
-              onChanged: (v) => setState(() => _skills = v),
-            ),
-            if (_skills)
-              _McpSwitchRow(
-                key: const ValueKey('mcp-skills-dynamic'),
-                label: l.t('mcpSkillsDynamic'),
-                value: _skillsDynamic,
-                onChanged: (v) => setState(() => _skillsDynamic = v),
-              ),
-          ],
-          if (widget.offerApps)
-            _McpSwitchRow(
-              key: const ValueKey('mcp-apps'),
-              label: l.t('mcpApps'),
-              value: _apps,
-              onChanged: (v) => setState(() => _apps = v),
-            ),
-          gap,
-          _McpField(
-            label: l.t('mcpAuth'),
-            child: _McpSelect<McpAuthKind>(
-              key: const ValueKey('mcp-auth'),
-              label: l.t('mcpAuth'),
-              value: _auth,
-              options: [
-                for (final k in McpAuthKind.values)
-                  // Enterprise sign-in is the app's configuration: offered only when it has one.
-                  if (k != McpAuthKind.enterprise || widget.servers.enterpriseProvider != null)
-                    (k, l.t('mcpAuth.${k.name}')),
+          // `<fieldset>` of radios (`.radios`): one choice, its words beside it.
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l.t('mcpAuth'), style: t.text(weight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Wrap(
+                  key: const ValueKey('mcp-auth'),
+                  spacing: 16,
+                  children: [
+                    for (final k in kinds)
+                      _McpRadio(
+                        key: ValueKey('mcp-auth-${k.name}'),
+                        label: l.t('mcpAuth.${k.name}'),
+                        selected: _auth == k,
+                        onSelected: () => setState(() => _auth = k),
+                      ),
+                  ],
+                ),
               ],
-              onChanged: (v) => setState(() => _auth = v),
             ),
           ),
           if (_auth == McpAuthKind.headers) ...[
@@ -1212,6 +1193,72 @@ class _McpServerFormState extends State<McpServerForm> {
               ),
             ),
           ],
+          gap,
+          // What the app decides by itself: the transport, the protocol and what a modern server
+          // may add - closed until opened, as an `.advanced` disclosure.
+          ChatDisclosure(
+            key: const ValueKey('mcp-advanced'),
+            summary: Text(
+              '${l.t('mcpTransport')} · ${l.t('mcpProtocol')}',
+              style: t.text(color: t.muted),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _McpField(
+                    label: l.t('mcpTransport'),
+                    child: _McpSelect<String>(
+                      key: const ValueKey('mcp-transport'),
+                      label: l.t('mcpTransport'),
+                      value: _transport,
+                      options: [for (final p in mcpHttpTransports) (p, l.t('mcpTransport.$p'))],
+                      onChanged: (v) => setState(() => _transport = v),
+                    ),
+                  ),
+                  // HTTP+SSE has no 2026-07-28 form: the protocol is the 2025 revisions there.
+                  if (!sseOnly) ...[
+                    gap,
+                    _McpField(
+                      label: l.t('mcpProtocol'),
+                      child: _McpSelect<String>(
+                        key: const ValueKey('mcp-protocol'),
+                        label: l.t('mcpProtocol'),
+                        value: _protocol,
+                        options: [for (final p in mcpProtocolModes) (p, p)],
+                        onChanged: (v) => setState(() => _protocol = v),
+                      ),
+                    ),
+                  ],
+                  // A server's skills: the Skills extension is written against 2026-07-28.
+                  if (!sseOnly && _protocol != 'legacy') ...[
+                    const SizedBox(height: 6),
+                    _McpSwitchRow(
+                      key: const ValueKey('mcp-skills'),
+                      label: l.t('mcpSkills'),
+                      value: _skills,
+                      onChanged: (v) => setState(() => _skills = v),
+                    ),
+                    if (_skills)
+                      _McpSwitchRow(
+                        key: const ValueKey('mcp-skills-dynamic'),
+                        label: l.t('mcpSkillsDynamic'),
+                        value: _skillsDynamic,
+                        onChanged: (v) => setState(() => _skillsDynamic = v),
+                      ),
+                  ],
+                  if (widget.offerApps)
+                    _McpSwitchRow(
+                      key: const ValueKey('mcp-apps'),
+                      label: l.t('mcpApps'),
+                      value: _apps,
+                      onChanged: (v) => setState(() => _apps = v),
+                    ),
+                ],
+              ),
+            ),
+          ),
           if (_error != null) ...[
             gap,
             Semantics(
@@ -1220,7 +1267,7 @@ class _McpServerFormState extends State<McpServerForm> {
             ),
           ],
           gap,
-          // `.prow__actions`: Save (the primary) and Cancel.
+          // `.keyform__actions`: Save (the primary) and Cancel.
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -1230,7 +1277,7 @@ class _McpServerFormState extends State<McpServerForm> {
                 label: l.t('mcpSave'),
                 filled: true,
                 minHeight: minTarget,
-                fontSize: 14,
+                fontSize: 16,
                 onPressed: _save,
               ),
               if (widget.onDone != null)
@@ -1238,12 +1285,65 @@ class _McpServerFormState extends State<McpServerForm> {
                   key: const ValueKey('mcp-cancel'),
                   label: l.t('cancel'),
                   minHeight: minTarget,
-                  fontSize: 14,
+                  fontSize: 16,
                   onPressed: widget.onDone,
                 ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A radio (`input[type=radio]` with its label): a 20 px ring, the accent's dot when chosen, in
+/// a row of at least 44 px; the whole row is the target.
+class _McpRadio extends StatelessWidget {
+  const _McpRadio({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      child: ChatPressable(
+        onPressed: onSelected,
+        semanticLabel: label,
+        builder: (context, state) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: minTarget),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 20,
+                height: 20,
+                alignment: Alignment.center,
+                foregroundDecoration: chatFocusRing(t, state.focused, 10),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: selected ? t.accent : t.border, width: 1.5),
+                ),
+                child: selected
+                    ? Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: t.accent),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 8),
+              Flexible(child: Text(label, style: t.text(size: 16))),
+            ],
+          ),
+        ),
       ),
     );
   }

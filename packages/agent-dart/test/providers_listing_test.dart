@@ -100,6 +100,8 @@ void main() {
       expect(s.requests.first.url.toString(), 'https://api.anthropic.com/v1/models?limit=1000');
       expect(s.requests.first.headers['x-api-key'], key);
       expect(s.requests.first.headers['anthropic-version'], '2023-06-01');
+      // Anthropic answers a browser's call (Flutter web) only with this opt-in.
+      expect(s.requests.first.headers['anthropic-dangerous-direct-browser-access'], 'true');
       expect(l.models.length, [for (final p in pages) ...parseAnthropicModels(p)].length);
     });
     test('OpenAI, DeepSeek, Qwen and Kimi: Bearer, their own hosts; the regions', () async {
