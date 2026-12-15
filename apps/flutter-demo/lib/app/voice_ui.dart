@@ -197,8 +197,9 @@ class VoiceSection extends StatelessWidget {
     Widget label(String text) =>
         Text(text, style: look.text(weight: const FontWeight(550)).copyWith(height: 1.55));
     // `.subsection-title`: 16 px, 650, 8 px over it (on top of the section's 12).
+    // `.subsection-title`: an h3 with margin-top 8px; its bottom keeps the browser's 1em.
     Widget subtitle(String text) => Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 8, bottom: 16),
       child: Semantics(
         header: true,
         child: Text(text, style: look.text(size: 16, weight: const FontWeight(650))),
