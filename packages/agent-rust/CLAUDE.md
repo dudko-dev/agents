@@ -33,7 +33,11 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `supports_images`, `supports_pdf`: the browser core's capability table), the memory mark.
 - `src/decision.rs` — the decision model (`DecisionModel`, `ask_decision_model`: the threshold,
   the options, the range, the time limit, the fallback; the event and the usage); asked from
-  `agent/stages.rs` (the replanner's and the triage's questions).
+  `agent/stages.rs` (the replanner's and the triage's questions) and `pipeline/agents.rs` (a
+  node's route). `src/decision_provider.rs` (`DecisionModelSpec`, `resolve_decision_model`,
+  `decision_egress_policy`, `DecisionPost` - the safe fetch under that policy -, the Decisions
+  APIs over HTTP, `parse_decision_model_spec`) and `src/decision_logprobs.rs` (an
+  OpenAI-compatible server's logprobs as a decision model).
 - `src/tiers.rs` — executor tiers and escalation, pure: `pick_tier`, `next_stronger_tier`,
   `resolve_escalation`, `escalation_reason_of`, `is_escalatable_error`, the earlier attempts'
   text, and `StepWrites` (the write-replay guard; its place in a call is `tools/wrap.rs`).
@@ -123,7 +127,7 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs), `decision.rs` (the decision model's judging and whole runs), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
+  `orchestrator.rs` (the rules and whole Orchestrator runs), `decision.rs` (the decision model's judging and whole runs), `decision_provider.rs` (the specs, their guarded post, a node's route), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
   checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
   guards), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
@@ -291,7 +295,15 @@ control, but what it may decide is held: only one of the question's options (the
 `graph` only in `mode: Auto` - two layers, the options and the check), a confidence in 0..1 at
 least the threshold, within the time limit (a `decide` that ignores its token does not hold the
 run), an error or `revise` leaves it to the language model, a question switched off is never
-asked. A change to one needs its mutation check again.
+asked (a route: `decision.route` off, fewer than two routes; only an accepted answer is a route).
+A spec's requests (`src/decision_provider.rs`, `tests/decision_provider.rs`, `guard_*`) are a
+security boundary of their own - a key travels in them: the safe fetch under
+`decision_egress_policy` (the API's host, scheme and port only, POST only, no redirect, the size
+cap and the time ceiling, a private address only with `allow_private_network`), a spec that
+cannot work refused at `create_agent` (and a model and a spec not both), a spec's `Debug`
+without its key or headers, no probability = confidence 0, a server without logprobs never
+asked again, a lettered question of 2 to 26 options or nothing is sent. A change to one needs
+its mutation check again.
 
 Attachments (`src/attachments.rs`, `tests/parity.rs`, `guard_*`): the count, per-file and total
 size caps; the media-type allow-list (no type is guessed); base64 decoded strictly; a URL
