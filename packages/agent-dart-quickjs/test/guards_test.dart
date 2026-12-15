@@ -42,8 +42,8 @@ void main() {
         'await Promise.resolve(); for (;;) {}',
         'new Promise((r) => r()).then(() => { for (;;) {} })',
       ]) {
-        final r = await guest(code, timeoutMs: 300);
-        expect(errorOf(r)['name'], 'TimeoutError', reason: '$code: ${show(r)}');
+        final r = await inWorker(code, timeoutMs: 300, graceMs: 2000);
+        expect(r.error?.message, 'the run was stopped after 300 ms (timeoutMs)', reason: code);
       }
     });
 
