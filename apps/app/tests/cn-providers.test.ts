@@ -60,7 +60,10 @@ describe('listings', () => {
     })
     assert.equal(deepseek.find((m) => m.id === 'deepseek-v4-pro')?.vision, false)
     assert.equal(
-      isChatModel('deepseek', deepseek.find((m) => m.id === 'deepseek-v4-flash')!),
+      isChatModel(
+        'deepseek',
+        deepseek.find((m) => m.id === 'deepseek-v4-flash')!,
+      ),
       false,
     )
     // A model that writes no text is not a chat model.
@@ -243,7 +246,10 @@ describe('tiers (recorded-shape listings)', () => {
     assert.deepEqual(ids(picks), ['kimi-k3.1-pro', 'kimi-k3', 'kimi-k3'])
     assert.deepEqual(picks.cheap.reason, { code: 'reused', of: 'medium' })
     assert.equal(
-      classify('kimi', kimi.find((m) => m.id === 'kimi-k3.1-pro-highspeed')!).kind,
+      classify(
+        'kimi',
+        kimi.find((m) => m.id === 'kimi-k3.1-pro-highspeed')!,
+      ).kind,
       'premium',
     )
     assert.equal(readsImages([picks.smart.model, picks.medium.model]), true)

@@ -9,7 +9,7 @@
     "num_attention_heads": 32,
     "num_key_value_heads": 8,
     "intermediate_size": 12288,
-    "norm_eps": 1e-5,
+    "norm_eps": 1e-05,
     "conv_L_cache": 3,
     "conv_bias": false,
     "block_auto_adjust_ff_dim": true,
@@ -55,7 +55,10 @@
   "frequency_penalty": 0.0,
   "repetition_penalty": 1.0,
   "top_p": 1.0,
-  "tokenizer_files": ["tokenizer.json", "tokenizer_config.json"],
+  "tokenizer_files": [
+    "tokenizer.json",
+    "tokenizer_config.json"
+  ],
   "tokenizer_info": {
     "token_postproc_method": "byte_level",
     "prepend_space_in_encode": false,
@@ -66,7 +69,9 @@
     "system_template": "<|im_start|>system\n{system_message}<|im_end|>\n",
     "system_message": "",
     "render_empty_system_message": false,
-    "system_prefix_token_ids": [1],
+    "system_prefix_token_ids": [
+      1
+    ],
     "add_role_after_system_message": true,
     "roles": {
       "user": "<|im_start|>user",
@@ -78,11 +83,17 @@
       "tool": "{tool_message}"
     },
     "messages": [],
-    "seps": ["<|im_end|>\n"],
+    "seps": [
+      "<|im_end|>\n"
+    ],
     "role_content_sep": "\n",
     "role_empty_sep": "\n",
-    "stop_str": ["<|im_end|>"],
-    "stop_token_ids": [7],
+    "stop_str": [
+      "<|im_end|>"
+    ],
+    "stop_token_ids": [
+      7
+    ],
     "strip_reasoning_in_history": false,
     "function_string": "",
     "use_function_calling": false
