@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `AgentChat.beforeSend`: an async gate asked before a message from the box goes (a consent,
+  say); refused, the message and its attachments stay in the box and nothing is sent or saved.
+  An empty answer from `AgentComposer.onSend` keeps the box without a notice.
 - Several windows or tabs on one store: `openSyncScope` - Web Locks and `BroadcastChannel` on the
   web, an OS file lock and a mailbox directory on a desktop, one instance on Android / iOS - and
   `sync:` on `ChatStore`, `SembastContextStore`, `SembastSkillStore`, `SembastRunStore`,

@@ -333,6 +333,9 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
 - **A send before the agent is ready.** While the agent starts, a send waits ("Sends when the
   assistant is ready", with "Do not send") and goes once it is ready; an agent that could not
   start, or none, refuses it in words and keeps the text.
+- **A gate before a send.** `beforeSend: (text) async => ...` is asked before a message from the
+  box goes (a host's consent dialog, say): `false` keeps the text and the attachments in the box,
+  and nothing is sent or saved.
 
 - **Dictation.** A microphone button (`showMic`, on by default) is drawn WHERE THERE IS A
   RECOGNIZER and nowhere else: on the web the browser's own `SpeechRecognition` (no package:

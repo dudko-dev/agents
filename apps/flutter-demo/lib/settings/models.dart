@@ -172,11 +172,11 @@ final List<ModelOption> cloudModels = [
 
 /// The picker's list for this build: the cloud entries, a model on the device where there is an
 /// engine ([device]: `true` = the browser's built-in one, `false` = llama.cpp, null = none), and
-/// an agent on a server.
-List<ModelOption> modelOptions({bool? device}) => [
+/// an agent on a server ([server]: not in a store build, `distribution.dart`).
+List<ModelOption> modelOptions({bool? device, bool server = true}) => [
   ...cloudModels,
   if (device != null) deviceModelOption(builtIn: device),
-  serverModelOption,
+  if (server) serverModelOption,
 ];
 
 /// The entry a first visit starts on (the app's first provider).

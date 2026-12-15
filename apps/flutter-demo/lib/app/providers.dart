@@ -77,8 +77,9 @@ List<AppRegion> regionChoicesOf(String provider) =>
     appProviders.where((p) => p.id == provider).firstOrNull?.regions ?? const [];
 
 /// The app's order on the start screen (`PROVIDER_ORDER`), then the demo's agent on a server.
-/// [device]: this build has a model on the device.
-List<DemoProvider> demoProviders({required bool device}) => [
+/// [device]: this build has a model on the device; [server]: it can connect an agent on a server
+/// (not a store build, `distribution.dart`).
+List<DemoProvider> demoProviders({required bool device, bool server = true}) => [
   for (final p in appProviders)
     DemoProvider(
       id: p.id,
@@ -103,11 +104,12 @@ List<DemoProvider> demoProviders({required bool device}) => [
       kind: ProviderKind.device,
       modelId: deviceModelOptionId,
     ),
-  const DemoProvider(
-    id: 'backend',
-    name: 'A server (agent backend)',
-    blurb: 'An agent on a server that speaks agent-protocol: its models, tools and limits.',
-    kind: ProviderKind.backend,
-    modelId: serverModelOptionId,
-  ),
+  if (server)
+    const DemoProvider(
+      id: 'backend',
+      name: 'A server (agent backend)',
+      blurb: 'An agent on a server that speaks agent-protocol: its models, tools and limits.',
+      kind: ProviderKind.backend,
+      modelId: serverModelOptionId,
+    ),
 ];

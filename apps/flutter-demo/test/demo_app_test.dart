@@ -14,6 +14,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/app/images.dart';
 import 'package:dudko_agent_demo/app/images_ui.dart';
 import 'package:dudko_agent_demo/app/tools_ui.dart';
+import 'package:dudko_agent_demo/app/voice.dart' show readNotAllowed;
 import 'package:dudko_agent_demo/app/voice_ui.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
@@ -23,6 +24,7 @@ import 'package:dudko_agent_demo/backup/backup_section.dart';
 import 'package:dudko_agent_demo/backup/keys.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/device_models.dart';
+import 'package:dudko_agent_demo/distribution.dart';
 import 'package:dudko_agent_demo/search/tools.dart';
 import 'package:dudko_agent_demo/settings/agent_config.dart';
 import 'package:dudko_agent_demo/settings/controls.dart';
@@ -139,6 +141,9 @@ Future<DemoAppState> pumpApp(
   http.Client? remoteClient,
   McpServers? servers,
   bool listOnOpen = true,
+  Distribution? distribution,
+  AgentConfig Function(AgentConfig config)? alter,
+  Future<void> Function(Uri url)? openLink,
   http.Client? modelClient,
   DeviceSpeechEngine? speechEngine,
   SpeechAudioPlayer Function()? audioPlayer,
@@ -168,7 +173,8 @@ Future<DemoAppState> pumpApp(
         // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
         backupDerive: (p, salt, _) => pbkdf2Sha256(p, salt, 1),
         remoteClient: remoteClient,
-        openLink: (_) async {},
+        openLink: openLink ?? (_) async {},
+        distribution: distribution,
         listingClient: h.listings.client,
         modelClient: modelClient,
         speechEngine: speechEngine,
@@ -177,7 +183,7 @@ Future<DemoAppState> pumpApp(
         listOnOpen: listOnOpen,
         createAgentWith: (config) {
           h.built.add(config);
-          return createAgent(config);
+          return createAgent(alter?.call(config) ?? config);
         },
       ),
     ),
@@ -253,9 +259,18 @@ Future<void> connectKey(WidgetTester tester, String key, {bool start = true}) as
 /// wait runs on the test's clock, 100 ms a turn).
 Future<ChatMessageView> runTo(WidgetTester tester, AgentController c, String text) async {
   unawaited(c.run(text));
-  for (var i = 0; i < 600 && (i < 2 || c.value.isRunning); i++) {
+  // At least a few frames after the last consent answered: the next one may follow it.
+  var least = 2;
+  for (var i = 0; i < 600 && (i < least || c.value.isRunning); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
     await tester.pump(const Duration(milliseconds: 100));
+    // The consent before the first message to each recipient (privacy_test.dart): Continue.
+    final consent = find.byKey(const ValueKey('consent-continue'));
+    if (consent.evaluate().isNotEmpty) {
+      await tester.tap(consent);
+      await tester.pump();
+      least = i + 4;
+    }
   }
   expect(c.value.isRunning, isFalse);
   return c.value.messages.lastWhere((m) => !m.isUser);
@@ -563,6 +578,115 @@ void main() {
     expect(chatOf(tester).readAloud, isNull);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(minutes: 3));
+  });
+
+  /// [f] shown, within a few frames of real time (a consent asked from a future).
+  Future<void> waitFor(WidgetTester tester, Finder f) async {
+    for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(f, findsWidgets);
+  }
+
+  Finder askedFor(String name) => find.descendant(
+    of: find.byKey(const ValueKey('consent-dialog')),
+    matching: find.textContaining(name),
+  );
+
+  testWidgets('GUARD: Listen by a provider\'s voice asks first; a no sends it nothing', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
+    final gemini = ScriptedGemini();
+    final hosts = <String>[];
+    final client = MockClient((r) async {
+      hosts.add(r.url.host);
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    final app = await pumpApp(
+      tester,
+      h,
+      modelClient: client,
+      audioPlayer: SilentPlayer.new,
+      size: const Size(1280, 900),
+    );
+    await openSettings(tester, 'voice');
+    await choose(tester, 'tts-provider', readProviderLabel('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    final answer = await runTo(tester, chatOf(tester).controller, 'What is the capital of France?');
+    await settle(tester);
+    // OpenAI's consent (its models help the chat) withdrawn: the next text to it asks again.
+    await openSettings(tester, 'app');
+    if (find.byKey(const ValueKey('withdraw-provider:openai')).evaluate().isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('withdraw-provider:openai')));
+    }
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    hosts.clear();
+    await tap(tester, find.byKey(ValueKey('read-aloud-${answer.id}')));
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    await waitFor(tester, find.text(readNotAllowed('OpenAI')));
+    expect(hosts, isEmpty);
+    // Allowed: the text goes, once, to OpenAI's speech endpoint.
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byKey(ValueKey('read-aloud-${answer.id}')),
+        matching: find.text('Listen'),
+      ),
+    );
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    for (var i = 0; i < 20 && hosts.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(hosts, ['api.openai.com']);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('GUARD: a model on this device - voice messages ask before the first run', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final device = LocalModelController('tiny', createOnDeviceEngine(FakeHost()));
+    addTearDown(device.dispose);
+    final app = await pumpApp(tester, h, device: device, size: const Size(1280, 900));
+    await openConnect(tester, 'device');
+    await tap(tester, find.text('Start the built-in model'));
+    await settle(tester);
+    expect(h.config.model, same(device.model));
+    if (app.screens.isNotEmpty) await tap(tester, find.byKey(const ValueKey('screen-back')));
+    // Voice messages on (the default): a recording would go to Google's speech-to-text.
+    expect(h.config.media?.transcriptionModel, isNotNull);
+    final c = chatOf(tester).controller;
+    unawaited(c.run('Hello'));
+    await waitFor(tester, askedFor('Google AI'));
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    expect(c.value.isRunning, isFalse);
+    // Off: the model on this device sends to nobody - nothing asked.
+    await openSettings(tester, 'voice');
+    await tap(tester, find.byKey(const ValueKey('voice-messages')));
+    while (app.screens.isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+    }
+    final again = chatOf(tester).controller;
+    unawaited(again.run('Hello'));
+    for (var i = 0; i < 100 && (i < 4 || again.value.isRunning); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('consent-dialog')), findsNothing);
+    }
+    expect(again.value.messages.where((m) => !m.isUser), isNotEmpty);
   });
 
   testWidgets('Images: a key that can make none says so', (tester) async {
@@ -1152,6 +1276,9 @@ void main() {
     final c = chatOf(tester).controller;
     expect(c.value.isReady, isTrue);
     await tap(tester, find.byKey(const ValueKey('try-0')));
+    // The first message to Google: the consent first (`privacy_test.dart`).
+    expect(find.byKey(const ValueKey('consent-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
     // The provider is not reachable from a test (every request answers 400): the run fails.
     for (var i = 0; i < 20 && c.value.isRunning; i++) {
       await settle(tester);

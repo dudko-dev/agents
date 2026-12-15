@@ -14,6 +14,7 @@ import 'package:sembast/sembast.dart';
 
 import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
+import '../distribution.dart';
 import 'models.dart';
 
 /// The panel's thinking levels: the web demo's seven, in menu order. `off` leaves the provider's
@@ -240,9 +241,15 @@ Map<String, Object?>? migrateSettings(Object? raw) {
   return Map<String, Object?>.from(raw['set'] as Map);
 }
 
+/// The defaults of this build: [baseSettings], with what a store build starts with off
+/// (`distribution.dart`).
+final Map<String, Object?> defaultSettings = Map.unmodifiable(
+  Distribution.current.defaultsOver(baseSettings),
+);
+
 /// The demo shows the most the library can do, so every capability the Dart core has is ON by
 /// default (the web demo's rule). Consent stays as this demo had it: ask before a change.
-final Map<String, Object?> defaultSettings = Map.unmodifiable({
+final Map<String, Object?> baseSettings = Map.unmodifiable({
   'approvalMode': 'ask-writes',
   'thinking': 'off',
   'showThoughts': true,

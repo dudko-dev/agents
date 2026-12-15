@@ -237,6 +237,10 @@ typedef VoiceChoice = ({String provider, String modelId, String label, String vo
 /// provider's text, which can quote the key. The core's media models say only the status.
 String readFailedText(Object error) => 'Reading aloud did not work: ${voiceReason(error)}';
 
+/// A provider's voice the person did not allow to receive the answer's text: nothing was sent.
+String readNotAllowed(String provider) =>
+    'Reading aloud did not start: $provider was not allowed to receive the text.';
+
 /// Why a voice call failed, in the app's words: the status the media model answered with, or
 /// that the provider could not be reached.
 String voiceReason(Object error) {
