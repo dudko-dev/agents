@@ -28,7 +28,9 @@ Dart port differs").
   (`ProviderModelSpec`, `StageOverride`, `CredentialStore`, `registerProvider`), `http_util`
   (JSON POST with the retry rule, the SSE reader), `reasoning` (the AI SDK's
   `map-reasoning-to-provider.ts`: a level a model lacks → the nearest lower, else the nearest
-  higher; a level's budget), `google_thinking` (the thinking columns of `@ai-sdk/google`'s model
+  higher; a level's budget), `anthropic_thinking` (the thinking, effort, sampling and output
+  columns of `@ai-sdk/anthropic`'s model catalog, its family rules for an unlisted id, and the
+  thinking checks of its request: adaptive + `output_config.effort`, or a budget), `google_thinking` (the thinking columns of `@ai-sdk/google`'s model
   catalog and its rule for an unlisted id: `thinkingLevel` or `thinkingBudget`) and
   `openai_reasoning` (the `reasoningEfforts` column of `@ai-sdk/openai`'s catalog, Chat
   Completions' rule) - COPIES of the SDK's tables, each file's header names the version: update
