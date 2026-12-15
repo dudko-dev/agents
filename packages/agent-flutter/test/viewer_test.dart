@@ -6,6 +6,8 @@
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/web_targets.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
@@ -126,7 +128,7 @@ void main() {
       testWidgets('${width.round()} px: the viewer - a11y', (tester) async {
         await pump(tester, ImageViewer(images: pictures(3)), size: Size(width, 700));
         expect(tester.takeException(), isNull);
-        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(webTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       });
     }
@@ -155,7 +157,8 @@ void main() {
       );
       expect(find.textContaining('cached 6.0k (50%)'), findsOneWidget);
       expect(find.textContaining('think 300'), findsOneWidget);
-      expect(find.text('13k of 16k tokens'), findsOneWidget);
+      // The bar's own name, as on the web (its `title`).
+      expect(find.byTooltip('13k of 16k tokens'), findsOneWidget);
       expect(
         find.text('total token limit reached (12800/12000) - the assistant stopped early.'),
         findsOneWidget,
@@ -230,7 +233,8 @@ void main() {
       );
       await pump(tester, list(disabled: false));
       expect(find.text('Chats'), findsOneWidget);
-      expect(find.text('2026-01-02 · 1 message'), findsOneWidget);
+      // An earlier day: the date as the platform writes it (the web's `toLocaleDateString`).
+      expect(find.text('01/02/2026 · 1 message'), findsOneWidget);
       await tester.tap(find.text('Old chat'));
       await tester.tap(find.byTooltip('Delete the chat: Old chat'));
       await tester.tap(find.byKey(const ValueKey('history-new')));

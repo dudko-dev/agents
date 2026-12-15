@@ -87,10 +87,20 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   CIMD, PKCE, state, `iss`, the resource, refresh, the storage trait), `enterprise` (ID-JAG: the
   two hops, the grant target, the client assertion, redaction), `skills` + `frontmatter` (MCP
   skills: the entry rules, names, caps, consent, the verified read, the YAML subset),
+  `stdio` (a server as a child process, from the Node core's use of the MCP SDK's
+  `StdioClientTransport`: the argv, the environment, the line reader, the process's end; the
+  glue is in `transport` - `connect_stdio`, `post_stdio`, `read_stdio`), `oauth_file`
+  (`FileOAuthStorage`, the Node core's `FileOAuthStore`), `enterprise_key`
+  (`EnterprisePrivateKey`: a JWK or PKCS#8 PEM as the signer, on `ring`),
   `elicitation` (a port of the Dart `mcp/elicitation.dart`: the form, the link, the answer, the
   caps, the one function that asks - `answer_mcp_elicitation` - and the two drivers of a tool
   call: `elicitation/create` on 2025, `input_required` on 2026-07-28), `shared`
   (the tools' mark, the instructions, the protocol and transport names, the result shapes).
+  `connect::connect_mcp_servers` takes both kinds of server (`McpServerConfig`);
+  `AgentConfig.mcp_servers` is connected by `runner::create_agent` (taken OUT of the config the
+  agent keeps, so a helper or a node built from it never connects again) and closed by
+  `Agent::close`. The Node core (`packages/agent/src/mcp.ts`, `mcp-oauth.ts`,
+  `mcp-enterprise-oauth.ts`) is the reference for these parts: the Dart port has none of them.
   The agent's side of MCP skills is in `src/skills.rs` (`acquire_mcp_skill`, `read_skill_file`)
   and `src/tools/approval.rs` (`ask_mcp_skill_consent`, `tighten_for_mcp_skills`).
 - `src/bin/conformance_harness.rs` — the agent-protocol core-conformance harness (core `rust`);
@@ -104,7 +114,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
   guards), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
   prompt caching, the provider registry, provider options, the logger). `mcp.rs` (the
-  transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`:
+  transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
+  `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
+  token file, a held key - its keys made by Node at test time -, `mcp_servers` in the config):
   against `packages/test-servers`, started with Node through `tests/helpers/*.ts` (copies of the
   Dart port's helpers; `tests/mcp_support/` is the Rust side: `LocalMcp`, and a fake HTTP server
   on loopback for what the real one cannot be made to do). Node >= 22.6 on the machine, loopback
@@ -179,7 +191,22 @@ while a person is asked), the pacing of state-only `input_required` rounds (its 
 mutation check), a server request other than `elicitation/create` answered `-32601`, the link
 never fetched (a loopback server that records every request), a helper refused, URL mode
 only when offered, names-only events and logs, a handler's error by its kind only, a decline is
-an answer, no capability without a handler. A change to one needs its mutation check again.
+an answer, no capability without a handler; stdio (`tests/mcp_stdio.rs`, `guard_stdio_*`): the
+command and its arguments are an argv, never a shell's line; the child's environment is the
+inherited list plus the config (`env_clear`, the list, a shell function left out); the line
+bound (two checks that back each other up - a mutation check removes both); a logged stderr
+(`McpStdioStderr::Log`) drained to its end, each line clipped and cleaned, the lines capped; the request and
+connect deadlines, and a connect that timed out leaves no process; close ends a process that
+ignores its stdin closing; a dropped connection or transport leaves none (`ConnectedMcp`'s
+`Drop`, `kill_on_drop`); a process that exits fails its calls, later calls fail at once, and
+nothing is started or sent again; `mcp_servers` (`tests/mcp_parity.rs`, `guard_agent_mcp_*`): a
+refused config (a name clash, `fail_on_no_tools`) closes what it connected; the token file
+(`guard_file_storage_*`): 0600 / 0700, a wider file replaced, the rename, the server's namespace
+and one read-modify-write at a time in a process, no token, key or path in its errors; a held key (`guard_enterprise_key_*`): signs only under an algorithm it is a key for,
+refused unless a fitting private key, nothing of it in `Debug` or an error, its private members
+struck out of what a server says back, in the provider's errors and log, on both hops. A change to one needs its mutation check again. A mutation check that
+removes "the process is ended" LEAKS that process: run it with `flock -o` (the lock's descriptor
+must not be inherited) and end what it left behind.
 
 The checks of a resume (`agent/persistence.rs`, `tests/persistence.rs`, `guard_*`): a run id
 that names a record and nothing else, a snapshot with the id asked for, not complete, with steps

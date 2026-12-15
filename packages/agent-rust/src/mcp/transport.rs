@@ -15,13 +15,14 @@ use crate::mcp::shared::{
     MCP_MODERN_REFUSED_HINT, McpProtocolMode,
 };
 use crate::mcp::sse_reconnect::{McpSseReconnection, mcp_sse_reconnect_delay};
+use crate::mcp::stdio::{LineReader, McpStdioCommand, StdioProcess};
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 use regex::Regex;
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
@@ -402,6 +403,7 @@ pub struct McpRequestOptions {
 }
 
 /// What a transport is made of.
+#[derive(Clone)]
 pub struct McpTransportConfig {
     pub url: Url,
     pub client: reqwest::Client,
@@ -417,6 +419,11 @@ pub struct McpTransportConfig {
     pub sse: bool,
     /// The backoff of the 2025 GET stream.
     pub reconnection: McpSseReconnection,
+    /// The stdio transport: the server is this command's child process and the messages are
+    /// lines on its stdin and stdout. `url`, `client`, `headers` and `auth` are then unused.
+    pub stdio: Option<McpStdioCommand>,
+    /// stdio, `Auto` / `Modern`: how long the `server/discover` probe waits on its own process.
+    pub probe_timeout_ms: u64,
 }
 
 impl McpTransportConfig {
@@ -433,7 +440,17 @@ impl McpTransportConfig {
             log: None,
             sse: false,
             reconnection: McpSseReconnection::default(),
+            stdio: None,
+            probe_timeout_ms: crate::mcp::stdio::MCP_STDIO_PROBE_TIMEOUT_MS,
         }
+    }
+
+    /// A transport over a child process's stdin and stdout.
+    pub fn stdio(command: McpStdioCommand) -> Self {
+        let mut cfg = Self::new(Url::parse("stdio://local/").expect("a URL"));
+        cfg.max_message_bytes = crate::mcp::stdio::MCP_STDIO_MAX_MESSAGE_BYTES;
+        cfg.stdio = Some(command);
+        cfg
     }
 }
 
@@ -459,6 +476,8 @@ struct Inner {
     on_request: Mutex<Option<McpServerRequestHandler>>,
     on_sse_dropped: Mutex<Option<Arc<dyn Fn(&str) + Send + Sync>>>,
     waiting: Mutex<HashMap<String, Waiter>>,
+    /// stdio: the child process. Dropped with the last handle of the transport, which kills it.
+    process: Mutex<Option<Arc<StdioProcess>>>,
 }
 
 /// One connection's wire. `connect_mcp_http` drives it.
@@ -480,6 +499,7 @@ impl McpTransport {
                 on_request: Mutex::new(None),
                 on_sse_dropped: Mutex::new(None),
                 waiting: Mutex::new(HashMap::new()),
+                process: Mutex::new(None),
             }),
         }
     }
@@ -519,6 +539,25 @@ impl McpTransport {
         self.inner.cfg.sse
     }
 
+    pub fn is_stdio(&self) -> bool {
+        self.inner.cfg.stdio.is_some()
+    }
+
+    /// stdio: the id of the server's process, once it is started.
+    pub fn stdio_pid(&self) -> Option<u32> {
+        let process = self.inner.process.lock().unwrap();
+        process.as_ref().and_then(|p| p.pid())
+    }
+
+    /// stdio: kill the server's process now, without waiting (what a dropped connection does;
+    /// [`McpTransport::close`] is the orderly way).
+    pub fn kill_stdio(&self) {
+        let process = self.inner.process.lock().unwrap().clone();
+        if let Some(process) = process {
+            process.kill();
+        }
+    }
+
     pub fn is_closed(&self) -> bool {
         self.inner.closed.is_cancelled()
     }
@@ -542,6 +581,9 @@ impl McpTransport {
         mode: McpProtocolMode,
         on_probe_blocked: Option<&(dyn Fn() + Send + Sync)>,
     ) -> Result<McpHandshake, McpError> {
+        if self.inner.cfg.stdio.is_some() {
+            return self.connect_stdio(mode).await;
+        }
         if self.inner.cfg.sse {
             if mode != McpProtocolMode::Legacy {
                 return Err(McpError::Config(
@@ -612,6 +654,11 @@ impl McpTransport {
                 ),
             );
         }
+        self.legacy_handshake().await
+    }
+
+    /// The 2025 revisions' `initialize` handshake.
+    async fn legacy_handshake(&self) -> Result<McpHandshake, McpError> {
         self.set_era(false, "");
         let init = self
             .request(
@@ -864,6 +911,9 @@ impl McpTransport {
         expect_id: Option<&Value>,
     ) -> Result<Option<Map<String, Value>>, McpError> {
         let encoded = message.to_string();
+        if self.inner.cfg.stdio.is_some() {
+            return self.post_stdio(encoded, expect_id).await;
+        }
         if self.inner.cfg.sse {
             return self.post_sse(encoded, expect_id).await;
         }
@@ -1305,12 +1355,195 @@ impl McpTransport {
         result_of(&answer).map(Some)
     }
 
+    // ── stdio ──
+
+    /// Start the server's process and the task that reads its stdout. The task holds no handle
+    /// of the transport: when the last one is dropped the process is killed and the task ends.
+    fn open_stdio(&self) -> Result<(), McpError> {
+        let command = self.inner.cfg.stdio.as_ref().expect("a stdio transport");
+        let (process, stdout, stderr) = StdioProcess::spawn(command)?;
+        *self.inner.process.lock().unwrap() = Some(process);
+        if let Some(stderr) = stderr {
+            tokio::spawn(crate::mcp::stdio::drain_stderr(
+                stderr,
+                self.inner.cfg.log.clone(),
+            ));
+        }
+        let weak = Arc::downgrade(&self.inner);
+        let max = self.inner.cfg.max_message_bytes;
+        tokio::spawn(read_stdio(weak, stdout, max));
+        Ok(())
+    }
+
+    /// Connect over stdio. `Auto` and `Modern` ask `server/discover` of a SECOND, short-lived
+    /// process started from the same command (a server that exits on a request it does not know
+    /// must not take the session's process with it), its stderr discarded; the session's
+    /// process starts once, after the revision is known.
+    async fn connect_stdio(&self, mode: McpProtocolMode) -> Result<McpHandshake, McpError> {
+        let mut discovered = None;
+        if mode != McpProtocolMode::Legacy {
+            let mut cfg = self.inner.cfg.clone();
+            if let Some(c) = &mut cfg.stdio {
+                c.stderr = crate::mcp::stdio::McpStdioStderr::Discard;
+            }
+            cfg.log = None;
+            let wait = cfg.probe_timeout_ms;
+            let sibling = McpTransport::new(cfg);
+            let asked = async {
+                sibling.open_stdio()?;
+                sibling.set_era(true, MCP_MODERN_PROTOCOL_VERSION);
+                let opts = McpRequestOptions {
+                    timeout_ms: Some(wait),
+                    ..Default::default()
+                };
+                sibling.request("server/discover", None, opts).await
+            };
+            let answer = tokio::select! {
+                _ = self.inner.closed.cancelled() => Err(McpError::Closed),
+                a = asked => a,
+            };
+            // Reaped before anything else happens, whatever it answered.
+            sibling.inner.closed.cancel();
+            let process = sibling.inner.process.lock().unwrap().clone();
+            if let Some(process) = process {
+                process.shutdown(0).await;
+            }
+            let refusal = match answer {
+                Ok(d)
+                    if d.get("supportedVersions")
+                        .and_then(Value::as_array)
+                        .is_some_and(|v| v.iter().any(|x| x == MCP_MODERN_PROTOCOL_VERSION)) =>
+                {
+                    discovered = Some(d);
+                    None
+                }
+                Ok(_) => Some("not offered".to_string()),
+                Err(
+                    e @ (McpError::Closed | McpError::MessageTooLarge(_) | McpError::Config(_)),
+                ) => {
+                    return Err(e);
+                }
+                Err(e) => Some(e.to_string()),
+            };
+            if let Some(refusal) = refusal {
+                if mode == McpProtocolMode::Modern {
+                    return Err(McpError::Protocol(format!(
+                        "The server did not offer protocol {MCP_MODERN_PROTOCOL_VERSION} ({refusal}) - {MCP_MODERN_REFUSED_HINT}"
+                    )));
+                }
+                self.log(
+                    "info",
+                    &format!("version probe (server/discover) - {refusal}"),
+                );
+            }
+        }
+        if self.is_closed() {
+            return Err(McpError::Closed);
+        }
+        self.open_stdio()?;
+        let Some(d) = discovered else {
+            return self.legacy_handshake().await;
+        };
+        self.set_era(true, MCP_MODERN_PROTOCOL_VERSION);
+        Ok(McpHandshake {
+            era: "modern",
+            version: MCP_MODERN_PROTOCOL_VERSION.to_string(),
+            capabilities: object(d.get("capabilities")),
+            instructions: d
+                .get("instructions")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            server_info: d
+                .get("_meta")
+                .and_then(|m| m.get("io.modelcontextprotocol/serverInfo"))
+                .filter(|v| v.is_object())
+                .cloned(),
+        })
+    }
+
+    /// Write one message as a line; a request's response is read off the process's stdout. A
+    /// process that has ended fails the call: nothing is started again and nothing is sent
+    /// twice.
+    async fn post_stdio(
+        &self,
+        encoded: String,
+        expect_id: Option<&Value>,
+    ) -> Result<Option<Map<String, Value>>, McpError> {
+        let process = self.inner.process.lock().unwrap().clone();
+        let process = process.ok_or_else(|| McpError::Protocol("Not connected".into()))?;
+        let key = expect_id.map(id_key);
+        let waiter = key.as_ref().map(|key| {
+            let (tx, rx) = oneshot::channel();
+            self.inner.waiting.lock().unwrap().insert(key.clone(), tx);
+            rx
+        });
+        struct Forget<'a>(&'a Inner, Option<String>);
+        impl Drop for Forget<'_> {
+            fn drop(&mut self) {
+                if let Some(key) = &self.1 {
+                    self.0.waiting.lock().unwrap().remove(key);
+                }
+            }
+        }
+        let _forget = Forget(&self.inner, key);
+        // After the waiter is in place: a process that ended before it could not fail it.
+        if let Some(why) = process.ended() {
+            return Err(McpError::Network(format!(
+                "Not connected: {why}; the call was not sent"
+            )));
+        }
+        process.write_line(&encoded).await?;
+        let Some(waiter) = waiter else {
+            return Ok(None);
+        };
+        let answer = waiter.await.unwrap_or_else(|_| {
+            Err(McpError::Network(
+                "the MCP server process ended; the call was not sent again".into(),
+            ))
+        })?;
+        result_of(&answer).map(Some)
+    }
+
+    /// One line of the process's stdout. A line that is not a JSON-RPC message (a banner, a
+    /// debug line of a dev runner) is passed over.
+    fn on_stdio_line(&self, line: &str) {
+        let Ok(decoded) = serde_json::from_str::<Value>(line) else {
+            return;
+        };
+        let one = [decoded.clone()];
+        let mut notices = vec![];
+        for msg in decoded.as_array().map(Vec::as_slice).unwrap_or(&one) {
+            if !msg.is_object() {
+                continue;
+            }
+            let id = msg.get("id").filter(|v| !v.is_null());
+            match (msg.get("method"), id) {
+                (None, Some(id)) => {
+                    let waiter = self.inner.waiting.lock().unwrap().remove(&id_key(id));
+                    if let Some(w) = waiter {
+                        let _ = w.send(Ok(msg.clone()));
+                    }
+                }
+                (Some(_), _) => notices.push(msg.clone()),
+                _ => {}
+            }
+        }
+        if !notices.is_empty() {
+            self.dispatch(&Value::Array(notices), None);
+        }
+    }
+
     // ── the 2025 GET stream ──
 
     /// Open the server's notice stream (the 2025 revisions' GET), and open it again when it ends
     /// (resumed with `Last-Event-ID`). A server that answers 405 offers none.
     pub fn open_notice_stream(&self) {
-        if self.era() != "legacy" || self.is_closed() || self.inner.cfg.sse {
+        // Over stdio a notice comes down the pipe: there is no stream to open.
+        if self.era() != "legacy"
+            || self.is_closed()
+            || self.inner.cfg.sse
+            || self.inner.cfg.stdio.is_some()
+        {
             return;
         }
         let me = self.clone();
@@ -1563,6 +1796,16 @@ impl McpTransport {
         }
         self.inner.closed.cancel();
         self.fail_sse(&McpError::Closed);
+        if self.inner.cfg.stdio.is_some() {
+            let process = self.inner.process.lock().unwrap().clone();
+            if let Some(process) = process {
+                process
+                    .shutdown(crate::mcp::stdio::MCP_STDIO_CLOSE_GRACE_MS)
+                    .await;
+            }
+            self.log("info", "transport closed");
+            return;
+        }
         let (session, version) = {
             let s = self.inner.state.lock().unwrap();
             (
@@ -1589,6 +1832,49 @@ impl McpTransport {
         }
         self.log("info", "transport closed");
     }
+}
+
+/// Read a stdio server's stdout until it ends: every line a message, none past the bound. The
+/// end of the stream is the end of the process - every call waiting on it fails, and the
+/// process is not started again.
+async fn read_stdio(weak: Weak<Inner>, mut stdout: tokio::process::ChildStdout, max: usize) {
+    use tokio::io::AsyncReadExt;
+    let mut reader = LineReader::new(max);
+    let mut chunk = vec![0u8; 64 * 1024];
+    let ended = loop {
+        let n = match stdout.read(&mut chunk).await {
+            Ok(0) => break None,
+            Ok(n) => n,
+            Err(e) => {
+                break Some(McpError::Network(format!(
+                    "the MCP server's stdout failed: {e}"
+                )));
+            }
+        };
+        let Some(inner) = weak.upgrade() else { return };
+        let me = McpTransport { inner };
+        match reader.push(&chunk[..n]) {
+            Ok(lines) => lines.iter().for_each(|line| me.on_stdio_line(line)),
+            Err(e) => break Some(e),
+        }
+    };
+    let Some(inner) = weak.upgrade() else { return };
+    let me = McpTransport { inner };
+    let process = me.inner.process.lock().unwrap().clone();
+    let Some(process) = process else { return };
+    // A message past the bound: the stream cannot be followed any further, so the process goes.
+    let too_large = matches!(ended, Some(McpError::MessageTooLarge(_)));
+    if too_large {
+        process.kill();
+    }
+    let why = process.mark_ended(too_large).await;
+    let error = ended.unwrap_or_else(|| {
+        McpError::Network(format!("{why}; a call in flight was not sent again"))
+    });
+    if !me.is_closed() {
+        me.log("warn", &format!("transport closed - {error}"));
+    }
+    me.fail_sse(&error);
 }
 
 fn result_of(response: &Value) -> Result<Map<String, Value>, McpError> {

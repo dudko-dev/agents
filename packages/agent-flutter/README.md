@@ -163,9 +163,13 @@ it is for the person's own key on their own device. A key your app owns belongs 
 
 ## The chat's widgets
 
-`AgentChat(controller:)` is the whole chat on any controller: a header (title, status, the
-conversation's tokens, the saved chats, the consent mode), the transcript, what waits for the
-person (consent cards, the model's question) and the message box.
+`AgentChat(controller:)` is the whole chat on any controller, drawn as the web chat draws it (the
+React package's `<AgentChat>` with agent-web-ui's `styles.css`): a header (the saved chats'
+button, the title, the status, the conversation's tokens, the files' button), the saved chats in a
+panel at the start and the files in a panel at the end (beside a wide chat, over a narrow one with
+the chat shaded behind), the transcript, what waits for the person (consent cards, the model's
+question) and the message box with its toolbar (attach, commands, the run's timer, the agents,
+the model and thinking chip, the consent mode, Send / Stop).
 
 ```dart
 AgentChat(
@@ -238,10 +242,45 @@ showUsage, showThoughts, showPlan, activityOpen, showGraph)`; and builders that 
 `fallback`: `headerBuilder`, `messageBuilder`, `toolCallBuilder`, `approvalBuilder`,
 `questionBuilder`, `composerBuilder`, `emptyState`.
 
-**Accessibility**: every target at least 44 × 44, every icon button named (its tooltip), headings,
-toggles and expanded / collapsed states announced, the status a live region; text over its
-surface at 4.5:1 or more (a test runs Flutter's tap-target, label and contrast guidelines at 320 px
-in every preset, light and dark). A phone of 320 px wide is the floor: nothing overflows.
+**Accessibility**: the controls are the web's sizes - with a mouse 30 px icon buttons and 28 px
+chips, on a touch screen (Android, iOS; `coarsePointer:` to say otherwise) 38 px icon buttons and
+Send, 34 px chips, and 44 px for a narrow panel's controls and rows and a question's options;
+every icon button named (its tooltip), headings, toggles and expanded / collapsed states
+announced, the status a live region; text over its surface at 4.5:1 or more (a test runs Flutter's
+label and contrast guidelines at 320 px in every preset, light and dark, and holds each control to
+the web's size). A phone of 320 px wide is the floor: nothing overflows.
+
+**Drawn like the web.** The widgets are drawn to the stylesheet, not with Material's controls: the
+web's icons from their SVG path data (`AwrIcon`, `AwrIcons`, the spinner `AwrSpinner`), its buttons
+(`ChatButton`, `ChatIconButton`, `ChatLinkButton`), toolbar chips (`ToolbarChip`) and menus
+(`ChatMenuAnchor`, `ChatMenuHead`, `ChatMenuItem`: a popover above its chip, as wide as the web's,
+closed by a press outside or Escape), cards (`ChatCard`, `ChatPromptCard`), tags (`ChatTag`),
+disclosures (`ChatDisclosure`, the web's `<details>`), the panels' heads (`ChatPanelHead`). New
+with it: `defaultHistoryOpen` / `defaultFilesOpen`, `coarsePointer`, `stoppableSubagents`; `TranscriptOptions`'
+`showTiers` (a step's model tier and its escalations), `showDecisions` (the decision model's
+note), `showReplanFailed`, `showSubagents`, `showNotes`; `AgentComposer`'s `approvalMode` /
+`onApprovalMode` (the consent mode chip: `showApprovalMode: false` on the chat hides it),
+`showTimer` (the run's clock in the toolbar), `toolbarEnd`, `compactWidth`. What is not the same
+as the web, and why:
+
+- text is rasterised by Flutter's engine, not the browser's: the same font at the same size and
+  line height, the glyphs' edges a shade different; a scrollbar is the platform's;
+- the status dot does not pulse while a run goes, and menus, panels and cards appear without the
+  web's entrance and exit motion;
+- the context meter's Compact is an icon button named by `cmd.compact` (the web's button is the
+  English word, not a label);
+- an escalation's reason is shown as the core sends it (`tool-failed`);
+- a file's size is `24 B`, not the browser's `24 bytes` (no CLDR unit names on the device); a
+  saved chat's date is in the platform's compact format;
+- the placeholder of the message box is in the muted colour (a browser draws its own grey);
+- under a finger the web's sizes are kept (38 px icon buttons, 34 px chips, a compact chip 28 px
+  wide, a line that unfolds as tall as its text): smaller than the 44 / 48 px the platforms
+  recommend;
+- pasting or dropping a file into the message box is not there (it needs a clipboard / drop
+  plugin: no new dependency for it) - attach with the + button;
+- a file's preview in the files panel, the model picker (20 models and more), the graph sheet,
+  the MCP servers' panel and the picture viewer are dialogs over the chat, with Material's
+  scrolling and text fields inside.
 
 ### The composer
 
@@ -314,9 +353,11 @@ port of the browser core's `VirtualFileSystem`, its files in the app's database)
 file tools over it (`createFileTools(vfs)`: `fs_list`, `fs_read` with a line range, `fs_write`
 with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
 
-- a **Files** button in the header opens `FilesPanel` - every file, "Add files" (the platform's
-  picker, under `/attachments/`, never over another file), each opened in its preview, downloaded
-  (the platform's save dialog) or deleted;
+- a **Files** button in the header opens `FilesPanel` as a side panel at the chat's end (300 px
+  beside a wide chat; over a narrow one, with a close button) - every file, "+" to add files (the
+  platform's picker, under `/attachments/`, never over another file; `allowUpload: false` hides
+  it), each opened in its preview under the list, downloaded (the platform's save dialog) or
+  deleted; `showFilesPanel` still opens the same panel as a dialog for a host that wants one;
 - under an answer, `FileChips` for the files its run wrote (`file.written`; "no longer in the
   files" once deleted) and `NamedFileChips` for the workspace files its text names - an inline code
   span or a link whose whole content is an absolute path, never one in plain words, a code block or
@@ -363,7 +404,8 @@ seven presets, GENERATED into `tokens.g.dart`) the way the stylesheet cascades t
 defaults, the dark ones, the glass skin's palette and mapping, a preset's tokens, the host's own
 (`tokens:`). One difference: a filled surface under text (the person's bubble, a filled button)
 is moved just enough to reach 4.5:1 when the tokens fall short (the default dark accent under
-white is 4.47:1).
+white is 4.47:1), and so are a link's words over the panel, a notice and an answer (the default
+dark accent as a link is 3.9:1 on a notice).
 
 ### Markdown
 

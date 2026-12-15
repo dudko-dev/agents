@@ -714,7 +714,7 @@ void main() {
     );
     await settleArming(tester);
     final focus = Focus.of(
-      tester.element(find.descendant(of: find.byType(TextButton), matching: find.text('Allow'))),
+      tester.element(find.descendant(of: find.byType(ChatButton), matching: find.text('Allow'))),
     );
     focus.requestFocus();
     await tester.pump();

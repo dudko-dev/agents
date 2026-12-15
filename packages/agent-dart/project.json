@@ -29,6 +29,11 @@
       "cache": true,
       "inputs": ["default", { "input": "default", "projects": ["@dudko.dev/test-servers"] }]
     },
+    "dart:gen-check": {
+      "command": "node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_model_data.mjs --check",
+      "options": { "cwd": "packages/agent-dart" },
+      "cache": false
+    },
     "dart:conformance": {
       "command": "mkdir -p build && dart compile exe bin/conformance_harness.dart -o build/conformance_harness && node --experimental-strip-types --disable-warning=ExperimentalWarning ../agent-protocol/conformance/core-runner.ts --harness build/conformance_harness --verbose",
       "options": { "cwd": "packages/agent-dart" },

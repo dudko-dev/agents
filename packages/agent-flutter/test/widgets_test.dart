@@ -1,12 +1,14 @@
 // The chat's widgets: what a person sees and does - the transcript with its activity, the consent
 // card's buttons, the question's options, the composer (send, steer, stop), the labels in another
 // language, every part hideable and replaceable - at a phone's 320 px without an overflow, in
-// every preset, light and dark, with 44 px targets, labelled buttons and readable contrast.
+// every preset, light and dark, with the web's targets, labelled buttons and readable contrast.
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:sembast/sembast_memory.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/web_targets.dart';
 
 import 'helpers/fake_controller.dart';
 
@@ -55,7 +57,7 @@ void main() {
     expect(find.textContaining('lookup_order'), findsOneWidget);
     expect(find.text('1/2'), findsOneWidget);
     // The usage line.
-    expect(find.textContaining('↑ 12k'), findsWidgets);
+    expect(find.textContaining('12k↑'), findsWidgets);
     c.dispose();
   });
 
@@ -77,7 +79,7 @@ void main() {
   testWidgets('the consent card: allow once, always allow, deny', (tester) async {
     final c = FakeController(status: 'running')..events(waitingForApproval());
     await pumpChat(tester, AgentChat(controller: c));
-    expect(find.text('The assistant wants to run'), findsOneWidget);
+    expect(find.textContaining('The assistant wants to run', findRichText: true), findsWidgets);
     expect(find.text('write_note'), findsWidgets);
     await tester.tap(find.text('Allow once'));
     expect(c.calls, contains('approve:p1:false'));
@@ -109,8 +111,9 @@ void main() {
     expect(c.calls.last, 'answer:q1:{choice: [Red]}');
     await tester.tap(find.text('Other…'));
     await tester.pump();
-    await tester.enterText(find.byType(TextField).first, 'Purple');
-    await tester.tap(find.text('Send').first);
+    await tester.enterText(find.byKey(const ValueKey('question-other')), 'Purple');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('question-other-send')));
     expect(c.calls.last, 'answer:q1:{other: Purple}');
     await tester.tap(find.text('Skip'));
     expect(c.calls.last, 'answer:q1:{declined: true}');
@@ -150,9 +153,12 @@ void main() {
   testWidgets('the consent mode switches', (tester) async {
     final c = FakeController();
     await pumpChat(tester, AgentChat(controller: c));
-    await tester.tap(find.text('Ask'));
+    await tester.tap(find.byKey(const ValueKey('mode-chip')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Read only').last);
+    // The menu is 280 px at most and scrolls, as on the web.
+    await tester.ensureVisible(find.byKey(const ValueKey('mode-read-only')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mode-read-only')));
     await tester.pumpAndSettle();
     expect(c.calls.last, 'mode:read-only');
     c.dispose();
@@ -223,11 +229,11 @@ void main() {
       );
       await tester.tap(find.byTooltip(AgentLabels.forLocale(tag).t('agentsTitle')));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text(tools), findsOneWidget, reason: tag);
-      expect(find.text(none), findsOneWidget, reason: tag);
-      expect(find.byTooltip(stop), findsNWidgets(2), reason: tag);
-      expect(find.text('no tools'), findsNothing);
-      expect(find.byTooltip('Stop this subagent'), findsNothing);
+      expect(inAgentsMenu(find.text(tools)), findsOneWidget, reason: tag);
+      expect(inAgentsMenu(find.text(none)), findsOneWidget, reason: tag);
+      expect(inAgentsMenu(find.byTooltip(stop)), findsNWidgets(2), reason: tag);
+      expect(inAgentsMenu(find.text('no tools')), findsNothing);
+      expect(inAgentsMenu(find.byTooltip('Stop this subagent')), findsNothing);
       c.dispose();
     }
   });
@@ -239,18 +245,18 @@ void main() {
     final handle = tester.ensureSemantics();
     await pumpChat(tester, AgentChat(controller: c), size: const Size(1024, 800));
     // Two at work: the helper and its own helper.
-    expect(find.text(' 2 agents'), findsOneWidget);
+    expect(find.text('2 agents'), findsOneWidget);
     await tester.tap(find.byTooltip('Agents of this run'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('researcher'), findsOneWidget);
-    expect(find.text('deep'), findsOneWidget);
-    expect(find.text('It costs 12 euros.'), findsOneWidget);
-    expect(find.text('a careful clerk'), findsOneWidget);
-    expect(find.text('tools: lookup_order'), findsOneWidget);
-    expect(find.text('no tools'), findsOneWidget);
+    expect(inAgentsMenu(find.text('researcher')), findsOneWidget);
+    expect(inAgentsMenu(find.text('deep')), findsOneWidget);
+    expect(inAgentsMenu(find.text('It costs 12 euros.')), findsOneWidget);
+    expect(inAgentsMenu(find.text('a careful clerk')), findsOneWidget);
+    expect(inAgentsMenu(find.text('tools: lookup_order')), findsOneWidget);
+    expect(inAgentsMenu(find.text('no tools')), findsOneWidget);
     // A finished one has no Stop; each running one has.
-    expect(find.byTooltip('Stop this subagent'), findsNWidgets(2));
-    await tester.tap(find.byTooltip('Stop this subagent').last);
+    expect(inAgentsMenu(find.byTooltip('Stop this subagent')), findsNWidgets(2));
+    await tester.tap(inAgentsMenu(find.byTooltip('Stop this subagent')).last);
     expect(c.calls.last, 'stopSubagent:h2');
     handle.dispose();
     c.dispose();
@@ -282,8 +288,8 @@ void main() {
     await tester.tap(find.byTooltip('Agents of this run'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);
-    expect(find.text('Count the boxes'), findsOneWidget);
-    await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+    expect(inAgentsMenu(find.text('Count the boxes')), findsOneWidget);
+    await expectLater(tester, meetsGuideline(webTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
     handle.dispose();
@@ -313,7 +319,7 @@ void main() {
         );
         expect(tester.takeException(), isNull);
         expect(find.byKey(const ValueKey('composer-mic')), findsOneWidget);
-        await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(webTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));
         handle.dispose();

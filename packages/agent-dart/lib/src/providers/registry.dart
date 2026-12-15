@@ -48,8 +48,8 @@ class ProviderModelSpec implements StageInput {
     this.providerOptions,
   });
 
-  /// 'openai' | 'anthropic' | 'google' | 'openai-compatible' | 'xai' | 'deepseek' | 'gateway' | a
-  /// registered type.
+  /// 'openai' | 'anthropic' | 'google' | 'openai-compatible' | 'xai' | 'deepseek' | 'gateway' |
+  /// 'openrouter' | 'qwen' | 'kimi' | a registered type.
   final String providerType;
   final String model;
 
@@ -108,17 +108,44 @@ const _baseUrls = {
   'deepseek': 'https://api.deepseek.com/v1',
   // The Vercel AI Gateway's OpenAI-compatible endpoint: model ids are "provider/model".
   'gateway': 'https://ai-gateway.vercel.sh/v1',
+  'openrouter': 'https://openrouter.ai/api/v1',
+  // Qwen on Alibaba Cloud Model Studio and Kimi on Moonshot AI: the international region by
+  // default; another region is its `baseURL` (`regionBaseUrl('qwen', 'cn')`).
+  'qwen': 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+  'kimi': 'https://api.moonshot.ai/v1',
+};
+
+/// The name each type's models carry (`<name>.chat`): Kimi's is Moonshot AI's package's.
+const _providerNames = {'kimi': 'moonshotai'};
+
+/// How each type sends an assistant turn's reasoning back (the AI SDK package the browser core
+/// and the app use for it).
+const _reasoningHistory = {
+  'openai-compatible': ReasoningHistory.nonEmpty,
+  'qwen': ReasoningHistory.nonEmpty,
+  'kimi': ReasoningHistory.moonshot,
+  'deepseek': ReasoningHistory.deepseek,
 };
 
 final Map<String, ProviderFactory> _providers = {
-  for (final type in const ['openai', 'xai', 'deepseek', 'gateway', 'openai-compatible'])
+  for (final type in const [
+    'openai',
+    'xai',
+    'deepseek',
+    'gateway',
+    'openai-compatible',
+    'openrouter',
+    'qwen',
+    'kimi',
+  ])
     type: (spec, key, {required clientName, client}) => OpenAICompatibleModel(
       modelId: spec.model,
       baseURL: spec.baseURL ?? _baseUrls[type]!,
       apiKey: key,
       headers: spec.headers ?? const {},
-      providerName: type == 'openai-compatible' ? clientName : type,
+      providerName: type == 'openai-compatible' ? clientName : (_providerNames[type] ?? type),
       client: client,
+      reasoningHistory: _reasoningHistory[type] ?? ReasoningHistory.none,
     ),
   'anthropic': (spec, key, {required clientName, client}) => AnthropicModel(
     modelId: spec.model,
