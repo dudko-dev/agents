@@ -9,12 +9,14 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/app/images.dart';
 import 'package:dudko_agent_demo/app/images_ui.dart';
 import 'package:dudko_agent_demo/app/tools_ui.dart';
-import 'package:dudko_agent_demo/app/voice.dart' show readNotAllowed;
+import 'package:dudko_agent_demo/app/voice.dart'
+    show readNotAllowed, dictationNotAllowed, dictationFailedText;
 import 'package:dudko_agent_demo/app/voice_ui.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
@@ -88,6 +90,27 @@ class SilentPlayer extends SpeechAudioPlayer {
   Future<void> stop() async {}
 }
 
+/// A microphone that hands back a second of silence as WAV, counting what it was told.
+class FakeCapture implements AudioCaptureLike {
+  static final made = <FakeCapture>[];
+  FakeCapture() {
+    made.add(this);
+  }
+  var started = 0;
+  var stopped = 0;
+  var cancelled = 0;
+  @override
+  Future<void> start() async => started += 1;
+  @override
+  Future<CapturedAudio> stop() async {
+    stopped += 1;
+    return CapturedAudio(bytes: Uint8List(32000), mediaType: 'audio/wav');
+  }
+
+  @override
+  Future<void> cancel() async => cancelled += 1;
+}
+
 // Shaped like a key, made here: no real credential is in this file.
 final fakeKey = 'AIza${'Zz09' * 9}';
 final fakeToken = 'tok-${'q7Wx' * 8}';
@@ -148,6 +171,7 @@ Future<DemoAppState> pumpApp(
   DeviceSpeechEngine? speechEngine,
   SpeechAudioPlayer Function()? audioPlayer,
   DeviceVoiceWords? voiceWords,
+  CreateAudioCapture? capture,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -179,6 +203,7 @@ Future<DemoAppState> pumpApp(
         modelClient: modelClient,
         speechEngine: speechEngine,
         audioPlayer: audioPlayer,
+        capture: capture,
         voiceWords: voiceWords,
         listOnOpen: listOnOpen,
         createAgentWith: (config) {
@@ -652,6 +677,110 @@ void main() {
     expect(hosts, ['api.openai.com']);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('GUARD: dictation by a provider asks first; a no sends it nothing', (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
+    final gemini = ScriptedGemini();
+    final hosts = <String>[];
+    final client = MockClient((r) async {
+      hosts.add(r.url.host);
+      if (r.url.host == 'api.openai.com' && r.url.path.endsWith('/audio/transcriptions')) {
+        return http.Response(
+          jsonEncode({'text': ' hello   from the mic '}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    FakeCapture.made.clear();
+    final app = await pumpApp(
+      tester,
+      h,
+      modelClient: client,
+      capture: FakeCapture.new,
+      size: const Size(1280, 900),
+    );
+    await openSettings(tester, 'voice');
+    await choose(tester, 'stt-provider', 'OpenAI');
+    // No recognition of this platform in the test (as on Linux): the provider's, said why.
+    expect(find.byKey(const ValueKey('dictation-provider')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dictation-platform')), findsNothing);
+    expect(find.text(noRecognitionNote), findsOneWidget);
+    while (app.screens.isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+    }
+    final mic = find.byKey(const ValueKey('composer-mic'));
+    expect(mic, findsOneWidget);
+    expect(FakeCapture.made, isEmpty, reason: 'the microphone is asked for on the tap');
+    hosts.clear();
+    await tap(tester, mic);
+    expect(FakeCapture.made.single.started, 1);
+    await tap(tester, mic);
+    await waitFor(tester, askedFor('OpenAI'));
+    expect(FakeCapture.made.single.stopped, 1, reason: 'the microphone goes before the ask');
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    await waitFor(tester, find.text(dictationNotAllowed('OpenAI')));
+    expect(hosts, isEmpty);
+    // Allowed: the recording goes, once, to OpenAI's speech-to-text; the words into the box.
+    await tap(tester, mic);
+    await tap(tester, mic);
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    for (var i = 0; i < 20 && hosts.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await settle(tester);
+    expect(hosts, ['api.openai.com']);
+    final box = tester.widget<TextField>(find.byKey(const ValueKey('composer-input')));
+    expect(box.controller!.text, 'hello from the mic');
+    // Asked once: the next dictation goes without a dialog.
+    hosts.clear();
+    await tap(tester, mic);
+    await tap(tester, mic);
+    for (var i = 0; i < 20 && hosts.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(const ValueKey('consent-dialog')), findsNothing);
+    expect(hosts, ['api.openai.com']);
+    expect(dictationFailedText(StateError('x')), startsWith('Speech to text did not work: '));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dictation: the platform\'s or the provider\'s, as chosen; voice messages', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    FakeCapture.made.clear();
+    final app = await pumpApp(tester, h, capture: FakeCapture.new, size: const Size(1280, 900));
+    // Voice messages on (the default) and a provider that transcribes: the wave button.
+    expect(find.byKey(const ValueKey('composer-voice')), findsOneWidget);
+    await openSettings(tester, 'voice');
+    expect(app.settings.dictationEngine, 'provider');
+    expect(find.text(engineProviderLabel('Google AI')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('voice-messages')));
+    while (app.screens.isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+    }
+    expect(find.byKey(const ValueKey('composer-voice')), findsNothing);
+    expect(FakeCapture.made, isEmpty);
+  });
+
+  testWidgets('no microphone in this build: no wave, dictation says what it needs', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h, size: const Size(1280, 900));
+    expect(find.byKey(const ValueKey('composer-voice')), findsNothing);
+    expect(find.byKey(const ValueKey('composer-mic')), findsNothing);
+    await openSettings(tester, 'voice');
+    expect(find.byKey(const ValueKey('no-dictation')), findsOneWidget);
+    expect(app.settings.dictation, isTrue);
   });
 
   testWidgets('GUARD: a model on this device - voice messages ask before the first run', (

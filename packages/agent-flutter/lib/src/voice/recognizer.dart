@@ -6,13 +6,18 @@
 // recognition through a plugin, an on-device Whisper), so a chat without dictation never asks for
 // the microphone and links no speech code.
 
+import 'dart:async';
+
+import 'package:dudko_agent/dudko_agent.dart' show AbortController, AbortSignal, errorMessage;
 import 'package:flutter/foundation.dart';
 
 import '../l10n/labels.dart';
 import 'browser_recognizer.dart';
+import 'record.dart';
 import 'speech_types.dart';
 
 export 'browser_recognizer.dart' show browserRecognizer;
+export 'record.dart';
 export 'speech_types.dart';
 
 /// Speech-to-text behind a [SpeechRecognizerLike] (`useSpeechToText`): on Flutter web the
@@ -165,4 +170,120 @@ String micProblemText(String? code, String? message, AgentLabels labels) {
   return code != null && code.isNotEmpty && code != 'transcription' && code != 'failed'
       ? '$failed ($code)'
       : failed;
+}
+
+/// Turn a recording into text: the host's call to a speech-to-text model. [lang] is the
+/// recognizer's language (a hint); [signal] aborts when the person cancels (or the composer goes).
+typedef TranscribeAudio =
+    Future<String> Function(
+      RecordedAudio audio, {
+      required String lang,
+      required AbortSignal signal,
+    });
+
+/// A recognizer for the composer's mic ([ComposerSpeechOptions.createRecognizer]) that RECORDS and
+/// then hands the audio to [transcribe] (`createRecordingRecognizer`): tap to start (the microphone
+/// is asked for then), tap again to stop - the words arrive once, as one final result, after the
+/// model has answered ([SpeechToTextController.finishing] meanwhile). The microphone is let go as
+/// soon as the recording stops; the audio is given to [transcribe] and kept nowhere.
+///
+/// Errors come as the recorder's codes (`not-allowed`, `audio-capture`, `busy`, `unsupported`)
+/// and `transcription` with the thrown error's message - say it in the host's words: the composer
+/// shows the message as given.
+SpeechRecognizerLike Function() createRecordingRecognizer({
+  required CreateAudioCapture capture,
+  required TranscribeAudio transcribe,
+  int? maxMs,
+  int Function()? now,
+}) =>
+    () => _RecordingRecognizer(capture, transcribe, maxMs, now);
+
+class _RecordingRecognizer extends SpeechRecognizerLike {
+  _RecordingRecognizer(this._capture, this._transcribe, this._maxMs, this._now);
+  final CreateAudioCapture _capture;
+  final TranscribeAudio _transcribe;
+  final int? _maxMs;
+  final int Function()? _now;
+  final _controller = AbortController();
+  Recording? _recording;
+  bool _starting = false;
+  bool _stopAsked = false;
+  bool _aborted = false;
+  bool _ended = false;
+  bool _transcribing = false;
+
+  @override
+  void start() {
+    if (_starting) return;
+    _starting = true;
+    unawaited(_begin());
+  }
+
+  Future<void> _begin() async {
+    final Recording rec;
+    try {
+      rec = await startRecording(capture: _capture, maxMs: _maxMs, now: _now, onLimit: stop);
+    } catch (err) {
+      if (!_aborted) onerror?.call(SpeechErrorLike(error: micProblemOf(err)));
+      return _finish();
+    }
+    _recording = rec;
+    // Stopped (or aborted) while the permission was being asked: nothing is kept.
+    if (_aborted) {
+      rec.cancel();
+      return _finish();
+    }
+    if (_stopAsked) unawaited(_transcribeNow());
+  }
+
+  @override
+  void stop() {
+    if (_stopAsked || _ended) return;
+    _stopAsked = true;
+    if (_recording != null) unawaited(_transcribeNow());
+  }
+
+  @override
+  void abort() {
+    if (_ended) return;
+    _aborted = true;
+    _controller.abort();
+    _recording?.cancel();
+    if (!_starting || _recording != null) _finish();
+  }
+
+  void _finish() {
+    if (_ended) return;
+    _ended = true;
+    onend?.call();
+  }
+
+  Future<void> _transcribeNow() async {
+    final rec = _recording;
+    if (_transcribing || rec == null) return;
+    _transcribing = true;
+    final RecordedAudio audio;
+    try {
+      audio = await rec.stop();
+    } catch (err) {
+      if (!_aborted) onerror?.call(SpeechErrorLike(error: micProblemOf(err)));
+      return _finish();
+    }
+    if (_aborted || audio.bytes.isEmpty) return _finish();
+    try {
+      final text = (await _transcribe(
+        audio,
+        lang: lang,
+        signal: _controller.signal,
+      )).replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (!_aborted && text.isNotEmpty) {
+        onresult?.call(SpeechResultEventLike(results: [SpeechResultLike(text, isFinal: true)]));
+      }
+    } catch (err) {
+      if (!_aborted) {
+        onerror?.call(SpeechErrorLike(error: 'transcription', message: errorMessage(err)));
+      }
+    }
+    _finish();
+  }
 }

@@ -302,6 +302,7 @@ class AgentChat extends StatefulWidget {
     this.textOnly = false,
     this.showMic = true,
     this.speech,
+    this.voiceMessage,
     this.composerToolbar,
     this.model,
     this.thinking,
@@ -426,6 +427,10 @@ class AgentChat extends StatefulWidget {
   /// the browser's on Flutter web, or [speech]'s `createRecognizer`). Never with [textOnly].
   final bool showMic;
   final ComposerSpeechOptions? speech;
+
+  /// The composer's voice-message button (null: none): the host's microphone. Never with
+  /// [textOnly].
+  final ComposerVoiceMessageOptions? voiceMessage;
   final Widget? composerToolbar;
 
   /// The composer's model chip (and switcher: a menu, or the picker for a long list) and thinking
@@ -1022,6 +1027,7 @@ class _AgentChatState extends State<AgentChat> {
       textOnly: textOnly,
       showMic: widget.showMic,
       speech: widget.speech,
+      voiceMessage: widget.voiceMessage,
       toolbar: widget.composerToolbar,
       showAgents: widget.showAgents,
       approvalMode: widget.showApprovalMode && !remote ? s.approvalMode : null,

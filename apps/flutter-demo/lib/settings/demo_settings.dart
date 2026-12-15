@@ -168,6 +168,11 @@ class DemoSettings {
   String get sttProvider => _v('sttProvider');
   String get sttModel => _v('sttModel');
   bool get voiceMessages => _v('voiceMessages');
+
+  /// Who recognises dictation: 'provider' (the default, as the app's: the speech-to-text
+  /// provider above, with your key - the voice recorded, then sent) or 'platform' (the browser's
+  /// or the device's own speech service).
+  String get dictationEngine => _v('dictationEngine');
   bool get readAloud => _v('readAloud');
   String get readAloudEngine => _v('readAloudEngine');
   String get ttsProvider => _v('ttsProvider');
@@ -302,6 +307,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'sttProvider': '',
   'sttModel': '',
   'voiceMessages': true,
+  'dictationEngine': 'provider',
   'readAloud': true,
   'readAloudEngine': 'device',
   'ttsProvider': '',
@@ -365,6 +371,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'sttProvider' => value == '' || _oneOf(value, sttProviderIds),
   'ttsProvider' => value == '' || _oneOf(value, ttsProviderIds),
   'readAloudEngine' => _oneOf(value, const ['device', 'provider']),
+  'dictationEngine' => _oneOf(value, const ['provider', 'platform']),
   // A model id, a voice's name or a device voice's id: short, and never a credential pasted
   // into the wrong box.
   'sttModel' ||

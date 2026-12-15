@@ -34,7 +34,13 @@ import 'prompts.dart' show ApprovalModeSwitch;
 import 'subagents.dart';
 
 export '../composer/composer_logic.dart'
-    show ComposerAttachment, SlashCommand, AttachmentBounds, withAttachments, attachmentLabel;
+    show
+        ComposerAttachment,
+        SlashCommand,
+        AttachmentBounds,
+        withAttachments,
+        attachmentLabel,
+        voiceMessageName;
 export '../composer/pick_files.dart' show PickedFile, pickComposerFiles, mediaTypeFromName;
 export 'model_menu.dart';
 
@@ -49,6 +55,19 @@ class ComposerSpeechOptions {
   /// recognition through a plugin, an on-device model. Keep it the same function while the
   /// composer lives: another one ends the dictation under way.
   final SpeechRecognizerLike Function()? createRecognizer;
+}
+
+/// The voice-message button's options (`voiceMessage` of the React composer): the host's
+/// microphone ([capture]: a recording plugin) and the longest recording.
+class ComposerVoiceMessageOptions {
+  const ComposerVoiceMessageOptions({required this.capture, this.maxMs});
+
+  /// Makes the microphone for one recording. Keep it the same function while the composer lives:
+  /// another one throws away the recording under way.
+  final CreateAudioCapture capture;
+
+  /// The longest recording (default five minutes): it is then stopped and attached.
+  final int? maxMs;
 }
 
 /// A file turned into text by the host (a PDF converted to Markdown, say).
@@ -243,6 +262,7 @@ class AgentComposer extends StatefulWidget {
     this.textOnly = false,
     this.showMic = true,
     this.speech,
+    this.voiceMessage,
     this.placeholder,
     this.draft,
   });
@@ -339,6 +359,11 @@ class AgentComposer extends StatefulWidget {
   /// into the box, for the person to edit before sending.
   final bool showMic;
   final ComposerSpeechOptions? speech;
+
+  /// A voice-message button beside "+" (null: none): tap to record, then attach the recording
+  /// (Done) or throw it away (Cancel). Only with attachments, never with [textOnly]; the
+  /// microphone is asked for on the tap, never before.
+  final ComposerVoiceMessageOptions? voiceMessage;
   final String? placeholder;
 
   /// Text to append to the box once per id (an MCP App's message the person accepted): never
@@ -362,11 +387,13 @@ class AgentComposerState extends State<AgentComposer> {
   bool _adding = false;
   SpeechToTextController? _stt;
   String? _sttDismissed;
+  AudioRecorderController? _recorder;
 
   @override
   void initState() {
     super.initState();
     _openSpeech();
+    _openRecorder();
     _takeDraft(null);
     _text.addListener(_syncCommandMenu);
   }
@@ -437,9 +464,105 @@ class AgentComposerState extends State<AgentComposer> {
     }
   }
 
+  // ── voice messages ────────────────────────────────────────────────────────────
+
+  bool get _wantsVoice => widget.voiceMessage != null && _canAttach;
+
+  /// The voice message's recorder. Building it asks for nothing: the microphone is asked for on
+  /// the button's tap.
+  void _openRecorder() {
+    final v = widget.voiceMessage;
+    if (v == null || !_wantsVoice) return;
+    _recorder = AudioRecorderController(capture: v.capture, maxMs: v.maxMs)
+      ..addListener(_onRecorder);
+  }
+
+  void _closeRecorder() {
+    _recorder?.removeListener(_onRecorder);
+    // Leaving (or another microphone): the recording is thrown away - the microphone let go.
+    _recorder?.dispose();
+    _recorder = null;
+  }
+
+  void _onRecorder() {
+    if (!mounted) return;
+    // The longest recording was reached: it stopped by itself and is kept.
+    final limited = _recorder?.limited;
+    if (limited != null) {
+      _recorder!.clear();
+      _say(_Notice(AgentLabels.of(context).t('recordingLimit')));
+      _addRecording(limited);
+      return;
+    }
+    setState(() {});
+  }
+
+  Future<void> _finishRecording() async {
+    final audio = await _recorder?.stop();
+    if (audio != null) _addRecording(audio);
+    if (mounted) _focus.requestFocus();
+  }
+
+  /// A recording becomes an attachment like a file of "+", typed as what it is (no converter, no
+  /// refusal: the host turned voice messages on for an agent that transcribes them) - within the
+  /// same bounds as any file sent as it is: its own size, then the message's total.
+  void _addRecording(RecordedAudio audio) {
+    if (!mounted || audio.bytes.isEmpty) return;
+    final l = AgentLabels.of(context);
+    final bounds = (widget.attachmentOptions ?? const ComposerAttachmentOptions()).bounds;
+    final name = voiceMessageName(DateTime.now(), audioExtensionOf(audio.mediaType));
+    final over = attachmentOverLimit(
+      bytes: audio.bytes.length,
+      stage: 'sent',
+      transform: 'none',
+      bounds: bounds,
+    );
+    if (over != null) {
+      _say(
+        _Notice(
+          l.t('tooLarge', {'name': l.t('voiceMessage'), 'mb': _mb(over.limit)}),
+          tone: 'warn',
+        ),
+      );
+      return;
+    }
+    final item = ComposerAttachment(
+      name: name,
+      mediaType: audio.mediaType,
+      kind: 'file',
+      data: audio.bytes,
+      note: formatClock(audio.durationMs),
+    );
+    final total = messageOverLimit(
+      [for (final a in _all) (kind: a.kind, bytes: a.size ?? 0)],
+      (kind: item.kind, bytes: audio.bytes.length),
+      bounds: bounds,
+    );
+    if (total == 'bytes') {
+      _say(
+        _Notice(
+          l.t('messageTooLarge', {'names': l.t('voiceMessage'), 'mb': _mb(bounds.maxTotalBytes)}),
+          tone: 'warn',
+        ),
+      );
+      return;
+    }
+    setState(() => _own.add(item));
+  }
+
   @override
   void didUpdateWidget(AgentComposer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final hadVoice =
+        oldWidget.voiceMessage != null &&
+        !oldWidget.textOnly &&
+        (oldWidget.onAttach != null || oldWidget.attachmentOptions != null);
+    if (hadVoice != _wantsVoice ||
+        oldWidget.voiceMessage?.capture != widget.voiceMessage?.capture ||
+        oldWidget.voiceMessage?.maxMs != widget.voiceMessage?.maxMs) {
+      _closeRecorder();
+      _openRecorder();
+    }
     final wanted = oldWidget.showMic && !oldWidget.textOnly;
     if (wanted != _wantsMic ||
         oldWidget.speech?.createRecognizer != widget.speech?.createRecognizer) {
@@ -486,6 +609,7 @@ class AgentComposerState extends State<AgentComposer> {
   @override
   void dispose() {
     _closeSpeech();
+    _closeRecorder();
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -980,6 +1104,9 @@ class AgentComposerState extends State<AgentComposer> {
     final micBusy = stt != null && stt.finishing;
     final sttErrorId = stt?.error == null ? null : '${stt!.error}:${stt.errorMessage ?? ''}';
     final sttError = stt?.error == null ? null : micProblemText(stt!.error, stt.errorMessage, l);
+    final rec = _recorder != null && _recorder!.supported ? _recorder : null;
+    // Recording (or asking for the microphone, or collecting the last bytes).
+    final recordingOn = rec != null && rec.state != 'idle';
     final hint = micBusy
         ? l.t('transcribing')
         : (stt != null && stt.listening)
@@ -998,7 +1125,7 @@ class AgentComposerState extends State<AgentComposer> {
     final max = widget.longText?.maxInputChars;
     final count = boxLength(_text.text);
     final hasText = _hasContent;
-    final canSend = hasText && !running;
+    final canSend = hasText && !running && !recordingOn;
     final canSteer = running && widget.onSteer != null && _text.text.trim().isNotEmpty;
     final attachments = _all;
     final showSlash = widget.showCommands && widget.commands.isNotEmpty;
@@ -1084,6 +1211,13 @@ class AgentComposerState extends State<AgentComposer> {
           key: const ValueKey('mic-problem'),
           tone: 'warn',
           onDismiss: () => setState(() => _sttDismissed = sttErrorId),
+        ),
+      if (rec?.error != null)
+        notice(
+          micProblemText(rec!.error, null, l),
+          key: const ValueKey('recording-problem'),
+          tone: 'warn',
+          onDismiss: rec.clear,
         ),
     ];
 
@@ -1217,6 +1351,20 @@ class AgentComposerState extends State<AgentComposer> {
                     tooltip: l.t('attach'),
                     onPressed: widget.enabled ? () => unawaited(_attachFromPicker()) : null,
                   ),
+          // `.awr-voicebtn`: the wave; while recording `.is-on`, in the danger colour.
+          if (rec != null)
+            ChatIconButton(
+              key: const ValueKey('composer-voice'),
+              icon: AwrIcons.wave,
+              iconSize: 18,
+              tooltip: l.t('recordVoiceMessage'),
+              on: recordingOn,
+              toggled: recordingOn,
+              color: recordingOn ? t.danger : null,
+              onPressed: widget.enabled && !recordingOn && !(stt?.listening ?? false)
+                  ? () => unawaited(rec.start())
+                  : null,
+            ),
           if (showSlash)
             ChatIconButton(
               key: const ValueKey('composer-commands'),
@@ -1364,6 +1512,12 @@ class AgentComposerState extends State<AgentComposer> {
                 ),
               ),
             ),
+          if (rec != null && recordingOn)
+            _RecordingBar(
+              recorder: rec,
+              onCancel: rec.cancel,
+              onDone: rec.state == 'recording' ? () => unawaited(_finishRecording()) : null,
+            ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -1377,7 +1531,7 @@ class AgentComposerState extends State<AgentComposer> {
                     _MicButton(
                       on: micOn,
                       busy: micBusy,
-                      enabled: widget.enabled && !micBusy,
+                      enabled: widget.enabled && !micBusy && !recordingOn,
                       onPressed: () {
                         _sttDismissed = null;
                         stt.toggle();
@@ -1699,6 +1853,98 @@ class _MicButton extends StatelessWidget {
             child: const IgnorePointer(child: _DictationClock()),
           ),
       ],
+    );
+  }
+}
+
+/// The recording under way (`.awr-recording`): a pulsing dot, "Recording 0:07", Cancel and Done
+/// (Attach the recording) - a flex row, 8 px apart, 4 / 6 px inside, a 10 px corner, the danger
+/// colour at 10 %, 13 px tabular figures.
+class _RecordingBar extends StatefulWidget {
+  const _RecordingBar({required this.recorder, required this.onCancel, required this.onDone});
+  final AudioRecorderController recorder;
+  final VoidCallback onCancel;
+  final VoidCallback? onDone;
+
+  @override
+  State<_RecordingBar> createState() => _RecordingBarState();
+}
+
+class _RecordingBarState extends State<_RecordingBar> {
+  // Counted in the timer's own half-seconds (a widget test's clock moves them too), as the
+  // dictation's clock.
+  var _halves = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 500), (_) => setState(() => _halves += 1));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final recording = widget.recorder.state == 'recording';
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        key: const ValueKey('recording-bar'),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: t.danger.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            // `.awr-recording__dot`: 10 px, the danger colour (the web's pulse; still here).
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: t.danger, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            // `.awr-recording__time`: takes the room, cut with an ellipsis.
+            Expanded(
+              child: Text(
+                l.t('recording', {'elapsed': formatClock(recording ? _halves * 500 : 0)}),
+                key: const ValueKey('recording-time'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t
+                    .text(size: 13)
+                    .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ChatIconButton(
+              key: const ValueKey('recording-cancel'),
+              icon: AwrIcons.x,
+              iconSize: 16,
+              tooltip: l.t('recordingCancel'),
+              onPressed: widget.onCancel,
+            ),
+            const SizedBox(width: 8),
+            // `.awr-recording__done:not(:disabled)`: the accent.
+            ChatIconButton(
+              key: const ValueKey('recording-done'),
+              icon: AwrIcons.check,
+              iconSize: 16,
+              tooltip: l.t('recordingDone'),
+              color: widget.onDone != null ? t.accent : null,
+              onPressed: widget.onDone,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

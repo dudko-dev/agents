@@ -15,7 +15,7 @@ import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
-    show ProviderCredentialStore, SpeechAudio, SpeechFailure, SynthesizeSpeech;
+    show ProviderCredentialStore, SpeechAudio, SpeechFailure, SynthesizeSpeech, TranscribeAudio;
 import 'package:http/http.dart' as http;
 
 import 'images.dart' show ImageKeyStore;
@@ -240,6 +240,31 @@ String readFailedText(Object error) => 'Reading aloud did not work: ${voiceReaso
 /// A provider's voice the person did not allow to receive the answer's text: nothing was sent.
 String readNotAllowed(String provider) =>
     'Reading aloud did not start: $provider was not allowed to receive the text.';
+
+/// "Speech to text did not work: …" (`voice.failed`) - the reason in the app's words, never the
+/// provider's text.
+String dictationFailedText(Object error) => 'Speech to text did not work: ${voiceReason(error)}';
+
+/// A provider the person did not allow to receive a dictation: the recording was not sent.
+String dictationNotAllowed(String provider) =>
+    'Dictation did not start: $provider was not allowed to receive the recording.';
+
+/// Dictation through a provider with nothing connected that turns speech into text any more.
+const dictationNoProvider =
+    'Speech to text did not work: no provider that turns speech into text is connected.';
+
+/// Dictation through the provider's speech-to-text (`transcribeWith`): the recording to text by
+/// THAT provider's model, its key read from the vault at the call and bound to it; one call,
+/// nothing retried (a retry is a second charge). A failure in the app's words; a stop is a stop.
+TranscribeAudio transcribeWith(TranscriptionModel model) =>
+    (audio, {required lang, required signal}) async {
+      try {
+        return (await model.transcribe(audio.bytes, signal)).text;
+      } catch (err) {
+        if (signal.aborted) rethrow;
+        throw Exception(dictationFailedText(err));
+      }
+    };
 
 /// Why a voice call failed, in the app's words: the status the media model answered with, or
 /// that the provider could not be reached.

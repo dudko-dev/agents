@@ -35,6 +35,10 @@ dependencies:
   # speechSynthesis).
   audioplayers: ^6.8.1
   flutter_tts: ^4.2.5
+  # The microphone for a voice message and for dictation through a provider (lib/engines/
+  # recorder.dart): record (BSD-3-Clause) - 16-bit PCM into memory on every platform, wrapped as
+  # WAV; Linux records through PulseAudio's parecord.
+  record: ^7.2.0
   # A model ON the device off the web (lib/engines/llama_*.dart, behind a conditional import: the
   # web build compiles none of it): llama.cpp through llamadart. Its build hook downloads prebuilt
   # native libraries when the app is built or tested - `hooks.user_defines` below narrows what.

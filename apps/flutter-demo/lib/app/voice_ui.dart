@@ -28,6 +28,16 @@ String sttSends(String provider) =>
     'kept on this device unless you send it as a voice message.';
 const dictationLabel = 'Dictation: the microphone in the message box';
 const engineLabel = 'Recognised by';
+String engineProviderLabel(String provider) => '$provider, with your key';
+
+/// No speech recognition of the platform here (Linux, a browser without one): dictation is
+/// recorded and sent to the speech-to-text provider, or there is none.
+const noRecognitionNote =
+    'There is no speech recognition of its own here that the app can use: dictation records your '
+    'voice and sends it to the speech-to-text provider above.';
+const noDictationNote =
+    'There is no speech recognition here that the app can use: connect a provider that turns '
+    'speech into text (Google or OpenAI) for dictation.';
 const messagesLabel = 'Voice messages';
 String messagesNote(String provider) =>
     '$provider turns a voice message into text before the assistant reads it; the recording is '
@@ -123,6 +133,9 @@ class VoiceSection extends StatelessWidget {
     required this.dictation,
     required this.onDictation,
     required this.recognition,
+    required this.dictationEngine,
+    required this.onDictationEngine,
+    required this.canRecord,
     required this.voiceMessages,
     required this.onVoiceMessages,
     required this.readAloud,
@@ -157,6 +170,14 @@ class VoiceSection extends StatelessWidget {
 
   /// The platform's own recognition; null where there is none (Linux).
   final Recognition? recognition;
+
+  /// Who recognises dictation: 'provider' or 'platform' (what is in use: the setting where both
+  /// are here, the one there is otherwise).
+  final String dictationEngine;
+  final ValueChanged<String> onDictationEngine;
+
+  /// This build can record the voice (a provider then recognises it).
+  final bool canRecord;
   final bool voiceMessages;
   final ValueChanged<bool> onVoiceMessages;
   final bool readAloud;
@@ -281,6 +302,14 @@ class VoiceSection extends StatelessWidget {
             'stt-model',
           );
 
+    // Dictation by the provider: recorded here, recognised there.
+    final byProvider = stt != null && canRecord;
+    final engineInUse = recognition == null
+        ? 'provider'
+        : !byProvider
+        ? 'platform'
+        : dictationEngine;
+
     final tts = ttsProvider;
     final voices = deviceVoices;
     final usesProvider = readEngine == 'provider' && tts != null;
@@ -353,7 +382,7 @@ class VoiceSection extends StatelessWidget {
                   ],
                 ),
               across(dictationLabel, dictation, onDictation, const ValueKey('dictation')),
-              if (dictation && recognition != null)
+              if (dictation && (byProvider || recognition != null))
                 Semantics(
                   key: const ValueKey('dictation-engine'),
                   container: true,
@@ -365,13 +394,35 @@ class VoiceSection extends StatelessWidget {
                       Wrap(
                         spacing: 20,
                         children: [
-                          _Choice(label: recognition!.name, selected: true, onSelect: () {}),
+                          if (byProvider)
+                            _Choice(
+                              key: const ValueKey('dictation-provider'),
+                              label: engineProviderLabel(sttName),
+                              selected: engineInUse == 'provider',
+                              onSelect: () => onDictationEngine('provider'),
+                            ),
+                          if (recognition != null)
+                            _Choice(
+                              key: const ValueKey('dictation-platform'),
+                              label: recognition!.name,
+                              selected: engineInUse == 'platform',
+                              onSelect: () => onDictationEngine('platform'),
+                            ),
                         ],
                       ),
-                      Text(recognition!.note, key: const ValueKey('browser-note'), style: small),
+                      if (recognition != null)
+                        Text(recognition!.note, key: const ValueKey('browser-note'), style: small)
+                      else
+                        Text(
+                          noRecognitionNote,
+                          key: const ValueKey('no-recognition'),
+                          style: small,
+                        ),
                     ],
                   ),
                 ),
+              if (dictation && !byProvider && recognition == null)
+                AppNote(noDictationNote, key: const ValueKey('no-dictation')),
               if (stt != null) ...[
                 across(
                   messagesLabel,
@@ -457,7 +508,7 @@ class VoiceSection extends StatelessWidget {
 
 /// `.choice__option`: a radio and its words, 44 high.
 class _Choice extends StatelessWidget {
-  const _Choice({required this.label, required this.selected, required this.onSelect});
+  const _Choice({super.key, required this.label, required this.selected, required this.onSelect});
   final String label;
   final bool selected;
   final VoidCallback onSelect;
