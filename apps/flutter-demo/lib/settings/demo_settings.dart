@@ -134,6 +134,10 @@ class DemoSettings {
   /// The model may search the web (`web_search`) through a connected provider's own search.
   bool get webSearch => _v('webSearch');
 
+  /// Run JavaScript (`run_js`, the core's sandbox): Settings → App and data → Tools, as the app's
+  /// `runJs` - on unless switched off; off, the agent gets no sandbox at all.
+  bool get runJs => _v('runJs');
+
   /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file`): Settings → App and data → Tools, as
   /// the app's `runSql` - on unless switched off; off, the agent does not get them at all.
   bool get runSql => _v('runSql');
@@ -252,6 +256,7 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   'searchProvider': '',
   'searchModel': '',
   // The app's tools the person can switch off (Settings → App and data → Tools): on by default.
+  'runJs': true,
   'runSql': true,
   'lang': 'en',
   'skin': 'default',

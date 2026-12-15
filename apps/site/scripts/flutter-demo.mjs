@@ -56,6 +56,19 @@ const main = async () => {
     }
     log(`the SQL worker: ${seconds(at)}`)
   }
+  // run_js's web engine: the app's own sandbox worker (the core's, on quickjs-emscripten), bundled
+  // into web/sandbox/ (git-ignored), which `flutter build web` copies into the build.
+  {
+    const at = Date.now()
+    const r = spawnSync(process.execPath, ['tool/sandbox_worker.mjs'], {
+      cwd: app,
+      stdio: 'inherit',
+    })
+    if (r.error || r.status !== 0) {
+      throw new Error(`the sandbox worker failed (${r.error?.message ?? `exit ${r.status}`})`)
+    }
+    log(`the sandbox worker: ${seconds(at)}`)
+  }
   // A build left from before is never what gets mounted.
   rmSync(OUT, { recursive: true, force: true })
   step('flutter build web', [
@@ -76,6 +89,7 @@ const main = async () => {
     'main.dart.js',
     'sqlite/sql-worker.js',
     'sqlite/sqlite3.wasm',
+    'sandbox/sandbox-worker.js',
   ]) {
     if (!existsSync(resolve(OUT, file))) throw new Error(`the build has no ${file} (${OUT})`)
   }
