@@ -7,15 +7,15 @@
 
 import 'dart:async';
 
-import 'package:dudko_agent/dudko_agent.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/controls.dart';
-import '../app/unsaved.dart';
 import '../memory/notes_card.dart';
 import '../memory/store.dart';
+import '../skills/skills_section.dart';
+import '../skills/store.dart';
 import 'agent_config.dart';
 import 'controls.dart';
 import 'demo_settings.dart';
@@ -92,9 +92,9 @@ class AgentSettingsPanel extends StatefulWidget {
     this.facts,
     this.remote = false,
     this.onDevice = false,
-    this.fetchSkill,
+    this.userSkills,
+    this.pickSkillFile,
     this.onOpenLink,
-    this.addSkillOpen = false,
   });
 
   /// Which group this is.
@@ -130,37 +130,18 @@ class AgentSettingsPanel extends StatefulWidget {
   /// A model on this device: one direct step, no helpers, no tiers.
   final bool onDevice;
 
-  /// Fetches a SKILL.md's text from an https address (null: no import by address).
-  final Future<String> Function(Uri url)? fetchSkill;
+  /// The person's own skills on this device (null: none listed).
+  final UserSkillsStore? userSkills;
+
+  /// The platform's file picker for a skill's file (null: no way to add one).
+  final PickSkillFile? pickSkillFile;
   final ValueChanged<String>? onOpenLink;
-  final bool addSkillOpen;
 
   @override
   State<AgentSettingsPanel> createState() => _AgentSettingsPanelState();
 }
 
 class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
-  UnsavedInput? _unsaved;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _unsaved?.watch(this, null);
-    _unsaved = UnsavedInput.maybeOf(context)?..watch(this, () => hasUnsavedInput);
-  }
-
-  @override
-  void dispose() {
-    _unsaved?.watch(this, null);
-    super.dispose();
-  }
-
-  late bool _addOpen = widget.addSkillOpen;
-  String _draft = '';
-  String _skillUrl = '';
-  String? _skillError;
-  bool _importing = false;
-
   DemoSettings get _s => widget.settings;
   void _set(String key, Object? value) => widget.update({key: value});
 
@@ -168,71 +149,12 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   bool get _checking => widget.savedKeys == null;
   String _missing(String what) => _checking ? 'checking…' : 'off: needs $what';
 
-  List<Object?> get _customMaps => [
-    for (final s in _s.customSkills)
-      {'name': s.name, 'description': s.description, 'content': s.content},
-  ];
-
   void _toggleSkill(String name, bool on) => _set(
     'enabledSkills',
-    on ? [..._s.enabledSkills, name] : [..._s.enabledSkills.where((n) => n != name)],
+    on
+        ? [..._s.enabledSkills.where((n) => n != name), name]
+        : [..._s.enabledSkills.where((n) => n != name)],
   );
-
-  void _addSkill(Skill skill) {
-    if (_s.allSkills.any((s) => s.name == skill.name)) {
-      throw FormatException('a skill named "${skill.name}" already exists');
-    }
-    if (_s.customSkills.length >= maxCustomSkills) {
-      throw const FormatException('at most $maxCustomSkills skills of your own');
-    }
-    widget.update({
-      'customSkills': [
-        ..._customMaps,
-        {'name': skill.name, 'description': skill.description, 'content': skill.content},
-      ],
-      'enabledSkills': [..._s.enabledSkills, skill.name],
-    });
-  }
-
-  String _errorText(Object err) => switch (err) {
-    FormatException(:final message) => message,
-    ArgumentError(:final message) => '$message',
-    _ => errorMessage(err),
-  };
-
-  void _addFromDraft() {
-    try {
-      _addSkill(parseHostSkill(_draft));
-      setState(() {
-        _draft = '';
-        _skillError = null;
-      });
-    } catch (err) {
-      setState(() => _skillError = _errorText(err));
-    }
-  }
-
-  Future<void> _addFromUrl() async {
-    final url = skillImportUrl(_skillUrl);
-    if (url == null) {
-      setState(() => _skillError = 'a SKILL.md is imported from an https address');
-      return;
-    }
-    setState(() => _importing = true);
-    try {
-      final text = await widget.fetchSkill!(url);
-      if (!mounted) return;
-      _addSkill(parseHostSkill(text));
-      setState(() {
-        _skillUrl = '';
-        _skillError = null;
-      });
-    } catch (err) {
-      if (mounted) setState(() => _skillError = _errorText(err));
-    } finally {
-      if (mounted) setState(() => _importing = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -770,129 +692,19 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   // ── Skills ────────────────────────────────────────────────────────────────
 
   Widget _skills(BuildContext context) {
-    final look = DemoLook.read(context);
-    final s = _s;
-    final builtin = {for (final b in builtinSkills) b.name};
-    return AppSection(
-      title: 'Skills',
-      children: [
-        const Lead(
-          'Instructions the agent reads when a task calls for them. Text only: nothing in a skill '
-          'is run.',
-        ),
-        for (final skill in s.allSkills)
-          AppCard(
-            child: Gapped(
-              gap: 8,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        skill.name,
-                        style: look.text(size: 15, weight: FontWeight.w600, mono: true),
-                      ),
-                    ),
-                    AppBadge(builtin.contains(skill.name) ? 'Built in' : 'Yours'),
-                    const SizedBox(width: 4),
-                    AppSwitch(
-                      key: ValueKey('skill-${skill.name}'),
-                      value: s.enabledSkills.contains(skill.name),
-                      onChanged: (v) => _toggleSkill(skill.name, v),
-                      semanticLabel: skill.name,
-                    ),
-                  ],
-                ),
-                Lead(skill.description),
-                if (!builtin.contains(skill.name))
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: AppButton(
-                      key: ValueKey('remove-${skill.name}'),
-                      label: 'Remove',
-                      small: true,
-                      danger: true,
-                      onPressed: () => widget.update({
-                        'customSkills': [
-                          for (final c in _customMaps)
-                            if ((c! as Map)['name'] != skill.name) c,
-                        ],
-                        'enabledSkills': [...s.enabledSkills.where((n) => n != skill.name)],
-                      }),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AppButton(
-            label: _addOpen ? 'Close the form' : 'Add a skill (SKILL.md)',
-            small: true,
-            onPressed: () => setState(() => _addOpen = !_addOpen),
-          ),
-        ),
-        if (_addOpen) ...[
-          TextArea(
-            key: const ValueKey('skill-draft'),
-            semanticLabel: 'SKILL.md',
-            value: _draft,
-            placeholder: skillTemplate,
-            onChanged: (v) => setState(() => _draft = v),
-          ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              AppButton(
-                key: const ValueKey('skill-add'),
-                label: 'Add',
-                small: true,
-                primary: true,
-                onPressed: _draft.trim().isEmpty ? null : _addFromDraft,
-              ),
-              AppButton(
-                label: 'Insert template',
-                small: true,
-                ghost: true,
-                onPressed: () => setState(() => _draft = skillTemplate),
-              ),
-            ],
-          ),
-          if (widget.fetchSkill != null)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: TextBox(
-                    key: const ValueKey('skill-url'),
-                    semanticLabel: 'SKILL.md address',
-                    value: _skillUrl,
-                    placeholder: '…or import https://…/SKILL.md',
-                    keyboardType: TextInputType.url,
-                    onChanged: (v) => setState(() => _skillUrl = v),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                AppButton(
-                  key: const ValueKey('skill-import'),
-                  label: 'Import',
-                  small: true,
-                  onPressed: _skillUrl.trim().isEmpty || _importing
-                      ? null
-                      : () => unawaited(_addFromUrl()),
-                ),
-              ],
-            ),
-        ],
-        if (_skillError != null) Note(_skillError!, tone: NoteTone.warn),
-      ],
+    final store = widget.userSkills;
+    if (store == null) return _byServer('Skills');
+    return SkillsSection(
+      store: store,
+      builtin: builtinSkills,
+      enabled: _s.enabledSkills,
+      onToggle: _toggleSkill,
+      onAdded: (names) =>
+          _set('enabledSkills', [..._s.enabledSkills.where((n) => !names.contains(n)), ...names]),
+      onRemoved: (name) => _set('enabledSkills', [..._s.enabledSkills.where((n) => n != name)]),
+      pickFile: widget.pickSkillFile,
     );
   }
-
-  /// Typed text in a form here that is not saved yet (the skill's draft, its address): what
-  /// closing Settings would lose (`hasUnsavedInput`).
-  bool get hasUnsavedInput => _draft.trim().isNotEmpty || _skillUrl.trim().isNotEmpty;
 }
 
 /// `.agentset__grid`: equal columns, 8px apart.

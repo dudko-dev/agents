@@ -86,8 +86,10 @@ AgentConfig configOf({
   ModelChoice choice = const ModelChoice(),
   SkillStore? notebook,
   bool onDevice = false,
+  List<Skill> userSkills = const [],
 }) {
   final s = settings;
+  final skills = s.activeSkillsWith(userSkills);
   return AgentConfig(
     model: base.model,
     credentials: base.credentials,
@@ -121,7 +123,7 @@ AgentConfig configOf({
     askUser: s.askUser ? true : null,
     // The notebook, kept on the device: its lessons, each written with consent.
     learning: s.learning ? LearningConfig(store: notebook) : null,
-    skills: s.activeSkills.isEmpty ? null : s.activeSkills,
+    skills: skills.isEmpty ? null : skills,
     decisionModel: effect.decision
         ? const DecisionModelSpec(
             providerType: 'google',
@@ -135,7 +137,13 @@ AgentConfig configOf({
 /// What changes when a setting that is baked in at the agent's creation changes: the agent is
 /// built again only then. The consent mode and the thinking level are NOT in it - the chat's
 /// controller applies those live.
-String rebuildKeyOf(DemoSettings s, SettingsEffect e, ModelOption model, ModelChoice choice) => [
+String rebuildKeyOf(
+  DemoSettings s,
+  SettingsEffect e,
+  ModelOption model,
+  ModelChoice choice, {
+  List<Skill> userSkills = const [],
+}) => [
   model.id,
   choice.customModelIds[model.id] ?? '',
   model.customEndpoint ? choice.ownServerUrl : '',
@@ -152,5 +160,6 @@ String rebuildKeyOf(DemoSettings s, SettingsEffect e, ModelOption model, ModelCh
   s.helpers,
   s.askUser,
   e.decision,
-  for (final k in s.activeSkills) '${k.name}:${k.content.length}:${k.description.length}',
+  for (final k in s.activeSkillsWith(userSkills))
+    '${k.name}:${k.content.length}:${k.description.length}:${k.files?.length ?? 0}',
 ].join('|');

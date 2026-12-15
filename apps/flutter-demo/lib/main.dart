@@ -23,7 +23,7 @@ import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
 import 'engines/speech_plugin.dart';
 import 'oauth_client.dart';
-import 'settings/skill_import.dart';
+import 'skills/pick.dart';
 
 /// Where the MCP OAuth sign-in comes back: the web build's `auth.html` on this origin, an app
 /// scheme elsewhere (registered by the platform's flutter_web_auth_2 set-up).
@@ -87,7 +87,7 @@ Future<void> main() async {
         // the composer its default.
         recognizer: pluginRecognizerFactory(),
         options: {for (final name in _optionNames) name: ?_option(name)},
-        fetchSkill: fetchSkillMarkdown,
+        pickSkillFile: pickSkillFile,
       ),
     ),
   );

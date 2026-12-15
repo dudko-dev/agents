@@ -38,7 +38,7 @@ Switching keeps the conversation; the next run is on the choice.
 
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
 system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
-and not saved (a key, a token, a skill's draft) is asked about first. The tabs of what the demo
+and not saved (a key, a token, a skill under review) is asked about first. The tabs of what the demo
 has (the app's Images and Voice are not here yet):
 
 - **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
@@ -82,7 +82,16 @@ has (the app's Images and Voice are not here yet):
   once, at most 100 notes of 300 characters and ~4,000 tokens) and go to the model with every
   request as data, framed. Lessons: the notebook, listed with Forget (`save_skill` asks first).
   Also: Delete per note, and Forget everything.
-- **Skills**: switch a skill on or off, paste a `SKILL.md` or import one from an https address.
+- **Skills**: the app's section - your skills and the built-in ones, each a switch, View (its text
+  and files) and Delete. "Add a skill" takes a `.md`, a `.zip` or Anthropic's `.skill` file: read
+  by the demo's own ZIP reader (`lib/skills/unzip.dart`: no links, no absolute or `..` names, no
+  encryption, only stored or DEFLATE, every size bounded while it unpacks, the checksum checked),
+  text only, nothing executed, a nested archive never opened. Each skill found is shown for review
+  - its name and "When to use it" editable, "Replace" for a name you already have - and nothing is
+  kept before Add. Your skills live in their own store on the device (a built-in name is never
+  written over). Unlike the app, a file's name is not Unicode-normalised (Dart has no NFC); pasting
+  a `SKILL.md` or fetching one from an address, which earlier versions of the demo had, is gone:
+  the app has neither.
   An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
   names is read, and a text with a credential in it is refused.
 - **MCP servers**: the switches (MCP servers, MCP apps) and your servers - an https address (http
