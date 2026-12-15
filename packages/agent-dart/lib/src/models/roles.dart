@@ -23,7 +23,10 @@ bool acrossOn(bool? setting, int connected) => connected > 1 && (setting ?? true
 ModelInfo? _find(Iterable<ProviderListing> listings, RoleModel choice) {
   final listing = listings.where((l) => l.provider == choice.provider).firstOrNull;
   if (listing == null) return null;
-  return choosableModels(listing.provider, listing.models).where((m) => m.id == choice.id).firstOrNull;
+  return choosableModels(
+    listing.provider,
+    listing.models,
+  ).where((m) => m.id == choice.id).firstOrNull;
 }
 
 /// Auto (`autoPicks`): the chat provider's own three ([operator]), or each role across all the

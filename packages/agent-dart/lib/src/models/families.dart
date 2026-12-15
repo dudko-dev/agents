@@ -67,7 +67,8 @@ class Classified extends Found {
   final ModelInfo model;
 }
 
-List<num> _num(String? s) => s == null || s.isEmpty ? const [] : [for (final n in s.split('.')) num.parse(n)];
+List<num> _num(String? s) =>
+    s == null || s.isEmpty ? const [] : [for (final n in s.split('.')) num.parse(n)];
 
 int _ymd(String? y, String? m, String? d) =>
     y != null && m != null && d != null ? int.parse('$y$m$d') : 0;
@@ -272,14 +273,22 @@ Found? kimiClass(String id) {
 
 // ── the person's own models ───────────────────────────────────────────────────
 
-final _localSize = RegExp(r'(?:^|[^a-z0-9.])(?:(\d+)x)?(\d+(?:\.\d+)?)b(?![a-z])', caseSensitive: false);
+final _localSize = RegExp(
+  r'(?:^|[^a-z0-9.])(?:(\d+)x)?(\d+(?:\.\d+)?)b(?![a-z])',
+  caseSensitive: false,
+);
 
 /// A model of the person's own server (`localClass`): no family, its version the parameter count
 /// its id names (`8x7b` → [56]).
 Found localClass(String id) {
   final m = _localSize.firstMatch(id);
   final size = m == null ? null : num.parse(m[2]!) * (m[1] != null ? num.parse(m[1]!) : 1);
-  return Found(family: id, key: 'local:$id', version: size == null ? const [] : [size], priority: 9);
+  return Found(
+    family: id,
+    key: 'local:$id',
+    version: size == null ? const [] : [size],
+    priority: 9,
+  );
 }
 
 final _deviceSize = RegExp(r'(?:^|[-_])(\d+(?:[._]\d+)?)([bm])(?=[-_]|$)', caseSensitive: false);

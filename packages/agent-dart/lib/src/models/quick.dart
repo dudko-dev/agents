@@ -36,7 +36,8 @@ num Function(ModelInfo, ModelInfo) _byRelease(String provider) {
   Classified of(ModelInfo m) => seen[m.id] ??= classify(provider, m);
   return (a, b) {
     final x = of(a), y = of(b);
-    if (x.kind == null || y.kind == null) return (y.kind != null ? 1 : 0) - (x.kind != null ? 1 : 0);
+    if (x.kind == null || y.kind == null)
+      return (y.kind != null ? 1 : 0) - (x.kind != null ? 1 : 0);
     return or(
       compareVersions(y.version, x.version),
       () => or(
@@ -85,10 +86,7 @@ num Function(ModelInfo, ModelInfo) _byRelease(String provider) {
   );
   final room = limit - out.length < 0 ? 0 : limit - out.length;
   return (
-    models: [
-      ...out,
-      for (final m in rest.take(room)) (model: m, tiers: <String>[]),
-    ],
+    models: [...out, for (final m in rest.take(room)) (model: m, tiers: <String>[])],
     more: rest.length - room < 0 ? 0 : rest.length - room,
   );
 }
@@ -126,7 +124,13 @@ String quickModelId(RoleModel? choice) =>
 }
 
 /// One row of the menu (`MenuRow`): `kind` `auto`, `across`, `model` or `all`.
-typedef MenuRow = ({String id, String kind, String? provider, ModelInfo? model, List<String>? tiers});
+typedef MenuRow = ({
+  String id,
+  String kind,
+  String? provider,
+  ModelInfo? model,
+  List<String>? tiers,
+});
 
 /// The menu (`menuRows`): Auto, Auto across providers (with more than one provider - and, for a
 /// host, only when [across] is offered), each provider's section in the order given, "All models…".

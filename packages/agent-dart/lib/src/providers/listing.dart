@@ -66,11 +66,10 @@ int _nonNegative(Object? v) {
 
 bool _bool(Object? v) => v is bool ? v : throw _bad;
 
-List<String> Function(Object?) _strings({int maxLength = 1 << 30, int maxItems = 1 << 30}) =>
-    (v) {
-      if (v is! List || v.length > maxItems) throw _bad;
-      return [for (final s in v) s is String && s.length <= maxLength ? s : throw _bad];
-    };
+List<String> Function(Object?) _strings({int maxLength = 1 << 30, int maxItems = 1 << 30}) => (v) {
+  if (v is! List || v.length > maxItems) throw _bad;
+  return [for (final s in v) s is String && s.length <= maxLength ? s : throw _bad];
+};
 
 List<Object?> _array(Object? v) => v is List ? v : throw _bad;
 
@@ -289,11 +288,11 @@ List<ModelInfo> parseOpenRouterModels(Object? body) {
   });
   final out = <ModelInfo>[];
   for (final m in rows) {
-    final chat = (m.params ?? const []).contains('tools') &&
-        (m.output ?? const ['text']).contains('text');
+    final chat =
+        (m.params ?? const []).contains('tools') && (m.output ?? const ['text']).contains('text');
     final images = (m.output ?? const []).contains('image');
-    final hears = (m.input ?? const []).contains('audio') &&
-        (m.output ?? const ['text']).contains('text');
+    final hears =
+        (m.input ?? const []).contains('audio') && (m.output ?? const ['text']).contains('text');
     if (m.id.endsWith(':batch') || !(chat || images || hears)) continue;
     final input = _perMillion(m.pricing?.prompt);
     final output = _perMillion(m.pricing?.completion);
@@ -325,16 +324,8 @@ List<ModelInfo> parseOpenRouterEmbeddingModels(Object? body) {
       name: _lenient(m, 'name', _id),
       created: _lenient(m, 'created', _nonNegative),
       window: _lenient(m, 'context_length', _tokens),
-      top: _lenient(
-        m,
-        'top_provider',
-        (v) => _lenient(_object(v), 'context_length', _tokens),
-      ),
-      prompt: _lenient(
-        m,
-        'pricing',
-        (v) => _lenient(_object(v), 'prompt', _string(max: 32)),
-      ),
+      top: _lenient(m, 'top_provider', (v) => _lenient(_object(v), 'context_length', _tokens)),
+      prompt: _lenient(m, 'pricing', (v) => _lenient(_object(v), 'prompt', _string(max: 32))),
       output: _lenient(
         m,
         'architecture',
@@ -361,7 +352,10 @@ List<ModelInfo> parseOpenRouterEmbeddingModels(Object? body) {
   ];
 }
 
-final _saysNonChatType = RegExp(r'^(embeddings?|rerank|tts|stt|asr|image|audio)$', caseSensitive: false);
+final _saysNonChatType = RegExp(
+  r'^(embeddings?|rerank|tts|stt|asr|image|audio)$',
+  caseSensitive: false,
+);
 
 /// A server's `GET /models` (`parseLocalModels`): OpenAI's `{ data }`, Ollama's `{ models }` or
 /// a bare array; any of `id` / `model` / `name`; the window the person gave, else the listing's,
@@ -380,8 +374,7 @@ List<ModelInfo> parseLocalModels(Object? body, ServerSpec server) {
   final window = server.checkedWindow;
   final imageModel = server.imageModel;
   final speechModel = server.speechModel;
-  bool isImage(String id) =>
-      imageModel != null ? id == imageModel : data.localImageId.hasMatch(id);
+  bool isImage(String id) => imageModel != null ? id == imageModel : data.localImageId.hasMatch(id);
   bool isSpeech(String id) =>
       speechModel != null ? id == speechModel : data.localSpeechId.hasMatch(id);
   final tools = server.tools == ServerToolMode.native;
@@ -650,14 +643,15 @@ Future<Listing> listModels(String provider, ListingConfig config, {int? now}) as
       case 'openrouter':
         // The model list is public: the key is checked on its own endpoint first.
         await get('https://openrouter.ai/api/v1/key', bearer);
-        final embeddingsRead = get(
-          data.openrouterEmbeddingsListing,
-          bearer,
-          timeout: config.embeddingsTimeout,
-        ).then<List<ModelInfo>?>((b) {
-          final m = parseOpenRouterEmbeddingModels(b);
-          return m.isEmpty ? null : m;
-        }, onError: (Object _) => null);
+        final embeddingsRead =
+            get(
+              data.openrouterEmbeddingsListing,
+              bearer,
+              timeout: config.embeddingsTimeout,
+            ).then<List<ModelInfo>?>((b) {
+              final m = parseOpenRouterEmbeddingModels(b);
+              return m.isEmpty ? null : m;
+            }, onError: (Object _) => null);
         final body = await get('https://openrouter.ai/api/v1/models', bearer);
         final embeddings = await embeddingsRead;
         final models = parseOpenRouterModels(body);

@@ -11,8 +11,7 @@ import 'tiers.dart';
 
 /// A provider whose models are the person's own (a server, or this device): never cloud.
 bool ownModels(String provider) =>
-    data.rankOwnKinds.contains(kindOf(provider)) ||
-    data.rankOnDeviceProviders.contains(provider);
+    data.rankOwnKinds.contains(kindOf(provider)) || data.rankOnDeviceProviders.contains(provider);
 
 /// One provider's pick for a role: a candidate of Auto across providers.
 typedef Candidate = ({String provider, TierPick pick});
@@ -109,7 +108,8 @@ class RolePicks {
   /// How many different models the three are (by provider and id).
   int get distinct => {smart.key, medium.key, cheap.key}.length;
 
-  static RolePicks of(Map<String, RolePick> by) => RolePicks(by['smart']!, by['medium']!, by['cheap']!);
+  static RolePicks of(Map<String, RolePick> by) =>
+      RolePicks(by['smart']!, by['medium']!, by['cheap']!);
 }
 
 /// A provider's listing, as the picks are made from it.

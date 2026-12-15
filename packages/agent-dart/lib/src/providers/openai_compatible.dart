@@ -387,7 +387,9 @@ enum ReasoningHistory {
 /// The ids `@ai-sdk/deepseek` (3.0.94) gives the pre-V4 protocol (`deepseek-chat`,
 /// `deepseek-reasoner`, v1-v3): their reasoning before the last user message is dropped; every
 /// other id sends `reasoning_content` on every assistant turn.
-final deepseekLegacyModel = RegExp(r'(^|[/.])deepseek-(?:chat|reasoner|v[1-3](?:\.\d+)?)(?=[-/:.]|$)');
+final deepseekLegacyModel = RegExp(
+  r'(^|[/.])deepseek-(?:chat|reasoner|v[1-3](?:\.\d+)?)(?=[-/:.]|$)',
+);
 
 /// The models `@ai-sdk/moonshotai` (3.0.100) lists with fixed sampling.
 const moonshotFixedSampling = {
