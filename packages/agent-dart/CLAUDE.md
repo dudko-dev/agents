@@ -148,6 +148,13 @@ Dart port differs").
   added to a file `packages/agent-rust/tools/gen_texts.py` reads without regenerating the Rust
   texts), `runs` (`MemoryRunStore`), `store` (`ContextStore`, `MemoryStore`), `compress` (`estimateTokens` - a
   deliberate copy of the TypeScript estimate: `test/core_test.dart` pins the same numbers).
+- `lib/src/sync/` — several instances of one store (the browser core's `sync/`): `tab` (the seam:
+  `SyncTab`, `SessionLock`, `SyncChannel`, `SyncScope`, `SharedStore`), `session` (the lock's name,
+  `acquireSessionLock`, the relay protocol and its caps, `startSessionRelay`, `watchSession`; a
+  helper inherits its run's locks through a Zone), `notices` (`StorageChange`), `memory_sync`
+  (`MemorySyncOrigin` for tests, `singleInstanceSyncTab`). Pure Dart: the file lock of a desktop
+  lives in the Flutter package (`dart:io` stays in egress here). The runner wires `sessionLock` /
+  `sessionRelay`. `test/session_lock_test.dart`.
 - `bin/conformance_harness.dart` — the agent-protocol core-conformance harness (core `dart`).
 - `test/` — `package:test`; `test/helpers/scripted_openai.dart` is the scripted OpenAI-compatible
   endpoint (the twin of `packages/agent/tests/helpers/openai-server.ts`).
@@ -243,5 +250,8 @@ does not fit refused and an item dropped, Google's page loop bounded, a server's
 a region or a provider not enabled refused before anything is read or sent) and the person's
 servers' (`test/providers_app_test.dart`, `guard: ...`: the base URL's rules, what is under the
 base, the window, the server id, no key no header, the header names and values and their count,
-`ServerClient` refusing outside the base, a region not the provider's):
+`ServerClient` refusing outside the base, a region not the provider's) and the session lock's
+(two holders never at once, a dead holder's lock freed, a notice never the data and of the right
+shape, the relay's caps, rate and checks, only the holder's answers believed -
+`test/session_lock_test.dart`):
 each guard has a test, and a change to one needs a mutation check (break it, see a test fail).

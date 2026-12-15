@@ -38,6 +38,7 @@ export 'src/l10n/labels.dart';
 export 'src/local_model/local_model.dart';
 export 'src/store/chat_binding.dart';
 export 'src/store/chat_store.dart';
+export 'src/sync/sync.dart';
 export 'src/vault/vault.dart';
 export 'src/theme/theme.dart';
 export 'src/voice/recognizer.dart';

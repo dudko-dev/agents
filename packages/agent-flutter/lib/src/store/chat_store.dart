@@ -9,6 +9,11 @@
 //   keeps per session (what a reopened chat continues from).
 //
 // No secret is ever written here: keys live in the vault.
+//
+// Each store takes the database's `sync` scope (`openSyncScope`): with it, a committed write tells
+// the app's other instances WHICH record changed (a notice: the kind, the operation, the id - never
+// the data), and the agent's runs of a session in `SembastContextStore` are locked
+// (`sessionLock`) and relayed (`watchSession`).
 
 import 'dart:math';
 
@@ -109,10 +114,15 @@ final _byRecency = Finder(
 
 /// The saved chats (`ChatHistoryStore`).
 class ChatStore {
-  ChatStore(this.db, {String storeName = 'chats'})
+  ChatStore(this.db, {String storeName = 'chats', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
   final Database db;
   final StoreRef<String, Map<String, Object?>> _store;
+
+  /// Where the app's other instances hear of a change (`chats` notices).
+  final SyncScope? sync;
+  void _notice(String op, [String? key]) =>
+      postStorageChange(sync, StorageChange(kind: 'chats', op: op, key: key));
 
   /// Every chat, the most recently updated first.
   Future<List<ChatRecord>> list() async {
@@ -133,7 +143,7 @@ class ChatStore {
     int Function()? now,
   }) async {
     final at = (now ?? () => DateTime.now().millisecondsSinceEpoch)();
-    return db.transaction((txn) async {
+    final saved = await db.transaction((txn) async {
       final before = ChatRecord.fromJson(await _store.record(id).get(txn));
       final record = ChatRecord(
         id: id,
@@ -147,15 +157,22 @@ class ChatStore {
       await _store.record(id).put(txn, record.toJson());
       return record;
     });
+    _notice('put', id);
+    return saved;
   }
 
   Future<void> rename(String id, String title) async {
-    await _store.record(id).update(db, {'title': title});
+    if (await _store.record(id).update(db, {'title': title}) != null) _notice('put', id);
   }
 
-  Future<void> delete(String id) => _store.record(id).delete(db);
+  Future<void> delete(String id) async {
+    if (await _store.record(id).delete(db) != null) _notice('delete', id);
+  }
 
-  Future<void> clear() => _store.delete(db);
+  Future<void> clear() async {
+    await _store.delete(db);
+    _notice('clear');
+  }
 
   /// Changes to the list (another view saved or deleted a chat).
   Stream<List<ChatRecord>> watch() => _store
@@ -165,11 +182,19 @@ class ChatStore {
 }
 
 /// The core's `ContextStore` on the device: the agent's own transcript per session.
-class SembastContextStore implements ContextStore {
-  SembastContextStore(this.db, {String storeName = 'memory'})
+///
+/// With [sync] the store is SHARED with the app's other instances: an agent whose `memory` it is
+/// locks a run of a session (`sessionLock`) and relays it (`watchSession`), and each write is
+/// announced (`session` notices).
+class SembastContextStore implements ContextStore, SharedStore {
+  SembastContextStore(this.db, {String storeName = 'memory', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
   final Database db;
   final StoreRef<String, Map<String, Object?>> _store;
+  @override
+  final SyncScope? sync;
+  void _notice(String op, String sessionId) =>
+      postStorageChange(sync, StorageChange(kind: 'session', op: op, key: sessionId));
 
   List<StoredMessage> _read(Map<String, Object?>? row) => [
     for (final m in objs(row, 'messages'))
@@ -186,33 +211,43 @@ class SembastContextStore implements ContextStore {
       _read(await _store.record(sessionId).get(db));
 
   @override
-  Future<void> append(String sessionId, StoredMessage message) => db.transaction((txn) async {
-    final had = _read(await _store.record(sessionId).get(txn));
-    await _store.record(sessionId).put(txn, {
-      'messages': [
-        for (final m in [...had, message]) m.toJson(),
-      ],
-    });
-  });
-
-  @override
-  Future<void> replace(String sessionId, List<StoredMessage> messages) =>
-      _store.record(sessionId).put(db, {
-        'messages': [for (final m in messages) m.toJson()],
+  Future<void> append(String sessionId, StoredMessage message) async {
+    await db.transaction((txn) async {
+      final had = _read(await _store.record(sessionId).get(txn));
+      await _store.record(sessionId).put(txn, {
+        'messages': [
+          for (final m in [...had, message]) m.toJson(),
+        ],
       });
+    });
+    _notice('put', sessionId);
+  }
 
   @override
-  Future<void> clear(String sessionId) => _store.record(sessionId).delete(db);
+  Future<void> replace(String sessionId, List<StoredMessage> messages) async {
+    await _store.record(sessionId).put(db, {
+      'messages': [for (final m in messages) m.toJson()],
+    });
+    _notice('put', sessionId);
+  }
+
+  @override
+  Future<void> clear(String sessionId) async {
+    if (await _store.record(sessionId).delete(db) != null) _notice('delete', sessionId);
+  }
 }
 
 /// The agent's notebook on the device (`LearningConfig.store`): a store `skills`, one record per
 /// lesson (its name, description, instructions and origin). The core's guards run before a lesson
 /// reaches it (no credential, the caps); a record that is not a skill is skipped when read.
 class SembastSkillStore implements SkillStore {
-  SembastSkillStore(this.db, {String storeName = 'skills'})
+  SembastSkillStore(this.db, {String storeName = 'skills', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
   final Database db;
   final StoreRef<String, Map<String, Object?>> _store;
+
+  /// Where the app's other instances hear of a lesson written or dropped (`skills` notices).
+  final SyncScope? sync;
 
   @override
   Future<List<Skill>> list() async {
@@ -248,10 +283,15 @@ class SembastSkillStore implements SkillStore {
       'content': skill.content,
       if (skill.origin != null) 'origin': skill.origin!.toJson(),
     });
+    postStorageChange(sync, StorageChange(kind: 'skills', op: 'put', key: skill.name));
   }
 
   @override
-  Future<bool> remove(String name) async => await _store.record(name).delete(db) != null;
+  Future<bool> remove(String name) async {
+    final removed = await _store.record(name).delete(db) != null;
+    if (removed) postStorageChange(sync, StorageChange(kind: 'skills', op: 'delete', key: name));
+    return removed;
+  }
 }
 
 /// The core's run checkpoints on the device (`persistence`): a store `runs`, one record per run id
@@ -260,13 +300,17 @@ class SembastSkillStore implements SkillStore {
 /// executing - an app that was killed), newest first. A snapshot is the run's goal, plan, step
 /// log and tool results as the model saw them: what the chat itself keeps, never a key.
 class SembastRunStore {
-  SembastRunStore(this.db, {String storeName = 'runs'})
+  SembastRunStore(this.db, {String storeName = 'runs', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
   final Database db;
   final StoreRef<String, Map<String, Object?>> _store;
 
+  /// Where the app's other instances hear of a checkpoint (`runs` notices).
+  final SyncScope? sync;
+
   Future<void> _put(RunSnapshot s) async {
     await _store.record(s.runId).put(db, jsonClone(s.toJson()) as Json);
+    postStorageChange(sync, StorageChange(kind: 'runs', op: 'put', key: s.runId));
   }
 
   /// The hooks for `AgentConfig.persistence`.
@@ -309,27 +353,54 @@ class SembastRunStore {
   }
 
   /// Forget a run (it will not be offered again).
-  Future<void> delete(String runId) => _store.record(runId).delete(db);
+  Future<void> delete(String runId) async {
+    if (await _store.record(runId).delete(db) != null) {
+      postStorageChange(sync, StorageChange(kind: 'runs', op: 'delete', key: runId));
+    }
+  }
 }
 
 /// The core's workspace on the device: `VirtualFileSystem(store: SembastVfsStore(db))` keeps its
 /// files in the app's database (a store `files`, one record per `<namespace>:<path>`, as the
 /// browser core keeps them in IndexedDB). A record that is not a file is skipped.
 class SembastVfsStore implements VfsStore {
-  SembastVfsStore(this.db, {String storeName = 'files'})
+  SembastVfsStore(this.db, {String storeName = 'files', this.sync})
     : _store = stringMapStoreFactory.store(storeName);
   final Database db;
   final StoreRef<String, Map<String, Object?>> _store;
+
+  /// Where the app's other instances hear of a file written or removed (`files` notices: the
+  /// path and the file system's namespace, never the content).
+  final SyncScope? sync;
+
+  void _notice(String op, String key) {
+    // A record's key is `<namespace>:<path>`.
+    final at = key.indexOf(':');
+    postStorageChange(
+      sync,
+      StorageChange(
+        kind: 'files',
+        op: op,
+        key: at < 0 ? key : key.substring(at + 1),
+        namespace: at <= 0 ? null : key.substring(0, at),
+      ),
+    );
+  }
 
   @override
   Future<VirtualFile?> get(String key) async =>
       VirtualFile.fromJson(await _store.record(key).get(db));
 
   @override
-  Future<void> put(String key, VirtualFile file) => _store.record(key).put(db, file.toJson());
+  Future<void> put(String key, VirtualFile file) async {
+    await _store.record(key).put(db, file.toJson());
+    _notice('put', key);
+  }
 
   @override
-  Future<void> delete(String key) => _store.record(key).delete(db);
+  Future<void> delete(String key) async {
+    if (await _store.record(key).delete(db) != null) _notice('delete', key);
+  }
 
   @override
   Future<List<VirtualFile>> all(String prefix) async {
