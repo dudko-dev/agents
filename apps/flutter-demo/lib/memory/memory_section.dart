@@ -264,7 +264,8 @@ class _MemorySectionState extends State<MemorySection> {
                 ),
             ],
           ),
-        _AddNote(store: widget.facts, full: full),
+        // Keyed: the form stays open (and its draft kept) while the lists above it change.
+        _AddNote(key: const ValueKey('memory-tell'), store: widget.facts, full: full),
         if (facts.isNotEmpty || lessons.isNotEmpty)
           _actions([
             AppButton(
@@ -495,7 +496,7 @@ class _LessonRowState extends State<_LessonRow> {
 /// "Tell the assistant something to remember" (`AddNote`): a quiet button at the bottom that
 /// opens the form - the memory is the assistant's to write, this is the exception.
 class _AddNote extends StatefulWidget {
-  const _AddNote({required this.store, required this.full});
+  const _AddNote({super.key, required this.store, required this.full});
   final FactsStore store;
   final bool full;
   @override

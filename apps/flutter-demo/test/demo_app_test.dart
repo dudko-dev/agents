@@ -767,6 +767,8 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('memory-add-save')));
     expect(find.text('I use metric units'), findsOneWidget);
     expect(find.textContaining('Told by you'), findsOneWidget);
+    // The form stays open for the next note, its field cleared (the app's `AddNote`).
+    expect(find.byKey(const ValueKey('memory-add-input')), findsOneWidget);
     expect(find.text('Notes: 1 of 100'), findsOneWidget);
     // The agent is built again on the new instruction (between runs).
     expect(h.config.systemPrompt, contains('- I use metric units'));
