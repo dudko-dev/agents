@@ -52,11 +52,32 @@ pub enum AgentEvent {
     PlanStepAdded { step: PlanStep, index: usize },
     #[serde(rename = "plan.revised")]
     PlanRevised { plan: Plan, reason: String },
+    /// `config.decision_model` was asked a closed question (`point`: `replan` | `triage`);
+    /// `accepted: false` = the ordinary model call ran.
+    #[serde(rename = "decision", rename_all = "camelCase")]
+    Decision {
+        point: String,
+        accepted: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        choice: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        confidence: Option<f64>,
+        threshold: f64,
+        /// `low-confidence` | `invalid-choice` | `invalid-confidence` | `error` | `timeout` |
+        /// `needs-model`
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reason: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+        duration_ms: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+    },
     #[serde(rename = "triage.decided")]
     TriageDecided {
         planning: bool,
         reason: String,
-        /// `model` | `fallback`
+        /// `decision-model` | `model` | `fallback`
         by: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         mode: Option<String>,
@@ -114,11 +135,14 @@ pub enum AgentEvent {
         reason: String,
         #[serde(default, skip_serializing_if = "is_false")]
         by_user: bool,
-        /// `llm-decision` | `user-message` | `user-answer`
+        /// `llm-decision` | `user-message` | `user-answer` | `decision-model`
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cause: Option<String>,
         #[serde(default, skip_serializing_if = "is_false")]
         failed: bool,
+        /// The decision model's confidence, when it decided.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        confidence: Option<f64>,
     },
     #[serde(rename = "final.text-delta")]
     FinalTextDelta { delta: String },

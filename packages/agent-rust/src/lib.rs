@@ -17,6 +17,7 @@
 pub mod agent;
 pub mod attachments;
 pub mod config;
+pub mod decision;
 pub mod error;
 pub mod events;
 #[cfg(feature = "gateway")]
@@ -50,6 +51,10 @@ pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
 pub use config::{
     AgentConfig, ExecutorTiersConfig, LoggerSink, Planning, PromptCacheOptions, ReplanAfter,
     Synthesize, ToolSelectionStrategy,
+};
+pub use decision::{
+    DecisionAnswer, DecisionConfig, DecisionModel, DecisionOption, DecisionQuestion, DecisionUsage,
+    FunctionDecisionModel,
 };
 pub use error::{Error, Result};
 pub use events::{AgentEvent, EventEnvelope, NodeTag};
