@@ -23,6 +23,7 @@ class _World {
   final files = <String, ({int size, int updatedAt, String content, String encoding})>{};
   final chats = <String, SearchChatRecord>{};
   int reads = 0;
+  int chatReads = 0;
   bool broken = false;
 
   void file(String path, String text, {int at = 1000, String encoding = 'utf8'}) => files[path] = (
@@ -55,7 +56,10 @@ class _World {
       return files[path];
     },
     listChats: () async => chats.values.toList(),
-    chat: (id) async => chats[id],
+    chat: (id) async {
+      chatReads++;
+      return chats[id];
+    },
   );
 }
 
@@ -215,7 +219,7 @@ void main() {
         ..file('/old.md', 'needle ${'o' * 60}', at: 1)
         ..file('/new.md', 'needle ${'n' * 60}', at: 3)
         ..chat('c', 'needle chat', [('user', 'needle ${'c' * 60}')], at: 2);
-      final index = LocalSearchIndex(w.sources, maxTotalChars: 150);
+      final index = LocalSearchIndex(w.sources, maxTotalChars: 160);
       final files = await index.searchFiles('needle');
       expect([for (final h in files) h.path], ['/new.md']);
       expect(await index.searchChats('needle'), hasLength(1));
@@ -339,6 +343,10 @@ void main() {
     );
 
     test('guard: a chat id is checked, and a missing chat or message refused', () async {
+      // Even an id the store holds is refused when it is not one: the store is never asked.
+      for (final id in ['../x', 'a b', 'x' * 129]) {
+        w.chat(id, 'Odd', [('user', 'hello')]);
+      }
       for (final id in ['../x', '', 'a b', 'x' * 129, 42]) {
         expect(
           () => _call(tools, readChatTool, {'chatId': id, 'message': 0}),
@@ -346,6 +354,7 @@ void main() {
           reason: '$id',
         );
       }
+      expect(w.chatReads, 0);
       expect(
         () => _call(tools, readChatTool, {'chatId': 'gone', 'message': 0}),
         throwsA(isA<ArgumentError>()),
@@ -372,6 +381,10 @@ void main() {
       final wide =
           await _call(tools, readChatTool, {'chatId': 'c1', 'message': 0, 'around': 99}) as Map;
       expect([for (final m in wide['messages'] as List) m['message']], [0, 1, 2, 3]);
+      w.chat('ten', 'Ten', [for (var i = 0; i < 10; i++) (i.isEven ? 'user' : 'assistant', 'm$i')]);
+      final most =
+          await _call(tools, readChatTool, {'chatId': 'ten', 'message': 5, 'around': 99}) as Map;
+      expect([for (final m in most['messages'] as List) m['message']], [2, 3, 4, 5, 6, 7, 8]);
       w.chat('big', 'Big', [('user', 'x' * 5000), ('assistant', 'y' * 5000), ('user', 'z' * 5000)]);
       final big = await _call(tools, readChatTool, {'chatId': 'big', 'message': 1}) as Map;
       final texts = [for (final m in big['messages'] as List) m['text'] as String];
