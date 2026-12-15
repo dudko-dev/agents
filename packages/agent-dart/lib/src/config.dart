@@ -123,6 +123,7 @@ class AgentConfig {
     this.learning,
     this.egress,
     this.search,
+    this.sandbox,
     this.pageContext,
     this.media,
   });
@@ -293,6 +294,10 @@ class AgentConfig {
   /// are left out.
   final SearchConfig? search;
 
+  /// Let the model RUN JavaScript it wrote (the `run_js` tool): `true` or a `SandboxConfig`
+  /// (limits, the workspace binding, the worker its guest runs in). Off unless set.
+  final Object? sandbox;
+
   /// How much of a page context (`RunOptions.context`, `RunControl.send(..., context:)`) the
   /// agent takes, and which keys. A context is untrusted DATA in the user prompt, fenced and
   /// quoted; it never decides a policy. Default: every key, 2000 characters.
@@ -361,6 +366,7 @@ class AgentConfig {
     Object? learning,
     Object? egress,
     SearchConfig? search,
+    Object? sandbox,
     PageContextConfig? pageContext,
     MediaConfig? media,
     Set<String> clear = const {},
@@ -433,6 +439,7 @@ class AgentConfig {
     learning: clear.contains('learning') ? null : (learning ?? this.learning),
     egress: clear.contains('egress') ? null : (egress ?? this.egress),
     search: clear.contains('search') ? null : (search ?? this.search),
+    sandbox: clear.contains('sandbox') ? null : (sandbox ?? this.sandbox),
     pageContext: clear.contains('pageContext') ? null : (pageContext ?? this.pageContext),
     media: clear.contains('media') ? null : (media ?? this.media),
   );

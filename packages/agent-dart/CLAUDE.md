@@ -115,6 +115,14 @@ Dart port differs").
   drivers), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
   cores' own test servers (`test/mcp_test.dart`, `test/helpers/mcp_servers.ts` - Node starts
   `packages/test-servers`).
+- `lib/src/sandbox/` — `config.sandbox`, `run_js`: `engine` (the agent's side of the TypeScript
+  cores' `sandbox/engine.ts`: limits, prompt sentences word for word, the module resolver,
+  `sanitizeSandboxResult`, the worker protocol - `runInWorker`, `serveSandbox` - message for
+  message), `files` (`sandbox/files.ts`: the binding to the file tools, the gate under their
+  names), `sandbox` (`createSandbox`, the tool), `workers` (`sandboxWebWorker` - the browser
+  core's own sandbox worker through `dart:js_interop` - and `sandboxIsolateWorker` - an isolate per
+  run; a conditional export, `dart:isolate` only in `workers_io.dart`). NO JavaScript engine here,
+  ever: the engine is the host's (a `SandboxGuest`). `test/sandbox_test.dart`.
 - `lib/src/tools/media.dart` (`config.media`: `generate_image`, `speak`, `transcribe`, the
   attachments' transcripts - the port of `tools/media.ts`), `tools/media_shared.dart` (a port of
   `media-shared.ts`, word for word: the caps, the byte checks, the file names, the picture shown
@@ -221,7 +229,13 @@ paid for, the transcript fenced and its fence never closable, audio that only cl
 refused, the picture made shown once and never to a text adapter, a helper without the tools) and
 page context's (`test/page_context_test.dart`: invisible characters, key names, value types, the
 caps, include / exclude, `maxChars`'s range, every line prefixed as data, the user prompt never
-the system prompt, the event with the keys only) and the signed-thinking rule of the tool loop
+the system prompt, the event with the keys only) and the sandbox's (`test/sandbox_test.dart`: the limits floored and capped, modules only by
+workspace path, never above the root, three extensions, the result bounded and re-parsed on the
+agent's side, the hard kill at `timeoutMs` + the grace, the start bound, the clock stopped while a
+file call is served, a stop, a file call without files refused, a crashed worker, the guest's file
+operations only for mounted tools and through the gate under their names, paths, sizes and kinds,
+code XOR entry and its size, `codeExecution`, the isolate killed, the prompts' sentences only for the
+sandbox's own `run_js`, a helper without a sandbox) and the signed-thinking rule of the tool loop
 and the adaptive guard (`test/caching_test.dart`) and the listings' (`test/providers_listing_test.dart`, every test named
 `guard: ...`: the key in a header only - never in a URL, a body or an error -, read at each call,
 no redirect followed, the body capped declared and streamed, JSON only and no HTML, a page that

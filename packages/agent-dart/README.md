@@ -211,6 +211,28 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `date`) are untrusted: cleaned of invisible characters, capped, de-duplicated, and - when
   `egress` is set - filtered to links the model could fetch; the provider's tokens are a `usage`
   event of phase `'search'`. `webSearchTool` is the tool's name.
+- **The sandbox** (`sandbox: true` or `SandboxConfig(timeoutMs, memoryLimitBytes, maxOutputChars,
+  maxCodeChars, files, worker)`; `run_js`): the model runs JavaScript it wrote and gets back what it
+  printed and the value of its last expression - the browser core's tool, its limits (5 s / 32 MiB /
+  8000 characters by default, capped at 60 s / 256 MiB), its prompt sentences, the module resolver
+  (workspace `.js` / `.mjs` / `.json` by path only), the guest's `fs` bound to the agent's file tools
+  and passed through the consent gate under their names, `file.written` for what it wrote, and the
+  worker protocol message for message. The guest never runs in the agent's isolate: one worker per
+  run, killed at `timeoutMs` + a grace whatever the guest does, its clock stopped while a file call
+  waits for a person, everything it sends back bounded and re-parsed on the agent's side. The
+  worker is the host's: on the web `sandboxWebWorker(url)` - the browser core's own sandbox worker
+  (`@dudko.dev/agent-web/sandbox-worker`: QuickJS compiled to WebAssembly) served by the page -;
+  on the VM `sandboxIsolateWorker(engine)` - an isolate per run, killed at the limit, serving the
+  protocol with an engine the host supplies (`SandboxGuest`); or any `SandboxPort` that speaks the
+  protocol. Without a worker `run_js` is mounted and refuses every call, saying why. A helper never
+  mounts a sandbox of its own.
+
+  ```dart
+  // Flutter web: bundle @dudko.dev/agent-web/sandbox-worker with quickjs-emscripten (esbuild,
+  // Vite) into web/sandbox-worker.js; the page serves it next to the app.
+  createAgent(AgentConfig(model: model, sandbox: SandboxConfig(worker: sandboxWebWorker('sandbox-worker.js'))));
+  ```
+
 - **Prompt caching** (`promptCaching`: `true` - the default -, `false`, or `PromptCaching(ttl:
   '5m' | '1h', key)`): on Anthropic a breakpoint on the system prompt and a rolling one on the
   newest message of every round, with the `ttl` asked for; on OpenAI itself a routing key
@@ -446,7 +468,6 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 What the browser core has and this package does not:
 
-- **The sandbox** (`sandbox`: the `run_js` tool).
 - **Tabs** (`sessionLock`, `sessionRelay`, `watchSession`, the storage notices, the
   `session.acquired` / `session.busy` events).
 
@@ -563,13 +584,24 @@ What the browser core has and this package does not:
 - **The `gateway` provider type** speaks the Vercel AI Gateway's OpenAI-compatible endpoint
   (`https://ai-gateway.vercel.sh/v1`, model ids `provider/model`), not the AI SDK's gateway
   protocol.
+- **The sandbox's engine is the host's**: the browser core brings the optional peer
+  `quickjs-emscripten` and runs the guest in a Web Worker - or, without one, on the page's thread.
+  The Dart port runs it ONLY in a worker (no page-thread fallback: `sandbox.engine` does not exist)
+  and carries no JavaScript engine: on the web the worker is the browser core's own; on the VM the
+  host plugs one in through `sandboxIsolateWorker(engine)`. Engines checked for the VM, none
+  shipped: `quickjs_runtime` 0.4.9 (MIT, QuickJS by FFI - no interrupt handler or memory limit in
+  its API, one callback table for the process), `flutter_js` 0.8.7 (MIT - JavaScriptCore on Apple,
+  no memory limit or interrupt), `fjs` 3.3.2 (MIT, QuickJS in Rust - a Flutter plugin whose build
+  downloads or compiles native code, no per-run interrupt but its own shutdown), `flutter_qjs` 0.3.7
+  (MIT, unmaintained since 2022), `js_interpreter` 0.0.5 (MIT, a JavaScript interpreter in Dart -
+  killable with its isolate, no memory limit). An engine that blocks in native code is stopped by
+  `Isolate.kill` only when it returns to Dart: it must hold its own time limit (QuickJS's interrupt
+  handler) and memory limit, as the browser core's does.
 - **Prompt caching's `ttl`** reaches the Anthropic provider as
   `providerOptions.anthropic.cacheControl` (the AI SDK takes it per message part). A message's own
   `providerOptions` (`ModelMessage.providerOptions`) is read for one thing only: the Anthropic
   provider takes `anthropic.cacheControl` on the LAST message as its breakpoint - what
   `withRollingBreakpoint` puts there for a host that builds its own conversation.
-- **The action record** has no `run_js` of this package to describe; it still reads that name (a
-  host's tool) the way the TypeScript file does.
 - **`VfsSkillStore`** tells no other tab (there are none).
 - **Models on the device**: the browser core has one engine built in (WebLLM, `web-llm` in the
   registry) and recognises on-device models by their provider id; the port has the seam instead
