@@ -150,6 +150,39 @@ void main() {
     c.dispose();
   });
 
+  testWidgets('GUARD: beforeSend refused keeps the message in the box; allowed sends and clears', (
+    tester,
+  ) async {
+    final c = FakeController();
+    final asked = <String>[];
+    var allow = false;
+    await pumpChat(
+      tester,
+      AgentChat(
+        controller: c,
+        beforeSend: (text) async {
+          asked.add(text);
+          return allow;
+        },
+      ),
+    );
+    String box() => tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(asked, ['Hello']);
+    expect(c.calls.where((x) => x.startsWith('run:')), isEmpty, reason: 'nothing sent');
+    expect(box(), 'Hello', reason: 'the words stay in the box');
+
+    allow = true;
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(c.calls, contains('run:Hello'));
+    expect(box(), isEmpty);
+    c.dispose();
+  });
+
   testWidgets('the consent mode switches', (tester) async {
     final c = FakeController();
     await pumpChat(tester, AgentChat(controller: c));

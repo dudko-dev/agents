@@ -139,7 +139,7 @@ const walk = (dir: string): string[] =>
 
 test('every page of the site and of the docs links the policy from its footer', () => {
   // The pages Astro builds (the site's and the docs'); the mounted apps are other builds.
-  const mounted = ['app', 'demo', 'demo-flutter', 'studio', 'docs-media', '_astro']
+  const mounted = ['app', 'demo', 'app-flutter', 'studio', 'docs-media', '_astro']
   const pages = walk(dist)
     .filter((f) => f.endsWith('.html'))
     .filter((f) => !mounted.includes(relative(dist, f).split(/[\\/]/)[0]!))

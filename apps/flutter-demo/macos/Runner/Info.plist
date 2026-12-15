@@ -12,8 +12,10 @@
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleDisplayName</key>
+	<string>AI Agent</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>AI Agent</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -31,6 +33,10 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The microphone is used while you dictate a message.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Speech recognition turns what you dictate into the text of your message.</string>
+	<string>Speech recognition turns what you dictate into the text of your message. Apple may process the audio to do it.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
 </dict>
 </plist>

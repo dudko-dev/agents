@@ -22,6 +22,7 @@ import 'package:dudko_agent_demo/backup/backup_section.dart';
 import 'package:dudko_agent_demo/backup/keys.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/device_models.dart';
+import 'package:dudko_agent_demo/distribution.dart';
 import 'package:dudko_agent_demo/search/tools.dart';
 import 'package:dudko_agent_demo/settings/agent_config.dart';
 import 'package:dudko_agent_demo/settings/controls.dart';
@@ -93,6 +94,9 @@ Future<DemoAppState> pumpApp(
   http.Client? remoteClient,
   McpServers? servers,
   bool listOnOpen = true,
+  Distribution? distribution,
+  AgentConfig Function(AgentConfig config)? alter,
+  Future<void> Function(Uri url)? openLink,
   http.Client? modelClient,
 }) async {
   tester.view.physicalSize = size;
@@ -119,13 +123,14 @@ Future<DemoAppState> pumpApp(
         // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
         backupDerive: (p, salt, _) => pbkdf2Sha256(p, salt, 1),
         remoteClient: remoteClient,
-        openLink: (_) async {},
+        openLink: openLink ?? (_) async {},
+        distribution: distribution,
         listingClient: h.listings.client,
         modelClient: modelClient,
         listOnOpen: listOnOpen,
         createAgentWith: (config) {
           h.built.add(config);
-          return createAgent(config);
+          return createAgent(alter?.call(config) ?? config);
         },
       ),
     ),
@@ -204,6 +209,12 @@ Future<ChatMessageView> runTo(WidgetTester tester, AgentController c, String tex
   for (var i = 0; i < 600 && (i < 2 || c.value.isRunning); i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
     await tester.pump(const Duration(milliseconds: 100));
+    // The consent before the first message to a provider (privacy_test.dart): Continue.
+    final consent = find.byKey(const ValueKey('consent-continue'));
+    if (consent.evaluate().isNotEmpty) {
+      await tester.tap(consent);
+      await tester.pump();
+    }
   }
   expect(c.value.isRunning, isFalse);
   return c.value.messages.lastWhere((m) => !m.isUser);
@@ -998,6 +1009,9 @@ void main() {
     final c = chatOf(tester).controller;
     expect(c.value.isReady, isTrue);
     await tap(tester, find.byKey(const ValueKey('try-0')));
+    // The first message to Google: the consent first (`privacy_test.dart`).
+    expect(find.byKey(const ValueKey('consent-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
     // The provider is not reachable from a test (every request answers 400): the run fails.
     for (var i = 0; i < 20 && c.value.isRunning; i++) {
       await settle(tester);

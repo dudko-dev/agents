@@ -34,6 +34,12 @@
       "dependsOn": ["flutter:get"],
       "cache": false
     },
+    "flutter:test-store": {
+      "command": "flutter test --dart-define=STORE=true test/privacy_test.dart test/store_files_test.dart",
+      "options": { "cwd": "apps/flutter-demo" },
+      "dependsOn": ["flutter:get"],
+      "cache": false
+    },
     "flutter:test-web": {
       "command": "flutter test --platform chrome test/web",
       "options": { "cwd": "apps/flutter-demo" },

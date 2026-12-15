@@ -312,6 +312,7 @@ class AgentChat extends StatefulWidget {
     this.attachmentOptions = const ComposerAttachmentOptions(),
     this.convertFile,
     this.longText,
+    this.beforeSend,
     this.files,
     this.showFiles = true,
     this.htmlScripts = false,
@@ -457,6 +458,10 @@ class AgentChat extends StatefulWidget {
 
   /// The message box's limit: over it a paste is attached whole, never cut.
   final ComposerLongText? longText;
+
+  /// Asked before a message from the box goes (a consent, say): false keeps it in the box with its
+  /// attachments, and nothing is sent or saved. Null: every message goes.
+  final Future<bool> Function(String text)? beforeSend;
 
   /// The workspace (the core's `VirtualFileSystem`, on the device: `SembastVfsStore`): a Files
   /// button in the header (`FilesPanel`), the files an answer wrote and names as chips under it
@@ -961,6 +966,9 @@ class _AgentChatState extends State<AgentChat> {
       queued: s.queued,
       undelivered: s.undelivered,
       onSend: (text, attachments) async {
+        // The host's gate first: refused, the box keeps the message (no notice: the host said why).
+        final gate = widget.beforeSend;
+        if (gate != null && !await gate(text)) return '';
         // The attachments go into the workspace first (all or nothing), named to the model there.
         final vfs = widget.files;
         if (vfs != null && attachments.isNotEmpty && !textOnly) {
