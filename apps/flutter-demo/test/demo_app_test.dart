@@ -7,6 +7,7 @@
 // GUARD (with `settings_store_test.dart`): a key typed into the page goes to the vault and
 // nowhere else - not the demo's database, not a log line.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
@@ -32,6 +33,7 @@ import 'package:sembast/sembast_memory.dart' hide Finder;
 
 import 'helpers/fake_device.dart';
 import 'helpers/fake_listings.dart';
+import 'helpers/scripted_gemini.dart';
 
 // Shaped like a key, made here: no real credential is in this file.
 final fakeKey = 'AIza${'Zz09' * 9}';
@@ -76,6 +78,7 @@ Future<DemoAppState> pumpApp(
   http.Client? remoteClient,
   McpServers? servers,
   bool listOnOpen = true,
+  http.Client? modelClient,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -99,6 +102,7 @@ Future<DemoAppState> pumpApp(
         remoteClient: remoteClient,
         openLink: (_) async {},
         listingClient: h.listings.client,
+        modelClient: modelClient,
         listOnOpen: listOnOpen,
         createAgentWith: (config) {
           h.built.add(config);
@@ -174,6 +178,18 @@ Future<void> connectKey(WidgetTester tester, String key, {bool start = true}) as
 }
 
 /// The chat, also under a screen above it.
+/// Send [text] and wait for its run to end (the scripted provider answers at once; a retry's
+/// wait runs on the test's clock, 100 ms a turn).
+Future<ChatMessageView> runTo(WidgetTester tester, AgentController c, String text) async {
+  unawaited(c.run(text));
+  for (var i = 0; i < 600 && (i < 2 || c.value.isRunning); i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(c.value.isRunning, isFalse);
+  return c.value.messages.lastWhere((m) => !m.isUser);
+}
+
 AgentChat chatOf(WidgetTester tester) =>
     tester.widget<AgentChat>(find.byType(AgentChat, skipOffstage: false));
 
@@ -763,6 +779,82 @@ void main() {
     expect(find.textContaining('Error: '), findsNothing, reason: 'never the raw text');
     expect(tester.takeException(), isNull);
     // The model calls' own time limits run out with the test's clock.
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets(
+    'a model the free key cannot use (Gemini\'s 429, limit 0): said as the app says it, asked once',
+    (tester) async {
+      final h = await harness(tester);
+      final gemini = ScriptedGemini(refused: {'gemini-4-carbon'});
+      final app = await pumpApp(tester, h, modelClient: gemini.client);
+      expect((h.config.planner as ProviderModelSpec).model, 'gemini-4-carbon');
+      final c = chatOf(tester).controller;
+      final failed = await runTo(tester, c, 'What is the capital of France?');
+      await settle(tester);
+      expect(failed.error, isTrue);
+      // GUARD: no retry of a quota that is zero - the planner's call and its prompted salvage,
+      // as the app's two (the core used to ask six times, 2 s and 4 s apart: 14 s for nothing).
+      expect(gemini.callsTo('gemini-4-carbon'), 2);
+      expect(gemini.calls.map((x) => x.stage).toSet(), {'planner'});
+      // GUARD: the app's words, the model and its role named - in place of the general sentence.
+      expect(find.text('Gemini 4 Carbon (Smart) is not available with this key.'), findsOneWidget);
+      expect(find.byKey(ValueKey('run-error-${failed.id}')), findsNothing);
+      // Never the provider's text, on the screen or in what the chat keeps.
+      expect(find.textContaining('quota'), findsNothing);
+      expect(failed.content, isNot(contains('quota')));
+      expect(failed.content, contains('not available with this key [provider google 429'));
+      // The way out: the roles, to choose another model.
+      await tap(tester, find.byKey(const ValueKey('model-unavailable-choose')));
+      expect(app.screens, ['tiers']);
+      expect(tester.takeException(), isNull);
+      // The model calls' own time limits run out with the test's clock.
+      await tester.pump(const Duration(minutes: 3));
+    },
+  );
+
+  testWidgets('an ordinary rate limit is still asked again, and said in the general words', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini(limited: {'gemini-4-carbon'});
+    await pumpApp(tester, h, modelClient: gemini.client);
+    final c = chatOf(tester).controller;
+    final failed = await runTo(tester, c, 'What is the capital of France?');
+    await settle(tester);
+    expect(failed.error, isTrue);
+    // GUARD: a quota above zero is not "unavailable": the core's retry rule (two more tries)
+    // for the planner's call and again for its salvage.
+    expect(gemini.callsTo('gemini-4-carbon'), 6);
+    expect(find.byKey(const ValueKey('model-unavailable')), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(ValueKey('run-error-${failed.id}'))).data,
+      startsWith('The answer could not be finished.'),
+    );
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('a role the key cannot use while the run goes on: said above the answer', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini(refused: {'gemini-4-neon'});
+    await pumpApp(tester, h, modelClient: gemini.client, size: const Size(1280, 900));
+    final c = chatOf(tester).controller;
+    final answer = await runTo(tester, c, 'What is the capital of France?');
+    await settle(tester);
+    expect(answer.error, isFalse);
+    expect(answer.content, contains('Paris'));
+    // Asked once; the step went on on the stronger model (the core's escalation).
+    expect(gemini.callsTo('gemini-4-neon'), 1);
+    expect(find.text('Gemini 4 Neon (Balanced) is not available with this key.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('model-unavailable-choose')), findsOneWidget);
+    // The next run starts clean: nothing of this one under its answer.
+    gemini.refused.clear();
+    await runTo(tester, c, 'And of Italy?');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('model-unavailable')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pump(const Duration(minutes: 3));
   });
 
