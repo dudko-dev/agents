@@ -25,6 +25,9 @@ pub struct SubagentInfo {
     /// The subagent tool's name.
     pub name: String,
     pub task: String,
+    /// The profile the parent model chose (a host-defined subagent with profiles).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
     /// Milliseconds since the epoch.
     pub started_at: u64,
     /// The subagent that started it; absent when the run itself did.

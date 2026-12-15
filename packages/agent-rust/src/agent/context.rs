@@ -41,6 +41,25 @@ pub(crate) struct ExecutorTiers {
     pub escalation: ResolvedEscalation,
 }
 
+impl ExecutorTiers {
+    /// The same models as a config, for a helper or a graph node built from this agent: it runs
+    /// on the run's models, its tiers included (`subagent-dynamic.ts`, `orchestrator.ts`).
+    pub fn as_config(&self) -> crate::config::ExecutorTiersConfig {
+        let model = |tier: ModelTier| {
+            self.by_tier.get(&tier).map(|m| {
+                crate::providers::registry::StageModel::Full(
+                    crate::providers::registry::ModelRef::Model(m.model.clone()),
+                )
+            })
+        };
+        crate::config::ExecutorTiersConfig {
+            light: model(ModelTier::Light),
+            standard: model(ModelTier::Standard),
+            strong: model(ModelTier::Strong),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct RunCtx {
     pub config: Arc<AgentConfig>,

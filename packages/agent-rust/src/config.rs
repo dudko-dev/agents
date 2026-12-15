@@ -250,6 +250,10 @@ pub struct AgentConfig {
     /// `RunOptions::resume_from_run_id` reads. A helper's run and a graph node's write none.
     pub persistence: Option<Arc<dyn crate::agent::RunPersistence>>,
     pub(crate) seed: Option<crate::subagent::SpawnSeed>,
+    /// The question channel of the run that called this agent as a host-defined subagent
+    /// (`routeAskUser`): used instead of a channel of its own when `ask_user` is set. Out of
+    /// band, like the seed: a host cannot write a channel into a config.
+    pub(crate) ask_route: Option<crate::tools::ask_user::AskUserChannel>,
 }
 
 impl AgentConfig {
@@ -318,6 +322,7 @@ impl AgentConfig {
             orchestrator: None,
             persistence: None,
             seed: None,
+            ask_route: None,
         }
     }
 }

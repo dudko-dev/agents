@@ -81,14 +81,21 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `node:http` writes, the drain), `mod` (`Gateway`, `GatewayOptions`, the handler, the SSE
   stream, `bind`, `serve`). `src/bin/gateway.rs` is the conformance profile.
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
-  tree) and the tool itself: a privilege boundary.
+  tree) and the tool itself: a privilege boundary. A helper runs on the run's models, its
+  executor tiers included (`ExecutorTiers::as_config`). `tool.rs` is the Node core's
+  `createSubagentTool` (`create_subagent_tool`): profiles, in process or remote (`dispatch`), the
+  caps, the time limit on the calling run's clock (`HumanWaits` in `tools/wait_clock.rs` stops it
+  while the child waits for a person), a question routed through the calling run
+  (`AgentConfig::ask_route`, out of band like the seed).
 - `src/pipeline/` — the graph engine: `limits` (the caps and ceilings), `matcher` (the
   linear-time pattern matcher of a `matches` edge), `definition` (the `version: 1` definition and
   its validator), `engine` (`run_pipeline_graph`: waves, routing, caps, failures, the reviser),
   `agents` (`create_pipeline`, `node_resolver`, the route call).
 - `src/orchestrator/` — the Orchestrator mode: `shared` (the pure rules: config and its
   ceilings, a planned graph normalized, an edit checked, the failure text) and `mod` (the graph
-  plan, a node as a helper, the run on the engine, the graph editor). A node is a helper: the
+  plan, a node as a helper, the run on the engine, the graph editor). With executor tiers the
+  catalogue lists them as workers (`tier_workers`); a node that names one runs on it, any other
+  on the run's tiers. A node is a helper: the
   subagents' privilege rules apply, and a node never orchestrates.
 - `src/skills.rs`, `src/learning.rs` — skills (`load_skill`) and the notebook (`save_skill` /
   `forget_skill`, the guards, `SkillStore`).
@@ -139,7 +146,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `egress-integration.test.ts`: real sockets on loopback, a TLS server under a CA openssl makes
   at test time, brotli bytes made by Node, and a probe that runs this test binary again in a
   child process with proxy variables set), `web_search.rs` (the search tool against a loopback
-  imitation of a grounded Gemini answer). `mcp.rs` (the
+  imitation of a grounded Gemini answer), `subagent_tool.rs` (host-defined subagents, and the
+  tiers of a helper and a graph node). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
   `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
   token file, a held key - its keys made by Node at test time -, `mcp_servers` in the config):
@@ -230,6 +238,19 @@ phase `search`; exactly one of engine / provider, the base URL and model id chec
 read-only unless the host says it asks; the description; a helper never mounts one (two layers:
 `config.search = None` in `subagent/mod.rs` / `orchestrator/mod.rs`, and the runner's seed
 check). A change to one needs its mutation check again.
+
+Host-defined subagents (`subagent/tool.rs`, `tests/subagent_tool.rs`, `guard_*`): the profiles
+checked when the tool is made (a name, a description, no config for a remote child); an unknown
+profile a tool error before anything starts, an empty one the default; a profile laid over the
+config; the answer clipped (`output_max_chars`); `max_concurrent`; the time limit (a child that
+ignores its stop still ends the call) on the calling run's clock, which stands still while the
+child waits for a person; a stop of the calling run does not wait for a dispatch; a remote
+child's events (object, `type` shape and length - no mutation check: the parse into a known
+event refuses every such type too -, JSON size, a known event, the count, nothing after it
+settled) and its usage (once, from the answer, the total at least input + output, never
+from its events); the host's `stop_subagent`; a child that may ask asks through the calling run
+(its channel, marked with the child); a helper and a graph node on the run's tiers, a node on the
+tier it names, the tiers in the graph's catalogue. A change to one needs its mutation check again.
 
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a

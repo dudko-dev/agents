@@ -78,6 +78,9 @@ pub struct AskUserChannel {
     pub(crate) timeout_ms: u64,
     pub(crate) max_per_run: u32,
     pub(crate) asked: Arc<AtomicU32>,
+    /// Set on the channel of a host-defined subagent that asks through the run that called it:
+    /// its questions are marked with this subagent.
+    pub(crate) route: Option<SubagentRef>,
 }
 
 impl AskUserChannel {
@@ -93,7 +96,17 @@ impl AskUserChannel {
             timeout_ms: config.timeout_ms.unwrap_or(ASK_USER_TIMEOUT_MS),
             max_per_run,
             asked: Arc::new(AtomicU32::new(0)),
+            route: None,
         })
+    }
+
+    /// This channel - its handler, its count and its cap - for a subagent that asks through
+    /// it (`routeAskUser`): its questions are marked with `subagent`.
+    pub(crate) fn routed(&self, subagent: SubagentRef) -> Self {
+        AskUserChannel {
+            route: Some(subagent),
+            ..self.clone()
+        }
     }
 }
 
@@ -454,7 +467,7 @@ pub fn create_ask_user_tool(max_per_run: u32) -> AgentTool {
                 &input,
                 run.step.clone(),
                 Some(run.run_id.clone()),
-                run.subagent.clone(),
+                channel.route.clone().or_else(|| run.subagent.clone()),
                 &ctx.cancel,
                 &*emit,
             )

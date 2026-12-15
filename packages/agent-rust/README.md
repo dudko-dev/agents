@@ -149,9 +149,11 @@ failure, the step is reported as blocked and the replanner decides what is next.
   `StageOverride.provider_options` go into every call of that model, under the call's own;
   `logger` + `log_level` (`silent | error | warn | info | debug`) take the agent's log lines
   beside `on_warning`, and a run emits `log` events where the Node core does.
-- **Helpers**: `subagents` (the `spawn_subagent` tool: a helper on the run's models with a subset
-  of its tools, a share of its budgets, its consent state and its call count; its events arrive
-  as `subagent.event`).
+- **Helpers**: `subagents` (the `spawn_subagent` tool: a helper on the run's models - its
+  executor tiers and escalation included - with a subset of its tools, a share of its budgets,
+  its consent state and its call count; its events arrive as `subagent.event`).
+- **Subagents the host defines** (`create_subagent_tool`, the Node core's `createSubagentTool`):
+  a whole agent as ONE tool of a parent - see [Subagents the host defines](#subagents-the-host-defines).
 - **Skills and lessons**: `skills` (`load_skill`) and `learning` (`save_skill` / `forget_skill`
   behind the gate, a secret scan, caps, a `SkillStore`; a lesson records the pages `web_fetch`
   read in its run as `origin.fetched`).
@@ -397,6 +399,51 @@ its keys under the server's namespace, no token, key or path in its errors); a h
 only under its own algorithm, refused unless a fitting private key, never shown, struck out of
 what a server says back).
 
+## Subagents the host defines
+
+`create_subagent_tool(SubagentToolOptions)` exposes an agent as a tool: input `{ task }` (and an
+optional `profile`), output the child's final answer.
+
+```rust,no_run
+# use dudko_agent::{AgentConfig, ProviderModelSpec, SubagentProfile, SubagentToolOptions, create_subagent_tool};
+# fn demo(parent: &mut AgentConfig, child: AgentConfig) -> dudko_agent::Result<()> {
+let mut researcher = SubagentToolOptions::in_process("researcher", "Looks things up.", child);
+researcher.timeout_ms = Some(120_000);
+researcher.profiles.insert(
+    "deep".into(),
+    SubagentProfile::with_config("Hard questions.", |mut c| {
+        c.model = ProviderModelSpec::new("openai-compatible", "a-bigger-model").into();
+        c
+    }),
+);
+parent.tools.insert("research".into(), create_subagent_tool(researcher)?);
+# Ok(())
+# }
+```
+
+- **In process** (`SubagentToolOptions::in_process`): the child is an agent built from its
+  config at each call; `SubagentIsolation::InProcess { tools }` are host tools merged into the
+  child's own. A child whose config has `ask_user` asks through the CALLING run's channel (its
+  handler, count and cap), the question marked with the child (`subagent`).
+- **Remote** (`SubagentToolOptions::remote(name, description, dispatch)`): `dispatch` gets the
+  task (`RemoteSubagentTask`: id, name, profile, input, the parent run, the depth) and a context
+  (`cancel`, `emit`) and resolves with `{ text, usage }`. Nothing of a config or a host tool
+  crosses (a profile with a config is refused). Its events are untrusted: an object with a
+  well-formed `type` of at most 64 characters, at most 64 000 characters of JSON, an event this
+  crate knows, at most 10 000 per call (`REMOTE_SUBAGENT_LIMITS`), ignored once dispatch settled;
+  one `log` warning says how many were dropped. Its usage is charged once, from the answer (the
+  total at least input + output); a forwarded `usage` event is shown, not charged. A stop does
+  not wait for a dispatch that ignores `cancel`.
+- `profiles`: named variants the parent model picks per call (the description lists them; the
+  schema has an enum; an unknown name is a tool error before anything starts; an empty one is
+  the default). `max_concurrent` (default 4), `timeout_ms` (on the calling run's clock: time a
+  person takes to answer the child or the run does not count), `output_max_chars` (default
+  8000, the Node core's `… [truncated N chars]`), `read_only` (for the parent's gate).
+- Events: `subagent.start` (with `profile`), `subagent.event`, `subagent.complete`,
+  `subagent.error`; tokens charged to the parent as they are spent (`usage`, phase
+  `subagent`), so the parent's limits see a long child. Listed in `RunControl::subagents()` (with
+  `profile`) and stopped alone by `stop_subagent(id)`.
+
 ## Web access
 
 `AgentConfig.egress = Some(policy)` mounts `web_fetch({ url, maxChars? })`: one page or API
@@ -631,8 +678,8 @@ Nothing of these is in the public API, half-made or as a stub:
   converts a document to the engine's definition), so a graph's MCP servers, skills and human
   nodes (the planner is told there is no person to hand a node to); a node's route by the
   decision model; notes and messages into a running graph (`PipelineControl`, the `message` edit
-  trigger never fires); resume of a graph (replay of recorded visits and edits); subagent workers
-  and model tiers as a node's worker.
+  trigger never fires); resume of a graph (replay of recorded visits and edits); a host-defined
+  subagent as a node's worker (a node names a tier: `light` / `standard` / `strong`).
 - **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
   (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node
   core's `pending` / `answer` entries (a parked call), nested scopes (a helper's calls are not
@@ -644,12 +691,17 @@ Nothing of these is in the public API, half-made or as a stub:
   an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
 - Of the decision model: the Node core's `typesafe` provider (TypeSafe's own API) and
-  `decisionModelFromAiSdk` (a decision model from a model object). Static subagents (`createSubagentTool`).
+  `decisionModelFromAiSdk` (a decision model from a model object).
+- Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):
+  a child here runs in process or remote; `deferResult` from a remote dispatch (a parked
+  call); the usage a failed dispatch says it spent (an error with `usage`); the clipping of a
+  forwarded event's long strings (`slimEvent`); the journal's rerun mark of an in-process
+  child (its calls are not journaled: on a resume the call runs again, as a helper's does).
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
   not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a
-  tier's own output cap and context window, tiers for helpers and graph nodes (they run on the
-  agent's own executor model). Of prompt caching: Bedrock's cache points. Of the logger: the
+  tier's own output cap and context window (the browser core's: a model that knows its own
+  window - the Node core has none). Of prompt caching: Bedrock's cache points. Of the logger: the
   Node core's `log` events for every stage (this crate emits them for an escalation and for
   cleared tool results only).
 - Of web access: a host's own fetch for `web_fetch` (`IWebFetchOptions.fetch`: the tool always fetches through its own
