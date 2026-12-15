@@ -32,8 +32,9 @@ use crate::mcp::sse_reconnect::{
 };
 use crate::mcp::stdio::{MCP_STDIO_PROBE_TIMEOUT_MS, McpStdioCommand};
 use crate::mcp::transport::{
-    MCP_DEFAULT_REQUEST_TIMEOUT_MS, MCP_LISTEN_ACK_TIMEOUT_MS, McpError, McpLog, McpRequestOptions,
-    McpTransport, McpTransportAuth, McpTransportConfig, mcp_http_client,
+    MCP_DEFAULT_REQUEST_TIMEOUT_MS, MCP_LISTEN_ACK_TIMEOUT_MS, McpError, McpHttpClientBuilder,
+    McpLog, McpRequestOptions, McpTransport, McpTransportAuth, McpTransportConfig, mcp_http_client,
+    mcp_http_client_with,
 };
 use crate::tools::schema::validate_json_schema;
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet};
@@ -89,6 +90,10 @@ pub struct McpHttpServerConfig {
     pub skills: Option<McpSkillsOptions>,
     /// The reconnect backoff, over the defaults (1 s, x1.5, at most 30 s, 5 attempts).
     pub reconnection: Option<McpReconnectionOptions>,
+    /// The Node core's `fetch`: a host's hand in the HTTP client of every request to this
+    /// server and of its OAuth / enterprise flow (a proxy, mTLS, root certificates,
+    /// instrumentation). A redirect is never followed, whatever it sets.
+    pub http_client: Option<McpHttpClientBuilder>,
 }
 
 impl McpHttpServerConfig {
@@ -447,6 +452,7 @@ async fn http_parts(
     shared: &Arc<Shared>,
     name: &str,
     cfg: &McpHttpServerConfig,
+    client: &reqwest::Client,
 ) -> Result<
     (
         Url,
@@ -487,7 +493,7 @@ async fn http_parts(
                     // where its metadata lives, or it may need no authorization at all.
                     if p.is_access_token_expired().await? {
                         match p
-                            .authorize(&shared.client, shared.opts.on_log.as_ref(), None, None)
+                            .authorize(client, shared.opts.on_log.as_ref(), None, None)
                             .await
                         {
                             Err(McpError::Enterprise(e)) if e.hop == "discovery" => {
@@ -498,7 +504,7 @@ async fn http_parts(
                     }
                     auth = Some(Arc::new(McpEnterpriseTransportAuth {
                         provider: p.clone(),
-                        client: shared.client.clone(),
+                        client: client.clone(),
                         on_log: shared.opts.on_log.clone(),
                     }));
                 }
@@ -512,7 +518,7 @@ async fn http_parts(
                             refresh_only: true,
                             ..Default::default()
                         };
-                        match mcp_auth(p, &shared.client, refresh).await {
+                        match mcp_auth(p, client, refresh).await {
                             Ok(McpAuthResult::Authorized) => {}
                             Ok(McpAuthResult::Redirect) => log(
                                 "info",
@@ -530,7 +536,7 @@ async fn http_parts(
                     }
                     auth = Some(Arc::new(McpOAuthTransportAuth {
                         provider: p.clone(),
-                        client: shared.client.clone(),
+                        client: client.clone(),
                     }));
                 }
             }
@@ -582,9 +588,15 @@ async fn attempt(
     }
     let mut tc = match server {
         McpServerConfig::Http(cfg) => {
-            let (url, headers, auth) = http_parts(shared, name, cfg).await?;
+            // The host's client for this server, or the shared one; neither follows a redirect.
+            let client = match &cfg.http_client {
+                Some(_) => mcp_http_client_with(cfg.http_client.as_ref())
+                    .map_err(|e| McpError::Config(format!("MCP server \"{name}\": {e}")))?,
+                None => shared.client.clone(),
+            };
+            let (url, headers, auth) = http_parts(shared, name, cfg, &client).await?;
             let mut tc = McpTransportConfig::new(url);
-            tc.client = shared.client.clone();
+            tc.client = client;
             tc.headers = headers;
             tc.auth = auth;
             tc.sse = cfg.transport == McpHttpTransport::Sse;
@@ -734,11 +746,22 @@ async fn attempt(
                 &format!("[mcp] {name}: the server does not offer skills ({MCP_SKILLS_EXTENSION})"),
             );
         } else {
+            let directory_read = mcp_skills_capability_of(&hs.capabilities)
+                .and_then(|c| c.get("directoryRead"))
+                == Some(&Value::Bool(true));
+            // A skill that changed on the server (a directory read showed it): the host lists
+            // the server's skills again between runs, as for a tool list change.
+            let on_changed = shared.opts.on_tools_changed.clone().map(|notify| {
+                let name = name.to_string();
+                Arc::new(move || notify(&name)) as Arc<dyn Fn() + Send + Sync>
+            });
             let catalog = Arc::new(McpSkillCatalog::new(
                 name,
                 t.clone(),
                 shared.log.clone(),
-                skills_setting.and_then(|s| s.consent),
+                skills_setting.unwrap_or_default(),
+                directory_read,
+                on_changed,
             ));
             catalog.refresh().await;
             skills = Some(catalog);
@@ -762,16 +785,7 @@ async fn attempt(
                 on_notice();
             }
         }));
-        if hs.era == "modern" && t.is_stdio() {
-            // A notice comes down the pipe only on a `subscriptions/listen` request, which this
-            // client makes over HTTP only.
-            log(
-                "info",
-                &format!(
-                    "[mcp] {name}: tool list changes are not followed on 2026-07-28 over stdio; refresh_server lists again"
-                ),
-            );
-        } else if hs.era == "modern" {
+        if hs.era == "modern" {
             let changes = |of: &str| {
                 hs.capabilities.get(of).and_then(|c| c.get("listChanged"))
                     == Some(&Value::Bool(true))

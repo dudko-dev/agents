@@ -146,6 +146,10 @@ class Usage {
     this.cachedInputTokens = 0,
     this.cacheWriteTokens = 0,
     this.decisionCalls,
+    this.mediaCalls,
+    this.imagesGenerated,
+    this.speechCharacters,
+    this.transcriptionSeconds,
   }) : totalTokens = totalTokens ?? inputTokens + outputTokens;
 
   final int inputTokens;
@@ -158,10 +162,25 @@ class Usage {
   final int cacheWriteTokens;
   final int? decisionCalls;
 
+  /// Calls sent to a media model, failed ones included (`config.media`). Not tokens: absent
+  /// until a media model is called.
+  final int? mediaCalls;
+
+  /// Images written by `generate_image`.
+  final int? imagesGenerated;
+
+  /// Characters of text sent to the speech model.
+  final int? speechCharacters;
+
+  /// Seconds of audio the transcription model reported (0 when it reports none).
+  final num? transcriptionSeconds;
+
   static const empty = Usage();
 
   Usage operator +(Usage b) {
     final calls = (decisionCalls ?? 0) + (b.decisionCalls ?? 0);
+    final media = mediaCalls != null || b.mediaCalls != null;
+    int? sum(int? x, int? y) => media ? (x ?? 0) + (y ?? 0) : null;
     return Usage(
       inputTokens: inputTokens + b.inputTokens,
       outputTokens: outputTokens + b.outputTokens,
@@ -170,6 +189,12 @@ class Usage {
       cachedInputTokens: cachedInputTokens + b.cachedInputTokens,
       cacheWriteTokens: cacheWriteTokens + b.cacheWriteTokens,
       decisionCalls: calls > 0 ? calls : null,
+      mediaCalls: sum(mediaCalls, b.mediaCalls),
+      imagesGenerated: sum(imagesGenerated, b.imagesGenerated),
+      speechCharacters: sum(speechCharacters, b.speechCharacters),
+      transcriptionSeconds: media
+          ? (transcriptionSeconds ?? 0) + (b.transcriptionSeconds ?? 0)
+          : null,
     );
   }
 
@@ -181,6 +206,10 @@ class Usage {
     'cachedInputTokens': cachedInputTokens,
     'cacheWriteTokens': cacheWriteTokens,
     'decisionCalls': decisionCalls,
+    'mediaCalls': mediaCalls,
+    'imagesGenerated': imagesGenerated,
+    'speechCharacters': speechCharacters,
+    'transcriptionSeconds': transcriptionSeconds,
   });
 
   static Usage fromJson(Map<String, Object?> j) => Usage(
@@ -191,6 +220,10 @@ class Usage {
     cachedInputTokens: (j['cachedInputTokens'] as num?)?.toInt() ?? 0,
     cacheWriteTokens: (j['cacheWriteTokens'] as num?)?.toInt() ?? 0,
     decisionCalls: (j['decisionCalls'] as num?)?.toInt(),
+    mediaCalls: (j['mediaCalls'] as num?)?.toInt(),
+    imagesGenerated: (j['imagesGenerated'] as num?)?.toInt(),
+    speechCharacters: (j['speechCharacters'] as num?)?.toInt(),
+    transcriptionSeconds: j['transcriptionSeconds'] as num?,
   );
 
   @override

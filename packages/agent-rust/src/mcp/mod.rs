@@ -15,6 +15,7 @@ pub mod listen;
 pub mod oauth;
 pub mod oauth_file;
 pub mod shared;
+pub mod skill_directory;
 pub mod skills;
 pub mod sse_reconnect;
 pub mod stdio;
@@ -28,6 +29,7 @@ pub use listen::*;
 pub use oauth::*;
 pub use oauth_file::*;
 pub use shared::*;
+pub use skill_directory::*;
 pub use skills::*;
 pub use sse_reconnect::*;
 pub use stdio::{

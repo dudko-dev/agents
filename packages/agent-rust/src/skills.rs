@@ -4,12 +4,18 @@
 
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
+use crate::mcp::skill_directory::{
+    McpSkillPathTarget, McpSkillSnapshotMemory, loaded_skill_files, resolve_mcp_skill_path,
+    skill_directory_listing, skill_directory_of,
+};
 use crate::mcp::skills::{
     MCP_SKILLS_MAX_PER_SERVER, MCP_SKILLS_MAX_TOTAL, McpSkillCatalog, McpSkillConsent,
-    McpSkillDecision, McpSkillLoaded, McpSkillRecord, McpSkillRunConsent, assign_mcp_skill_names,
-    decide_mcp_skill_consent, mcp_skill_body_text, mcp_skill_consent_view,
-    mcp_skill_denied_message, mcp_skill_description, mcp_skill_file_text, mcp_skill_grant_key,
-    mcp_skill_preamble, record_mcp_skill_consent, select_mcp_skills,
+    McpSkillDecision, McpSkillLoaded, McpSkillRecord, McpSkillRunConsent, McpSkillViewExtra,
+    assign_added_mcp_skill_name, assign_mcp_skill_names, decide_mcp_skill_consent,
+    mcp_skill_body_text, mcp_skill_consent_view, mcp_skill_denied_message, mcp_skill_description,
+    mcp_skill_enclosing_uri, mcp_skill_file_text, mcp_skill_grant_key, mcp_skill_load_by_uri_note,
+    mcp_skill_preamble, mcp_skill_room_refusal, mcp_skill_uri_refusal, record_mcp_skill_consent,
+    resolve_mcp_skill_server, select_mcp_skills,
 };
 use crate::tools::approval::{ApprovalEvents, ask_mcp_skill_consent};
 use crate::tools::tool::{AgentTool, ToolCallContext, define_tool};
@@ -46,6 +52,14 @@ pub struct SkillOrigin {
     pub fetched: Option<Vec<String>>,
 }
 
+/// A file a host's skill bundles: its path inside the skill (relative, never leaving it) and its
+/// text. Read with `read_skill_file`, never run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillFile {
+    pub path: String,
+    pub content: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Skill {
     /// 1-64 lowercase letters, digits and dashes.
@@ -57,6 +71,10 @@ pub struct Skill {
     /// Set on a lesson of the agent's notebook; `None` on a skill the host configured.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<SkillOrigin>,
+    /// Files it bundles (a host's skill only): `load_skill` lists their paths,
+    /// `read_skill_file` reads one - or lists a directory of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<SkillFile>,
 }
 
 impl Skill {
@@ -70,7 +88,14 @@ impl Skill {
             description: description.into(),
             content: content.into(),
             origin: None,
+            files: vec![],
         }
+    }
+
+    /// With the files it bundles.
+    pub fn with_files(mut self, files: Vec<SkillFile>) -> Self {
+        self.files = files;
+        self
     }
 
     /// A lesson the agent wrote, not a skill of the host.
@@ -83,8 +108,38 @@ pub(crate) static SKILL_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9-]{0,63}$").unwrap());
 static SPACES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
 
+/// A file's path inside a skill, normalized (`./a//b/../c` -> `a/c`), or why it is not one: a
+/// path that is empty, absolute or climbs out of the skill.
+pub fn normalize_skill_path(p: &str) -> std::result::Result<String, String> {
+    let posix = p.replace('\\', "/");
+    let posix = match posix.strip_prefix("./") {
+        Some(rest) => rest.trim_start_matches('/').to_string(),
+        None => posix,
+    };
+    let refused = || format!("skill file path must be relative and stay inside the skill: \"{p}\"");
+    if posix.starts_with('/') {
+        return Err(refused());
+    }
+    let mut out: Vec<&str> = vec![];
+    for seg in posix.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                if out.pop().is_none() {
+                    return Err(refused());
+                }
+            }
+            s => out.push(s),
+        }
+    }
+    if out.is_empty() {
+        return Err(refused());
+    }
+    Ok(out.join("/"))
+}
+
 /// `skill`, checked.
-pub fn define_skill(skill: Skill) -> Result<Skill> {
+pub fn define_skill(mut skill: Skill) -> Result<Skill> {
     if !SKILL_NAME.is_match(&skill.name) {
         return Err(Error::Config(format!(
             "skill name {} is invalid: use 1-64 lowercase letters, digits and dashes",
@@ -96,6 +151,17 @@ pub fn define_skill(skill: Skill) -> Result<Skill> {
             "skill \"{}\" needs a description",
             skill.name
         )));
+    }
+    let mut seen = HashSet::new();
+    for file in &mut skill.files {
+        file.path = normalize_skill_path(&file.path)
+            .map_err(|e| Error::Config(format!("skill \"{}\": {e}", skill.name)))?;
+        if !seen.insert(file.path.clone()) {
+            return Err(Error::Config(format!(
+                "skill \"{}\": duplicate file \"{}\"",
+                skill.name, file.path
+            )));
+        }
     }
     Ok(skill)
 }
@@ -174,14 +240,19 @@ pub struct SkillRunState {
 
 /// A skill an MCP server serves, as the book holds it. Its instructions are NOT held until it
 /// is loaded: the `SKILL.md` is read - and verified against its entry - the first time, shown
-/// to a person, and put in the model's context only on a yes.
+/// to a person, and put in the model's context only on a yes. A generated skill is read whole
+/// into a snapshot at that first load, before anyone is asked.
 pub(crate) struct McpSkillState {
     source: Arc<McpSkillCatalog>,
     record: McpSkillRecord,
+    /// Given by URI (`skills/get`), not listed.
+    by_uri: bool,
     /// Read and verified - not yet in any context.
     fetched: tokio::sync::Mutex<Option<McpSkillLoaded>>,
     /// Let into a context once (a person said yes, or the consent is `never`).
     loaded: Mutex<Option<McpSkillLoaded>>,
+    /// Dropped by the agent (a refresh replaced its book): a snapshot gives its bytes back.
+    dropped: std::sync::atomic::AtomicBool,
 }
 
 impl std::fmt::Debug for McpSkillState {
@@ -193,6 +264,19 @@ impl std::fmt::Debug for McpSkillState {
     }
 }
 
+impl McpSkillState {
+    fn new(source: Arc<McpSkillCatalog>, record: McpSkillRecord, by_uri: bool) -> Arc<Self> {
+        Arc::new(McpSkillState {
+            source,
+            record,
+            by_uri,
+            fetched: tokio::sync::Mutex::new(None),
+            loaded: Mutex::new(None),
+            dropped: std::sync::atomic::AtomicBool::new(false),
+        })
+    }
+}
+
 impl SkillRunState {
     pub fn active_names(&self) -> Vec<String> {
         self.active.lock().unwrap().clone()
@@ -200,15 +284,19 @@ impl SkillRunState {
 }
 
 /// An agent's skills: the host's, and the lessons of its notebook. Read live - a lesson written
-/// mid-run is found at once.
+/// mid-run is found at once, and so is a skill a server gave by URI.
 #[derive(Debug, Default)]
 pub struct SkillBook {
     pub(crate) skills: Mutex<Vec<Skill>>,
     /// The skills of MCP servers among them, by their catalog name (`<server>/<skill>`: a name
     /// with a "/" is an MCP skill's, no other kind can hold one).
-    mcp: HashMap<String, Arc<McpSkillState>>,
+    mcp: Mutex<HashMap<String, Arc<McpSkillState>>>,
+    /// The servers whose skills are on (a skill they name by URI can be loaded).
+    sources: Vec<Arc<McpSkillCatalog>>,
     /// `AgentConfig::mcp_skills`' consent.
     mcp_consent: Option<McpSkillConsent>,
+    /// What the agent's snapshots of generated skills hold (shared by all its MCP skills).
+    memory: Arc<McpSkillSnapshotMemory>,
 }
 
 impl SkillBook {
@@ -226,28 +314,36 @@ impl SkillBook {
         }
         Ok(SkillBook {
             skills: Mutex::new(checked),
-            mcp: HashMap::new(),
-            mcp_consent: None,
+            ..Default::default()
         })
     }
 
-    /// The host's skills and the skills the given servers serve: those named
-    /// `<server>/<skill>`, capped per server and in all (the notices go to `warn`), described
-    /// with their origin. A bare name an MCP skill shares with one of the host's is said, never
-    /// resolved silently.
+    /// The host's skills and the skills the given servers serve (listed, then those given by
+    /// URI): named `<server>/<skill>`, capped per server and in all (the notices go to `warn`),
+    /// described with their origin. A bare name an MCP skill shares with one of the host's is
+    /// said, never resolved silently. `memory`: the agent's snapshots of generated skills.
     pub(crate) fn with_mcp(
         skills: Vec<Skill>,
         sources: &[Arc<McpSkillCatalog>],
         consent: Option<McpSkillConsent>,
+        memory: Arc<McpSkillSnapshotMemory>,
         warn: &dyn Fn(&str),
     ) -> Result<Self> {
         let mut book = Self::new(skills)?;
         book.mcp_consent = consent;
+        book.memory = memory;
+        book.sources = sources.to_vec();
         let own: HashSet<String> = book.list().into_iter().map(|s| s.name).collect();
         let mut taken = own.clone();
-        let listed: Vec<(String, Vec<McpSkillRecord>)> = sources
+        // (record, given by URI), per server.
+        let listed: Vec<(String, Vec<(McpSkillRecord, bool)>)> = sources
             .iter()
-            .map(|s| (s.server.clone(), s.skills()))
+            .map(|s| {
+                let mut all: Vec<(McpSkillRecord, bool)> =
+                    s.skills().into_iter().map(|r| (r, false)).collect();
+                all.extend(s.added().into_iter().map(|r| (r, true)));
+                (s.server.clone(), all)
+            })
             .collect();
         let (kept, notices) =
             select_mcp_skills(&listed, MCP_SKILLS_MAX_PER_SERVER, MCP_SKILLS_MAX_TOTAL);
@@ -255,56 +351,104 @@ impl SkillBook {
             warn(n);
         }
         for source in sources {
-            let records: Vec<McpSkillRecord> = kept
+            let records: Vec<(McpSkillRecord, bool)> = kept
                 .iter()
                 .filter(|(server, _)| *server == source.server)
                 .map(|(_, r)| r.clone())
                 .collect();
-            let names = assign_mcp_skill_names(&source.server, &records, &mut taken);
-            for (record, name) in records.into_iter().zip(names) {
+            let plain: Vec<McpSkillRecord> = records
+                .iter()
+                .filter(|(_, by_uri)| !by_uri)
+                .map(|(r, _)| r.clone())
+                .collect();
+            let mut names = assign_mcp_skill_names(&source.server, &plain, &mut taken).into_iter();
+            for (record, by_uri) in records {
+                let name = if by_uri {
+                    assign_added_mcp_skill_name(&source.server, &record, &mut taken)
+                } else {
+                    names.next().expect("a name per listed record")
+                };
                 if own.contains(&record.name) {
                     warn(&format!(
                         "[mcp] {}: its skill \"{}\" has the name of one of this agent's own skills; the agent's keeps the name, the server's is \"{name}\"",
                         source.server, record.name
                     ));
                 }
-                book.skills.get_mut().unwrap().push(Skill {
-                    name: name.clone(),
-                    description: mcp_skill_description(&record.description, &source.server),
-                    content: String::new(),
-                    origin: None,
-                });
-                book.mcp.insert(
-                    name,
-                    Arc::new(McpSkillState {
-                        source: source.clone(),
-                        record,
-                        fetched: tokio::sync::Mutex::new(None),
-                        loaded: Mutex::new(None),
-                    }),
-                );
+                book.insert_mcp(source.clone(), record, name, by_uri);
             }
         }
         Ok(book)
     }
 
-    /// Whether any skill of the book is an MCP server's.
+    fn insert_mcp(
+        &self,
+        source: Arc<McpSkillCatalog>,
+        record: McpSkillRecord,
+        name: String,
+        by_uri: bool,
+    ) {
+        self.skills.lock().unwrap().push(Skill {
+            name: name.clone(),
+            description: mcp_skill_description(&record.description, &source.server, record.dynamic),
+            content: String::new(),
+            origin: None,
+            files: vec![],
+        });
+        self.mcp
+            .lock()
+            .unwrap()
+            .insert(name, McpSkillState::new(source, record, by_uri));
+    }
+
+    fn mcp_state(&self, name: &str) -> Option<Arc<McpSkillState>> {
+        self.mcp.lock().unwrap().get(name).cloned()
+    }
+
+    /// Whether any skill of the book is an MCP server's, or a server's skills are on.
     pub(crate) fn has_mcp(&self) -> bool {
-        !self.mcp.is_empty()
+        !self.sources.is_empty() || !self.mcp.lock().unwrap().is_empty()
+    }
+
+    /// The servers whose skills can be loaded by URI (the host's keys).
+    pub(crate) fn mcp_servers(&self) -> Vec<String> {
+        self.sources.iter().map(|s| s.server.clone()).collect()
+    }
+
+    /// Whether any skill bundles files (a host's own) or a server's skills are on.
+    pub(crate) fn has_files(&self) -> bool {
+        self.has_mcp() || self.list().iter().any(|s| !s.files.is_empty())
     }
 
     /// The MCP server a skill is from, when it is one's.
     pub(crate) fn mcp_server(&self, name: &str) -> Option<String> {
-        self.mcp.get(name).map(|s| s.source.server.clone())
+        self.mcp_state(name).map(|s| s.source.server.clone())
+    }
+
+    /// The agent drops this book (a refresh replaced it): what its snapshots of generated skills
+    /// hold goes back to the agent's memory - now, or when a read still going ends.
+    pub(crate) fn release_mcp(&self) {
+        for state in self.mcp.lock().unwrap().values() {
+            if state
+                .dropped
+                .swap(true, std::sync::atomic::Ordering::SeqCst)
+            {
+                continue;
+            }
+            if let Ok(fetched) = state.fetched.try_lock()
+                && let Some(snapshot) = fetched.as_ref().and_then(|f| f.snapshot)
+            {
+                self.memory.release(snapshot.bytes);
+            }
+        }
     }
 
     /// The consent that decides for each server with skills (for the warning at start-up).
     pub(crate) fn mcp_consents(&self) -> Vec<(String, McpSkillConsent)> {
         let mut out: Vec<(String, McpSkillConsent)> = vec![];
-        for s in self.mcp.values() {
-            if !out.iter().any(|(server, _)| *server == s.source.server) {
-                let consent = s.source.consent().or(self.mcp_consent).unwrap_or_default();
-                out.push((s.source.server.clone(), consent));
+        for s in &self.sources {
+            if !out.iter().any(|(server, _)| *server == s.server) {
+                let consent = s.consent().or(self.mcp_consent).unwrap_or_default();
+                out.push((s.server.clone(), consent));
             }
         }
         out.sort_by(|a, b| a.0.cmp(&b.0));
@@ -318,8 +462,7 @@ impl SkillBook {
         if !learned.is_empty() {
             return learned;
         }
-        self.mcp
-            .get(&skill.name)
+        self.mcp_state(&skill.name)
             .map(|s| mcp_skill_preamble(&s.source.server, &s.record.uri))
             .unwrap_or_default()
     }
@@ -360,8 +503,8 @@ impl SkillBook {
         }
         // An MCP skill is active only once its instructions were read, verified and let into
         // THIS run's context (the person's consent).
-        if let Some(mcp) = self.mcp.get(name)
-            && !self.mcp_allowed(mcp, state)
+        if let Some(mcp) = self.mcp_state(name)
+            && !self.mcp_allowed(&mcp, state)
         {
             return false;
         }
@@ -372,13 +515,68 @@ impl SkillBook {
         active.push(name.to_string());
         true
     }
+
+    /// Add the skill a server names by URI (`load_skill({ server, uri })`): the URI is checked
+    /// and the server must be one whose skills are on - both before any request; the catalog
+    /// must have room for one more of that server (the caps count it like a listed one); then
+    /// `skills/get` goes to that server ONLY, and the entry passes the rules a listed one does.
+    /// It gets a name no other skill has and stays for the agent's life. A skill the catalog
+    /// already holds (the same server and URI) is returned as it is. Its catalog name.
+    pub(crate) async fn add_by_uri(
+        &self,
+        server: Option<&str>,
+        uri: &str,
+        cancel: &CancellationToken,
+    ) -> Result<String> {
+        if let Some(refused) = mcp_skill_uri_refusal(uri) {
+            return Err(Error::msg(format!("load_skill: {refused}")));
+        }
+        let target = resolve_mcp_skill_server(server, &self.mcp_servers())
+            .map_err(|r| Error::msg(format!("load_skill: {r}")))?;
+        let source = self
+            .sources
+            .iter()
+            .find(|s| s.server == target)
+            .cloned()
+            .expect("a resolved server");
+        let held = || {
+            let mcp = self.mcp.lock().unwrap();
+            mcp.iter()
+                .find(|(_, s)| s.source.server == source.server && s.record.uri == uri)
+                .map(|(n, _)| n.clone())
+        };
+        if let Some(known) = held() {
+            return Ok(known);
+        }
+        let room = {
+            let mcp = self.mcp.lock().unwrap();
+            let of_server = mcp
+                .values()
+                .filter(|s| s.source.server == source.server)
+                .count();
+            mcp_skill_room_refusal(&source.server, of_server, mcp.len())
+        };
+        if let Some(room) = room {
+            return Err(Error::msg(format!("load_skill: {room}")));
+        }
+        let record = source.get(uri, Some(cancel)).await.map_err(Error::from)?;
+        // Another call may have added it meanwhile.
+        if let Some(known) = held() {
+            return Ok(known);
+        }
+        let mut taken: HashSet<String> = self.list().into_iter().map(|s| s.name).collect();
+        let name = assign_added_mcp_skill_name(&source.server, &record, &mut taken);
+        self.insert_mcp(source, record, name.clone(), true);
+        Ok(name)
+    }
 }
 
 /// Let an MCP skill's text into the current run's context: read and verify its `SKILL.md`
-/// (fails on a mismatch), then, unless its consent is `never` or the person already said yes,
-/// ask the person through the approval gate - showing the server, the skill, its description,
-/// its size and the very text the model would read. Only on a yes is the skill's content set; a
-/// no, or nobody to ask, fails with what the model is told. Nothing for a skill that is not an
+/// (fails on a mismatch; a generated skill is read whole into a snapshot), then, unless its
+/// consent is `never` or the person already said yes, ask the person through the approval gate,
+/// showing the server, the skill, its description, its size and the very text the model would
+/// read. Only on a yes is the skill's content set; a no, or nobody to ask, fails with what the
+/// model is told. A nested skill is asked about on its own. Nothing for a skill that is not an
 /// MCP server's.
 pub(crate) async fn acquire_mcp_skill(
     book: &SkillBook,
@@ -386,13 +584,23 @@ pub(crate) async fn acquire_mcp_skill(
     run: Option<&RunShared>,
     cancel: &CancellationToken,
 ) -> Result<()> {
-    let Some(mcp) = book.mcp.get(name) else {
+    let Some(mcp) = book.mcp_state(name) else {
         return Ok(());
     };
     let fetched = {
         let mut held = mcp.fetched.lock().await;
         if held.is_none() {
-            *held = Some(mcp.source.load(&mcp.record.uri, Some(cancel)).await?);
+            let loaded = mcp
+                .source
+                .load(&mcp.record.uri, Some(cancel), Some(&book.memory))
+                .await?;
+            // Dropped while it was read: its bytes go back at once.
+            if mcp.dropped.load(std::sync::atomic::Ordering::SeqCst)
+                && let Some(s) = loaded.snapshot
+            {
+                book.memory.release(s.bytes);
+            }
+            *held = Some(loaded);
         }
         held.clone().expect("just read")
     };
@@ -432,11 +640,21 @@ pub(crate) async fn acquire_mcp_skill(
     let (Some(run), Some(state)) = (run, state) else {
         return denied("no-one-to-ask", None);
     };
+    // A nested skill (inside another skill of the server) needs a consent of its own.
+    let known: Vec<String> = mcp
+        .source
+        .skills()
+        .into_iter()
+        .chain(mcp.source.added())
+        .map(|r| r.uri)
+        .collect();
+    let outer = mcp_skill_enclosing_uri(&mcp.record.uri, known.iter().map(String::as_str));
     let decide = || {
         decide_mcp_skill_consent(
             consent,
             server,
             &key,
+            outer.is_some(),
             &run.approval.mcp_skill_grants.lock().unwrap(),
             &state.mcp.lock().unwrap(),
         )
@@ -454,7 +672,26 @@ pub(crate) async fn acquire_mcp_skill(
         McpSkillDecision::Allow => return admit(),
         McpSkillDecision::Ask => {}
     }
-    let view = mcp_skill_consent_view(server, name, &fetched.entry, &fetched.body, consent);
+    let outer_name = outer.as_ref().map(|outer| {
+        let mcp_all = book.mcp.lock().unwrap();
+        mcp_all
+            .iter()
+            .find(|(_, s)| s.source.server == server && s.record.uri == *outer)
+            .map(|(n, _)| n.clone())
+            .unwrap_or_else(|| outer.clone())
+    });
+    let view = mcp_skill_consent_view(
+        server,
+        name,
+        &fetched.entry,
+        &fetched.body,
+        consent,
+        McpSkillViewExtra {
+            by_uri: mcp.by_uri,
+            nested_in: outer_name.as_deref(),
+            snapshot_listed: fetched.snapshot.map(|s| s.listed),
+        },
+    );
     let (emit, emit2) = (run.emit.clone(), run.emit.clone());
     let step = run.step.lock().unwrap().clone();
     let answer = {
@@ -539,17 +776,26 @@ fn text_of(input: &Value, key: &str) -> String {
         .to_string()
 }
 
-/// The `read_skill_file` tool over `book`: one file of a loaded skill. An MCP server's skill:
-/// the file is read from that server only, if the skill's entry lists it, and verified - as
-/// text, never run. The skill is let in first (asked about if need be).
+fn mcp_error(name: &str, e: crate::mcp::transport::McpError) -> Error {
+    match e {
+        crate::mcp::transport::McpError::Aborted(m) => Error::Aborted(m),
+        other => Error::msg(format!("skill \"{name}\": {other}")),
+    }
+}
+
+/// The `read_skill_file` tool over `book`: one file of a loaded skill, or - for a directory of
+/// it (`templates/`, `.` for the root) - its listing. An MCP server's skill: the file is read
+/// from that server only, if the skill's entry lists it, and verified - as text, never run; a
+/// directory is listed from that entry (the server's live view, where it serves one, only says
+/// whether the skill changed). The skill is let in first (asked about if need be).
 pub(crate) fn create_read_skill_file_tool(book: Arc<SkillBook>) -> AgentTool {
     define_tool(
-        "Read one of a skill's bundled files (paths are listed by load_skill).",
+        "Read a file bundled with a skill (paths are listed by load_skill). Returns the file content; a directory path (\"templates/\", \".\" for the root) returns its listing.",
         json!({
             "type": "object",
             "properties": {
-                "name": {"type": "string", "description": "The skill name"},
-                "path": {"type": "string", "description": "The file path, relative to the skill"},
+                "name": {"type": "string", "description": "Skill name"},
+                "path": {"type": "string", "description": "Skill-relative file path, as listed by load_skill, or a directory to list"},
             },
             "required": ["name", "path"],
             "additionalProperties": false,
@@ -558,11 +804,37 @@ pub(crate) fn create_read_skill_file_tool(book: Arc<SkillBook>) -> AgentTool {
             let book = book.clone();
             async move {
                 let (name, path) = (text_of(&input, "name"), text_of(&input, "path"));
-                find_skill(&book, &name)?;
-                let Some(mcp) = book.mcp.get(&name).cloned() else {
-                    return Err(Error::msg(format!(
-                        "skill \"{name}\" has no file \"{path}\"; files: none"
-                    )));
+                let skill = find_skill(&book, &name)?;
+                let Some(mcp) = book.mcp_state(&name) else {
+                    // A host's skill or a lesson: its own files.
+                    let paths: Vec<String> = skill.files.iter().map(|f| f.path.clone()).collect();
+                    let listing = |dir: String, children| {
+                        serde_json::to_value(skill_directory_listing(&name, &dir, &children, None))
+                            .map_err(|e| Error::msg(e.to_string()))
+                    };
+                    let wanted = match normalize_skill_path(&path) {
+                        Ok(w) => w,
+                        Err(err) => {
+                            return match skill_directory_of(&paths, &path) {
+                                Some((dir, children)) => listing(dir, children),
+                                None => Err(Error::msg(err)),
+                            };
+                        }
+                    };
+                    if let Some(file) = skill.files.iter().find(|f| f.path == wanted) {
+                        return Ok(Value::String(file.content.clone()));
+                    }
+                    return match skill_directory_of(&paths, &path) {
+                        Some((dir, children)) => listing(dir, children),
+                        None => Err(Error::msg(format!(
+                            "Skill \"{name}\" has no file \"{path}\". Files: {}",
+                            if paths.is_empty() {
+                                "(none)".to_string()
+                            } else {
+                                paths.join(", ")
+                            }
+                        ))),
+                    };
                 };
                 let shared = ctx.run.as_ref().map(|r| r.shared.clone());
                 let allowed = shared
@@ -576,21 +848,37 @@ pub(crate) fn create_read_skill_file_tool(book: Arc<SkillBook>) -> AgentTool {
                 let Some(loaded) = loaded else {
                     return Err(Error::msg(format!("skill \"{name}\" is not loaded")));
                 };
-                let text = mcp
-                    .source
-                    .read_file(&loaded, &path, Some(&ctx.cancel))
-                    .await
-                    .map_err(|e| match e {
-                        crate::mcp::transport::McpError::Aborted(m) => Error::Aborted(m),
-                        other => Error::msg(format!("skill \"{name}\": {other}")),
-                    })?;
-                let at = path.trim().trim_start_matches("./");
-                Ok(Value::String(mcp_skill_file_text(
-                    &mcp.source.server,
-                    &mcp.record.uri,
-                    at,
-                    &text,
-                )))
+                let target = resolve_mcp_skill_path(&loaded.files, &path)
+                    .map_err(|r| Error::msg(format!("Skill \"{name}\": {r}")))?;
+                match target {
+                    McpSkillPathTarget::Directory { dir, children } => {
+                        let drift = mcp
+                            .source
+                            .read_directory(&loaded, &dir, Some(&ctx.cancel))
+                            .await
+                            .map_err(|e| mcp_error(&name, e))?;
+                        serde_json::to_value(skill_directory_listing(
+                            &name,
+                            &dir,
+                            &children,
+                            drift.as_ref(),
+                        ))
+                        .map_err(|e| Error::msg(e.to_string()))
+                    }
+                    McpSkillPathTarget::File(at) => {
+                        let text = mcp
+                            .source
+                            .read_file(&loaded, &at, Some(&ctx.cancel))
+                            .await
+                            .map_err(|e| mcp_error(&name, e))?;
+                        Ok(Value::String(mcp_skill_file_text(
+                            &mcp.source.server,
+                            &mcp.record.uri,
+                            &at,
+                            &text,
+                        )))
+                    }
+                }
             }
         },
     )
@@ -598,53 +886,93 @@ pub(crate) fn create_read_skill_file_tool(book: Arc<SkillBook>) -> AgentTool {
     .prompt_hint("{ name: string, path: string }")
 }
 
-/// The `load_skill` tool over `book`.
+const LOAD_SKILL_DESCRIPTION: &str = "Load the full instructions of a skill from the SKILLS list and activate it for the rest of the task. Call it before doing work a skill covers.";
+
+/// The `load_skill` tool over `book`. With servers whose skills are on, it takes
+/// `{ server, uri }` too: a skill a server names by URI.
 pub(crate) fn create_load_skill_tool(book: Arc<SkillBook>) -> AgentTool {
-    define_tool(
-        "Load the full instructions of a skill from the SKILLS list before doing work it covers.",
-        json!({
-            "type": "object",
-            "properties": {"name": {"type": "string", "description": "The skill name"}},
-            "required": ["name"],
-            "additionalProperties": false,
-        }),
-        move |input, ctx| {
-            let book = book.clone();
-            async move {
-                let name = input
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string();
-                find_skill(&book, &name)?;
-                // An MCP server's skill: its SKILL.md is read and verified now (fails on a
-                // mismatch), and enters the context only once the person let it in.
-                let shared = ctx.run.as_ref().map(|r| r.shared.clone());
-                acquire_mcp_skill(&book, &name, shared.as_deref(), &ctx.cancel).await?;
-                let skill = find_skill(&book, &name)?;
-                let files: Vec<String> = book
-                    .mcp
-                    .get(&name)
-                    .and_then(|m| m.loaded.lock().unwrap().as_ref().map(|l| l.files.clone()))
-                    .unwrap_or_default();
-                if let Some(run) = &ctx.run
-                    && let Some(state) = &run.shared.skills
-                    && book.activate(state, &name)
-                {
-                    run.emit(AgentEvent::SkillActivated {
-                        name: name.clone(),
-                        by: "tool".into(),
-                        server: book.mcp_server(&name),
-                    });
+    let servers = book.mcp_servers();
+    let by_uri = !servers.is_empty();
+    let (description, schema, hint) = if by_uri {
+        (
+            format!(
+                "{LOAD_SKILL_DESCRIPTION} {}",
+                mcp_skill_load_by_uri_note(&servers)
+            ),
+            json!({
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Skill name, from the SKILLS list"},
+                    "server": {"type": "string", "description": "With uri: the MCP server that named the skill"},
+                    "uri": {"type": "string", "description": "With server: the skill:// URI of the skill's SKILL.md"},
+                },
+                "additionalProperties": false,
+            }),
+            "{ name?: string, server?: string, uri?: string }",
+        )
+    } else {
+        (
+            LOAD_SKILL_DESCRIPTION.to_string(),
+            json!({
+                "type": "object",
+                "properties": {"name": {"type": "string", "description": "Skill name, from the SKILLS list"}},
+                "required": ["name"],
+                "additionalProperties": false,
+            }),
+            "{ name: string }",
+        )
+    };
+    define_tool(description, schema, move |input, ctx| {
+        let book = book.clone();
+        async move {
+            let server = input.get("server").and_then(Value::as_str);
+            let uri = input.get("uri").and_then(Value::as_str);
+            let name = if by_uri && (server.is_some() || uri.is_some()) {
+                book.add_by_uri(server, uri.unwrap_or(""), &ctx.cancel)
+                    .await?
+            } else {
+                let name = text_of(&input, "name");
+                if by_uri && name.is_empty() {
+                    return Err(Error::msg(
+                        "load_skill: give \"name\" (from the SKILLS list), or \"server\" and \"uri\"",
+                    ));
                 }
-                Ok(json!({
-                    "name": skill.name,
-                    "content": format!("{}{}", book.preamble(&skill), skill.content),
-                    "files": files,
-                }))
+                name
+            };
+            find_skill(&book, &name)?;
+            // An MCP server's skill: its SKILL.md is read and verified now (fails on a
+            // mismatch), and enters the context only once the person let it in.
+            let shared = ctx.run.as_ref().map(|r| r.shared.clone());
+            acquire_mcp_skill(&book, &name, shared.as_deref(), &ctx.cancel).await?;
+            let skill = find_skill(&book, &name)?;
+            let files = match book.mcp_state(&name) {
+                Some(m) => json!({
+                    "files": m.loaded.lock().unwrap().as_ref().map(|l| l.files.clone()).unwrap_or_default()
+                }),
+                None => loaded_skill_files(
+                    &skill.files.iter().map(|f| f.path.clone()).collect::<Vec<_>>(),
+                ),
+            };
+            if let Some(run) = &ctx.run
+                && let Some(state) = &run.shared.skills
+                && book.activate(state, &name)
+            {
+                run.emit(AgentEvent::SkillActivated {
+                    name: name.clone(),
+                    by: "tool".into(),
+                    server: book.mcp_server(&name),
+                });
             }
-        },
-    )
+            let mut out = json!({
+                "name": skill.name,
+                "content": format!("{}{}", book.preamble(&skill), skill.content),
+            });
+            if let (Value::Object(o), Value::Object(f)) = (&mut out, files) {
+                o.extend(f);
+            }
+            Ok(out)
+        }
+    })
     .read_only(true)
-    .prompt_hint("{ name: string }")
+    .prompt_hint(hint)
 }

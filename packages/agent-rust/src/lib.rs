@@ -17,6 +17,7 @@
 pub mod agent;
 pub mod attachments;
 pub mod config;
+pub mod decision;
 pub mod error;
 pub mod events;
 #[cfg(feature = "gateway")]
@@ -41,15 +42,19 @@ pub mod tools;
 pub mod util;
 
 pub use agent::{
-    Agent, ConversationTurn, JournalEntry, JournalError, JournalModelEntry, JournalPart,
-    JournalResponse, JournalToolEntry, MemoryRunJournal, MemoryRunStore, QueuedMessage, RunControl,
-    RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot, RunStatus, SubagentInfo,
-    UserUpdate, create_agent, create_run_control,
+    Agent, CloseOptions, ConversationTurn, JournalEntry, JournalError, JournalModelEntry,
+    JournalPart, JournalResponse, JournalToolEntry, MemoryRunJournal, MemoryRunStore,
+    QueuedMessage, RunControl, RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot,
+    RunStatus, SubagentInfo, UserUpdate, create_agent, create_run_control,
 };
 pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
 pub use config::{
     AgentConfig, ExecutorTiersConfig, LoggerSink, Planning, PromptCacheOptions, ReplanAfter,
     Synthesize, ToolSelectionStrategy,
+};
+pub use decision::{
+    DecisionAnswer, DecisionConfig, DecisionModel, DecisionOption, DecisionQuestion, DecisionUsage,
+    FunctionDecisionModel,
 };
 pub use error::{Error, Result};
 pub use events::{AgentEvent, EventEnvelope, NodeTag};

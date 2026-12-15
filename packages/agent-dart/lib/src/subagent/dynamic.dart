@@ -336,6 +336,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
             // by name): it never mounts a web_fetch / web_search of its own.
             'egress',
             'search',
+            'media',
           },
         );
         seedHelperConfig(

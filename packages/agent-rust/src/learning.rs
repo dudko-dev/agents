@@ -180,6 +180,8 @@ impl Notebook {
                     sources: None,
                     fetched: None,
                 })),
+                // A lesson is text only: files a store carries are not taken.
+                files: vec![],
                 ..stored
             };
             match define_skill(lesson) {
@@ -301,6 +303,7 @@ impl Notebook {
                 sources: (!sources.is_empty()).then(|| sources.clone()),
                 fetched: (!fetched.is_empty()).then(|| fetched.clone()),
             }),
+            files: vec![],
         })?;
         self.store.save(skill.clone()).await?;
         {

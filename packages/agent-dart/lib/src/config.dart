@@ -12,6 +12,8 @@ import 'llm/model.dart';
 import 'loop_types.dart';
 import 'memory/compress.dart';
 import 'memory/store.dart';
+import 'page_context.dart';
+import 'tools/media.dart';
 import 'decision.dart';
 import 'agent/orchestrator_shared.dart';
 import 'agent/persistence.dart';
@@ -121,6 +123,8 @@ class AgentConfig {
     this.learning,
     this.egress,
     this.search,
+    this.pageContext,
+    this.media,
   });
 
   /// The default (executor) model: a [LanguageModel], or a [ProviderModelSpec] to resolve.
@@ -289,6 +293,15 @@ class AgentConfig {
   /// are left out.
   final SearchConfig? search;
 
+  /// How much of a page context (`RunOptions.context`, `RunControl.send(..., context:)`) the
+  /// agent takes, and which keys. A context is untrusted DATA in the user prompt, fenced and
+  /// quoted; it never decides a policy. Default: every key, 2000 characters.
+  final PageContextConfig? pageContext;
+
+  /// The media tools (`generate_image`, `generate_speech`, `transcribe_audio`) and the
+  /// transcription of audio attachments - each mounted only when its model is set.
+  final MediaConfig? media;
+
   /// A copy with the given fields replaced. Pass [clear] to drop optional fields by name
   /// (a helper's config leaves out the caller's memory, session, ...).
   AgentConfig copyWith({
@@ -348,6 +361,8 @@ class AgentConfig {
     Object? learning,
     Object? egress,
     SearchConfig? search,
+    PageContextConfig? pageContext,
+    MediaConfig? media,
     Set<String> clear = const {},
   }) => AgentConfig(
     model: model ?? this.model,
@@ -418,6 +433,8 @@ class AgentConfig {
     learning: clear.contains('learning') ? null : (learning ?? this.learning),
     egress: clear.contains('egress') ? null : (egress ?? this.egress),
     search: clear.contains('search') ? null : (search ?? this.search),
+    pageContext: clear.contains('pageContext') ? null : (pageContext ?? this.pageContext),
+    media: clear.contains('media') ? null : (media ?? this.media),
   );
 }
 

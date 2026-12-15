@@ -50,6 +50,7 @@ Future<ReplanOutcome> decideReplan(
   ({StageCallOptions call, String prompt}) commonFor(String mode) {
     final parts = ctx.prompts.replanner!(
       ReplannerPromptContext(
+        pageContext: pageContextOf(ctx),
         goal: goal,
         state: state,
         done: done,

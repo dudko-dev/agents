@@ -23,6 +23,7 @@ import 'dart:async';
 import '../abort.dart';
 import '../json.dart';
 import '../loop_types.dart';
+import '../page_context.dart';
 
 /// 'executing' | 'complete' | 'failed' | 'cancelled'
 typedef RunStatus = String;
@@ -58,6 +59,7 @@ class RunSnapshot {
     this.error,
     this.completedAt,
     this.orchestrator,
+    this.pageContext,
   });
   final String runId;
   final int startedAt;
@@ -111,6 +113,9 @@ class RunSnapshot {
   /// run passed (`wave`) - a resume answers the visits from here and replays the edits.
   final Map<String, Object?>? orchestrator;
 
+  /// The page context the run had last (cleaned): a resume uses it, never a new one.
+  final CleanPageContext? pageContext;
+
   RunSnapshot copyWith({RunStatus? status, int? attempt, bool closeOut = false}) => RunSnapshot(
     runId: runId,
     startedAt: startedAt,
@@ -139,6 +144,7 @@ class RunSnapshot {
     error: closeOut ? null : error,
     completedAt: closeOut ? null : completedAt,
     orchestrator: orchestrator,
+    pageContext: pageContext,
   );
 
   Map<String, Object?> toJson() => compact({
@@ -173,6 +179,7 @@ class RunSnapshot {
     'text': text,
     'error': error,
     'completedAt': completedAt,
+    'pageContext': pageContext?.toJson(),
   });
 
   /// A snapshot read back from a store. Throws [FormatException] on a shape it cannot read:
@@ -215,6 +222,7 @@ class RunSnapshot {
         error: j['error'] as String?,
         completedAt: n('completedAt'),
         orchestrator: j['orchestrator'] == null ? null : _orchestratorOf(j['orchestrator']),
+        pageContext: CleanPageContext.fromJson(j['pageContext']),
       );
     } on FormatException {
       rethrow;

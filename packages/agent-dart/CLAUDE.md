@@ -112,6 +112,21 @@ Dart port differs").
   drivers), `connect` (`connectMcpHttp`: mounting, names, results). Tests against the TypeScript
   cores' own test servers (`test/mcp_test.dart`, `test/helpers/mcp_servers.ts` - Node starts
   `packages/test-servers`).
+- `lib/src/tools/media.dart` (`config.media`: `generate_image`, `speak`, `transcribe`, the
+  attachments' transcripts - the port of `tools/media.ts`), `tools/media_shared.dart` (a port of
+  `media-shared.ts`, word for word: the caps, the byte checks, the file names, the picture shown
+  once), `tools/media_fit.dart` (the reference fitter on `package:image` (MIT): in an `Isolate` on
+  the VM, in the calling isolate on the web - `media_fit_runner_io.dart` / `_stub.dart`) and
+  `providers/media_models.dart` (the image, speech and transcription models over HTTP, OpenAI and
+  Google: the key read at each call from the `CredentialStore`, in a header only, a provider's
+  error reduced to its status, the response capped). `lib/src/page_context.dart` (a port of
+  `page-context.ts`: `RunOptions.context`, `RunControl.send(text, context:)`, the cleaning, the
+  caps, the framing as data in the user prompt, `page.context` with the keys only).
+  `llm/preserved_thinking.dart` also holds the signed-thinking guard of ADAPTIVE thinking
+  (`createSignedThinkingGuard`: the blocks before an edited message dropped; manual thinking stays
+  append-only), `caching.dart` `withRollingBreakpoint`, `decision_provider.dart`
+  `decisionModelFromLanguageModel` (the decision model from the run's own `LanguageModel`).
+  Tests: `test/media_test.dart`, `test/page_context_test.dart`, `test/caching_test.dart`.
 - `lib/src/skills.dart` (`Skill`, `defineSkill`, SKILL.md, the index and the active instructions,
   `load_skill` / `read_skill_file`) and `lib/src/learning.dart` (the notebook: `save_skill` /
   `forget_skill`, the guards, `SkillStore`) - ports of `skills.ts` (its non-MCP part) and
@@ -191,8 +206,17 @@ the caps on query and count, results cleaned, capped, de-duplicated and filtered
 usage shape, exactly one of `engine` / `provider`, a helper without the tool) and the action
 record's (`test/action_record_test.dart`: only the runner's record has the mark's shape - the
 user's, the model's and a summary's look-alikes made harmless -, one line, no bracket, nothing
-invisible, the caps, never a person's words) and the signed-thinking rule of the tool loop
-(`test/caching_test.dart`) and the listings' (`test/providers_listing_test.dart`, every test named
+invisible, the caps, never a person's words) and media's (`test/media_test.dart`: the key read at each call, in a header only - never the
+URL, an event, an error -, an inline `apiKey` refused, the provider's error text never passed on,
+the response cap, the budget charged on a failure, the time limit, the prompt's checks, the
+written bytes checked against their type, the folder and the file name, never an overwrite, a
+reference picture's size, kind and path (a text file, an escape, a missing file) before the call is
+paid for, the transcript fenced and its fence never closable, audio that only claims to be audio
+refused, the picture made shown once and never to a text adapter, a helper without the tools) and
+page context's (`test/page_context_test.dart`: invisible characters, key names, value types, the
+caps, include / exclude, `maxChars`'s range, every line prefixed as data, the user prompt never
+the system prompt, the event with the keys only) and the signed-thinking rule of the tool loop
+and the adaptive guard (`test/caching_test.dart`) and the listings' (`test/providers_listing_test.dart`, every test named
 `guard: ...`: the key in a header only - never in a URL, a body or an error -, read at each call,
 no redirect followed, the body capped declared and streamed, JSON only and no HTML, a page that
 does not fit refused and an item dropped, Google's page loop bounded, a server's 5,000 models,

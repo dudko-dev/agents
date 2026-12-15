@@ -181,6 +181,12 @@ pub struct AgentConfig {
     pub prompt_caching: Option<bool>,
     /// The cache's lifetime and key, when prompt caching is on.
     pub prompt_cache: Option<PromptCacheOptions>,
+    /// A small, fast model that answers closed questions (`decisionModel`): asked before the
+    /// replanner's continue / finish and the triage of `planning: auto`; below its threshold, on
+    /// an error or a timeout the ordinary model call runs. Never a security control.
+    pub decision_model: Option<Arc<dyn crate::decision::DecisionModel>>,
+    /// Its threshold, time limit and the questions it is asked (`decision`).
+    pub decision: Option<crate::decision::DecisionConfig>,
     /// What the executor model takes besides text: a `Some(false)` refuses that kind of
     /// attachment before a token is spent.
     pub inputs: Option<crate::attachments::AgentInputs>,
@@ -277,6 +283,8 @@ impl AgentConfig {
             prompts: Prompts::default(),
             prompt_caching: None,
             prompt_cache: None,
+            decision_model: None,
+            decision: None,
             inputs: None,
             vision: None,
             executor_tiers: None,
