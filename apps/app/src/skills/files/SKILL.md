@@ -1,6 +1,6 @@
 ---
 name: working-with-files-and-documents
-description: When the user attached or uploaded a file, asks about a document, a PDF, a spreadsheet or a picture, or wants a result saved as a file - find it in the workspace, read it the right way (PDF as Markdown, CSV / JSON through SQL or run_js), and write what they should keep.
+description: When the user attached or uploaded a file, asks about a document, a PDF, a spreadsheet or a picture, or wants a result saved as a file - find it in the workspace, read it the right way (PDF as Markdown, CSV / JSON as data to compute with), and write what they should keep.
 ---
 
 # Working with files and documents

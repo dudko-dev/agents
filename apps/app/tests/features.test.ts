@@ -219,6 +219,14 @@ describe('consent: a rule never names a tool that is off', () => {
 })
 
 describe('the instruction: a tool that is off is never named', () => {
+  test("no description another feature's tool carries into the request names run_js (the skills index, pdf_to_markdown)", async () => {
+    const { PDF_TO_MARKDOWN_DESCRIPTION } = await import('../src/tools/docs/tools.ts')
+    assert.doesNotMatch(PDF_TO_MARKDOWN_DESCRIPTION, /run_js|run_sql/)
+    for (const s of BUILTIN.filter((s) => s.name !== FEATURE_SKILLS.runJs))
+      assert.doesNotMatch(s.description, /run_js/, s.name)
+    for (const s of BUILTIN.filter((s) => s.name !== FEATURE_SKILLS.runSql))
+      assert.doesNotMatch(s.description, /run_sql|sql_tables/, s.name)
+  })
   test('all on: byte for byte as before', () => {
     assert.equal(systemInstruction('ask', undefined), SYSTEM_INSTRUCTION)
     assert.equal(
