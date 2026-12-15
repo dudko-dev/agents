@@ -40,8 +40,11 @@ import 'memory/tools.dart';
 import 'memory/facts.dart';
 import 'chat_commands.dart';
 import 'device_models.dart';
+import 'distribution.dart';
 import 'engines/sql.dart';
 import 'mcp_screen.dart';
+import 'privacy/consent.dart';
+import 'privacy/privacy_ui.dart';
 import 'settings/agent_config.dart';
 import 'settings/agent_settings_panel.dart';
 import 'settings/controls.dart';
@@ -69,7 +72,12 @@ class DemoDeps {
     this.remoteClient,
     this.listingClient,
     this.listOnOpen = true,
-  });
+    Distribution? distribution,
+  }) : distribution = distribution ?? Distribution.current;
+
+  /// Which build this is (`distribution.dart`): a store build has no agent on a server, and no
+  /// MCP Apps on iOS / macOS.
+  final Distribution distribution;
 
   /// The demo's database: saved chats, the core's memory, the notebook, the workspace - and
   /// the settings.
@@ -141,6 +149,7 @@ class DemoAppState extends State<DemoApp> {
         : _deps.device != null
         ? true
         : null,
+    server: _deps.distribution.serverMode,
   );
   final _navigator = GlobalKey<NavigatorState>();
   final _screensKey = GlobalKey<NavigatorState>();
@@ -172,6 +181,16 @@ class DemoAppState extends State<DemoApp> {
 
   /// The assistant's notes (Settings → Memory), in the demo's database.
   late final FactsStore _facts = FactsStore(_deps.db);
+
+  /// Who the person allowed to receive their messages (`privacy/consent.dart`).
+  late final ConsentStore _consent = ConsentStore(_deps.db);
+
+  /// The consent in the send path: every run, resume and compaction waits for it.
+  late final ConsentGate _gate = ConsentGate(
+    store: _consent,
+    recipients: _recipients,
+    ask: _askConsent,
+  );
 
   /// The person's own skills (Settings → Skills), in the demo's database.
   late final UserSkillsStore _skills = UserSkillsStore(_deps.db, [
@@ -215,6 +234,7 @@ class DemoAppState extends State<DemoApp> {
     final saved = await _readKeys();
     await _listings.load();
     await _facts.load();
+    await _consent.load();
     settings = await _moveOldSkills(settings);
     // A link's options: for this visit, on top of what is kept.
     settings = settings.update({
@@ -222,7 +242,8 @@ class DemoAppState extends State<DemoApp> {
       'theme': ?o['theme'],
       'lang': ?o['lang'],
     });
-    final backend = o['backend'];
+    // A store build has no agent on a server: its start-up option is not read.
+    final backend = _deps.distribution.serverMode ? o['backend'] : null;
     if (backend != null) choice = choice.copyWith(id: serverModelOptionId, backend: backend);
     if (!mounted) return;
     setState(() {
@@ -392,6 +413,46 @@ class DemoAppState extends State<DemoApp> {
   /// The roles the agent runs on (see [_answering]); null: the model chosen (your own server, a
   /// model on the device).
   RolePicks? get _roles => _answering?.picks;
+
+  /// Who the next run sends to, as the agent is configured now: the roles' providers, the
+  /// helpers' (`ask_model`), web search's, your own server, the MCP servers switched on. A model
+  /// on this device sends to nobody. The consent gate asks about each one not yet allowed.
+  List<Recipient> _recipients() {
+    if (_stage is OnDeviceLanguageModel) {
+      return [if (_settings.mcp) ..._mcpRecipients()];
+    }
+    final m = _model;
+    final providers = <String>{};
+    final roles = _roles;
+    if (roles != null) {
+      for (final t in tiers) {
+        providers.add(roles[t].provider);
+      }
+      for (final p in _helperProfiles) {
+        providers.add(p.provider);
+      }
+    } else if (m.listed) {
+      if (_inUseId(m) case final id?) providers.add(id);
+    }
+    if (_searchChoice case final search?) providers.add(search.provider);
+    return [
+      for (final p in providers) Recipient.provider(p, _nameOf(p)),
+      if (m.customEndpoint) ?Recipient.server(_choice.ownServerUrl),
+      if (_settings.mcp) ..._mcpRecipients(),
+    ];
+  }
+
+  List<Recipient> _mcpRecipients() => [
+    for (final v in _deps.mcp.servers)
+      if (v.spec.enabled) ?Recipient.mcp(v.spec.name, v.spec.url),
+  ];
+
+  /// The consent dialog for [r] over whatever is open.
+  Future<bool> _askConsent(Recipient r) async {
+    final context = _navigator.currentContext;
+    if (context == null || !mounted) return false;
+    return askConsent(context, r, openLink: _openLink);
+  }
 
   Future<void> _loadMcp() async {
     await _deps.mcp.load();
@@ -743,8 +804,10 @@ class DemoAppState extends State<DemoApp> {
         providerType: model.providerType ?? 'openai',
         model: model.model,
       );
-      final created = LocalAgentController(
+      // Nothing leaves the device before the person allowed its recipient (`_gate`).
+      final created = ConsentedAgentController(
         stage == null ? AgentConfig(model: placeholder) : _configFor(stage),
+        gate: _gate,
         autoStart: stage != null,
         createAgentWith: _deps.createAgentWith,
       );
@@ -1006,7 +1069,13 @@ class DemoAppState extends State<DemoApp> {
     }
   }
 
+  /// Connect to an agent on a server at [address] (a test calls it: a store build never does).
+  @visibleForTesting
+  void connectServer(String address) => _connectServer(address);
+
   void _connectServer(String address, {String? ask}) {
+    // A store build never connects to an agent on a server (`distribution.dart`).
+    if (!_deps.distribution.serverMode) return;
     final url = address.trim();
     // https; http only for this computer (a token would cross the network in the clear).
     if (serverOriginOf(url) == null) {
@@ -1095,6 +1164,7 @@ class DemoAppState extends State<DemoApp> {
     _facts.removeListener(_factsChanged);
     _skills.removeListener(_skillsChanged);
     _facts.dispose();
+    _consent.dispose();
     _skills.dispose();
     _controller?.removeListener(_controllerChanged);
     _controller?.dispose();
@@ -1107,6 +1177,7 @@ class DemoAppState extends State<DemoApp> {
   /// The providers the start screen and Settings → Providers list.
   late final List<DemoProvider> _providers = demoProviders(
     device: _options.any((m) => m.runtime == ModelRuntime.device),
+    server: _deps.distribution.serverMode,
   );
 
   /// Which providers are connected: a key in the vault, an address, a model loaded, a server.
@@ -1238,6 +1309,7 @@ class DemoAppState extends State<DemoApp> {
     }
     await _facts.reload();
     await _skills.reload();
+    await _consent.load();
     if (!mounted) return;
     _listings.clear();
     final old = _controller;
@@ -1279,7 +1351,8 @@ class DemoAppState extends State<DemoApp> {
     );
     return MaterialApp(
       navigatorKey: _navigator,
-      title: 'dudko_agent_flutter demo',
+      // The task switcher's name (Android), the page's title on the web.
+      title: 'AI Agent by dudko.dev',
       debugShowCheckedModeBanner: false,
       // The chat's catalogs and the app's look for everything drawn outside the chat too (the
       // start screen, Settings, the dialogs), in the language picked.
@@ -1788,6 +1861,7 @@ class DemoAppState extends State<DemoApp> {
     return AgentSettingsPanel(
       key: key,
       group: group,
+      showMcpApps: _deps.distribution.mcpApps,
       settings: _settings,
       update: _update,
       onReset: _reset,
@@ -2018,10 +2092,7 @@ class DemoAppState extends State<DemoApp> {
           AppSection(
             title: 'Your data',
             children: [
-              const Lead(
-                'Everything is kept on this device: the keys (encrypted), the settings, the chats '
-                'and the files.',
-              ),
+              PrivacyParts(consent: _consent, openLink: _openLink),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -2241,7 +2312,8 @@ class DemoAppState extends State<DemoApp> {
         showFiles: s.filesPanel,
         // Their questions come here; an agent on a server has its own servers.
         mcp: _source == null && s.mcp ? _deps.mcp : null,
-        showApps: s.mcp && s.mcpApps,
+        // MCP Apps: none at all in a store build on iOS / macOS (`distribution.dart`).
+        showApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
         onOpenElicitationLink: openElicitationLink,
         history: s.history ? ChatStore(_deps.db) : null,
         historySource: _source,

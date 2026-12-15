@@ -17,6 +17,7 @@ import 'package:dudko_agent_demo/app/empty_state.dart';
 import 'package:dudko_agent_demo/app/screens.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/device_models.dart';
+import 'package:dudko_agent_demo/distribution.dart';
 import 'package:dudko_agent_demo/settings/agent_config.dart';
 import 'package:dudko_agent_demo/settings/controls.dart';
 import 'package:dudko_agent_demo/settings/models.dart';
@@ -76,6 +77,9 @@ Future<DemoAppState> pumpApp(
   http.Client? remoteClient,
   McpServers? servers,
   bool listOnOpen = true,
+  Distribution? distribution,
+  AgentConfig Function(AgentConfig config)? alter,
+  Future<void> Function(Uri url)? openLink,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -97,12 +101,13 @@ Future<DemoAppState> pumpApp(
         options: options,
         pickSkillFile: pickSkillFile,
         remoteClient: remoteClient,
-        openLink: (_) async {},
+        openLink: openLink ?? (_) async {},
+        distribution: distribution,
         listingClient: h.listings.client,
         listOnOpen: listOnOpen,
         createAgentWith: (config) {
           h.built.add(config);
-          return createAgent(config);
+          return createAgent(alter?.call(config) ?? config);
         },
       ),
     ),
@@ -749,6 +754,9 @@ void main() {
     final c = chatOf(tester).controller;
     expect(c.value.isReady, isTrue);
     await tap(tester, find.byKey(const ValueKey('try-0')));
+    // The first message to Google: the consent first (`privacy_test.dart`).
+    expect(find.byKey(const ValueKey('consent-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
     // The provider is not reachable from a test (every request answers 400): the run fails.
     for (var i = 0; i < 20 && c.value.isRunning; i++) {
       await settle(tester);

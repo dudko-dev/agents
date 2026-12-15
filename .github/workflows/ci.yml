@@ -488,6 +488,8 @@ jobs:
       - run: pnpm nx run agent-flutter:flutter:test
       - run: pnpm nx run agent-flutter:flutter:test-web
       - run: pnpm nx run flutter-demo:flutter:test
+      # The store build (`--dart-define=STORE=true`, lib/distribution.dart): its guards as built.
+      - run: pnpm nx run flutter-demo:flutter:test-store
       - run: pnpm nx run flutter-demo:flutter:test-web
       - run: pnpm nx run flutter-demo:flutter:build-web
       - name: Install the Linux desktop toolchain
