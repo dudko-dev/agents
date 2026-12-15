@@ -900,12 +900,8 @@ class DemoAppState extends State<DemoApp> {
     switch (_tab) {
       case 'providers':
         return [
-          const Lead(
-            'Each provider answers with your own key, kept encrypted on this device and sent only '
-            'to that provider.',
-          ),
-          Gapped(
-            gap: 10,
+          AppSection(
+            title: 'Providers',
             children: [
               for (final p in _providers)
                 ProviderRow(

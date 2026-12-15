@@ -113,8 +113,10 @@ class AppBar62 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
+    final inset = MediaQuery.sizeOf(context).width >= 641 ? 20.0 : 12.0;
     return Container(
       height: 62,
+      margin: EdgeInsets.fromLTRB(inset, 12, inset, 0),
       padding: EdgeInsetsDirectional.only(start: paddingStart, end: 8),
       decoration: BoxDecoration(
         color: look.panel.withValues(alpha: look.chat.brightness == Brightness.dark ? 0.72 : 1),

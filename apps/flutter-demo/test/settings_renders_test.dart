@@ -39,6 +39,20 @@ Future<void> _loadFonts() async {
   for (final name in {'Roboto', t.font.family ?? 'Roboto'}) {
     await family(name, roboto);
   }
+  // A preset's own face (Paper's serif): what the browser of the web pictures draws it with.
+  for (final id in chatPresetIds) {
+    final name = AgentChatTheme.resolve(preset: id).font.family;
+    if (name == null || name == t.font.family) continue;
+    await family(
+      name,
+      id == 'paper'
+          ? const [
+              '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf',
+              '/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf',
+            ]
+          : roboto,
+    );
+  }
   // What the browser of the web pictures falls back to on this machine: its sans-serif for a
   // glyph Roboto lacks (an arrow), its monospace for a <code>.
   await family(t.font.fallback.lastOrNull ?? 'Arial', const [
