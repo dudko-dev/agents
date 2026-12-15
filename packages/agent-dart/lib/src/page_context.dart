@@ -223,10 +223,7 @@ String pageContextNote(CleanPageContext? context) {
 
   final raw = pick('title') ?? pick('path');
   if (raw == null || raw.isEmpty) return '';
-  final text = raw
-      .replaceAll(RegExp(r'[()\[\]{}]'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  final text = raw.replaceAll(RegExp(r'[()\[\]{}]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   if (text.isEmpty) return '';
   final clipped = text.length > pageContextNoteMaxChars
       ? '${text.substring(0, pageContextNoteMaxChars - 3)}...'

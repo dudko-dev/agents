@@ -107,7 +107,10 @@ class _Http {
 
   Uri url(String path) => Uri.parse('${baseURL.replaceAll(RegExp(r'/+$'), '')}$path');
 
-  Future<Uint8List> send(http.BaseRequest Function(AbortSignal signal) make, AbortSignal signal) async {
+  Future<Uint8List> send(
+    http.BaseRequest Function(AbortSignal signal) make,
+    AbortSignal signal,
+  ) async {
     signal.throwIfAborted();
     final c = client ?? http.Client();
     try {
@@ -295,18 +298,15 @@ class OpenAISpeechModel implements SpeechModel {
   final _Http _http;
 
   @override
-  Future<Uint8List> generate(SpeechRequest request, AbortSignal signal) => _http.postJsonBytes(
-    '/audio/speech',
-    {
-      'model': modelId,
-      'input': request.text,
-      'voice': request.voice ?? 'alloy',
-      'response_format': _speechFormats.contains(request.outputFormat)
-          ? request.outputFormat
-          : 'mp3',
-    },
-    signal,
-  );
+  Future<Uint8List> generate(SpeechRequest request, AbortSignal signal) =>
+      _http.postJsonBytes('/audio/speech', {
+        'model': modelId,
+        'input': request.text,
+        'voice': request.voice ?? 'alloy',
+        'response_format': _speechFormats.contains(request.outputFormat)
+            ? request.outputFormat
+            : 'mp3',
+      }, signal);
 }
 
 /// OpenAI's `/audio/transcriptions`.
@@ -335,10 +335,7 @@ class OpenAITranscriptionModel implements TranscriptionModel {
   Future<Transcription> transcribe(Uint8List audio, AbortSignal signal) async {
     final answer = await _http.postMultipart(
       '/audio/transcriptions',
-      {
-        'model': modelId,
-        'response_format': modelId == 'whisper-1' ? 'verbose_json' : 'json',
-      },
+      {'model': modelId, 'response_format': modelId == 'whisper-1' ? 'verbose_json' : 'json'},
       () => [http.MultipartFile.fromBytes('file', audio, filename: 'audio.${_ext(audio, 'mp3')}')],
       signal,
     );

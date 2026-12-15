@@ -65,7 +65,7 @@ Future<PlanOutcome> createPlan(AgentContext ctx, String goal, [String? nudge]) a
   ({StageCallOptions call, String prompt}) commonFor(String mode) {
     final parts = ctx.prompts.planner!(
       PlannerPromptContext(
-      pageContext: pageContextOf(ctx),
+        pageContext: pageContextOf(ctx),
         goal: effectiveGoal,
         attachments: ctx.attachmentsNote,
         state: state,

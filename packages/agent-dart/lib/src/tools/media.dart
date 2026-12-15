@@ -15,6 +15,7 @@ import '../events.dart';
 import '../files/tools.dart' show fileToolBindingOf;
 import '../files/vfs.dart';
 import '../images.dart';
+import '../llm/model.dart' show StageInput;
 import '../loop_types.dart';
 import '../providers/media_models.dart';
 import '../providers/registry.dart';
@@ -348,8 +349,7 @@ Media? createMedia({
     );
     final fs = vfs!;
     final path = '$folder/${mediaFileName(kind, accepted.ext)}';
-    if (normalizePath(path) != path ||
-        path.substring(folder.length + 1).contains('/')) {
+    if (normalizePath(path) != path || path.substring(folder.length + 1).contains('/')) {
       throw MediaError('media: refused to write outside the media folder');
     }
     // A file that exists is never replaced.
@@ -370,7 +370,7 @@ Media? createMedia({
       'path': info.path,
       'mediaType': accepted.mediaType,
       'bytes': info.size,
-      if (references != null) 'references': references,
+      'references': ?references,
     };
   }
 

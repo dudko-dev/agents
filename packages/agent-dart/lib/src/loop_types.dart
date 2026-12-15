@@ -192,7 +192,9 @@ class Usage {
       mediaCalls: sum(mediaCalls, b.mediaCalls),
       imagesGenerated: sum(imagesGenerated, b.imagesGenerated),
       speechCharacters: sum(speechCharacters, b.speechCharacters),
-      transcriptionSeconds: media ? (transcriptionSeconds ?? 0) + (b.transcriptionSeconds ?? 0) : null,
+      transcriptionSeconds: media
+          ? (transcriptionSeconds ?? 0) + (b.transcriptionSeconds ?? 0)
+          : null,
     );
   }
 

@@ -147,10 +147,8 @@ class AcceptedMedia {
   final String ext;
 }
 
-String _mib(int bytes) => '${(bytes / (1024 * 1024) * 10).round() / 10} MiB'.replaceAll(
-  RegExp(r'\.0 MiB$'),
-  ' MiB',
-);
+String _mib(int bytes) =>
+    '${(bytes / (1024 * 1024) * 10).round() / 10} MiB'.replaceAll(RegExp(r'\.0 MiB$'), ' MiB');
 
 /// The checks every file passes before it is written or sent: not empty, within the size cap,
 /// and its bytes are a type on the allow list. Throws [MediaError].
@@ -596,7 +594,12 @@ Map<String, Object?> referenceResult(
         'paths': paths,
         if (fitted.isNotEmpty) 'fitted': [...fitted],
       }
-    : {'used': false, 'count': paths.length, 'paths': paths, 'note': referencesNotUsed(paths.length)};
+    : {
+        'used': false,
+        'count': paths.length,
+        'paths': paths,
+        'note': referencesNotUsed(paths.length),
+      };
 
 /// The reference part of a `media.generated` event: what the result says, without the note.
 Map<String, Object?> referenceUse(Map<String, Object?> references) => {
@@ -945,9 +948,7 @@ class MediaBudget {
 // ── what the model sends and reads ───────────────────────────────────────────
 
 // Invisible and control characters, except tab and newline.
-final _invisible = RegExp(
-  r'[\u0000-\u0008\u000b-\u001f\u007f-\u009f­​-‏ - ⁠-⁯﻿￹-￻]',
-);
+final _invisible = RegExp(r'[\u0000-\u0008\u000b-\u001f\u007f-\u009f­​-‏ - ⁠-⁯﻿￹-￻]');
 
 String cleanMediaText(Object? text) => text is String ? text.replaceAll(_invisible, '').trim() : '';
 
@@ -985,10 +986,9 @@ const transcriptTruncated = '… [transcript cut here]';
 
 /// A file name as a label inside a prompt: one line, no quotes, short.
 String mediaLabel(Object? name, String fallback) {
-  final clean = cleanMediaText(name)
-      .replaceAll(RegExp(r'[\r\n\t"<>\[\]]+'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
+  final clean = cleanMediaText(
+    name,
+  ).replaceAll(RegExp(r'[\r\n\t"<>\[\]]+'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   final cut = clean.length > 80 ? clean.substring(0, 80) : clean;
   return cut.isEmpty ? fallback : cut;
 }

@@ -106,7 +106,10 @@ createSignedThinkingGuard([void Function(DroppedThinking info)? onDropped]) {
   return (messages, [tools]) {
     List<ModelMessage> apply(List<ModelMessage> list) => dropped.isEmpty
         ? list
-        : [for (var i = 0; i < list.length; i++) dropped.contains(i) ? _withoutSigned(list[i]) : list[i]];
+        : [
+            for (var i = 0; i < list.length; i++)
+              dropped.contains(i) ? _withoutSigned(list[i]) : list[i],
+          ];
     var out = apply(messages);
     final shapes = out.map(_shapeOf).toList();
     final toolsNow = tools == null ? null : ([...tools]..sort()).join('\n');

@@ -137,11 +137,7 @@ class AgentContext {
   /// Set when `generate_image`'s pictures may be shown to the executor's model
   /// (`media.viewGenerated` not off): the run's pictures, the host's setting, and whether a model
   /// is known to read pictures (the same answer the attachments get).
-  final ({
-    GeneratedPictures desk,
-    bool? setting,
-    bool? Function(LanguageModel model) readsImages,
-  })?
+  final ({GeneratedPictures desk, bool? setting, bool? Function(LanguageModel model) readsImages})?
   pictures;
 
   /// Images / PDFs / files the user sent with this run's goal.
