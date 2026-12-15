@@ -619,6 +619,20 @@ impl Pipeline {
         &self.plan.definition
     }
 
+    /// Close the nodes' agents (`close`): each is created on its node's first visit and kept
+    /// until here - its MCP servers connected. A later run creates them again.
+    pub async fn close(&self) {
+        let Some(nodes) = &self.agents else { return };
+        let open: Vec<Agent> = nodes
+            .agents
+            .lock()
+            .unwrap()
+            .drain()
+            .map(|(_, a)| a)
+            .collect();
+        futures::future::join_all(open.iter().map(Agent::close)).await;
+    }
+
     /// Run the graph on `input`. A cancelled run ends with what it has and
     /// `stopped_by: "aborted"`; a node that fails is [`PipelineError::Node`].
     pub async fn run(
@@ -682,7 +696,12 @@ pub fn create_pipeline(definition: &Value, options: PipelineOptions) -> Result<P
     })
 }
 
-/// The registries [`node_resolver`] looks a node's names up in.
+/// The last word on a node's config (`configure`): the place to read `node.settings`, which is
+/// never applied by itself (it comes from the definition, and a definition is not trusted).
+pub type ConfigureNode = Arc<dyn Fn(AgentConfig, &Value) -> Result<AgentConfig> + Send + Sync>;
+
+/// The registries [`node_resolver`] looks a node's names up in. A name that is not registered
+/// fails the node: a definition cannot reach anything the host did not put here.
 #[derive(Clone)]
 pub struct NodeResolverOptions {
     /// What every node starts from.
@@ -691,6 +710,26 @@ pub struct NodeResolverOptions {
     pub models: HashMap<String, ModelRef>,
     /// A node's `tools` groups by name.
     pub tools: HashMap<String, ToolSet>,
+    /// A node's `skills` by name (a named skill replaces a base skill of the same name).
+    pub skills: HashMap<String, crate::skills::Skill>,
+    /// A node's `mcpServers` by name: connected by the node's agent (`create_agent`) and closed
+    /// with it (`Pipeline::close`).
+    pub mcp_servers: HashMap<String, crate::mcp::McpServerConfig>,
+    pub configure: Option<ConfigureNode>,
+}
+
+impl NodeResolverOptions {
+    /// Registries that are empty: every node is `base` (plus its instructions).
+    pub fn new(base: AgentConfig) -> Self {
+        NodeResolverOptions {
+            base,
+            models: HashMap::new(),
+            tools: HashMap::new(),
+            skills: HashMap::new(),
+            mcp_servers: HashMap::new(),
+            configure: None,
+        }
+    }
 }
 
 fn unknown(node: &Value, kind: &str, key: &str, known: Vec<&String>) -> Error {
@@ -707,7 +746,8 @@ fn unknown(node: &Value, kind: &str, key: &str, known: Vec<&String>) -> Error {
     ))
 }
 
-/// A `resolve_node` over registries of models and tool groups (`nodeResolver`).
+/// A `resolve_node` over registries (`nodeResolver`): a node's `model`, `tools`, `skills` and
+/// `mcpServers` names are looked up and added to `base`; `configure` has the last word.
 pub fn node_resolver(options: NodeResolverOptions) -> ResolveNode {
     Arc::new(move |node: &Value| {
         let mut config = options.base.clone();
@@ -716,10 +756,12 @@ pub fn node_resolver(options: NodeResolverOptions) -> ResolveNode {
                 .models
                 .get(model)
                 .ok_or_else(|| unknown(node, "model", model, options.models.keys().collect()))?;
-            // Another model: the base's per-stage overrides were written for the base model.
+            // Another model: the base's per-stage overrides - and its executor tiers - were
+            // written for the base model.
             config.model = found.clone();
             config.planner = None;
             config.synthesizer = None;
+            config.executor_tiers = None;
         }
         for key in node
             .get("tools")
@@ -734,6 +776,40 @@ pub fn node_resolver(options: NodeResolverOptions) -> ResolveNode {
                 .ok_or_else(|| unknown(node, "tool group", &key, options.tools.keys().collect()))?;
             config.tools.extend(group.clone());
         }
+        let names = |key: &str| -> Vec<String> {
+            node.get(key)
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(crate::util::value_text)
+                .collect()
+        };
+        let skill_keys = names("skills");
+        if !skill_keys.is_empty() {
+            let mut named = vec![];
+            for key in &skill_keys {
+                let skill = options
+                    .skills
+                    .get(key)
+                    .ok_or_else(|| unknown(node, "skill", key, options.skills.keys().collect()))?;
+                named.push(skill.clone());
+            }
+            config
+                .skills
+                .retain(|s| !named.iter().any(|n| n.name == s.name));
+            config.skills.extend(named);
+        }
+        for key in names("mcpServers") {
+            let server = options.mcp_servers.get(&key).ok_or_else(|| {
+                unknown(
+                    node,
+                    "MCP server",
+                    &key,
+                    options.mcp_servers.keys().collect(),
+                )
+            })?;
+            config.mcp_servers.insert(key, server.clone());
+        }
         // A node keeps its own conversation across visits; two nodes must not share one.
         if config.memory.is_some() {
             config.session_id = Some(format!(
@@ -742,6 +818,9 @@ pub fn node_resolver(options: NodeResolverOptions) -> ResolveNode {
                 str_of(node, "id").unwrap_or_default()
             ));
         }
-        Ok(config)
+        match &options.configure {
+            Some(configure) => configure(config, node),
+            None => Ok(config),
+        }
     })
 }

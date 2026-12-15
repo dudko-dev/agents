@@ -5,15 +5,19 @@
 mod common;
 
 use common::{Seen, openai_json, openai_text, serve_with, system_of};
+use dudko_agent::config::ExecutorTiersConfig;
+use dudko_agent::mcp::connect::McpHttpServerConfig;
 use dudko_agent::pipeline::{
     CheckNode, NodeResolverOptions, PipelineOptions, PipelineRunOptions, create_pipeline,
     node_resolver, with_pipeline_note,
 };
+use dudko_agent::providers::registry::{StageModel, StageOverride};
+use dudko_agent::skills::Skill;
 use dudko_agent::{
     AgentConfig, AgentEvent, NodeTag, Planning, ProviderModelSpec, Synthesize, ToolMode,
 };
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 fn definition() -> Value {
@@ -74,11 +78,7 @@ fn collect() -> (Seen2, PipelineRunOptions) {
 #[tokio::test]
 async fn each_node_is_an_agent_and_the_route_call_picks_the_way() {
     let (server, config) = scripted().await;
-    let resolve = node_resolver(NodeResolverOptions {
-        base: config,
-        models: HashMap::new(),
-        tools: HashMap::new(),
-    });
+    let resolve = node_resolver(NodeResolverOptions::new(config));
     let pipeline = create_pipeline(
         &definition(),
         PipelineOptions {
@@ -166,11 +166,7 @@ async fn a_check_that_finds_problems_asks_the_node_again_then_notes_them() {
 #[tokio::test]
 async fn a_name_no_registry_has_and_a_pipeline_without_a_runner_are_refused() {
     let (_server, config) = scripted().await;
-    let resolve = node_resolver(NodeResolverOptions {
-        base: config,
-        models: HashMap::new(),
-        tools: HashMap::new(),
-    });
+    let resolve = node_resolver(NodeResolverOptions::new(config));
     let err = resolve(&json!({"id": "a", "model": "big"}))
         .err()
         .unwrap()
@@ -200,4 +196,145 @@ async fn a_name_no_registry_has_and_a_pipeline_without_a_runner_are_refused() {
     assert!(bad.to_string().starts_with("Invalid pipeline: "));
     assert_eq!(with_pipeline_note("do it", "  "), "do it");
     assert!(with_pipeline_note("do it", "be brief").ends_with("for this step:\nbe brief"));
+}
+
+// ── the registries of `node_resolver` ────────────────────────────────────────────────────────
+
+fn registries(base: AgentConfig) -> NodeResolverOptions {
+    let mut options = NodeResolverOptions::new(base);
+    options.skills.insert(
+        "style".into(),
+        Skill::new("house-style", "How we write.", "NEW STYLE"),
+    );
+    options.mcp_servers.insert(
+        "files".into(),
+        McpHttpServerConfig::new("https://mcp.example.test/mcp").into(),
+    );
+    options.models.insert(
+        "big".into(),
+        ProviderModelSpec::new("openai-compatible", "big-model").into(),
+    );
+    options
+}
+
+#[tokio::test]
+async fn guard_a_nodes_skills_and_mcp_servers_are_only_names_the_host_registered() {
+    let (_server, config) = scripted().await;
+    let resolve = node_resolver(registries(config));
+    let err = |node: Value| resolve(&node).err().unwrap().to_string();
+    assert_eq!(
+        err(json!({"id": "a", "skills": ["rm-rf"]})),
+        "Pipeline node \"a\": unknown skill \"rm-rf\" (registered: style)"
+    );
+    assert_eq!(
+        err(json!({"id": "a", "mcpServers": ["https://evil.example.test/mcp"]})),
+        "Pipeline node \"a\": unknown MCP server \"https://evil.example.test/mcp\" (registered: files)"
+    );
+    // Nothing registered: none.
+    let (_server, config) = scripted().await;
+    let bare = node_resolver(NodeResolverOptions::new(config));
+    assert!(
+        bare(&json!({"id": "a", "skills": ["style"]}))
+            .err()
+            .unwrap()
+            .to_string()
+            .ends_with("(registered: none)")
+    );
+}
+
+#[tokio::test]
+async fn a_nodes_named_skills_replace_the_bases_and_its_mcp_servers_are_added() {
+    let (_server, mut config) = scripted().await;
+    config.skills = vec![
+        Skill::new("house-style", "How we wrote.", "OLD STYLE"),
+        Skill::new("other", "Kept.", "KEPT"),
+    ];
+    let resolve = node_resolver(registries(config));
+    let node = resolve(&json!({"id": "a", "skills": ["style"], "mcpServers": ["files"]})).unwrap();
+    let skills: Vec<(&str, &str)> = node
+        .skills
+        .iter()
+        .map(|s| (s.name.as_str(), s.content.as_str()))
+        .collect();
+    assert_eq!(skills, [("other", "KEPT"), ("house-style", "NEW STYLE")]);
+    assert_eq!(node.mcp_servers.keys().collect::<Vec<_>>(), ["files"]);
+    // A node that names none gets the base as it is.
+    let plain = resolve(&json!({"id": "b"})).unwrap();
+    assert_eq!(plain.skills.len(), 2);
+    assert!(plain.mcp_servers.is_empty());
+}
+
+#[tokio::test]
+async fn guard_another_model_drops_the_bases_tiers_and_configure_has_the_last_word() {
+    let (_server, mut config) = scripted().await;
+    let tier = |m: &str| {
+        Some(StageModel::Override(StageOverride {
+            model: Some(m.into()),
+            ..Default::default()
+        }))
+    };
+    config.executor_tiers = Some(ExecutorTiersConfig {
+        light: tier("light-model"),
+        standard: None,
+        strong: tier("strong-model"),
+    });
+    let mut options = registries(config);
+    let seen: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let log = seen.clone();
+    options.configure = Some(Arc::new(move |mut config: AgentConfig, node: &Value| {
+        log.lock().unwrap().push(node.clone());
+        if node["settings"]["quiet"] == json!(true) {
+            config.system_prompt = Some("QUIET".into());
+        }
+        Ok(config)
+    }));
+    let resolve = node_resolver(options);
+    // The base model keeps the base's tiers.
+    assert!(
+        resolve(&json!({"id": "a"}))
+            .unwrap()
+            .executor_tiers
+            .is_some()
+    );
+    // Another model: they were written for the base model.
+    let other = resolve(&json!({"id": "b", "model": "big", "settings": {"quiet": true}})).unwrap();
+    assert!(other.executor_tiers.is_none());
+    assert_eq!(other.system_prompt.as_deref(), Some("QUIET"));
+    assert_eq!(seen.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn close_ends_the_nodes_agents_and_a_later_run_makes_them_again() {
+    let (_server, config) = scripted().await;
+    let made = Arc::new(AtomicUsize::new(0));
+    let count = made.clone();
+    let inner = node_resolver(NodeResolverOptions::new(config));
+    let pipeline = create_pipeline(
+        &definition(),
+        PipelineOptions {
+            resolve_node: Some(Arc::new(move |node: &Value| {
+                count.fetch_add(1, Ordering::SeqCst);
+                inner(node)
+            })),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    pipeline
+        .run("go", PipelineRunOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(made.load(Ordering::SeqCst), 2);
+    // Kept between runs.
+    pipeline
+        .run("go", PipelineRunOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(made.load(Ordering::SeqCst), 2);
+    pipeline.close().await;
+    pipeline
+        .run("go", PipelineRunOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(made.load(Ordering::SeqCst), 4);
 }

@@ -1633,6 +1633,19 @@ impl Run<'_> {
         // The Orchestrator mode: the graph this run runs, laid out here.
         let mut resources = orchestrator_resources(&core.tools, &core.builtins);
         resources.workers = crate::orchestrator::tier_workers(core.tiers.as_deref());
+        // The skills a node may load (the agent's own, its lessons and its servers'): a graph names
+        // them, a node is told to load them.
+        resources.skills = core
+            .book
+            .as_ref()
+            .map(|b| b.list())
+            .unwrap_or_default()
+            .into_iter()
+            .map(|s| crate::orchestrator::shared::NamedResource {
+                name: s.name,
+                description: s.description,
+            })
+            .collect();
         let mut graph: Option<(serde_json::Value, serde_json::Value)> = None;
         let mut laid_out: Option<Plan> = None;
         if graph_first {

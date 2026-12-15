@@ -90,9 +90,8 @@ async fn scripted(gate: Arc<Notify>) -> (common::Server, NodeResolverOptions) {
     (
         server,
         NodeResolverOptions {
-            base: config,
-            models: HashMap::new(),
             tools,
+            ..NodeResolverOptions::new(config)
         },
     )
 }

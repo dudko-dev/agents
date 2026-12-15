@@ -96,7 +96,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/orchestrator/` — the Orchestrator mode: `shared` (the pure rules: config and its
   ceilings, a planned graph normalized, an edit checked, the failure text) and `mod` (the graph
   plan, a node as a helper, the run on the engine, the graph editor). With executor tiers the
-  catalogue lists them as workers (`tier_workers`); a node that names one runs on it, any other
+  catalogue lists them as workers (`tier_workers`), and the run's skills (its own, lessons,
+  its servers') under SKILLS; a node that names one runs on it, any other
   on the run's tiers. The graph editor takes the run's messages at each wave's end
   (`GraphReviser::take_messages`, the runner's `deliver("step")`: the `message` trigger). A node
   is a helper: the
@@ -265,7 +266,10 @@ request only; its error fails the node and the run's cancel ends its wait (two l
 against the run's cancel, and the visit's own select on its token, which the engine's stop
 reaches only after it - a mutation check removes both, and the engine's alone); an Orchestrator-mode
 run takes the messages at each wave's end, asks the editor on them and tells it what the person
-wrote. A change to one needs its mutation check again.
+wrote. `node_resolver`'s registries (`tests/pipeline_agent.rs`): a node's skills and MCP servers
+only by a name the host registered; another model drops the base's tiers; `configure` has the
+last word; an Orchestrator graph names only the run's skills (`tests/orchestrator.rs`). A change
+to one needs its mutation check again.
 
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a

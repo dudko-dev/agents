@@ -187,7 +187,10 @@ failure, the step is reported as blocked and the replanner decides what is next.
   pattern runs on the crate's own linear-time matcher, never on a backtracking engine), run by
   `run_pipeline_graph` (waves, routing, loops under their caps, a failed node, skipped nodes with
   the reason, a stop) or as agents by `create_pipeline` + `node_resolver` (each node an agent
-  with its own models and tools by name; a `route` edge picked by the decision model, else by a
+  with its own models, tools, skills and MCP servers by name - `NodeResolverOptions`'s
+  registries, a name not registered fails the node, `configure` has the last word and is where
+  `node.settings` is read; another model drops the base's stage overrides and tiers; each node's
+  agent kept until `Pipeline::close`; a `route` edge picked by the decision model, else by a
   structured call). The `pipeline.*` events; a node's own events carry `nodeId` / `visit` on the
   envelope. A run of `create_pipeline` takes `before_node` (asked before every visit, the visit
   waits for it - a pause between steps; its text is the person's note for that visit, under the
@@ -683,8 +686,10 @@ Nothing of these is in the public API, half-made or as a stub:
 - **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
   "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
   `settings.human` - the ui package's `pipeline-format`; the Dart port has none either: a host
-  converts a document to the engine's definition), so a graph's MCP servers, skills and human
-  nodes (the planner is told there is no person to hand a node to); resume of a graph (replay of recorded visits and edits); a host-defined
+  converts a document to the engine's definition; a node's `skills` and `mcpServers` names ARE
+  looked up by `node_resolver`, and an Orchestrator graph names the run's skills and the MCP
+  servers behind its tools), human nodes (the planner is told there is no
+  person to hand a node to - as in the Node core); resume of a graph (replay of recorded visits and edits); a host-defined
   subagent as a node's worker (a node names a tier: `light` / `standard` / `strong`).
 - **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
   (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node
