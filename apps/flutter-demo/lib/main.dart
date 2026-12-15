@@ -24,6 +24,7 @@ import 'engines/prompt_api.dart';
 import 'engines/js.dart';
 import 'engines/sql.dart';
 import 'engines/speech_out.dart';
+import 'engines/recorder.dart';
 import 'engines/speech_plugin.dart';
 import 'app/voice_ui.dart';
 import 'oauth_client.dart';
@@ -93,6 +94,9 @@ Future<void> main() async {
         // Dictation: the platform's own speech recognition where the plugin has one; null leaves
         // the composer its default.
         recognizer: pluginRecognizerFactory(),
+        // The microphone for a voice message and dictation through a provider: `record` on
+        // every platform (Linux through PulseAudio's parecord).
+        capture: pluginAudioCapture,
         // Read aloud: the device's voices (the browser's speechSynthesis, flutter_tts, or
         // speech-dispatcher's spd-say on Linux when it is installed) and a provider's voice
         // played through audioplayers.

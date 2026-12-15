@@ -77,6 +77,7 @@ class DemoDeps {
     this.device,
     this.models,
     this.recognizer,
+    this.capture,
     this.speechEngine,
     this.audioPlayer,
     this.voiceWords,
@@ -116,6 +117,10 @@ class DemoDeps {
 
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
+
+  /// The microphone for a voice message and for dictation through a provider (null: none here -
+  /// no voice-message button, dictation only by the platform's recognition).
+  final CreateAudioCapture? capture;
 
   /// Read aloud with the device's voices (null: none here - the chat offers a provider's voice).
   final DeviceSpeechEngine? speechEngine;
@@ -558,6 +563,41 @@ class DemoAppState extends State<DemoApp> {
     if (!await _askConsent(r)) return false;
     await _consent.grant(r);
     return true;
+  }
+
+  /// Who recognises dictation now: 'provider' (recorded here, sent to the speech-to-text
+  /// provider), 'platform' (the browser's or the device's own service), or null (none here, or
+  /// dictation off). The setting where both are here; the one there is otherwise.
+  String? get _dictationRoute {
+    if (!_settings.dictation) return null;
+    final provider = _deps.capture != null && _sttChoice != null;
+    final platform = kIsWeb ? browserRecognizer() != null : _deps.recognizer != null;
+    if (provider && (!platform || _settings.dictationEngine == 'provider')) return 'provider';
+    return platform ? 'platform' : null;
+  }
+
+  SpeechRecognizerLike Function()? _dictateBy;
+
+  /// The recognizer of dictation through a provider: the SAME function while the chat lives (the
+  /// composer ends a dictation under way on another), reading the provider at each dictation.
+  SpeechRecognizerLike Function() get _providerRecognizer => _dictateBy ??=
+      createRecordingRecognizer(capture: _deps.capture!, transcribe: _transcribeDictation);
+
+  /// A dictation to text: the provider in use asked first (once - the consent dialog), its
+  /// key read from the vault at the call. A no sends nothing.
+  Future<String> _transcribeDictation(
+    RecordedAudio audio, {
+    required String lang,
+    required AbortSignal signal,
+  }) async {
+    final stt = _sttChoice;
+    final spec = stt == null ? null : _specOn(stt.provider, stt.modelId);
+    final model = spec == null ? null : transcriptionModelOf(spec, _keys, client: _imageClient);
+    if (stt == null || model == null) throw Exception(dictationNoProvider);
+    final to = Recipient.provider(stt.provider, _nameOf(stt.provider));
+    if (!await _consentTo(to)) throw Exception(dictationNotAllowed(to.name));
+    if (signal.aborted) throw AbortError();
+    return transcribeWith(model)(audio, lang: lang, signal: signal);
   }
 
   /// The consent dialog for [r] over whatever is open.
@@ -2284,6 +2324,9 @@ class DemoAppState extends State<DemoApp> {
         dictation: s.dictation,
         onDictation: (on) => _update({'dictation': on}),
         recognition: recognition,
+        dictationEngine: s.dictationEngine,
+        onDictationEngine: (e) => _update({'dictationEngine': e}),
+        canRecord: _deps.capture != null,
         voiceMessages: s.voiceMessages,
         onVoiceMessages: (on) => _update({'voiceMessages': on}),
         readAloud: s.readAloud,
@@ -2718,7 +2761,9 @@ class DemoAppState extends State<DemoApp> {
         ],
       );
     }
-    final recognizer = _deps.recognizer;
+    final route = _dictationRoute;
+    final recognizer = route == 'provider' ? _providerRecognizer : _deps.recognizer;
+    final capture = _deps.capture;
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
@@ -2812,9 +2857,14 @@ class DemoAppState extends State<DemoApp> {
         showMic: s.dictation,
         // A Listen button on each answer (Settings → Voice): the device's voices, or a provider's.
         readAloud: _readAloud(),
-        speech: recognizer == null || !s.dictation
+        speech: recognizer == null || route == null
             ? null
             : ComposerSpeechOptions(createRecognizer: recognizer),
+        // A voice message (Settings → Voice): recorded here, attached, and turned into text by
+        // the speech-to-text provider when the message is sent (asked first, as every provider).
+        voiceMessage: capture != null && s.voiceMessages && _sttChoice != null
+            ? ComposerVoiceMessageOptions(capture: capture)
+            : null,
         files: c is LocalAgentController ? _files : null,
         showFiles: s.filesPanel,
         // Their questions come here; an agent on a server has its own servers.

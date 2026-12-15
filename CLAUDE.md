@@ -194,8 +194,11 @@ package, six private apps and private examples (with their shared package):
   the app with a model on a real device: its README says what was built and what was run - and
   dictation through the
   platform's speech recognition (`speech_to_text`, BSD-3-Clause; the microphone / speech entries
-  in the Android manifest and the Apple plists are its), and Settings → Voice: voice messages
-  through a provider's speech-to-text and a Listen button - the device's voices (`flutter_tts`, MIT;
+  in the Android manifest and the Apple plists are its) or a provider's speech-to-text over a
+  recording, and Settings → Voice: voice messages (recorded by the composer's wave button)
+  through a provider's speech-to-text - recording by `record` (BSD-3-Clause: 16-bit PCM in memory
+  as WAV, Linux through `parecord`; nothing beyond those entries), the provider's consent before
+  a recording goes - and a Listen button - the device's voices (`flutter_tts`, MIT;
   speech-dispatcher's `spd-say` run as a program on Linux) or a provider's voice played by
   `audioplayers` (MIT). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds

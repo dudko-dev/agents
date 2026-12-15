@@ -352,6 +352,24 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   (`micProblemText`). `SpeechToTextController` is the same logic without the composer
   (`useSpeechToText`).
 
+- **Dictation through a model.** `createRecordingRecognizer(capture: ..., transcribe: ...)` is a
+  `SpeechRecognizerLike` that RECORDS and hands the audio to the host's `transcribe` (a provider's
+  speech-to-text, an on-device model): tap to start, tap again to stop - "Transcribing…" while the
+  model answers, then the words once. The microphone is let go as soon as the recording stops;
+  aborting it (leaving the chat) aborts the call too, and nothing is delivered after. A failure
+  says the thrown error's message as given: throw it in your words.
+
+- **Voice messages.** `voiceMessage: ComposerVoiceMessageOptions(capture: ...)` (null: none)
+  puts a wave button beside "+": a recording bar ("Recording 0:07", Cancel, Done), Send waiting
+  while it records, the recording attached as `voice-<date>-<time>.<ext>` within the attachment
+  bounds, cut and attached at its longest (`maxMs`, five minutes). Only with attachments.
+  The microphone is a SEAM: `capture` makes an `AudioCaptureLike` (`start` asks the permission,
+  `stop` hands back the bytes, `cancel` drops them) - this package links no recording plugin (the
+  demo's `engines/recorder.dart` is one over `record`). `startRecording` / `Recording` and
+  `AudioRecorderController` (`useAudioRecorder`) are the logic without the composer: nothing is
+  asked before `start`, the microphone is let go on stop, cancel, the limit, a failure (also of
+  the start) and dispose.
+
 - **Read aloud.** `AgentChat(readAloud: ReadAloudOptions(speak: ...))` puts a Listen button under
   each finished answer (none under a failed one or one under way): Listen, then a spinner while
   the audio is made, Pause / Resume and Stop reading; one answer read at a time; a failure in the
@@ -755,9 +773,7 @@ isolate): run one process's agents in one isolate.
 
 ## Not yet
 
-The other chat parts of the React package: generated media, the rest of voice (voice messages
-recorded in the composer and dictation through a provider's speech-to-text; the composer's
-dictation and read aloud are here), the list of device models with their sizes (`DeviceModels`),
+The other chat parts of the React package: generated media, the list of device models with their sizes (`DeviceModels`),
 page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
 embedded web engine: its source); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).

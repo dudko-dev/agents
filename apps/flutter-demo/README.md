@@ -347,13 +347,50 @@ SQLite (public domain) is named there too, and on the web the licence of `@sqlit
 
 ## Dictation
 
-The composer's microphone button, through `lib/engines/speech_plugin.dart`: the platform's own
-speech recognition (Android's recognizer, Apple's Speech framework, Windows') by the plugin
-[`speech_to_text`](https://pub.dev/packages/speech_to_text) (BSD-3-Clause; it brings no model). On
-the web the chat uses the browser's `SpeechRecognition` itself; Linux has no recognizer, so no
-button. The permission is asked when the button is first tapped, never before. The platform ends
-a dictation after a pause; tap again for the next phrase. Tested against a scripted platform
-(`test/speech_plugin_test.dart`); **not yet run on a device with a microphone**.
+The composer's microphone button. Settings → Voice → "Recognised by" chooses who turns it into
+text, as the app does:
+
+- **The speech-to-text provider, with your key** (the default where there is one): the voice is
+  RECORDED on the device (`lib/engines/recorder.dart`, below) and, when you tap the button again,
+  sent once to that provider's transcription model (the package's `createRecordingRecognizer`;
+  nothing retried). The first dictation asks the provider's consent (the same dialog and record as
+  every recipient, Settings → App and data → Privacy); a "no" sends nothing and the composer says
+  so. The words go into the box for you to edit.
+- **The platform's own service**, through `lib/engines/speech_plugin.dart`: Android's recognizer,
+  Apple's Speech framework, Windows' - by the plugin
+  [`speech_to_text`](https://pub.dev/packages/speech_to_text) (BSD-3-Clause; it brings no model);
+  on the web the browser's `SpeechRecognition`. The platform ends a dictation after a pause; tap
+  again for the next phrase.
+
+Linux has no speech recognition the app can use, so there dictation is the provider's only, and
+Settings says why; without a provider that transcribes there is no button. The permission is
+asked when a button is first tapped, never before. Tested against a scripted platform and a
+scripted microphone (`test/speech_plugin_test.dart`, `test/recorder_test.dart`,
+`test/demo_app_test.dart`); **not yet run on a device with a microphone**.
+
+### Recording (voice messages, a provider's dictation)
+
+The wave button beside "+" records a voice message (while Voice messages is on and a provider
+transcribes): Cancel throws it away, Done attaches it (`voice-<date>-<time>.wav`, its length as
+the note), and the provider turns it into text when the message is sent. Both it and a provider's
+dictation record through the plugin [`record`](https://pub.dev/packages/record) (BSD-3-Clause, its
+platform packages too) as 16-bit PCM, 16 kHz, mono, streamed into memory and wrapped as WAV -
+nothing is written to disk, no encoder is needed, five minutes (the longest; then it is stopped
+and attached) are about 9.6 MB:
+
+| Platform | What records |
+| --- | --- |
+| Web | `record_web`: `getUserMedia` and an AudioWorklet |
+| Android | `record_android`: AudioRecord |
+| iOS, macOS | `record_darwin`: AVAudioEngine |
+| Windows | `record_windows`: Media Foundation |
+| Linux | `record_linux`: PulseAudio's `parecord`, run as a program (`pulseaudio-utils`; without it the start fails and the composer says the microphone could not be used) |
+
+It asks for nothing new: `record_android`'s manifest declares only `RECORD_AUDIO` (already the
+app's), the microphone usage strings and macOS's `audio-input` entitlement are dictation's,
+unchanged, and `record_darwin` ships its own privacy manifest with no required-reason API (the
+app's `PrivacyInfo.xcprivacy` gains nothing: the app writes no file of it). Store builds
+(`STORE=true`) record the same way: the audio goes to a provider only after its consent.
 
 What the platforms need for it (already in this app):
 

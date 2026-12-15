@@ -576,6 +576,10 @@ String longTextName(DateTime at, [String kind = 'pasted', List<String> taken = c
   return name;
 }
 
+/// A voice message's file name, from when it was recorded: `voice-2026-11-29-105200.wav`.
+String voiceMessageName(DateTime at, String extension) =>
+    'voice-${at.year}-${_two(at.month)}-${_two(at.day)}-${_two(at.hour)}${_two(at.minute)}${_two(at.second)}.$extension';
+
 /// A recording's length as a clock: `0:07`, `12:30`, `1:02:05`.
 String formatClock(num ms) {
   final s = ms < 0 ? 0 : (ms / 1000).floor();

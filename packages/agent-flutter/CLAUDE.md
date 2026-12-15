@@ -132,7 +132,12 @@ avoided goes in the README.
   `OnDeviceRuntime`); `ModelLoadBar` is in `widgets/parts.dart`. `lib/src/voice/` — dictation:
   `speech_types.dart` (`SpeechRecognizerLike`, the ui package's seam), `recognizer.dart`
   (`SpeechToTextController` = `useSpeechToText`, `micProblemText`), `browser_recognizer*.dart`
-  (the Web Speech API on the web by a conditional import, `dart:js_interop` only; null elsewhere). Read
+  (the Web Speech API on the web by a conditional import, `dart:js_interop` only; null elsewhere),
+  `record.dart` (a port of agent-web-ui's `voice/record.ts`: `AudioCaptureLike` - the host's
+  microphone, a SEAM -, `startRecording`, `audioTypeOf`, `AudioRecorderController` =
+  `useAudioRecorder`) and `createRecordingRecognizer` in `recognizer.dart` (`recognizer.ts`'s);
+  the composer's voice-message button and recording bar (`ComposerVoiceMessageOptions`,
+  `AgentChat.voiceMessage`); tests `test/record_test.dart`. Read
   aloud: `speak.dart` (a port of agent-web-ui's `voice/speak.ts`: `speakableText`,
   `splitForSpeech`, `languageOfText`, `voiceFor`, `createDeviceSpeaker` over a
   `DeviceSpeechEngine`, `createAudioSpeaker` over a `SynthesizeSpeech` + `SpeechAudioPlayer`; a
@@ -265,7 +270,9 @@ before the rules, fences and code spans, the caps, the linear scan), and the not
 not a skill skipped, a bad name never written, Undo once); a model on the device and dictation (nothing created or downloaded before `load()`, an
 unsupported device never reaching the engine, a superseded load and `dispose` freeing the model;
 no recognizer built and nothing asked before the microphone button is tapped, leaving the chat or
-turning the button off aborting the recognizer - `test/local_model_test.dart`,
+turning the button off aborting the recognizer; a recording's microphone let go on stop, cancel,
+the limit, a failed start or stop and dispose, a cancel while the permission is asked keeping
+nothing, an aborted dictation delivering nothing - `test/record_test.dart`, `test/local_model_test.dart`,
 `test/voice_test.dart`, `test/web/browser_recognizer_web_test.dart`) and the session lock's
 platforms (two holders never at once - in one process and across processes -, a dead holder's
 lock freed, a notice never the data, a window never hearing its own message - `test/file_sync_test.dart`,
