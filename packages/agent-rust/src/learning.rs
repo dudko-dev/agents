@@ -179,6 +179,8 @@ impl Notebook {
                     run_id: None,
                     sources: None,
                 })),
+                // A lesson is text only: files a store carries are not taken.
+                files: vec![],
                 ..stored
             };
             match define_skill(lesson) {
@@ -297,6 +299,7 @@ impl Notebook {
                 run_id: ctx.run.as_ref().map(|r| r.run_id.clone()),
                 sources: (!sources.is_empty()).then(|| sources.clone()),
             }),
+            files: vec![],
         })?;
         self.store.save(skill.clone()).await?;
         {
