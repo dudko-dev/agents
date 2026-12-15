@@ -21,7 +21,9 @@ import '../mcp/mcp_servers.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'format.dart';
+import 'icons.dart';
 import 'parts.dart';
+import 'steps.dart';
 
 /// Opens a link of URL mode (the host's: `url_launcher`, a browser tab). Called only from the
 /// person's tap on "Open", and only for an address [elicitationLink] says may be opened.
@@ -527,10 +529,192 @@ class _QuestionCardState extends State<_QuestionCard> {
 }
 
 // ── the servers screen ───────────────────────────────────────────────────
+//
+// Drawn as the app draws its MCP servers (`apps/app`'s `ui/settings/McpSection.tsx` under
+// `app.css`): a card per server (`.card.prow`: the name in the code font, the state as a pill -
+// the accent's when connected -, its switch; the address, muted; its tools behind "N tools",
+// each with its rule; small actions), "Add a server" that opens the form (`.card.keyform`: each
+// field's label above it), its Save and Cancel. Every colour and radius is the chat theme's.
+
+/// `.badge`: a pill, 2 x 8, 12 px, the strong border (the accent's for `--accent`).
+class _Pill extends StatelessWidget {
+  const _Pill(this.text, {this.color});
+  final String text;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final c = color ?? t.muted;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color ?? t.border),
+      ),
+      child: Text(text, style: t.text(size: 12, color: c)),
+    );
+  }
+}
+
+/// A switch (`.switch`): a 40 x 24 track in a 52 x 44 target; on, the accent's fill.
+class _McpSwitch extends StatelessWidget {
+  const _McpSwitch({super.key, required this.value, required this.onChanged, required this.label});
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final enabled = onChanged != null;
+    return ChatPressable(
+      onPressed: enabled ? () => onChanged!(!value) : null,
+      toggled: value,
+      semanticLabel: label,
+      builder: (context, state) => SizedBox(
+        width: 52,
+        height: minTarget,
+        child: Center(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            width: 40,
+            height: 24,
+            padding: const EdgeInsets.all(3),
+            alignment: value ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+            foregroundDecoration: chatFocusRing(t, state.focused, 12),
+            decoration: BoxDecoration(
+              color: value ? t.accentFill : t.subtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: value ? t.accentFill : t.border),
+            ),
+            child: Container(
+              width: 18,
+              height: 18,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: value ? t.accentFg : t.muted,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A select (`.select`): the value in a bordered box with a chevron, its options in the chat's
+/// menu.
+class _McpSelect<T> extends StatelessWidget {
+  const _McpSelect({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    required this.label,
+  });
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final current = options.where((o) => o.$1 == value).firstOrNull?.$2 ?? '';
+    return ChatMenuAnchor(
+      align: ChatMenuAlign.stretch,
+      semanticLabel: label,
+      builder: (context, open, toggle) => ChatPressable(
+        onPressed: toggle,
+        semanticLabel: '$label: $current',
+        expanded: open,
+        builder: (context, state) => Container(
+          constraints: const BoxConstraints(minHeight: minTarget),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          foregroundDecoration: chatFocusRing(t, state.focused, t.radiusControl),
+          decoration: BoxDecoration(
+            color: t.bg,
+            borderRadius: BorderRadius.circular(t.radiusControl),
+            border: Border.all(color: open ? t.accent : t.border),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(current, style: t.text(), overflow: TextOverflow.ellipsis),
+              ),
+              SizedBox(width: t.gap(8)),
+              AwrIcon(AwrIcons.chevron, size: 16, color: t.muted),
+            ],
+          ),
+        ),
+      ),
+      menu: (context, close) => [
+        for (final (v, words) in options)
+          ChatMenuItem(
+            label: words,
+            active: v == value,
+            checked: v == value,
+            onPressed: () {
+              close();
+              if (v != value) onChanged(v);
+            },
+          ),
+      ],
+    );
+  }
+}
+
+/// `.field`: the label (weight 550) above its control, 6 px apart.
+class _McpField extends StatelessWidget {
+  const _McpField({required this.label, required this.child});
+  final String label;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(label, style: t.text(weight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        child,
+      ],
+    );
+  }
+}
+
+/// `.across__row`: a name and its switch on one line of at least 44 px.
+class _McpSwitchRow extends StatelessWidget {
+  const _McpSwitchRow({super.key, required this.label, required this.value, this.onChanged});
+  final String label;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: minTarget),
+      child: Row(
+        children: [
+          // A `<label>`: a tap on the words flips the switch too (its semantics are the switch's).
+          Expanded(
+            child: ExcludeSemantics(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onChanged == null ? null : () => onChanged!(!value),
+                child: Text(label, style: t.text()),
+              ),
+            ),
+          ),
+          SizedBox(width: t.gap(12)),
+          _McpSwitch(value: value, onChanged: onChanged, label: label),
+        ],
+      ),
+    );
+  }
+}
 
 /// The person's MCP servers: each with its state, tools and a rule per tool; add one (a name,
 /// an https address, the protocol, no authorization / a header kept in the vault / OAuth).
-class McpServersPanel extends StatelessWidget {
+class McpServersPanel extends StatefulWidget {
   const McpServersPanel({
     super.key,
     required this.servers,
@@ -549,16 +733,25 @@ class McpServersPanel extends StatelessWidget {
   final bool showTitle;
 
   @override
+  State<McpServersPanel> createState() => _McpServersPanelState();
+}
+
+class _McpServersPanelState extends State<McpServersPanel> {
+  /// "Add a server" pressed: the form is open, with its Cancel (closed at first, as the app's).
+  bool _adding = false;
+
+  @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: servers,
+    listenable: widget.servers,
     builder: (context, _) {
       final t = AgentChatTheme.of(context);
       final l = AgentLabels.of(context);
-      final list = servers.servers;
+      final list = widget.servers.servers;
+      final formOpen = widget.showAdd && _adding;
       return ListView(
         padding: EdgeInsets.all(t.gap(12)),
         children: [
-          if (showTitle) ...[
+          if (widget.showTitle) ...[
             Semantics(
               header: true,
               child: Text(
@@ -568,16 +761,34 @@ class McpServersPanel extends StatelessWidget {
             ),
             SizedBox(height: t.gap(8)),
           ],
-          if (list.isEmpty) Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
+          if (list.isEmpty) ...[
+            Text(l.t('mcpEmpty'), style: t.text(color: t.muted)),
+            SizedBox(height: t.gap(10)),
+          ],
+          // `.prows`: the cards 10 px apart.
           for (final s in list)
             Padding(
-              padding: EdgeInsets.only(bottom: t.gap(10)),
-              child: _ServerCard(servers: servers, view: s),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ServerCard(servers: widget.servers, view: s, offerApps: widget.offerApps),
             ),
-          if (showAdd) ...[
-            SizedBox(height: t.gap(8)),
-            McpServerForm(servers: servers, offerApps: offerApps),
-          ],
+          if (formOpen)
+            McpServerForm(
+              servers: widget.servers,
+              offerApps: widget.offerApps,
+              onDone: () => setState(() => _adding = false),
+            )
+          else if (widget.showAdd)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ChatButton(
+                key: const ValueKey('mcp-add-open'),
+                label: l.t('mcpAdd'),
+                icon: AwrIcons.plus,
+                minHeight: minTarget,
+                fontSize: 14,
+                onPressed: () => setState(() => _adding = true),
+              ),
+            ),
         ],
       );
     },
@@ -585,124 +796,143 @@ class McpServersPanel extends StatelessWidget {
 }
 
 class _ServerCard extends StatelessWidget {
-  const _ServerCard({required this.servers, required this.view});
+  const _ServerCard({required this.servers, required this.view, required this.offerApps});
   final McpServers servers;
   final McpServerView view;
+  final bool offerApps;
 
   @override
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
     final s = view.spec;
-    final statusColor = switch (view.status) {
-      McpServerStatus.connected => t.ok,
-      McpServerStatus.error => t.danger,
-      McpServerStatus.needsAuthorization => t.warn,
-      _ => t.muted,
-    };
+    final connected = view.status == McpServerStatus.connected;
     final changed = servers.changed.contains(s.name);
+    final small = t.fontSize * 0.86;
     return ChatCard(
       key: ValueKey('mcp-server-${s.name}'),
+      padding: EdgeInsets.all(t.gap(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // `.prow__head`: the name takes what is left; the state and the switch at its end.
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(s.name, style: t.text(weight: FontWeight.w700)),
-                    Text(
-                      s.url,
-                      style: t.text(size: t.fontSize * 0.82, color: t.muted, mono: true),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      [
-                        l.t('mcpStatus.${view.status.name}'),
-                        if (view.protocol != null) view.protocol!.version,
-                        if (view.spec.transport == 'sse') l.t('mcpTransport.sse'),
-                        if (view.status == McpServerStatus.connected)
-                          l.n('mcpTools', view.tools.length),
-                        if (view.skillCount > 0) l.t('mcpSkillsCount', {'count': view.skillCount}),
-                      ].join(' · '),
-                      style: t.text(size: t.fontSize * 0.86, color: statusColor),
-                    ),
-                  ],
-                ),
+                child: Text(s.name, style: t.text(weight: FontWeight.w700, mono: true)),
               ),
-              Semantics(
-                toggled: s.enabled,
+              SizedBox(width: t.gap(8)),
+              _Pill(
+                l.t('mcpStatus.${view.status.name}'),
+                color: switch (view.status) {
+                  McpServerStatus.connected => t.accent,
+                  McpServerStatus.error => t.danger,
+                  _ => null,
+                },
+              ),
+              _McpSwitch(
+                key: ValueKey('mcp-enabled-${s.name}'),
+                value: s.enabled,
                 label: l.t('mcpEnabled'),
-                child: Switch(
-                  value: s.enabled,
-                  onChanged: (v) => unawaited(servers.setEnabled(s.name, v)),
-                ),
+                onChanged: (v) => unawaited(servers.setEnabled(s.name, v)),
               ),
             ],
           ),
+          Text(
+            s.url,
+            style: t.text(size: small, color: t.muted, mono: true),
+          ),
+          SizedBox(height: t.gap(4)),
+          Text(
+            [
+              l.t('mcpAuth.${s.auth.name}'),
+              if (view.protocol != null) view.protocol!.version,
+              if (s.transport == 'sse') l.t('mcpTransport.sse'),
+              if (view.skillCount > 0) l.t('mcpSkillsCount', {'count': view.skillCount}),
+            ].join(' · '),
+            style: t.text(size: small, color: t.muted),
+          ),
+          if (view.hasHeaders)
+            Text(
+              l.t('mcpHeadersKept'),
+              style: t.text(size: small, color: t.muted),
+            ),
           if (view.error != null)
             Padding(
               padding: EdgeInsets.only(top: t.gap(4)),
               // The core's words (with the server's inside): plain text.
               child: Text(
                 view.error!,
-                style: t.text(size: t.fontSize * 0.86, color: t.danger),
+                style: t.text(color: t.danger),
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-          if (view.hasHeaders)
-            Text(
-              l.t('mcpHeadersKept'),
-              style: t.text(size: t.fontSize * 0.82, color: t.muted),
-            ),
           if (changed)
             Text(
               l.t('mcpToolsChanged'),
-              style: t.text(size: t.fontSize * 0.86, color: t.warn),
+              style: t.text(size: small, color: t.warn),
             ),
-          SizedBox(height: t.gap(6)),
+          if (connected && view.tools.isNotEmpty) ...[
+            SizedBox(height: t.gap(6)),
+            ChatDisclosure(
+              key: ValueKey('mcp-tools-${s.name}'),
+              summary: Text(
+                l.n('mcpTools', view.tools.length),
+                style: t.text(weight: FontWeight.w600),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final tool in view.tools) _ToolRow(servers: servers, spec: s, tool: tool),
+                ],
+              ),
+            ),
+          ],
+          SizedBox(height: t.gap(8)),
+          // `.prow__actions`: small buttons, 8 px apart, wrapping.
           Wrap(
-            spacing: t.gap(8),
-            runSpacing: t.gap(6),
+            spacing: 8,
+            runSpacing: 8,
             children: [
               if (s.auth == McpAuthKind.oauth && view.status == McpServerStatus.needsAuthorization)
                 ChatButton(
                   label: l.t('mcpSignIn'),
                   filled: true,
-                  icon: Icons.login,
+                  minHeight: 36,
+                  fontSize: 14,
                   onPressed: () => unawaited(servers.signIn(s.name).catchError((Object _) {})),
                 ),
-              if (changed)
+              if (changed || (s.enabled && connected))
                 ChatButton(
                   label: l.t('mcpRefresh'),
+                  minHeight: 36,
+                  fontSize: 14,
                   onPressed: () => unawaited(servers.refresh(s.name)),
                 ),
-              if (s.enabled)
+              if (s.enabled && !connected)
                 ChatButton(
                   label: l.t('mcpReconnect'),
-                  icon: Icons.refresh,
+                  minHeight: 36,
+                  fontSize: 14,
                   onPressed: () => unawaited(servers.reconnect(s.name)),
                 ),
-              if (s.auth == McpAuthKind.oauth && view.status == McpServerStatus.connected)
+              if (s.auth == McpAuthKind.oauth && connected)
                 ChatButton(
                   label: l.t('mcpSignOut'),
+                  minHeight: 36,
+                  fontSize: 14,
                   onPressed: () => unawaited(servers.signOut(s.name)),
                 ),
               ChatButton(
                 label: l.t('mcpRemove'),
                 danger: true,
-                icon: Icons.delete_outline,
+                minHeight: 36,
+                fontSize: 14,
                 onPressed: () => unawaited(servers.remove(s.name)),
               ),
             ],
           ),
-          if (view.tools.isNotEmpty) ...[
-            SizedBox(height: t.gap(8)),
-            for (final tool in view.tools) _ToolRow(servers: servers, spec: s, tool: tool),
-          ],
         ],
       ),
     );
@@ -727,57 +957,43 @@ class _ToolRow extends StatelessWidget {
             ToolPermission.ask => 'ask',
             ToolPermission.deny => 'deny',
           };
+    final small = t.fontSize * 0.86;
+    // `.mcp-tool`: the tool's key (mono) with its badges, its title and words, its rule.
     return Padding(
       key: ValueKey('mcp-tool-${tool.key}'),
-      padding: EdgeInsets.only(top: t.gap(6)),
+      padding: EdgeInsets.only(top: t.gap(10)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
-            spacing: t.gap(6),
+            spacing: 6,
+            runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               // The server's name and words for its tool: plain text.
-              Text(tool.title ?? tool.name, style: t.text(weight: FontWeight.w600)),
-              Text(
-                tool.key,
-                style: t.text(mono: true, size: t.fontSize * 0.8, color: t.muted),
-              ),
-              if (tool.readOnly)
-                Text(
-                  l.t('mcpReadOnly'),
-                  style: t.text(size: t.fontSize * 0.8, color: t.ok),
-                ),
-              if (tool.destructive)
-                Text(
-                  l.t('mcpDestructive'),
-                  style: t.text(size: t.fontSize * 0.8, color: t.warn),
-                ),
+              Text(tool.key, style: t.text(mono: true, size: small)),
+              if (tool.readOnly) _Pill(l.t('mcpReadOnly')),
+              if (tool.destructive) _Pill(l.t('mcpDestructive'), color: t.danger),
             ],
           ),
+          if (tool.title != null && tool.title != tool.name)
+            Text(tool.title!, style: t.text(size: small)),
           if (tool.description.isNotEmpty)
             Text(
               tool.description,
-              style: t.text(size: t.fontSize * 0.86, color: t.muted),
+              style: t.text(size: small, color: t.muted),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
-          if (tool.mounted) SizedBox(height: t.gap(10)),
-          if (tool.mounted)
-            DropdownButtonFormField<String>(
-              initialValue: value,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: l.t('mcpPermission'),
-                isDense: true,
-                border: const OutlineInputBorder(),
-              ),
-              items: [
+          if (tool.mounted) ...[
+            SizedBox(height: t.gap(6)),
+            _McpSelect<String>(
+              key: ValueKey('mcp-permission-${tool.key}'),
+              label: l.t('mcpPermission'),
+              value: value,
+              options: [
                 for (final v in const ['default', 'allow', 'ask', 'deny'])
-                  DropdownMenuItem(
-                    value: v,
-                    child: Text(l.t('mcpPermission.$v'), style: t.text()),
-                  ),
+                  (v, l.t('mcpPermission.$v')),
               ],
               onChanged: (v) => unawaited(
                 servers.setToolPermission(spec.name, tool.key, switch (v) {
@@ -788,6 +1004,7 @@ class _ToolRow extends StatelessWidget {
                 }),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -797,11 +1014,14 @@ class _ToolRow extends StatelessWidget {
 /// The form that adds a server. A header's value goes straight to the vault (`McpServers.add`)
 /// and is cleared from the form when saved.
 class McpServerForm extends StatefulWidget {
-  const McpServerForm({super.key, required this.servers, this.offerApps = false});
+  const McpServerForm({super.key, required this.servers, this.offerApps = false, this.onDone});
   final McpServers servers;
 
   /// Offer the switch of the server's MCP Apps (off by default).
   final bool offerApps;
+
+  /// The form is done (saved, or Cancel): its owner closes it. Null: no Cancel, the form stays.
+  final VoidCallback? onDone;
 
   @override
   State<McpServerForm> createState() => _McpServerFormState();
@@ -856,6 +1076,7 @@ class _McpServerFormState extends State<McpServerForm> {
         _url.clear();
         _value.clear();
       });
+      widget.onDone?.call();
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     }
@@ -865,11 +1086,12 @@ class _McpServerFormState extends State<McpServerForm> {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
-    InputDecoration deco(String label) =>
-        InputDecoration(labelText: label, isDense: true, border: const OutlineInputBorder());
-    final gap = SizedBox(height: t.gap(8));
+    // `.keyform`: the fields 14 px apart.
+    const gap = SizedBox(height: 14);
+    final sseOnly = _transport == 'sse';
     return ChatCard(
       key: const ValueKey('mcp-add'),
+      padding: EdgeInsets.all(t.gap(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -878,118 +1100,116 @@ class _McpServerFormState extends State<McpServerForm> {
             child: Text(l.t('mcpAdd'), style: t.text(weight: FontWeight.w700)),
           ),
           gap,
-          TextField(controller: _name, decoration: deco(l.t('mcpName')), style: t.text()),
-          gap,
-          TextField(
-            controller: _url,
-            decoration: deco(l.t('mcpUrl')),
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            style: t.text(),
+          _McpField(
+            label: l.t('mcpUrl'),
+            child: ChatTextField(
+              minHeight: minTarget,
+              fontSize: 16,
+              key: const ValueKey('mcp-url'),
+              controller: _url,
+              semanticLabel: l.t('mcpUrl'),
+              hintText: 'https://',
+            ),
           ),
           gap,
-          DropdownButtonFormField<String>(
-            key: const ValueKey('mcp-transport'),
-            initialValue: _transport,
-            isExpanded: true,
-            decoration: deco(l.t('mcpTransport')),
-            items: [
-              for (final p in mcpHttpTransports)
-                DropdownMenuItem(
-                  value: p,
-                  child: Text(l.t('mcpTransport.$p'), style: t.text()),
-                ),
-            ],
-            onChanged: (v) => setState(() => _transport = v ?? 'streamable-http'),
+          _McpField(
+            label: l.t('mcpName'),
+            child: ChatTextField(
+              minHeight: minTarget,
+              fontSize: 16,
+              key: const ValueKey('mcp-name'),
+              controller: _name,
+              semanticLabel: l.t('mcpName'),
+            ),
           ),
           gap,
+          _McpField(
+            label: l.t('mcpTransport'),
+            child: _McpSelect<String>(
+              key: const ValueKey('mcp-transport'),
+              label: l.t('mcpTransport'),
+              value: _transport,
+              options: [for (final p in mcpHttpTransports) (p, l.t('mcpTransport.$p'))],
+              onChanged: (v) => setState(() => _transport = v),
+            ),
+          ),
           // HTTP+SSE has no 2026-07-28 form: the protocol is the 2025 revisions there.
-          if (_transport != 'sse')
-            DropdownButtonFormField<String>(
-              initialValue: _protocol,
-              isExpanded: true,
-              decoration: deco(l.t('mcpProtocol')),
-              items: [
-                for (final p in mcpProtocolModes)
-                  DropdownMenuItem(
-                    value: p,
-                    child: Text(p, style: t.text()),
-                  ),
-              ],
-              onChanged: (v) => setState(() => _protocol = v ?? 'legacy'),
+          if (!sseOnly) ...[
+            gap,
+            _McpField(
+              label: l.t('mcpProtocol'),
+              child: _McpSelect<String>(
+                key: const ValueKey('mcp-protocol'),
+                label: l.t('mcpProtocol'),
+                value: _protocol,
+                options: [for (final p in mcpProtocolModes) (p, p)],
+                onChanged: (v) => setState(() => _protocol = v),
+              ),
             ),
+          ],
           // A server's skills: the Skills extension is written against 2026-07-28.
-          if (_transport != 'sse' && _protocol != 'legacy')
-            Material(
-              type: MaterialType.transparency,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  CheckboxListTile(
-                    key: const ValueKey('mcp-skills'),
-                    value: _skills,
-                    onChanged: (v) => setState(() => _skills = v == true),
-                    title: Text(l.t('mcpSkills'), style: t.text()),
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    dense: true,
-                    minTileHeight: minTarget,
-                  ),
-                  if (_skills)
-                    CheckboxListTile(
-                      key: const ValueKey('mcp-skills-dynamic'),
-                      value: _skillsDynamic,
-                      onChanged: (v) => setState(() => _skillsDynamic = v == true),
-                      title: Text(l.t('mcpSkillsDynamic'), style: t.text()),
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      dense: true,
-                      minTileHeight: minTarget,
-                    ),
-                ],
-              ),
+          if (!sseOnly && _protocol != 'legacy') ...[
+            const SizedBox(height: 6),
+            _McpSwitchRow(
+              key: const ValueKey('mcp-skills'),
+              label: l.t('mcpSkills'),
+              value: _skills,
+              onChanged: (v) => setState(() => _skills = v),
             ),
-          if (widget.offerApps)
-            Material(
-              type: MaterialType.transparency,
-              child: CheckboxListTile(
-                key: const ValueKey('mcp-apps'),
-                value: _apps,
-                onChanged: (v) => setState(() => _apps = v == true),
-                title: Text(l.t('mcpApps'), style: t.text()),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                dense: true,
-                minTileHeight: minTarget,
+            if (_skills)
+              _McpSwitchRow(
+                key: const ValueKey('mcp-skills-dynamic'),
+                label: l.t('mcpSkillsDynamic'),
+                value: _skillsDynamic,
+                onChanged: (v) => setState(() => _skillsDynamic = v),
               ),
+          ],
+          if (widget.offerApps)
+            _McpSwitchRow(
+              key: const ValueKey('mcp-apps'),
+              label: l.t('mcpApps'),
+              value: _apps,
+              onChanged: (v) => setState(() => _apps = v),
             ),
           gap,
-          DropdownButtonFormField<McpAuthKind>(
-            initialValue: _auth,
-            isExpanded: true,
-            decoration: deco(l.t('mcpAuth')),
-            items: [
-              for (final k in McpAuthKind.values)
-                // Enterprise sign-in is the app's configuration: offered only when it has one.
-                if (k != McpAuthKind.enterprise || widget.servers.enterpriseProvider != null)
-                  DropdownMenuItem(
-                    value: k,
-                    child: Text(l.t('mcpAuth.${k.name}'), style: t.text()),
-                  ),
-            ],
-            onChanged: (v) => setState(() => _auth = v ?? McpAuthKind.none),
+          _McpField(
+            label: l.t('mcpAuth'),
+            child: _McpSelect<McpAuthKind>(
+              key: const ValueKey('mcp-auth'),
+              label: l.t('mcpAuth'),
+              value: _auth,
+              options: [
+                for (final k in McpAuthKind.values)
+                  // Enterprise sign-in is the app's configuration: offered only when it has one.
+                  if (k != McpAuthKind.enterprise || widget.servers.enterpriseProvider != null)
+                    (k, l.t('mcpAuth.${k.name}')),
+              ],
+              onChanged: (v) => setState(() => _auth = v),
+            ),
           ),
           if (_auth == McpAuthKind.headers) ...[
             gap,
-            TextField(controller: _header, decoration: deco(l.t('mcpHeaderName')), style: t.text()),
+            _McpField(
+              label: l.t('mcpHeaderName'),
+              child: ChatTextField(
+                minHeight: minTarget,
+                fontSize: 16,
+                key: const ValueKey('mcp-header-name'),
+                controller: _header,
+                semanticLabel: l.t('mcpHeaderName'),
+              ),
+            ),
             gap,
-            TextField(
-              controller: _value,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: deco(l.t('mcpHeaderValue')),
-              style: t.text(),
+            _McpField(
+              label: l.t('mcpHeaderValue'),
+              child: ChatTextField(
+                minHeight: minTarget,
+                fontSize: 16,
+                key: const ValueKey('mcp-header-value'),
+                controller: _value,
+                obscureText: true,
+                semanticLabel: l.t('mcpHeaderValue'),
+              ),
             ),
           ],
           if (_error != null) ...[
@@ -1000,9 +1220,28 @@ class _McpServerFormState extends State<McpServerForm> {
             ),
           ],
           gap,
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: ChatButton(label: l.t('mcpSave'), filled: true, onPressed: _save),
+          // `.prow__actions`: Save (the primary) and Cancel.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChatButton(
+                key: const ValueKey('mcp-save'),
+                label: l.t('mcpSave'),
+                filled: true,
+                minHeight: minTarget,
+                fontSize: 14,
+                onPressed: _save,
+              ),
+              if (widget.onDone != null)
+                ChatButton(
+                  key: const ValueKey('mcp-cancel'),
+                  label: l.t('cancel'),
+                  minHeight: minTarget,
+                  fontSize: 14,
+                  onPressed: widget.onDone,
+                ),
+            ],
           ),
         ],
       ),
