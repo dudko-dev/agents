@@ -171,6 +171,8 @@ void main() {
       'ftp://host': 'scheme',
       'ws://localhost:1': 'scheme',
       'mailto:x': 'scheme',
+      'javascript:1': 'scheme',
+      'data:1': 'scheme',
       'http://192.168.1.2:11434': 'insecure-host',
       'http://[::1]:11434': 'insecure-host',
       'http://0.0.0.0:1': 'insecure-host',

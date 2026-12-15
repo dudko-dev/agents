@@ -23,7 +23,7 @@ final providers = [for (final k in (golden['listings']! as Map).keys) k as Strin
 Object? _app(Object? json) => jsonDecode(jsonEncode(json).replaceAll('"webllm:', '"device:'));
 
 Map<String, Object?> _pick(TierPick p, {String? provider}) => {
-  if (provider != null) 'provider': provider,
+  'provider': ?provider,
   'id': p.model.id,
   'reason': p.reason.toJson(),
 };

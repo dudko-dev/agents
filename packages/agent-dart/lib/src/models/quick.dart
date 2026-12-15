@@ -36,8 +36,9 @@ num Function(ModelInfo, ModelInfo) _byRelease(String provider) {
   Classified of(ModelInfo m) => seen[m.id] ??= classify(provider, m);
   return (a, b) {
     final x = of(a), y = of(b);
-    if (x.kind == null || y.kind == null)
+    if (x.kind == null || y.kind == null) {
       return (y.kind != null ? 1 : 0) - (x.kind != null ? 1 : 0);
+    }
     return or(
       compareVersions(y.version, x.version),
       () => or(
