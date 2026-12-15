@@ -13,6 +13,7 @@
 // the roles'. The texts the model reads are the app's, word for word (English, like the core's).
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:http/http.dart' as http;
 
 /// The tool's name (`HELPER_TOOL`).
 const helperTool = 'ask_model';
@@ -129,9 +130,11 @@ AgentConfig helperConfig(
   CredentialStore? credentials,
   int? window,
   bool prompted = false,
+  http.Client? httpClient,
 }) => AgentConfig(
   model: model,
   credentials: credentials,
+  httpClient: httpClient,
   toolMode: prompted ? 'prompted' : null,
   systemPrompt: helperInstruction,
   tools: const {},
@@ -185,6 +188,7 @@ AgentTool? helperToolOf(
   required ToolSet tools,
   int perRun = 4,
   Future<HelperAgent> Function(AgentConfig config)? createAgent,
+  http.Client? httpClient,
 }) {
   if (profiles.isEmpty || perRun <= 0) return null;
   AgentConfig? configOf(HelperProfile p) {
@@ -195,6 +199,7 @@ AgentTool? helperToolOf(
       credentials: credentials,
       window: p.model.contextWindow,
       prompted: !p.model.tools,
+      httpClient: httpClient,
     );
   }
 

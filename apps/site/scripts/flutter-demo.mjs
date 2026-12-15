@@ -1,16 +1,16 @@
-// The Flutter demo (apps/flutter-demo) built for the site, where it is served at /demo-flutter/:
-// `flutter build web --wasm --release --base-href /demo-flutter/` into
-// apps/flutter-demo/build/site, which scripts/assemble.mjs copies to dist/demo-flutter/. The nx
+// The Flutter demo (apps/flutter-demo) built for the site, where it is served at /app-flutter/:
+// `flutter build web --wasm --release --base-href /app-flutter/` into
+// apps/flutter-demo/build/site, which scripts/assemble.mjs copies to dist/app-flutter/. The nx
 // target `flutter-demo` of this project runs it before `build` (package.json), cached by the
 // demo's and its two packages' sources.
 //
 // The site is built by Cloudflare from this repository, on a machine without Flutter:
 // scripts/flutter-sdk.mjs finds the PINNED SDK (on PATH, in its cache, or downloaded and checked
 // against the pinned SHA-256). Nothing here is optional and nothing is taken ready-made from
-// elsewhere: a build that cannot compile the demo FAILS, so a site without /demo-flutter/ - or
+// elsewhere: a build that cannot compile the demo FAILS, so a site without /app-flutter/ - or
 // with another commit's - is never deployed.
 //
-// --no-web-resources-cdn: CanvasKit / skwasm are served from /demo-flutter/canvaskit/, not from
+// --no-web-resources-cdn: CanvasKit / skwasm are served from /app-flutter/canvaskit/, not from
 // gstatic.com - the page loads nothing from another host. --enforce-lockfile: the packages are
 // the ones pubspec.lock names.
 import { spawnSync } from 'node:child_process'
@@ -22,7 +22,7 @@ import { flutterEnv, resolveFlutter } from './flutter-sdk.mjs'
 const here = dirname(fileURLToPath(import.meta.url))
 const app = resolve(here, '../../flutter-demo')
 /** Where the demo answers on the site, and where its build is written (apps/flutter-demo/build/site). */
-export const BASE = '/demo-flutter/'
+export const BASE = '/app-flutter/'
 export const OUT = resolve(app, 'build/site')
 
 const log = (line) => console.log(`[flutter-demo] ${line}`)
@@ -104,7 +104,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     await main()
   } catch (error) {
     console.error(
-      `\n[flutter-demo] FAILED: ${error.message}\nThe site is not built without the Flutter demo (/demo-flutter/).`,
+      `\n[flutter-demo] FAILED: ${error.message}\nThe site is not built without the Flutter demo (/app-flutter/).`,
     )
     process.exit(1)
   }

@@ -1,4 +1,4 @@
-// The Flutter demo at /demo-flutter/ (apps/flutter-demo, built by scripts/flutter-demo.mjs and
+// The Flutter demo at /app-flutter/ (apps/flutter-demo, built by scripts/flutter-demo.mjs and
 // mounted by scripts/assemble.mjs): the ONE pin of the Flutter SDK, what the BUILT site holds
 // there (nx builds it before `test`), its headers, its OAuth redirect, and that nothing of Flutter
 // reaches the other pages.
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 const SITE = 'https://agent.dudko.dev'
 const root = fileURLToPath(new URL('../../..', import.meta.url))
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
-const here = join(dist, 'demo-flutter')
+const here = join(dist, 'app-flutter')
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
 
 const walk = (dir: string): string[] =>
@@ -50,13 +50,13 @@ test('guard: one pin of the Flutter SDK - every workflow that names a version na
   assert.ok(sdk.indexOf('sha !== archive.sha256') < sdk.indexOf('unpack(file, staging)'))
 })
 
-test("the site's build compiles the demo itself: for /demo-flutter/, wasm, no CDN, the lockfile", () => {
+test("the site's build compiles the demo itself: for /app-flutter/, wasm, no CDN, the lockfile", () => {
   const script = read('apps/site/scripts/flutter-demo.mjs')
   for (const flag of ["'--wasm'", "'--release'", "'--base-href'", "'--no-web-resources-cdn'"]) {
     assert.ok(script.includes(flag), flag)
   }
   assert.match(script, /'pub', 'get', '--enforce-lockfile'/)
-  assert.match(script, /export const BASE = '\/demo-flutter\/'/)
+  assert.match(script, /export const BASE = '\/app-flutter\/'/)
   // A failure is a failed build, never a site without the demo.
   assert.match(script, /process\.exit\(1\)/)
   const pkg = JSON.parse(read('apps/site/package.json'))
@@ -68,19 +68,17 @@ test("the site's build compiles the demo itself: for /demo-flutter/, wasm, no CD
 
 test('the built page: its base, its words without the canvas, no service worker, a local engine', () => {
   const page = readFileSync(join(here, 'index.html'), 'utf8')
-  assert.ok(page.includes('<base href="/demo-flutter/">'))
+  assert.ok(page.includes('<base href="/app-flutter/">'))
   assert.match(page, /<html lang="en">/)
   assert.match(page, /<h1>Flutter demo: /)
   assert.match(page, /<noscript><p>[^<]*JavaScript and WebAssembly/)
   assert.match(page, /id="intro-status" role="status">Loading the demo/)
   // The links a reader without the app can follow.
-  for (const href of [
-    `${SITE}/`,
-    `${SITE}/demo/`,
-    'https://pub.dev/packages/dudko_agent_flutter',
-  ]) {
+  for (const href of [`${SITE}/`, 'https://pub.dev/packages/dudko_agent_flutter']) {
     assert.ok(page.includes(`href="${href}"`), href)
   }
+  // A separate app: it sends nobody to the web demo, the app or its own old address.
+  assert.doesNotMatch(page, /href="[^"]*\/(demo|app|demo-flutter)\/"/)
   const bootstrap = readFileSync(join(here, 'flutter_bootstrap.js'), 'utf8')
   // Flutter's loader registers a service worker only when `load` is handed settings for one.
   assert.deepEqual(bootstrap.match(/_flutter\.loader\.load\([^)]*\)/g), ['_flutter.loader.load()'])
@@ -90,12 +88,12 @@ test('the built page: its base, its words without the canvas, no service worker,
     assert.ok(existsSync(join(here, file)), file)
 })
 
-test('guard: the manifest stays inside /demo-flutter/ (the app at /app/ has its own scope)', () => {
+test('guard: the manifest stays inside /app-flutter/ (the app at /app/ has its own scope)', () => {
   const manifest = JSON.parse(readFileSync(join(here, 'manifest.json'), 'utf8'))
   for (const key of ['id', 'scope', 'start_url']) {
     assert.equal(
-      new URL(manifest[key], `${SITE}/demo-flutter/manifest.json`).href,
-      `${SITE}/demo-flutter/`,
+      new URL(manifest[key], `${SITE}/app-flutter/manifest.json`).href,
+      `${SITE}/app-flutter/`,
       key,
     )
   }
@@ -109,7 +107,7 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   const total = sizes.reduce((n, [, size]) => n + size, 0)
   // Measured: 38 MB in all (three renderers' engines; a visitor loads one). Cloudflare's limit is
   // 25 MiB a file; the app's own code is ~5 MB of wasm.
-  assert.ok(total < 48 * 2 ** 20, `/demo-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
+  assert.ok(total < 48 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)
     assert.ok(size < 12 * 2 ** 20, `${name} is ${(size / 2 ** 20).toFixed(1)} MB`)
   const wasm = statSync(join(here, 'main.dart.wasm')).size
@@ -124,14 +122,14 @@ const block = (rule: string) =>
   ).exec(headers)?.[1] ?? ''
 
 test('guard: headers - Flutter’s unhashed files are revalidated, never immutable; no isolation', () => {
-  assert.match(block('/demo-flutter/*'), /^\s+Cache-Control: public, max-age=0, must-revalidate$/m)
+  assert.match(block('/app-flutter/*'), /^\s+Cache-Control: public, max-age=0, must-revalidate$/m)
   for (const line of headers.split('\n')) {
-    if (/^\/demo-flutter\//.test(line)) {
+    if (/^\/app-flutter\//.test(line)) {
       assert.doesNotMatch(block(line.trim()), /immutable/, line)
     }
   }
-  assert.match(block('/demo-flutter/manifest.json'), /Content-Type: application\/manifest\+json/)
-  for (const rule of ['/demo-flutter/auth.html', '/demo-flutter/auth'])
+  assert.match(block('/app-flutter/manifest.json'), /Content-Type: application\/manifest\+json/)
+  for (const rule of ['/app-flutter/auth.html', '/app-flutter/auth'])
     assert.match(block(rule), /^\s+X-Robots-Tag: noindex$/m, rule)
   // Cross-origin isolation would cut the sign-in pop-up's way back (window.opener).
   const rules = headers.split('\n').filter((l) => !l.trim().startsWith('#'))
@@ -139,7 +137,7 @@ test('guard: headers - Flutter’s unhashed files are revalidated, never immutab
 })
 
 test('guard: the OAuth redirect - the client document lists the page the demo comes back to', () => {
-  const redirect = `${SITE}/demo-flutter/auth.html`
+  const redirect = `${SITE}/app-flutter/auth.html`
   const cimd = JSON.parse(readFileSync(join(dist, 'oauth/client.json'), 'utf8'))
   assert.ok(cimd.redirect_uris.includes(redirect))
   const dart = read('apps/flutter-demo/lib/oauth_client.dart')
@@ -153,9 +151,9 @@ test('guard: the OAuth redirect - the client document lists the page the demo co
   assert.match(auth, /here\.pathname \+= '\.html'/)
 })
 
-test('guard: nothing of Flutter loads on the other pages - they only link the demo', () => {
+test('guard: nothing of Flutter loads on the other pages, and only the home page links it', () => {
   const pages = walk(dist).filter(
-    (f) => f.endsWith('.html') && !relative(dist, f).startsWith('demo-flutter'),
+    (f) => f.endsWith('.html') && !relative(dist, f).startsWith('app-flutter'),
   )
   assert.ok(pages.length > 20)
   for (const file of pages) {
@@ -163,14 +161,26 @@ test('guard: nothing of Flutter loads on the other pages - they only link the de
     for (const m of html.matchAll(/<(?:script|link|img|iframe|source)\b[^>]*>/gi)) {
       assert.doesNotMatch(
         m[0],
-        /demo-flutter|flutter_bootstrap|main\.dart|canvaskit/,
+        /app-flutter|flutter_bootstrap|main\.dart|canvaskit/,
         `${file}: ${m[0]}`,
       )
     }
   }
-  // And the site does link it: the footer of every page of the site, the 404 page, the docs.
+  // And the site links it from ONE page, the home page: a separate app, no cross-links from the
+  // docs, the 404 page, the footer or the other apps.
   const home = readFileSync(join(dist, 'index.html'), 'utf8')
-  assert.match(home, /<a href="\/demo-flutter\/"[^>]*>Flutter demo<\/a>/)
-  assert.match(readFileSync(join(dist, '404.html'), 'utf8'), /href="\/demo-flutter\/"/)
-  assert.match(readFileSync(join(dist, 'docs/index.html'), 'utf8'), /href="\/demo-flutter\/"/)
+  assert.equal(home.match(/href="\/app-flutter\/"/g)?.length, 1, 'the home page links it once')
+  for (const file of pages.filter((f) => relative(dist, f) !== 'index.html')) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /href="[^"]*\/app-flutter\//, file)
+  }
+})
+
+test('guard: the old address /demo-flutter/ is gone, with no redirect - the site 404s there', () => {
+  // The Flutter app moved to /app-flutter/; the owner chose no redirect from the old path.
+  assert.ok(!existsSync(join(dist, 'demo-flutter')), 'dist/demo-flutter/ must not be built')
+  assert.doesNotMatch(read('apps/site/public/_redirects'), /demo-flutter/)
+  assert.doesNotMatch(read('apps/site/public/_headers'), /demo-flutter/)
+  for (const file of walk(dist).filter((f) => /\.(html|xml|txt|json)$/.test(f))) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /\/demo-flutter\b/, file)
+  }
 })

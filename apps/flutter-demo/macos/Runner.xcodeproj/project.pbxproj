@@ -395,7 +395,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.dudko.dudkoAgentDemo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.dudko.agent.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/dudko_agent_demo.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/dudko_agent_demo";
@@ -409,7 +409,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.dudko.dudkoAgentDemo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.dudko.agent.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/dudko_agent_demo.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/dudko_agent_demo";
@@ -423,7 +423,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = dev.dudko.dudkoAgentDemo.RunnerTests;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.dudko.agent.RunnerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/dudko_agent_demo.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/dudko_agent_demo";

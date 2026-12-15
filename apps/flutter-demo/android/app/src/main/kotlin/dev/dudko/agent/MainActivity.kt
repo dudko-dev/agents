@@ -1,4 +1,4 @@
-package dev.dudko.dudko_agent_demo
+package dev.dudko.agent
 
 import io.flutter.embedding.android.FlutterActivity
 

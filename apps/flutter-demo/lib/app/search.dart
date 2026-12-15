@@ -516,9 +516,11 @@ final Map<String, ProviderSearch> providerSearch = {
   ),
 };
 
-/// What each provider's API says when a model is not available to the key, and what an empty
-/// balance looks like (`ProviderDef.isUnavailable` / `explain`), for a failed search only.
-bool _unavailable(String provider, FailedCall call) {
+/// What each provider's API says when a model is not available to the key (`ProviderDef.
+/// isUnavailable`): a failed search's (`searchFailureOf`) and a failed model call's
+/// (`app/unavailable.dart`, the app's `watchModel`). Every signal is specific: a false
+/// "unavailable" would name a model the key CAN use, so anything unclear is not.
+bool isModelUnavailable(String provider, FailedCall call) {
   final e = _errorOf(call.body);
   final s = call.status;
   String str(Object? v) => v is String ? v : '';
@@ -649,7 +651,7 @@ SearchFailureKind searchFailureOf(String provider, FailedCall? call) {
   final own = providerSearch[provider]?.failure?.call(call);
   if (own != null) return own;
   if (_noBalance(provider, call) || call.status == 402) return SearchFailureKind.noBalance;
-  if (call.status == 404 || _unavailable(provider, call)) return SearchFailureKind.notOffered;
+  if (call.status == 404 || isModelUnavailable(provider, call)) return SearchFailureKind.notOffered;
   if (call.status == 429) return SearchFailureKind.quota;
   if (call.status == 401 || call.status == 403) return SearchFailureKind.refused;
   return SearchFailureKind.failed;
