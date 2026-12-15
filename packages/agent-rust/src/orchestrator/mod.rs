@@ -1355,6 +1355,7 @@ impl GraphReviser {
                 input: &input,
                 read_only: false,
                 step: None,
+                run_id: Some(ctx.shared.run_id.clone()),
                 subagent: None,
                 tool_call_id: None,
                 code_execution: false,

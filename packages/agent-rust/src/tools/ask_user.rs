@@ -53,6 +53,12 @@ pub enum AskUserAnswer {
     /// Their own words (only when the question allowed it).
     Other(String),
     Declined,
+    /// "The answer comes later, from outside the run" (the Node core's `{ park: true }`): under
+    /// `persistence.journal`, in a tool call of the run, the call is on record as pending and the
+    /// run parks at the end of the round, to be resumed with the answer (`RunOptions::answers`,
+    /// the item's id = the question's id: `{output: {choice | other | declined}}`). Elsewhere
+    /// the question counts as not answered. Never an answer itself.
+    Park,
 }
 
 /// The host's side of a question. The token is cancelled when the answer is no longer wanted.
@@ -237,6 +243,7 @@ pub fn check_ask_user_answer(
     raw: AskUserAnswer,
 ) -> std::result::Result<AskUserAnswer, &'static str> {
     match raw {
+        AskUserAnswer::Park => Err("park is not an answer"),
         AskUserAnswer::Declined => Ok(AskUserAnswer::Declined),
         AskUserAnswer::Other(other) => {
             if !q.allow_other {
@@ -297,7 +304,102 @@ fn answer_text(answer: &AskUserAnswer) -> String {
             quote(other)
         ),
         AskUserAnswer::Declined => format!("The user chose not to answer. {ASK_USER__GO_ON}"),
+        AskUserAnswer::Park => no_answer_text(),
     }
+}
+
+/// What a parked question's item says (its `note`): the question, its options, how to answer.
+pub fn ask_user_note(q: &AskUserQuestion) -> String {
+    let mut lines = vec![format!("Question for the user: {}", q.question)];
+    for (i, o) in q.options.iter().enumerate() {
+        lines.push(match &o.description {
+            Some(d) if !d.is_empty() => format!("{}. {} - {d}", i + 1, o.label),
+            _ => format!("{}. {}", i + 1, o.label),
+        });
+    }
+    if q.multiple {
+        lines.push("(several may be chosen)".into());
+    }
+    if q.allow_other {
+        lines.push("(an answer in their own words is allowed)".into());
+    }
+    lines.push(
+        "Answer with { \"output\": { \"choice\": [\"<label>\"] } }, { \"output\": { \"other\": \"<text>\" } } or { \"output\": { \"declined\": true } }."
+            .into(),
+    );
+    lines.join("\n")
+}
+
+/// An answer given as JSON (`{choice: [...]}`, `{other}`, `{declined: true}` - exactly one),
+/// before it is checked against the question.
+pub fn ask_user_answer_of(raw: &Value) -> std::result::Result<AskUserAnswer, &'static str> {
+    let Some(o) = raw.as_object() else {
+        return Err("the answer is not an object");
+    };
+    let keys: Vec<&str> = ["choice", "other", "declined"]
+        .into_iter()
+        .filter(|k| o.contains_key(*k))
+        .collect();
+    if keys.len() != 1 {
+        return Err("an answer holds exactly one of choice, other or declined");
+    }
+    match keys[0] {
+        "declined" if o["declined"] == Value::Bool(true) => Ok(AskUserAnswer::Declined),
+        "declined" => Err("declined must be true"),
+        "other" => Ok(AskUserAnswer::Other(
+            o["other"].as_str().unwrap_or_default().to_string(),
+        )),
+        _ => {
+            let Some(choice) = o["choice"].as_array().filter(|c| !c.is_empty()) else {
+                return Err("choice must be a non-empty list of labels");
+            };
+            choice
+                .iter()
+                .map(|l| {
+                    l.as_str()
+                        .map(str::to_string)
+                        .ok_or("choice holds a label that was not offered")
+                })
+                .collect::<std::result::Result<Vec<_>, _>>()
+                .map(AskUserAnswer::Choice)
+        }
+    }
+}
+
+/// The answer `answers` gives a question the run PARKED on (`{output}` or `{error}`), made into
+/// the tool's result: checked against the question the model asked (`input`), announced
+/// (`user.question-answered`, the question's id) and worded for the model. A failure or an answer
+/// that does not fit is "not answered".
+pub(crate) fn answer_parked_question(
+    input: &Value,
+    answer: &Value,
+    id: &str,
+    emit: &(dyn Fn(AgentEvent) + Send + Sync),
+) -> String {
+    let answered = |action: &str, automatic: bool, choice: Option<Vec<String>>, reason| {
+        emit(AgentEvent::UserQuestionAnswered {
+            id: id.to_string(),
+            action: action.to_string(),
+            automatic,
+            choice,
+            reason,
+        })
+    };
+    let output = answer.as_object().and_then(|a| a.get("output"));
+    let (Ok(q), Some(output)) = (check_ask_user_input(input), output) else {
+        answered("declined", true, None, Some("handler-error".to_string()));
+        return no_answer_text();
+    };
+    let Ok(checked) = ask_user_answer_of(output).and_then(|a| check_ask_user_answer(&q, a)) else {
+        answered("declined", true, None, Some("invalid-answer".to_string()));
+        return no_answer_text();
+    };
+    match &checked {
+        AskUserAnswer::Choice(c) => answered("choice", false, Some(c.clone()), None),
+        AskUserAnswer::Other(_) => answered("other", false, None, None),
+        _ => answered("declined", false, None, None),
+    }
+    answer_text(&checked)
 }
 
 fn no_answer_text() -> String {
@@ -354,13 +456,18 @@ The result says what the user chose, or that they did not answer - then go on wi
     )
 }
 
-/// Put one question to the person and return the sentence the model reads.
+/// Put one question to the person and return the sentence the model reads. `parks_as`: the
+/// id of the item the question would park as (a tool call of the run under
+/// `persistence.journal`) - the question's id, and the host's `Park` parks the call
+/// ([`Error::Deferred`]); without it a `Park` counts as not answered.
+#[allow(clippy::too_many_arguments)]
 pub async fn ask_the_user(
     channel: &AskUserChannel,
     raw: &Value,
     step: Option<PlanStep>,
     run_id: Option<String>,
     subagent: Option<SubagentRef>,
+    parks_as: Option<String>,
     cancel: &CancellationToken,
     emit: &(dyn Fn(AgentEvent) + Send + Sync),
 ) -> Result<String> {
@@ -375,7 +482,8 @@ pub async fn ask_the_user(
         return Err(Error::aborted());
     }
     channel.asked.fetch_add(1, Ordering::Relaxed);
-    let id = random_uuid();
+    let may_park = parks_as.is_some();
+    let id = parks_as.unwrap_or_else(random_uuid);
     emit(AgentEvent::UserQuestionAsked {
         id: id.clone(),
         question: q.question.clone(),
@@ -433,6 +541,16 @@ pub async fn ask_the_user(
             return Ok(no_answer_text());
         }
     };
+    // The host said "later": the call is pending and the run parks at the end of the round.
+    if value == AskUserAnswer::Park {
+        if may_park {
+            return Err(crate::agent::journal::defer_result(Some(&ask_user_note(
+                &q,
+            ))));
+        }
+        answered("declined", true, None, Some("cannot-park"));
+        return Ok(no_answer_text());
+    }
     let Ok(answer) = check_ask_user_answer(&q, value) else {
         answered("declined", true, None, Some("invalid-answer"));
         return Ok(no_answer_text());
@@ -440,7 +558,8 @@ pub async fn ask_the_user(
     match &answer {
         AskUserAnswer::Choice(c) => answered("choice", false, Some(c.clone()), None),
         AskUserAnswer::Other(_) => answered("other", false, None, None),
-        AskUserAnswer::Declined => answered("declined", false, None, None),
+        // A checked answer is never a park.
+        AskUserAnswer::Declined | AskUserAnswer::Park => answered("declined", false, None, None),
     }
     Ok(answer_text(&answer))
 }
@@ -468,6 +587,7 @@ pub fn create_ask_user_tool(max_per_run: u32) -> AgentTool {
                 run.step.clone(),
                 Some(run.run_id.clone()),
                 channel.route.clone().or_else(|| run.subagent.clone()),
+                run.item_id.clone(),
                 &ctx.cancel,
                 &*emit,
             )

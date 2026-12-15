@@ -8,18 +8,22 @@ mod common;
 
 use async_trait::async_trait;
 use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with, system_of};
+use dudko_agent::llm::model::{CallOptions, FinishReason, PartStream, StreamPart};
 use dudko_agent::{
     AgentConfig, ContextStore, EventEnvelope, MemoryRunStore, MemoryStore, ParkedItem, Planning,
     ProviderModelSpec, RemoteSubagentResult, RunJournal, RunOptions, RunPersistence, RunResult,
     RunSnapshot, SubagentToolOptions, Synthesize, ToolApprovalConfig, ToolApprovalDecision,
     ToolApprovalMode, ToolMode, create_agent, create_subagent_tool, defer_result, define_tool,
 };
+use dudko_agent::{AskUserAnswer, AskUserConfig, LanguageModel};
 use futures::FutureExt;
+use futures::StreamExt;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio_util::sync::CancellationToken;
 
 fn say(seen: &Seen, text: &str) -> Reply {
     if seen.body["stream"] == json!(true) {
@@ -435,6 +439,8 @@ async fn guard_an_approval_answered_park_parks_the_run_and_the_answer_decides() 
         };
         assert_eq!(request["toolName"], "deploy");
         assert_eq!(request["id"], json!(id));
+        // The request names the run it parked (the Node core's `runId`).
+        assert_eq!(request["runId"], "run-A");
         let resolved = of(&events, "tool.approval-resolved");
         assert_eq!(resolved.len(), 1);
         assert_eq!(resolved[0]["parked"], json!(true));
@@ -758,4 +764,304 @@ async fn guard_a_pending_call_of_the_steps_last_round_parks_the_run() {
     assert!(result.parked.is_some(), "{}", result.final_text);
     assert_eq!(of(&events, "run.parked").len(), 1);
     assert_eq!(store.get("run-L").unwrap()["status"], "waiting");
+}
+
+// ── ask_user answered "later" ───────────────────────────────────────────
+
+const QUESTION: &str = "Which colour?";
+
+fn colour_question() -> Value {
+    json!({"question": QUESTION, "options": [{"label": "Red"}, {"label": "Blue", "description": "calm"}]})
+}
+
+/// `ask_user` whose host answers `answer` (counted).
+fn asking(asked: &Arc<AtomicU32>, answer: AskUserAnswer) -> AskUserConfig {
+    let asked = asked.clone();
+    AskUserConfig {
+        on_question: Arc::new(move |_req, _cancel| {
+            asked.fetch_add(1, Ordering::SeqCst);
+            let answer = answer.clone();
+            async move { Ok(answer) }.boxed()
+        }),
+        timeout_ms: None,
+        max_per_run: None,
+    }
+}
+
+/// A run that parks on its `ask_user` question: the server, the store, the count of questions
+/// put to the host, the item's id, the events.
+async fn parked_question(
+    id: &str,
+) -> (common::Server, Arc<MemoryRunStore>, Arc<AtomicU32>, String) {
+    let server = bench(("ask_user", colour_question())).await;
+    let store = Arc::new(MemoryRunStore::with_journal());
+    let asked = Arc::new(AtomicU32::new(0));
+    let mut config = config_of(&server, Some(store.clone()));
+    config.ask_user = Some(asking(&asked, AskUserAnswer::Park));
+    let (result, events) = run(config, "PARENT-GOAL: paint", fresh(id)).await;
+    let parked = result.unwrap().parked.expect("the run parked");
+    let ParkedItem::Tool {
+        id: item,
+        tool_name,
+        note,
+        ..
+    } = &parked.items[0]
+    else {
+        panic!("a tool item: {:?}", parked.items)
+    };
+    assert_eq!(tool_name, "ask_user");
+    // The question's id IS the item's: the host answers the item it showed.
+    let question = of(&events, "user.question-asked");
+    assert_eq!(question.len(), 1);
+    assert_eq!(question[0]["id"], json!(item));
+    // Nothing answered yet.
+    assert!(of(&events, "user.question-answered").is_empty());
+    let note = note.as_deref().unwrap();
+    assert!(
+        note.starts_with("Question for the user: Which colour?\n1. Red\n2. Blue - calm"),
+        "{note}"
+    );
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    assert_eq!(store.get(id).unwrap()["status"], "waiting");
+    (server, store, asked, item.clone())
+}
+
+async fn answer_question(
+    server: &common::Server,
+    store: &Arc<MemoryRunStore>,
+    asked: &Arc<AtomicU32>,
+    id: &str,
+    item: &str,
+    answer: Value,
+) -> (RunResult, Vec<Value>) {
+    let mut config = config_of(server, Some(store.clone()));
+    config.ask_user = Some(asking(asked, AskUserAnswer::Declined));
+    let (resumed, events) = run(config, "", resume(id, json!({ item: answer }))).await;
+    let resumed = resumed.unwrap();
+    assert!(resumed.parked.is_none(), "{:?}", resumed.parked);
+    // The host is not asked again: the answer came with the resume.
+    assert_eq!(asked.load(Ordering::SeqCst), 1);
+    (resumed, events)
+}
+
+#[tokio::test]
+async fn guard_ask_user_answered_park_parks_the_run_and_the_answer_is_checked_and_worded() {
+    let (server, store, asked, item) = parked_question("run-Q1").await;
+    let (resumed, events) = answer_question(
+        &server,
+        &store,
+        &asked,
+        "run-Q1",
+        &item,
+        json!({"output": {"choice": ["Red"]}}),
+    )
+    .await;
+    assert!(
+        resumed
+            .final_text
+            .contains(r#"PARENT saw: The user chose: \"Red\". Go on with that."#)
+            || resumed
+                .final_text
+                .contains(r#"PARENT saw: The user chose: "Red". Go on with that."#),
+        "{}",
+        resumed.final_text
+    );
+    let answered = of(&events, "user.question-answered");
+    assert_eq!(answered.len(), 1);
+    assert_eq!(answered[0]["id"], json!(item));
+    assert_eq!(answered[0]["action"], "choice");
+    assert_eq!(answered[0]["choice"], json!(["Red"]));
+    assert_eq!(answered[0]["automatic"], json!(false));
+}
+
+#[tokio::test]
+async fn guard_a_parked_question_answered_wrong_or_with_an_error_is_not_answered() {
+    for (answer, reason) in [
+        (json!({"output": {"choice": ["Purple"]}}), "invalid-answer"),
+        (
+            json!({"output": {"choice": ["Red", "Blue"]}}),
+            "invalid-answer",
+        ),
+        (json!({"output": {"other": "green"}}), "invalid-answer"),
+        (json!({"error": "the person left"}), "handler-error"),
+    ] {
+        let (server, store, asked, item) = parked_question("run-Q2").await;
+        let (resumed, events) =
+            answer_question(&server, &store, &asked, "run-Q2", &item, answer.clone()).await;
+        assert!(
+            resumed
+                .final_text
+                .contains("The question could not be put to the user or was not answered."),
+            "{answer}: {}",
+            resumed.final_text
+        );
+        let answered = of(&events, "user.question-answered");
+        assert_eq!(answered.len(), 1, "{answer}");
+        assert_eq!(answered[0]["action"], "declined");
+        assert_eq!(answered[0]["reason"], reason, "{answer}");
+        assert_eq!(answered[0]["automatic"], json!(true));
+    }
+}
+
+#[tokio::test]
+async fn guard_ask_user_park_without_a_journal_is_not_an_answer_and_parks_nothing() {
+    for store in [
+        None,
+        Some(Arc::new(MemoryRunStore::new()) as Arc<dyn RunPersistence>),
+    ] {
+        let server = bench(("ask_user", colour_question())).await;
+        let asked = Arc::new(AtomicU32::new(0));
+        let mut config = config_of(&server, store);
+        config.ask_user = Some(asking(&asked, AskUserAnswer::Park));
+        let (result, events) = run(config, "PARENT-GOAL: paint", RunOptions::default()).await;
+        let result = result.unwrap();
+        assert!(result.parked.is_none());
+        assert!(of(&events, "run.parked").is_empty());
+        let answered = of(&events, "user.question-answered");
+        assert_eq!(answered.len(), 1);
+        assert_eq!(answered[0]["action"], "declined");
+        assert_eq!(answered[0]["reason"], "cannot-park");
+        assert!(
+            result
+                .final_text
+                .contains("The question could not be put to the user or was not answered."),
+            "{}",
+            result.final_text
+        );
+    }
+}
+
+// ── a model call inside a tool call (`<call>.m<k>`) ─────────────────────
+
+/// A model a tool calls itself (counted).
+struct Inner(Arc<AtomicU32>);
+
+#[async_trait]
+impl LanguageModel for Inner {
+    fn provider(&self) -> &str {
+        "test"
+    }
+    fn model_id(&self) -> &str {
+        "inner"
+    }
+    async fn do_stream(&self, _options: CallOptions) -> dudko_agent::Result<PartStream> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        let parts = vec![
+            StreamPart::TextDelta("INNER-SUMMARY".into()),
+            StreamPart::Finish {
+                finish_reason: FinishReason::Stop,
+                usage: Default::default(),
+            },
+        ];
+        Ok(futures::stream::iter(parts.into_iter().map(Ok)).boxed())
+    }
+}
+
+#[tokio::test]
+async fn guard_a_model_call_inside_a_tool_call_is_journaled_under_it_and_replayed() {
+    let server = bench(("summarize", json!({}))).await;
+    let store = Arc::new(MemoryRunStore::with_journal());
+    let (inner, runs) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicU32::new(0)));
+    let stop = CancellationToken::new();
+    let config = |stop: Option<CancellationToken>| {
+        let mut c = config_of(&server, Some(store.clone()));
+        let (inner, runs) = (inner.clone(), runs.clone());
+        c.tools.insert(
+            "summarize".into(),
+            define_tool(
+                "Summarize.",
+                json!({"type": "object", "properties": {}}),
+                move |_input, ctx| {
+                    let (inner, runs, stop) = (inner.clone(), runs.clone(), stop.clone());
+                    async move {
+                        runs.fetch_add(1, Ordering::SeqCst);
+                        let run = ctx.run.clone().expect("a call of the run");
+                        let model = run.model(Arc::new(Inner(inner)), "executor");
+                        let reply = model.do_generate(CallOptions::default()).await?;
+                        // The first time the run is stopped here, the call's result not on
+                        // record: a resume makes the call again.
+                        if let Some(stop) = stop {
+                            stop.cancel();
+                            return Err(dudko_agent::Error::aborted());
+                        }
+                        Ok(json!(reply.text))
+                    }
+                },
+            ),
+        );
+        c
+    };
+    let (result, _) = run(
+        config(Some(stop.clone())),
+        "PARENT-GOAL: summarize",
+        RunOptions {
+            cancel: Some(stop),
+            ..fresh("run-M")
+        },
+    )
+    .await;
+    assert!(result.unwrap().stopped);
+    assert_eq!(inner.load(Ordering::SeqCst), 1);
+    let entries = store.run_journal().unwrap().load("run-M").await.unwrap();
+    let inside: Vec<&Value> = entries
+        .iter()
+        .filter(|e| e["kind"] == "model" && e["position"] == "1.0.t0.m0")
+        .collect();
+    assert_eq!(inside.len(), 1, "{entries:?}");
+    assert_eq!(inside[0]["stage"], "executor");
+
+    // The resume: the call runs again, its model call is answered from the record.
+    let (resumed, _) = run(config(None), "", resume("run-M", json!({}))).await;
+    let resumed = resumed.unwrap();
+    assert!(
+        resumed.final_text.contains("PARENT saw: INNER-SUMMARY"),
+        "{}",
+        resumed.final_text
+    );
+    assert_eq!(runs.load(Ordering::SeqCst), 2, "the call ran again");
+    assert_eq!(
+        inner.load(Ordering::SeqCst),
+        1,
+        "its model was not asked again"
+    );
+    let entries = store.run_journal().unwrap().load("run-M").await.unwrap();
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|e| e["position"] == "1.0.t0.m0")
+            .count(),
+        1,
+        "{entries:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_model_call_inside_a_tool_call_outside_a_journal_is_the_model_itself() {
+    let server = bench(("summarize", json!({}))).await;
+    let inner = Arc::new(AtomicU32::new(0));
+    let mut config = config_of(&server, None);
+    let counter = inner.clone();
+    config.tools.insert(
+        "summarize".into(),
+        define_tool(
+            "Summarize.",
+            json!({"type": "object", "properties": {}}),
+            move |_input, ctx| {
+                let inner = counter.clone();
+                async move {
+                    let run = ctx.run.clone().expect("a call of the run");
+                    let model = run.model(Arc::new(Inner(inner)), "executor");
+                    Ok(json!(model.do_generate(CallOptions::default()).await?.text))
+                }
+            },
+        ),
+    );
+    let (result, _) = run(config, "PARENT-GOAL: summarize", RunOptions::default()).await;
+    assert!(
+        result
+            .unwrap()
+            .final_text
+            .contains("PARENT saw: INNER-SUMMARY")
+    );
+    assert_eq!(inner.load(Ordering::SeqCst), 1);
 }

@@ -152,6 +152,7 @@ async fn gate(
             input: &json!({"x": 1}),
             read_only,
             step: None,
+            run_id: None,
             subagent: None,
             tool_call_id: None,
             code_execution: false,
@@ -427,6 +428,7 @@ async fn ask(ch: &AskUserChannel, raw: Value) -> (dudko_agent::Result<String>, V
     let out = ask_the_user(
         ch,
         &raw,
+        None,
         None,
         None,
         None,

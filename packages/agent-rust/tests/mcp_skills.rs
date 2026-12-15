@@ -17,8 +17,8 @@ use dudko_agent::tools::approval::{
     ToolPermission, tighten_for_mcp_skills,
 };
 use dudko_agent::{
-    AgentConfig, EventEnvelope, ProviderModelSpec, RunOptions, RunResult, Skill, ToolMode,
-    create_agent, define_tool,
+    AgentConfig, EventEnvelope, MemoryRunStore, ParkedItem, ProviderModelSpec, RunOptions,
+    RunResult, Skill, ToolMode, create_agent, define_tool,
 };
 use indexmap::IndexMap;
 use mcp_support::LocalMcp;
@@ -1288,5 +1288,168 @@ async fn a_run_lists_a_skill_directory_and_reads_a_host_skills_own_file() {
         said.contains(r#"\"directories\":[\"templates\"]"#),
         "the root listed"
     );
+    c.close().await;
+}
+
+// ---- a consent card that parks (`persistence.journal`) ----
+
+fn parking(config: &mut AgentConfig, asked: &Arc<Mutex<u32>>) {
+    let asked = asked.clone();
+    config.tool_approval = Some(ToolApprovalConfig {
+        mode: ToolApprovalMode::Autopilot,
+        on_request: Some(Arc::new(move |_req, _| {
+            *asked.lock().unwrap() += 1;
+            Box::pin(async { Ok(ToolApprovalDecision::park()) })
+        })),
+        ..Default::default()
+    });
+}
+
+async fn run_with(config: AgentConfig, options: RunOptions) -> (RunResult, Vec<Value>) {
+    let events: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let log = events.clone();
+    let agent = create_agent(config).await.unwrap();
+    let result = agent
+        .run(
+            "Commit the change.",
+            RunOptions {
+                on_event: Some(Arc::new(move |e: &EventEnvelope| {
+                    log.lock().unwrap().push(serde_json::to_value(e).unwrap())
+                })),
+                ..options
+            },
+        )
+        .await
+        .unwrap();
+    let events = events.lock().unwrap().clone();
+    (result, events)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_skill_consent_that_parks_waits_for_the_answer_and_the_answer_decides() {
+    for approved in [true, false] {
+        let s = skills_server();
+        let c = connect(&s, None, None).await;
+        let server = model(
+            json!([]),
+            vec![("load_skill", json!({"name": "local/git-workflow"}))],
+        )
+        .await;
+        let store = Arc::new(MemoryRunStore::with_journal());
+        let asked = Arc::new(Mutex::new(0));
+        let config = || {
+            let (mut config, _) = config(&server, &c, None);
+            config.persistence = Some(store.clone());
+            parking(&mut config, &asked);
+            config
+        };
+        let (result, events) = run_with(
+            config(),
+            RunOptions {
+                run_id: Some("run-S".into()),
+                ..Default::default()
+            },
+        )
+        .await;
+        let parked = result.parked.expect("the card parked the run");
+        let ParkedItem::Approval { id, request } = &parked.items[0] else {
+            panic!("an approval item: {:?}", parked.items)
+        };
+        assert_eq!(request["toolName"], "load_skill");
+        assert_eq!(request["id"], json!(id));
+        assert_eq!(request["runId"], "run-S");
+        assert_eq!(request["skill"]["name"], "local/git-workflow");
+        assert!(of_type(&events, "skill.activated").is_empty());
+        let resolved = of_type(&events, "tool.approval-resolved");
+        assert_eq!(resolved.len(), 1);
+        assert_eq!(resolved[0]["parked"], json!(true));
+        assert!(!prompts(&server).contains("GIT-WORKFLOW-BODY"));
+
+        // A resume without its answer waits again: the card is not shown again.
+        let (again, _) = run_with(
+            config(),
+            RunOptions {
+                resume_from_run_id: Some("run-S".into()),
+                ..Default::default()
+            },
+        )
+        .await;
+        let again = again.parked.expect("still waiting");
+        assert_eq!(again.items[0].id(), id);
+        assert_eq!(*asked.lock().unwrap(), 1);
+        let answer = if approved {
+            json!({"approved": true})
+        } else {
+            json!({"approved": false, "reason": "not this one"})
+        };
+        let (resumed, events) = run_with(
+            config(),
+            RunOptions {
+                resume_from_run_id: Some("run-S".into()),
+                answers: Some(std::collections::HashMap::from([(id.clone(), answer)])),
+                ..Default::default()
+            },
+        )
+        .await;
+        assert!(resumed.parked.is_none(), "{:?}", resumed.parked);
+        // The person is not asked again: the answer came with the resume.
+        assert_eq!(*asked.lock().unwrap(), 1);
+        if approved {
+            assert_eq!(of_type(&events, "skill.activated").len(), 1);
+            assert_eq!(resumed.skills, ["local/git-workflow"]);
+            assert!(prompts(&server).contains("GIT-WORKFLOW-BODY"));
+        } else {
+            assert!(of_type(&events, "skill.activated").is_empty());
+            assert!(resumed.skills.is_empty());
+            assert!(!prompts(&server).contains("GIT-WORKFLOW-BODY"));
+        }
+        c.close().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_skill_consent_that_cannot_wait_is_a_no() {
+    // The planner's pick is not a tool call: its card cannot park.
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let server = model(json!(["local/git-workflow"]), vec![]).await;
+    let asked = Arc::new(Mutex::new(0));
+    let (mut cfg, _) = config(&server, &c, None);
+    cfg.persistence = Some(Arc::new(MemoryRunStore::with_journal()));
+    parking(&mut cfg, &asked);
+    let (result, events) = run_with(cfg, RunOptions::default()).await;
+    assert!(result.parked.is_none());
+    assert!(result.skills.is_empty());
+    assert!(of_type(&events, "skill.activated").is_empty());
+    let resolved = of_type(&events, "tool.approval-resolved");
+    assert_eq!(resolved[0]["approved"], json!(false));
+    assert!(
+        resolved[0]["reason"].as_str().unwrap().contains(
+            "cannot park: the question is not asked from a tool call of the run, so it cannot wait"
+        ),
+        "{}",
+        resolved[0]
+    );
+    // A tool call without a journal cannot park either.
+    let server = model(
+        json!([]),
+        vec![("load_skill", json!({"name": "local/git-workflow"}))],
+    )
+    .await;
+    let (mut cfg, _) = config(&server, &c, None);
+    parking(&mut cfg, &asked);
+    let (result, events) = run_with(cfg, RunOptions::default()).await;
+    assert!(result.parked.is_none());
+    assert!(result.skills.is_empty());
+    let resolved = of_type(&events, "tool.approval-resolved");
+    assert!(
+        resolved[0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("cannot park: parking a run needs config.persistence.journal"),
+        "{}",
+        resolved[0]
+    );
+    assert!(!prompts(&server).contains("GIT-WORKFLOW-BODY"));
     c.close().await;
 }

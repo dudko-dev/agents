@@ -370,7 +370,12 @@ park decision without one is a denial; `answers` are checked (unknown id, shape,
 `waiting` run without one) before the resume is recorded; a deferred call answered is not run
 again and an approval answered is not asked again; a park the store refuses (`on_run_park`, and
 a lost lease in `FencedPersistence`) fails the run; an in-process subagent's own park is an
-error. The runner's `[done: ...]` record (`memory/action_record.rs`'s `tests`, and
+error; `ask_user` answered `Park` parks only a journaled call of the run (elsewhere
+`cannot-park`), the item's id is the question's, its answer is checked and worded like a live
+one (`invalid-answer`, `handler-error`) - only for `ask_user`; an MCP skill's consent card that
+parks waits only in a journaled tool call (elsewhere "cannot park: ..."), the answer decides;
+a parked approval's request names its run; a model call through `ToolRun::model` is journaled
+at `<call>.m<k>` and answered from the record when the call's reply was replayed. The runner's `[done: ...]` record (`memory/action_record.rs`'s `tests`, and
 `tests/parking.rs`): look-alikes made harmless, names cleaned to one bracket-free line. The tool-call parts and the end of a stream are held
 until the reply is recorded: the tool loop runs tools only after the stream ends, so no whole
 run can see it - its tests are at the stream, in `agent/journal.rs`'s own `tests` module.
