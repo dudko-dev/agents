@@ -673,7 +673,10 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
             config.persistence = None;
             // A helper runs under its caller's lease, and is spent for the run the host started.
             config.run_lease = None;
-            config.outer_run = Some(run.shared.outer.clone());
+            config.outer_run = Some(crate::shared_limits::OuterRun {
+                journal: run.journal.clone(),
+                ..run.shared.outer.clone()
+            });
             // A helper runs on the run's models, its tiers (and their escalation) included.
             config.executor_tiers = deps.tiers.as_deref().map(|t| t.as_config());
             config.mode = Default::default();
@@ -846,6 +849,8 @@ pub(crate) fn create_spawn_tool(default_tools: SubagentDefaultTools) -> AgentToo
     .read_only(true)
     .prompt_hint(DYNAMIC_SHARED__SPAWN_INPUT_HINT);
     tool.raw_input = true;
+    // The helper's run replays from the journal: the call runs again.
+    tool.journal_rerun = true;
     tool
 }
 

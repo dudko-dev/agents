@@ -10,17 +10,21 @@ import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast.dart' hide Field;
 import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 
 import 'app/controls.dart';
+import 'app/empty_state.dart';
+import 'app/key_form.dart';
+import 'app/listings.dart';
 import 'app/look.dart';
 import 'app/providers.dart';
+import 'app/roles_screen.dart';
 import 'app/screens.dart';
 import 'app/unsaved.dart';
+import 'app/words.dart';
 import 'chat_commands.dart';
 import 'device_models.dart';
 import 'mcp_screen.dart';
@@ -46,6 +50,8 @@ class DemoDeps {
     this.fetchSkill,
     this.openLink,
     this.remoteClient,
+    this.listingClient,
+    this.listOnOpen = true,
   });
 
   /// The demo's database: saved chats, the core's memory, the notebook, the workspace - and
@@ -81,6 +87,13 @@ class DemoDeps {
 
   /// Opens a link in the platform's browser.
   final Future<void> Function(Uri url)? openLink;
+
+  /// The HTTP client of the providers' model listings (a test's; null: the platform's).
+  final http.Client? listingClient;
+
+  /// Read the listing of every connected provider that has none yet when the app opens (the
+  /// app's `useListings`); a test turns it off and reads them through its own client.
+  final bool listOnOpen;
 }
 
 class DemoApp extends StatefulWidget {
@@ -94,6 +107,8 @@ class DemoAppState extends State<DemoApp> {
   DemoDeps get _deps => widget.deps;
   late final _keys = ProviderCredentialStore(_deps.vault);
   late final _store = SettingsStore(_deps.db);
+  late final _listings = ModelListings(_deps.db, client: _deps.listingClient);
+  bool _showAll = false;
   late final VirtualFileSystem _files = VirtualFileSystem(
     store: SembastVfsStore(_deps.db),
     namespace: 'demo',
@@ -151,6 +166,7 @@ class DemoAppState extends State<DemoApp> {
     _deps.device?.addListener(_changed);
     _deps.models?.addListener(_changed);
     _deps.models?.device.addListener(_changed);
+    _listings.addListener(_listingsChanged);
     unawaited(_open());
   }
 
@@ -159,6 +175,7 @@ class DemoAppState extends State<DemoApp> {
     var settings = await _store.load();
     var choice = await _store.loadModel();
     final saved = await _readKeys();
+    await _listings.load();
     // A link's options: for this visit, on top of what is kept.
     settings = settings.update({
       'preset': ?chatPresetIdOf(o['preset']),
@@ -181,6 +198,112 @@ class DemoAppState extends State<DemoApp> {
       _apply();
     }
     if (o['mcp'] != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openMcp());
+    if (_deps.listOnOpen) {
+      for (final p in _cloudConnected) {
+        if (_listings.of(p) == null) unawaited(_refresh(p).catchError((Object _) {}));
+      }
+    }
+  }
+
+  // ── the roles (the providers' own listings) ───────────────────────────────
+
+  void _listingsChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _apply();
+  }
+
+  /// The cloud providers with a key in the vault, in the start screen's order.
+  List<String> get _cloudConnected => [
+    for (final id in listedProviders)
+      if (_savedKeys?.contains(_optionOf(id)?.credentialRef) ?? false) id,
+  ];
+
+  /// The provider's own model option: its type, endpoint and key's name.
+  ModelOption? _optionOf(String provider) {
+    final p = _providers.where((p) => p.id == provider).firstOrNull;
+    return p == null ? null : modelOf(p.modelId);
+  }
+
+  String _nameOf(String provider) =>
+      _providers.where((p) => p.id == provider).firstOrNull?.name ?? provider;
+
+  /// The spec of [model] on [provider]: the provider's own type, endpoint (its region's) and key.
+  ProviderModelSpec? _specOn(String provider, String model) {
+    final option = _optionOf(provider);
+    if (option == null) return null;
+    final spec = modelSpecOf(option, _choice);
+    if (spec == null) return null;
+    return ProviderModelSpec(
+      providerType: spec.providerType,
+      model: model,
+      baseURL: spec.baseURL,
+      credentialRef: spec.credentialRef,
+    );
+  }
+
+  /// Read [provider]'s listing again with its key in the vault.
+  Future<void> _refresh(String provider) async {
+    final option = _optionOf(provider);
+    final spec = option == null ? null : modelSpecOf(option, _choice);
+    if (option == null || spec == null) return;
+    await _listings.read(
+      provider,
+      keyOf: boundKeyOf(_keys, providerType: spec.providerType, baseURL: spec.baseURL),
+      regions: {provider: ?_choice.regions[option.providerType]},
+    );
+  }
+
+  /// What the roles screens read: null while the chat is on no cloud provider's listing.
+  RolesInput? get _rolesInput {
+    final connected = [
+      for (final p in _cloudConnected)
+        if (_listings.of(p) != null) p,
+    ];
+    if (connected.isEmpty) return null;
+    final listings = _listings.listingsOf(connected);
+    final m = _model;
+    final operator = m.isCloud && !m.customEndpoint && connected.contains(_inUseId(m))
+        ? _inUseId(m)
+        : connected.first;
+    final across = acrossOn(_listings.across, connected.length);
+    final r = resolveRoles(
+      operator: operator,
+      connected: connected,
+      listings: listings,
+      choices: _listings.choices,
+      across: across,
+    );
+    final picks = r.picks;
+    if (picks == null) return null;
+    return RolesInput(
+      connected: connected,
+      listings: listings,
+      picks: picks,
+      fallbacks: r.fallbacks,
+      choices: _listings.choices,
+      across: across,
+      nameOf: _nameOf,
+    );
+  }
+
+  String? _inUseId(ModelOption m) {
+    for (final p in _providers) {
+      if (p.kind == ProviderKind.cloud && p.modelsIn(_options).any((o) => o.id == m.id)) {
+        return p.id;
+      }
+    }
+    return null;
+  }
+
+  /// The roles the agent runs on: only while the chat is on a cloud provider's model and that
+  /// provider's listing was read (else the model chosen, as before).
+  RolePicks? get _roles {
+    final m = _model;
+    if (!m.isCloud || m.customEndpoint) return null;
+    final input = _rolesInput;
+    if (input == null || !input.connected.contains(_inUseId(m))) return null;
+    return input.picks;
   }
 
   Future<void> _loadMcp() async {
@@ -262,6 +385,7 @@ class DemoAppState extends State<DemoApp> {
       case ModelRuntime.device:
         return _loader?.model;
       case ModelRuntime.cloud:
+        if (_roles case final roles?) return _specOn(roles.medium.provider, roles.medium.model.id);
         final spec = modelSpecOf(m, _choice);
         if (spec == null) return null;
         final hasKey = _savedKeys?.contains(m.credentialRef) ?? false;
@@ -305,7 +429,33 @@ class DemoAppState extends State<DemoApp> {
       notebook: SembastSkillStore(_deps.db),
       onDevice: onDevice,
     );
-    return _settings.mcp ? _deps.mcp.applyTo(config) : config;
+    final roles = _roles;
+    final withRoles = roles == null || onDevice ? config : _withRoles(config, roles);
+    return _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
+  }
+
+  /// The roles as the app gives them to the core (`agent/build.ts`): Balanced runs the steps,
+  /// Smart plans and answers; with more than one model, Fast is the light executor and Smart the
+  /// strong one, with escalation. Each model with ITS provider's key, bound to its endpoint.
+  AgentConfig _withRoles(AgentConfig config, RolePicks roles) {
+    ProviderModelSpec spec(RolePick p) => _specOn(p.provider, p.model.id)!;
+    final window = windowOfModels([roles.smart.model, roles.medium.model, roles.cheap.model]);
+    return config.copyWith(
+      model: spec(roles.medium),
+      planner: spec(roles.smart),
+      synthesizer: spec(roles.smart),
+      executorTiers: roles.distinct > 1
+          ? {ModelTier.light: spec(roles.cheap), ModelTier.strong: spec(roles.smart)}
+          : null,
+      compaction: _settings.contextWindowTokens > 0 || window <= 0
+          ? null
+          : CompactionConfig(
+              auto: _settings.autoCompact,
+              contextWindowTokens: window,
+              keepRecentTurns: 4,
+            ),
+      clear: {if (roles.distinct <= 1) 'executorTiers'},
+    );
   }
 
   /// Bring the agent in line with the settings: build it again when something baked in at its
@@ -323,6 +473,7 @@ class DemoAppState extends State<DemoApp> {
     final key = stage == null
         ? ''
         : '${rebuildKeyOf(_settings, _effect, model, _choice)}|mcp${_settings.mcp ? _deps.mcp.version : 'off'}'
+              '|roles${[for (final t in tiers) ?_roles?[t].key].join(',')}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -518,9 +669,13 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
-  void _openLink(String href) {
-    final uri = Uri.tryParse(href);
-    if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) return;
+  /// Opens [href] in the platform's browser: http(s) only, and mailto for an answer's links
+  /// ([mail]) - any other scheme (javascript:, file:, an app's own) is never opened.
+  void _openLink(String href, {bool mail = false}) {
+    final uri = Uri.tryParse(href.trim());
+    if (uri == null) return;
+    final web = (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+    if (!web && !(mail && uri.scheme == 'mailto' && uri.path.isNotEmpty)) return;
     unawaited((_deps.openLink ?? openElicitationLink)(uri));
   }
 
@@ -530,6 +685,8 @@ class DemoAppState extends State<DemoApp> {
     _deps.device?.removeListener(_changed);
     _deps.models?.removeListener(_changed);
     _deps.models?.device.removeListener(_changed);
+    _listings.removeListener(_listingsChanged);
+    _listings.dispose();
     _controller?.removeListener(_controllerChanged);
     _controller?.dispose();
     super.dispose();
@@ -638,6 +795,7 @@ class DemoAppState extends State<DemoApp> {
     if (p.kind == ProviderKind.backend) _disconnectServer();
     final ref = p.credentialRef;
     if (ref != null) await _keys.deleteKey(ref);
+    if (p.kind == ProviderKind.cloud) await _listings.forget(p.id);
     await _keysChanged();
   }
 
@@ -665,6 +823,7 @@ class DemoAppState extends State<DemoApp> {
       await StoreRef<Object, Object?>(name).drop(_deps.db);
     }
     if (!mounted) return;
+    _listings.clear();
     final old = _controller;
     old?.removeListener(_controllerChanged);
     setState(() {
@@ -764,9 +923,13 @@ class DemoAppState extends State<DemoApp> {
               },
               child: AppBackground(
                 child: Builder(
-                  builder: (context) => e.name == 'settings'
-                      ? _settingsScreen(context)
-                      : _connectScreen(context, e.provider!),
+                  builder: (context) => switch (e.name) {
+                    'settings' => _settingsScreen(context),
+                    'tiers' => _rolesScreen(context),
+                    'models' => _rolesScreen(context, provider: e.provider),
+                    'tune' => _tuneScreen(context, e.provider!),
+                    _ => _connectScreen(context, e.provider!),
+                  },
                 ),
               ),
             ),
@@ -797,11 +960,35 @@ class DemoAppState extends State<DemoApp> {
       orElse: () => models.firstWhere((m) => m.id == p.modelId, orElse: () => models.first),
     );
     final connected = _isConnected(p);
+    // Close only once a provider is connected (the app's ScreenHead): before, Back is the way.
+    final VoidCallback? close = _connected.isEmpty ? null : () => unawaited(_leave(all: true));
+    if (p.kind == ProviderKind.cloud) {
+      return AppScreen(
+        key: ValueKey('connect-$id'),
+        title: p.connectTitle,
+        onBack: () => unawaited(_leave()),
+        onClose: close,
+        children: [
+          if (connected)
+            const AppNote(
+              'A key is stored, encrypted, on this device. A new one replaces it once the provider '
+              'accepts it.',
+              key: ValueKey('key-stored'),
+            ),
+          KeyForm(
+            provider: p,
+            region: _choice.regions[modelOf(p.modelId)?.providerType],
+            onOpenLink: _openLink,
+            onConnect: (key, region) => _connectKey(p, key, region),
+          ),
+        ],
+      );
+    }
     return AppScreen(
       key: ValueKey('connect-$id'),
       title: p.connectTitle,
       onBack: () => unawaited(_leave()),
-      onClose: () => unawaited(_leave(all: true)),
+      onClose: close,
       children: [
         Lead(p.blurb),
         AppCard(
@@ -844,7 +1031,305 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The key form's Connect (the app's `KeyForm` → `connect`): the listing read with the key as
+  /// typed - nothing stored before the provider accepted it -, then the key in the vault bound to
+  /// its endpoint, the listing kept, the chat on that provider, and the roles screen.
+  Future<String?> _connectKey(DemoProvider p, String key, String? region) async {
+    final option = modelOf(p.modelId);
+    if (option == null) return providerErrorText(ProviderError('invalid-credential'));
+    final type = option.providerType!;
+    final Listing listing;
+    try {
+      listing = await _listings.read(
+        p.id,
+        keyOf: (_) async => key,
+        regions: {p.id: ?region},
+        keep: false,
+      );
+    } on Object catch (e) {
+      return providerErrorText(e);
+    }
+    if (pickTiers(p.id, listing.models) == null) {
+      return 'The key works, but the provider lists no chat model that can use tools.';
+    }
+    if (!mounted) return null;
+    if (region != null && _choice.regions[type] != region) {
+      _setChoice(_choice.copyWith(regions: {..._choice.regions, type: region}));
+    }
+    final spec = modelSpecOf(option, _choice);
+    await _keys.saveKey(
+      ref: option.credentialRef!,
+      providerType: type,
+      baseURL: spec?.baseURL,
+      apiKey: key,
+    );
+    await _listings.put(listing);
+    await _keysChanged();
+    if (!mounted) return null;
+    // The chat goes to the provider whose key just landed (its roles: Auto, or across).
+    _useProvider(p);
+    // Where a connected key lands: the roles, every connected provider's models (the app's
+    // `tiers`), in place of the Connect screen.
+    setState(() {
+      final below = _stack.isEmpty ? <AppScreenEntry>[] : _stack.sublist(0, _stack.length - 1);
+      _stack = [...below, const (name: 'tiers', provider: null)];
+    });
+    return null;
+  }
+
+  // ── the roles screens ─────────────────────────────────────────────────────
+
+  List<Widget> _listingLines(RolesInput input, {String? only}) => [
+    for (final p in input.connected)
+      if (only == null || p == only)
+        if (_listings.of(p) case final listing?)
+          ListingLine(
+            provider: p,
+            listing: listing,
+            named: only == null && input.several,
+            name: _nameOf(p),
+            refreshing: _listings.isReading(p),
+            onRefresh: () => unawaited(_refresh(p).catchError((Object _) {})),
+            error: _listings.errorOf(p) == null ? null : providerErrorText(_listings.errorOf(p)!),
+          ),
+  ];
+
+  Widget _rolesScreen(BuildContext context, {String? provider}) {
+    final input = _rolesInput;
+    final title = provider == null || input == null || !input.several
+        ? 'Models'
+        : '${_nameOf(provider)} models';
+    void done() => setState(() => _stack = []);
+    return AppScreen(
+      key: ValueKey('roles-${provider ?? 'all'}'),
+      title: title,
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
+      children: [
+        if (input == null)
+          const Lead('Connect a provider with its key to choose its models.')
+        // With one provider connected, its models ARE the roles (the app: no extra step).
+        else if (provider == null || !input.several)
+          ...rolesScreen(
+            context,
+            input: input,
+            showAll: _showAll,
+            onShowAll: (v) => setState(() => _showAll = v),
+            onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
+            onAcross: (v) => unawaited(_listings.setAcross(v)),
+            listingLines: _listingLines(input),
+            onContinue: done,
+            onTune: _openTune,
+          )
+        else
+          ...providerModelsScreen(
+            context,
+            provider: provider,
+            input: input,
+            showAll: _showAll,
+            onChoice: (tier, c) => unawaited(_listings.choose(tier, c)),
+            onRoles: () => _open2(const (name: 'tiers', provider: null)),
+            listingLines: _listingLines(input, only: provider),
+            onContinue: done,
+            onTune: _openTune,
+          ),
+      ],
+    );
+  }
+
+  /// A model's fine settings (the app's `tune` screen, "Fine settings"): its entry carries
+  /// `provider|model id`. A STUB for now - the model and what the app sets by itself; the
+  /// fields (window, thinking, output cap) are a later stage's.
+  void _openTune(String provider, ModelInfo model) =>
+      _open2((name: 'tune', provider: '$provider|${model.id}'));
+
+  Widget _tuneScreen(BuildContext context, String entry) {
+    final cut = entry.indexOf('|');
+    final provider = entry.substring(0, cut);
+    final id = entry.substring(cut + 1);
+    final model = _listings.of(provider)?.models.where((m) => m.id == id).firstOrNull;
+    final window = model?.contextWindow;
+    return AppScreen(
+      key: ValueKey('tune-$entry'),
+      title: 'Fine settings',
+      onBack: () => unawaited(_leave()),
+      onClose: () => unawaited(_leave(all: true)),
+      children: [
+        const Lead(
+          'Advanced. The app sets all of this by itself: change a field only when this model '
+          'does not run well. Each field says what Auto gives.',
+        ),
+        AppCard(
+          key: const ValueKey('tune-model'),
+          child: Gapped(
+            gap: 6,
+            children: [
+              Text(
+                model?.label ?? id,
+                style: DemoLook.read(context).text(size: 18, weight: FontWeight.w600),
+              ),
+              Text(
+                [
+                  _nameOf(provider),
+                  if (window != null && window > 0)
+                    'Auto: ~${compactTokens(window)} tokens of context (from the provider)',
+                ].join(' · '),
+                style: DemoLook.read(context).text(size: 14, color: DemoLook.read(context).muted),
+              ),
+            ],
+          ),
+        ),
+        const AppNote(
+          'This demo runs every model on Auto: its context window, thinking and output cap are '
+          'set by the app. Changing them here comes in a later version.',
+          key: ValueKey('tune-later'),
+        ),
+      ],
+    );
+  }
+
+  /// Settings → Models' "In use" card (`card prow` with `dl.picks`): each role's model (and its
+  /// provider with several), the fallbacks, "Auto across providers", and Models.
+  Widget _inUseCard(BuildContext context, RolesInput input) {
+    final look = DemoLook.read(context);
+    final several = input.several;
+    return AppCard(
+      key: const ValueKey('in-use-roles'),
+      child: Gapped(
+        gap: 8,
+        children: [
+          for (final t in tiers)
+            Row(
+              key: ValueKey('pick-$t'),
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 84,
+                  child: Text(tierName(t), style: look.text(size: 14, color: look.muted)),
+                ),
+                Expanded(
+                  child: Text(
+                    input.picks[t].model.label,
+                    style: look.text(weight: FontWeight.w600),
+                  ),
+                ),
+                if (several) ...[
+                  const SizedBox(width: 8),
+                  AppBadge(_nameOf(input.picks[t].provider)),
+                ],
+              ],
+            ),
+          for (final f in input.fallbacks)
+            AppNote(
+              'Your choice, ${f.choice.id} (${_nameOf(f.choice.provider)}), is not available now, '
+              'so Auto is used for this role.',
+            ),
+          if (several)
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('Auto across providers', style: look.text(weight: FontWeight.w700)),
+                  ),
+                  AppSwitch(
+                    key: const ValueKey('auto-across'),
+                    value: input.across,
+                    onChanged: (v) => unawaited(_listings.setAcross(v)),
+                    semanticLabel: 'Auto across providers',
+                  ),
+                ],
+              ),
+            ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              key: const ValueKey('roles-open'),
+              label: 'Models',
+              small: true,
+              onPressed: () => _open2(const (name: 'tiers', provider: null)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A connected provider's card in Settings → Models: its own three and its "Models".
+  Widget _providerCard(BuildContext context, String provider, RolesInput input) {
+    final look = DemoLook.read(context);
+    final listing = input.listings.firstWhere((l) => l.provider == provider);
+    final own = pickTiers(provider, listing.models);
+    return AppCard(
+      key: ValueKey('provider-models-$provider'),
+      child: Gapped(
+        gap: 8,
+        children: [
+          Text(_nameOf(provider), style: look.text(weight: FontWeight.w700)),
+          if (own != null)
+            for (final t in tiers)
+              Row(
+                children: [
+                  SizedBox(
+                    width: 84,
+                    child: Text(tierName(t), style: look.text(size: 14, color: look.muted)),
+                  ),
+                  Expanded(child: Text(own[t].model.label, style: look.text(size: 14))),
+                ],
+              ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: AppButton(
+              key: ValueKey('models-$provider'),
+              label: 'Models',
+              small: true,
+              onPressed: () => _open2((name: 'models', provider: provider)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ── Settings ──────────────────────────────────────────────────────────────
+
+  /// Settings → MCP servers as the app has it: its lead (what a server gets, whose
+  /// responsibility, its questions), then the package's list and form - in English with the
+  /// app's own words for the form (`mcp.url`, `mcp.name`, `mcp.authHeaders`, `key.connect`,
+  /// `mcp.empty`); another language keeps the package's.
+  Widget _mcpPanel(BuildContext context) {
+    final look = DemoLook.read(context);
+    final labels = AgentLabels.of(context);
+    final panel = McpServersPanel(
+      servers: _deps.mcp,
+      showTitle: false,
+      lead: [
+        Text(
+          'Connect your own tool servers (Model Context Protocol, over HTTP). The assistant can '
+          'then call their tools, and what it sends goes to that server. A server you add is '
+          'your responsibility.',
+          key: const ValueKey('mcp-lead'),
+          style: look.text(size: 17),
+        ),
+        Text(
+          'During a tool call a server may ask you to fill in a form. Your answer goes to that '
+          'server only: never to the assistant, and it is not kept.',
+          style: look.text(size: 14, color: look.muted),
+        ),
+      ],
+    );
+    if (!labels.locale.startsWith('en')) return panel;
+    return AgentLabelsScope(
+      labels: labels.withOverrides(const {
+        'mcpUrl': 'Address',
+        'mcpName': 'Name (optional)',
+        'mcpAuth.headers': 'Headers',
+        'mcpSave': 'Connect',
+        'mcpEmpty': 'No servers yet.',
+      }),
+      child: panel,
+    );
+  }
 
   Widget _settingsScreen(BuildContext context) {
     final c = _controller;
@@ -858,7 +1343,7 @@ class DemoAppState extends State<DemoApp> {
       top: [
         PillTabs(tabs: settingsTabs, selected: _tab, onSelect: (id) => setState(() => _tab = id)),
       ],
-      fill: fill ? McpServersPanel(servers: _deps.mcp, showTitle: false) : null,
+      fill: fill ? _mcpPanel(context) : null,
       children: [
         ValueListenableBuilder<AgentSnapshot?>(
           valueListenable: c ?? ValueNotifier<AgentSnapshot?>(null),
@@ -942,6 +1427,33 @@ class DemoAppState extends State<DemoApp> {
       case 'models':
         final model = _model;
         final provider = _providers.where((p) => p.modelsIn(_options).contains(model)).firstOrNull;
+        final roles = remote || _roles == null ? null : _rolesInput;
+        if (roles != null) {
+          return [
+            AppSection(
+              title: 'In use',
+              children: [
+                _inUseCard(context, roles),
+                if (roles.several)
+                  for (final p in roles.connected) _providerCard(context, p, roles),
+              ],
+            ),
+            _group(SettingsGroup.abilities, snapshot, remote),
+            StatefulBuilder(
+              builder: (context, setLocal) => DetailsCard(
+                key: const ValueKey('advanced'),
+                open: _advancedOpen,
+                onToggle: (v) => setLocal(() => _advancedOpen = v),
+                semanticLabel: 'Advanced',
+                summary: Text(
+                  'Advanced',
+                  style: DemoLook.read(context).text(weight: FontWeight.w600),
+                ),
+                children: [_group(SettingsGroup.advanced, snapshot, remote)],
+              ),
+            ),
+          ];
+        }
         return [
           AppSection(
             title: 'In use',
@@ -1100,6 +1612,43 @@ class DemoAppState extends State<DemoApp> {
 
   // ── the chat ──────────────────────────────────────────────────────────────
 
+  /// A failed answer's words (the app's `RunError`): named after the model that plans and
+  /// answers (the Smart role's), with its known window.
+  Widget _runError(BuildContext context, AgentController c, ChatMessageView m) {
+    final look = DemoLook.read(context);
+    final smart = _roles?.smart;
+    final messages = c.value.messages;
+    final at = messages.indexWhere((x) => x.id == m.id);
+    final firstTurn = !messages.take(at < 0 ? 0 : at).any((x) => !x.isUser);
+    final window = smart?.model.contextWindow;
+    final said = runErrorWords(
+      m.content,
+      model: smart?.model.label,
+      window: window != null && window > 0 ? window : null,
+      firstTurn: firstTurn,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          said.text,
+          key: ValueKey('run-error-${m.id}'),
+          style: look.text(color: look.danger),
+        ),
+        if (said.tune && smart != null) ...[
+          const SizedBox(height: 8),
+          AppButton(
+            key: const ValueKey('run-error-tune'),
+            label: 'Fine-tune ${smart.model.label}',
+            small: true,
+            onPressed: () => _openTune(smart.provider, smart.model),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _chat(BuildContext context, Map<String, String> tokens) {
     final look = DemoLook.read(context);
     final c = _controller;
@@ -1162,12 +1711,21 @@ class DemoAppState extends State<DemoApp> {
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
-        // No browser plugin here: a link of an answer is copied (only http(s) / mailto ever
-        // reach this).
-        onOpenLink: (href) {
-          unawaited(Clipboard.setData(ClipboardData(text: href)));
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Link copied: $href')));
-        },
+        // A link of an answer opens in the platform's browser (a new tab on the web), as the
+        // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
+        onOpenLink: (href) => _openLink(href, mail: true),
+        // A run that failed says so in the app's words (`RunError`), never the provider's text;
+        // one about the window or the output cap leads to that model's fine settings.
+        contentBuilder: (context, m, fallback) => m.error ? _runError(context, c, m) : fallback,
+        // Before the first message, the app's empty state: a greeting and three things to try,
+        // each sent as the message (`EmptyState`); dimmed until the agent is ready.
+        emptyState: ValueListenableBuilder<AgentSnapshot>(
+          valueListenable: c,
+          builder: (context, v, _) => ChatEmptyState(
+            enabled: v.isReady && !v.isRunning,
+            onPick: (words) => unawaited(c.run(words)),
+          ),
+        ),
         controller: c,
         headerStart: brand,
         headerEnd: gear,

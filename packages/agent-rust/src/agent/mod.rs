@@ -10,8 +10,11 @@ pub(crate) mod stages;
 
 pub use control::{QueuedMessage, RunControl, SubagentInfo, create_run_control};
 pub use journal::{
-    JournalEntry, JournalError, JournalModelEntry, JournalPart, JournalResponse, JournalToolEntry,
-    MemoryRunJournal, RunJournal, journal_hash, request_hash, stable_json, tool_call_hash,
+    JOURNAL_ANSWER_CHARS, JOURNAL_ANSWER_DEPTH, JOURNAL_ERROR_CHARS, JOURNAL_NOTE_CHARS,
+    JournalAnswerEntry, JournalApproval, JournalEntry, JournalError, JournalModelEntry,
+    JournalPart, JournalPendingEntry, JournalResponse, JournalToolEntry, MemoryRunJournal,
+    ParkedItem, ParkedRun, RunJournal, compare_journal_positions, defer_result, journal_hash,
+    park_answer_problem, request_hash, stable_json, tool_call_hash,
 };
 pub use lifecycle::{CloseOptions, DEFAULT_CLOSE_TIMEOUT_MS};
 pub use persistence::{

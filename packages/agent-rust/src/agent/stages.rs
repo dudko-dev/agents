@@ -558,6 +558,11 @@ pub(crate) async fn execute_step(
         } => Err(Error::Timeout(format!("The operation timed out after {limit} ms"))),
     };
     let looped = looped.map_err(|e| context_overflow_of(ctx.image_refusal(e, model), model))?;
+    // persistence.journal: a call of the loop's last round waits for a result from outside -
+    // the run parks here (no model call came after it to park on).
+    if let Some(journal) = &ctx.shared.journal {
+        journal.round_end()?;
+    }
     let finish_reason = looped.finish_reason.map(FinishReason::as_str);
     if let Some(cut) = ctx.cap_notice(Stage::Executor, finish_reason) {
         ctx.warn(&cut);

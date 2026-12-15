@@ -30,12 +30,15 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
-/// `Executing` is the only non-terminal status the runtime writes. `Failed` and `Cancelled` can
-/// still be resumed (a stopped run is not a lost one), `Complete` cannot.
+/// `Executing` and `Waiting` are the non-terminal statuses the runtime writes. `Waiting`: the
+/// run parked (`persistence.journal`) and waits for `parked.items`; resume it with `answers`.
+/// `Failed` and `Cancelled` can still be resumed (a stopped run is not a lost one), `Complete`
+/// cannot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RunStatus {
     Executing,
+    Waiting,
     Complete,
     Failed,
     Cancelled,
@@ -45,6 +48,7 @@ impl RunStatus {
     pub fn as_str(self) -> &'static str {
         match self {
             RunStatus::Executing => "executing",
+            RunStatus::Waiting => "waiting",
             RunStatus::Complete => "complete",
             RunStatus::Failed => "failed",
             RunStatus::Cancelled => "cancelled",
@@ -160,6 +164,10 @@ pub struct RunSnapshot {
     pub error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completed_at: Option<u64>,
+    /// Status `waiting`: what the run waits for. The rest of the snapshot is the run as it stood
+    /// at the start of the step that parked: a resume replays that step from the journal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parked: Option<super::journal::ParkedRun>,
 }
 
 impl RunSnapshot {
@@ -239,6 +247,13 @@ pub trait RunPersistence: Send + Sync {
     /// written before the resumed run emits anything. NOT best-effort: an error fails the
     /// resume.
     async fn on_run_resume(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.on_step_complete(snapshot).await
+    }
+
+    /// The run parked: the snapshot with status `waiting` and `parked`. Falls back to
+    /// `on_step_complete`. NOT best-effort: an error fails the run - a park that is not on
+    /// record could not be resumed with its answers.
+    async fn on_run_park(&self, snapshot: &RunSnapshot) -> Result<()> {
         self.on_step_complete(snapshot).await
     }
 
@@ -456,6 +471,9 @@ pub async fn record_resume(
     record.text = None;
     record.error = None;
     record.completed_at = None;
+    // What a parked run waited for is the journal's to know from here (its answers go on
+    // record).
+    record.parked = None;
     persistence.on_run_resume(&record).await.map_err(|err| {
         Error::msg(format!(
             "persistence.onRunResume threw while recording attempt {attempt} of run {}; the resume was refused: {err}",
