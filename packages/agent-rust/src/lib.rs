@@ -18,6 +18,8 @@ pub mod agent;
 pub mod attachments;
 pub mod config;
 pub mod decision;
+pub mod decision_logprobs;
+pub mod decision_provider;
 pub mod error;
 pub mod events;
 #[cfg(feature = "gateway")]
@@ -56,6 +58,7 @@ pub use decision::{
     DecisionAnswer, DecisionConfig, DecisionModel, DecisionOption, DecisionQuestion, DecisionUsage,
     FunctionDecisionModel,
 };
+pub use decision_provider::{DecisionModelSpec, parse_decision_model_spec, resolve_decision_model};
 pub use error::{Error, Result};
 pub use events::{AgentEvent, EventEnvelope, NodeTag};
 pub use learning::{LearningConfig, MemorySkillStore, SkillStore};

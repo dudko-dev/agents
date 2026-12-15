@@ -204,6 +204,19 @@ fn filter_tools(tools: ToolSet, only: Option<&[String]>, never: Option<&[String]
 /// Build an agent: connect its MCP servers, resolve the models, mount the tools, check the
 /// config.
 pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
+    // `decision_model_spec`: checked and built here, so a spec that cannot work fails now and
+    // not mid-run; what the agent keeps is the model.
+    if let Some(spec) = config.decision_model_spec.take() {
+        if config.decision_model.is_some() {
+            return Err(Error::Config(
+                "decisionModel: give a DecisionModel or a DecisionModelSpec, not both".into(),
+            ));
+        }
+        config.decision_model = Some(
+            crate::decision_provider::resolve_decision_model(&spec, config.credentials.as_deref())
+                .await?,
+        );
+    }
     // `mcp_servers`: connected here, by the agent, and closed with it. Taken out of the config
     // the agent keeps, so a helper or a graph node built from that config never connects (or
     // starts a server's process) again - it gets the mounted tools, as every other tool.

@@ -1,7 +1,7 @@
 //! `config.decision_model` (`decision.ts`, from the Dart port's `decision.dart`): a small, fast
 //! model that does not write text - it answers a closed question with one of the options and a
 //! probability. The agent asks it where an ordinary model call only picks from a list: the
-//! replanner's continue / finish and the triage (`planning: auto`). Everything it says passes
+//! replanner's continue / finish, the triage (`planning: auto`) and a pipeline node's route. Everything it says passes
 //! [`ask_decision_model`]: below the threshold, on an error, on a timeout, or when the answer is
 //! not one of the options, the ordinary model call runs exactly as it does without this feature.
 //!
@@ -126,7 +126,7 @@ pub struct DecisionConfig {
     pub timeout_ms: Option<u64>,
     /// Ask it for the replanner's continue / finish. Default true.
     pub replan: Option<bool>,
-    /// Ask it for a pipeline node's route. Default true (the route is not ported: see the README).
+    /// Ask it for a pipeline node's route. Default true.
     pub route: Option<bool>,
     /// Ask it the triage question (`planning: auto`). Default true.
     pub triage: Option<bool>,
@@ -376,6 +376,22 @@ pub fn replan_decision_question(context: &str) -> DecisionQuestion {
         id: "replan".into(),
         prompt: "An agent is working through a plan and has just finished a step. Given the request, the plan and the results so far, what should happen next?".into(),
         options: replan_decision_options(),
+        context: Some(context.to_string()),
+    }
+}
+
+/// A pipeline node's route question: its routes' labels (and their descriptions) as the options.
+pub fn route_decision_question(
+    routes: &[(String, Option<String>)],
+    context: &str,
+) -> DecisionQuestion {
+    DecisionQuestion {
+        id: "route".into(),
+        prompt: "One step of a pipeline has answered. Which ONE route does its answer take?".into(),
+        options: routes
+            .iter()
+            .map(|(label, description)| DecisionOption::new(label.clone(), description.as_deref()))
+            .collect(),
         context: Some(context.to_string()),
     }
 }

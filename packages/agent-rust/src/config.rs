@@ -182,9 +182,13 @@ pub struct AgentConfig {
     /// The cache's lifetime and key, when prompt caching is on.
     pub prompt_cache: Option<PromptCacheOptions>,
     /// A small, fast model that answers closed questions (`decisionModel`): asked before the
-    /// replanner's continue / finish and the triage of `planning: auto`; below its threshold, on
-    /// an error or a timeout the ordinary model call runs. Never a security control.
+    /// replanner's continue / finish, the triage of `planning: auto` and a pipeline node's route;
+    /// below its threshold, on an error or a timeout the ordinary model call runs. Never a
+    /// security control.
     pub decision_model: Option<Arc<dyn crate::decision::DecisionModel>>,
+    /// `decisionModel` given as a provider spec: built by `create_agent` (a spec that cannot work
+    /// is a configuration error there) into `decision_model`. Not both.
+    pub decision_model_spec: Option<crate::decision_provider::DecisionModelSpec>,
     /// Its threshold, time limit and the questions it is asked (`decision`).
     pub decision: Option<crate::decision::DecisionConfig>,
     /// What the executor model takes besides text: a `Some(false)` refuses that kind of
@@ -284,6 +288,7 @@ impl AgentConfig {
             prompt_caching: None,
             prompt_cache: None,
             decision_model: None,
+            decision_model_spec: None,
             decision: None,
             inputs: None,
             vision: None,
