@@ -8,6 +8,8 @@
 // - STDIO_DISCOVER=silent | modern: never answer `server/discover`, or answer it with
 //   2026-07-28 and serve that revision (default: 2025, "Method not found").
 // - STDIO_STUBBORN=1: stay alive when stdin closes and ignore SIGTERM (exits by itself after 20 s).
+// - STDIO_LINGER=1: stay alive when stdin closes, but end on SIGTERM.
+// - STDIO_TERM=<file>: append a line `term <pid>` when SIGTERM arrives (then end, unless stubborn).
 // - STDIO_CALLS=<file>: append a line per `tools/call` received (its tool's name).
 // - STDIO_STDERR=flood: before serving, write to stderr one line of 1 MiB, then 2000 lines of
 //   about 100 bytes (each with an escape character) - more than a pipe holds unread.
@@ -35,8 +37,16 @@ const DISCOVER = process.env.STDIO_DISCOVER
 const modern = DISCOVER === 'modern'
 const complete = modern ? { resultType: 'complete', ttlMs: 0, cacheScope: 'private' } : {}
 const stubborn = process.env.STDIO_STUBBORN === '1'
-if (stubborn) {
-  process.on('SIGTERM', () => {})
+const linger = stubborn || process.env.STDIO_LINGER === '1'
+process.on('SIGTERM', () => {
+  if (process.env.STDIO_TERM) {
+    appendFileSync(process.env.STDIO_TERM, `term ${process.pid}\n`)
+  }
+  if (!stubborn) {
+    process.exit(0)
+  }
+})
+if (linger) {
   setTimeout(() => process.exit(0), 20_000)
 }
 
@@ -133,7 +143,7 @@ rl.on('line', (line) => {
 })
 
 rl.on('close', () => {
-  if (!stubborn) {
+  if (!linger) {
     process.exit(0)
   }
 })

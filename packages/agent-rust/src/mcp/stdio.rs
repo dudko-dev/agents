@@ -13,7 +13,8 @@
 //! - its stderr, when it is taken into the log ([`McpStdioStderr::Log`]), is drained to its end
 //!   (a full pipe would stop the server), each line clipped and control characters taken out, and
 //!   at most [`MCP_STDIO_STDERR_MAX_LINES`] lines said per process;
-//! - the process is killed when the connection is closed and when its last handle is dropped;
+//! - the process is ended when the connection is closed (stdin closed, SIGTERM, then killed) and
+//!   killed when its last handle is dropped;
 //! - a process that ends fails the calls waiting on it and is not started again - a tool call
 //!   may not be safe to repeat.
 
@@ -56,8 +57,8 @@ pub const MCP_STDIO_MAX_MESSAGE_BYTES: usize = 10 * 1024 * 1024;
 /// `Auto` / `Modern` over stdio: how long the `server/discover` probe waits. A 2025 server may
 /// never answer a request it does not know before `initialize`: that silence is "legacy".
 pub const MCP_STDIO_PROBE_TIMEOUT_MS: u64 = 5_000;
-/// On close: how long the process has to end by itself once its stdin is closed, before it is
-/// killed.
+/// On close: how long the process has to end by itself once its stdin is closed, and then
+/// (Unix) once it was sent SIGTERM, before it is killed (the SDK's 2 s, twice).
 pub const MCP_STDIO_CLOSE_GRACE_MS: u64 = 2_000;
 /// [`McpStdioStderr::Log`]: the most of one stderr line that is said, in bytes (the rest of the
 /// line is read and dropped, never held).
@@ -251,8 +252,9 @@ impl StdioProcess {
         }
     }
 
-    /// End the process: its stdin is closed (a well-behaved server exits on that), it has
-    /// `grace_ms` to go, and then it is killed. Returns once it is gone.
+    /// End the process as the MCP SDK's `StdioClientTransport.close` does: its stdin is closed
+    /// (a well-behaved server exits on that) and it has `grace_ms` to go; then (Unix) it is sent
+    /// SIGTERM and has `grace_ms` again; then it is killed. Returns once it is gone.
     pub(crate) async fn shutdown(&self, grace_ms: u64) {
         // A write in flight holds the pipe: not waited for past a moment, the kill closes it.
         if let Ok(mut stdin) =
@@ -262,16 +264,31 @@ impl StdioProcess {
         }
         let child = self.child.lock().unwrap().take();
         let Some(mut child) = child else { return };
+        let grace = Duration::from_millis(grace_ms);
+        if grace_ms > 0 && tokio::time::timeout(grace, child.wait()).await.is_ok() {
+            return;
+        }
+        #[cfg(unix)]
         if grace_ms > 0
-            && tokio::time::timeout(Duration::from_millis(grace_ms), child.wait())
-                .await
-                .is_ok()
+            && terminate(&child)
+            && tokio::time::timeout(grace, child.wait()).await.is_ok()
         {
             return;
         }
         let _ = child.start_kill();
         let _ = child.wait().await;
     }
+}
+
+/// SIGTERM to a child that is still running (`false`: it is gone, or the signal failed).
+#[cfg(unix)]
+fn terminate(child: &tokio::process::Child) -> bool {
+    use nix::sys::signal::{Signal, kill};
+    use nix::unistd::Pid;
+    let Some(pid) = child.id().and_then(|id| i32::try_from(id).ok()) else {
+        return false;
+    };
+    kill(Pid::from_raw(pid), Signal::SIGTERM).is_ok()
 }
 
 /// The lines of a byte stream, none longer than `max` bytes.

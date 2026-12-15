@@ -272,6 +272,12 @@ fn generated_keys() -> Value {
         p521: p521.export({ format: 'jwk' }), rsa: rsa.export({ format: 'jwk' }),
         p256Pem: pem(p256), rsaPem: pem(rsa),
         sec1Pem: p256.export({ format: 'pem', type: 'sec1' }),
+        p384Sec1Pem: p384.export({ format: 'pem', type: 'sec1' }),
+        p521Pem: pem(p521), p521Sec1Pem: p521.export({ format: 'pem', type: 'sec1' }),
+        rsaPkcs1Pem: rsa.export({ format: 'pem', type: 'pkcs1' }),
+        encryptedPem: p256.export({ format: 'pem', type: 'pkcs8', cipher: 'aes-256-cbc', passphrase: 'x' }),
+        publicPem: c.createPublicKey(p256).export({ format: 'pem', type: 'spki' }),
+        k256: ec('secp256k1').export({ format: 'jwk' }),
       }))
     "#;
     let out = std::process::Command::new("node")
@@ -377,6 +383,58 @@ async fn guard_enterprise_key_signs_only_under_an_algorithm_it_is_a_key_for() {
         &signature
     ));
     assert!(pem.sign("ES256", input).await.is_err());
+
+    // ES512: a P-521 key (`ring` has none; RustCrypto's `p521`), the JWS form r || s.
+    use p521::ecdsa::signature::Verifier;
+    let p521_public = p521::ecdsa::VerifyingKey::from_sec1_bytes(&ec_point(&keys["p521"])).unwrap();
+    let p521 = EnterprisePrivateKey::from_jwk(&keys["p521"]).unwrap();
+    assert_eq!(p521.algorithms(), ["ES512"]);
+    let signature = p521.sign("ES512", input).await.unwrap();
+    assert_eq!(signature.len(), 132);
+    let parsed = p521::ecdsa::Signature::from_slice(&signature).unwrap();
+    p521_public
+        .verify(input, &parsed)
+        .expect("the public key verifies it");
+    for wrong in ["ES256", "ES384", "RS512", "PS512", "none"] {
+        assert!(p521.sign(wrong, input).await.is_err(), "{wrong}");
+    }
+    assert!(p256.sign("ES512", input).await.is_err());
+
+    // PEM as node:crypto reads it: PKCS#8, SEC1, PKCS#1 - the same keys, the same rule.
+    for (pem, algorithm, jwk) in [
+        ("p256Pem", "ES256", "p256"),
+        ("sec1Pem", "ES256", "p256"),
+        ("p384Sec1Pem", "ES384", "p384"),
+        ("p521Pem", "ES512", "p521"),
+        ("p521Sec1Pem", "ES512", "p521"),
+        ("rsaPkcs1Pem", "RS256", "rsa"),
+    ] {
+        let key = EnterprisePrivateKey::from_pem(keys[pem].as_str().unwrap()).unwrap();
+        assert_eq!(key.algorithms()[0], algorithm, "{pem}");
+        let signature = key.sign(algorithm, input).await.unwrap();
+        let verified = match algorithm {
+            "ES256" => UnparsedPublicKey::new(&ECDSA_P256_SHA256_FIXED, ec_point(&keys[jwk]))
+                .verify(input, &signature)
+                .is_ok(),
+            "ES384" => UnparsedPublicKey::new(&ECDSA_P384_SHA384_FIXED, ec_point(&keys[jwk]))
+                .verify(input, &signature)
+                .is_ok(),
+            "ES512" => p521_public
+                .verify(
+                    input,
+                    &p521::ecdsa::Signature::from_slice(&signature).unwrap(),
+                )
+                .is_ok(),
+            _ => rsa_verifies(&keys[jwk], &RSA_PKCS1_2048_8192_SHA256, input, &signature),
+        };
+        assert!(verified, "{pem}");
+        let wrong = if algorithm.starts_with("ES") {
+            "RS256"
+        } else {
+            "ES256"
+        };
+        assert!(key.sign(wrong, input).await.is_err(), "{pem}");
+    }
 }
 
 #[tokio::test]
@@ -404,8 +462,11 @@ async fn guard_enterprise_key_refuses_what_is_not_a_fitting_private_key_and_neve
     let mut broken = keys["rsa"].clone();
     broken.as_object_mut().unwrap().remove("qi");
     let mut oct = json!({"kty": "oct", "k": "c2VjcmV0LWJ5dGVz", "d": "eA"});
+    let mut mixed521 = keys["p521"].clone();
+    mixed521["d"] = generated_keys()["p521"]["d"].clone();
     for jwk in [
-        &keys["p521"],
+        &keys["k256"],
+        &mixed521,
         &broken,
         &oct.take(),
         &json!("text"),
@@ -418,6 +479,7 @@ async fn guard_enterprise_key_refuses_what_is_not_a_fitting_private_key_and_neve
     }
     for pem in [
         keys["sec1Pem"].as_str().unwrap(),
+        keys["rsaPkcs1Pem"].as_str().unwrap(),
         "-----BEGIN PRIVATE KEY-----\n!!\n-----END PRIVATE KEY-----",
         "x",
     ] {
@@ -425,10 +487,35 @@ async fn guard_enterprise_key_refuses_what_is_not_a_fitting_private_key_and_neve
         assert!(matches!(err, McpError::Config(_)), "{err:?}");
         assert!(err.to_string().len() < 200, "nothing of the key's text");
     }
+    // Any PEM: an encrypted key, a public key, a label swapped for another kind's, garbage.
+    let swapped = keys["rsaPkcs1Pem"]
+        .as_str()
+        .unwrap()
+        .replace("RSA PRIVATE KEY", "EC PRIVATE KEY");
+    let relabelled = keys["sec1Pem"]
+        .as_str()
+        .unwrap()
+        .replace("EC PRIVATE KEY", "RSA PRIVATE KEY");
+    for pem in [
+        keys["encryptedPem"].as_str().unwrap(),
+        keys["publicPem"].as_str().unwrap(),
+        swapped.as_str(),
+        relabelled.as_str(),
+        "-----BEGIN EC PRIVATE KEY-----\n!!\n-----END EC PRIVATE KEY-----",
+        "x",
+    ] {
+        let err = EnterprisePrivateKey::from_pem(pem).unwrap_err();
+        assert!(matches!(err, McpError::Config(_)), "{err:?}");
+        assert!(err.to_string().len() < 200, "nothing of the key's text");
+    }
 
     // A key that was taken: nothing of it in `Debug`, and its private members are what the
     // provider strikes out of errors and logs.
-    for (jwk, kind) in [(&keys["p256"], "EC P-256"), (&keys["rsa"], "RSA")] {
+    for (jwk, kind) in [
+        (&keys["p256"], "EC P-256"),
+        (&keys["p521"], "EC P-521"),
+        (&keys["rsa"], "RSA"),
+    ] {
         let key = EnterprisePrivateKey::from_jwk(jwk).unwrap();
         let printed = format!("{key:?}");
         assert_eq!(printed, format!("EnterprisePrivateKey({kind})"));

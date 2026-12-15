@@ -343,12 +343,45 @@ async fn guard_stdio_close_ends_a_process_that_ignores_its_stdin_closing() {
     let pid = c.stdio_pid("local").unwrap();
     let began = Instant::now();
     c.close().await;
-    // The grace, then the kill: close returns with the process gone.
+    // The grace, SIGTERM (ignored), the grace again, then the kill: close returns with the
+    // process gone.
     assert!(!alive(pid), "close returned with the process still running");
-    assert!(began.elapsed() >= Duration::from_millis(MCP_STDIO_CLOSE_GRACE_MS - 100));
-    assert!(began.elapsed() < Duration::from_millis(MCP_STDIO_CLOSE_GRACE_MS + 3000));
+    assert!(began.elapsed() >= Duration::from_millis(2 * MCP_STDIO_CLOSE_GRACE_MS - 100));
+    assert!(began.elapsed() < Duration::from_millis(2 * MCP_STDIO_CLOSE_GRACE_MS + 3000));
     // And a tool given out before fails from here on.
     assert!(c.tools().is_empty());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn guard_stdio_close_sends_sigterm_after_the_grace_before_any_kill() {
+    let dir = std::env::temp_dir().join(format!("stdio-term-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let term = dir.join("term");
+    let _ = std::fs::remove_file(&term);
+    let path = term.display().to_string();
+    let c = connect(server(&[("STDIO_LINGER", "1"), ("STDIO_TERM", &path)])).await;
+    assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
+    let pid = c.stdio_pid("local").unwrap();
+    let began = Instant::now();
+    c.close().await;
+    let took = began.elapsed();
+    assert!(!alive(pid));
+    // It ended on SIGTERM: told so, after the first grace and well before the second ran out.
+    assert_eq!(lines(&term), [format!("term {pid}")]);
+    assert!(
+        took >= Duration::from_millis(MCP_STDIO_CLOSE_GRACE_MS - 100),
+        "{took:?}"
+    );
+    assert!(
+        took < Duration::from_millis(2 * MCP_STDIO_CLOSE_GRACE_MS - 200),
+        "{took:?}"
+    );
+    // A server that ends when its stdin closes is never signalled.
+    let _ = std::fs::remove_file(&term);
+    let c = connect(server(&[("STDIO_TERM", &path)])).await;
+    c.close().await;
+    assert!(lines(&term).is_empty(), "{:?}", lines(&term));
 }
 
 #[tokio::test]
