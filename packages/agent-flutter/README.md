@@ -349,6 +349,21 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   (`micProblemText`). `SpeechToTextController` is the same logic without the composer
   (`useSpeechToText`).
 
+- **Read aloud.** `AgentChat(readAloud: ReadAloudOptions(speak: ...))` puts a Listen button under
+  each finished answer (none under a failed one or one under way): Listen, then a spinner while
+  the audio is made, Pause / Resume and Stop reading; one answer read at a time; a failure in the
+  host's words (a `SpeechFailure`) or the catalog's. The answer is read as words
+  (`speakableText`: no Markdown markers, a link's words, a code block said in one sentence) in
+  ITS language (`languageOfText`: the letters' script decides, then the device's languages).
+  Two speakers, both seams: `createDeviceSpeaker(DeviceSpeechEngine)` - the device's voices, read
+  in pieces (`splitForSpeech`), a voice of the text's language (`voiceFor`); on the web
+  `browserSpeechEngine()` is the browser's `speechSynthesis` (no package), elsewhere the host's -
+  and `createAudioSpeaker(synthesize: ..., player: ...)` - a provider's voice: each piece made by
+  the host (`SynthesizeSpeech`, aborted on Stop) while the one before plays through the host's
+  `SpeechAudioPlayer`. **No speech or audio plugin here either** (the demo's `lib/engines/`).
+  `ReadAloudController` is the same logic without the chat (`useReadAloud`); `ReadAloudControl`
+  the buttons alone.
+
 ### Files: the workspace
 
 `AgentChat(files: VirtualFileSystem(store: SembastVfsStore(db)))` - the Dart core's workspace (a
@@ -737,9 +752,9 @@ isolate): run one process's agents in one isolate.
 
 ## Not yet
 
-The other chat parts of the React package: generated media, the rest of voice (read aloud, voice
-messages and dictation through a provider's speech-to-text - the core has no transcription yet;
-the composer's dictation is here), the list of device models with their sizes (`DeviceModels`),
+The other chat parts of the React package: generated media, the rest of voice (voice messages
+recorded in the composer and dictation through a provider's speech-to-text; the composer's
+dictation and read aloud are here), the list of device models with their sizes (`DeviceModels`),
 page context; files dropped or pasted into the composer; a page's preview on Linux and Windows (no
 embedded web engine: its source); the graph sheet's "Open in Studio" / "Download JSON" and the canvas's zoom buttons (the
 web sheet has none either: pinch, ctrl + wheel and the keys zoom).
@@ -748,7 +763,7 @@ Where the composer's dictation differs from the web's: off the web there is no d
 `ModelLoadBar` has no default text (the web's falls back to an English "Loading model…": the
 catalogs have no such label).
 And in the core: a graph's skills; an on-device ENGINE (the seam is there, an engine is the
-host's); speech in an attachment (the core's transcription).
+host's).
 
 ## Develop
 

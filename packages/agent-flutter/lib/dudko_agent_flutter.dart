@@ -41,6 +41,7 @@ export 'src/store/chat_store.dart';
 export 'src/sync/sync.dart';
 export 'src/vault/vault.dart';
 export 'src/theme/theme.dart';
+export 'src/voice/read_aloud.dart';
 export 'src/voice/recognizer.dart';
 export 'src/widgets/agent_chat.dart';
 export 'src/widgets/composer.dart';

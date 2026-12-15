@@ -106,6 +106,12 @@ abstract final class AwrIcons {
   ]);
   static const play = AwrIconData(['M7 4.5v15l12-7.5Z']);
   static const pause = AwrIconData(['M9 5v14M15 5v14']);
+
+  /// Read aloud: a speaker (`SpeakerIcon`).
+  static const speaker = AwrIconData([
+    'M4 9h4l5-4v14l-5-4H4Z',
+    'M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
+  ]);
 }
 
 final _paths = <String, Path>{};
