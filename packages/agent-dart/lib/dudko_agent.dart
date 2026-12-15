@@ -96,6 +96,7 @@ export 'src/pipeline/engine.dart';
 export 'src/pipeline/pipeline.dart';
 export 'src/prompts.dart';
 export 'src/providers/anthropic.dart';
+export 'src/providers/anthropic_structured.dart';
 export 'src/providers/capabilities.dart';
 export 'src/providers/google.dart';
 export 'src/providers/google_thinking.dart';
