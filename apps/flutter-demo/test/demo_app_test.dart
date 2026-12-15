@@ -11,6 +11,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_demo/app/images.dart';
+import 'package:dudko_agent_demo/app/images_ui.dart';
 import 'package:dudko_agent_demo/app/tools_ui.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
@@ -42,6 +44,14 @@ import 'helpers/scripted_gemini.dart';
 // Shaped like a key, made here: no real credential is in this file.
 final fakeKey = 'AIza${'Zz09' * 9}';
 final fakeToken = 'tok-${'q7Wx' * 8}';
+
+/// The image model the app picks from Google's recorded listing.
+const ImageChoice nanoBanana = (
+  provider: 'google',
+  modelId: 'gemini-3.1-flash-image',
+  label: 'Nano Banana 2',
+  references: true,
+);
 
 class Harness {
   Harness(this.db, this.vault);
@@ -366,6 +376,65 @@ void main() {
     expect(h.config.search, isNull);
   });
 
+  testWidgets('Images: Google\'s image model with its bound key, four a run; Off means absent', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On by default: the app's pick of the connected provider's listing, through the core's media.
+    expect(app.settings.imageGeneration, isTrue);
+    final media = h.config.media!;
+    final model = media.imageModel! as ImageModel;
+    expect((model.provider, model.modelId), ('google.image', 'gemini-3.1-flash-image'));
+    expect((media.maxCalls, media.imageInputs), (4, true));
+    expect(media.files, isNotNull);
+    // The picture rule of "Ask me" with the model's name, and the one about the person's photo.
+    expect(h.config.systemPrompt, contains(pictureRule('ask', 'Nano Banana 2')));
+    expect(h.config.systemPrompt, contains(referenceRule('Nano Banana 2', true)));
+    expect('${h.config}', isNot(contains(fakeKey)));
+
+    await openSettings(tester, 'images');
+    expect(find.text(imagesLead), findsOneWidget);
+    expect(find.text('Automatic: Nano Banana 2'), findsOneWidget);
+    expect(find.text(imagesReferences('Google AI')), findsOneWidget);
+    expect(find.text(imagesPicturesNote), findsOneWidget);
+    // "Always generate": the rule changes, the agent is built again.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('image-pictures-generate')));
+    expect(app.settings.pictures, 'generate');
+    expect(h.built.length, greaterThan(built));
+    expect(h.config.systemPrompt, contains(pictureRule('generate', 'Nano Banana 2')));
+    // Another of the provider's image models.
+    await choose(tester, 'image-model', 'Nano Banana Pro · gemini-3-pro-image');
+    expect(app.settings.imageModel, 'gemini-3-pro-image');
+    expect((h.config.media!.imageModel! as ImageModel).modelId, 'gemini-3-pro-image');
+    // Off: no generate_image, no rule - the drawing stays - and the choice is kept.
+    await choose(tester, 'image-provider', 'Off');
+    expect(app.settings.imageGeneration, isFalse);
+    expect(h.config.media, isNull);
+    expect(h.config.systemPrompt, isNot(contains('When the user asks for a picture, make it')));
+    expect(h.config.systemPrompt, contains(generateSentence));
+    expect(find.text(imagesLeadOff), findsOneWidget);
+    expect(find.byKey(const ValueKey('image-model')), findsNothing);
+    expect(find.byKey(const ValueKey('image-pictures')), findsNothing);
+    await choose(tester, 'image-provider', 'Google AI');
+    expect(app.settings.imageModel, 'gemini-3-pro-image');
+    expect((h.config.media!.imageModel! as ImageModel).modelId, 'gemini-3-pro-image');
+  });
+
+  testWidgets('Images: a key that can make none says so', (tester) async {
+    final h = await harness(tester, googleKey: false);
+    await h.keys.saveKey(
+      ref: 'anthropic',
+      providerType: 'anthropic',
+      apiKey: 'sk-ant-${'Wm5p' * 9}',
+    );
+    await pumpApp(tester, h);
+    await openSettings(tester, 'images');
+    expect(find.text(imagesNone), findsOneWidget);
+    expect(find.byKey(const ValueKey('image-provider')), findsNothing);
+  });
+
   testWidgets('backup: made under a passphrase, restored into a new copy of the app', (
     tester,
   ) async {
@@ -568,8 +637,13 @@ void main() {
     expect(h.config.askUser, isNotNull);
     expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
     expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
-    // The app's order: how it computes, the search line, the notes last (data about the person).
-    expect(h.config.systemPrompt, startsWith('$computeAllInstruction\n$localSearchLine\n\n'));
+    // The app's order: how it computes, the pictures, the search line, the notes last (data about
+    // the person).
+    final pictures = imagesInstruction(choice: 'ask', image: nanoBanana, runJs: true);
+    expect(
+      h.config.systemPrompt,
+      startsWith('$computeAllInstruction\n$pictures\n\n$localSearchLine\n\n'),
+    );
     expect(h.config.systemPrompt, contains('\n\nHow you keep notes:'));
     expect(h.config.toolApproval!.rules!['remember_fact'], ToolPermission.allow);
     await openSettings(tester, 'memory');
@@ -577,7 +651,7 @@ void main() {
     expect(h.config.learning, isNull);
     // Off: no notes in the instruction (only the compute lines and the search's), no note tools.
     expect(h.config.tools!.keys, isNot(contains('remember_fact')));
-    expect(h.config.systemPrompt, '$computeAllInstruction\n$localSearchLine');
+    expect(h.config.systemPrompt, '$computeAllInstruction\n$pictures\n\n$localSearchLine');
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);

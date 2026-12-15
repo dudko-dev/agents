@@ -257,11 +257,12 @@ class AppScreen extends StatelessWidget {
   );
 }
 
-/// Settings' tabs, in the app's order; the ones of features the demo does not have (Images,
-/// Voice) are not there. Web search shows only when a connected provider can search.
+/// Settings' tabs, in the app's order; the one of a feature the demo does not have yet (Voice)
+/// is not there. Web search shows only when a connected provider can search.
 const settingsTabs = [
   (id: 'providers', label: 'Providers'),
   (id: 'models', label: 'Models'),
+  (id: 'images', label: 'Images'),
   (id: 'search', label: 'Web search'),
   (id: 'memory', label: 'Memory'),
   (id: 'skills', label: 'Skills'),

@@ -725,7 +725,7 @@ class LookCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _Radio(on: selected),
+                    AppRadio(on: selected),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(name, style: bodyText(look, weight: FontWeight.w600)),
@@ -741,8 +741,9 @@ class LookCard extends StatelessWidget {
   }
 }
 
-class _Radio extends StatelessWidget {
-  const _Radio({required this.on});
+/// A radio as the app's `accent-color` draws it: a ring, filled with the accent and a dot when on.
+class AppRadio extends StatelessWidget {
+  const AppRadio({super.key, required this.on});
   final bool on;
   @override
   Widget build(BuildContext context) {

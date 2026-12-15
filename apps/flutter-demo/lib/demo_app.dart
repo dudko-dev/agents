@@ -20,6 +20,8 @@ import 'package:sembast/utils/database_utils.dart' show getNonEmptyStoreNames;
 import 'app/controls.dart';
 import 'app/empty_state.dart';
 import 'app/helpers.dart';
+import 'app/images.dart';
+import 'app/images_ui.dart';
 import 'app/key_form.dart';
 import 'app/listings.dart';
 import 'app/look.dart';
@@ -678,9 +680,10 @@ class DemoAppState extends State<DemoApp> {
     );
     if (!_settings.localSearch) _searchIndex.clear();
     final noted = _settings.learning ? _withMemory(config) : config;
-    // The app's order: "How you compute" (only while the tools are there), the line about
-    // searching the files and chats, then the notes.
-    final searched = _withLocalSearch(noted);
+    // The app's order: "How you compute" (only while the tools are there), the pictures (what
+    // generate_image is, the drawing, the rules of Settings → Images), the line about searching
+    // the files and chats, then the notes.
+    final searched = _withImages(_withLocalSearch(noted));
     final compute = computeInstruction(runJs: _settings.runJs, runSql: _settings.runSql);
     final memory = _withSandbox(
       compute.isEmpty
@@ -792,6 +795,76 @@ class DemoAppState extends State<DemoApp> {
           ),
         )
       : config.copyWith(excludedTools: {...?config.excludedTools, runJsTool}.toList());
+
+  /// The image model in use (null: pictures are off, nothing connected makes them, or the key
+  /// lists no image model yet).
+  ImageChoice? get _imageChoice {
+    final provider = resolveImageProvider(
+      enabled: _settings.imageGeneration,
+      chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
+      operator: _inUse?.id,
+      connected: _cloudConnected,
+    );
+    if (provider == null) return null;
+    final model = _settings.imageModel.isEmpty ? null : _settings.imageModel;
+    final pick = pickImageModel(provider, _listings.of(provider)?.models ?? const [], model);
+    if (pick == null) return null;
+    return (
+      provider: provider,
+      modelId: pick.model.id,
+      label: pick.model.label,
+      references: imagesTakeReferences(provider, pick.model),
+    );
+  }
+
+  /// The image models' client: not the chat's watched one - a refused picture (a content policy's
+  /// 400) is not a model the key cannot use.
+  late final http.Client _imageClient = _deps.modelClient ?? http.Client();
+
+  /// Pictures: the lines about generate_image and drawing an SVG always (the app's files
+  /// section), and with an image model the core's `generate_image` (`config.media`) - that
+  /// provider's model, its key read from the vault bound to it at each call, at most four
+  /// pictures a run, into the workspace's /media - with the rules of the setting.
+  AgentConfig _withImages(AgentConfig config) {
+    var image = _imageChoice;
+    final spec = image == null ? null : _specOn(image.provider, image.modelId);
+    Object? model;
+    if (spec != null && spec.credentialRef != null) {
+      try {
+        model = buildMediaModelFromSpec(
+          spec,
+          'image',
+          ImageKeyStore(_keys, spec),
+          httpClient: _imageClient,
+        );
+      } on ArgumentError {
+        model = null;
+      }
+    }
+    if (model == null) image = null;
+    final lines = imagesInstruction(
+      choice: _settings.pictures,
+      image: image,
+      runJs: _settings.runJs,
+    );
+    final head = config.systemPrompt;
+    return config.copyWith(
+      systemPrompt: head == null || head.isEmpty ? lines : '$lines\n\n$head',
+      media: model == null
+          ? config.media
+          : MediaConfig(
+              imageModel: model,
+              imageInputs: image!.references,
+              maxCalls: maxImagesPerRun,
+              files: _files,
+            ),
+    );
+  }
+
+  String _imageKey() {
+    final i = _imageChoice;
+    return i == null ? 'off' : '${i.provider}/${i.modelId}/${_settings.pictures}';
+  }
 
   /// With "Search my files and chats" on: the instruction says when to search - before the
   /// notes, which stay last (data about the person, as the app frames them).
@@ -931,6 +1004,7 @@ class DemoAppState extends State<DemoApp> {
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|search${_searchKey()}'
               '|js${_settings.runJs}|sql${_settings.runSql}'
+              '|img${_imageKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -2017,7 +2091,7 @@ class DemoAppState extends State<DemoApp> {
         PillTabs(
           tabs: [
             for (final t in settingsTabs)
-              if (t.id != 'search' || _searchTab(remote)) t,
+              if ((t.id != 'search' || _searchTab(remote)) && (t.id != 'images' || !remote)) t,
           ],
           selected: _tab,
           onSelect: (id) => setState(() => _tab = id),
@@ -2215,6 +2289,33 @@ class DemoAppState extends State<DemoApp> {
             listing: provider == null ? null : _listings.of(provider)?.models,
             model: _settings.searchModel,
             onModel: (id) => _update({'searchModel': id}),
+            nameOf: _nameOf,
+          ),
+        ];
+      case 'images' when !remote:
+        final provider = resolveImageProvider(
+          enabled: _settings.imageGeneration,
+          chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
+          operator: _inUse?.id,
+          connected: _cloudConnected,
+        );
+        return [
+          ImagesSection(
+            connected: _cloudConnected,
+            provider: provider,
+            // The app's `setImageProvider`: a provider turns pictures on with it; Off turns them
+            // off and keeps the choice. The model chosen stays: another provider's listing does
+            // not have it, so there the app's pick holds.
+            onProvider: (id) => _update(
+              id.isEmpty
+                  ? {'imageGeneration': false}
+                  : {'imageGeneration': true, 'imageProvider': id},
+            ),
+            listing: provider == null ? null : _listings.of(provider)?.models,
+            model: _settings.imageModel,
+            onModel: (id) => _update({'imageModel': id}),
+            pictures: _settings.pictures,
+            onPictures: (choice) => _update({'pictures': choice}),
             nameOf: _nameOf,
           ),
         ];

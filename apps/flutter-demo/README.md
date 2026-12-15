@@ -39,7 +39,7 @@ Switching keeps the conversation; the next run is on the choice.
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
 system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
 and not saved (a key, a token, a skill under review) is asked about first. The tabs of what the demo
-has (the app's Images and Voice are not here yet):
+has (the app's Voice is not here yet):
 
 - **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
   Connect / Change and Remove the key (or Disconnect a server).
@@ -57,6 +57,9 @@ has (the app's Images and Voice are not here yet):
   and the chat is on Google); and Advanced: thinking, tokens / run, tool calls
   / run, steps / run, rounds / step, the context window, auto-compact, and "skip the replanner
   and the final answer".
+- **Images**: which connected provider makes pictures (Off, or one that can), its image model
+  ("Automatic" names the app's pick) and what the assistant does when you ask for a picture (Ask
+  me, Always generate, Always draw) - see [Images](#images).
 - **Fine settings** of a model ("Fine-tune <model>" under each role): its context window, its
   thinking (a level, or a token budget), the output cap of one call and how it calls tools
   (native, or through instructions) - each empty for Auto, saying what Auto gives, kept on the
@@ -197,6 +200,26 @@ Built and tested: the package's tests on Linux (a test per guard), the switch, t
 instruction in this app's tests, a real run on Linux's engine (`test/js_engine_test.dart`: a
 program, a workspace file read and written, the time limit), the web build. Not built here:
 Android, iOS, macOS and Windows (the same hook and sources; `flutter-platforms.yml` builds them).
+
+## Images
+
+`generate_image`, as the app has it (Settings → Images, on by default): the core's media
+(`config.media`) with the image model of a connected provider that makes pictures - the one you
+chose, else the chat's provider, else the first that can - picked from its listing as the app
+picks it (`lib/app/images.dart`: Google AI's Gemini image models, a released Flash first;
+OpenAI's GPT Image before DALL·E), at most four pictures a run, written to the workspace's
+`/media`. Each picture is paid for with your key: the image model reads that provider's key from
+the vault at each call, bound to that provider and its endpoint (`ImageKeyStore`, a test per
+guard in `test/images_test.dart`). A model that takes reference pictures (Gemini's, GPT Image)
+is told it may get your photo with the prompt, and Settings says so. The instruction carries
+the app's picture lines - what `generate_image` is, an SVG drawn into `/media` when there is
+none or it failed for good - and, with an image model, the rule of your choice (ask once per
+chat, always generate, always draw) and the one about your own pictures. Off: no
+`generate_image`, and the assistant draws.
+
+Not here, unlike the app: OpenRouter's image models, a server's own and pictures made on this
+device (the Dart core builds Google's and OpenAI's), and the router behind the app's
+`generate_image` (its list of every image model available now, and a model named in the chat).
 
 ## A model on this device
 
