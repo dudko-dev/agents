@@ -117,6 +117,8 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('mcp-add-open')));
+    await tester.pump();
     expect(find.byKey(const ValueKey('mcp-skills')), findsNothing);
     await tester.tap(find.text('legacy'));
     await tester.pumpAndSettle();
