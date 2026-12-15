@@ -77,13 +77,13 @@ class TuneFields extends StatelessWidget {
           alignment: WrapAlignment.spaceBetween,
           children: [
             SectionTitle(model.label),
-            AppBadge(providerName.toUpperCase(), key: const ValueKey('tune-provider')),
+            _TitleBadge(providerName, key: const ValueKey('tune-provider')),
           ],
         ),
         Text(
           'Advanced. The app sets all of this by itself: change a field only when this model '
           'does not run well. Each field says what Auto gives.',
-          style: bodyText(look, color: look.muted),
+          style: _appText(look, color: look.muted),
         ),
         TuneNumber(
           key: const ValueKey('tune-window'),
@@ -194,16 +194,30 @@ String tuneErrorText(({int? value, String? error, int min, int max}) r) => r.err
     ? 'Type a whole number.'
     : 'Use a number from ${groupedDigits(r.min)} to ${groupedDigits(r.max)}.';
 
+/// The app's text: `body`'s line height, 1.55.
+TextStyle _appText(DemoLook look, {double size = 16, FontWeight? weight, Color? color}) =>
+    bodyText(look, size: size, weight: weight, color: color).copyWith(height: 1.55);
+
 /// `.field.tune`'s label, 550.
 Widget _label(DemoLook look, String text) =>
-    Text(text, style: bodyText(look, weight: FontWeight.w500));
+    Text(text, style: _appText(look, weight: FontWeight.w500));
 
 /// `.hint` / `.muted.small`: 14 px, muted.
 Widget _small(DemoLook look, String text, {Key? key}) => Text(
   text,
   key: key,
-  style: bodyText(look, size: 14, color: look.muted),
+  style: _appText(look, size: 14, color: look.muted),
 );
+
+/// The number's field in its row (`.tune__input`): what the buttons leave of [row], between
+/// 140 and 240 - Save beside it always, Reset to Auto while there is room for both.
+double _fieldWidth(double row, {required bool reset}) {
+  const save = 8 + 60.0;
+  const resetWidth = 8 + 120.0;
+  var w = row - save - (reset ? resetWidth : 0);
+  if (w < 140) w = row - save;
+  return w.clamp(140, 240).toDouble();
+}
 
 /// A number of the fine settings (`TuneNumber`): empty is Auto, Save checks it, Enter too.
 class TuneNumber extends StatefulWidget {
@@ -272,9 +286,10 @@ class _TuneNumberState extends State<TuneNumber> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             LayoutBuilder(
-              // `flex: 1 1 140px; max-width: 240px`: as wide as the row leaves beside Save.
+              // `flex: 1 1 140px; max-width: 240px`: as wide as the row leaves beside Save (and
+              // Reset to Auto, which goes to the next line when the field would be under 140).
               builder: (context, c) => SizedBox(
-                width: (c.maxWidth - 72).clamp(140, 240).toDouble(),
+                width: _fieldWidth(c.maxWidth, reset: widget.value != null),
                 child: TextBox(
                   key: ValueKey('${widget.field}-input'),
                   app: true,
@@ -282,6 +297,7 @@ class _TuneNumberState extends State<TuneNumber> {
                   placeholder: 'Auto',
                   number: true,
                   semanticLabel: widget.label,
+                  invalid: _error != null,
                   onChanged: (v) => _text = v,
                   onSubmitted: _save,
                 ),
@@ -316,7 +332,7 @@ class _TuneNumberState extends State<TuneNumber> {
             child: Text(
               _error!,
               key: ValueKey('${widget.field}-error'),
-              style: bodyText(look, size: 14, color: look.danger),
+              style: _appText(look, size: 14, color: look.danger),
             ),
           ),
         if (widget.clamped != null) AppNote(widget.clamped!),
@@ -370,6 +386,34 @@ class TuneSelect extends StatelessWidget {
         ),
         _small(look, auto),
       ],
+    );
+  }
+}
+
+/// `.badge.tier__provider` inside the `h2.section-title`: the badge's 12 px, its pill and border,
+/// and the title's upper case and spacing (0.06em), at `body`'s line height.
+class _TitleBadge extends StatelessWidget {
+  const _TitleBadge(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: look.borderStrong),
+      ),
+      child: Text(
+        text.toUpperCase(),
+        maxLines: 1,
+        style: _appText(
+          look,
+          size: 12,
+          weight: FontWeight.w600,
+          color: look.muted,
+        ).copyWith(letterSpacing: 12 * 0.06),
+      ),
     );
   }
 }
