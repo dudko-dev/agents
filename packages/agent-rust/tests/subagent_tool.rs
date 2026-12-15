@@ -1037,3 +1037,93 @@ async fn a_host_tool_given_to_an_in_process_child_is_merged_into_its_tools() {
             .any(|r| messages(r).contains("HOST-TOOL-RESULT"))
     );
 }
+
+// ── what a failed child spent, and its forwarded events' strings ─────────────────────────────
+
+#[tokio::test]
+async fn guard_a_failed_remote_dispatch_is_charged_what_it_says_it_spent() {
+    let failing = |spent: Usage| {
+        create_subagent_tool(SubagentToolOptions::remote(
+            "remote",
+            "Runs elsewhere.",
+            dispatch(move |_, _| async move {
+                Err(dudko_agent::Error::with_usage(
+                    dudko_agent::Error::msg("the worker crashed"),
+                    spent,
+                ))
+            }),
+        ))
+        .unwrap()
+    };
+    // A total below input + output is raised to it, as for an answer.
+    let (out, log) = call(
+        &failing(usage(40, 2, 1)),
+        json!({"task": "T"}),
+        CancellationToken::new(),
+    )
+    .await;
+    let err = out.unwrap_err();
+    assert_eq!(err.to_string(), "the worker crashed");
+    assert_eq!(err.name(), "Error");
+    {
+        let log = log.lock().unwrap();
+        assert_eq!(log.usage, vec![(usage(40, 2, 42), "subagent".to_string())]);
+        let failed = of(&log.events, "subagent.error")[0];
+        assert_eq!(failed["error"], "the worker crashed");
+        assert_eq!(failed["usage"]["totalTokens"], 42);
+    }
+    // Nothing spent: nothing charged, nothing named.
+    let (out, log) = call(
+        &failing(Usage::default()),
+        json!({"task": "T"}),
+        CancellationToken::new(),
+    )
+    .await;
+    assert!(out.is_err());
+    let log = log.lock().unwrap();
+    assert!(log.usage.is_empty());
+    assert!(of(&log.events, "subagent.error")[0].get("usage").is_none());
+}
+
+#[tokio::test]
+async fn guard_a_forwarded_child_events_long_strings_are_clipped() {
+    let long = "x".repeat(10_000);
+    let tool = create_subagent_tool(SubagentToolOptions::remote(
+        "remote",
+        "Runs elsewhere.",
+        dispatch(move |_, ctx| {
+            let long = long.clone();
+            async move {
+                (ctx.emit)(json!({"type": "log", "level": "info", "message": long}));
+                answer("done")
+            }
+        }),
+    ))
+    .unwrap();
+    let (out, log) = call(&tool, json!({"task": "T"}), CancellationToken::new()).await;
+    assert_eq!(out.unwrap(), json!("done"));
+    let log = log.lock().unwrap();
+    let forwarded = of(&log.events, "subagent.event")[0];
+    let message = forwarded["event"]["message"].as_str().unwrap();
+    assert!(
+        message.ends_with("… [truncated 6000 chars]"),
+        "{}",
+        &message[message.len() - 40..]
+    );
+    assert_eq!(message.chars().filter(|c| *c == 'x').count(), 4_000);
+    // The event is otherwise as the child sent it.
+    assert_eq!(forwarded["event"]["type"], "log");
+    assert_eq!(forwarded["event"]["level"], "info");
+}
+
+#[test]
+fn slim_event_leaves_a_short_event_as_it_is() {
+    let event = dudko_agent::AgentEvent::Log {
+        level: "info".into(),
+        message: "short".into(),
+    };
+    assert_eq!(
+        serde_json::to_value(dudko_agent::subagent::tool::slim_event(event.clone())).unwrap(),
+        serde_json::to_value(event).unwrap()
+    );
+}

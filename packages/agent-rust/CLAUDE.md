@@ -266,8 +266,11 @@ ignores its stop still ends the call) on the calling run's clock, which stands s
 child waits for a person; a stop of the calling run does not wait for a dispatch; a remote
 child's events (object, `type` shape and length - no mutation check: the parse into a known
 event refuses every such type too -, JSON size, a known event, the count, nothing after it
-settled) and its usage (once, from the answer, the total at least input + output, never
-from its events); the host's `stop_subagent`; a child that may ask asks through the calling run
+settled), each string in it clipped to 4000 characters (`slim_event`, the Node core's
+`slimEvent`), and its usage (once, from the answer, the total at least input + output, never
+from its events; a failed dispatch's error that says what it spent - `Error::with_usage` - is
+charged and named on `subagent.error`, a zero never: two layers, `Error::usage` and the tool's
+filter, a mutation check removes both); the host's `stop_subagent`; a child that may ask asks through the calling run
 (its channel, marked with the child); a helper and a graph node on the run's tiers, a node on the
 tier it names, the tiers in the graph's catalogue. A change to one needs its mutation check again.
 

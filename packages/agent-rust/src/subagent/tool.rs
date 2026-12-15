@@ -219,6 +219,35 @@ pub struct SubagentWorkerMark {
     pub remote: bool,
 }
 
+/// The longest string of a forwarded child event (`EVENT_STRING_MAX`).
+const EVENT_STRING_MAX: usize = 4_000;
+
+fn clip_strings(value: Value, depth: usize) -> Value {
+    match value {
+        Value::String(s) => Value::String(clip_subagent_text(&s, EVENT_STRING_MAX)),
+        Value::Array(items) if depth <= 8 => Value::Array(
+            items
+                .into_iter()
+                .map(|v| clip_strings(v, depth + 1))
+                .collect(),
+        ),
+        Value::Object(map) if depth <= 8 => Value::Object(
+            map.into_iter()
+                .map(|(k, v)| (k, clip_strings(v, depth + 1)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// A child event as forwarded to the parent (`slimEvent`): verbatim, its long strings clipped.
+pub fn slim_event(event: AgentEvent) -> AgentEvent {
+    let Ok(raw) = serde_json::to_value(&event) else {
+        return event;
+    };
+    serde_json::from_value(clip_strings(raw, 0)).unwrap_or(event)
+}
+
 /// The Node core's `clipText`: the first `max` UTF-16 units and how many were cut (0 = no cap).
 pub fn clip_subagent_text(text: &str, max: usize) -> String {
     let n = len16(text);
@@ -494,7 +523,7 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                             id: id.clone(),
                             name: name.clone(),
                             event: Box::new(EventEnvelope {
-                                event: adopt_subagent_event(e.event.clone(), &id),
+                                event: slim_event(adopt_subagent_event(e.event.clone(), &id)),
                                 ..e.clone()
                             }),
                         });
@@ -586,12 +615,24 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                     } else {
                         err.to_string()
                     };
+                    // A remote child that failed may still say what it spent (an error with
+                    // `usage`): charged, and named on the event.
+                    let spent = match &opts.isolation {
+                        SubagentIsolation::Remote { .. } => err
+                            .usage()
+                            .map(|u| remote_subagent_usage_of(Some(&u)))
+                            .filter(|u| !usage_is_zero(u)),
+                        SubagentIsolation::InProcess { .. } => None,
+                    };
+                    if let (Some(spent), Some(run)) = (&spent, &run) {
+                        run.add_usage(spent);
+                    }
                     emit(AgentEvent::SubagentError {
                         id,
                         name,
                         error: message.clone(),
                         stopped: stopped.then_some(true),
-                        usage: None,
+                        usage: spent,
                     });
                     if stopped || timed_out {
                         return Err(Error::msg(message));
