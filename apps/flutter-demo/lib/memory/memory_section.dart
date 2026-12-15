@@ -330,7 +330,7 @@ class _FactRowState extends State<_FactRow> {
                   key: ValueKey('memory-edit-input-$id'),
                   value: _draft,
                   app: true,
-                  // STAGE6-INVALID
+                  invalid: _problem != null,
                   semanticLabel: 'The note',
                   onChanged: (v) => setState(() => _draft = v),
                   onSubmitted: _busy ? null : () => unawaited(_save()),
@@ -562,7 +562,7 @@ class _AddNoteState extends State<_AddNote> {
                       value: _draft,
                       app: true,
                       enabled: !full,
-                      // STAGE6-INVALID
+                      invalid: _problem != null,
                       semanticLabel: 'What should it remember?',
                       onChanged: (v) => setState(() {
                         _draft = v;
