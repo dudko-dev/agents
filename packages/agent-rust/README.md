@@ -81,7 +81,16 @@ failure, the step is reported as blocked and the replanner decides what is next.
   (`replan`, `replan_after`, `max_revisions`), the synthesizer (`synthesize: On | Off | Auto`),
   the budgets (`max_iterations`, `max_steps_per_task`, `max_plan_steps`, `max_tool_calls`,
   `chat_timeout_ms`), the token limits (`limits`: total / input / output / reasoning, `per_call`)
-  with `budget.exceeded`, the per-call output caps and their notices.
+    with `budget.exceeded`, the per-call output caps and their notices.
+- **A decision model** (`decision_model`, `decision`): a host's `DecisionModel` (or a
+  `FunctionDecisionModel`) asked a closed question before the replanner (continue / finish /
+  revise) and the triage (direct / plan, and graph in `mode: Auto`). Its answer is used only
+  when it is one of the options with a confidence in 0..1 at least `confidence_threshold`
+  (0.8), within `timeout_ms` (5000; 0 = none); anything else - `revise`, an error, a timeout -
+  leaves it to the ordinary model call. The `decision` event says what it answered and why it
+  was or was not used; `usage.decision_calls` counts the questions (phase `decision`);
+  `replan.decision` carries `cause: decision-model` and its `confidence`. Never a security
+  control: nothing that approves or widens anything asks it.
 - **Providers over plain HTTP** (`reqwest`, rustls with the system's roots): OpenAI-compatible
   Chat Completions (`openai`, `xai`, `deepseek`, `openai-compatible`), Anthropic Messages, Google
   Gemini - streaming, tool calls, structured output, thinking (a level mapped per model: the
@@ -541,9 +550,11 @@ Nothing of these is in the public API, half-made or as a stub:
   shared limits of a scaled-out deployment, a resumed turn's marks in memory, and the resume of
   an Orchestrator-mode run (this crate writes no `orchestrator` part into a snapshot and refuses
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
-- The decision model (`decisionModel` / `decision`: a closed question asked before the
-  replanner, triage and a pipeline's route call; the `decision` event, `usage.decisionCalls`),
-  static subagents (`createSubagentTool`).
+- Of the decision model: the Node core's provider specs (`decisionModel` given as `{ providerType,
+  model, ... }`: Google's / OpenAI's / OpenRouter's decision APIs and an OpenAI-compatible
+  server's logprobs, behind their own guarded post) - here a decision model is the host's own
+  `DecisionModel` -, and a pipeline node's route by it (`decision.route` is read by nothing yet).
+  Static subagents (`createSubagentTool`).
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
   not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a

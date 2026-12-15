@@ -31,6 +31,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/attachments.rs` — a run's attachments (`RunFile`; the caps, the media-type allow-list,
   the strict base64, the URL rules, `attachment_parts`), what a model takes (`accepts`,
   `supports_images`, `supports_pdf`: the browser core's capability table), the memory mark.
+- `src/decision.rs` — the decision model (`DecisionModel`, `ask_decision_model`: the threshold,
+  the options, the range, the time limit, the fallback; the event and the usage); asked from
+  `agent/stages.rs` (the replanner's and the triage's questions).
 - `src/tiers.rs` — executor tiers and escalation, pure: `pick_tier`, `next_stronger_tier`,
   `resolve_escalation`, `escalation_reason_of`, `is_escalatable_error`, the earlier attempts'
   text, and `StepWrites` (the write-replay guard; its place in a call is `tools/wrap.rs`).
@@ -116,8 +119,7 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs), `agent_lifecycle.rs` (refresh
-  between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
+  `orchestrator.rs` (the rules and whole Orchestrator runs), `decision.rs` (the decision model's judging and whole runs), `agent_lifecycle.rs` (refresh between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
   checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
   guards), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
@@ -256,6 +258,13 @@ path; the cursor; the caps on queued messages, sessions and streams (a closed st
 place); the answer checks (kind, once, own session); a refusal never runs the call; a stopped
 turn's item. No route may ever read a file or fetch a URL. A change to one needs its mutation
 check again.
+
+The decision model (`src/decision.rs`, `tests/decision.rs`, `guard_*`) is never a security
+control, but what it may decide is held: only one of the question's options (the triage's
+`graph` only in `mode: Auto` - two layers, the options and the check), a confidence in 0..1 at
+least the threshold, within the time limit (a `decide` that ignores its token does not hold the
+run), an error or `revise` leaves it to the language model, a question switched off is never
+asked. A change to one needs its mutation check again.
 
 Attachments (`src/attachments.rs`, `tests/parity.rs`, `guard_*`): the count, per-file and total
 size caps; the media-type allow-list (no type is guessed); base64 decoded strictly; a URL
