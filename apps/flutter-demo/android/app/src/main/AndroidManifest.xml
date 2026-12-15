@@ -7,7 +7,7 @@
          device, so a restored backup of the vault could not be read (its README, "Disabling Auto
          Backup"). -->
     <application
-        android:label="dudko_agent_demo"
+        android:label="Dudko Agent"
         android:name="${applicationName}"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher">
