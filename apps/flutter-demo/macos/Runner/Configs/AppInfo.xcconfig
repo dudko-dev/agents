@@ -8,7 +8,7 @@
 PRODUCT_NAME = dudko_agent_demo
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = dev.dudko.dudkoAgentDemo
+PRODUCT_BUNDLE_IDENTIFIER = dev.dudko.agent
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 dev.dudko. All rights reserved.
