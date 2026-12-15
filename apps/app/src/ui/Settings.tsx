@@ -32,6 +32,7 @@ import { LanguageSelect } from './LanguageSelect.tsx'
 import { LegalLinks } from './Onboarding.tsx'
 import { host } from '#app-host'
 import { Switch } from './settings/Switch.tsx'
+import type { ToolFeatures } from '../agent/features.ts'
 import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
 import type { SemanticSettings } from './settings/MemorySection.tsx'
 
@@ -615,6 +616,57 @@ const APPEARANCE_LABEL: Record<Appearance, MessageKey> = {
   contrast: 'set.appearanceContrast',
 }
 
+const TOOL_ROWS: readonly {
+  feature: keyof ToolFeatures
+  testId: string
+  name: MessageKey
+  lead: MessageKey
+}[] = [
+  { feature: 'runJs', testId: 'runjs-setting', name: 'set.runJs', lead: 'set.runJsLead' },
+  { feature: 'runSql', testId: 'runsql-setting', name: 'set.runSql', lead: 'set.runSqlLead' },
+  {
+    feature: 'workspace',
+    testId: 'workspace-setting',
+    name: 'set.workspace',
+    lead: 'set.workspaceLead',
+  },
+]
+
+/**
+ * App and data → Tools: the tools that run here for free, each a switch. Off, the assistant does
+ * not get the tool at all (`agent/features.ts`); the files are never deleted by it.
+ */
+const ToolsSection = ({
+  features,
+  onFeatures,
+}: {
+  features: ToolFeatures
+  onFeatures: (patch: Partial<ToolFeatures>) => void
+}) => {
+  const { t } = useI18n()
+  return (
+    <section className="settings__section" aria-labelledby="set-tools" data-testid="tools-setting">
+      <h2 id="set-tools" className="section-title">
+        {t('set.tools')}
+      </h2>
+      <p className="muted">{t('set.toolsLead')}</p>
+      {TOOL_ROWS.map((row) => (
+        <section key={row.feature} className="card tier" data-testid={row.testId}>
+          <div className="across__row">
+            <h3 className="across__name tier__name">{t(row.name)}</h3>
+            <Switch
+              checked={features[row.feature]}
+              label={t(row.name)}
+              onChange={(on) => onFeatures({ [row.feature]: on })}
+            />
+          </div>
+          <p className="tier__reason">{t(row.lead)}</p>
+        </section>
+      ))}
+    </section>
+  )
+}
+
 /**
  * How the app looks: a radio card per look, each with a small picture of it (its page, the
  * service bar, an answer, the accent) in the look's own colours.
@@ -695,6 +747,8 @@ export const SettingsScreen = ({
   onMemory,
   subagents,
   onSubagents,
+  features,
+  onFeatures,
   localSearch,
   onLocalSearch,
   semantic,
@@ -748,6 +802,9 @@ export const SettingsScreen = ({
   /** Helper agents (Models): the model may start helpers of its own - on or off. */
   subagents: boolean
   onSubagents: (on: boolean) => void
+  /** The tools (App and data → Tools): `run_js`, SQL, the files - each on or off. */
+  features: ToolFeatures
+  onFeatures: (patch: Partial<ToolFeatures>) => void
   /** Search my files and chats (under the memory): on or off. */
   localSearch: boolean
   onLocalSearch: (on: boolean) => void
@@ -912,7 +969,7 @@ export const SettingsScreen = ({
         )}
         {tab === 'skills' && (
           <Suspense fallback={<p className="muted">…</p>}>
-            <SkillsSection off={skillsOff} onOff={onSkillsOff} />
+            <SkillsSection off={skillsOff} onOff={onSkillsOff} features={features} />
           </Suspense>
         )}
         {tab === 'mcp' && (
@@ -937,6 +994,7 @@ export const SettingsScreen = ({
                 <InstallSection install={install} />
               </section>
             )}
+            <ToolsSection features={features} onFeatures={onFeatures} />
             <Suspense fallback={<p className="muted">…</p>}>
               <BackupSection open={backingUp} onOpen={setBackingUp} iosNote={!install.ios} />
             </Suspense>

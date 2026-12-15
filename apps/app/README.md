@@ -100,6 +100,8 @@ a model of your own - and ask.
   open source, provided as is, with no warranty) and link the site's
   [terms of use](https://agent.dudko.dev/terms/) and how to
   [support the project](https://agent.dudko.dev/support/).
+- **Tools you can switch off**: Settings → App and data → Tools - "Run JavaScript", "SQL tables"
+  and "Files", each on by default. See "Tools".
 - **Appearance**: Settings → App and data → Appearance - Standard (the default), Glass, Paper or
   High contrast. See "Appearance".
 - **Backup and restore**: Settings → App and data → "Back up" makes ONE file (your chats,
@@ -1346,6 +1348,26 @@ key, a server's address), Close and Esc ask once before dropping it - nothing ty
 anywhere. With no provider connected there is no chat to close to: Back leads to the start
 screen, and there is no Close. In a wide window the tabs stay under the header; on a phone only
 the header stays.
+
+## Tools
+
+Settings → App and data → **Tools** has a switch for each tool that runs here, in the browser,
+for free. All three are on by default; switch one off and the assistant does not get it at all -
+not in the instruction, not as a skill, not for a helper. Switch it on again and everything is
+back.
+
+- **Run JavaScript** - small programs in a sandbox (`run_js`) for exact results: arithmetic,
+  dates, counting, parsing. Off, the assistant computes in its head or with SQL.
+- **SQL tables** - an SQLite database in memory (`run_sql`, `sql_tables`, `sql_load_file`) for
+  data in rows and columns. Its tables last for one task.
+- **Files** - the workspace: what you attach is kept in this browser, the assistant can list,
+  read, write and search your files (`fs_*`, `search_files`, PDF to Markdown, picture to SVG,
+  audio files transcribed, a voice made from a recording), and the Files panel shows them. Off,
+  an attachment still goes with your message to the model, but it is not kept; the Files panel
+  and its button are gone; a long PDF reaches the model as its beginning only, and the assistant
+  says so; pictures it makes still appear in the chat. **Turning Files off deletes nothing**: your
+  files stay in this browser and are there again when you turn it back on (to delete them, use
+  the Files panel or "Delete everything on this device"). Searching your past chats goes on.
 
 ## Appearance
 

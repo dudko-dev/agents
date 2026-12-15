@@ -1,0 +1,505 @@
+// Everything the settings panels control - a port of the web demo's `settings.ts`: the same
+// fields with the same meaning, the defaults, and what is kept on the device.
+//
+// Kept in the demo's database (sembast, the record `settings`): `{ v, set }`, where `set` holds
+// only what the person changed, so a later change of the defaults reaches a returning person by
+// itself. NEVER a key: keys are in the vault (`ProviderCredentialStore`). What is written is
+// built field by field from the known settings (`storableSettings`), and a text that looks like
+// a credential is not written at all - a guard, tested in `test/settings_store_test.dart`.
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
+    show agentLabelLocales, chatPresetIds, credentialOriginOf, thinkingChoices;
+import 'package:sembast/sembast.dart';
+
+import 'models.dart';
+
+/// The panel's thinking levels: the web demo's seven, in menu order. `off` leaves the provider's
+/// default, `none` turns thinking off.
+const settingsThinkingChoices = ['off', 'none', 'low', 'medium', 'high', 'xhigh', 'max'];
+
+/// A panel level as the chat's controllers name it (`'auto'` sends nothing, `'off'` = none).
+String controllerThinkingOf(String choice) => switch (choice) {
+  'off' => 'auto',
+  'none' => 'off',
+  _ => thinkingChoices.contains(choice) ? choice : 'auto',
+};
+
+const approvalModes = ['autopilot', 'ask-writes', 'ask-all', 'read-only'];
+const chatSkins = ['default', 'glass'];
+const chatThemes = ['auto', 'light', 'dark'];
+
+/// A tier setting that follows the chosen model (`autoTiers`).
+const tierAuto = 'auto';
+
+/// The model's window when it is not known.
+const demoWindow = 128000;
+
+/// Example skills (agentskills.io shape): the web demo's one that is not about its board or its
+/// chess game.
+final List<Skill> builtinSkills = [
+  Skill(
+    name: 'precise-answers',
+    description: 'Answer from tool results precisely: quote numbers and ids, name the source tool.',
+    content:
+        'When answering from tool results:\n'
+        '- Quote the exact numbers, names and ids the tools returned; never round or paraphrase '
+        'them away.\n'
+        '- Mention which tool (or server) each fact came from in a few words.\n'
+        '- If tools disagree, say so and show both values.',
+    files: [
+      SkillFile(
+        path: 'citation-format.md',
+        content: 'Cite like: "… 42 open tickets (support__count_tickets)".',
+      ),
+    ],
+  ),
+];
+
+const skillTemplate =
+    '---\n'
+    'name: my-skill\n'
+    'description: When the agent should use this skill, in one line.\n'
+    '---\n'
+    '# Instructions\n'
+    '- Step-by-step guidance the agent follows when the skill applies.\n';
+
+/// A SKILL.md a person adds is DATA: at most this many characters of it are read.
+const maxSkillMarkdownChars = 20000;
+
+/// At most this many skills of the person's own.
+const maxCustomSkills = 24;
+
+/// A SKILL.md as a skill of the person's own. Refused: more than [maxSkillMarkdownChars], no
+/// frontmatter, a bad name (the core's rule), a credential in it. Nothing in the text is
+/// followed: no file it names is read, no address fetched - the skill is its name, its
+/// description and its instructions.
+Skill parseHostSkill(String markdown) {
+  if (markdown.length > maxSkillMarkdownChars) {
+    throw FormatException(
+      'the SKILL.md is too long (${markdown.length} characters; at most $maxSkillMarkdownChars)',
+    );
+  }
+  final Skill parsed;
+  try {
+    parsed = parseSkillMarkdown(markdown);
+  } on ArgumentError catch (e) {
+    throw FormatException('${e.message}');
+  }
+  final secret = findSecret('${parsed.description}\n${parsed.content}');
+  if (secret != null) {
+    throw FormatException('the SKILL.md holds $secret: a skill is no place for a key');
+  }
+  // A new object with the three fields only: nothing else of the parse travels on.
+  return Skill(name: parsed.name, description: parsed.description, content: parsed.content);
+}
+
+/// Where a SKILL.md may be imported from: an https address without credentials in it. Null when
+/// [text] is not one.
+Uri? skillImportUrl(String text) {
+  final uri = Uri.tryParse(text.trim());
+  if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+    return null;
+  }
+  return uri;
+}
+
+/// Everything the panels control.
+class DemoSettings {
+  const DemoSettings._(this._set);
+
+  /// The defaults with [overrides] (only known, well-formed fields are taken).
+  factory DemoSettings([Map<String, Object?> overrides = const {}]) =>
+      DemoSettings._(Map.unmodifiable(_knownOnly(overrides)));
+
+  final Map<String, Object?> _set;
+
+  /// What the person changed (what is stored).
+  Map<String, Object?> get overrides => _set;
+
+  T _v<T>(String key) => (_set[key] ?? defaultSettings[key]) as T;
+
+  String get approvalMode => _v('approvalMode');
+  String get thinking => _v('thinking');
+  bool get showThoughts => _v('showThoughts');
+
+  /// Run budget (input + output tokens); 0 = unlimited.
+  int get maxTotalTokens => _v('maxTotalTokens');
+
+  /// Tool calls per run; 0 = unlimited.
+  int get maxToolCalls => _v('maxToolCalls');
+
+  /// Executed steps per run.
+  int get maxIterations => _v('maxIterations');
+
+  /// Tool-calling rounds inside one step.
+  int get maxStepsPerTask => _v('maxStepsPerTask');
+  bool get autoCompact => _v('autoCompact');
+
+  /// No replanning and no separate final answer.
+  bool get fastAnswers => _v('fastAnswers');
+
+  /// The window compaction works with; 0 = the model's own.
+  int get contextWindowTokens => _v('contextWindowTokens');
+  List<String> get enabledSkills => List<String>.from(_v<List<Object?>>('enabledSkills'));
+  List<Skill> get customSkills => [for (final s in _v<List<Object?>>('customSkills')) ?_skillOf(s)];
+
+  /// The agent writes lessons down as skills of its own (the notebook).
+  bool get learning => _v('learning');
+
+  /// The composer's thinking chip.
+  bool get thinkingChip => _v('thinkingChip');
+
+  /// Files and pictures attached to a message.
+  bool get attachments => _v('attachments');
+
+  /// The composer's microphone (the platform's speech recognition).
+  bool get dictation => _v('dictation');
+
+  /// The composer's slash commands.
+  bool get commands => _v('commands');
+
+  /// `/orchestrate`: a message run as a graph of agents.
+  bool get orchestrate => _v('orchestrate');
+
+  /// The context meter (shown when a token budget is set).
+  bool get contextMeter => _v('contextMeter');
+
+  /// The person's MCP servers: their tools, their questions, their panel.
+  bool get mcp => _v('mcp');
+
+  /// The apps of MCP servers, drawn in the chat.
+  bool get mcpApps => _v('mcpApps');
+
+  /// The model may fetch from the network (`web_fetch`), from [egressHosts] only.
+  bool get egress => _v('egress');
+
+  /// The hosts as the person typed them (commas or spaces between).
+  String get egressAllow => _v('egressAllow');
+
+  /// The allowed hosts; none = any public https host.
+  List<String> get egressHosts => parseHosts(egressAllow);
+
+  /// The model may start helpers of its own (`spawn_subagent`).
+  bool get helpers => _v('helpers');
+
+  /// The model may ask ONE closed question with buttons (`ask_user`).
+  bool get askUser => _v('askUser');
+
+  /// The decision model answers the replanner's continue / finish. Needs a Google key.
+  bool get decision => _v('decision');
+
+  /// 'auto', '' (none) or a model id.
+  String get tierLight => _v('tierLight');
+  String get tierStrong => _v('tierStrong');
+  bool get showToolCalls => _v('showToolCalls');
+  bool get showUsage => _v('showUsage');
+
+  /// Saved chats on the device + the sidebar.
+  bool get history => _v('history');
+  bool get filesPanel => _v('filesPanel');
+
+  /// The message box holds 4,000 characters; a longer text becomes a file.
+  bool get messageLimit => _v('messageLimit');
+  String get lang => _v('lang');
+  String get skin => _v('skin');
+
+  /// A preset of the chat's look; 'default' = none.
+  String get preset => _v('preset');
+
+  /// 'auto' | 'light' | 'dark'.
+  String get theme => _v('theme');
+
+  DemoSettings update(Map<String, Object?> patch) => DemoSettings({..._set, ...patch});
+
+  /// All skills the person can toggle: the built-in examples and their own.
+  List<Skill> get allSkills => [...builtinSkills, ...customSkills];
+
+  /// The enabled skills an agent gets.
+  List<Skill> get activeSkills => [
+    for (final s in allSkills)
+      if (enabledSkills.contains(s.name)) s,
+  ];
+
+  /// What `put` writes: only this.
+  Map<String, Object?> toStored() => {'v': settingsVersion, 'set': storableSettings(_set)};
+}
+
+/// 2: the chat's feature switches (the thinking chip, attachments, dictation, commands,
+/// `/orchestrate`, the context meter, MCP and its apps). A version 1 record is read as it is: what
+/// it does not have follows the defaults ([migrateSettings]).
+const settingsVersion = 2;
+
+/// A stored record of any version this build knows, as this version's settings map - or null
+/// (another shape, a newer version): then the defaults.
+Map<String, Object?>? migrateSettings(Object? raw) {
+  if (raw is! Map || raw['set'] is! Map) return null;
+  final v = raw['v'];
+  if (v != 1 && v != settingsVersion) return null;
+  // 1 -> 2 added fields only: every one of them has a default, nothing is renamed.
+  return Map<String, Object?>.from(raw['set'] as Map);
+}
+
+/// The demo shows the most the library can do, so every capability the Dart core has is ON by
+/// default (the web demo's rule). Consent stays as this demo had it: ask before a change.
+final Map<String, Object?> defaultSettings = Map.unmodifiable({
+  'approvalMode': 'ask-writes',
+  'thinking': 'off',
+  'showThoughts': true,
+  'maxTotalTokens': 0,
+  'maxToolCalls': 0,
+  'maxIterations': 6,
+  'maxStepsPerTask': 4,
+  'autoCompact': true,
+  'fastAnswers': false,
+  'contextWindowTokens': 0,
+  'enabledSkills': [for (final s in builtinSkills) s.name],
+  'customSkills': const <Object?>[],
+  'learning': true,
+  'egress': true,
+  'egressAllow': 'en.wikipedia.org, api.github.com',
+  'helpers': true,
+  'askUser': true,
+  'decision': true,
+  'tierLight': tierAuto,
+  'tierStrong': tierAuto,
+  'showToolCalls': true,
+  'showUsage': true,
+  'history': true,
+  'filesPanel': true,
+  'messageLimit': true,
+  // The chat's own features, each a switch (version 2 of the record).
+  'thinkingChip': true,
+  'attachments': true,
+  'dictation': true,
+  'commands': true,
+  'orchestrate': true,
+  'contextMeter': true,
+  'mcp': true,
+  'mcpApps': true,
+  'lang': 'en',
+  'skin': 'default',
+  'preset': 'default',
+  // The web demo and the site it lives on are dark.
+  'theme': 'dark',
+});
+
+/// "a.com, *.b.org c.net" as a list of host patterns (the web demo's rule).
+List<String> parseHosts(String text) => [
+  for (final h in text.split(RegExp(r'[\s,;]+')))
+    if (h.trim().isNotEmpty) h.trim(),
+];
+
+Skill? _skillOf(Object? raw) {
+  if (raw is! Map) return null;
+  final name = raw['name'];
+  final description = raw['description'];
+  final content = raw['content'];
+  if (name is! String || description is! String || content is! String) return null;
+  if (!skillNameRe.hasMatch(name) || description.trim().isEmpty) return null;
+  if (content.length > maxSkillMarkdownChars) return null;
+  return Skill(name: name, description: description, content: content);
+}
+
+bool _oneOf(Object? v, List<String> allowed) => v is String && allowed.contains(v);
+bool _intIn(Object? v, int min, int max) => v is int && v >= min && v <= max;
+
+/// Whether [value] is a value the field [key] can hold. A stored value that is not (another
+/// version's, a hand-edited database) follows the default.
+bool _valid(String key, Object? value) => switch (key) {
+  'approvalMode' => _oneOf(value, approvalModes),
+  'thinking' => _oneOf(value, settingsThinkingChoices),
+  'maxTotalTokens' => _intIn(value, 0, 100000000),
+  'maxToolCalls' => _intIn(value, 0, 10000),
+  'maxIterations' => _intIn(value, 1, 20),
+  'maxStepsPerTask' => _intIn(value, 1, 12),
+  'contextWindowTokens' => _intIn(value, 0, 100000000),
+  'enabledSkills' =>
+    value is List &&
+        value.length <= 64 &&
+        value.every((n) => n is String && skillNameRe.hasMatch(n)),
+  'customSkills' =>
+    value is List && value.length <= maxCustomSkills && value.every((s) => _skillOf(s) != null),
+  'tierLight' ||
+  'tierStrong' => value == tierAuto || value == '' || tierModels.any((m) => m.id == value),
+  // Host names: short, and never a credential pasted into the wrong box.
+  'egressAllow' => value is String && value.length <= 500 && findSecret(value) == null,
+  'lang' => _oneOf(value, agentLabelLocales),
+  'skin' => _oneOf(value, chatSkins),
+  'preset' => value == 'default' || _oneOf(value, chatPresetIds),
+  'theme' => _oneOf(value, chatThemes),
+  _ => defaultSettings[key] is bool && value is bool,
+};
+
+Map<String, Object?> _knownOnly(Map<Object?, Object?> value) => {
+  for (final key in defaultSettings.keys)
+    if (value.containsKey(key) && _valid(key, value[key])) key: value[key],
+};
+
+/// What of [set] may be written to the database: the known settings, each a plain value of its
+/// own kind - and a person's skill only as its three texts, never one that holds a credential.
+/// Nothing else can ride along: an unknown field (a key someone put into the map) is dropped.
+Map<String, Object?> storableSettings(Map<String, Object?> set) {
+  final known = _knownOnly(set);
+  final skills = known['customSkills'];
+  if (skills is List) {
+    known['customSkills'] = [
+      for (final s in skills)
+        if (_skillOf(s) case final skill?)
+          if (findSecret('${skill.description}\n${skill.content}') == null)
+            {'name': skill.name, 'description': skill.description, 'content': skill.content},
+    ];
+  }
+  return known;
+}
+
+/// The model picked and what the person typed beside it. Addresses and ids, never a key.
+class ModelChoice {
+  const ModelChoice({
+    this.id = defaultModelId,
+    this.customModelIds = const {},
+    this.ownServerUrl = '',
+    this.backend = '',
+    this.sessions = const {},
+    this.regions = const {},
+  });
+
+  /// A [ModelOption.id].
+  final String id;
+
+  /// The ids typed for the "any model" entries, by option id.
+  final Map<String, String> customModelIds;
+
+  /// Your own OpenAI-compatible server's address.
+  final String ownServerUrl;
+
+  /// An agent-protocol server's address.
+  final String backend;
+
+  /// The session last open on each server, by the server's address: reopened after a restart.
+  /// An id, never a credential.
+  final Map<String, String> sessions;
+
+  /// The region of a provider that has them (`qwen`, `kimi`): one of the core's region values
+  /// (`regionBaseUrl`); absent = its first. Not a secret: the host a key is sent to.
+  final Map<String, String> regions;
+
+  ModelChoice copyWith({
+    String? id,
+    Map<String, String>? customModelIds,
+    String? ownServerUrl,
+    String? backend,
+    Map<String, String>? sessions,
+    Map<String, String>? regions,
+  }) => ModelChoice(
+    id: id ?? this.id,
+    customModelIds: customModelIds ?? this.customModelIds,
+    ownServerUrl: ownServerUrl ?? this.ownServerUrl,
+    backend: backend ?? this.backend,
+    sessions: sessions ?? this.sessions,
+    regions: regions ?? this.regions,
+  );
+
+  Map<String, Object?> toStored() => {
+    'id': id,
+    'customModelIds': {for (final e in customModelIds.entries) e.key: ?storableText(e.value)},
+    'ownServerUrl': storableAddress(ownServerUrl) ?? '',
+    'backend': storableAddress(backend) ?? '',
+    'sessions': {
+      for (final e in sessions.entries)
+        if (storableAddress(e.key) != null) e.key: ?storableText(e.value),
+    },
+    'regions': {
+      for (final e in regions.entries)
+        if (regionProviders.contains(e.key) && regionValid(e.key, e.value)) e.key: e.value,
+    },
+  };
+
+  static ModelChoice fromStored(Object? raw) {
+    if (raw is! Map) return const ModelChoice();
+    final ids = raw['customModelIds'];
+    return ModelChoice(
+      id: raw['id'] is String ? raw['id'] as String : defaultModelId,
+      customModelIds: {
+        if (ids is Map)
+          for (final e in ids.entries)
+            if (e.key is String && e.value is String) e.key as String: e.value as String,
+      },
+      ownServerUrl: raw['ownServerUrl'] is String ? raw['ownServerUrl'] as String : '',
+      backend: raw['backend'] is String ? raw['backend'] as String : '',
+      sessions: {
+        if (raw['sessions'] case final Map<Object?, Object?> sessions)
+          for (final e in sessions.entries)
+            if (e.key is String && e.value is String) e.key as String: e.value as String,
+      },
+      regions: {
+        if (raw['regions'] case final Map<Object?, Object?> regions)
+          for (final e in regions.entries)
+            if (e.key case final String k when regionProviders.contains(k))
+              if (e.value case final String v when regionValid(k, v)) k: v,
+      },
+    );
+  }
+}
+
+/// The providers with a region (the core's `regionBaseUrl`).
+const regionProviders = {'qwen', 'kimi'};
+
+/// A region the core knows for [provider]: anything else never reaches a URL.
+bool regionValid(String provider, String value) {
+  try {
+    regionBaseUrl(provider, value);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// The access token of an agent on a server: its name in the vault and the kind it is saved as.
+/// The vault binds it to the server's origin and answers it for no other.
+const serverCredentialRef = 'agent-server';
+const serverCredentialType = 'agent-server';
+
+/// The origin a server's token is bound to - null when [address] is not an address a token may
+/// go to: https, or http on this computer only, no `user:password@`.
+String? serverOriginOf(String address) => credentialOriginOf(serverCredentialType, address);
+
+/// A typed id as it may be stored: short, and not a credential (a key pasted into the wrong box
+/// is not written down).
+String? storableText(String text) {
+  final t = text.trim();
+  if (t.isEmpty || t.length > 200 || findSecret(t) != null) return null;
+  return t;
+}
+
+/// An address as it may be stored: http(s), no `user:password@` part, no credential in it.
+String? storableAddress(String text) {
+  final t = text.trim();
+  final uri = Uri.tryParse(t);
+  if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http') || uri.host.isEmpty) {
+    return null;
+  }
+  if (uri.userInfo.isNotEmpty || t.length > 500 || findSecret(t) != null) return null;
+  return t;
+}
+
+/// The settings on the device (the demo's sembast database).
+class SettingsStore {
+  SettingsStore(this.db);
+  final Database db;
+  final _records = StoreRef<String, Object?>.main();
+
+  Future<DemoSettings> load() async {
+    final raw = await _records.record('settings').get(db);
+    final set = migrateSettings(raw);
+    return set == null ? DemoSettings() : DemoSettings(set);
+  }
+
+  Future<void> save(DemoSettings settings) =>
+      _records.record('settings').put(db, settings.toStored());
+
+  Future<ModelChoice> loadModel() async =>
+      ModelChoice.fromStored(await _records.record('model').get(db));
+
+  Future<void> saveModel(ModelChoice choice) => _records.record('model').put(db, choice.toStored());
+}

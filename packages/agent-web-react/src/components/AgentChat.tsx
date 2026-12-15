@@ -246,6 +246,12 @@ export interface AgentChatProps {
    * (add `createFileTools(files)` to the agent's tools so it can use it too).
    */
   files?: VirtualFileSystem
+  /**
+   * The Files panel and its header button (default true). Off, `files` is still what the
+   * transcript reads - the pictures and files an answer made, their chips - but the panel is not
+   * offered; give `composer.files: undefined` too when attachments should not be saved there.
+   */
+  showFilesPanel?: boolean
   /** Files panel open at first (default false). */
   defaultFilesOpen?: boolean
   /** Below this width (px) side panels overlay the chat instead of sitting beside it (default 760). */
@@ -603,6 +609,7 @@ const AgentChatInner = ({
   onChatChange,
   showChatNotHere = true,
   files,
+  showFilesPanel = true,
   defaultFilesOpen = false,
   narrowWidth = 760,
   composer,
@@ -713,6 +720,8 @@ const AgentChatInner = ({
   }, [narrow, settled])
   const [historyChoice, setHistoryOpen] = useState<boolean | undefined>(defaultHistoryOpen)
   const historyOpen = historyChoice ?? narrow === false
+  // The panel's file system: none when the host hides the panel (`showFilesPanel`).
+  const panelFiles = showFilesPanel ? files : undefined
   const [filesOpen, setFilesOpen] = useState(defaultFilesOpen)
   // The button that opened an overlay, given the focus back when it closes (Safari does not
   // focus a clicked button, so the active element would not name it).
@@ -737,7 +746,7 @@ const AgentChatInner = ({
   // On a narrow panel an open side panel lies over the chat: a tap beside it (on the scrim) or
   // Esc closes it, as the × does. A key something else already took (a dialog's Esc) is left be.
   const overlayOpen =
-    narrow === true && ((Boolean(chats) && historyOpen) || (Boolean(files) && filesOpen))
+    narrow === true && ((Boolean(chats) && historyOpen) || (Boolean(panelFiles) && filesOpen))
   const closeOverlays = () => {
     setHistoryOpen(false)
     setFilesOpen(false)
@@ -817,7 +826,7 @@ const AgentChatInner = ({
   const scrimRef = useRef<HTMLDivElement>(null)
   // The side panels and the shade stay drawn while they close (their exit animation).
   const historyShown = usePresence(Boolean(chats) && historyOpen, sidebarRef, settled)
-  const filesShown = usePresence(Boolean(files) && filesOpen, filesRef, settled)
+  const filesShown = usePresence(Boolean(panelFiles) && filesOpen, filesRef, settled)
   const scrimShown = usePresence(overlayOpen, scrimRef, settled)
   const motionAttr = motionAttribute(motion)
   const skinAttr = skinAttribute(skin)
@@ -1099,7 +1108,7 @@ const AgentChatInner = ({
             <UsageBadge usage={agent.totalUsage} compact={narrow !== false} />
           </span>
         )}
-        {files && (
+        {panelFiles && (
           <button
             type="button"
             className={cx('awr-iconbtn', filesOpen && 'is-on')}
@@ -1229,7 +1238,7 @@ const AgentChatInner = ({
               showNamedFiles={showNamedFiles}
               files={files}
               htmlPreview={htmlPreview}
-              onShowFiles={files ? showFiles : undefined}
+              onShowFiles={panelFiles ? showFiles : undefined}
               renderFile={renderFile}
               renderFileContent={renderFileContent}
               renderMedia={renderMedia}
@@ -1395,7 +1404,7 @@ const AgentChatInner = ({
           })
         : null}
 
-      {files && filesShown.shown && (
+      {panelFiles && filesShown.shown && (
         <aside
           ref={filesRef}
           className={cx('awr-chat__files', filesShown.className, classNames.files)}
@@ -1404,7 +1413,7 @@ const AgentChatInner = ({
         >
           {/* A picture previewed in Files opens the way the transcript's do. */}
           <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
-            <Files files={files} headerEnd={closeFiles} />
+            <Files files={panelFiles} headerEnd={closeFiles} />
           </ImageViewerProvider>
           {components.FilesPanel && filesCloses === 0 && cornerClose(() => setFilesOpen(false))}
         </aside>

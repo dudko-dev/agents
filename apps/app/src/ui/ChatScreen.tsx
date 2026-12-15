@@ -719,6 +719,8 @@ export const ChatScreen = ({
   onVoiceSettings,
   agent,
   files,
+  workspace = true,
+  runJs = true,
   chats,
   operator,
   connected,
@@ -761,6 +763,14 @@ export const ChatScreen = ({
   agent: UseAgentReturn
   /** The person's files: attachments are saved there, the assistant reads and writes it. */
   files: Workspace
+  /**
+   * The workspace on (Settings → App and data → Tools; default true). Off: no Files panel and no
+   * button for it, attachments go to the model in the message and are NOT kept, no notice of a
+   * file not kept - the pictures an answer made are still shown (they are the image model's).
+   */
+  workspace?: boolean
+  /** run_js on (default true): how the model is told to read the rest of a long PDF. */
+  runJs?: boolean
   chats: UseChatHistoryReturn
   operator: ProviderId
   connected: ProviderId[]
@@ -954,6 +964,9 @@ export const ChatScreen = ({
   const [readings] = useState(() => new ScanReadings())
   useEffect(() => () => readings.stopAll(), [readings])
   // The two workers are the host's (`src/host/`): a host without them attaches a PDF as a file.
+  // How the model reads the rest of a long PDF: nothing is kept with the workspace off.
+  const readerRef = useRef<'run_js' | 'fs_read' | 'none'>('run_js')
+  readerRef.current = !workspace ? 'none' : runJs ? 'run_js' : 'fs_read'
   const convertFile = useMemo(() => {
     const { pdf, scan } = host.workers
     return pdf && scan
@@ -961,6 +974,7 @@ export const ChatScreen = ({
           held,
           t,
           readings,
+          reader: () => readerRef.current,
           readsImages: () => visionRef.current !== false,
           pdfWorker: pdf,
           scanWorker: scan,
@@ -1104,6 +1118,9 @@ export const ChatScreen = ({
       controller={controller}
       files={composerFiles}
       components={{ FilesPanel: WorkspacePanel }}
+      // The workspace off: no Files panel (nor its button); the chat still reads the pictures an
+      // answer made from it.
+      showFilesPanel={workspace}
       // An HTML file is drawn in the React package's sandboxed frame, scripts off (`HTML_PREVIEW`).
       htmlPreview={HTML_PREVIEW}
       // The workspace files an answer names (an attachment, a picture of an earlier turn, what
@@ -1347,8 +1364,11 @@ export const ChatScreen = ({
         // agent reads on with the core's fs_read over this workspace).
         longText: {
           maxInputChars: FILE_LIMITS.maxMessageChars,
-          excerptChars: FILE_LIMITS.maxMessageChars,
+          // Only with the workspace: the whole text is kept there (off, it goes whole).
+          ...(workspace ? { excerptChars: FILE_LIMITS.maxMessageChars } : {}),
         },
+        // The workspace off: the composer keeps nothing - attachments go in the message only.
+        ...(workspace ? {} : { files: undefined }),
         // The mic only with an engine (Settings: Voice); the permission is asked at the tap.
         speech: voice.dictation
           ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }
@@ -1387,7 +1407,7 @@ export const ChatScreen = ({
             )}
             <DeviceImageLine />
             <VoicePendingLine pending={voicePending} onSettings={onVoiceSettings} />
-            <WriteProblem files={files} />
+            {workspace && <WriteProblem files={files} />}
             {readOther && (
               <p className="notice notice--bar" role="status" data-testid="read-other-language">
                 <InfoIcon />

@@ -479,6 +479,18 @@ const es: Catalog = {
   'set.subagents': 'Agentes auxiliares',
   'set.subagentsLead':
     'El asistente puede iniciar ayudantes para partes de una tarea. Funcionan con los mismos modelos, gastan el presupuesto de este chat y piden permiso antes de hacer cambios, igual que el asistente.',
+  'set.tools': 'Herramientas',
+  'set.toolsLead':
+    'Lo que el asistente puede usar en este navegador. Todo es gratis y funciona aquí. Si desactivas una, el asistente no la recibe en absoluto.',
+  'set.runJs': 'Ejecutar JavaScript',
+  'set.runJsLead':
+    'Programas pequeños en un entorno aislado para resultados exactos: aritmética, fechas, recuentos, análisis de datos. Un programa no tiene acceso a la red.',
+  'set.runSql': 'Tablas SQL',
+  'set.runSqlLead':
+    'Una base de datos en memoria para datos en filas y columnas: totales, agrupaciones, clasificaciones. Sus tablas duran una tarea.',
+  'set.workspace': 'Archivos',
+  'set.workspaceLead':
+    'Lo que adjuntas se guarda en este navegador, el asistente puede leer tus archivos y guardar otros nuevos, y el panel Archivos los muestra. Desactivado, un adjunto sigue yendo con tu mensaje pero no se guarda, y el asistente no puede leer ni guardar archivos. Desactivarlo no borra nada: tus archivos se quedan y vuelven cuando lo actives.',
   'set.data': 'Tus datos',
   'set.dataText':
     'Las claves, los chats y los ajustes se quedan en este navegador. Tus mensajes solo van a los proveedores cuyos modelos responden en el chat, cada uno con su propia clave.',

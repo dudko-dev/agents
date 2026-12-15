@@ -477,6 +477,18 @@ const ptBR: Catalog = {
   'set.subagents': 'Agentes auxiliares',
   'set.subagentsLead':
     'O assistente pode iniciar ajudantes para partes de uma tarefa. Eles usam os mesmos modelos, gastam o orçamento deste chat e pedem permissão antes de fazer alterações, assim como o assistente.',
+  'set.tools': 'Ferramentas',
+  'set.toolsLead':
+    'O que o assistente pode usar neste navegador. Tudo é gratuito e roda aqui. Se você desligar uma, o assistente não a recebe de jeito nenhum.',
+  'set.runJs': 'Executar JavaScript',
+  'set.runJsLead':
+    'Pequenos programas em um ambiente isolado para resultados exatos: contas, datas, contagens, leitura de dados. Um programa não tem acesso à rede.',
+  'set.runSql': 'Tabelas SQL',
+  'set.runSqlLead':
+    'Um banco de dados na memória para dados em linhas e colunas: totais, agrupamentos, rankings. Suas tabelas duram uma tarefa.',
+  'set.workspace': 'Arquivos',
+  'set.workspaceLead':
+    'O que você anexa fica guardado neste navegador, o assistente pode ler seus arquivos e salvar novos, e o painel Arquivos os mostra. Desligado, um anexo ainda vai com sua mensagem, mas não é guardado, e o assistente não pode ler nem salvar arquivos. Desligar não apaga nada: seus arquivos ficam e voltam quando você ligar de novo.',
   'set.data': 'Seus dados',
   'set.dataText':
     'Chaves, chats e configurações ficam neste navegador. Suas mensagens só vão para os provedores cujos modelos respondem no chat, cada um com a própria chave.',

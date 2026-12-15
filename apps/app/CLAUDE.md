@@ -1198,6 +1198,28 @@ its own.
   `/app/assets/` and no other host - and under `test:e2e:site`, zero CSP violations
   (`ONDEVICE_RENDERS=<dir>` writes the renders, with the real catalogue's sizes). What no test here
   sees: a real model's quality and speed, and iOS.
+- **Tools the person can switch off** (`agent/features.ts`, Settings → App and data → Tools,
+  `ui/Settings.tsx`' `ToolsSection`): `settings.runJs` / `runSql` / `workspace`, each added
+  without a version (absent = ON, only `false` is off; the backup schema carries them). The
+  owner's call: OFF MEANS ABSENT - `withFeatures` takes the tools out of what the agent gets
+  (`allTools`, the knowledge and voice tools; a helper's `tools` are the same set), the core is
+  given no `sandbox` without `run_js` and `excludedTools` (`excludedFor`: `run_js`; the core's own
+  `transcribe_audio` with files off), `builtinSkillsFor` drops the feature's built-in skill (the
+  chat's skills AND Settings → Skills' list), `agentRules(…, features)` names no rule of a tool
+  that is off, and the instruction never names it (`headTemplate(f)` / `compactHeadTemplate(f)`;
+  with everything on it is byte for byte the instruction before - `tests/features.test.ts`).
+  Files off (`workspace`): the `fs_*` tools and every tool on a workspace file (`WORKSPACE_TOOLS`:
+  `sql_load_file`, `pdf_to_markdown`, `vectorize_image`, `search_files`, `transcribe_audio`,
+  `make_voice`) gone, no reference pictures (`imageInputs`), the React package's
+  `showFilesPanel={false}` (panel and button), the composer's `files: undefined` (an attachment
+  goes with the message and is not kept), no long-text excerpt, no write-problem notice, a long
+  PDF's excerpt says the rest is not kept (`pdfAttachment`'s `reader: 'none'`; `fs_read` with
+  `run_js` off). Generated pictures still go to `/media` (the core's media files) and show.
+  TURNING FILES OFF DELETES NOTHING - memory's way ("what is kept stays"), not local search's (its
+  index is derived and deleted when off): the files are the person's own, and the switch says so
+  (`set.workspaceLead`). `features.ts` imports nothing (Settings reads it); its tool names are held
+  to their modules' constants by the test. Guards: `tests/features.test.ts`,
+  `e2e/tool-switches.spec.ts` (`TOOLS_RENDERS=<dir>`).
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
   free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
   the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the

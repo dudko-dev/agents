@@ -240,7 +240,10 @@ names - public, for a canvas of your own.
 the controller's own level - below), `transcript: TranscriptOptions(showActivity, showToolCalls,
 showUsage, showThoughts, showPlan, activityOpen, showGraph)`; and builders that get the default as
 `fallback`: `headerBuilder`, `messageBuilder`, `toolCallBuilder`, `approvalBuilder`,
-`questionBuilder`, `composerBuilder`, `emptyState`.
+`questionBuilder`, `composerBuilder`, `emptyState`. The header also takes a host's own parts,
+as the web's `slots`: `headerStart` (before the title: a brand) and `headerEnd` (after the files
+button: a Settings gear), and `headerStyle` (`ChatHeaderStyle`: its margin, padding, decoration,
+height and gap - what a web host does with CSS on `.awr-chat__header`, e.g. a service bar's pill).
 
 **Accessibility**: the controls are the web's sizes - with a mouse 30 px icon buttons and 28 px
 chips, on a touch screen (Android, iOS; `coarsePointer:` to say otherwise) 38 px icon buttons and

@@ -56,6 +56,13 @@ import type { ModelFailure } from './use-unavailable.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
+import {
+  ALL_FEATURES,
+  excludedFor,
+  featuresKey,
+  withFeatures,
+  type ToolFeatures,
+} from './features.ts'
 import { seesToolPictures, withHostInstruction, withHostRules } from '../host/merge.ts'
 import type { PictureChoice } from '../state/settings.ts'
 import {
@@ -245,8 +252,16 @@ export const useAppAgent = (options: {
    * whose window is compact. Absent: off (the app passes the setting, on by default).
    */
   subagents?: boolean
+  /**
+   * The tools of Settings → App and data → Tools (`features.ts`): one switched off is not given
+   * to the agent at all - nor to a helper -, the core gets no `sandbox` without `run_js`, the
+   * consent rules and the instruction do not name it. Absent: all on.
+   */
+  features?: ToolFeatures
 }) => {
   const { picks, image, transcription, listings, versions } = options
+  const features = options.features ?? ALL_FEATURES
+  const featureKey = featuresKey(features)
   // The model the person chose to write the summaries (Advanced), built like the roles'.
   const summariserPick = options.tuning?.prefs?.summariser
   // The helpers' profiles: from the listings of more than one provider (none with one).
@@ -424,7 +439,7 @@ export const useAppAgent = (options: {
   )
   // PDF → Markdown and raster → SVG only where the host names their workers (`src/host/`: the
   // web app; their licence covers agent.dudko.dev/app/ only).
-  const [tools] = useState(() => {
+  const [allTools] = useState(() => {
     const { pdf, vectorize } = host.workers
     return {
       ...createFileTools(files),
@@ -434,6 +449,13 @@ export const useAppAgent = (options: {
         : {}),
     }
   })
+  // Without the tools of the features the person switched off (`features.ts`).
+  const tools = useMemo(
+    () => withFeatures(allTools, features),
+    // `featureKey` stands for the switches.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allTools, featureKey],
+  )
   // The core's transcript, with the view `fit-history.ts` sets when the chat moves to a model
   // whose window cannot hold it (the whole transcript stays underneath).
   const [memory] = useState(() => new FittingStore(new IndexedDBStore({ dbName: STORAGE.core })))
@@ -450,7 +472,7 @@ export const useAppAgent = (options: {
   // The search of the person's files and chats: its three tools, on the page's one index. The
   // chat a run is in (the agent's session) is left out of `search_chats`.
   const session = useRef<string | undefined>(undefined)
-  const [knowledgeTools] = useState(() =>
+  const [allKnowledgeTools] = useState(() =>
     createKnowledgeTools({
       index: options.knowledge.index,
       chats: options.knowledge.chats,
@@ -462,7 +484,7 @@ export const useAppAgent = (options: {
   // tool, a page or an MCP server wrote (`voice-clone/tool.ts`).
   const ownServerRef = useRef(options.ownServer)
   ownServerRef.current = options.ownServer
-  const [voiceTools] = useState(() =>
+  const [allVoiceTools] = useState(() =>
     createVoiceTools({
       clips: getPersonClips(),
       chat: () => session.current,
@@ -479,6 +501,19 @@ export const useAppAgent = (options: {
           ownVoices: [...stored.ownVoices.filter((v) => v.name !== voice.name), voice],
         })),
     }),
+  )
+
+  // The workspace off: no `search_files` (the person's files are not the agent's) and no
+  // `make_voice` (the person's recording is not kept as a file to make a voice of).
+  const knowledgeTools = useMemo(
+    () => withFeatures(allKnowledgeTools, features),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allKnowledgeTools, featureKey],
+  )
+  const voiceTools = useMemo(
+    () => withFeatures(allVoiceTools, features),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allVoiceTools, featureKey],
   )
 
   // The host's part of the run (`src/host/`: the browser's tabs and pages in the Chrome
@@ -537,6 +572,7 @@ export const useAppAgent = (options: {
     extras.localSearch,
     imageMaker,
     compact,
+    features,
   )
   // Without the converters (a host that names no worker for them) neither tool is named.
   const instruction = withHostInstruction(
@@ -611,7 +647,8 @@ export const useAppAgent = (options: {
   // the Settings model (the registry's ready default).
   const transcribeRouter = useMemo(
     () =>
-      ready?.transcription
+      // It reads audio files of the workspace: none with the workspace off.
+      ready?.transcription && features.workspace
         ? createTranscribeRouter({
             registry: registrySnapshot,
             ledger,
@@ -629,7 +666,7 @@ export const useAppAgent = (options: {
           })
         : undefined,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ready],
+    [ready, features.workspace],
   )
   // The chip on a level: the models' own fine thinking stays out of the config (`tuneConfig`).
   const chatThinking = (options.thinking ?? 'auto') !== 'auto'
@@ -685,11 +722,19 @@ export const useAppAgent = (options: {
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
-      sandbox: {
-        worker: () =>
-          new Worker(new URL('../sandbox.worker.ts', import.meta.url), { type: 'module' }),
-        ...SANDBOX_LIMITS,
-      },
+      // Without run_js (Settings → App and data → Tools) no sandbox at all: the core loads none of it.
+      ...(features.runJs
+        ? {
+            sandbox: {
+              worker: () =>
+                new Worker(new URL('../sandbox.worker.ts', import.meta.url), { type: 'module' }),
+              ...SANDBOX_LIMITS,
+            },
+          }
+        : {}),
+      // And the second lock: what the core would mount itself of a feature that is off (`run_js`;
+      // its own `transcribe_audio` over the workspace's audio files).
+      ...(excludedFor(features).length ? { excludedTools: excludedFor(features) } : {}),
       // `generate_image`: only with an image model; the file goes to the workspace's /media. A
       // model that takes reference pictures gets the person's (`images`: files of the workspace,
       // read by the core in the same call - no card of their own: they go to the image provider
@@ -707,7 +752,9 @@ export const useAppAgent = (options: {
               ...(ready.image
                 ? {
                     imageModel: ready.image,
-                    imageInputs: !isDeviceImage(image) && Boolean(image?.references),
+                    // The person's pictures are files of the workspace: none with it off.
+                    imageInputs:
+                      features.workspace && !isDeviceImage(image) && Boolean(image?.references),
                     fitReference: FIT_REFERENCE,
                   }
                 : {}),
@@ -758,14 +805,18 @@ export const useAppAgent = (options: {
       toolApproval: {
         mode: options.approvalMode,
         rules: withHostRules(
-          agentRules(extras.mcp.rules, [
-            ...Object.keys(tools),
-            ...Object.keys(hosted?.tools ?? {}),
-            HELPER_TOOL,
-            ...Object.keys(memoryTools),
-            ...Object.keys(knowledgeTools),
-            ...Object.keys(voiceTools),
-          ]),
+          agentRules(
+            extras.mcp.rules,
+            [
+              ...Object.keys(tools),
+              ...Object.keys(hosted?.tools ?? {}),
+              HELPER_TOOL,
+              ...Object.keys(memoryTools),
+              ...Object.keys(knowledgeTools),
+              ...Object.keys(voiceTools),
+            ],
+            features,
+          ),
           hosted?.rules,
         ),
       },
@@ -799,6 +850,8 @@ export const useAppAgent = (options: {
       hosted,
       options.ownServer,
       voiceTools,
+      tools,
+      featureKey,
     ],
   )
   // The person's fine settings over it: the same object when none is set (Auto is today's).
@@ -837,6 +890,7 @@ export const useAppAgent = (options: {
       // only when it changes - none at all for a person with no fine thinking set.
       JSON.stringify(config.stageThinking ?? null),
       options.subagents ? 'spawn' : '',
+      featureKey,
     ],
   })
   session.current = agent.sessionId
