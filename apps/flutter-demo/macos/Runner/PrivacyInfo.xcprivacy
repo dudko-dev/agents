@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The app's privacy manifest. No tracking and no tracking domains. No data types collected: the
+  app has no server of its own; what the person writes goes from the device straight to the
+  provider or server they connected, with their own key, after a consent in the app.
+  Required-reason APIs used by the app's own code and the C it compiles in:
+  - File timestamp: stat / fstat / lstat in the vendored SQLite (packages/agent-dart-sqlite,
+    third_party/sqlite/sqlite3.c) and dart:io on files in the app's container (C617.1), and on
+    a file the person picked themselves - a model file, an attachment (3B52.1).
+  - Disk space: statfs / fstatfs / fstatvfs in the vendored SQLite (E174.1).
+  The plugins and the engine's frameworks ship their own manifests.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+				<string>3B52.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryDiskSpace</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>E174.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
