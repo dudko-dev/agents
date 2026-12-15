@@ -28,14 +28,19 @@ const writeCustomModelId = (id: string) => {
 // The chosen model survives a reload (the weights of a local one are in the browser's cache, so
 // loading it again is quick - but only if the page still knows which one it was).
 const MODEL_KEY = 'agent-web-demo:model'
+/** The model of a first visit, and of a visit whose stored choice the list no longer has. */
+const DEFAULT_MODEL_ID = 'google-flash'
+// A stored id that is not in the list - a local model the demo offered once and took out - is
+// forgotten, and the picker is on the default: never an empty select, never a model that is gone.
 const readModelId = (): string => {
   try {
     const id = localStorage.getItem(MODEL_KEY)
     if (id && MODELS.some((m) => m.id === id)) return id
+    if (id) localStorage.removeItem(MODEL_KEY)
   } catch {
     /* private mode */
   }
-  return 'google-flash'
+  return DEFAULT_MODEL_ID
 }
 
 // What a local runtime says once the GPU has dropped the model. The browser takes the device
@@ -55,7 +60,10 @@ export const useDemoModel = () => {
       /* private mode */
     }
   }
-  const model = MODELS.find((m) => m.id === modelId) ?? MODELS[0]
+  const model =
+    MODELS.find((m) => m.id === modelId) ??
+    MODELS.find((m) => m.id === DEFAULT_MODEL_ID) ??
+    MODELS[0]
   const local = isLocal(model)
   // OpenRouter's "any model": the id the user typed (remembered).
   const [customModelId, setCustomModelIdState] = useState(() =>
@@ -68,9 +76,8 @@ export const useDemoModel = () => {
   const cloudModelId = model.customModel ? customModelId.trim() || model.model : model.model
 
   const credentials = useCredentials()
-  // One hook for every on-device runtime: WebLLM, the browser's built-in model,
-  // transformers.js (local-engines.ts). WebLLM models load with their own
-  // window, not WebLLM's 4096 default.
+  // One hook for every on-device runtime: WebLLM and the browser's built-in model
+  // (local-engines.ts). WebLLM models load with their own window, not WebLLM's 4096 default.
   const localModel = useLocalModel(model.model, engineFor(model), {
     contextWindowTokens: model.runtime === 'web-llm' ? model.contextWindow : undefined,
   })
