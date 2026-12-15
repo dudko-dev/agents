@@ -6,6 +6,7 @@
 // the key is read from the [CredentialStore] at each call and sent in a header only: never in a
 // URL, an error or a log. Every rule has a `guard:` test in `test/providers_listing_test.dart`.
 
+import 'anthropic.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -620,7 +621,11 @@ Future<Listing> listModels(String provider, ListingConfig config, {int? now}) as
             'limit': '1000',
             if (after.isNotEmpty) 'after_id': after,
           });
-          final body = await get('$url', {'x-api-key': key, 'anthropic-version': '2023-06-01'});
+          final body = await get('$url', {
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+            ...anthropicBrowserAccess,
+          });
           models.addAll(parseAnthropicModels(body));
           final more = body is Map ? body['has_more'] : null;
           final last = body is Map ? body['last_id'] : null;

@@ -151,7 +151,9 @@ final Map<String, ProviderFactory> _providers = {
     modelId: spec.model,
     apiKey: key,
     baseURL: spec.baseURL,
-    headers: spec.headers ?? const {},
+    // Anthropic refuses a browser's call without this opt-in (Flutter web); the web core sends
+    // it on every platform too. Host headers may override it.
+    headers: {...anthropicBrowserAccess, ...?spec.headers},
     client: client,
   ),
   'google': (spec, key, {required clientName, client}) => GoogleModel(
