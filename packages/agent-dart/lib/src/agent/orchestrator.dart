@@ -571,6 +571,7 @@ Future<NodeAnswer> runAgentNode(
       // The network only through the run's own tool objects, picked by name.
       'egress',
       'search',
+      'sandbox',
       'media',
     },
   );
