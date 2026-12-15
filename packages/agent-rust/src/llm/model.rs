@@ -16,6 +16,119 @@ pub enum OutputKind {
     Json,
     ErrorText,
     ErrorJson,
+    /// Parts: text and files / pictures (the AI SDK's `{ type: 'content' }`): `value` is the
+    /// array of parts in the SDK's shape - see [`ToolContentPart`].
+    Content,
+}
+
+impl OutputKind {
+    /// The AI SDK's name of the kind (`text`, `json`, `error-text`, `error-json`, `content`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            OutputKind::Text => "text",
+            OutputKind::Json => "json",
+            OutputKind::ErrorText => "error-text",
+            OutputKind::ErrorJson => "error-json",
+            OutputKind::Content => "content",
+        }
+    }
+
+    /// The kind an SDK name names.
+    pub fn from_name(name: &str) -> Option<OutputKind> {
+        Some(match name {
+            "text" => OutputKind::Text,
+            "json" => OutputKind::Json,
+            "error-text" => OutputKind::ErrorText,
+            "error-json" => OutputKind::ErrorJson,
+            "content" => OutputKind::Content,
+            _ => return None,
+        })
+    }
+}
+
+/// One part of a tool result shown as content: text, or a file (a picture, a PDF) the model
+/// reads - what a tool's `to_model_output` returns to show the model a picture it made or read.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ToolContentPart {
+    Text(String),
+    File {
+        /// A full media type (`image/png`): nothing is detected from the bytes here.
+        media_type: String,
+        data: ToolFileData,
+        filename: Option<String>,
+    },
+}
+
+/// What a file part of a tool result carries.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ToolFileData {
+    /// The bytes, base64 (no `data:` prefix).
+    Base64(String),
+    /// A URL the provider reads (this crate fetches nothing).
+    Url(String),
+}
+
+impl ToolContentPart {
+    /// A picture as base64.
+    pub fn image(base64: impl Into<String>, media_type: impl Into<String>) -> Self {
+        ToolContentPart::File {
+            media_type: media_type.into(),
+            data: ToolFileData::Base64(base64.into()),
+            filename: None,
+        }
+    }
+
+    /// The part in the AI SDK's shape (`{type:'text',text}`, `{type:'file',mediaType,data:{type:
+    /// 'data'|'url',...},filename?}`).
+    pub fn to_value(&self) -> Value {
+        match self {
+            ToolContentPart::Text(text) => serde_json::json!({"type": "text", "text": text}),
+            ToolContentPart::File {
+                media_type,
+                data,
+                filename,
+            } => {
+                let mut o = Map::new();
+                o.insert("type".into(), "file".into());
+                o.insert("mediaType".into(), media_type.clone().into());
+                o.insert(
+                    "data".into(),
+                    match data {
+                        ToolFileData::Base64(d) => serde_json::json!({"type": "data", "data": d}),
+                        ToolFileData::Url(u) => serde_json::json!({"type": "url", "url": u}),
+                    },
+                );
+                if let Some(f) = filename {
+                    o.insert("filename".into(), f.clone().into());
+                }
+                Value::Object(o)
+            }
+        }
+    }
+
+    /// A part read back from the SDK's shape; `None` for anything else.
+    pub fn from_value(v: &Value) -> Option<ToolContentPart> {
+        match v.get("type")?.as_str()? {
+            "text" => Some(ToolContentPart::Text(v.get("text")?.as_str()?.to_string())),
+            "file" => {
+                let data = v.get("data")?;
+                let data = match data.get("type")?.as_str()? {
+                    "data" => ToolFileData::Base64(data.get("data")?.as_str()?.to_string()),
+                    "url" => ToolFileData::Url(data.get("url")?.as_str()?.to_string()),
+                    _ => return None,
+                };
+                Some(ToolContentPart::File {
+                    media_type: v.get("mediaType")?.as_str()?.to_string(),
+                    data,
+                    filename: v
+                        .get("filename")
+                        .and_then(Value::as_str)
+                        .map(str::to_string),
+                })
+            }
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -32,6 +145,41 @@ impl ToolResultOutput {
 
     pub fn is_error(&self) -> bool {
         matches!(self.kind, OutputKind::ErrorText | OutputKind::ErrorJson)
+    }
+
+    /// A result shown as parts: text and files / pictures.
+    pub fn content(parts: Vec<ToolContentPart>) -> Self {
+        ToolResultOutput {
+            kind: OutputKind::Content,
+            value: Value::Array(parts.iter().map(ToolContentPart::to_value).collect()),
+        }
+    }
+
+    /// The parts of a `content` result (a part of another shape is left out); `None` for any
+    /// other kind.
+    pub fn content_parts(&self) -> Option<Vec<ToolContentPart>> {
+        if self.kind != OutputKind::Content {
+            return None;
+        }
+        Some(
+            self.value
+                .as_array()
+                .map(|a| a.iter().filter_map(ToolContentPart::from_value).collect())
+                .unwrap_or_default(),
+        )
+    }
+
+    /// The result as the journal keeps it: `{type, value}`.
+    pub fn to_record(&self) -> Value {
+        serde_json::json!({"type": self.kind.as_str(), "value": self.value})
+    }
+
+    /// A result the journal kept (`{type, value}`); `None` when it is not one.
+    pub fn from_record(v: &Value) -> Option<ToolResultOutput> {
+        Some(ToolResultOutput {
+            kind: OutputKind::from_name(v.get("type")?.as_str()?)?,
+            value: v.get("value").cloned().unwrap_or(Value::Null),
+        })
     }
 }
 

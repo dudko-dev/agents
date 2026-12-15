@@ -1,6 +1,7 @@
 // GENERATED from packages/agent-dart/lib/src/providers/{google_thinking,openai_reasoning}.dart
 // (themselves copies of the AI SDK's model catalogs, row for row) - do not edit by hand: change
-// the Dart tables together with the SDK's, then port the rows.
+// the Dart tables together with the SDK's, then port the rows. `GOOGLE_FUNCTION_RESPONSE_PARTS`
+// is copied from `@ai-sdk/google` 4.0.139's catalog itself (the Dart port has none).
 #![cfg_attr(rustfmt, rustfmt_skip)]
 
 /// What a Gemini model takes for thinking: named levels, or a token budget (min, max).
@@ -165,4 +166,59 @@ pub const OPENAI_NO_FUNCTION_TOOLS_WITH_REASONING: &[&str] = &[
     "gpt-5.4",
     "gpt-5.4-mini",
     "gpt-5.4-nano",
+];
+
+/// Whether a listed Gemini model takes files in a function response (the catalog's
+/// `functionTools` has `multimodal-responses`) - from `@ai-sdk/google` 4.0.139 itself (the Dart
+/// port has no such table): an id not listed goes by `uses_gemini3_features`.
+pub const GOOGLE_FUNCTION_RESPONSE_PARTS: &[(&str, bool)] = &[
+    ("gemini-nano-banana-3", false),
+    ("gemini-nano-banana-2.1", false),
+    ("gemini-4-argon", true),
+    ("gemini-4-carbon", true),
+    ("gemini-4-hydrogen", true),
+    ("gemini-4-neon", true),
+    ("gemini-3.8-flash", true),
+    ("gemini-3.7-flash", true),
+    ("gemini-3.6-flash", true),
+    ("gemini-3.5-flash", true),
+    ("gemini-3.5-flash-lite", true),
+    ("gemini-3.1-pro-preview", true),
+    ("gemini-3.1-flash-image-preview", true),
+    ("gemini-3.1-flash-lite-preview", true),
+    ("gemini-3-pro-preview", true),
+    ("gemini-3-pro-image-preview", true),
+    ("gemini-3-flash-preview", true),
+    ("gemini-2.5-pro", false),
+    ("gemini-2.5-flash", false),
+    ("gemini-2.5-flash-lite", false),
+    ("gemini-2.5-flash-lite-preview-06-17", false),
+    ("gemini-2.0-flash", false),
+    ("aqa", false),
+    ("deep-research-max-preview-04-2026", false),
+    ("deep-research-preview-04-2026", false),
+    ("deep-research-pro-preview-12-2025", false),
+    ("gemini-2.0-flash-001", false),
+    ("gemini-2.0-flash-lite", false),
+    ("gemini-2.0-flash-lite-001", false),
+    ("gemini-2.5-computer-use-preview-10-2025", false),
+    ("gemini-2.5-flash-image", false),
+    ("gemini-2.5-flash-native-audio-latest", false),
+    ("gemini-2.5-flash-native-audio-preview-09-2025", false),
+    ("gemini-2.5-flash-native-audio-preview-12-2025", false),
+    ("gemini-2.5-flash-preview-tts", false),
+    ("gemini-2.5-pro-preview-tts", false),
+    ("gemini-3.1-flash-tts-preview", true),
+    ("gemini-3.1-pro-preview-customtools", true),
+    ("gemini-flash-latest", true),
+    ("gemini-flash-lite-latest", true),
+    ("gemini-pro-latest", true),
+    ("gemini-robotics-er-1.5-preview", false),
+    ("gemma-3-12b-it", false),
+    ("gemma-3-1b-it", false),
+    ("gemma-3-27b-it", false),
+    ("gemma-3-4b-it", false),
+    ("gemma-3n-e2b-it", false),
+    ("gemma-3n-e4b-it", false),
+    ("nano-banana-pro-preview", false),
 ];

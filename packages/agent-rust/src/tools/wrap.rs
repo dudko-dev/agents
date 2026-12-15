@@ -12,7 +12,9 @@ use crate::tools::approval::{
     ApprovalEvents, ApprovalState, GatedCall, PARKED_REASON, ToolPermission, gate_tool_call_in,
 };
 use crate::tools::ask_user::AskUserChannel;
-use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, default_model_output};
+use crate::tools::tool::{
+    AgentTool, ModelOutputArgs, ToolCallContext, ToolSet, default_model_output,
+};
 use crate::tools::wait_clock::WaitClock;
 use crate::util::{len16, take16};
 use std::collections::HashSet;
@@ -31,27 +33,60 @@ fn truncated(s: &str, max: usize) -> String {
     }
 }
 
-/// A tool result as the MODEL reads it, at most `max_chars` long (0 = no cap). The trace and the
-/// events keep the whole result.
-pub fn limit_model_output(output: &serde_json::Value, max_chars: usize) -> ToolResultOutput {
-    let base = default_model_output(output);
+/// Clip what the MODEL sees of one tool result to `max_chars` (0 = no cap; the Node core's
+/// `truncateToolModelOutput`): a text value, the JSON of a JSON value (which then becomes text),
+/// and the text parts of a content value. Errors and the files of a content value pass through.
+pub fn truncate_tool_model_output(output: ToolResultOutput, max_chars: usize) -> ToolResultOutput {
     if max_chars == 0 {
-        return base;
+        return output;
     }
-    if base.kind == OutputKind::Text {
-        return ToolResultOutput {
-            kind: base.kind,
-            value: truncated(&base.text(), max_chars).into(),
-        };
+    match output.kind {
+        OutputKind::Text => match output.value.as_str() {
+            Some(text) if len16(text) > max_chars => ToolResultOutput {
+                kind: OutputKind::Text,
+                value: truncated(text, max_chars).into(),
+            },
+            _ => output,
+        },
+        OutputKind::Json => {
+            let text = output.value.to_string();
+            if len16(&text) <= max_chars {
+                return output;
+            }
+            ToolResultOutput {
+                kind: OutputKind::Text,
+                value: truncated(&text, max_chars).into(),
+            }
+        }
+        OutputKind::Content => ToolResultOutput {
+            kind: OutputKind::Content,
+            value: match output.value {
+                serde_json::Value::Array(parts) => parts
+                    .into_iter()
+                    .map(|mut part| {
+                        let long = part.get("type").and_then(|t| t.as_str()) == Some("text")
+                            && part
+                                .get("text")
+                                .and_then(|t| t.as_str())
+                                .is_some_and(|t| len16(t) > max_chars);
+                        if long {
+                            let text = part["text"].as_str().unwrap_or("").to_string();
+                            part["text"] = truncated(&text, max_chars).into();
+                        }
+                        part
+                    })
+                    .collect(),
+                other => other,
+            },
+        },
+        OutputKind::ErrorText | OutputKind::ErrorJson => output,
     }
-    let text = base.value.to_string();
-    if len16(&text) <= max_chars {
-        return base;
-    }
-    ToolResultOutput {
-        kind: OutputKind::Text,
-        value: truncated(&text, max_chars).into(),
-    }
+}
+
+/// A tool result as the MODEL reads it when the tool shows it as it is, at most `max_chars`
+/// long (0 = no cap). The trace and the events keep the whole result.
+pub fn limit_model_output(output: &serde_json::Value, max_chars: usize) -> ToolResultOutput {
+    truncate_tool_model_output(default_model_output(output), max_chars)
 }
 
 /// Counts a run's tool calls against `max_tool_calls` (0 = unlimited). A helper's counter has
@@ -279,17 +314,53 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
             let journaled = journaled && !rerun;
             let (name, inner, shared) = (name.clone(), t.execute.clone(), shared.clone());
             let key = name.clone();
+            // What the model is shown of a result: the tool's own `to_model_output` under the
+            // run's output cap. A result the journal recorded or handed back is shown as
+            // recorded, the tool not asked again (the Node core's `journalModelOutput`).
+            let own = t.clone();
+            let max_chars = shared.max_tool_output_chars;
+            let shown_of_call = {
+                let own = own.clone();
+                move |args: ModelOutputArgs| {
+                    let own = own.clone();
+                    async move {
+                        truncate_tool_model_output(own.model_output(args).await, max_chars)
+                    }
+                }
+            };
+            let to_model_output: crate::tools::tool::ToModelOutput = {
+                let (journal, shown_of_call) = (shared.journal.clone(), shown_of_call.clone());
+                Arc::new(move |args: ModelOutputArgs| {
+                    let recorded = journal
+                        .as_ref()
+                        .and_then(|j| j.take_shown(&args.tool_call_id))
+                        .and_then(|v| ToolResultOutput::from_record(&v));
+                    let shown_of_call = shown_of_call.clone();
+                    Box::pin(async move {
+                        match recorded {
+                            Some(shown) => shown,
+                            None => shown_of_call(args).await,
+                        }
+                    })
+                })
+            };
             let execute = move |input: serde_json::Value, ctx: ToolCallContext| {
                 let (name, inner, shared) = (name.clone(), inner.clone(), shared.clone());
+                let shown_of_call = shown_of_call.clone();
                 let fut: crate::tools::tool::ToolFuture = Box::pin(async move {
                     let step = shared.step.lock().unwrap().clone();
-                    let max_chars = shared.max_tool_output_chars;
-                    let shown_of = move |output: &serde_json::Value| {
-                        let shown = limit_model_output(output, max_chars);
-                        serde_json::json!({
-                            "type": if shown.kind == OutputKind::Text { "text" } else { "json" },
-                            "value": shown.value,
-                        })
+                    let (call_id, call_input) = (ctx.tool_call_id.clone(), input.clone());
+                    let shown_of = {
+                        let shown_of_call = shown_of_call.clone();
+                        move |output: serde_json::Value| -> futures::future::BoxFuture<'static, serde_json::Value> {
+                            let args = ModelOutputArgs {
+                                tool_call_id: call_id.clone(),
+                                input: call_input.clone(),
+                                output,
+                            };
+                            let shown_of_call = shown_of_call.clone();
+                            Box::pin(async move { shown_of_call(args).await.to_record() })
+                        }
                     };
                     let journal = shared.journal.clone();
                     let at = journal
@@ -310,7 +381,7 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         let answered = match &at.state {
                             CallState::Replay(hit) => crate::agent::journal::replayed_result(hit),
                             CallState::Pending(entry) => {
-                                journal.answer_deferred(at, entry, shown_of).await
+                                journal.answer_deferred(at, entry, &shown_of).await
                             }
                             CallState::Live => unreachable!(),
                         };
@@ -482,8 +553,12 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     if let (true, Some(journal), Some(at)) = (journaled, &journal, &at)
                         && (ran.is_ok() || crate::agent::journal::worth_recording_result(&ran, &cancel))
                     {
+                        let shown = match &ran {
+                            Ok(output) => Some(shown_of(output.clone()).await),
+                            Err(_) => None,
+                        };
                         journal
-                            .record_tool_result(at, &ran, shown_of, 0, false)
+                            .record_tool_result(at, &ran, shown, 0, false)
                             .await?;
                     }
                     ran
@@ -494,6 +569,8 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                 key,
                 AgentTool {
                     execute: Arc::new(execute),
+                    to_model_output: Some(to_model_output),
+                    model_output_final: true,
                     ..t.clone()
                 },
             )

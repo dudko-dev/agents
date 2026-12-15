@@ -366,12 +366,7 @@ pub fn journal_hash(value: &Value) -> String {
 }
 
 fn kind_name(kind: OutputKind) -> &'static str {
-    match kind {
-        OutputKind::Text => "text",
-        OutputKind::Json => "json",
-        OutputKind::ErrorText => "error-text",
-        OutputKind::ErrorJson => "error-json",
-    }
+    kind.as_str()
 }
 
 fn part_value(part: &ContentPart) -> Value {
@@ -778,6 +773,10 @@ struct State {
     /// A call of the current round is pending: the run parks at the end of the round.
     pending_round: bool,
     parked: bool,
+    /// What the model is shown of a tool result, by tool-call id (`{type, value}`): the
+    /// recorded one of a replayed call, or the one just recorded - so a tool's own
+    /// `to_model_output` is not asked again (the Node core's `outputs`).
+    outputs: HashMap<String, Value>,
 }
 
 #[derive(Default)]
@@ -866,6 +865,7 @@ pub(crate) struct ToolCallAt {
     pub(crate) call: Arc<CallRef>,
     hash: String,
     tool: String,
+    tool_call_id: String,
     pub(crate) state: CallState,
 }
 
@@ -1403,12 +1403,34 @@ impl JournalScope {
                 _ => {}
             }
         }
+        // A replayed result is shown to the model as it was recorded.
+        if let CallState::Replay(t) = &state
+            && t.ok
+            && let Some(model) = &t.model
+        {
+            self.set_shown(tool_call_id, model.clone());
+        }
         Some(ToolCallAt {
             call,
             hash,
             tool: tool.to_string(),
+            tool_call_id: tool_call_id.to_string(),
             state,
         })
+    }
+
+    fn set_shown(&self, tool_call_id: &str, model: Value) {
+        self.state
+            .lock()
+            .unwrap()
+            .outputs
+            .insert(tool_call_id.to_string(), model);
+    }
+
+    /// What the model is shown of a result the journal recorded or handed back (`{type,
+    /// value}`), once; `None` when it holds none for the call.
+    pub(crate) fn take_shown(&self, tool_call_id: &str) -> Option<Value> {
+        self.state.lock().unwrap().outputs.remove(tool_call_id)
     }
 
     fn tool_entry(&self, at: &ToolCallAt, ok: bool) -> JournalToolEntry {
@@ -1433,7 +1455,7 @@ impl JournalScope {
         &self,
         at: &ToolCallAt,
         result: &std::result::Result<Value, Error>,
-        shown: impl FnOnce(&Value) -> Value,
+        shown: Option<Value>,
         keep_chars: usize,
         answered: bool,
     ) -> Result<()> {
@@ -1441,7 +1463,10 @@ impl JournalScope {
         entry.answered = answered.then_some(true);
         match result {
             Ok(output) => {
-                let model = shown(output);
+                let model = shown.unwrap_or_else(|| {
+                    crate::tools::tool::default_model_output(output).to_record()
+                });
+                self.set_shown(&at.tool_call_id, model.clone());
                 let kept = keep_chars == 0 || crate::util::len16(&output.to_string()) <= keep_chars;
                 if kept && *output != model {
                     entry.output = Some(output.clone());
@@ -1497,7 +1522,7 @@ impl JournalScope {
         &self,
         at: &ToolCallAt,
         entry: &JournalPendingEntry,
-        shown: impl FnOnce(&Value) -> Value,
+        shown: &(dyn Fn(Value) -> futures::future::BoxFuture<'static, Value> + Send + Sync),
     ) -> Result<Value> {
         let s = &self.session;
         let id = entry.item.id().to_string();
@@ -1519,7 +1544,8 @@ impl JournalScope {
         }
         // Untrusted: cleaned, then the tool's output cap - what any tool result goes through.
         let output = clean_json(answer.get("output").unwrap_or(&Value::Null));
-        self.record_tool_result(at, &Ok(output.clone()), shown, 0, true)
+        let model = shown(output.clone()).await;
+        self.record_tool_result(at, &Ok(output.clone()), Some(model), 0, true)
             .await?;
         Ok(output)
     }
@@ -1573,12 +1599,26 @@ impl JournalScope {
     }
 }
 
+/// The value of what the model was shown (the Node core's `valueOfModelOutput`).
+fn value_of_model_output(model: &Value) -> Value {
+    match model.get("type").and_then(Value::as_str) {
+        Some("text" | "json" | "error-text" | "error-json" | "content") => {
+            model.get("value").cloned().unwrap_or(Value::Null)
+        }
+        Some("execution-denied") => model
+            .get("reason")
+            .cloned()
+            .unwrap_or_else(|| Value::String("denied".into())),
+        _ => model.clone(),
+    }
+}
+
 pub(crate) fn replayed_result(entry: &JournalToolEntry) -> std::result::Result<Value, Error> {
     if entry.ok {
         return Ok(entry
             .output
             .clone()
-            .or_else(|| entry.model.clone())
+            .or_else(|| entry.model.as_ref().map(value_of_model_output))
             .unwrap_or(Value::Null));
     }
     let (name, message) = match &entry.error {

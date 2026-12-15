@@ -170,6 +170,7 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
                 .ask_user
                 .then(|| ASK_USER__ASK_USER_PLANNER_NOTE.to_string()),
             attachments: ctx.attachments_note.clone(),
+            page_context: ctx.page_context_text(),
             tiers: ctx.tiers.is_some(),
         });
         (stage_call(ctx, Stage::Planner, &parts.system), parts.prompt)
@@ -500,6 +501,7 @@ pub(crate) async fn execute_step(
             .ask_user
             .then(|| ASK_USER__ASK_USER_EXECUTOR_NOTE.to_string()),
         attachments: ctx.attachments_note.clone(),
+        page_context: ctx.page_context_text(),
     });
     let prompt = if attempt.earlier.is_empty() {
         parts.prompt
@@ -656,6 +658,8 @@ pub(crate) async fn decide_replan_with_decision_model(
         updates: vec![],
         answered: false,
         tiers: ctx.tiers.is_some(),
+        // As the cores: the decision model's question carries no page context.
+        page_context: None,
     });
     let mut outcome = ask_decision_model(
         &*model,
@@ -707,6 +711,7 @@ pub(crate) async fn decide_replan(
             updates: updates.clone(),
             answered,
             tiers: ctx.tiers.is_some(),
+            page_context: ctx.page_context_text(),
         });
         (
             stage_call(ctx, Stage::Replanner, &parts.system),
@@ -909,6 +914,7 @@ pub(crate) async fn synthesize_answer(
         history: if direct { ctx.history.clone() } else { vec![] },
         effects: effects.map(str::to_string),
         attachments: ctx.attachments_note.clone(),
+        page_context: ctx.page_context_text(),
     });
     let first = stream_answer(ctx, &parts).await?;
     let mut usage = first.usage;

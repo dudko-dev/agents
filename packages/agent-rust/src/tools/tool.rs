@@ -37,6 +37,18 @@ impl ToolCallContext {
 pub type ToolFuture = BoxFuture<'static, Result<Value>>;
 pub type ToolExecute = Arc<dyn Fn(Value, ToolCallContext) -> ToolFuture + Send + Sync>;
 
+/// What a tool's `to_model_output` is asked about: one call's result.
+#[derive(Debug, Clone)]
+pub struct ModelOutputArgs {
+    pub tool_call_id: String,
+    pub input: Value,
+    pub output: Value,
+}
+
+/// What the model is shown of a result (the AI SDK's `toModelOutput`).
+pub type ToModelOutput =
+    Arc<dyn Fn(ModelOutputArgs) -> BoxFuture<'static, ToolResultOutput> + Send + Sync>;
+
 /// A tool the agent can call.
 #[derive(Clone)]
 pub struct AgentTool {
@@ -64,6 +76,15 @@ pub struct AgentTool {
     /// run inside it replays from the journal (its calls are kept under this call's position).
     /// `spawn_subagent` and an in-process subagent are marked.
     pub journal_rerun: bool,
+    /// What the MODEL is shown of a result (the AI SDK's `toModelOutput`), in place of the
+    /// result as text or JSON: e.g. [`ToolResultOutput::content`] with a picture the tool made,
+    /// so a model that reads pictures sees it. The trace and the events keep the result itself;
+    /// the run's output cap clips the text parts. With `persistence.journal` what it returned is
+    /// recorded, and a replayed call shows the model the recorded parts without asking again.
+    pub to_model_output: Option<ToModelOutput>,
+    /// Set by the run's wrapper: `to_model_output` already applies the output cap (and the
+    /// journal's record), so the tool loop does not clip it again.
+    pub(crate) model_output_final: bool,
 }
 
 impl std::fmt::Debug for AgentTool {
@@ -89,6 +110,41 @@ impl AgentTool {
     pub fn prompt_hint(mut self, hint: impl Into<String>) -> Self {
         self.prompt_hint = Some(hint.into());
         self
+    }
+
+    /// Show the model something other than the result itself (the AI SDK's `toModelOutput`).
+    pub fn to_model_output<F, Fut>(mut self, f: F) -> Self
+    where
+        F: Fn(ModelOutputArgs) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = ToolResultOutput> + Send + 'static,
+    {
+        self.to_model_output = Some(Arc::new(move |args| Box::pin(f(args))));
+        self.model_output_final = false;
+        self
+    }
+
+    /// What the model is shown of `args.output`: the tool's `to_model_output`, or the result as
+    /// text (a string) or JSON - before the output cap (see [`model_output_of`]).
+    pub async fn model_output(&self, args: ModelOutputArgs) -> ToolResultOutput {
+        match &self.to_model_output {
+            Some(f) => f(args).await,
+            None => default_model_output(&args.output),
+        }
+    }
+}
+
+/// What the model reads of one call's result: the tool's own output (its `to_model_output`)
+/// under the output cap of `max_chars` (0 = none) - unless the run's wrapper already applied it.
+pub async fn model_output_of(
+    tool: &AgentTool,
+    args: ModelOutputArgs,
+    max_chars: usize,
+) -> ToolResultOutput {
+    let shown = tool.model_output(args).await;
+    if tool.model_output_final {
+        shown
+    } else {
+        crate::tools::wrap::truncate_tool_model_output(shown, max_chars)
     }
 }
 
@@ -121,6 +177,8 @@ where
         code_execution: false,
         subagent_worker: None,
         journal_rerun: false,
+        to_model_output: None,
+        model_output_final: false,
     }
 }
 

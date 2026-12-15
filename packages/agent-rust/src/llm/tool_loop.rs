@@ -13,7 +13,9 @@ use crate::loop_types::{BLOCKER_TOKEN, ToolCall, Usage};
 use crate::parse::parse_executor_response;
 use crate::prompts::render_user_messages;
 use crate::tools::schema::{strip_unknown, validate_json_schema};
-use crate::tools::tool::{ToolCallContext, ToolSet, dispatch, render_catalog};
+use crate::tools::tool::{
+    ModelOutputArgs, ToolCallContext, ToolSet, dispatch, model_output_of, render_catalog,
+};
 use crate::tools::wrap::limit_model_output;
 use crate::util::clip;
 use futures::StreamExt;
@@ -295,7 +297,17 @@ async fn run_native(
         for (p, r) in parsed.iter().zip(results) {
             let (output, ok, shown) = match r {
                 Ok(v) => {
-                    let shown = limit_model_output(&v, o.max_tool_output_chars);
+                    // What the model reads: the tool's `to_model_output` (a picture it made,
+                    // say), under the output cap.
+                    let args = ModelOutputArgs {
+                        tool_call_id: p.call.tool_call_id.clone(),
+                        input: p.input.clone(),
+                        output: v.clone(),
+                    };
+                    let shown = match o.tools.get(&p.call.tool_name) {
+                        Some(tool) => model_output_of(tool, args, o.max_tool_output_chars).await,
+                        None => limit_model_output(&v, o.max_tool_output_chars),
+                    };
                     (v, true, shown)
                 }
                 Err(err) => {

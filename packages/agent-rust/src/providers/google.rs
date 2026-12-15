@@ -5,7 +5,7 @@
 use crate::error::{Error, Result};
 use crate::llm::model::{
     CallOptions, ContentPart, FinishReason, LanguageModel, ModelResponse, ModelToolCall,
-    PartStream, Role, StreamPart, ToolChoice,
+    PartStream, Role, StreamPart, ToolChoice, ToolContentPart,
 };
 use crate::loop_types::Usage;
 use crate::providers::http_util::{
@@ -182,7 +182,13 @@ impl GoogleModel {
         };
         let rf = o.response_format.as_ref();
         let mut body = Map::new();
-        body.insert("contents".into(), Value::Array(contents(o)));
+        body.insert(
+            "contents".into(),
+            Value::Array(contents(
+                o,
+                crate::providers::reasoning::google_function_response_parts(&self.model_id),
+            )),
+        );
         body.insert(
             "systemInstruction".into(),
             match o.system.as_deref().filter(|s| !s.is_empty()) {
@@ -211,7 +217,111 @@ impl GoogleModel {
     }
 }
 
-fn contents(o: &CallOptions) -> Vec<Value> {
+static GOOGLE_FILES_URL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"^https://generativelanguage\.googleapis\.com/v1beta/files/.*$").unwrap()
+});
+
+/// A `data:<type>;base64,<data>` URL as its parts.
+fn base64_data_url(url: &str) -> Option<(&str, &str)> {
+    let rest = url.strip_prefix("data:")?;
+    let (head, data) = rest.split_once(',')?;
+    let media_type = head.strip_suffix(";base64")?;
+    Some((media_type, data))
+}
+
+/// A tool result's `content` parts as Gemini's function response (`@ai-sdk/google`'s
+/// `appendToolResultParts` / `appendLegacyToolResultParts`): on a model that takes files in a
+/// function response they go into its `parts`, the text into `response.content`; on any other
+/// a picture follows the response as a part of its own. A part neither can carry is written as
+/// JSON text (as the SDK does); a base64 file without a full media type is left out.
+fn tool_content_parts(
+    tool_name: &str,
+    parts: &[ToolContentPart],
+    files_inside: bool,
+) -> Vec<Value> {
+    use crate::llm::model::ToolFileData;
+    use crate::providers::{is_full_media_type, top_level_media_type};
+    let mut out = vec![];
+    if files_inside {
+        let (mut files, mut texts) = (vec![], vec![]);
+        for part in parts {
+            match part {
+                ToolContentPart::Text(t) => texts.push(t.clone()),
+                ToolContentPart::File {
+                    media_type, data, ..
+                } => match data {
+                    ToolFileData::Base64(_) if !is_full_media_type(media_type) => {}
+                    ToolFileData::Base64(b64) => files.push(json!({
+                        "inlineData": {"mimeType": media_type, "data": b64},
+                    })),
+                    ToolFileData::Url(url) => match base64_data_url(url) {
+                        Some((mime, data)) => files.push(json!({
+                            "inlineData": {"mimeType": mime, "data": data},
+                        })),
+                        None if is_full_media_type(media_type)
+                            && GOOGLE_FILES_URL.is_match(url) =>
+                        {
+                            files.push(json!({
+                                "fileData": {"mimeType": media_type, "fileUri": url},
+                            }))
+                        }
+                        None => texts.push(part.to_value().to_string()),
+                    },
+                },
+            }
+        }
+        let mut response = json!({
+            "functionResponse": {
+                "name": tool_name,
+                "response": {
+                    "name": tool_name,
+                    "content": if texts.is_empty() {
+                        "Tool executed successfully.".to_string()
+                    } else {
+                        texts.join("\n")
+                    },
+                },
+            },
+        });
+        if !files.is_empty() {
+            response["functionResponse"]["parts"] = Value::Array(files);
+        }
+        out.push(response);
+        return out;
+    }
+    for part in parts {
+        match part {
+            ToolContentPart::Text(t) => out.push(json!({
+                "functionResponse": {
+                    "name": tool_name,
+                    "response": {"name": tool_name, "content": t},
+                },
+            })),
+            ToolContentPart::File {
+                media_type,
+                data: ToolFileData::Base64(b64),
+                ..
+            } => {
+                if !is_full_media_type(media_type) {
+                    continue;
+                }
+                let what = if top_level_media_type(media_type) == "image" {
+                    "image"
+                } else {
+                    "file"
+                };
+                out.push(json!({"inlineData": {"mimeType": media_type, "data": b64}}));
+                out.push(json!({
+                    "text": format!("Tool executed successfully and returned this {what} as a response"),
+                }));
+            }
+            other => out.push(json!({"text": other.to_value().to_string()})),
+        }
+    }
+    out
+}
+
+fn contents(o: &CallOptions, files_inside: bool) -> Vec<Value> {
     let mut out: Vec<(&str, Vec<Value>)> = vec![];
     for m in &o.messages {
         let role = if m.role == Role::Assistant {
@@ -222,29 +332,18 @@ fn contents(o: &CallOptions) -> Vec<Value> {
         let parts: Vec<Value> = m
             .content
             .iter()
-            .filter_map(|p| match (m.role, p) {
-                (Role::System | Role::User, ContentPart::Text(t)) => Some(json!({"text": t})),
-                (Role::System | Role::User, ContentPart::File { data, url, media_type, .. }) => {
-                    Some(match url {
-                        Some(url) => json!({"fileData": {"mimeType": media_type, "fileUri": url}}),
-                        None => json!({"inlineData": {"mimeType": media_type, "data": data.clone().unwrap_or_default()}}),
-                    })
-                }
-                (Role::Assistant, ContentPart::Text(t)) if !t.is_empty() => Some(json!({"text": t})),
-                (Role::Assistant, ContentPart::ToolCall { tool_name, input, signature, .. }) => {
-                    let args = if input.is_null() { json!({}) } else { input.clone() };
-                    Some(compact(json!({
-                        "functionCall": {"name": tool_name, "args": args},
-                        "thoughtSignature": signature,
-                    })))
-                }
-                (Role::Tool, ContentPart::ToolResult { tool_name, output, .. }) => Some(json!({
-                    "functionResponse": {
-                        "name": tool_name,
-                        "response": {"name": tool_name, "content": output.value},
+            .flat_map(|p| match (m.role, p) {
+                (
+                    Role::Tool,
+                    ContentPart::ToolResult {
+                        tool_name, output, ..
                     },
-                })),
-                _ => None,
+                ) if output.kind == crate::llm::model::OutputKind::Content => tool_content_parts(
+                    tool_name,
+                    &output.content_parts().unwrap_or_default(),
+                    files_inside,
+                ),
+                _ => one_part(m.role, p).into_iter().collect(),
             })
             .collect();
         if parts.is_empty() {
@@ -258,6 +357,59 @@ fn contents(o: &CallOptions) -> Vec<Value> {
     out.into_iter()
         .map(|(role, parts)| json!({"role": role, "parts": parts}))
         .collect()
+}
+
+/// One part of a message as Gemini's part, or `None` when it has none.
+fn one_part(role: Role, p: &ContentPart) -> Option<Value> {
+    match (role, p) {
+        (Role::System | Role::User, ContentPart::Text(t)) => Some(json!({"text": t})),
+        (
+            Role::System | Role::User,
+            ContentPart::File {
+                data,
+                url,
+                media_type,
+                ..
+            },
+        ) => Some(match url {
+            Some(url) => json!({"fileData": {"mimeType": media_type, "fileUri": url}}),
+            None => {
+                json!({"inlineData": {"mimeType": media_type, "data": data.clone().unwrap_or_default()}})
+            }
+        }),
+        (Role::Assistant, ContentPart::Text(t)) if !t.is_empty() => Some(json!({"text": t})),
+        (
+            Role::Assistant,
+            ContentPart::ToolCall {
+                tool_name,
+                input,
+                signature,
+                ..
+            },
+        ) => {
+            let args = if input.is_null() {
+                json!({})
+            } else {
+                input.clone()
+            };
+            Some(compact(json!({
+                "functionCall": {"name": tool_name, "args": args},
+                "thoughtSignature": signature,
+            })))
+        }
+        (
+            Role::Tool,
+            ContentPart::ToolResult {
+                tool_name, output, ..
+            },
+        ) => Some(json!({
+            "functionResponse": {
+                "name": tool_name,
+                "response": {"name": tool_name, "content": output.value},
+            },
+        })),
+        _ => None,
+    }
 }
 
 fn map_finish(r: Option<&str>, has_tool_calls: bool) -> FinishReason {

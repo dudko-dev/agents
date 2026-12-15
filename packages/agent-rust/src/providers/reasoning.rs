@@ -130,6 +130,28 @@ fn minimum_level(model_id: &str) -> &'static str {
     }
 }
 
+/// The SDK's `usesGemini3Features` for an id it does not list: a Gemini that is not a known
+/// 1.x / 2.x.
+pub fn uses_gemini3_features(model_id: &str) -> bool {
+    GEMINI.is_match(model_id)
+        && !(GEMINI_1.is_match(model_id)
+            || GEMINI_PRO.is_match(model_id)
+            || ROBOTICS.is_match(model_id)
+            || GEMINI_2.is_match(model_id))
+}
+
+/// Whether a Gemini model takes files inside a function response (`@ai-sdk/google`'s
+/// `functionResponseParts`): its catalog row, or the family rule for an id it does not list.
+pub fn google_function_response_parts(model_id: &str) -> bool {
+    match crate::providers::tables::GOOGLE_FUNCTION_RESPONSE_PARTS
+        .iter()
+        .find(|(id, _)| *id == model_id)
+    {
+        Some((_, parts)) => *parts,
+        None => uses_gemini3_features(model_id),
+    }
+}
+
 /// What `model_id` takes: its row of the SDK's matrix, or - for an id that is not listed - the
 /// SDK's rule by family and version: a Gemini that is not a known 1.x / 2.x takes levels,
 /// everything else a budget.

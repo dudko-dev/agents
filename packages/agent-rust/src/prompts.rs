@@ -34,6 +34,8 @@ pub struct PlannerPromptContext {
     pub ask_user: Option<String>,
     /// A note about this message's attachments (none now, some earlier).
     pub attachments: Option<String>,
+    /// The run's page context, rendered (`render_page_context`): data for the user prompt.
+    pub page_context: Option<String>,
     /// Executor tiers are on: every step is marked with a complexity.
     pub tiers: bool,
 }
@@ -61,6 +63,8 @@ pub struct ExecutorPromptContext {
     pub subagents: Option<String>,
     pub ask_user: Option<String>,
     pub attachments: Option<String>,
+    /// The run's page context, rendered (`render_page_context`): data for the user prompt.
+    pub page_context: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -75,6 +79,8 @@ pub struct ReplannerPromptContext {
     pub new_updates: usize,
     pub answered: bool,
     pub tiers: bool,
+    /// The run's page context, rendered (`render_page_context`): data for the user prompt.
+    pub page_context: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -89,6 +95,8 @@ pub struct SynthesizerPromptContext {
     pub history: Vec<HistoryMessage>,
     pub effects: Option<String>,
     pub attachments: Option<String>,
+    /// The run's page context, rendered (`render_page_context`): data for the user prompt.
+    pub page_context: Option<String>,
 }
 
 type Builder<C> = Arc<dyn Fn(&C) -> PromptParts + Send + Sync>;
@@ -279,12 +287,21 @@ pub fn default_planner(ctx: &PlannerPromptContext) -> PromptParts {
     PromptParts {
         system,
         prompt: format!(
-            "GOAL: {}{}{}{}",
+            "GOAL: {}{}{}{}{}",
             ctx.goal,
             note_line(&ctx.attachments),
+            page_block(&ctx.page_context),
             history_block(&ctx.history, 400),
             state_block(&ctx.state)
         ),
+    }
+}
+
+/// The page context after the planner's GOAL line (Dart's `_pageBlock`).
+fn page_block(text: &Option<String>) -> String {
+    match text {
+        Some(t) if !t.is_empty() => format!("\n\n{t}"),
+        _ => String::new(),
     }
 }
 
@@ -309,6 +326,7 @@ pub fn default_executor(ctx: &ExecutorPromptContext) -> PromptParts {
     system.push_str(&section("ACTIVE SKILL INSTRUCTIONS", &ctx.active_skills));
     let prompt = join(vec![
         format!("GOAL: {}{}", ctx.goal, note_line(&ctx.attachments)),
+        ctx.page_context.clone().unwrap_or_default(),
         if ctx.direct {
             history_block(&ctx.history, DIRECT_HISTORY_CHARS)
                 .trim_start()
@@ -349,6 +367,7 @@ pub fn default_replanner(ctx: &ReplannerPromptContext) -> PromptParts {
     system.push_str(&section("ACTIVE SKILL INSTRUCTIONS", &ctx.active_skills));
     let prompt = join(vec![
         format!("GOAL: {}", ctx.goal),
+        ctx.page_context.clone().unwrap_or_default(),
         state_block(&ctx.state).trim_start().to_string(),
         updates_block(
             &ctx.updates,
@@ -379,6 +398,7 @@ pub fn default_synthesizer(ctx: &SynthesizerPromptContext) -> PromptParts {
     let prompt = if ctx.direct {
         join(vec![
             format!("GOAL: {}{}", ctx.goal, note_line(&ctx.attachments)),
+            ctx.page_context.clone().unwrap_or_default(),
             history_block(&ctx.history, DIRECT_HISTORY_CHARS)
                 .trim_start()
                 .to_string(),
@@ -390,6 +410,7 @@ pub fn default_synthesizer(ctx: &SynthesizerPromptContext) -> PromptParts {
     } else {
         join(vec![
             format!("GOAL: {}{}", ctx.goal, note_line(&ctx.attachments)),
+            ctx.page_context.clone().unwrap_or_default(),
             state_block(&ctx.state).trim_start().to_string(),
             updates,
             format!("What was done:\n{}", numbered(&ctx.done, "(no changes)")),
