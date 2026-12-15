@@ -455,8 +455,9 @@ extension<T> on SelectBox<T> {
       border: Border.all(color: look.borderStrong),
       borderRadius: BorderRadius.circular(look.radius),
     ),
-    // padding 10px 12px, the chevron's 16px box 14px from the end (padding-end 40px).
-    padding: const EdgeInsets.fromLTRB(13, 10, 15, 10),
+    // padding 10px 12px, the chevron's 16px box 14px from the end (padding-end 40px) - inside
+    // the 1px border, which the Container insets its child by.
+    padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
     child: Row(
       children: [
         Expanded(
@@ -465,7 +466,10 @@ extension<T> on SelectBox<T> {
             maxLines: 1,
             softWrap: false,
             overflow: TextOverflow.ellipsis,
-            style: look.text(size: 16, color: current == null ? look.muted : look.fg),
+            // The body's 1.55 lines: 46.8 px, as the web's `.select`.
+            style: look
+                .text(size: 16, color: current == null ? look.muted : look.fg)
+                .copyWith(height: 1.55),
           ),
         ),
         const SizedBox(width: 12),
@@ -648,13 +652,14 @@ extension on _TextBoxState {
             (widget.lines > 1 ? TextInputType.multiline : TextInputType.text),
         minLines: widget.lines,
         maxLines: widget.lines,
-        style: look.text(size: 16, mono: widget.mono),
+        // The body's 1.55 lines: the field is 46.8 px, as the web's `.input`.
+        style: look.text(size: 16, mono: widget.mono).copyWith(height: 1.55),
         cursorColor: look.fg,
         onChanged: widget.onChanged,
         onSubmitted: (_) => widget.onSubmitted?.call(),
         decoration: InputDecoration.collapsed(
           hintText: widget.placeholder,
-          hintStyle: look.text(size: 16, color: look.faintText),
+          hintStyle: look.text(size: 16, color: look.faintText).copyWith(height: 1.55),
         ),
       ),
     );
@@ -671,11 +676,12 @@ extension on _TextBoxState {
           alignment: AlignmentDirectional.centerEnd,
           children: [
             Padding(
+              // 10px 12px inside the 1px border (the Container insets its child by it).
               padding: EdgeInsetsDirectional.fromSTEB(
-                13,
-                11,
-                widget.trailing == null ? 13 : 49,
-                11,
+                12,
+                10,
+                widget.trailing == null ? 12 : 48,
+                10,
               ),
               child: field,
             ),

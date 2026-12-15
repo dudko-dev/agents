@@ -56,7 +56,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/providers/` — `openai_compatible`, `anthropic`, `google`, `registry` (`ProviderModelSpec`,
   `StageOverride`, `CredentialStore`), `http_util` (JSON POST with the retry rule, the SSE
   reader), `reasoning` and `tables` (COPIES of the AI SDK's tables as the Dart port carries them:
-  update them from there, never from memory). `tests/providers.rs` pins the request bodies.
+  update them from there, never from memory), and `mod`'s `media_sniff` (a COPY of the AI SDK's
+  `detect-media-type.ts` signature tables: a tool's file part of `image/*` gets its subtype from
+  its bytes; its own `tests`). `tests/providers.rs` pins the request bodies.
 - `src/tools/` — `tool` (`AgentTool`, `define_tool`, the catalogue, prompted dispatch), `schema`
   (the JSON Schema subset checker), `approval`, `wrap` (the gate, the call budget and the output
   cap around every tool's `execute`), `ask_user`, `mode`, `search` (`find_tools`), `wait_clock`,
@@ -85,7 +87,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   recovery after a restart; its held answers and kept items are tested in the file's own
   `tests` module, on a session without an agent), `store` (`GatewayStore`, `FileGatewayStore`:
   ids only for names, `0700` / `0600`, whole files renamed into place, lines appended; its own
-  `tests`), `serving` (the accept loop of `serve`: hyper's connection builder with the head
+  `tests`), `visitor` (visitor auth, the swarm's `visitor.ts`: signed tokens and cookies
+  (HMAC-SHA256 over `ring`, every secret compared with `subtle`), the settings' checks, the rate
+  buckets and `MemoryRateLimiter`, the address keys; its own `tests`), `serving` (the accept loop of `serve`: hyper's connection builder with the head
   deadline, the 408 the reference's `node:http` writes, the drain), `mod` (`Gateway`,
   `GatewayBuilder` - the agent's persistence and memory, the subagent tools whose dispatch
   defers, the handlers that park -, `GatewayOptions`, the handler, the SSE stream, `bind`,
@@ -412,7 +416,14 @@ on queued messages, sessions and streams (a closed stream frees its place); the 
 never runs the call; a stopped turn's item; a child's stream only for a child of that session;
 the subagent calls per round and per session; the page context (an object, only its allowed
 keys); the `steer` switch; the file store (ids only for names, only what it wrote is loaded,
-`0700` / `0600`) and `/readyz` once a write failed. No route may ever read a file or fetch a
+`0700` / `0600`) and `/readyz` once a write failed. Visitor auth (`visitor.rs` and the
+`guard_*` tests after "Visitors" in `tests/gateway.rs`): the token's fields, signature, every
+secret of a rotation, expiry and lifetime; a duplicated cookie is none; the cookie's origin, a
+new visitor on create only, no renewal on a stream; `?access_token=` only on a stream, a
+visitor token bound and short-lived; a session only for its owner (404, as missing), a bound
+token only its session and a create once; the answer kinds (default none); the visitor's
+message limit; the rate rules, their keys (/64, /48, IPv4-mapped unwrapped) and a limiter that
+fails (503); the settings Node refuses (CORS `*` with credentials among them). No route may ever read a file or fetch a
 URL; only the store names files, from ids. A change to one needs its mutation check again.
 
 The decision model (`src/decision.rs`, `tests/decision.rs`, `guard_*`) is never a security

@@ -17,6 +17,10 @@ dependencies:
     path: ../../packages/agent-dart
   dudko_agent_flutter:
     path: ../../packages/agent-flutter
+  # run_sql (SQL tables): off the web SQLite compiled from source by its build hook (no download),
+  # on the web the app's own SQL worker (web/sqlite/, tool/sql_worker.mjs).
+  dudko_agent_sqlite:
+    path: ../../packages/agent-dart-sqlite
   sembast: ^3.10.1
   url_launcher: ^6.3.2
   speech_to_text: ^7.5.0

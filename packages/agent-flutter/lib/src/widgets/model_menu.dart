@@ -55,7 +55,8 @@ class ComposerModelChip {
   /// What the chip says, e.g. "Gemini 3.5 Flash".
   final String label;
 
-  /// What it says on a narrow bar (a phone); the full label stays its tooltip.
+  /// What it says when the full label would be cut (a narrow bar); the full label stays its
+  /// tooltip.
   final String? shortLabel;
 
   /// Models to switch to (empty: a read-only label).
@@ -125,6 +126,29 @@ ModelChoice _choiceOf(List<ComposerModelOption> options, String id) {
   return (provider: '', id: id);
 }
 
+/// The chip's label: the full one while it fits, the short one only when the full one would be
+/// cut (the web's `chipShort`, measured the same way: the room the bar leaves the chip).
+class _FitLabel extends StatelessWidget {
+  const _FitLabel(this.full, this.short);
+  final String full;
+  final String short;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(text: full, style: DefaultTextStyle.of(context).style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final fits = painter.width <= constraints.maxWidth;
+      painter.dispose();
+      return Text(fits ? full : short, maxLines: 1, overflow: TextOverflow.ellipsis);
+    },
+  );
+}
+
 /// The composer's model chip (`.awr-tchip`): the model's name and, after a dot, the thinking
 /// level; one menu for both - "Thinking" and its levels, then "Model" and the models under their
 /// sections' headings. A long list of models (`pickerFrom` and more) is the picker instead.
@@ -133,7 +157,7 @@ class ModelThinkingChip extends StatelessWidget {
   final ComposerModelChip? model;
   final ComposerThinkingChip? thinking;
 
-  /// A narrow bar: the short label, no thinking level in the chip.
+  /// A narrow bar: no thinking level in the chip.
   final bool compact;
 
   @override
@@ -146,16 +170,14 @@ class ModelThinkingChip extends StatelessWidget {
     final level = thinking == null
         ? null
         : levels!.where((o) => o.id == thinking.value).firstOrNull?.label ?? thinking.value;
-    final text = model == null
-        ? l.t('thinking')
-        : (compact && model.shortLabel != null ? model.shortLabel! : model.label);
+    final text = model == null ? l.t('thinking') : model.label;
     final title = [?model?.label, ?level].join(' · ');
     final name = [
       if (model != null) '${l.t('model')}: ${model.label}',
       if (level != null) '${l.t('thinking')}: $level',
     ].join(', ');
     final face = [
-      Flexible(child: Text(text)),
+      Flexible(child: model?.shortLabel == null ? Text(text) : _FitLabel(text, model!.shortLabel!)),
       if (level != null && !compact) Text('· $level', style: TextStyle(color: t.muted)),
     ];
     final key = ValueKey(model != null ? 'model-chip' : 'thinking-chip');

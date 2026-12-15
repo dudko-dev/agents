@@ -7,19 +7,19 @@
 
 import 'dart:async';
 
+import 'package:dudko_agent/dudko_agent.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/controls.dart';
-import '../memory/notes_card.dart';
+import '../memory/memory_section.dart';
 import '../memory/store.dart';
 import '../skills/skills_section.dart';
 import '../skills/store.dart';
 import 'agent_config.dart';
 import 'controls.dart';
 import 'demo_settings.dart';
-import 'look.dart';
 import 'models.dart';
 
 const _tokenBudgets = [0, 20000, 50000, 100000, 250000];
@@ -90,6 +90,7 @@ class AgentSettingsPanel extends StatefulWidget {
     this.lessons = const [],
     this.onForget,
     this.facts,
+    this.lessonDetails,
     this.remote = false,
     this.onDevice = false,
     this.userSkills,
@@ -123,6 +124,9 @@ class AgentSettingsPanel extends StatefulWidget {
 
   /// The assistant's notes (Settings → Memory); null: none listed.
   final FactsStore? facts;
+
+  /// The notebook's lessons as kept (their dates and steps), for Settings → Memory.
+  final Future<List<Skill>> Function()? lessonDetails;
 
   /// An agent on a server: its models, tools and limits are the server's.
   final bool remote;
@@ -395,84 +399,20 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   // ── Memory ────────────────────────────────────────────────────────────────
 
   Widget _memory(BuildContext context) {
-    final s = _s;
-    final look = DemoLook.read(context);
     final facts = widget.facts;
-    return AppSection(
-      title: 'Memory',
-      children: [
-        // The app's Settings → Memory (`MemorySection`): one switch for the notes and the lessons.
-        const Lead(
-          "The assistant's own memory, kept on this device. The assistant writes it itself: notes "
-          'on what will help in a later chat - your projects, decisions taken, what you prefer - '
-          'and lessons on how to do things here. The notes go to the model that answers with each '
-          'request; a lesson only when the assistant picks it (until then, its name and when it '
-          'applies). Each change shows in the chat with Undo, and you can delete anything here.',
-        ),
-        _switch(
-          'learning',
-          'Remember between chats',
-          s.learning,
-          lead: s.learning
-              ? null
-              : 'Off: the assistant does not read its notes and lessons and writes no new ones. '
-                    'What is kept stays until you delete it.',
-        ),
-        if (facts != null)
-          ListenableBuilder(
-            listenable: facts,
-            builder: (context, _) => MemoryNotesCard(store: facts),
-          ),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'What it has learned',
-                      style: bodyText(look, weight: FontWeight.w600),
-                    ),
-                  ),
-                  if (widget.lessons.isNotEmpty) AppBadge('${widget.lessons.length}'),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Lead(
-                  'Lessons it wrote down for itself: how to do a kind of task here, what worked. '
-                  "The model sees each lesson's name and when it applies; the assistant reads a "
-                  'lesson when it picks it.',
-                ),
-              ),
-              LearnedSkills(
-                lessons: widget.lessons,
-                onForget: widget.onForget,
-                showTitle: false,
-                empty: const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Lead(
-                    'No lessons yet. The assistant writes one down when it works out how to do '
-                    'something.',
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (facts != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: AppButton(
-              key: const ValueKey('memory-forget-all'),
-              label: 'Forget everything',
-              danger: true,
-              onPressed: () => unawaited(_forgetAll(context, facts)),
-            ),
-          ),
-        const Lead('"Delete everything on this device" (App and data) removes them too.'),
-      ],
+    if (facts == null) return _byServer('Memory');
+    // The app's Settings → Memory (`MemorySection`): one switch for the notes and the lessons.
+    return ListenableBuilder(
+      listenable: facts,
+      builder: (context, _) => MemorySection(
+        enabled: _s.learning,
+        onEnabled: (v) => _set('learning', v),
+        facts: facts,
+        lessons: widget.lessons,
+        lessonDetails: widget.lessonDetails,
+        onForget: widget.onForget,
+        onForgetAll: () => unawaited(_forgetAll(context, facts)),
+      ),
     );
   }
 

@@ -38,6 +38,11 @@ impl HttpError {
         self
     }
 
+    /// A failure of the gateway itself: it names nothing.
+    pub fn internal() -> Self {
+        Self::new(500, "internal", "internal error")
+    }
+
     pub fn not_found(message: impl Into<String>) -> Self {
         Self::new(404, "not_found", message)
     }
@@ -76,6 +81,32 @@ pub enum Route {
     /// A pipeline's or a node visit's own stream: this gateway starts no pipeline, so there is
     /// never one to serve.
     PipelineEvents(String),
+}
+
+impl Route {
+    /// The session the route names.
+    pub fn session_id(&self) -> Option<&str> {
+        match self {
+            Route::Healthz | Route::Readyz | Route::Create => None,
+            Route::State(id)
+            | Route::Message(id)
+            | Route::Answer(id, _)
+            | Route::Stop(id)
+            | Route::Events(id)
+            | Route::Subagents(id)
+            | Route::Pipelines(id)
+            | Route::SubagentEvents(id, _)
+            | Route::PipelineEvents(id) => Some(id),
+        }
+    }
+
+    /// An event stream (a session's, a child's, a pipeline's).
+    pub fn is_stream(&self) -> bool {
+        matches!(
+            self,
+            Route::Events(_) | Route::SubagentEvents(..) | Route::PipelineEvents(_)
+        )
+    }
 }
 
 /// A node visit's number in a route: 1-999.
@@ -285,6 +316,14 @@ pub fn constant_time_equal(a: &[u8], b: &[u8]) -> bool {
 
 static BEARER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)^Bearer[ ]+([^ ]+)[ ]*$").unwrap());
+
+/// The token of an `Authorization: Bearer <token>` header, or `None` when it is not one.
+pub fn bearer_token(header: &str) -> Option<String> {
+    BEARER
+        .captures(header)
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+}
 
 /// `Authorization: Bearer <token>` against every configured token (more than one: rotation).
 /// The SHA-256 digests make the comparison independent of the tokens' lengths; every token is
