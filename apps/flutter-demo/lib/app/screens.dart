@@ -195,7 +195,7 @@ class AppScreen extends StatelessWidget {
     super.key,
     required this.title,
     required this.onBack,
-    required this.onClose,
+    this.onClose,
     required this.children,
     this.top = const [],
     this.wide = false,
@@ -203,7 +203,10 @@ class AppScreen extends StatelessWidget {
   });
   final String title;
   final VoidCallback onBack;
-  final VoidCallback onClose;
+
+  /// Close (back to the chat at once, and Esc); null where there is no chat to go back to yet -
+  /// the app shows Close only once a provider is connected.
+  final VoidCallback? onClose;
 
   /// What stays under the head while the column scrolls (Settings' tabs).
   final List<Widget> top;
@@ -216,7 +219,7 @@ class AppScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
-    bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose},
+    bindings: {const SingleActivator(LogicalKeyboardKey.escape): onClose ?? onBack},
     child: FocusScope(
       autofocus: true,
       child: Column(

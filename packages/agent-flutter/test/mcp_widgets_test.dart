@@ -266,6 +266,10 @@ void main() {
     await tester.pump();
     expect(find.textContaining('not an http(s) address'), findsOneWidget);
     expect(servers.servers, isEmpty);
+    // The transport and the protocol wait behind a disclosure, as the app's advanced part.
+    expect(find.text('Protocol'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('mcp-advanced')));
+    await tester.pumpAndSettle();
     // HTTP+SSE speaks the 2025 revisions only: the protocol choice goes away with it.
     expect(find.text('Protocol'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('mcp-transport')));
@@ -275,11 +279,16 @@ void main() {
     expect(find.text('Protocol'), findsNothing);
     await guidelines(tester);
     // Enterprise sign-in is the app's configuration: not offered without it.
-    await tester.tap(find.text('None'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign in (OAuth)'), findsWidgets);
+    // Authorization is a choice of radios; enterprise sign-in only with the app's provider.
+    expect(find.text('Sign in (OAuth)'), findsOneWidget);
     expect(find.text('Your organization (enterprise sign-in)'), findsNothing);
-    await tester.tap(find.text('None').last);
-    await tester.pumpAndSettle();
+    expect(find.text('Header value'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('mcp-auth-headers')));
+    await tester.pump();
+    expect(find.text('Header value'), findsOneWidget);
+    await guidelines(tester);
+    await tester.tap(find.byKey(const ValueKey('mcp-auth-none')));
+    await tester.pump();
+    expect(find.text('Header value'), findsNothing);
   });
 }

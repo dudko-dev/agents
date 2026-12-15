@@ -205,6 +205,7 @@ List<Widget> rolesScreen(
   required ValueChanged<bool> onAcross,
   required List<Widget> listingLines,
   required VoidCallback onContinue,
+  TuneModel? onTune,
 }) {
   final look = DemoLook.read(context);
   final several = input.several;
@@ -284,6 +285,7 @@ List<Widget> rolesScreen(
                   ],
                   onChanged: (v) => onChoice(tier, _choiceOf(v)),
                 ),
+                if (onTune != null) _tuneButton(tier, pick.provider, pick.model, onTune),
               ],
             ),
           );
@@ -334,6 +336,7 @@ List<Widget> providerModelsScreen(
   required VoidCallback onRoles,
   required List<Widget> listingLines,
   required VoidCallback onContinue,
+  TuneModel? onTune,
 }) {
   final look = DemoLook.read(context);
   final name = input.nameOf(provider);
@@ -405,6 +408,8 @@ List<Widget> providerModelsScreen(
               ],
               onChanged: (v) => onChoice(r.tier, _choiceOf(v)),
             ),
+            if (onTune != null)
+              if (r.model case final m?) _tuneButton(r.tier, provider, m.model, onTune),
           ],
         ),
       ),
@@ -425,3 +430,18 @@ List<Widget> providerModelsScreen(
     ),
   ];
 }
+
+/// Opens a model's fine settings (the app's `tune` screen).
+typedef TuneModel = void Function(String provider, ModelInfo model);
+
+/// "Fine-tune {model}" under a role's select (`.btn--small.btn--ghost.tier__tune`, 40 px).
+Widget _tuneButton(String tier, String provider, ModelInfo model, TuneModel onTune) => SizedBox(
+  width: double.infinity,
+  child: AppButton(
+    key: ValueKey('tune-$tier'),
+    label: 'Fine-tune ${model.label}',
+    small: true,
+    ghost: true,
+    onPressed: () => onTune(provider, model),
+  ),
+);
