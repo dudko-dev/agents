@@ -7,10 +7,11 @@ mod common;
 
 use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with};
 use dudko_agent::gateway::{
-    AnonymousVisitors, BearerCheck, FileGatewayStore, Gateway, GatewayAuth, GatewayOptions,
-    GatewaySubagent, ParkedKind, RateDecision, RateLimiter, RateRule, Route, VisitorAuth,
-    VisitorClaims, bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
-    sign_anonymous_cookie, sign_visitor_token,
+    AdmitError, AdmitHook, AdmitRoute, AnonymousVisitors, BearerCheck, CheckContextHook,
+    FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, GatewaySubagent, HttpError, ParkedKind,
+    RateDecision, RateLimiter, RateRule, Route, VisitorAuth, VisitorClaims, bind, check_bind,
+    constant_time_equal, is_id, match_route, parse_cursor, serve, sign_anonymous_cookie,
+    sign_visitor_token,
 };
 use dudko_agent::{
     AgentConfig, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
@@ -67,6 +68,10 @@ struct Setup {
     store: Option<PathBuf>,
     /// The static subagent `research`.
     research: bool,
+    /// The host's admission of a write.
+    admit: Option<AdmitHook>,
+    /// The host's check of a page context.
+    check_context: Option<CheckContextHook>,
 }
 
 async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
@@ -177,6 +182,12 @@ async fn start(
             "Research one question.",
             config_of(&model),
         ));
+    }
+    if let Some(admit) = &setup.admit {
+        builder = builder.admit(admit.clone());
+    }
+    if let Some(check) = &setup.check_context {
+        builder = builder.check_context(check.clone());
     }
     if let Some(dir) = &setup.store {
         builder = builder.store(Arc::new(FileGatewayStore::new(dir).unwrap()));
@@ -1500,21 +1511,23 @@ async fn guard_the_subagent_calls_of_a_session_are_capped() {
     .await;
     let last = events.last().unwrap();
     assert!(
-        last["text"]
-            .as_str()
-            .unwrap()
-            .contains("at most 1 subagent calls in one session"),
+        last["text"].as_str().unwrap().contains(
+            "refused: this session may start no more subagent calls - carry on without it"
+        ),
         "{last}"
     );
+    // Refused at the dispatch, as the model called it: no item, no child, no second
+    // `subagent.started`.
     let (_, body) = get(&format!("{}/sessions/{id}/subagents", s.url)).await;
-    let started = body["subagents"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|c| c["state"] == "answered")
-        .count();
-    assert_eq!(started, 2);
-    // Only one child ran: the second call was answered by the refusal.
+    assert_eq!(body["subagents"].as_array().unwrap().len(), 1, "{body}");
+    assert_eq!(
+        events
+            .iter()
+            .filter(|e| e["type"] == "subagent.started")
+            .count(),
+        1
+    );
+    // Only one child ran.
     let children = s
         .model
         .requests()
@@ -2291,4 +2304,305 @@ async fn guard_visitor_auth_refuses_a_cors_wildcard_and_may_listen_beyond_loopba
         ..VisitorAuth::default()
     }));
     assert!(bind(&options).await.is_err());
+}
+
+// ── the host's hooks: admit, check_context, CORS allow-headers ──────────
+
+#[tokio::test]
+async fn guard_admit_is_asked_after_the_credential_and_its_refusal_reaches_the_client() {
+    let asked: Arc<std::sync::Mutex<Vec<(AdmitRoute, Option<String>)>>> = Arc::default();
+    let seen = asked.clone();
+    let admit: AdmitHook = Arc::new(move |a| {
+        seen.lock().unwrap().push((a.route, a.session_id.clone()));
+        let verdict = match a.headers.get("x-captcha").and_then(|v| v.to_str().ok()) {
+            Some("ok") => Ok(()),
+            Some("break") => Err(AdmitError::Failed("the budget store is down".into())),
+            _ => Err(AdmitError::Refused(HttpError::new(
+                403,
+                "captcha_required",
+                "solve the captcha first",
+            ))),
+        };
+        async move { verdict }.boxed()
+    });
+    let operator = token("admit");
+    let op = operator.clone();
+    let s = served_with(
+        move |o| o.auth = GatewayAuth::Bearer(vec![op]),
+        Setup {
+            admit: Some(admit),
+            ..Setup::default()
+        },
+    )
+    .await;
+    let auth = bearer(&operator);
+    let sessions = format!("{}/sessions", s.url);
+    // No credential: refused before the hook is asked.
+    let a = call("POST", &sessions, &[], Some(json!({"message": "hi"}))).await;
+    assert_eq!(a.status, 401);
+    assert!(asked.lock().unwrap().is_empty());
+    // The hook's refusal reaches the client as it is.
+    let a = call(
+        "POST",
+        &sessions,
+        &[("authorization", &auth)],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (403, &json!("captcha_required"))
+    );
+    // Anything else that goes wrong refuses as an outage that names nothing.
+    let a = call(
+        "POST",
+        &sessions,
+        &[("authorization", &auth), ("x-captcha", "break")],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(
+        (a.status, &a.body["error"]["code"]),
+        (503, &json!("unavailable"))
+    );
+    assert_eq!(a.headers["retry-after"], "2");
+    assert!(!a.body.to_string().contains("down"), "{}", a.body);
+    // Nothing was started by a refused write.
+    assert!(s.model.requests().is_empty());
+    let a = call(
+        "POST",
+        &sessions,
+        &[("authorization", &auth), ("x-captcha", "ok")],
+        Some(json!({"message": "hi"})),
+    )
+    .await;
+    assert_eq!(a.status, 201, "{}", a.body);
+    let id = a.body["sessionId"].as_str().unwrap().to_string();
+    // A read is not a write: not asked.
+    let before = asked.lock().unwrap().len();
+    let a = call(
+        "GET",
+        &format!("{sessions}/{id}"),
+        &[("authorization", &auth)],
+        None,
+    )
+    .await;
+    assert_eq!(a.status, 200);
+    assert_eq!(asked.lock().unwrap().len(), before);
+    // A message is asked about with its session; refused, it is not taken.
+    let a = call(
+        "POST",
+        &format!("{sessions}/{id}/messages"),
+        &[("authorization", &auth)],
+        Some(json!({"text": "again"})),
+    )
+    .await;
+    assert_eq!(a.status, 403);
+    assert_eq!(
+        asked.lock().unwrap().last().unwrap(),
+        &(AdmitRoute::Message, Some(id.clone()))
+    );
+    // An answer is a write too.
+    let a = call(
+        "POST",
+        &format!("{sessions}/{id}/answers/i-1"),
+        &[("authorization", &auth)],
+        Some(json!({"kind": "approval", "approved": true})),
+    )
+    .await;
+    assert_eq!(a.status, 403, "{}", a.body);
+    assert_eq!(asked.lock().unwrap().last().unwrap().0, AdmitRoute::Answer);
+}
+
+#[tokio::test]
+async fn guard_check_context_only_narrows_and_its_failure_drops_the_context_not_the_message() {
+    let check: CheckContextHook = Arc::new(|context, about| {
+        let page = context.get("page").and_then(Value::as_str).unwrap_or("");
+        if page.contains("BREAK") {
+            return Err("cannot check".into());
+        }
+        let mut out = context.clone();
+        // It may drop a value, and tries to add one under a key that is not allowed.
+        out.remove("drop");
+        out.insert("sneaked".into(), json!("SNEAKED-IN"));
+        out.insert(
+            "page".into(),
+            json!(format!("{page} checked-for-{}", about.session_id.is_some())),
+        );
+        Ok(Some(out))
+    });
+    let s = served_with(
+        |o| o.context_keys = vec!["page".into(), "drop".into()],
+        Setup {
+            check_context: Some(check),
+            ..Setup::default()
+        },
+    )
+    .await;
+    let (status, body) = post(
+        &format!("{}/sessions", s.url),
+        json!({"message": "hi", "context": {"page": "PAGE-ONE", "drop": "DROPPED-VALUE"}}),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let sent: String = s
+        .model
+        .requests()
+        .iter()
+        .map(|r| r.body.to_string())
+        .collect();
+    assert!(sent.contains("PAGE-ONE checked-for-false"), "{sent}");
+    assert!(!sent.contains("DROPPED-VALUE"));
+    assert!(!sent.contains("SNEAKED-IN"));
+    // A message to a session: the check is told which.
+    post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "next", "context": {"page": "PAGE-TWO"}}),
+    )
+    .await;
+    state_when(&s, &id, |v| v["turn"] == 2 && v["status"] == "idle").await;
+    let last = s.model.requests().last().unwrap().body.to_string();
+    assert!(last.contains("PAGE-TWO checked-for-true"), "{last}");
+    // A check that fails: the message goes on, without its context.
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "third", "context": {"page": "PAGE-BREAK"}}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    state_when(&s, &id, |v| v["turn"] == 3 && v["status"] == "idle").await;
+    let last = s.model.requests().last().unwrap().body.to_string();
+    assert!(last.contains("third"));
+    assert!(!last.contains("PAGE-BREAK"), "{last}");
+}
+
+#[tokio::test]
+async fn guard_cors_allow_headers_are_header_names_and_extend_the_preflight() {
+    let model = serve_with(|_, seen| say(seen, "hello")).await;
+    for bad in ["X-Captcha", "x captcha", "-x", "x_captcha", ""] {
+        let options = GatewayOptions {
+            cors_origins: vec!["https://site.example".into()],
+            cors_allow_headers: vec![bad.into()],
+            ..GatewayOptions::default()
+        };
+        assert!(
+            Gateway::builder(config_of(&model), options)
+                .open()
+                .await
+                .is_err(),
+            "{bad:?}"
+        );
+    }
+    let s = served(|o| {
+        o.cors_origins = vec!["https://site.example".into()];
+        o.cors_allow_headers = vec!["x-captcha".into()];
+    })
+    .await;
+    let a = call(
+        "OPTIONS",
+        &format!("{}/sessions", s.url),
+        &[
+            ("origin", "https://site.example"),
+            ("access-control-request-method", "POST"),
+        ],
+        None,
+    )
+    .await;
+    let allowed = a.headers["access-control-allow-headers"].to_str().unwrap();
+    assert_eq!(
+        allowed,
+        "authorization, content-type, last-event-id, x-captcha"
+    );
+    // Without the option: the protocol's three.
+    let s = served(|o| o.cors_origins = vec!["https://site.example".into()]).await;
+    let a = call(
+        "OPTIONS",
+        &format!("{}/sessions", s.url),
+        &[
+            ("origin", "https://site.example"),
+            ("access-control-request-method", "POST"),
+        ],
+        None,
+    )
+    .await;
+    assert_eq!(
+        a.headers["access-control-allow-headers"],
+        "authorization, content-type, last-event-id"
+    );
+}
+
+// ── durability: compaction, a restart's memory ──────────────────────────
+
+#[tokio::test]
+async fn guard_a_streams_stored_copy_is_compacted_to_what_is_kept() {
+    let dir = store_dir("compact");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|o| o.max_session_events = 4, setup.clone()).await;
+    let id = one_turn(&s).await;
+    for turn in 2..=24 {
+        post(
+            &format!("{}/sessions/{id}/messages", s.url),
+            json!({"text": "hi"}),
+        )
+        .await;
+        state_when(&s, &id, |v| v["turn"] == turn && v["status"] == "idle").await;
+    }
+    let kept = frames(&s, &id, "0:0:0").await;
+    s.gateway.flush().await;
+    let file = dir.join("sessions").join(&id).join("events.jsonl");
+    let lines = std::fs::read_to_string(&file).unwrap().lines().count();
+    // The turns wrote more than twice the 32 rows a copy may grow to.
+    let last: u64 = kept
+        .last()
+        .unwrap()
+        .0
+        .split(':')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(last, 24);
+    assert!(lines <= 2 * 32, "{lines} rows in the file");
+    // After a restart the stream reads as before: what was kept is its end, nothing is lost.
+    let s = restarted(s, setup).await;
+    let again = frames(&s, &id, &kept[0].0).await;
+    assert_eq!(again, kept[1..]);
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn guard_a_turn_started_again_after_a_restart_tells_the_conversation_its_message_once() {
+    let dir = store_dir("memory-once");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "HOLD-WHILE-SET").await;
+    for _ in 0..200 {
+        if !s.model.requests().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let first = s.model.requests()[0].body["messages"].to_string();
+    let hold = s.hold.clone();
+    let s = restarted(s, setup).await;
+    hold.store(false, Ordering::SeqCst);
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let again = s.model.requests().last().unwrap().body["messages"].to_string();
+    let count = |t: &str| t.matches("HOLD-WHILE-SET").count();
+    assert_eq!(count(&again), count(&first), "{again}");
+    // And the conversation holds the turn once.
+    let (_, view) = get(&format!("{}/sessions/{id}", s.url)).await;
+    assert_eq!(view["history"].as_array().unwrap().len(), 2, "{view}");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
 }

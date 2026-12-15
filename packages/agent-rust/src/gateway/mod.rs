@@ -107,6 +107,66 @@ impl std::fmt::Debug for GatewayAuth {
     }
 }
 
+/// Which write an admission is asked about (swarm-shared's `IAdmission.route`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AdmitRoute {
+    Create,
+    Message,
+    Answer,
+}
+
+/// What an [`AdmitHook`] is asked about: a write that can make the model work, AFTER the
+/// credential, the session's owner and the visitors' rate buckets - a request that fails any of
+/// them spends nothing there. The body is not read yet (and is not given).
+#[derive(Debug, Clone)]
+pub struct Admission {
+    pub principal: Principal,
+    pub route: AdmitRoute,
+    /// The session the request names (message, answer): already shown to be the caller's.
+    pub session_id: Option<String>,
+    pub headers: HeaderMap,
+    /// The connection's address, when [`serve`] (or the host's server) recorded it.
+    pub peer: Option<SocketAddr>,
+}
+
+/// Why an admission failed: `Refused` reaches the client as it is (its status, code and
+/// message); `Failed` (anything else that went wrong) refuses too, as a `503` that names
+/// nothing - never an open door.
+#[derive(Debug)]
+pub enum AdmitError {
+    Refused(HttpError),
+    Failed(String),
+}
+
+/// The host's own admission of a write (swarm-shared's `IGatewayDeps.admit`): a captcha, a
+/// daily budget, a cap per session.
+pub type AdmitHook = Arc<
+    dyn Fn(Admission) -> futures::future::BoxFuture<'static, std::result::Result<(), AdmitError>>
+        + Send
+        + Sync,
+>;
+
+/// What a [`CheckContextHook`] is told besides the context.
+#[derive(Debug, Clone)]
+pub struct ContextCheck {
+    pub principal: Principal,
+    /// The session it goes to; `None` for a session being started.
+    pub session_id: Option<String>,
+}
+
+/// The host's own check of a message's page context (swarm-shared's `checkContext`), after
+/// `context_keys` and the caps: what it answers is what the turn gets (`Ok(None)`: none). It
+/// only narrows - its answer is held to the same keys and caps again. An `Err` drops the
+/// context, never the message.
+pub type CheckContextHook = Arc<
+    dyn Fn(
+            &Map<String, Value>,
+            &ContextCheck,
+        ) -> std::result::Result<Option<Map<String, Value>>, String>
+        + Send
+        + Sync,
+>;
+
 /// The gateway's own settings. The defaults are the reference gateway's.
 #[derive(Debug, Clone)]
 pub struct GatewayOptions {
@@ -117,6 +177,11 @@ pub struct GatewayOptions {
     pub port: u16,
     /// Origins CORS allows (exact, or `*`). Default none.
     pub cors_origins: Vec<String>,
+    /// Request headers the host's own checks read (an [`AdmitHook`]'s captcha token, ...),
+    /// allowed by CORS's preflight besides the API's own: a browser on a listed origin sends
+    /// them only then. Lowercase header names (`[a-z0-9][a-z0-9-]*`); anything else is refused
+    /// when the gateway is built. Default none.
+    pub cors_allow_headers: Vec<String>,
     /// A request body at most (default 65536 bytes).
     pub max_body_bytes: usize,
     /// A request's head (its request line and headers) must arrive within this (default
@@ -166,6 +231,7 @@ impl Default for GatewayOptions {
             host: IpAddr::V4(Ipv4Addr::LOCALHOST),
             port: 0,
             cors_origins: vec![],
+            cors_allow_headers: vec![],
             max_body_bytes: 65_536,
             head_timeout_ms: 10_000,
             body_timeout_ms: 10_000,
@@ -224,6 +290,15 @@ fn subagent_note(name: &str) -> String {
     )
 }
 
+/// A lowercase header name (`[a-z0-9][a-z0-9-]*`).
+fn cors_header_name_ok(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
 fn subagent_name_ok(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next().is_some_and(|c| c.is_ascii_lowercase())
@@ -239,6 +314,8 @@ struct Inner {
     visitor: Option<VisitorSettings>,
     operator: Option<BearerCheck>,
     limiter: Arc<dyn RateLimiter>,
+    admit: Option<AdmitHook>,
+    check_context: Option<CheckContextHook>,
     env: Arc<Env>,
     sessions: Mutex<indexmap::IndexMap<String, Arc<Session>>>,
     streams: AtomicUsize,
@@ -267,6 +344,8 @@ pub struct GatewayBuilder {
     subagents: Vec<GatewaySubagent>,
     store: Option<Arc<dyn GatewayStore>>,
     limiter: Option<Arc<dyn RateLimiter>>,
+    admit: Option<AdmitHook>,
+    check_context: Option<CheckContextHook>,
 }
 
 impl GatewayBuilder {
@@ -286,6 +365,18 @@ impl GatewayBuilder {
     /// Where the visitors' rate buckets live (default: this process's memory).
     pub fn rate_limiter(mut self, limiter: Arc<dyn RateLimiter>) -> Self {
         self.limiter = Some(limiter);
+        self
+    }
+
+    /// The host's admission of a write (see [`AdmitHook`]).
+    pub fn admit(mut self, hook: AdmitHook) -> Self {
+        self.admit = Some(hook);
+        self
+    }
+
+    /// The host's check of a message's page context (see [`CheckContextHook`]).
+    pub fn check_context(mut self, hook: CheckContextHook) -> Self {
+        self.check_context = Some(hook);
         self
     }
 
@@ -320,7 +411,16 @@ impl GatewayBuilder {
             subagents,
             store,
             limiter,
+            admit,
+            check_context,
         } = self;
+        for h in &options.cors_allow_headers {
+            if !cors_header_name_ok(h) {
+                return Err(Error::Config(format!(
+                    "cors_allow_headers: not a header name: {h}"
+                )));
+            }
+        }
         let visitor = match &options.auth {
             GatewayAuth::Visitor(auth) => {
                 if options.cors_origins.iter().any(|o| o == "*") {
@@ -352,6 +452,12 @@ impl GatewayBuilder {
         if config.memory.is_none() {
             config.memory = Some(memory.clone());
         }
+        let budgets: session::Budgets = Arc::default();
+        let mut memories: HashMap<Option<String>, Arc<dyn ContextStore>> = HashMap::new();
+        memories.insert(
+            None,
+            config.memory.clone().unwrap_or_else(|| memory.clone()),
+        );
         let mut names = HashSet::new();
         let mut children: HashMap<String, AgentConfig> = HashMap::new();
         for sub in subagents {
@@ -367,10 +473,20 @@ impl GatewayBuilder {
                     sub.name
                 )));
             }
-            let name = sub.name.clone();
-            let dispatch: RemoteSubagentDispatch = Arc::new(move |_task, _ctx| {
+            let (name, budgets) = (sub.name.clone(), budgets.clone());
+            // Within the turn's budget (per round, per session) the call defers - the turn parks
+            // and the session starts the child; beyond it, a tool error the model reads.
+            let dispatch: RemoteSubagentDispatch = Arc::new(move |task, _ctx| {
+                let taken =
+                    session::take_dispatch(&budgets, task.parent_run_id.as_deref(), false, &name);
                 let note = subagent_note(&name);
-                async move { Err(defer_result(Some(&note))) }.boxed()
+                async move {
+                    match taken {
+                        Ok(()) => Err(defer_result(Some(&note))),
+                        Err(refusal) => Err(Error::msg(refusal)),
+                    }
+                }
+                .boxed()
             });
             let mut tool = SubagentToolOptions::remote(&sub.name, &sub.description, dispatch);
             tool.read_only = sub.read_only;
@@ -388,6 +504,10 @@ impl GatewayBuilder {
             if child.memory.is_none() {
                 child.memory = Some(memory.clone());
             }
+            memories.insert(
+                Some(sub.name.clone()),
+                child.memory.clone().unwrap_or_else(|| memory.clone()),
+            );
             // Nobody to ask inside a child: its questions are refused.
             if let Some(approval) = child.tool_approval.as_mut() {
                 approval.on_request = None;
@@ -414,6 +534,8 @@ impl GatewayBuilder {
             subagents: names,
             runs,
             persist,
+            budgets,
+            memories,
             limits: SessionLimits {
                 max_queued_messages: options.max_queued_messages,
                 history_max_chars: options.history_max_chars,
@@ -429,6 +551,8 @@ impl GatewayBuilder {
             visitor,
             operator,
             limiter: limiter.unwrap_or_else(|| Arc::new(MemoryRateLimiter::default())),
+            admit,
+            check_context,
             env,
             sessions: Mutex::default(),
             streams: AtomicUsize::new(0),
@@ -447,6 +571,9 @@ fn writer(store: Arc<dyn GatewayStore>, failed: Arc<AtomicBool>) -> mpsc::Unboun
                 Write::State(id, state) => store.save_session(&id, &state).await,
                 Write::Row(id, row) => store.append_event(&id, &row).await,
                 Write::Remove(id) => store.remove_session(&id).await,
+                Write::Compact(id, stream, rows) => {
+                    store.rewrite_stream(&id, stream.as_deref(), &rows).await
+                }
                 Write::Barrier(tx) => {
                     let _ = tx.send(());
                     Ok(())
@@ -536,6 +663,8 @@ impl Gateway {
             subagents: vec![],
             store: None,
             limiter: None,
+            admit: None,
+            check_context: None,
         }
     }
 
@@ -663,6 +792,26 @@ pub fn context_of(
         }))
 }
 
+/// [`context_of`], then the host's check (`check`): what it answers is cleaned again under the
+/// same keys and caps - it narrows, it never widens. `None` from it: no context.
+fn checked_context_of(
+    raw: Option<&Value>,
+    keys: &[String],
+    max_chars: usize,
+    check: Option<&dyn Fn(&Map<String, Value>) -> Option<Map<String, Value>>>,
+) -> std::result::Result<Option<Map<String, Value>>, HttpError> {
+    let Some(clean) = context_of(raw, keys, max_chars)? else {
+        return Ok(None);
+    };
+    let Some(check) = check else {
+        return Ok(Some(clean));
+    };
+    let Some(checked) = check(&clean) else {
+        return Ok(None);
+    };
+    context_of(Some(&Value::Object(checked)), keys, max_chars)
+}
+
 // ── HTTP ─────────────────────────────────────────────────────────────────
 
 fn header(headers: &HeaderMap, name: &str) -> Option<String> {
@@ -724,6 +873,7 @@ fn cors_headers(
     allowed: &[String],
     preflight: bool,
     credentials: bool,
+    extra: &[String],
 ) -> Vec<(&'static str, String)> {
     let wildcard = allowed.iter().any(|o| o == "*");
     let Some(origin) = origin.filter(|o| wildcard || allowed.iter().any(|a| a == o)) else {
@@ -747,10 +897,9 @@ fn cors_headers(
     }
     if preflight {
         out.push(("access-control-allow-methods", "GET, POST, OPTIONS".into()));
-        out.push((
-            "access-control-allow-headers",
-            "authorization, content-type, last-event-id".into(),
-        ));
+        let mut names = vec!["authorization", "content-type", "last-event-id"];
+        names.extend(extra.iter().map(String::as_str));
+        out.push(("access-control-allow-headers", names.join(", ")));
         out.push(("access-control-max-age", "600".into()));
     } else {
         out.push((
@@ -772,10 +921,16 @@ async fn handle(State(gateway): State<Gateway>, request: Request) -> Response<Bo
             .unwrap_or_default();
         return with_headers(
             response,
-            &cors_headers(origin.as_deref(), allowed, true, credentials),
+            &cors_headers(
+                origin.as_deref(),
+                allowed,
+                true,
+                credentials,
+                &gateway.0.options.cors_allow_headers,
+            ),
         );
     }
-    let cors = cors_headers(origin.as_deref(), allowed, false, credentials);
+    let cors = cors_headers(origin.as_deref(), allowed, false, credentials, &[]);
     let response = match route(&gateway, request, &cors).await {
         Ok(response) => response,
         Err(err) => error_response(&err, &cors),
@@ -864,16 +1019,44 @@ async fn route(
         Route::Create | Route::Message(_) | Route::Answer(..)
     ) {
         rate_limited(inner, &principal, &parts).await?;
+        if let Some(admit) = &inner.admit {
+            let admission = Admission {
+                principal: principal.clone(),
+                route: match matched {
+                    Route::Create => AdmitRoute::Create,
+                    Route::Message(_) => AdmitRoute::Message,
+                    _ => AdmitRoute::Answer,
+                },
+                session_id: matched.session_id().map(str::to_string),
+                headers: parts.headers.clone(),
+                peer: peer_of(&parts),
+            };
+            match admit(admission).await {
+                Ok(()) => {}
+                Err(AdmitError::Refused(err)) => return Err(err),
+                Err(AdmitError::Failed(_)) => return Err(unavailable()),
+            }
+        }
     }
     let max_chars = match (&principal, visitor.and_then(|v| v.message_max_chars)) {
         (Principal::Visitor { .. }, Some(limit)) => limit.min(inner.options.message_max_chars),
         _ => inner.options.message_max_chars,
     };
-    let context = |body: &Map<String, Value>| {
-        context_of(
+    let context = |body: &Map<String, Value>, session_id: Option<&str>| {
+        let check = inner.check_context.as_ref().map(|hook| {
+            let about = ContextCheck {
+                principal: principal.clone(),
+                session_id: session_id.map(str::to_string),
+            };
+            move |context: &Map<String, Value>| hook(context, &about).ok().flatten()
+        });
+        checked_context_of(
             body.get("context"),
             &inner.options.context_keys,
             inner.options.context_max_chars,
+            check
+                .as_ref()
+                .map(|f| f as &dyn Fn(&Map<String, Value>) -> Option<Map<String, Value>>),
         )
     };
     match matched {
@@ -890,7 +1073,7 @@ async fn route(
             let first = match body.contains_key("message") {
                 true => {
                     let mut first = message_of(&body, "message", max_chars, random_uuid)?;
-                    first.context = context(&body)?;
+                    first.context = context(&body, None)?;
                     Some(first)
                 }
                 false => None,
@@ -926,7 +1109,7 @@ async fn route(
                 ));
             }
             let mut message = message_of(&body, "text", max_chars, random_uuid)?;
-            message.context = context(&body)?;
+            message.context = context(&body, Some(&id))?;
             let mut answer = json!({"messageId": message.id});
             let decided = session.accept_message(message, steer)?;
             session.pump();
@@ -1274,12 +1457,7 @@ async fn rate_limited(
     let (Principal::Visitor { user_id, .. }, Some(v)) = (principal, &inner.visitor) else {
         return Ok(());
     };
-    let peer = parts.extensions.get::<PeerAddr>().map(|p| p.0).or_else(|| {
-        parts
-            .extensions
-            .get::<axum::extract::ConnectInfo<SocketAddr>>()
-            .map(|c| c.0)
-    });
+    let peer = peer_of(parts);
     let ip = v.client_ip.as_ref().and_then(|f| f(&parts.headers, peer));
     for (key, rule) in v.buckets(user_id, ip.as_deref()) {
         match inner.limiter.take(&key, rule).await {
@@ -1287,17 +1465,30 @@ async fn rate_limited(
             Ok(RateDecision::Wait { retry_after_ms }) => {
                 return Err(visitor::too_many_requests(retry_after_ms));
             }
-            Err(_) => {
-                return Err(HttpError::new(
-                    503,
-                    "unavailable",
-                    "the service is unavailable: try again shortly",
-                )
-                .header("retry-after", "2"));
-            }
+            Err(_) => return Err(unavailable()),
         }
     }
     Ok(())
+}
+
+/// The connection's address: [`serve`]'s, or axum's `ConnectInfo`.
+fn peer_of(parts: &axum::http::request::Parts) -> Option<SocketAddr> {
+    parts.extensions.get::<PeerAddr>().map(|p| p.0).or_else(|| {
+        parts
+            .extensions
+            .get::<axum::extract::ConnectInfo<SocketAddr>>()
+            .map(|c| c.0)
+    })
+}
+
+/// An outage, as the client hears it: it names nothing (swarm-shared's `UNAVAILABLE_MESSAGE`).
+fn unavailable() -> HttpError {
+    HttpError::new(
+        503,
+        "unavailable",
+        "the service is unavailable: try again shortly",
+    )
+    .header("retry-after", "2")
 }
 
 /// The address a connection [`serve`] accepted came from (for [`VisitorAuth::client_ip`]).

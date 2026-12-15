@@ -48,6 +48,18 @@ pub trait GatewayStore: Send + Sync {
     async fn append_event(&self, session_id: &str, row: &StoredRow) -> Result<()>;
     /// The session is gone (made room for another): everything of it.
     async fn remove_session(&self, session_id: &str) -> Result<()>;
+    /// A stream of the session holds exactly `rows` from now on (the gateway keeps the newest
+    /// only, bounded; the rows it dropped need not be kept). A store that keeps no more than it
+    /// is told may leave this as it is: the default does nothing.
+    async fn rewrite_stream(
+        &self,
+        session_id: &str,
+        stream: Option<&str>,
+        rows: &[StoredRow],
+    ) -> Result<()> {
+        let _ = (session_id, stream, rows);
+        Ok(())
+    }
     /// The agent's runs: snapshots and the call journal (a store without a journal cannot park).
     fn runs(&self) -> Arc<dyn RunPersistence>;
     /// The conversations (`config.memory`), by session id.
@@ -189,6 +201,24 @@ fn rows_of(text: &str, stream: Option<&str>) -> Vec<StoredRow> {
         .collect()
 }
 
+/// The file of a stream: `events.jsonl` for the session's own, `<item>.jsonl` for a child's
+/// (only an id, never `events` or `state`).
+fn stream_file(stream: Option<&str>) -> Result<String> {
+    match stream {
+        None => Ok("events.jsonl".to_string()),
+        Some(item) if is_id(item) && item != "events" && item != "state" => {
+            Ok(format!("{item}.jsonl"))
+        }
+        Some(item) => Err(Error::Config(format!("not an item id: {item:?}"))),
+    }
+}
+
+fn line_of(row: &StoredRow) -> Result<String> {
+    let event: Value = serde_json::from_str(&row.event)
+        .map_err(|e| Error::msg(format!("gateway store: an event that is not JSON: {e}")))?;
+    Ok(json!({"cursor": format_cursor(row.cursor), "event": event}).to_string())
+}
+
 #[async_trait]
 impl GatewayStore for FileGatewayStore {
     async fn load_sessions(&self) -> Result<Vec<StoredSession>> {
@@ -242,19 +272,27 @@ impl GatewayStore for FileGatewayStore {
 
     async fn append_event(&self, session_id: &str, row: &StoredRow) -> Result<()> {
         let dir = self.session_dir(session_id)?;
-        let file = match &row.stream {
-            None => "events.jsonl".to_string(),
-            // `events` is the session's own: a child's item never takes that name.
-            Some(item) if is_id(item) && item != "events" && item != "state" => {
-                format!("{item}.jsonl")
-            }
-            Some(item) => return Err(Error::Config(format!("not an item id: {item:?}"))),
-        };
+        let file = stream_file(row.stream.as_deref())?;
         make_dir(&dir)?;
-        let event: Value = serde_json::from_str(&row.event)
-            .map_err(|e| Error::msg(format!("gateway store: an event that is not JSON: {e}")))?;
-        let line = json!({"cursor": format_cursor(row.cursor), "event": event}).to_string();
-        append_line(&dir.join(file), &line).await
+        append_line(&dir.join(file), &line_of(row)?).await
+    }
+
+    async fn rewrite_stream(
+        &self,
+        session_id: &str,
+        stream: Option<&str>,
+        rows: &[StoredRow],
+    ) -> Result<()> {
+        let dir = self.session_dir(session_id)?;
+        let file = stream_file(stream)?;
+        make_dir(&dir)?;
+        let mut text = String::new();
+        for row in rows {
+            text.push_str(&line_of(row)?);
+            text.push('\n');
+        }
+        // Whole, renamed into place: a crash leaves the old file or the new one.
+        write_whole(&dir.join(file), &text).await
     }
 
     async fn remove_session(&self, session_id: &str) -> Result<()> {

@@ -30,6 +30,8 @@ use crate::agent::{
 use crate::error::{Error, Result};
 use crate::events::EventEnvelope;
 use crate::loop_types::Usage;
+use crate::memory::action_record::neutralize_action_records;
+use crate::memory::store::ContextStore;
 use crate::thinking::ThinkingConfig;
 use crate::util::now_ms;
 use futures::future::BoxFuture;
@@ -41,6 +43,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
+/// A stream's stored copy is rewritten only past twice this many rows (or twice what is kept).
+pub(crate) const COMPACT_MIN_ROWS: usize = 32;
 /// Ids of accepted messages kept to refuse a repeat.
 const SEEN_KEPT: usize = 200;
 /// Turn records kept in the state.
@@ -74,7 +78,65 @@ pub(crate) enum Write {
     State(String, Value),
     Row(String, StoredRow),
     Remove(String),
+    /// A stream's stored copy rewritten to exactly these rows (the ones kept).
+    Compact(String, Option<String>, Vec<StoredRow>),
     Barrier(oneshot::Sender<()>),
+}
+
+/// What one attempt of a turn may still dispatch of one kind of child (swarm's
+/// `ITurnInput.subagents` / `.pipelines`): per round (an attempt parks at its first round that
+/// dispatches, so the attempt's count is the round's) and per session.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Budget {
+    pub per_round: usize,
+    pub remaining: usize,
+    pub dispatched: usize,
+}
+
+/// The budgets of the turn attempts running now, by run id: what a static subagent's (or a
+/// pipeline's) dispatch reads when the model calls it.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct TurnBudget {
+    pub subagents: Budget,
+    pub pipelines: Budget,
+}
+
+pub(crate) type Budgets = Arc<Mutex<HashMap<String, TurnBudget>>>;
+
+/// A call of a static subagent (`pipeline: false`) or a pipeline, as its dispatch takes it:
+/// counted against the run's budget, or the refusal the model reads (swarm's
+/// `subagentDispatch` / `pipelineDispatch`).
+pub(crate) fn take_dispatch(
+    budgets: &Budgets,
+    run_id: Option<&str>,
+    pipeline: bool,
+    name: &str,
+) -> std::result::Result<(), String> {
+    let what = if pipeline { "pipeline" } else { "subagent" };
+    let mut budgets = budgets.lock().unwrap();
+    let Some(budget) = run_id.and_then(|id| budgets.get_mut(id)) else {
+        return Err(format!(
+            "{what} \"{name}\" can only be called from a turn of a session"
+        ));
+    };
+    let b = if pipeline {
+        &mut budget.pipelines
+    } else {
+        &mut budget.subagents
+    };
+    if b.dispatched >= b.per_round {
+        return Err(format!(
+            "{what} \"{name}\" refused: at most {} {what} calls in one round - make fewer calls at once",
+            b.per_round
+        ));
+    }
+    if b.dispatched >= b.remaining {
+        return Err(format!(
+            "{what} \"{name}\" refused: this session may start no more {what} calls - carry on without it"
+        ));
+    }
+    b.dispatched += 1;
+    Ok(())
 }
 
 /// How a session gets the agent of a turn, and a subagent's.
@@ -92,6 +154,11 @@ pub(crate) struct Env {
     /// The store's writer; `None`: nothing outlives the process.
     pub persist: Option<mpsc::UnboundedSender<Write>>,
     pub limits: SessionLimits,
+    /// The turn attempts' dispatch budgets.
+    pub budgets: Budgets,
+    /// The conversations (each agent's `memory`: `None` the session's, `Some(name)` a static
+    /// subagent's), by the run's session id.
+    pub memories: HashMap<Option<String>, Arc<dyn ContextStore>>,
 }
 
 impl Env {
@@ -248,6 +315,9 @@ struct Live {
 struct Log {
     rows: VecDeque<(Cursor, Arc<str>)>,
     bytes: usize,
+    /// Rows in the store's copy of the stream (an appended file keeps the ones the bound
+    /// dropped here): once they are twice what is kept, the store's copy is rewritten.
+    stored: usize,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -391,6 +461,7 @@ impl Session {
         });
         for row in rows {
             let log = state.logs.entry(row.stream.clone()).or_default();
+            log.stored += 1;
             if log.rows.back().is_some_and(|r| r.0 >= row.cursor) {
                 continue;
             }
@@ -398,6 +469,10 @@ impl Session {
             log.bytes += json.len();
             log.rows.push_back((row.cursor, json));
             session.bound(log);
+        }
+        let streams: Vec<Option<String>> = state.logs.keys().cloned().collect();
+        for stream in streams {
+            session.compact(&mut state, stream.as_deref());
         }
         *session.state.lock().unwrap() = state;
         Ok(session)
@@ -437,6 +512,7 @@ impl Session {
         let json: Arc<str> = event.to_string().into();
         log.bytes += json.len();
         log.rows.insert(at, (cursor, json.clone()));
+        log.stored += 1;
         self.bound(log);
         if let Some(tx) = &self.env.persist {
             let _ = tx.send(Write::Row(
@@ -448,7 +524,38 @@ impl Session {
                 },
             ));
         }
+        self.compact(s, stream);
         self.rows.send_modify(|n| *n += 1);
+    }
+
+    /// The store's copy of a stream holds every row ever written; the log keeps the newest
+    /// only. Once the copy holds twice what is kept (and more than a few), it is rewritten to the
+    /// rows kept - in the writer's order, so a row appended after this is in the file after it.
+    fn compact(&self, s: &mut State, stream: Option<&str>) {
+        let Some(tx) = &self.env.persist else {
+            return;
+        };
+        let Some(log) = s.logs.get_mut(&stream.map(str::to_string)) else {
+            return;
+        };
+        if log.stored <= 2 * log.rows.len().max(COMPACT_MIN_ROWS) {
+            return;
+        }
+        let rows = log
+            .rows
+            .iter()
+            .map(|(cursor, json)| StoredRow {
+                stream: stream.map(str::to_string),
+                cursor: *cursor,
+                event: json.to_string(),
+            })
+            .collect();
+        log.stored = log.rows.len();
+        let _ = tx.send(Write::Compact(
+            self.id.clone(),
+            stream.map(str::to_string),
+            rows,
+        ));
     }
 
     fn append(&self, s: &mut State, cursor: Cursor, event: &Value) {
@@ -923,6 +1030,7 @@ impl Session {
     /// The running record's turn begins in this process: its marker, its live parts.
     fn begin(&self, s: &mut State) -> (u32, Start, CancellationToken, RunControl) {
         let (cancel, control) = (CancellationToken::new(), create_run_control());
+        let started = s.subagents_started;
         let r = s.running.as_mut().unwrap_or_else(|| unreachable!());
         r.live = Some(Live {
             cancel: cancel.clone(),
@@ -932,6 +1040,18 @@ impl Session {
             failed: None,
         });
         let turn = r.turn;
+        let limits = self.env.limits;
+        self.env.budgets.lock().unwrap().insert(
+            r.run_id.clone(),
+            TurnBudget {
+                subagents: Budget {
+                    per_round: limits.subagents_per_round,
+                    remaining: limits.subagents_per_session.saturating_sub(started),
+                    dispatched: 0,
+                },
+                pipelines: Budget::default(),
+            },
+        );
         let start = Start {
             run_id: r.run_id.clone(),
             resume: r.resume,
@@ -1103,6 +1223,9 @@ impl Session {
 
     fn finish_turn(&self, turn: u32, outcome: Outcome) {
         let mut s = self.state.lock().unwrap();
+        if let Some(r) = s.running.as_ref().filter(|r| r.turn == turn) {
+            self.env.budgets.lock().unwrap().remove(&r.run_id);
+        }
         if matches!(outcome, Outcome::Interrupted) {
             // On record as running: the next open of the store plans the turn again.
             if let Some(r) = s.running.as_mut() {
@@ -1613,6 +1736,11 @@ impl Session {
                 let plan = session
                     .plan(&rec.run_id, stopping, rec.answers.is_some())
                     .await;
+                if matches!(plan, Plan::Fresh) {
+                    session
+                        .forget_unanswered(None, &session.id, &rec.input)
+                        .await;
+                }
                 let begun = {
                     let mut s = session.state.lock().unwrap();
                     let Some(r) = s.running.as_mut() else {
@@ -1653,6 +1781,12 @@ impl Session {
                     )),
                     p => p,
                 };
+                if matches!(plan, Plan::Fresh) {
+                    let memory_session = format!("{}-{item}", session.id);
+                    session
+                        .forget_unanswered(Some(&call.name), &memory_session, &call.task)
+                        .await;
+                }
                 match plan {
                     Plan::Fresh => session.spawn_child(item, call, 2, Some(Plan::Fresh)),
                     plan => session.spawn_child(item, call, 1, Some(plan)),
@@ -1660,6 +1794,28 @@ impl Session {
             }
             session.pump();
         });
+    }
+
+    /// A run that a restart cut off before anything of it was on record may already have told
+    /// the conversation the person's message (the core remembers it as a run starts): the fresh
+    /// run under the next run id tells it again. So the first copy is taken back - only when it
+    /// is the conversation's LAST message, the user's, and this very input.
+    async fn forget_unanswered(&self, agent: Option<&str>, memory_session: &str, input: &str) {
+        let Some(memory) = self.env.memories.get(&agent.map(str::to_string)) else {
+            return;
+        };
+        let Ok(mut messages) = memory.load(memory_session).await else {
+            return;
+        };
+        let said = neutralize_action_records(input);
+        if !said.is_empty()
+            && messages
+                .last()
+                .is_some_and(|m| m.role == "user" && m.content.starts_with(&said))
+        {
+            messages.pop();
+            let _ = memory.replace(memory_session, messages).await;
+        }
     }
 
     /// How a run on record goes on (swarm's `planTurn`): no snapshot, or one with nothing left
@@ -1798,6 +1954,8 @@ mod tests {
             subagents: HashSet::from(["research".to_string()]),
             runs: Arc::new(MemoryRunStore::with_journal()),
             persist: None,
+            budgets: Arc::default(),
+            memories: HashMap::new(),
             limits: SessionLimits {
                 max_queued_messages: 8,
                 history_max_chars: 10_000,
@@ -1943,5 +2101,42 @@ mod tests {
         assert!(st.items.len() <= ITEMS_KEPT, "{}", st.items.len());
         assert_eq!(st.items["first"].state, ItemState::Pending);
         assert!(!st.items.contains_key("i-2"));
+    }
+
+    #[test]
+    fn guard_a_dispatch_is_counted_against_its_turns_round_and_session() {
+        let budgets: Budgets = Arc::default();
+        assert_eq!(
+            take_dispatch(&budgets, None, false, "research").unwrap_err(),
+            "subagent \"research\" can only be called from a turn of a session"
+        );
+        assert!(take_dispatch(&budgets, Some("r-unknown"), true, "p").is_err());
+        budgets.lock().unwrap().insert(
+            "r-1".into(),
+            TurnBudget {
+                subagents: Budget {
+                    per_round: 2,
+                    remaining: 5,
+                    dispatched: 0,
+                },
+                pipelines: Budget {
+                    per_round: 3,
+                    remaining: 1,
+                    dispatched: 0,
+                },
+            },
+        );
+        assert!(take_dispatch(&budgets, Some("r-1"), false, "research").is_ok());
+        assert!(take_dispatch(&budgets, Some("r-1"), false, "research").is_ok());
+        assert_eq!(
+            take_dispatch(&budgets, Some("r-1"), false, "research").unwrap_err(),
+            "subagent \"research\" refused: at most 2 subagent calls in one round - make fewer calls at once"
+        );
+        // The kinds are counted apart; the session's remainder binds before the round's.
+        assert!(take_dispatch(&budgets, Some("r-1"), true, "flow").is_ok());
+        assert_eq!(
+            take_dispatch(&budgets, Some("r-1"), true, "flow").unwrap_err(),
+            "pipeline \"flow\" refused: this session may start no more pipeline calls - carry on without it"
+        );
     }
 }
