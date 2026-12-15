@@ -387,6 +387,14 @@ impl RunPersistence for FencedPersistence {
         self.inner.on_run_complete(&self.stamped(snapshot)).await
     }
 
+    async fn on_run_park(&self, snapshot: &RunSnapshot) -> Result<()> {
+        // A park not on record could not be resumed: a lost lease fails it.
+        if let Some(lost) = self.held.lost() {
+            return Err(lost);
+        }
+        self.inner.on_run_park(&self.stamped(snapshot)).await
+    }
+
     async fn on_run_resume(&self, snapshot: &RunSnapshot) -> Result<()> {
         if let Some(lost) = self.held.lost() {
             return Err(lost);
@@ -521,11 +529,12 @@ mod tests {
             model: None,
             output: None,
             error: None,
+            answered: None,
         })
     }
 
     #[tokio::test]
-    async fn guard_a_lost_lease_writes_no_journal_entry_and_no_resume_record() {
+    async fn guard_a_lost_lease_writes_no_journal_entry_no_resume_record_and_no_park() {
         for keeps in [true, false] {
             let store = Arc::new(MemoryRunStore::with_journal());
             let fenced = FencedPersistence {
@@ -535,6 +544,20 @@ mod tests {
             let journal = fenced.journal().unwrap();
             let appended = journal.append("run-F", &entry()).await;
             let resumed = fenced.on_run_resume(&snapshot()).await;
+            // A park after the loss is not on record: it fails (the run could not park).
+            let mut waiting = snapshot();
+            waiting.status = RunStatus::Waiting;
+            let parked = fenced.on_run_park(&waiting).await;
+            if keeps {
+                parked.unwrap();
+                assert_eq!(store.get("run-F").unwrap()["status"], "waiting");
+            } else {
+                assert!(
+                    matches!(parked, Err(Error::RunLease { lost: true, .. })),
+                    "{parked:?}"
+                );
+                assert!(store.get("run-F").is_none());
+            }
             let mut closing = snapshot();
             closing.status = RunStatus::Failed;
             fenced.on_run_complete(&closing).await.unwrap();

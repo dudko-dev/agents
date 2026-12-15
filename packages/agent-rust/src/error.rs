@@ -78,6 +78,23 @@ pub enum Error {
     /// escalated to a stronger tier.
     #[error("{0}")]
     ModelCallRefused(String),
+    /// What a tool returns (as its `Err`) when its result comes later, from outside the run:
+    /// made by `defer_result` (the Node core's `deferResult()`). The run parks at the end of the
+    /// tool round with the call pending; without `persistence.journal` the call fails with
+    /// [`Error::DeferRefused`].
+    #[error("the result of this call comes later, from outside the run")]
+    Deferred { note: Option<String> },
+    /// The run (or a run inside a tool call) parked: it waits for answers from outside. Never
+    /// reaches the host: `Agent::run` returns with `RunResult::parked`.
+    #[error("the run parked: it waits for answers from outside")]
+    RunParked,
+    /// A tool returned `defer_result` where its result cannot come later (no journal, or not a
+    /// call of the run's model): the call failed instead.
+    #[error("{0}")]
+    DeferRefused(String),
+    /// The failure a deferred call was answered with (`{ error }` in `answers`).
+    #[error("{0}")]
+    ToolResult(String),
     /// A tool failed, or anything else: the message is the whole story.
     #[error("{0}")]
     Other(String),
@@ -110,6 +127,13 @@ impl Error {
         }
     }
 
+    /// A tool returned `defer_result` where its result cannot come later.
+    pub(crate) fn defer_refused(tool: &str) -> Self {
+        Error::DeferRefused(format!(
+            "{tool} returned deferResult(), but its result cannot come later here: that needs config.persistence.journal and a tool call the run's model asked for. The call failed instead."
+        ))
+    }
+
     /// The stop of a run.
     pub fn aborted() -> Self {
         Error::Aborted("This operation was aborted".into())
@@ -136,6 +160,10 @@ impl Error {
             Error::RunLease { .. } => "RunLeaseError",
             Error::Spent { error, .. } => error.name(),
             Error::ModelCallRefused(_) => "ModelCallRefusedError",
+            Error::Deferred { .. } => "DeferredResult",
+            Error::RunParked => "RunParkedSignal",
+            Error::DeferRefused(_) => "DeferRefusedError",
+            Error::ToolResult(_) => "ToolResultError",
             Error::Other(_) => "Error",
         }
     }

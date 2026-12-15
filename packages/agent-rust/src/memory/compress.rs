@@ -207,7 +207,11 @@ pub async fn compress_history(
     }
     let mut out = vec![StoredMessage {
         role: "system".into(),
-        content: format!("Summary of earlier conversation:\n{clean}"),
+        content: format!(
+            "Summary of earlier conversation:\n{}{}",
+            super::action_record::neutralize_action_records(clean),
+            super::action_record::carried_action_records(head.iter().map(|m| m.content.as_str()))
+        ),
         ts: head[0].ts,
     }];
     out.extend_from_slice(tail);

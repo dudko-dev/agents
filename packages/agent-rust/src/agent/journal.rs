@@ -24,10 +24,18 @@
 //! and for the same request - so a wrong or foreign journal makes the run go on live, never
 //! answer a call with something it did not ask for.
 //!
-//! Not ported (the README says so): parking (`deferResult`, `{ park: true }`, `answers`), the
-//! journal of a run started inside a tool call (a helper runs again from its start when its
-//! call was in flight; a helper that finished is answered from the record like any tool), and
-//! the run lease.
+//! PARKING: a call whose result comes later (`defer_result`) or a question answered `park` is
+//! recorded as `pending`; at the end of its tool round the run stops and the runner writes the
+//! `waiting` snapshot. A resume's `answers` are checked against what is pending before anything
+//! happens, and go on record (a tool entry `answered`, an `answer` entry) as they are used.
+//!
+//! NESTED SCOPES: a run started inside a tool call (a helper, an in-process subagent) journals
+//! into the same session under `<call position>/c<k>/`; the call itself is not recorded (it
+//! runs again: `journal_rerun`), and a park inside it parks the run above.
+//!
+//! Not ported (the README says so): model calls a tool makes inside its own call (the Node
+//! core's `.m<k>`: no ambient run context here), and `ask_user` / an MCP skill's consent card
+//! answered by parking.
 
 use crate::error::{Error, Result};
 use crate::events::AgentEvent;
@@ -43,7 +51,8 @@ use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -141,15 +150,112 @@ pub struct JournalToolEntry {
     /// !ok: the error the model was shown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<JournalError>,
+    /// The result came from outside: the answer to a deferred call.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answered: Option<bool>,
+}
+
+/// One thing a parked run waits for. `id` is stable: derived from the item's journal position,
+/// so the same item has the same id however often the run is resumed.
+/// - `approval`: a question of the approval gate (a tool call to allow). Answer with `true` /
+///   `false` or `{ approved, reason?, remember? }`.
+/// - `tool`: a tool call whose result comes from outside (the tool returned [`defer_result`]).
+///   Answer with `{ output: <JSON value> }` or `{ error: <non-empty string> }`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum ParkedItem {
+    Approval {
+        id: String,
+        /// The request as the approval handler would have been given it (the Node core's
+        /// `IToolApprovalRequest`).
+        request: Value,
+    },
+    #[serde(rename_all = "camelCase")]
+    Tool {
+        id: String,
+        tool_name: String,
+        input: Value,
+        /// What the tool said about the result to come (`defer_result(note)`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        note: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<Box<crate::loop_types::PlanStep>>,
+        /// Set when a helper the model started made the call.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        subagent: Option<crate::events::SubagentRef>,
+    },
+}
+
+impl ParkedItem {
+    pub fn id(&self) -> &str {
+        match self {
+            ParkedItem::Approval { id, .. } | ParkedItem::Tool { id, .. } => id,
+        }
+    }
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            ParkedItem::Approval { .. } => "approval",
+            ParkedItem::Tool { .. } => "tool",
+        }
+    }
+}
+
+/// A parked run: which run, what it waits for, and since when (epoch ms).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ParkedRun {
+    pub run_id: String,
+    pub items: Vec<ParkedItem>,
+    pub at: u64,
+}
+
+/// Something the run parked on: a question nobody answered yet, a tool call whose result comes
+/// from outside.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JournalPendingEntry {
+    pub id: String,
+    pub position: String,
+    pub attempt: u32,
+    pub at: u64,
+    pub parent: String,
+    pub hash: String,
+    pub item: ParkedItem,
+}
+
+/// An answer of the approval gate, as it is kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JournalApproval {
+    pub approved: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remember: Option<bool>,
+}
+
+/// The answer to a question of the approval gate (from `on_request`, or from `answers`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JournalAnswerEntry {
+    pub id: String,
+    pub position: String,
+    pub attempt: u32,
+    pub at: u64,
+    pub parent: String,
+    pub hash: String,
+    pub item_id: String,
+    pub answer: JournalApproval,
 }
 
 /// One entry of a run's journal. The JSON is the Node core's entry (`kind`, `id`, `position`,
-/// `attempt`, `at`, ...); its `pending` and `answer` entries (parking) are not understood here.
+/// `attempt`, `at`, ...).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum JournalEntry {
     Model(JournalModelEntry),
     Tool(JournalToolEntry),
+    Pending(JournalPendingEntry),
+    Answer(JournalAnswerEntry),
 }
 
 impl JournalEntry {
@@ -157,6 +263,17 @@ impl JournalEntry {
         match self {
             JournalEntry::Model(e) => &e.position,
             JournalEntry::Tool(e) => &e.position,
+            JournalEntry::Pending(e) => &e.position,
+            JournalEntry::Answer(e) => &e.position,
+        }
+    }
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            JournalEntry::Model(_) => "model",
+            JournalEntry::Tool(_) => "tool",
+            JournalEntry::Pending(_) => "pending",
+            JournalEntry::Answer(_) => "answer",
         }
     }
 
@@ -396,16 +513,245 @@ fn parts_of(r: &JournalResponse) -> Vec<StreamPart> {
     parts
 }
 
-// ── one attempt's view of a run's journal ────────────────────────────────────────────────────
+// ── deferred results, and what may answer a parked item ──────────────────────────────────────
+
+/// The bounds on what comes from outside the run (a deferred call's note, an answer).
+pub const JOURNAL_NOTE_CHARS: usize = 2_000;
+/// A tool answer's `output`, serialized.
+pub const JOURNAL_ANSWER_CHARS: usize = 1_000_000;
+/// A tool answer's `error`.
+pub const JOURNAL_ERROR_CHARS: usize = 4_000;
+/// Nesting of a tool answer's `output`.
+pub const JOURNAL_ANSWER_DEPTH: usize = 64;
+
+// Characters a person would not see in a text: controls (but \t \n), zero-width and bidi marks.
+static INVISIBLE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r"[\x{0000}-\x{0008}\x{000B}-\x{001F}\x{007F}-\x{009F}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2069}\x{FEFF}]",
+    )
+    .unwrap()
+});
+
+fn clean_text(text: &str, max: usize) -> String {
+    let s = INVISIBLE.replace_all(text, "");
+    let s = s.trim();
+    let n = crate::util::len16(s);
+    if n > max {
+        format!(
+            "{}... [truncated, {} chars]",
+            crate::util::take16(s, max),
+            n - max
+        )
+    } else {
+        s.to_string()
+    }
+}
+
+fn clean_json(v: &Value) -> Value {
+    match v {
+        Value::String(s) => Value::String(INVISIBLE.replace_all(s, "").into_owned()),
+        Value::Array(a) => Value::Array(a.iter().map(clean_json).collect()),
+        Value::Object(o) => {
+            Value::Object(o.iter().map(|(k, x)| (k.clone(), clean_json(x))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
+/// Return this (as the `Err`) from a tool's `execute` when its result will come from outside the
+/// run, later (a long job, a webhook, a review in another system): the Node core's
+/// `deferResult()`. The run parks at the end of the tool round; the host resumes it with the
+/// result as the answer to that item. Needs `persistence.journal`: without it the call fails
+/// with a clear error. `note` (clipped, invisible characters removed) is shown with the parked
+/// item.
+pub fn defer_result(note: Option<&str>) -> Error {
+    Error::Deferred {
+        note: note
+            .map(|n| clean_text(n, JOURNAL_NOTE_CHARS))
+            .filter(|n| !n.is_empty()),
+    }
+}
+
+/// What a pending call hands the tool loop in place of a result: the model never sees it (the
+/// run parks before the next model call).
+pub(crate) const PENDING_OUTPUT: &str = "[waiting for a result from outside the run]";
+
+fn approval_problem(a: &Value) -> Option<String> {
+    if a.is_boolean() {
+        return None;
+    }
+    if let Some(o) = a.as_object()
+        && o.get("approved").is_some_and(Value::is_boolean)
+        && o.keys()
+            .all(|k| ["approved", "reason", "remember"].contains(&k.as_str()))
+        && o.get("reason").is_none_or(Value::is_string)
+        && o.get("remember").is_none_or(Value::is_boolean)
+    {
+        return None;
+    }
+    Some("an 'approval' item takes true / false or { approved, reason?, remember? }".into())
+}
+
+fn depth_problem(v: &Value, depth: usize) -> Option<String> {
+    if depth > JOURNAL_ANSWER_DEPTH {
+        return Some(format!("nested deeper than {JOURNAL_ANSWER_DEPTH} levels"));
+    }
+    match v {
+        Value::Array(a) => a.iter().find_map(|x| depth_problem(x, depth + 1)),
+        Value::Object(o) => o.values().find_map(|x| depth_problem(x, depth + 1)),
+        _ => None,
+    }
+}
+
+fn tool_answer_problem(a: &Value) -> Option<String> {
+    let shape = "a 'tool' item takes { output: <JSON value> } or { error: <non-empty string> }";
+    let Some(o) = a.as_object() else {
+        return Some(shape.into());
+    };
+    if o.len() == 1 && o.contains_key("error") {
+        return match o["error"].as_str() {
+            Some(e) if !e.trim().is_empty() => None,
+            _ => Some(shape.into()),
+        };
+    }
+    if o.len() != 1 || !o.contains_key("output") {
+        return Some(shape.into());
+    }
+    if let Some(p) = depth_problem(&o["output"], 0) {
+        return Some(format!("{shape}: its output is {p}"));
+    }
+    let size = crate::util::len16(&o["output"].to_string());
+    (size > JOURNAL_ANSWER_CHARS).then(|| {
+        format!("its output is {size} characters as JSON, more than {JOURNAL_ANSWER_CHARS}")
+    })
+}
+
+/// Why `answer` cannot answer an item of `kind` (`approval` | `tool`), or `None` when it can.
+pub fn park_answer_problem(kind: &str, answer: &Value) -> Option<String> {
+    if kind == "approval" {
+        approval_problem(answer)
+    } else {
+        tool_answer_problem(answer)
+    }
+}
+
+/// An approval answer (`true` / `false` / `{ approved, reason?, remember? }`) as it is kept.
+fn approval_of(answer: &Value) -> JournalApproval {
+    match answer {
+        Value::Bool(b) => JournalApproval {
+            approved: *b,
+            reason: None,
+            remember: None,
+        },
+        Value::Object(o) => JournalApproval {
+            approved: o.get("approved") == Some(&Value::Bool(true)),
+            reason: o.get("reason").and_then(Value::as_str).map(str::to_string),
+            remember: (o.get("remember") == Some(&Value::Bool(true))).then_some(true),
+        },
+        _ => JournalApproval {
+            approved: false,
+            reason: Some("invalid approval decision".into()),
+            remember: None,
+        },
+    }
+}
+
+fn key_of(position: &str, parent: &str, hash: &str) -> String {
+    format!("{position}\n{parent}\n{hash}")
+}
+
+/// What the journal says is pending (asked for, not answered yet), and what was pending and is
+/// answered now.
+fn pending_of(
+    entries: &[JournalEntry],
+) -> (indexmap::IndexMap<String, ParkedItem>, HashSet<String>) {
+    let mut by_key: indexmap::IndexMap<String, ParkedItem> = indexmap::IndexMap::new();
+    let mut resolved = HashSet::new();
+    for e in entries {
+        let key = match e {
+            JournalEntry::Model(_) => continue,
+            JournalEntry::Tool(t) => key_of(&t.position, &t.parent, &t.hash),
+            JournalEntry::Answer(a) => key_of(&a.position, &a.parent, &a.hash),
+            JournalEntry::Pending(p) => {
+                by_key.insert(key_of(&p.position, &p.parent, &p.hash), p.item.clone());
+                resolved.remove(p.item.id());
+                continue;
+            }
+        };
+        if let Some(item) = by_key.shift_remove(&key) {
+            resolved.insert(item.id().to_string());
+        }
+    }
+    let open = by_key
+        .into_values()
+        .map(|item| (item.id().to_string(), item))
+        .collect();
+    (open, resolved)
+}
+
+/// Journal positions in the order of the run: number by number ("1.0.t2" before "1.0.t10"), a
+/// call before what happens inside it.
+pub fn compare_journal_positions(a: &str, b: &str) -> std::cmp::Ordering {
+    fn runs(s: &str) -> Vec<&str> {
+        let mut out = vec![];
+        let mut start = 0;
+        let bytes = s.as_bytes();
+        for i in 1..=bytes.len() {
+            if i == bytes.len() || bytes[i].is_ascii_digit() != bytes[start].is_ascii_digit() {
+                out.push(&s[start..i]);
+                start = i;
+            }
+        }
+        out
+    }
+    let (x, y) = (runs(a), runs(b));
+    for (p, q) in x.iter().zip(&y) {
+        if p == q {
+            continue;
+        }
+        if let (Ok(m), Ok(n)) = (p.parse::<u128>(), q.parse::<u128>()) {
+            return m.cmp(&n);
+        }
+        return p.cmp(q);
+    }
+    x.len().cmp(&y.len())
+}
+
+// ── one attempt's view of a run's journal, and its scopes ────────────────────────────────────
 
 /// A tool call of a model response the journal has seen.
-#[derive(Debug, Clone)]
-struct CallRef {
+#[derive(Debug)]
+pub(crate) struct CallRef {
     position: String,
     /// The model entry whose response asked for it.
     parent: String,
     /// The response was replayed: the call is looked up in the journal.
     replay: bool,
+    questions: AtomicUsize,
+    children: AtomicUsize,
+    /// A run started inside this call parked.
+    pub(crate) child_parked: AtomicBool,
+}
+
+impl CallRef {
+    fn new(position: String, parent: String, replay: bool) -> Arc<Self> {
+        Arc::new(CallRef {
+            position,
+            parent,
+            replay,
+            questions: AtomicUsize::new(0),
+            children: AtomicUsize::new(0),
+            child_parked: AtomicBool::new(false),
+        })
+    }
+}
+
+/// The tool call a piece of code runs inside: what a run started from it (a helper, an
+/// in-process subagent) journals under, and where a question of the approval gate is kept.
+#[derive(Clone)]
+pub(crate) struct JournalCall {
+    pub(crate) scope: Arc<JournalScope>,
+    pub(crate) call: Arc<CallRef>,
 }
 
 /// The calls a text reply asks for (the prompted protocol): they carry no id of the model's, so
@@ -427,11 +773,72 @@ struct State {
     live: bool,
     diverged: bool,
     /// Tool calls of the model responses seen, by tool-call id, until they run.
-    calls: HashMap<String, CallRef>,
+    calls: HashMap<String, Arc<CallRef>>,
     loose: Option<Loose>,
+    /// A call of the current round is pending: the run parks at the end of the round.
+    pending_round: bool,
+    parked: bool,
+}
+
+#[derive(Default)]
+struct SessionState {
+    used: HashSet<String>,
+    /// What this attempt parks on, in the order of the calls in the run.
+    items: Vec<ParkedItem>,
+    positions: HashMap<String, String>,
     /// The recorded usage of the model calls replayed so far, not yet in the run's total.
     replayed: Usage,
     fatal: Option<Error>,
+    parked: bool,
+}
+
+/// One attempt's view of a run's journal, shared by every scope of the run.
+struct JournalSession {
+    run_id: String,
+    attempt: u32,
+    hook: Arc<dyn RunJournal>,
+    by_position: HashMap<String, Vec<JournalEntry>>,
+    /// `answers`, checked: by item id.
+    answers: HashMap<String, Value>,
+    /// What was pending when this attempt started.
+    pending_ids: HashSet<String>,
+    st: Mutex<SessionState>,
+    /// Stops the run the host started (a failed append).
+    root_stop: CancellationToken,
+}
+
+impl JournalSession {
+    fn item_id(&self, position: &str, parent: &str, hash: &str) -> String {
+        let digest = Sha256::digest(format!("{}\n{position}\n{parent}\n{hash}", self.run_id));
+        let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+        format!("p_{}", &hex[..32])
+    }
+
+    fn entry_id(&self, kind: &str, position: &str) -> String {
+        format!("a{}:{kind}:{position}", self.attempt)
+    }
+
+    fn fatal(&self) -> Option<Error> {
+        self.st.lock().unwrap().fatal.clone()
+    }
+
+    async fn append(&self, entry: JournalEntry) -> Result<()> {
+        if let Some(fatal) = self.fatal() {
+            return Err(fatal);
+        }
+        if let Err(err) = self.hook.append(&self.run_id, &entry).await {
+            let e = Error::Journal(format!(
+                "[journal] persistence.journal.append threw for run {} at {} ({}); the run stops - a call the journal does not know about would break the exact resume: {err}",
+                self.run_id,
+                entry.position(),
+                entry.kind()
+            ));
+            self.st.lock().unwrap().fatal.get_or_insert(e.clone());
+            self.root_stop.cancel();
+            return Err(e);
+        }
+        Ok(())
+    }
 }
 
 /// Where a model call is in the run.
@@ -444,24 +851,100 @@ pub(crate) struct ModelCallAt {
     hit: Option<JournalModelEntry>,
 }
 
+/// What the journal knows of one tool call.
+pub(crate) enum CallState {
+    /// Run it.
+    Live,
+    /// The recorded result: the tool does not run.
+    Replay(JournalToolEntry),
+    /// Deferred on an earlier attempt: answered from `answers`, or pending again.
+    Pending(JournalPendingEntry),
+}
+
 /// The journal's view of one tool call.
 pub(crate) struct ToolCallAt {
+    pub(crate) call: Arc<CallRef>,
+    hash: String,
+    tool: String,
+    pub(crate) state: CallState,
+}
+
+/// A question of the approval gate the journal knows: its stable id, and what is on record or
+/// given for it.
+pub(crate) struct JournalQuestion {
+    scope: Arc<JournalScope>,
+    pub(crate) id: String,
     position: String,
     parent: String,
     hash: String,
-    tool: String,
-    /// The recorded result: the tool does not run.
-    pub hit: Option<JournalToolEntry>,
+    /// Answered on an earlier attempt: on record.
+    pub(crate) recorded: Option<JournalApproval>,
+    /// In `answers`.
+    pub(crate) given: Option<JournalApproval>,
+    /// Parked on an earlier attempt and not answered: parks again, nobody is asked.
+    pub(crate) pending: bool,
+    last_pending: Option<ParkedItem>,
 }
 
-/// One attempt's view of a run's journal.
+impl JournalQuestion {
+    /// The answer goes on record before the call goes on: a crash after it does not ask again.
+    pub(crate) async fn record(&self, answer: &JournalApproval) -> Result<()> {
+        let s = &self.scope.session;
+        if self.given.is_some() {
+            s.st.lock().unwrap().used.insert(self.id.clone());
+        }
+        s.append(JournalEntry::Answer(JournalAnswerEntry {
+            id: s.entry_id("answer", &self.position),
+            position: self.position.clone(),
+            attempt: s.attempt,
+            at: now_ms(),
+            parent: self.parent.clone(),
+            hash: self.hash.clone(),
+            item_id: self.id.clone(),
+            answer: JournalApproval {
+                approved: answer.approved,
+                reason: answer.reason.clone(),
+                remember: answer.remember.filter(|r| *r),
+            },
+        }))
+        .await
+    }
+
+    /// The question waits: on record as pending, and the run parks at the end of its round.
+    pub(crate) async fn park(&self, request: Value) -> Result<()> {
+        if let Some(item) = &self.last_pending {
+            self.scope.hold_item(item.clone(), &self.position);
+            return Ok(());
+        }
+        let s = &self.scope.session;
+        let item = ParkedItem::Approval {
+            id: self.id.clone(),
+            request,
+        };
+        s.append(JournalEntry::Pending(JournalPendingEntry {
+            id: s.entry_id("pending", &self.position),
+            position: self.position.clone(),
+            attempt: s.attempt,
+            at: now_ms(),
+            parent: self.parent.clone(),
+            hash: self.hash.clone(),
+            item: item.clone(),
+        }))
+        .await?;
+        self.scope.hold_item(item, &self.position);
+        Ok(())
+    }
+}
+
+/// A run's place in the journal: the run the host started, or a run inside one of its tool
+/// calls (a helper, an in-process subagent: its calls are recorded in the same journal, under
+/// `<call position>/c<k>/`).
 pub(crate) struct JournalScope {
-    run_id: String,
-    attempt: u32,
-    hook: Arc<dyn RunJournal>,
-    by_position: HashMap<String, Vec<JournalEntry>>,
+    session: Arc<JournalSession>,
+    prefix: String,
+    parent: Option<JournalCall>,
     state: Mutex<State>,
-    /// Stops the run when an append fails.
+    /// Stops this run: a park, or (the root) a failed append.
     stop: CancellationToken,
     emit: Mutex<Option<Emit>>,
 }
@@ -499,7 +982,70 @@ pub(crate) async fn load_journal(
     Ok(entries)
 }
 
+/// Without a journal: a parked run cannot be resumed, and nothing can be answered.
+pub(crate) fn check_no_journal(
+    run_id: &str,
+    resumed_waiting: bool,
+    answers: Option<&HashMap<String, Value>>,
+) -> Result<()> {
+    if resumed_waiting {
+        return Err(Error::Config(format!(
+            "Run \"{run_id}\" parked and waits for answers; resuming it needs config.persistence.journal"
+        )));
+    }
+    if answers.is_some_and(|a| !a.is_empty()) {
+        return Err(Error::Config(format!(
+            "answers need config.persistence.journal: nothing of run \"{run_id}\" can be pending without it"
+        )));
+    }
+    Ok(())
+}
+
 impl JournalScope {
+    /// The root scope of a run with a journal: `entries` are what a resume loaded, `parked`
+    /// the items a `waiting` snapshot names, and `answers` are checked against what is pending -
+    /// an answer that cannot be taken refuses the run before anything of it happened.
+    pub(crate) fn open(
+        hook: Arc<dyn RunJournal>,
+        run_id: &str,
+        attempt: u32,
+        entries: Vec<JournalEntry>,
+        parked: &[ParkedItem],
+        answers: Option<&HashMap<String, Value>>,
+        stop: CancellationToken,
+    ) -> Result<Self> {
+        let (mut open, resolved) = pending_of(&entries);
+        for item in parked {
+            if !resolved.contains(item.id()) && !open.contains_key(item.id()) {
+                open.insert(item.id().to_string(), item.clone());
+            }
+        }
+        let mut checked = HashMap::new();
+        for (id, answer) in answers.into_iter().flatten() {
+            let Some(item) = open.get(id) else {
+                // Answered on an earlier resume and on record: the journal's answer stands (a
+                // retried resume is not an error).
+                if resolved.contains(id) {
+                    continue;
+                }
+                return Err(Error::Config(format!(
+                    "answers[\"{id}\"] was refused: no item with that id is pending in run \"{run_id}\""
+                )));
+            };
+            if let Some(problem) = park_answer_problem(item.kind(), answer) {
+                return Err(Error::Config(format!(
+                    "answers[\"{id}\"] was refused: {problem}"
+                )));
+            }
+            checked.insert(id.clone(), answer.clone());
+        }
+        let mut scope = Self::new(hook, run_id, attempt, entries, stop);
+        let session = Arc::get_mut(&mut scope.session).expect("a new session");
+        session.answers = checked;
+        session.pending_ids = open.keys().cloned().collect();
+        Ok(scope)
+    }
+
     pub fn new(
         hook: Arc<dyn RunJournal>,
         run_id: &str,
@@ -516,10 +1062,18 @@ impl JournalScope {
                 .push(e);
         }
         JournalScope {
-            run_id: run_id.to_string(),
-            attempt,
-            hook,
-            by_position,
+            session: Arc::new(JournalSession {
+                run_id: run_id.to_string(),
+                attempt,
+                hook,
+                by_position,
+                answers: HashMap::new(),
+                pending_ids: HashSet::new(),
+                st: Mutex::new(SessionState::default()),
+                root_stop: stop.clone(),
+            }),
+            prefix: String::new(),
+            parent: None,
             state: Mutex::new(State {
                 segment: "0".into(),
                 live,
@@ -528,6 +1082,33 @@ impl JournalScope {
             stop,
             emit: Mutex::new(None),
         }
+    }
+
+    /// The scope of a run started inside `call` (a helper, an in-process subagent): its calls
+    /// go into the same journal under `<call position>/c<k>/`, looked up when the call's
+    /// response was replayed.
+    pub(crate) fn nested(outer: &JournalCall, stop: CancellationToken) -> Self {
+        let session = outer.scope.session.clone();
+        let k = outer.call.children.fetch_add(1, Ordering::SeqCst);
+        let prefix = format!("{}/c{k}/", outer.call.position);
+        let live = !outer.call.replay || session.by_position.is_empty();
+        JournalScope {
+            session,
+            prefix,
+            parent: Some(outer.clone()),
+            state: Mutex::new(State {
+                segment: "0".into(),
+                live,
+                ..Default::default()
+            }),
+            stop,
+            emit: Mutex::new(None),
+        }
+    }
+
+    /// A scope inside a tool call of another run.
+    pub(crate) fn is_nested(&self) -> bool {
+        self.parent.is_some()
     }
 
     /// Where `journal.diverged` is announced.
@@ -541,16 +1122,49 @@ impl JournalScope {
         let mut s = self.state.lock().unwrap();
         s.segment = segment.to_string();
         s.loose = None;
+        s.pending_round = false;
+        if self.parent.is_none() {
+            self.session.st.lock().unwrap().items.clear();
+        }
     }
 
     /// The failed append that stopped the run, if one did.
     pub fn fatal(&self) -> Option<Error> {
-        self.state.lock().unwrap().fatal.clone()
+        self.session.fatal()
     }
 
-    /// The recorded usage of the calls replayed since the last time, for the run's own total.
+    /// The run the host started parked: what it waits for, in the order of the calls.
+    pub(crate) fn parked_items(&self) -> Option<Vec<ParkedItem>> {
+        let st = self.session.st.lock().unwrap();
+        st.parked.then(|| st.items.clone())
+    }
+
+    /// This scope's run parked (a run inside a tool call: it ends, and the call is pending).
+    pub(crate) fn scope_parked(&self) -> bool {
+        self.state.lock().unwrap().parked
+    }
+
+    /// The answers this attempt was given and never reached (the run diverged before them).
+    pub(crate) fn unused_answers(&self) -> Vec<String> {
+        let st = self.session.st.lock().unwrap();
+        let mut ids: Vec<String> = self
+            .session
+            .answers
+            .keys()
+            .filter(|id| !st.used.contains(*id))
+            .cloned()
+            .collect();
+        ids.sort();
+        ids
+    }
+
+    /// The recorded usage of the calls replayed since the last time, for the run's own total
+    /// (only the run the host started takes it).
     pub fn take_replayed_usage(&self) -> Option<Usage> {
-        let mut s = self.state.lock().unwrap();
+        if self.parent.is_some() {
+            return None;
+        }
+        let mut s = self.session.st.lock().unwrap();
         if s.replayed.total_tokens == 0 && s.replayed.input_tokens == 0 {
             return None;
         }
@@ -575,34 +1189,65 @@ impl JournalScope {
         }
     }
 
-    async fn append(&self, entry: JournalEntry) -> Result<()> {
-        // Nothing more is written once an append failed: the record has a hole from there.
-        if let Some(fatal) = self.fatal() {
-            return Err(fatal);
+    // The items of a round are held as their records land - two calls of one round race for
+    // that - and listed in the order of the calls: the same list on every attempt.
+    fn hold_item(&self, item: ParkedItem, position: &str) {
+        {
+            let mut st = self.session.st.lock().unwrap();
+            if !st.items.iter().any(|i| i.id() == item.id()) {
+                st.positions
+                    .insert(item.id().to_string(), position.to_string());
+                st.items.push(item);
+                let positions = st.positions.clone();
+                st.items.sort_by(|a, b| {
+                    compare_journal_positions(
+                        positions.get(a.id()).map_or("", String::as_str),
+                        positions.get(b.id()).map_or("", String::as_str),
+                    )
+                });
+            }
         }
-        if let Err(err) = self.hook.append(&self.run_id, &entry).await {
-            let kind = match &entry {
-                JournalEntry::Model(_) => "model",
-                JournalEntry::Tool(_) => "tool",
-            };
-            let e = Error::Journal(format!(
-                "[journal] persistence.journal.append threw for run {} at {} ({kind}); the run stops - a call the journal does not know about would break the exact resume: {err}",
-                self.run_id,
-                entry.position()
-            ));
-            self.state.lock().unwrap().fatal.get_or_insert(e.clone());
-            self.stop.cancel();
-            return Err(e);
+        self.state.lock().unwrap().pending_round = true;
+    }
+
+    // The round is over and something of it is pending: this run stops. A run inside a tool
+    // call stops alone and marks that call (its round parks the run above it in turn); the run
+    // the host started stops for good - the runner writes the `waiting` snapshot.
+    fn park(&self) -> Error {
+        {
+            let mut s = self.state.lock().unwrap();
+            s.pending_round = false;
+            s.parked = true;
+        }
+        match &self.parent {
+            Some(outer) => {
+                outer.call.child_parked.store(true, Ordering::SeqCst);
+                outer.scope.state.lock().unwrap().pending_round = true;
+            }
+            None => self.session.st.lock().unwrap().parked = true,
+        }
+        self.stop.cancel();
+        Error::RunParked
+    }
+
+    /// The step's tool loop ended: if a call of its last round is pending, the run parks now.
+    pub(crate) fn round_end(&self) -> Result<()> {
+        if self.state.lock().unwrap().pending_round {
+            return Err(self.park());
         }
         Ok(())
     }
 
-    fn begin_model_call(&self, stage: &'static str, options: &CallOptions) -> ModelCallAt {
+    fn begin_model_call(&self, stage: &'static str, options: &CallOptions) -> Result<ModelCallAt> {
+        // The end of a tool round with a pending call: the next model call is not made.
+        if self.state.lock().unwrap().pending_round {
+            return Err(self.park());
+        }
         let hash = request_hash(options);
         let (base, n, look_up) = {
             let mut s = self.state.lock().unwrap();
             s.loose = None;
-            let base = format!("{}.", s.segment);
+            let base = format!("{}{}.", self.prefix, s.segment);
             let n = s.counts.get(&base).copied().unwrap_or(0);
             (base, n, !s.live)
         };
@@ -610,6 +1255,7 @@ impl JournalScope {
         let mut hit = None;
         if look_up {
             let here: Vec<&JournalModelEntry> = self
+                .session
                 .by_position
                 .get(&position)
                 .map(|v| {
@@ -633,31 +1279,29 @@ impl JournalScope {
                 }
             }
         }
-        ModelCallAt {
+        Ok(ModelCallAt {
             base,
             n,
             position,
             hash,
             stage,
             hit,
-        }
+        })
     }
 
-    /// The call is on record (or was answered from it): its tool calls are known from here.
     fn finish_model_call(&self, at: &ModelCallAt, entry_id: &str, ids: &[String], replay: bool) {
         let mut s = self.state.lock().unwrap();
         s.counts.insert(at.base.clone(), at.n + 1);
         for (i, id) in ids.iter().enumerate() {
             s.calls.insert(
                 id.clone(),
-                CallRef {
-                    position: format!("{}.t{i}", at.position),
-                    parent: entry_id.to_string(),
+                CallRef::new(
+                    format!("{}.t{i}", at.position),
+                    entry_id.to_string(),
                     replay,
-                },
+                ),
             );
         }
-        // A reply in words may ask for calls in its text (the prompted protocol).
         s.loose = ids.is_empty().then(|| Loose {
             position: at.position.clone(),
             parent: entry_id.to_string(),
@@ -667,7 +1311,7 @@ impl JournalScope {
     }
 
     fn replayed(&self, at: &ModelCallAt, entry: &JournalModelEntry) {
-        self.state.lock().unwrap().replayed.add(&entry.usage);
+        self.session.st.lock().unwrap().replayed.add(&entry.usage);
         let ids: Vec<String> = entry
             .response
             .content
@@ -686,10 +1330,11 @@ impl JournalScope {
         call: &str,
         response: &ModelResponse,
     ) -> Result<()> {
+        let s = &self.session;
         let entry = JournalModelEntry {
-            id: format!("a{}:model:{}", self.attempt, at.position),
+            id: s.entry_id("model", &at.position),
             position: at.position.clone(),
-            attempt: self.attempt,
+            attempt: s.attempt,
             at: now_ms(),
             stage: at.stage.to_string(),
             hash: at.hash.clone(),
@@ -698,7 +1343,7 @@ impl JournalScope {
             usage: response.usage,
         };
         let id = entry.id.clone();
-        self.append(JournalEntry::Model(entry)).await?;
+        s.append(JournalEntry::Model(entry)).await?;
         let ids: Vec<String> = response
             .tool_calls
             .iter()
@@ -708,85 +1353,92 @@ impl JournalScope {
         Ok(())
     }
 
-    /// The journal's view of one tool call, or `None` when it has none (the call was not asked
-    /// for by a response the journal saw).
+    /// The journal's view of one tool call, or `None` when it has none (not a call of a
+    /// response this run's model gave).
     pub fn begin_tool_call(
         &self,
         tool: &str,
         input: &Value,
         tool_call_id: &str,
     ) -> Option<ToolCallAt> {
-        let found = {
+        let call = {
             let mut s = self.state.lock().unwrap();
             match s.calls.remove(tool_call_id) {
                 Some(r) => Some(r),
                 None => s.loose.as_mut().map(|l| {
                     let position = format!("{}.t{}", l.position, l.next);
                     l.next += 1;
-                    CallRef {
-                        position,
-                        parent: l.parent.clone(),
-                        replay: l.replay,
-                    }
+                    CallRef::new(position, l.parent.clone(), l.replay)
                 }),
             }
         }?;
         let hash = tool_call_hash(tool, input);
-        let mut hit = None;
-        if found.replay {
-            let mine: Vec<&JournalToolEntry> = self
+        let mut state = CallState::Live;
+        if call.replay {
+            let mine: Vec<&JournalEntry> = self
+                .session
                 .by_position
-                .get(&found.position)
+                .get(&call.position)
                 .map(|v| {
                     v.iter()
-                        .filter_map(|e| match e {
-                            JournalEntry::Tool(t) if t.parent == found.parent => Some(t),
-                            _ => None,
+                        .filter(|e| match e {
+                            JournalEntry::Tool(t) => t.parent == call.parent,
+                            JournalEntry::Pending(p) => {
+                                p.parent == call.parent && matches!(p.item, ParkedItem::Tool { .. })
+                            }
+                            _ => false,
                         })
                         .collect()
                 })
                 .unwrap_or_default();
-            hit = mine
-                .iter()
-                .rev()
-                .find(|e| e.hash == hash && e.tool == tool)
-                .map(|e| (*e).clone());
-            if hit.is_none() && !mine.is_empty() {
-                self.diverge(&found.position, "tool", None);
+            let found = mine.iter().rev().find(|e| match e {
+                JournalEntry::Tool(t) => t.hash == hash && t.tool == tool,
+                JournalEntry::Pending(p) => p.hash == hash,
+                _ => false,
+            });
+            match found {
+                Some(JournalEntry::Tool(t)) => state = CallState::Replay(t.clone()),
+                Some(JournalEntry::Pending(p)) => state = CallState::Pending(p.clone()),
+                _ if !mine.is_empty() => self.diverge(&call.position, "tool", None),
+                _ => {}
             }
         }
         Some(ToolCallAt {
-            position: found.position,
-            parent: found.parent,
+            call,
             hash,
             tool: tool.to_string(),
-            hit,
+            state,
         })
     }
 
-    /// The result of a call that ran, on record before the model sees it. `shown` is what the
-    /// model reads of it (after the output cap); the result itself is kept when it is no longer
-    /// than `keep_chars` as JSON (0 = always).
+    fn tool_entry(&self, at: &ToolCallAt, ok: bool) -> JournalToolEntry {
+        let s = &self.session;
+        JournalToolEntry {
+            id: s.entry_id("tool", &at.call.position),
+            position: at.call.position.clone(),
+            attempt: s.attempt,
+            at: now_ms(),
+            parent: at.call.parent.clone(),
+            tool: at.tool.clone(),
+            hash: at.hash.clone(),
+            ok,
+            model: None,
+            output: None,
+            error: None,
+            answered: None,
+        }
+    }
+
     pub async fn record_tool_result(
         &self,
         at: &ToolCallAt,
         result: &std::result::Result<Value, Error>,
         shown: impl FnOnce(&Value) -> Value,
         keep_chars: usize,
+        answered: bool,
     ) -> Result<()> {
-        let mut entry = JournalToolEntry {
-            id: format!("a{}:tool:{}", self.attempt, at.position),
-            position: at.position.clone(),
-            attempt: self.attempt,
-            at: now_ms(),
-            parent: at.parent.clone(),
-            tool: at.tool.clone(),
-            hash: at.hash.clone(),
-            ok: result.is_ok(),
-            model: None,
-            output: None,
-            error: None,
-        };
+        let mut entry = self.tool_entry(at, result.is_ok());
+        entry.answered = answered.then_some(true);
         match result {
             Ok(output) => {
                 let model = shown(output);
@@ -803,11 +1455,124 @@ impl JournalScope {
                 });
             }
         }
-        self.append(JournalEntry::Tool(entry)).await
+        self.session.append(JournalEntry::Tool(entry)).await
+    }
+
+    /// The tool returned [`defer_result`]: the call is on record as pending, and the run parks
+    /// at the end of its round.
+    pub(crate) async fn defer_call(
+        &self,
+        at: &ToolCallAt,
+        note: Option<String>,
+        input: &Value,
+        step: Option<crate::loop_types::PlanStep>,
+        subagent: Option<crate::events::SubagentRef>,
+    ) -> Result<()> {
+        let s = &self.session;
+        let item = ParkedItem::Tool {
+            id: s.item_id(&at.call.position, &at.call.parent, &at.hash),
+            tool_name: at.tool.clone(),
+            input: input.clone(),
+            note,
+            step: step.map(Box::new),
+            subagent,
+        };
+        s.append(JournalEntry::Pending(JournalPendingEntry {
+            id: s.entry_id("pending", &at.call.position),
+            position: at.call.position.clone(),
+            attempt: s.attempt,
+            at: now_ms(),
+            parent: at.call.parent.clone(),
+            hash: at.hash.clone(),
+            item: item.clone(),
+        }))
+        .await?;
+        self.hold_item(item, &at.call.position);
+        Ok(())
+    }
+
+    /// A call deferred on an earlier attempt: answered from `answers` (cleaned, recorded, then
+    /// what the model is shown), or pending again.
+    pub(crate) async fn answer_deferred(
+        &self,
+        at: &ToolCallAt,
+        entry: &JournalPendingEntry,
+        shown: impl FnOnce(&Value) -> Value,
+    ) -> Result<Value> {
+        let s = &self.session;
+        let id = entry.item.id().to_string();
+        let Some(answer) = s.answers.get(&id).cloned() else {
+            self.hold_item(entry.item.clone(), &at.call.position);
+            return Ok(Value::String(PENDING_OUTPUT.into()));
+        };
+        s.st.lock().unwrap().used.insert(id);
+        if let Some(error) = answer.get("error") {
+            let message = clean_text(error.as_str().unwrap_or(""), JOURNAL_ERROR_CHARS);
+            let mut e = self.tool_entry(at, false);
+            e.error = Some(JournalError {
+                name: "ToolResultError".into(),
+                message: message.clone(),
+            });
+            e.answered = Some(true);
+            s.append(JournalEntry::Tool(e)).await?;
+            return Err(Error::ToolResult(message));
+        }
+        // Untrusted: cleaned, then the tool's output cap - what any tool result goes through.
+        let output = clean_json(answer.get("output").unwrap_or(&Value::Null));
+        self.record_tool_result(at, &Ok(output.clone()), shown, 0, true)
+            .await?;
+        Ok(output)
+    }
+
+    /// The journal's view of a question of the approval gate asked inside `call`.
+    pub(crate) fn question(
+        self: &Arc<Self>,
+        call: &Arc<CallRef>,
+        tool: &str,
+        input: &Value,
+    ) -> JournalQuestion {
+        let s = &self.session;
+        let position = format!(
+            "{}.q{}",
+            call.position,
+            call.questions.fetch_add(1, Ordering::SeqCst)
+        );
+        let hash = journal_hash(&json!({"kind": "tool", "tool": tool, "input": input}));
+        let id = s.item_id(&position, &call.parent, &hash);
+        let mine: Vec<&JournalEntry> = s
+            .by_position
+            .get(&position)
+            .map(|v| {
+                v.iter()
+                    .filter(|e| match e {
+                        JournalEntry::Answer(a) => a.parent == call.parent && a.hash == hash,
+                        JournalEntry::Pending(p) => p.parent == call.parent && p.hash == hash,
+                        _ => false,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let last = mine.last();
+        JournalQuestion {
+            scope: self.clone(),
+            recorded: match last {
+                Some(JournalEntry::Answer(a)) => Some(a.answer.clone()),
+                _ => None,
+            },
+            given: s.answers.get(&id).map(approval_of),
+            pending: matches!(last, Some(JournalEntry::Pending(_))) || s.pending_ids.contains(&id),
+            last_pending: match last {
+                Some(JournalEntry::Pending(p)) => Some(p.item.clone()),
+                _ => None,
+            },
+            id,
+            position,
+            parent: call.parent.clone(),
+            hash,
+        }
     }
 }
 
-/// What a recorded call hands back in place of running the tool.
 pub(crate) fn replayed_result(entry: &JournalToolEntry) -> std::result::Result<Value, Error> {
     if entry.ok {
         return Ok(entry
@@ -824,6 +1589,7 @@ pub(crate) fn replayed_result(entry: &JournalToolEntry) -> std::result::Result<V
         "ToolDeniedError" => Error::ToolDenied(message),
         "ToolBudgetError" => Error::ToolBudget(message),
         "AI_InvalidToolInputError" => Error::InvalidToolInput(message),
+        "ToolResultError" => Error::ToolResult(message),
         _ => Error::Other(message),
     })
 }
@@ -831,7 +1597,12 @@ pub(crate) fn replayed_result(entry: &JournalToolEntry) -> std::result::Result<V
 /// An error worth recording as the call's result: the tool's own failure or a refusal the
 /// model read - not a stop, and not a failure of the journal itself.
 pub(crate) fn worth_recording(err: &Error, cancel: &CancellationToken) -> bool {
-    !cancel.is_cancelled() && !err.is_abort() && !matches!(err, Error::Journal(_))
+    !cancel.is_cancelled()
+        && !err.is_abort()
+        && !matches!(
+            err,
+            Error::Journal(_) | Error::RunParked | Error::RunLease { .. }
+        )
 }
 
 pub(crate) fn worth_recording_result(
@@ -865,7 +1636,7 @@ impl LanguageModel for JournaledModel {
     }
 
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream> {
-        let at = self.scope.begin_model_call(self.stage, &options);
+        let at = self.scope.begin_model_call(self.stage, &options)?;
         if let Some(hit) = &at.hit {
             self.scope.replayed(&at, hit);
             let parts = parts_of(&hit.response);
@@ -919,7 +1690,7 @@ impl LanguageModel for JournaledModel {
     }
 
     async fn do_generate(&self, options: CallOptions) -> Result<ModelResponse> {
-        let at = self.scope.begin_model_call(self.stage, &options);
+        let at = self.scope.begin_model_call(self.stage, &options)?;
         if let Some(hit) = &at.hit {
             self.scope.replayed(&at, hit);
             let mut out = ModelResponse::default();

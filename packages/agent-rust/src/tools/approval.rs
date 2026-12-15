@@ -78,6 +78,11 @@ pub struct ToolApprovalDecision {
     pub reason: Option<String>,
     /// Allow this tool for the rest of the agent's life without asking again.
     pub remember: bool,
+    /// "The answer will come later, from outside the run" (the cores' `{ park: true }`): the run
+    /// parks at the end of the tool round with this question, and is resumed with its answer
+    /// (`RunOptions::answers`). Needs `persistence.journal` and a question asked from a tool call
+    /// of the run; elsewhere it is a denial. `approved`, `reason` and `remember` are not read.
+    pub park: bool,
 }
 
 impl ToolApprovalDecision {
@@ -86,6 +91,7 @@ impl ToolApprovalDecision {
             approved: true,
             reason: None,
             remember: false,
+            park: false,
         }
     }
 
@@ -94,8 +100,56 @@ impl ToolApprovalDecision {
             approved: false,
             reason: Some(reason.into()),
             remember: false,
+            park: false,
         }
     }
+
+    /// The answer comes later, from outside the run: the run parks (see `park`).
+    pub fn park() -> Self {
+        Self {
+            approved: false,
+            reason: None,
+            remember: false,
+            park: true,
+        }
+    }
+}
+
+/// What the events say of a question the run parks on.
+pub(crate) const PARKED_REASON: &str = "parked: the answer comes from outside the run";
+
+/// A request as a parked item shows it (the cores' `IToolApprovalRequest`).
+pub(crate) fn request_json(req: &ToolApprovalRequest) -> Value {
+    let mut o = serde_json::Map::new();
+    o.insert("id".into(), Value::String(req.id.clone()));
+    o.insert("toolName".into(), Value::String(req.tool_name.clone()));
+    o.insert("input".into(), req.input.clone());
+    o.insert("readOnly".into(), Value::Bool(req.read_only));
+    if let Some(id) = &req.tool_call_id {
+        o.insert("toolCallId".into(), Value::String(id.clone()));
+    }
+    if let Some(step) = &req.step {
+        o.insert(
+            "step".into(),
+            serde_json::to_value(step).unwrap_or(Value::Null),
+        );
+    }
+    if let Some(s) = &req.subagent {
+        o.insert(
+            "subagent".into(),
+            serde_json::to_value(s).unwrap_or(Value::Null),
+        );
+    }
+    if let Some(m) = &req.mcp_skills {
+        o.insert(
+            "mcpSkills".into(),
+            serde_json::to_value(m).unwrap_or(Value::Null),
+        );
+    }
+    if let Some(r) = &req.rule {
+        o.insert("rule".into(), Value::String(r.clone()));
+    }
+    Value::Object(o)
 }
 
 /// The host's answer to a request. The token is cancelled when the answer is no longer wanted
@@ -296,6 +350,28 @@ pub async fn gate_tool_call(
     events: ApprovalEvents<'_>,
     cancel: &CancellationToken,
 ) -> Result<()> {
+    gate_tool_call_in(
+        state,
+        call,
+        events,
+        cancel,
+        Err("parking a run needs config.persistence.journal"),
+        &|_| {},
+    )
+    .await
+}
+
+/// [`gate_tool_call`] with the run's journal: the call the question is asked in (its id stable,
+/// an answer on record or given with a resume, a question parked on) - or why the question
+/// cannot park. `parked` hears the question's id when the run parks on it.
+pub(crate) async fn gate_tool_call_in(
+    state: &ApprovalState,
+    call: GatedCall<'_>,
+    events: ApprovalEvents<'_>,
+    cancel: &CancellationToken,
+    journal: std::result::Result<&crate::agent::journal::JournalCall, &str>,
+    parked: &(dyn Fn(&str) + Send + Sync),
+) -> Result<()> {
     let by_policy = state.permission(call.tool_name, call.read_only);
     let permission = tighten_for_mcp_skills(by_policy, call.code_execution, &call.mcp_skills);
     if permission == ToolPermission::Allow {
@@ -303,11 +379,26 @@ pub async fn gate_tool_call(
     }
     // Asked only because the run acts on an MCP server's skill: the request says which.
     let by_skill = permission != by_policy;
-    let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
-    let id = format!(
-        "approval-{}-{seq}",
-        crate::util::base36(crate::util::now_ms())
-    );
+    // persistence.journal: a question has a stable id (its place in the run) and may be on
+    // record already - answered, or parked on - from an earlier attempt.
+    let (question, refusal) = match (permission, journal) {
+        (ToolPermission::Ask, Ok(j)) => (
+            Some(j.scope.question(&j.call, call.tool_name, call.input)),
+            "",
+        ),
+        (_, Err(refusal)) => (None, refusal),
+        _ => (None, ""),
+    };
+    let id = match &question {
+        Some(q) => q.id.clone(),
+        None => {
+            let seq = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
+            format!(
+                "approval-{}-{seq}",
+                crate::util::base36(crate::util::now_ms())
+            )
+        }
+    };
     let refuse = |reason: &str| {
         (events.resolved)(&id, call.tool_name, false, Some(reason), true);
         Err(tool_denied(Some(reason)))
@@ -322,13 +413,20 @@ pub async fn gate_tool_call(
             },
         );
     }
-    let Some(on_request) = state.config.on_request.clone() else {
+    // An answer on record or given with the resume, or a question parked on and still open:
+    // nobody is asked.
+    let known = question
+        .as_ref()
+        .and_then(|q| q.recorded.clone().or_else(|| q.given.clone()));
+    let waits = question.as_ref().is_some_and(|q| q.pending);
+    let on_request = state.config.on_request.clone();
+    if on_request.is_none() && known.is_none() && !waits {
         return refuse(if by_skill {
             "code runs only with a person's approval while the run acts on an MCP server's skill, and no approval handler is configured"
         } else {
             "no approval handler configured"
         });
-    };
+    }
     let req = ToolApprovalRequest {
         id: id.clone(),
         tool_name: call.tool_name.to_string(),
@@ -344,28 +442,74 @@ pub async fn gate_tool_call(
         mcp_skills: by_skill.then(|| call.mcp_skills.clone()),
     };
     (events.requested)(&req);
-    let asked = CancellationToken::new();
-    let answer = on_request(req, asked.clone());
-    let timeout = async {
-        if state.timeout_ms > 0 {
-            tokio::time::sleep(std::time::Duration::from_millis(state.timeout_ms)).await
-        } else {
-            futures::future::pending::<()>().await
+    // The run parks at the end of the tool round with this question.
+    let shown = request_json(&req);
+    async fn park(
+        q: &crate::agent::journal::JournalQuestion,
+        shown: Value,
+        id: &str,
+        parked: &(dyn Fn(&str) + Send + Sync),
+    ) -> Result<()> {
+        q.park(shown).await?;
+        parked(id);
+        Err(Error::RunParked)
+    }
+    let decision = match (&question, known) {
+        (Some(q), None) if waits => return park(q, shown, &id, parked).await,
+        (Some(_), Some(k)) => ToolApprovalDecision {
+            approved: k.approved,
+            reason: k.reason,
+            remember: k.remember == Some(true),
+            park: false,
+        },
+        _ => {
+            let Some(on_request) = on_request else {
+                return refuse("no approval handler configured");
+            };
+            let asked = CancellationToken::new();
+            let answer = on_request(req, asked.clone());
+            let timeout = async {
+                if state.timeout_ms > 0 {
+                    tokio::time::sleep(std::time::Duration::from_millis(state.timeout_ms)).await
+                } else {
+                    futures::future::pending::<()>().await
+                }
+            };
+            let decision = tokio::select! {
+                biased;
+                _ = cancel.cancelled() => Err(Error::Aborted("the run was stopped while waiting for approval".into())),
+                d = answer => d,
+                _ = timeout => Err(Error::Timeout(format!("no approval decision within {} ms", state.timeout_ms))),
+            };
+            let decision = match decision {
+                Ok(d) => d,
+                Err(err) => {
+                    asked.cancel();
+                    return refuse(&err.to_string());
+                }
+            };
+            if decision.park {
+                // Parking needs the journal and a tool call to come back to: elsewhere it is
+                // a denial.
+                return match &question {
+                    Some(q) => park(q, shown, &id, parked).await,
+                    None => refuse(&format!("cannot park: {refusal}")),
+                };
+            }
+            decision
         }
     };
-    let decision = tokio::select! {
-        biased;
-        _ = cancel.cancelled() => Err(Error::Aborted("the run was stopped while waiting for approval".into())),
-        d = answer => d,
-        _ = timeout => Err(Error::Timeout(format!("no approval decision within {} ms", state.timeout_ms))),
-    };
-    let decision = match decision {
-        Ok(d) => d,
-        Err(err) => {
-            asked.cancel();
-            return refuse(&err.to_string());
-        }
-    };
+    // On record before the call goes on: a crash after the answer does not ask again.
+    if let Some(q) = &question
+        && q.recorded.is_none()
+    {
+        q.record(&crate::agent::journal::JournalApproval {
+            approved: decision.approved,
+            reason: decision.reason.clone(),
+            remember: decision.remember.then_some(true),
+        })
+        .await?;
+    }
     if decision.approved && decision.remember {
         state
             .remembered
@@ -461,6 +605,12 @@ pub async fn ask_mcp_skill_consent(
         _ = timeout => Err(Error::Timeout(format!("no approval decision within {} ms", state.timeout_ms))),
     };
     match decision {
+        // Parking a skill's consent is not ported (the README says so): a refusal.
+        Ok(d) if d.park => Ok(refused(
+            "cannot park: the question is not asked from a tool call of the run, so it cannot wait"
+                .into(),
+            "no-answer",
+        )),
         Ok(d) => {
             (events.resolved)(&id, name, d.approved, d.reason.as_deref(), false);
             Ok(McpSkillAnswer {

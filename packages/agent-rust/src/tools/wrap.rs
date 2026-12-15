@@ -2,13 +2,14 @@
 //! tool-call budget and the cap on what the model reads of a result. Built-in tools (`ask_user`,
 //! `find_tools`, …) skip the gate and the budget. The wrapper also hands the tool its run.
 
+use crate::agent::journal::{CallState, JournalCall, PENDING_OUTPUT};
 use crate::error::{Error, Result};
 use crate::events::{AgentEvent, SubagentRef};
 use crate::limits::tool_budget_message;
 use crate::llm::model::{OutputKind, ToolResultOutput};
 use crate::loop_types::{PlanStep, Usage};
 use crate::tools::approval::{
-    ApprovalEvents, ApprovalState, GatedCall, ToolPermission, gate_tool_call,
+    ApprovalEvents, ApprovalState, GatedCall, PARKED_REASON, ToolPermission, gate_tool_call_in,
 };
 use crate::tools::ask_user::AskUserChannel;
 use crate::tools::tool::{AgentTool, ToolCallContext, ToolSet, default_model_output};
@@ -171,6 +172,9 @@ pub struct ToolRun {
     /// Set when the run is a helper of another run.
     pub subagent: Option<SubagentRef>,
     pub(crate) shared: Arc<RunShared>,
+    /// The call's place in the run's journal: a run started inside it (a helper, an in-process
+    /// subagent) journals under it.
+    pub(crate) journal: Option<crate::agent::journal::JournalCall>,
 }
 
 impl ToolRun {
@@ -188,6 +192,7 @@ impl ToolRun {
             run_id: run_id.clone(),
             step: None,
             subagent: None,
+            journal: None,
             shared: Arc::new(RunShared {
                 emit: Arc::new(emit),
                 step: Mutex::new(None),
@@ -213,6 +218,7 @@ impl ToolRun {
                 outer: crate::shared_limits::OuterRun {
                     root_run_id: run_id_for_outer,
                     shared_limits: None,
+                    journal: None,
                 },
             }),
         })
@@ -264,42 +270,70 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
             let builtin = shared.builtins.contains(name);
             let read_only = builtin || t.read_only;
             let code_execution = t.code_execution;
+            // What the call is to the journal: a built-in runs again on a replay (its effects
+            // are on the run's own state), and so does a tool that runs a run inside it (an
+            // in-process subagent: that run replays); every other result is recorded and
+            // replayed. A question to the user is recorded like a tool's result.
+            let journaled = !builtin || name == crate::tools::ask_user::ASK_USER_TOOL;
+            let rerun = t.journal_rerun;
+            let journaled = journaled && !rerun;
             let (name, inner, shared) = (name.clone(), t.execute.clone(), shared.clone());
             let key = name.clone();
             let execute = move |input: serde_json::Value, ctx: ToolCallContext| {
                 let (name, inner, shared) = (name.clone(), inner.clone(), shared.clone());
                 let fut: crate::tools::tool::ToolFuture = Box::pin(async move {
                     let step = shared.step.lock().unwrap().clone();
-                    // The journal: a call the interrupted attempt already made is answered
-                    // from its record - the tool does not run, nobody is asked again. Built-in
-                    // tools run again, except a question to the user.
-                    let journaled = !builtin || name == crate::tools::ask_user::ASK_USER_TOOL;
-                    let at = match (&shared.journal, journaled) {
-                        (Some(journal), true) => {
-                            journal.begin_tool_call(&name, &input, &ctx.tool_call_id)
-                        }
-                        _ => None,
+                    let max_chars = shared.max_tool_output_chars;
+                    let shown_of = move |output: &serde_json::Value| {
+                        let shown = limit_model_output(output, max_chars);
+                        serde_json::json!({
+                            "type": if shown.kind == OutputKind::Text { "text" } else { "json" },
+                            "value": shown.value,
+                        })
                     };
-                    if let Some(hit) = at.as_ref().and_then(|at| at.hit.as_ref()) {
-                        // A replayed call is still a call of the run: it counts.
+                    let journal = shared.journal.clone();
+                    let at = journal
+                        .as_ref()
+                        .and_then(|j| j.begin_tool_call(&name, &input, &ctx.tool_call_id));
+                    // The journal: a call the interrupted attempt already made is answered
+                    // from its record - the tool does not run, nobody is asked again; a call
+                    // deferred then is answered from `answers`, or pending again.
+                    if let (true, Some(journal), Some(at)) = (journaled, &journal, &at)
+                        && !matches!(at.state, CallState::Live)
+                    {
+                        // A call answered without running is still a call of the run: it counts.
                         if !builtin {
                             let _ = shared.counter.count();
                         } else if let Some(channel) = &shared.ask_user {
                             channel.asked.fetch_add(1, Ordering::Relaxed);
                         }
-                        let replayed = crate::agent::journal::replayed_result(hit);
+                        let answered = match &at.state {
+                            CallState::Replay(hit) => crate::agent::journal::replayed_result(hit),
+                            CallState::Pending(entry) => {
+                                journal.answer_deferred(at, entry, shown_of).await
+                            }
+                            CallState::Live => unreachable!(),
+                        };
                         if !read_only
-                            && let Ok(output) = &replayed
+                            && let Ok(output) = &answered
+                            && output.as_str() != Some(PENDING_OUTPUT)
                             && let Some(w) = shared.step_writes.lock().unwrap().as_mut()
                             && !w.has(&name, &input)
                         {
                             w.record(&name, &input, output);
                         }
-                        return replayed;
+                        return answered;
                     }
-                    let (journal, cancel) = (shared.journal.clone(), ctx.cancel.clone());
-                    let max_chars = shared.max_tool_output_chars;
+                    let call = match (&journal, &at) {
+                        (Some(j), Some(at)) => Some(JournalCall {
+                            scope: j.clone(),
+                            call: at.call.clone(),
+                        }),
+                        _ => None,
+                    };
+                    let cancel = ctx.cancel.clone();
                     let (write_name, write_input) = (name.clone(), input.clone());
+                    let (deferred_input, deferred_step) = (input.clone(), step.clone());
                     let ran = async {
                     // A write that already succeeded in an EARLIER attempt at this step (the
                     // step was escalated to a stronger model) is not made again: its result
@@ -332,8 +366,10 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         {
                             let emit = shared.emit.clone();
                             let emit2 = shared.emit.clone();
+                            let emit3 = shared.emit.clone();
+                            let parked_name = name.clone();
                             let _pause = shared.clock.pause();
-                            gate_tool_call(
+                            gate_tool_call_in(
                                 &shared.approval,
                                 GatedCall {
                                     tool_name: &name,
@@ -367,10 +403,26 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                                             approved,
                                             reason: reason.map(str::to_string),
                                             automatic,
+                                            parked: false,
                                         })
                                     },
                                 },
                                 &ctx.cancel,
+                                match (&call, &journal) {
+                                    (Some(c), _) => Ok(c),
+                                    (None, Some(_)) => Err("the question is not asked from a tool call of the run, so it cannot wait"),
+                                    (None, None) => Err("parking a run needs config.persistence.journal"),
+                                },
+                                &move |id| {
+                                    emit3(AgentEvent::ToolApprovalResolved {
+                                        id: id.to_string(),
+                                        name: parked_name.clone(),
+                                        approved: false,
+                                        reason: Some(PARKED_REASON.into()),
+                                        automatic: false,
+                                        parked: true,
+                                    })
+                                },
                             )
                             .await?;
                         }
@@ -378,9 +430,10 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     }
                     let run = Arc::new(ToolRun {
                         run_id: shared.run_id.clone(),
-                        step,
+                        step: step.clone(),
                         subagent: shared.subagent.clone(),
                         shared: shared.clone(),
+                        journal: call.clone(),
                     });
                     inner(
                         input,
@@ -392,6 +445,32 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                     .await
                     }
                     .await;
+                    // Parked: a question of the gate waits, or a run inside the call parked.
+                    // The call is pending; the run parks at the end of the round.
+                    if matches!(ran, Err(Error::RunParked))
+                        || at
+                            .as_ref()
+                            .is_some_and(|a| a.call.child_parked.load(Ordering::SeqCst))
+                    {
+                        return Ok(serde_json::Value::String(PENDING_OUTPUT.into()));
+                    }
+                    // The result comes later, from outside: only a journaled call of the run's
+                    // model can wait for it.
+                    if let Err(Error::Deferred { note }) = &ran {
+                        let (Some(journal), Some(at), true) = (&journal, &at, journaled) else {
+                            return Err(Error::defer_refused(&name));
+                        };
+                        journal
+                            .defer_call(
+                                at,
+                                note.clone(),
+                                &deferred_input,
+                                deferred_step,
+                                shared.subagent.clone(),
+                            )
+                            .await?;
+                        return Ok(serde_json::Value::String(PENDING_OUTPUT.into()));
+                    }
                     if !read_only
                         && let Ok(output) = &ran
                         && !crate::tiers::is_replayed_tool_output(output)
@@ -400,22 +479,11 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         w.record(&write_name, &write_input, output);
                     }
                     // On record before the model reads it: a failed append ends the run.
-                    if let (Some(journal), Some(at)) = (&journal, &at)
+                    if let (true, Some(journal), Some(at)) = (journaled, &journal, &at)
                         && (ran.is_ok() || crate::agent::journal::worth_recording_result(&ran, &cancel))
                     {
                         journal
-                            .record_tool_result(
-                                at,
-                                &ran,
-                                |output| {
-                                    let shown = limit_model_output(output, max_chars);
-                                    serde_json::json!({
-                                        "type": if shown.kind == OutputKind::Text { "text" } else { "json" },
-                                        "value": shown.value,
-                                    })
-                                },
-                                0,
-                            )
+                            .record_tool_result(at, &ran, shown_of, 0, false)
                             .await?;
                     }
                     ran

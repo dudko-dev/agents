@@ -210,6 +210,10 @@ pub enum AgentEvent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<String>,
         automatic: bool,
+        /// The question was not answered: the run parks at the end of the tool round with it
+        /// (`persistence.journal`).
+        #[serde(default, skip_serializing_if = "is_false")]
+        parked: bool,
     },
     #[serde(rename = "user.question-asked", rename_all = "camelCase")]
     UserQuestionAsked {
@@ -296,6 +300,15 @@ pub enum AgentEvent {
         kind: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         stage: Option<String>,
+    },
+    /// The run parked (`persistence.journal`): it waits for `items` from outside, its
+    /// `waiting` snapshot is on record, and `run()` returns with `parked`. Resume it with
+    /// `resume_from_run_id` and `answers`.
+    #[serde(rename = "run.parked")]
+    RunParked {
+        items: Vec<crate::agent::journal::ParkedItem>,
+        /// When it parked (epoch ms).
+        at: u64,
     },
     #[serde(rename = "stopped")]
     Stopped {},

@@ -357,9 +357,17 @@ for its request and a result only under its reply, tool and arguments; an entry 
 written fails the run before the tool runs / before the result reaches the model, and the run is
 reported failed, not stopped; the first snapshot is required; an unreadable journal refuses the
 resume; a run id with a journal and no snapshot is not started again; a helper's run writes no
-entry (two layers: `config.persistence = None` in `subagent/mod.rs`, and the runner's seed
-check - a mutation check removes both; the same pair, with `orchestrator/mod.rs`, for a graph
-node's snapshot, `tests/orchestrator.rs`). The tool-call parts and the end of a stream are held
+snapshot of its own (two layers: `config.persistence = None` in `subagent/mod.rs`, and the
+runner's seed check - a mutation check removes both; the same pair, with `orchestrator/mod.rs`,
+for a graph node's snapshot, `tests/orchestrator.rs`) and its calls go into the run's journal
+under its call (`OuterRun.journal`, `JournalScope::nested`; the call itself `journal_rerun`).
+Parking (`tests/parking.rs`, `guard_*`): a deferred result without a journal fails the call; a
+park decision without one is a denial; `answers` are checked (unknown id, shape, no journal, a
+`waiting` run without one) before the resume is recorded; a deferred call answered is not run
+again and an approval answered is not asked again; a park the store refuses (`on_run_park`, and
+a lost lease in `FencedPersistence`) fails the run; an in-process subagent's own park is an
+error. The runner's `[done: ...]` record (`memory/action_record.rs`'s `tests`, and
+`tests/parking.rs`): look-alikes made harmless, names cleaned to one bracket-free line. The tool-call parts and the end of a stream are held
 until the reply is recorded: the tool loop runs tools only after the stream ends, so no whole
 run can see it - its tests are at the stream, in `agent/journal.rs`'s own `tests` module.
 
