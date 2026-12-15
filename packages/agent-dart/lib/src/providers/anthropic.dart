@@ -80,10 +80,19 @@ class AnthropicModel extends LanguageModel {
     final asked = asObject(o.providerOptions?['anthropic']?['cacheControl'])?['ttl'];
     final breakpoint = cacheBreakpoint(asked is String ? asked : null);
     final messages = _messages(o);
-    if (o.cacheLastMessage && messages.isNotEmpty) {
+    // A breakpoint the conversation itself carries (`withRollingBreakpoint`): on its last message.
+    final own = o.messages.isEmpty
+        ? null
+        : asObject(o.messages.last.providerOptions?['anthropic']?['cacheControl']);
+    if ((o.cacheLastMessage || own != null) && messages.isNotEmpty) {
       // The rolling breakpoint: the last block of the newest message.
       final blocks = messages.last['content'] as List<Map<String, Object?>>;
-      if (blocks.isNotEmpty) blocks.last['cache_control'] = breakpoint;
+      if (blocks.isNotEmpty) {
+        final ttl = own?['ttl'];
+        blocks.last['cache_control'] = own == null
+            ? breakpoint
+            : cacheBreakpoint(ttl is String ? ttl : (asked is String ? asked : null));
+      }
     }
     final tools = [
       for (final t in o.tools ?? const <ToolSpec>[])

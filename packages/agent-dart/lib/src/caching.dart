@@ -59,3 +59,38 @@ ProviderOptionsMap? cachingProviderOptions(
         if (caching.ttl != null) 'anthropic': {'cacheControl': cacheBreakpoint(caching.ttl)},
       }
     : null;
+
+/// The conversation with a rolling cache breakpoint on its LAST message (`withRollingBreakpoint`):
+/// every tool-calling round re-sends the rounds before it, and with the breakpoint on the newest
+/// message each request reads them from the cache and writes only the new tail. Earlier message
+/// breakpoints are removed, so a request holds at most two (system + newest). The agent's own
+/// tool loop does this through `ModelCallOptions.cacheLastMessage`; this is the same rule for a
+/// host that builds its own conversation.
+List<ModelMessage> withRollingBreakpoint(List<ModelMessage> messages, ResolvedCaching caching) {
+  if (!caching.enabled || messages.isEmpty) return messages;
+  ModelMessage withOptions(ModelMessage m, Map<String, Map<String, Object?>>? options) =>
+      ModelMessage(m.role, m.content, providerOptions: options);
+  Map<String, Map<String, Object?>>? stripped(Map<String, Map<String, Object?>>? own) {
+    if (own == null || own['anthropic']?['cacheControl'] == null) return own;
+    final anthropic = {...own['anthropic']!}..remove('cacheControl');
+    final out = {...own}..remove('anthropic');
+    if (anthropic.isNotEmpty) out['anthropic'] = anthropic;
+    return out.isEmpty ? null : out;
+  }
+
+  final out = [
+    for (var i = 0; i < messages.length - 1; i++)
+      messages[i].providerOptions?['anthropic']?['cacheControl'] == null
+          ? messages[i]
+          : withOptions(messages[i], stripped(messages[i].providerOptions)),
+  ];
+  final last = messages.last;
+  final own = last.providerOptions ?? const <String, Map<String, Object?>>{};
+  out.add(
+    withOptions(last, {
+      ...own,
+      'anthropic': {...?own['anthropic'], 'cacheControl': cacheBreakpoint(caching.ttl)},
+    }),
+  );
+  return out;
+}

@@ -75,11 +75,16 @@ class ToolResultPart extends ContentPart {
 
 /// 'system' | 'user' | 'assistant' | 'tool'
 class ModelMessage {
-  const ModelMessage(this.role, this.content);
+  const ModelMessage(this.role, this.content, {this.providerOptions});
   ModelMessage.user(String text) : this('user', [TextPart(text)]);
   ModelMessage.assistant(String text) : this('assistant', [TextPart(text)]);
   final String role;
   final List<ContentPart> content;
+
+  /// Per-message provider options (the AI SDK's `providerOptions` on a message). The Anthropic
+  /// provider reads `anthropic.cacheControl` on the LAST message as its cache breakpoint
+  /// (`withRollingBreakpoint`).
+  final Map<String, Map<String, Object?>>? providerOptions;
 
   /// The text parts joined.
   String get text => content.whereType<TextPart>().map((p) => p.text).join('\n');

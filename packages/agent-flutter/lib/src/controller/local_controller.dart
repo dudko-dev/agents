@@ -40,6 +40,7 @@ class LocalAgentController extends AgentController {
   LocalAgentController(
     AgentConfig config, {
     this.onEvent,
+    this.pageContext,
     this.maxEvents,
     this.autoStart = true,
     this.approvals = true,
@@ -75,6 +76,13 @@ class LocalAgentController extends AgentController {
 
   /// Every event, after the reducer folded it.
   final void Function(AgentEvent event)? onEvent;
+
+  /// What the person is looking at right now - the screen's title, route, the selected item, a
+  /// form's values: a flat map of strings, numbers and booleans (the core's page context,
+  /// `RunOptions.context`). Read when a run starts and when a message is sent into a running one;
+  /// null (or a null answer) sends none. The core cleans and caps it and shows it to the model as
+  /// data, never as instructions (`config.pageContext` narrows the keys).
+  final Map<String, Object?>? Function()? pageContext;
   final int? maxEvents;
   final bool autoStart;
 
@@ -262,6 +270,7 @@ class LocalAgentController extends AgentController {
           resumeFromRunId: resumeFromRunId,
           images: files == null || files.isEmpty ? null : files,
           mode: mode,
+          context: resumeFromRunId == null ? pageContext?.call() : null,
           // The person's pick for this run (`setThinking`); 'auto' sends nothing.
           thinking: thinkingState.runLevel(),
           onEvent: (event) {
@@ -391,7 +400,7 @@ class LocalAgentController extends AgentController {
   }
 
   @override
-  bool send(String text) => _control?.send(text) ?? false;
+  bool send(String text) => _control?.send(text, context: pageContext?.call()) ?? false;
 
   @override
   bool stopSubagent(String id) => _control?.stopSubagent(id) ?? false;

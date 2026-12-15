@@ -25,6 +25,9 @@ import '../logger.dart';
 import '../loop_types.dart';
 import '../mcp/shared.dart' show renderMcpInstructions, collectMcpInstructions, mcpToolOriginOf;
 import '../mcp/skills.dart';
+import '../page_context.dart';
+import '../tools/media.dart';
+import '../tools/media_shared.dart' show GeneratedPictures, generateImageTool;
 import '../skills.dart';
 import '../learning.dart';
 import '../memory/action_record.dart';
@@ -93,7 +96,15 @@ class RunOptions {
     this.images,
     this.files,
     this.thinking,
+    this.context,
   });
+
+  /// What the user is looking at (`RunOptions.context`): a flat map of strings, numbers and
+  /// bools (`{'route': '/orders/42', 'title': 'Order 42'}`). Cleaned and capped
+  /// (`config.pageContext`), shown to the stages as DATA in the user prompt, fenced and quoted,
+  /// never a system prompt and never an input of a policy. Ignored on resume (the checkpoint's
+  /// is used).
+  final Map<String, Object?>? context;
 
   /// This run's thinking (reasoning effort), in place of `config.thinking`: a level (`'none'`,
   /// `'low'`, `'medium'`, `'high'`, ...), `true`, a [ThinkingConfig], or `false` for the
@@ -173,8 +184,13 @@ class RunResult {
     this.budgetExceeded,
     this.undelivered,
     this.actionRecord,
+    this.pageNote,
   });
   final String runId;
+
+  /// The line the session memory keeps of the run's page context (`(page: <title or path>)`);
+  /// null without one.
+  String? pageNote;
   final String goal;
 
   /// What the run did, as the session memory keeps it on the assistant's message
@@ -210,6 +226,7 @@ class RunResult {
     'budgetExceeded': budgetExceeded?.toJson(),
     'undelivered': undelivered,
     'actionRecord': actionRecord,
+    'pageNote': pageNote,
   });
 }
 
@@ -316,8 +333,16 @@ class Agent implements HelperAgent {
     this.mcpSkillSources = const [],
     this.mcpSkillMemory,
     this.mcpSkillConsent,
+    this.pageContextConfig = const PageContextConfig(maxChars: pageContextDefaultMaxChars),
+    this.media,
   }) : _cfg = cfg,
        _skills = skills;
+
+  /// `config.pageContext`, checked at creation.
+  final PageContextConfig pageContextConfig;
+
+  /// What `config.media` switched on (null without a media model).
+  final Media? media;
 
   /// The skills: the host's and the agent's lessons, LIVE (a lesson written mid-run joins).
   final List<Skill> _skills;
@@ -861,7 +886,7 @@ class Agent implements HelperAgent {
     if (resumed != null) {
       await recordResume(persistence, resumed, attempt, (m) => log.warn(m));
     }
-    final text = (resumed?.goal ?? goal).trim();
+    var text = (resumed?.goal ?? goal).trim();
     final startedAt = resumed?.startedAt ?? DateTime.now().millisecondsSinceEpoch;
     var usage = resumed?.usage ?? Usage.empty;
     final result = RunResult(
@@ -874,6 +899,12 @@ class Agent implements HelperAgent {
       usage: usage,
     );
     if (text.isEmpty) return result;
+    // The page context: the checkpoint's on resume, else this run's, cleaned against the config.
+    var pageContext = resumed != null
+        ? resumed.pageContext
+        : cleanPageContext(opts.context, pageContextConfig);
+    final pageNote = pageContextNote(pageContext);
+    if (pageNote.isNotEmpty) result.pageNote = pageNote;
     // The skills active in this run (read live: a lesson written mid-run may be picked).
     bool hasSkill(String name) => _skills.any((s) => s.name == name);
     final activeSkillNames = <String>{...?resumed?.skills.where(hasSkill)};
@@ -1083,9 +1114,14 @@ class Agent implements HelperAgent {
           emit(ToolsDiscoveredEvent(step: currentStep, query: query, names: names));
         }, (n) => baseTools[n] != null ? schemaHintOf(baseTools[n]!) : null),
     };
+    // media.viewGenerated: the pictures generate_image makes in this run, for its model.
+    final pictureDesk = media?.pictures != null && baseTools[generateImageTool] != null
+        ? GeneratedPictures()
+        : null;
     final tools = wrapToolsForRun(
       {...baseTools, ...builtins},
       WrapToolsOptions(
+        pictures: pictureDesk,
         mcpSkills: mcpSkillsActing,
         fetched: fetched,
         approval: approval,
@@ -1116,7 +1152,20 @@ class Agent implements HelperAgent {
         userUpdates.add((text: m.text, reconciled: false));
         emit(MessageDeliveredEvent(m.id, m.text, at));
         log.info('message from the user (delivered at $at):', m.text);
-        unawaited(remember(StoredMessage(role: 'user', content: neutralizeActionRecords(m.text))));
+        // A context sent with the message replaces the run's: only the latest one is shown.
+        final sent = m.context != null ? cleanPageContext(m.context, pageContextConfig) : null;
+        if (sent != null) {
+          pageContext = sent;
+          emit(PageContextEvent(keys: pageContextKeys(sent), at: 'message', dropped: sent.dropped));
+        }
+        unawaited(
+          remember(
+            StoredMessage(
+              role: 'user',
+              content: withPageContextNote(neutralizeActionRecords(m.text), sent),
+            ),
+          ),
+        );
       }
       return [for (final m in taken) m.text];
     }
@@ -1139,8 +1188,50 @@ class Agent implements HelperAgent {
             : (completedSteps: resumed.trace.length, remainingSteps: resumed.remaining.length),
       ),
     );
+    final startContext = pageContext;
+    if (resumed == null && startContext != null) {
+      emit(
+        PageContextEvent(
+          keys: pageContextKeys(startContext),
+          at: 'run',
+          dropped: startContext.dropped,
+        ),
+      );
+    }
     port?.attach(emit);
-    final images = [...?opts.images, ...?opts.files];
+    var images = [...?opts.images, ...?opts.files];
+    // Audio the user attached is transcribed once, here, and travels as text from now on (a
+    // resumed run's saved goal already carries it); the other attachments go on as before.
+    final heardBy = media;
+    if (heardBy != null && heardBy.transcribes && resumed == null && images.isNotEmpty) {
+      try {
+        final heard = await heardBy.attach(
+          text,
+          images,
+          MediaRun(
+            emit: emit,
+            signal: opts.signal,
+            addUsage: (u, [_]) => bumpUsage(u, 'media'),
+            usage: () => usage,
+            runId: runId,
+          ),
+        );
+        text = heard.goal;
+        images = heard.rest;
+      } catch (err) {
+        if (isAborted()) {
+          emit(StoppedEvent());
+          result.stopped = true;
+          return result;
+        }
+        // A file that cannot be transcribed ends the run with a message a user can act on.
+        final message = errorMessage(err);
+        log.warn(message);
+        emit(ErrorEvent(phase: 'run', error: message));
+        result.finalText = message;
+        return result;
+      }
+    }
     final accepts = _accepts;
     final refusedKind = images.map(attachmentKind).where((k) => accepts[k] == false).firstOrNull;
     if (refusedKind != null) {
@@ -1236,6 +1327,18 @@ class Agent implements HelperAgent {
       setCurrentStep: (s) => currentStep = s,
       userUpdates: () => [for (final u in userUpdates) u.text],
       takeRoundUpdates: port != null ? () => deliver('round') : null,
+      pageContext: () => renderPageContext(pageContext),
+      pictures: pictureDesk == null
+          ? null
+          : (
+              desk: pictureDesk,
+              setting: media?.pictures?.setting,
+              // The executor's answer is the attachments' (the host's `inputs` / `vision`
+              // included); a tier's model is judged the same way.
+              readsImages: (LanguageModel model) => identical(model, executorModel)
+                  ? accepts['image']
+                  : (config.inputs?.images ?? config.vision ?? supportsImages(model)),
+            ),
       mcpInstructions: mcpInstructions.isNotEmpty ? mcpInstructions : null,
       skills: _skills,
       activeSkills: activeSkills,
@@ -1261,8 +1364,8 @@ class Agent implements HelperAgent {
         StoredMessage(
           role: 'user',
           content: images.isNotEmpty
-              ? '${neutralizeActionRecords(text)}\n[attached: ${[for (var i = 0; i < images.length; i++) images[i].name ?? '${attachmentKind(images[i])} ${i + 1}'].join(', ')}]'
-              : neutralizeActionRecords(text),
+              ? '${withPageContextNote(neutralizeActionRecords(text), pageContext)}\n[attached: ${[for (var i = 0; i < images.length; i++) images[i].name ?? '${attachmentKind(images[i])} ${i + 1}'].join(', ')}]'
+              : withPageContextNote(neutralizeActionRecords(text), pageContext),
         ),
       );
     }
@@ -1493,6 +1596,7 @@ class Agent implements HelperAgent {
         text: finalText,
         error: error,
         completedAt: completedAt,
+        pageContext: pageContext,
       );
       Future<void> persist(SnapshotHook? hook, String name, RunSnapshot snapshot) async {
         if (hook == null) return;
@@ -2262,11 +2366,20 @@ Future<Agent> createAgent(AgentConfig config) async {
           (m) => log.warn(m),
         );
   if (skills.isNotEmpty || learning != null) builtinNames.addAll(skillToolNames);
+  final media = createMedia(
+    media: config.media,
+    base: config.model,
+    credentials: config.credentials,
+    tools: config.tools,
+  );
   final hostTools = <String, AgentTool>{
     // What `egress` switches on (web_fetch); a tool of the same name in `tools` wins.
     ...?createEgressTools(config.egress),
     // What `search` switches on (web_search): its own request is pinned to the search API.
     ...?createSearchTools(config.search, config.egress, config.credentials),
+    // What `media` switches on (generate_image / generate_speech / transcribe_audio): only the
+    // tools whose model is configured, nothing at all without one.
+    ...?media?.tools,
     // What `subagents.dynamic` switches on. A helper has it only below the depth limit.
     if (dynamicSubagents != null && (seed == null || seed.maySpawn))
       spawnSubagentTool: createDynamicSubagentTool(
@@ -2345,6 +2458,8 @@ Future<Agent> createAgent(AgentConfig config) async {
   // A setting that is not one is refused here, not at the first call.
   resolveCaching(config.promptCaching);
   final decisionModel = await resolveDecisionModel(config.decisionModel, config.credentials);
+  // config.pageContext checked here: a wrong value is a configuration error, said at once.
+  final pageContextConfig = resolvePageContextConfig(config.pageContext);
   for (final name in builtinNames) {
     if (baseTools.containsKey(name)) {
       throw ArgumentError(
@@ -2378,6 +2493,8 @@ Future<Agent> createAgent(AgentConfig config) async {
     mcpSkillSources: mcpSkillSources,
     mcpSkillMemory: mcpSkillMemory,
     mcpSkillConsent: mcpSkillConsent,
+    pageContextConfig: pageContextConfig,
+    media: media,
     orchestratorSettings: orchestratorSettings,
     // The Orchestrator mode's nodes run as helpers built from this agent's own pieces.
     // Read from the mounted tools (each MCP tool carries its server), once: a host that

@@ -21,6 +21,7 @@ import '../prompts.dart';
 import '../skills.dart';
 import '../thinking.dart';
 import '../tiers.dart';
+import '../tools/media_shared.dart' show GeneratedPictures;
 import '../tools/tool.dart';
 import '../wait_clock.dart';
 
@@ -79,6 +80,8 @@ class AgentContext {
     this.setCurrentStep,
     this.userUpdates,
     this.takeRoundUpdates,
+    this.pageContext,
+    this.pictures,
     this.mcpInstructions,
     this.skills,
     this.activeSkills,
@@ -126,6 +129,16 @@ class AgentContext {
   final void Function(PlanStep? step)? setCurrentStep;
   final List<String> Function()? userUpdates;
   final List<String> Function()? takeRoundUpdates;
+
+  /// The run's page context as the user prompt shows it ('' without one): read at each stage
+  /// call, so a context a message brought is the one shown from then on.
+  final String Function()? pageContext;
+
+  /// Set when `generate_image`'s pictures may be shown to the executor's model
+  /// (`media.viewGenerated` not off): the run's pictures, the host's setting, and whether a model
+  /// is known to read pictures (the same answer the attachments get).
+  final ({GeneratedPictures desk, bool? setting, bool? Function(LanguageModel model) readsImages})?
+  pictures;
 
   /// Images / PDFs / files the user sent with this run's goal.
   final List<RunFile>? images;
@@ -373,4 +386,10 @@ AttachmentsNotSupportedError? imageRefusal(AgentContext ctx, Object err, Languag
   final text = '$err';
   final detail = text.length > 160 ? text.substring(0, 160) : text;
   return unsupportedAttachment(modelLabel(model), kind, 'the provider said: $detail');
+}
+
+/// The run's page context for a stage's user prompt, or null when there is none.
+String? pageContextOf(AgentContext ctx) {
+  final text = ctx.pageContext?.call();
+  return text == null || text.isEmpty ? null : text;
 }
