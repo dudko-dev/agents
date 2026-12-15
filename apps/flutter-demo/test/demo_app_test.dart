@@ -327,9 +327,15 @@ void main() {
     expect(h.config.subagents?.dynamic, isTrue);
     expect(h.config.askUser, isNotNull);
     expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
+    expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
+    expect(h.config.systemPrompt, startsWith('How you keep notes:'));
+    expect(h.config.toolApproval!.rules!['remember_fact'], ToolPermission.allow);
     await openSettings(tester, 'memory');
     await tap(tester, find.byKey(const ValueKey('check-learning')));
     expect(h.config.learning, isNull);
+    // Off: no notes in the instruction, no note tools.
+    expect(h.config.tools!.keys, isNot(contains('remember_fact')));
+    expect(h.config.systemPrompt, isNull);
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);
@@ -651,6 +657,38 @@ void main() {
     expect(tester.takeException(), isNull);
     // The model calls' own time limits run out with the test's clock.
     await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('Settings → Memory: a note told, a refused one said, deleted; the agent reads them', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    await openSettings(tester, 'memory');
+    expect(find.text('Remember between chats'), findsOneWidget);
+    expect(find.text('Notes: 0 of 100'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('memory-add')));
+    await type(tester, 'memory-add-input', 'my card 4111 1111 1111 1111');
+    await tap(tester, find.byKey(const ValueKey('memory-add-save')));
+    expect(find.text('This looks like a card number. Memory never keeps one.'), findsOneWidget);
+    await type(tester, 'memory-add-input', 'I use metric units');
+    await tap(tester, find.byKey(const ValueKey('memory-add-save')));
+    expect(find.text('I use metric units'), findsOneWidget);
+    expect(find.textContaining('Told by you'), findsOneWidget);
+    expect(find.text('Notes: 1 of 100'), findsOneWidget);
+    // The agent is built again on the new instruction (between runs).
+    expect(h.config.systemPrompt, contains('- I use metric units'));
+    await tap(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            '${(w.key! as ValueKey<String>).value}'.startsWith('memory-delete-'),
+      ),
+    );
+    expect(find.text('I use metric units'), findsNothing);
+    expect(h.config.systemPrompt, isNot(contains('metric')));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the settings and the model are kept across a restart', (tester) async {

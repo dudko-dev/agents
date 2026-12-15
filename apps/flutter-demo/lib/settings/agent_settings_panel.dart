@@ -14,6 +14,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/controls.dart';
 import '../app/unsaved.dart';
+import '../memory/notes_card.dart';
+import '../memory/store.dart';
 import 'agent_config.dart';
 import 'controls.dart';
 import 'demo_settings.dart';
@@ -87,6 +89,7 @@ class AgentSettingsPanel extends StatefulWidget {
     this.onKeyChange,
     this.lessons = const [],
     this.onForget,
+    this.facts,
     this.remote = false,
     this.onDevice = false,
     this.fetchSkill,
@@ -117,6 +120,9 @@ class AgentSettingsPanel extends StatefulWidget {
   /// The agent's notebook, listed under "Let the agent learn".
   final List<LessonView> lessons;
   final Future<Object?> Function(String name)? onForget;
+
+  /// The assistant's notes (Settings → Memory); null: none listed.
+  final FactsStore? facts;
 
   /// An agent on a server: its models, tools and limits are the server's.
   final bool remote;
@@ -473,48 +479,101 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Widget _memory(BuildContext context) {
     final s = _s;
     final look = DemoLook.read(context);
+    final facts = widget.facts;
     return AppSection(
       title: 'Memory',
       children: [
+        // The app's Settings → Memory (`MemorySection`): one switch for the notes and the lessons.
+        const Lead(
+          "The assistant's own memory, kept on this device. The assistant writes it itself: notes "
+          'on what will help in a later chat - your projects, decisions taken, what you prefer - '
+          'and lessons on how to do things here. The notes go to the model that answers with each '
+          'request; a lesson only when the assistant picks it (until then, its name and when it '
+          'applies). Each change shows in the chat with Undo, and you can delete anything here.',
+        ),
         _switch(
           'learning',
-          'Let the agent learn (save lessons as skills)',
+          'Remember between chats',
           s.learning,
-          lead:
-              'The agent keeps a notebook on this device: when it solves a problem it writes the '
-              'lesson down as a skill of its own, and the planner sees it from then on. Each '
-              'lesson is written under your consent mode, and you can forget one here.',
+          lead: s.learning
+              ? null
+              : 'Off: the assistant does not read its notes and lessons and writes no new ones. '
+                    'What is kept stays until you delete it.',
         ),
-        if (s.learning)
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'What it has learned',
-                        style: bodyText(look, weight: FontWeight.w600),
-                      ),
+        if (facts != null)
+          ListenableBuilder(
+            listenable: facts,
+            builder: (context, _) => MemoryNotesCard(store: facts),
+          ),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'What it has learned',
+                      style: bodyText(look, weight: FontWeight.w600),
                     ),
-                    if (widget.lessons.isNotEmpty) AppBadge('${widget.lessons.length}'),
-                  ],
+                  ),
+                  if (widget.lessons.isNotEmpty) AppBadge('${widget.lessons.length}'),
+                ],
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Lead(
+                  'Lessons it wrote down for itself: how to do a kind of task here, what worked. '
+                  "The model sees each lesson's name and when it applies; the assistant reads a "
+                  'lesson when it picks it.',
                 ),
-                LearnedSkills(
-                  lessons: widget.lessons,
-                  onForget: widget.onForget,
-                  showTitle: false,
-                  empty: const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Lead('The agent has not written any lessons down yet.'),
+              ),
+              LearnedSkills(
+                lessons: widget.lessons,
+                onForget: widget.onForget,
+                showTitle: false,
+                empty: const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Lead(
+                    'No lessons yet. The assistant writes one down when it works out how to do '
+                    'something.',
                   ),
                 ),
-              ],
+              ),
+            ],
+          ),
+        ),
+        if (facts != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppButton(
+              key: const ValueKey('memory-forget-all'),
+              label: 'Forget everything',
+              danger: true,
+              onPressed: () => unawaited(_forgetAll(context, facts)),
             ),
           ),
+        const Lead('"Delete everything on this device" (App and data) removes them too.'),
       ],
     );
+  }
+
+  Future<void> _forgetAll(BuildContext context, FactsStore facts) async {
+    final go = await confirmDialog(
+      context,
+      title: 'Forget everything',
+      text: 'Forget every note and every lesson the assistant keeps? This cannot be undone.',
+      confirm: 'Forget everything',
+      danger: true,
+    );
+    if (!go) return;
+    await facts.clear();
+    final forget = widget.onForget;
+    if (forget != null) {
+      for (final l in [...widget.lessons]) {
+        await forget(l.name);
+      }
+    }
   }
 
   // ── Model tiers ───────────────────────────────────────────────────────────
