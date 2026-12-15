@@ -64,7 +64,11 @@ await local.run('Plan my week.');
 
 **`LocalAgentController(config)`** builds the core's agent from an `AgentConfig` and routes its
 consent requests and the model's questions into `pendingApprovals` / `pendingQuestions` (unless the
-config has its own `onRequest` / `onQuestion`); `update(config)` builds it again.
+config has its own `onRequest` / `onQuestion`); `update(config)` builds it again. `pageContext:` (a
+function, called for each message the person sends - the first of a run and one typed into it) hands
+the core what is on the screen (`{'title': ..., 'route': ...}`): the core's page context, cleaned,
+capped and framed as data in the run's request, never in the system prompt; a `page.context` event
+names the keys it kept.
 
 **`RemoteAgentController(baseUrl:)`** speaks agent-protocol: `POST /sessions`, `/messages` (a
 message typed while a turn runs goes INTO it: `steer: true`, or an ordinary message to a gateway

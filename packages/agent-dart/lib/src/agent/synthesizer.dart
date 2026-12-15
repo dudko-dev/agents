@@ -31,6 +31,7 @@ Future<SynthesizedAnswer> synthesizeAnswer(
   final state = await ctx.state();
   final parts = ctx.prompts.synthesizer!(
     SynthesizerPromptContext(
+      pageContext: pageContextOf(ctx),
       goal: goal,
       attachments: ctx.attachmentsNote,
       sandbox: ctx.sandbox?.synthesizer,

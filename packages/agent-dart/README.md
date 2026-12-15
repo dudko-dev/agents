@@ -62,9 +62,60 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 - **Providers over plain HTTP** (`package:http`, Server-Sent Events read by hand): OpenAI-compatible
   Chat Completions (OpenAI, OpenRouter, DeepSeek, xAI, Qwen, Kimi, Ollama, LM Studio, llama.cpp,
-  vLLM - any `baseURL`), Anthropic Messages, Google Gemini. Text, streaming, native tool calls,
+  vLLM - any `baseURL`; `openrouter`, `qwen` and `kimi` are provider types of their own), Anthropic
+  Messages, Google Gemini. Text, streaming, native tool calls,
   structured output (JSON Schema), thinking, retries of 408 / 409 / 429 / 5xx. A provider is one
   class implementing `LanguageModel`; `registerProvider` adds a provider type to the registry.
+- **The app's providers** (the provider types `openrouter` - `https://openrouter.ai/api/v1` -,
+  `qwen` - Alibaba Cloud Model Studio - and `kimi` - Moonshot AI): Qwen and Kimi have two regions
+  each, International (the default: `dashscope-intl.aliyuncs.com`, `api.moonshot.ai`) and China
+  (`dashscope.aliyuncs.com`, `api.moonshot.cn`); another region is the spec's `baseURL`,
+  `regionBaseUrl('qwen', 'cn')` (a region that is not one of the provider's is refused:
+  `invalid-credential`). An assistant turn's reasoning goes back as `reasoning_content` the way
+  each provider's AI SDK package sends it (`ReasoningHistory`): DeepSeek V4 and newer on every
+  turn (an empty one when the turn had none), DeepSeek before V4 never before the last user
+  message, Kimi, Qwen and any OpenAI-compatible server when the turn has any; Kimi's
+  fixed-sampling models get no temperature.
+- **Your own servers** (`ServerSpec`: "Your server (OpenAI-compatible)" of the app - Ollama, LM
+  Studio, llama.cpp, vLLM, a gateway - several of them, each the provider `local:<id>`): a name,
+  the base URL, the key's ref in the `CredentialStore` (none: no `Authorization` header at all),
+  extra headers (in the spec, or as a JSON object in the store: `headersRef`), the tool mode
+  (`ServerToolMode.prompted`, the default, or `native`), whether its models read images, its
+  window, its image and speech models. The rules are the app's (`checkLocalUrl`): http(s) only,
+  plain http only to `localhost` / `127.0.0.1`, no user name, password, query or fragment, no path
+  → `/v1`, a pasted endpoint cut back to its base; a header name that is forbidden, hop-by-hop,
+  `Proxy-*` / `Sec-*`, `Authorization` / `Content-Type` or not a token is refused, a value must be
+  one line without control characters, at most 8 headers. `spec.modelSpec(id)` is the model as a
+  `ProviderModelSpec`; `ServerClient` is an `http.Client` that refuses any request outside the
+  base before it leaves and never follows a redirect. `ServerSpec.fromCredential` reads the app's
+  key form's fields; `parseServers` the app's stored list.
+- **Model listings** (`listModels(provider, ListingConfig(...))`, opt-in): a provider's models,
+  read from its own API and normalised to the app's `ModelInfo` (`toJson()` is the app's object):
+  Google (paginated), Anthropic (paginated), OpenAI, OpenRouter (the key checked first, its
+  embedding models beside the chat models - never failing the listing: `embeddingsUnread`),
+  DeepSeek, Qwen, Kimi and your servers. Each response is untrusted: checked against the app's
+  schema (a page that does not fit is refused, `bad-response`; an item that does not fit is left
+  out), no redirect followed, the body capped at 16 MiB (declared and as it streams), JSON only (an
+  HTML page is refused). The key is read from the `CredentialStore` at each call
+  (`ListingConfig.keyRefs`, by default the provider's id) and sent in a header only - never in a
+  URL, an error or a log. `ListingConfig.enabled` names the providers that may be listed: none by
+  default (`disabled`, before anything is read or sent). The parsers are public
+  (`parseGoogleModels`, ..., `parseLocalModels`). Errors are `ProviderError`s with the app's codes.
+- **The model choice** (`lib/src/models/`, the app's `models/*.ts`, pure): the family tables
+  (`classify`, `googleClass`, `anthropicClass`, ..., `localClass`, `onDeviceClass`), which models
+  can run the agent (`unfitReason`: `not-chat` / `no-tools` / `too-small` under 3B, `chatList`,
+  `hiddenModels`, `choosable`), a provider's three roles (`pickTiers`: Smart, Balanced, Fast, each
+  with its reason), Auto across providers (`acrossPicks`, `rankAcross`, `classesOf`), the roles
+  with the person's choice per role on top (`resolveRoles`, with fallbacks `disconnected` /
+  `gone`), one model for everything (`singleRolePicks`, `effectivePicks`), what a run of them can
+  do (`runFacts`: the smallest window, images, prompted tools - set `toolMode` from it), a
+  provider's own screen (`providerRoles`, `offeredModels`) and the model menu's rows (`menuRows`,
+  `quickModels`, `parseQuickId`). The DATED data (the families, the classes, the windows, the
+  regions, the servers' rules) is `data.g.dart`, GENERATED from the app's TypeScript
+  (`tool/gen_model_data.mjs`; `dart:gen-check` fails when it is stale), and the tests hold the
+  port to what the app's own functions give on its recorded listings, field for field. The host's
+  switches are `ModelChoiceConfig`: the providers that take part (none by default; `local` for
+  every server) and `autoAcross` (off by default).
 - **Two tool modes**: native function calling, and the prompted JSON salvage (`parse.dart`) for
   small local models; `selectToolMode` picks per model, `toolMode` forces one.
 - **Tools**: `defineTool`, the consent gate (`toolApproval`: `autopilot` / `ask-writes` / `ask-all`
@@ -109,6 +160,8 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   ordinary model call runs. Its request goes through a guarded post: the API's origin only, POST,
   no redirect, the answer bounded in bytes and time, no private address unless
   `allowPrivateNetwork`. Events `decision`, `usage` (phase `decision`, `decisionCalls`).
+  `decisionModelFromLanguageModel(model)` makes one from a ready `GoogleModel` /
+  `OpenAICompatibleModel` (its endpoint and key; the browser core's `decisionModelFromAiSdk`).
 - **Triage** (`planning: 'auto'`): one short question first - one piece of work (a direct step, no
   planner) or a plan - to the decision model, else the light tier or the planner's model; whatever
   fails, it plans. Event `triage.decided`. `agent.chooseMode(input:, history:, sessionId:,
@@ -347,6 +400,37 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   `SkillStore`: `MemorySkillStore`, and `VfsSkillStore(vfs, dir)` - a lesson as
   `<dir>/<name>/SKILL.md` in a workspace, its origin in `.origin.json` beside it (the Flutter
   package keeps lessons on the device).
+- **Media** (`media: MediaConfig(...)`): `generate_image`, `generate_speech` and
+  `transcribe_audio`, each mounted only when its model is set (`imageModel`, `speechModel`,
+  `transcriptionModel`: an `ImageModel` / `SpeechModel` / `TranscriptionModel` object of yours, or a
+  `ProviderModelSpec` / `StageOverride` the agent builds over plain HTTP - OpenAI's images, speech
+  and transcriptions, xAI's and an OpenAI-compatible server's images, Gemini's images, speech and
+  transcription; `buildMediaModelFromSpec`). The key is a `credentialRef` read from the
+  `CredentialStore` at EACH call and sent in a header only (an inline `apiKey` is refused); a
+  provider's error is reported by its status, never its text; an answer is read up to 48 MiB.
+  Generated files go to the `VirtualFileSystem` (`media.files`, else the mounted file tools') in
+  `folder` ('/media'), named by the tool, never overwritten, checked by their bytes; the result is a
+  path, never the bytes. Audio a run is given (`RunOptions.files`) is transcribed once before
+  planning and the goal gets a fenced, marked transcript - the audio never reaches the language
+  model (`transcribeAttachments: false` hands it on). `maxCalls` (8 a run, attachments included),
+  `timeoutMs` (120 s), `voice`, `speechFormat`; `generate_image`'s reference pictures (`images`,
+  `imageInputs`, the model's `supportsFileInputs`), made to fit with `fitReference` -
+  `fitReferenceImage` / `fitReferenceInIsolate` (`package:image`) - within `fitTimeoutMs`; and
+  `viewGenerated`: the picture shown to the executor's model once, in the request after the call,
+  where its adapter carries pictures in a tool result (Gemini, Claude, never Chat Completions) and
+  the model reads pictures. Events `media.generated` (paths and a count of references, never
+  pictures), `media.transcribed`, `usage` (phase `media`: `mediaCalls`, `imagesGenerated`,
+  `speechCharacters`, `transcriptionSeconds` - never tokens). A helper never has these tools.
+- **Page context** (`RunOptions(context: {...})`, `control.send(text, context: {...})`,
+  `pageContext: PageContextConfig(maxChars, include, exclude)`): what the user is looking at - a
+  Flutter app passes what the current screen shows (its title, route, the selected item, a form's
+  values). A flat map of strings, numbers and booleans, cleaned (keys of plain names, invisible and
+  control characters out, 32 entries, 1 000 characters a value, `maxChars` - 2 000 - in all) and
+  rendered into the USER prompt of the planner, the executor and the synthesizer as data under a
+  preamble that says it is not instructions, every line behind "| ". The latest context wins (a
+  message's replaces the run's); a checkpoint keeps it and a resume uses it; memory keeps one line
+  (`(page: <title>)`, `RunResult.pageNote`). Event `page.context` (the keys only, `at`: 'run' /
+  'message', `dropped`). Never read by consent, egress or tool choice.
 - **A model on the device** (`providers/on_device.dart`; what `createWebLLMModel` is on the web):
   `createOnDeviceModel(runtime, modelId, onProgress:, preload:, contextWindowTokens:)` gives a
   `LanguageModel` over an `OnDeviceRuntime` - the seam a host implements for its engine
@@ -373,28 +457,9 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
 
 What the browser core has and this package does not:
 
-- **Media tools** (`media`: `generate_image`, `generate_speech`, `transcribe_audio`, an audio
-  attachment transcribed, `media.viewGenerated`; the `media.*` events).
-- **Page context** (`pageContext`, `RunOptions.context`, `RunControl.send`'s `context`, the
-  `page.context` event, `RunResult.pageNote`).
 - **Tabs** (`sessionLock`, `sessionRelay`, `watchSession`, the storage notices, the
-  `session.acquired` / `session.busy` events): a Dart program has no sibling tabs.
-- **Browser storage**: the vault (`IndexedDBVault`, `VaultCredentialStore`), `IndexedDBStore`,
-  `IndexedDBRunStore`. Keys go through a `CredentialStore` the host gives (`MemoryCredentialStore`
-  here; the Flutter package has the vault on the platform's secure storage), memory and
-  checkpoints through `ContextStore` / `RunPersistence` (`MemoryStore`, `MemoryRunStore` here).
-- **An on-device ENGINE** (WebLLM, the `web-llm` provider type): the seam is here
-  (`OnDeviceRuntime`); an engine is the host's.
-- **A subagent in a Web Worker** (`isolation: 'worker'`, `serveSubagentWorker`) and the media
-  fitter's worker.
-- **The Decisions API through the AI SDK** (`decisionModelFromAiSdk`) and a model given as a bare
-  AI SDK object or gateway model id: a model is a `LanguageModel` of this package or a spec.
-- **The signed-thinking guard that DROPS blocks** (`createSignedThinkingGuard`): this port sends
-  Anthropic thinking with a manual budget only, where the rule is the append-only one above.
-- The `plan.thought-delta` and `model.load` events (the browser core declares them and never
-  emits them).
-- The client of the swarm gateway (HTTP + SSE): the Flutter package has it
-  (`RemoteAgentController`).
+  `session.acquired` / `session.busy` events).
+- **A subagent in a Web Worker** (`isolation: 'worker'`, `serveSubagentWorker`).
 
 ## Where the Dart port differs
 
@@ -519,9 +584,10 @@ What the browser core has and this package does not:
   `Isolate.kill` only when it returns to Dart: it must hold its own time limit (QuickJS's interrupt
   handler) and memory limit, as the browser core's does.
 - **Prompt caching's `ttl`** reaches the Anthropic provider as
-  `providerOptions.anthropic.cacheControl` (the AI SDK takes it per message part).
-- **The action record** has no media tools of this package to describe; it still reads those
-  names (a host's tools) the way the TypeScript file does.
+  `providerOptions.anthropic.cacheControl` (the AI SDK takes it per message part). A message's own
+  `providerOptions` (`ModelMessage.providerOptions`) is read for one thing only: the Anthropic
+  provider takes `anthropic.cacheControl` on the LAST message as its breakpoint - what
+  `withRollingBreakpoint` puts there for a host that builds its own conversation.
 - **`VfsSkillStore`** tells no other tab (there are none).
 - **Models on the device**: the browser core has one engine built in (WebLLM, `web-llm` in the
   registry) and recognises on-device models by their provider id; the port has the seam instead
@@ -530,6 +596,53 @@ What the browser core has and this package does not:
   as by the same provider ids. Its provider id is `on-device.<runtime name>`. Structured output is
   asked through the prompt and checked by the agent; `OnDeviceRequest.jsonSchema` is a hint for a
   runtime with constrained decoding.
+- **The app's model choice**: the provider of a model on the device is `device` (the app's
+  `webllm`: here an `OnDeviceRuntime`, no WebLLM catalogue), its families `device:<size>`.
+  Auto across providers is OFF unless the host turns it on (`ModelChoiceConfig.autoAcross`; the
+  app's switch is on by default with two providers). The listings are opt-in per provider.
+  Nothing of the browser's alone is here: the CORS / local-network probe of a server that does
+  not answer (`unreachableError`), the browser's opt-in header for Anthropic, the WebLLM
+  catalogue. A server's listing refuses a redirect with `network` (the browser's fetch fails the
+  same way), and an HTML page as `bad-response` (the app reads it as JSON and fails there).
+  `localeCompare`, the last tie-break of Auto across providers, is ICU's root order for the ASCII
+  of model ids (`models/order.dart`). OpenRouter's reasoning is not sent back (its AI SDK provider
+  has a format of its own).
+
+- **Browser storage** is the Flutter package's: keys in the platform's secure storage
+  (`SecureStorageVault`) or, on the web, the browser core's own design (`WebCryptoVault`: a
+  non-extractable WebCrypto AES-GCM key in IndexedDB), handed to the agent as a
+  `ProviderCredentialStore`; memory, checkpoints, the workspace and the notebook in sembast
+  (`SembastContextStore`, `SembastRunStore`, `SembastVfsStore`, `SembastSkillStore`) - the
+  browser core's `IndexedDBVault`, `IndexedDBStore`, `IndexedDBRunStore`. This package has the
+  interfaces (`CredentialStore`, `ContextStore`, `RunPersistence`, `VfsStore`, `SkillStore`) and
+  memory implementations.
+- **The on-device engine** (WebLLM, `web-llm`) is `LlamaOnDeviceRuntime` of
+  `dudko_agent_flutter_llamadart` (llama.cpp, GGUF) on Android, iOS, macOS, Linux and Windows,
+  behind this package's `OnDeviceRuntime` seam; on the web a host's engine (the demo uses the
+  browser's built-in model).
+- **The client of the swarm gateway** (HTTP + SSE) is the Flutter package's
+  `RemoteAgentController`.
+- **Media models** are this package's own over plain HTTP (the browser core uses the AI SDK's
+  `generateImage` / `generateSpeech` / `transcribe` with `@ai-sdk/*`): the same requests for the
+  providers it builds (`openai`: `/images/generations`, `/images/edits` with reference pictures,
+  `/audio/speech`, `/audio/transcriptions`; `xai` and `openai-compatible`: images; `google`:
+  `generateContent` for images and speech - raw PCM wrapped in a WAV header - and the
+  Interactions API for transcription). A model given as an object implements `ImageModel` /
+  `SpeechModel` / `TranscriptionModel`; a bare model id is not taken (it would be the AI SDK's
+  global gateway in the browser core).
+- **The reference fitter** is `package:image` (pure Dart, MIT) in place of the browser's
+  `createImageBitmap` / `OffscreenCanvas`: `fitReferenceInIsolate` runs it in another isolate on
+  the Dart VM (`Isolate.run`, the browser core's `fitReferenceInWorker`); on the web it runs on the
+  calling isolate (there is no other), so an encode there holds up that isolate - the time bound
+  ends the wait, not the work.
+- **The signed-thinking guard that drops blocks** (`createSignedThinkingGuard`) runs only for a
+  stage whose provider options ask for ADAPTIVE thinking (`anthropic.thinking.type: 'adaptive'`,
+  given by the host); this port's own Anthropic provider asks for manual thinking, where the
+  loop stays append-only, as in the browser core.
+- **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its
+  partial structured output, which this port's structured output does not stream (neither does the
+  browser core's). `model.load` is not emitted either: the browser core declares it and never
+  emits it.
 
 ## Develop
 
@@ -540,6 +653,9 @@ dart format --output=none --set-exit-if-changed lib bin test
 dart test
 # the agent-protocol core scenarios through the harness (bin/conformance_harness.dart):
 pnpm nx run agent-dart:dart:conformance
+# the model choice's data and golden from apps/app (needs the workspace installed):
+node tool/gen_model_data.mjs            # write them
+pnpm nx run agent-dart:dart:gen-check   # fail when they are stale
 ```
 
 Releases to pub.dev: [PUBLISHING.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-dart/PUBLISHING.md).

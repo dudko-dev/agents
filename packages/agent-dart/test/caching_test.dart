@@ -255,4 +255,137 @@ void main() {
       expect(m.sent.last.tools!.map((t) => t.name), ['one', 'two']);
     });
   });
+
+  group('adaptive thinking: the guard drops what an edit invalidated', () {
+    ModelMessage assistant(String sig, String id) => ModelMessage('assistant', [
+      ReasoningPart('thinking', signature: sig),
+      ToolCallPart(toolCallId: id, toolName: 'one', input: const <String, Object?>{}),
+    ]);
+    ModelMessage result(String id, String text) => ModelMessage('tool', [
+      ToolResultPart(toolCallId: id, toolName: 'one', output: ToolResultOutput('text', text)),
+    ]);
+
+    test('guard: an edited message drops the signed blocks AFTER it, and they stay dropped', () {
+      final dropped = <DroppedThinking>[];
+      final guard = createSignedThinkingGuard(dropped.add);
+      final first = [ModelMessage.user('go'), assistant('s1', 'a'), result('a', 'full')];
+      expect(guard(first, ['one']), same(first));
+      final second = [...first, assistant('s2', 'b'), result('b', 'full')];
+      expect(hasSignedReasoning(guard(second, ['one'])), isTrue, reason: 'nothing was edited');
+      // The first result becomes a stub: the blocks after it no longer match their prefix.
+      final edited = [first[0], first[1], result('a', 'stub'), second[3], second[4]];
+      final out = guard(edited, ['one']);
+      expect(out[1].content.whereType<ReasoningPart>(), hasLength(1), reason: 'before the edit');
+      expect(out[3].content.whereType<ReasoningPart>(), isEmpty, reason: 'after the edit');
+      expect(out[3].content.whereType<ToolCallPart>(), hasLength(1));
+      expect(dropped.single.at, 2);
+      final later = guard([...edited, assistant('s3', 'c')], ['one']);
+      expect(later[3].content.whereType<ReasoningPart>(), isEmpty, reason: 'stays dropped');
+    });
+
+    test('guard: other tools offered drop every signed block', () {
+      final guard = createSignedThinkingGuard();
+      final list = [ModelMessage.user('go'), assistant('s1', 'a'), result('a', 'r')];
+      guard(list, ['one']);
+      final out = guard(list, ['one', 'two']);
+      expect(hasSignedReasoning(out), isFalse);
+    });
+
+    test('guard: in the loop, adaptive thinking keeps editing and sends no stale signature; '
+        'manual thinking stays append-only', () async {
+      Future<ListModel> run(Map<String, Map<String, Object?>> options) async {
+        final model = ListModel((n, o) {
+          if (n >= 3) return [const TextDeltaPart('done'), done];
+          return [
+            const ReasoningDeltaPart('thinking'),
+            ReasoningSignaturePart('sig-$n'),
+            call('one', const <String, Object?>{}, 'c$n'),
+            more,
+          ];
+        });
+        await runToolLoop(
+          model,
+          ToolLoopOptions(
+            mode: 'native',
+            prompt: 'go',
+            tools: {'one': big('one')},
+            maxSteps: 6,
+            providerOptions: options,
+            clearToolResults: const ToolResultClearing(triggerTokens: 500, keep: 1),
+          ),
+        );
+        return model;
+      }
+
+      String firstResult(ModelCallOptions o) =>
+          '${(o.messages.firstWhere((m) => m.role == 'tool').content.single as ToolResultPart).output.value}';
+      final adaptive = await run({
+        'anthropic': {
+          'thinking': {'type': 'adaptive'},
+        },
+      });
+      final last = adaptive.sent.last;
+      expect(
+        firstResult(last),
+        isNot(startsWith('one xxxx')),
+        reason: 'the stale result is stubbed',
+      );
+      final stubAt = last.messages.indexWhere((m) => m.role == 'tool');
+      for (final m in last.messages.skip(stubAt + 1)) {
+        expect(m.content.whereType<ReasoningPart>().where((p) => p.signature != null), isEmpty);
+      }
+      final manual = await run({
+        'anthropic': {
+          'thinking': {'type': 'enabled', 'budgetTokens': 1024},
+        },
+      });
+      expect(firstResult(manual.sent.last), startsWith('one xxxx'));
+    });
+  });
+
+  group('withRollingBreakpoint', () {
+    test('the breakpoint is on the last message only; off = unchanged', () {
+      final list = [
+        ModelMessage(
+          'user',
+          const [TextPart('a')],
+          providerOptions: {
+            'anthropic': {'cacheControl': cacheBreakpoint()},
+            'openai': {'x': 1},
+          },
+        ),
+        ModelMessage.assistant('b'),
+        ModelMessage.user('c'),
+      ];
+      expect(withRollingBreakpoint(list, ResolvedCaching.off), same(list));
+      final out = withRollingBreakpoint(list, const ResolvedCaching(enabled: true, ttl: '1h'));
+      expect(out[0].providerOptions, {
+        'openai': {'x': 1},
+      });
+      expect(out[1].providerOptions, isNull);
+      expect(out[2].providerOptions!['anthropic']!['cacheControl'], {
+        'type': 'ephemeral',
+        'ttl': '1h',
+      });
+    });
+
+    test("Anthropic's request carries the conversation's own breakpoint", () {
+      final model = AnthropicModel(modelId: 'claude-test', apiKey: 'k');
+      final body = model.requestBody(
+        ModelCallOptions(
+          messages: withRollingBreakpoint([
+            ModelMessage.user('a'),
+            ModelMessage.assistant('b'),
+            ModelMessage.user('c'),
+          ], const ResolvedCaching(enabled: true)),
+        ),
+        stream: false,
+      );
+      final messages = body['messages'] as List;
+      final last = ((messages.last as Map)['content'] as List).last as Map;
+      expect(last['cache_control'], {'type': 'ephemeral'});
+      final first = ((messages.first as Map)['content'] as List).last as Map;
+      expect(first.containsKey('cache_control'), isFalse);
+    });
+  });
 }

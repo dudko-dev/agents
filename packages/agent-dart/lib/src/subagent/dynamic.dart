@@ -347,6 +347,7 @@ AgentTool createDynamicSubagentTool(DynamicSubagentDeps deps) {
             'egress',
             'search',
             'sandbox',
+            'media',
           },
         );
         seedHelperConfig(

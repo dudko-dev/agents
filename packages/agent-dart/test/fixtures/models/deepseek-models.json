@@ -1,0 +1,51 @@
+{
+  "_note": "Recorded SHAPE of GET https://api.deepseek.com/models, from the vendor's API reference (api-docs.deepseek.com/api/list-models, read 2026-11-28): the documented example, plus one legacy name the docs say is still accepted. Not a response of a real key.",
+  "object": "list",
+  "data": [
+    {
+      "id": "deepseek-flash",
+      "object": "model",
+      "owned_by": "deepseek",
+      "name": "DeepSeek-V4.1-Flash",
+      "context_window": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": ["text", "image"],
+      "output_modalities": ["text"],
+      "effort": {
+        "supported_levels": ["low", "high", "max"],
+        "default_level": "high"
+      },
+      "api_capabilities": {
+        "anthropic_messages": {
+          "system_prompt_update": "in-history",
+          "tool_update": "addition-only"
+        }
+      }
+    },
+    {
+      "id": "deepseek-v4-pro",
+      "object": "model",
+      "owned_by": "deepseek",
+      "name": "DeepSeek-V4-Pro",
+      "context_window": 1048576,
+      "max_output_tokens": 393216,
+      "input_modalities": ["text"],
+      "output_modalities": ["text"],
+      "effort": {
+        "supported_levels": ["low", "high", "max"],
+        "default_level": "high"
+      },
+      "api_capabilities": {
+        "anthropic_messages": {
+          "system_prompt_update": "leading-only",
+          "tool_update": "leading-only"
+        }
+      }
+    },
+    {
+      "id": "deepseek-v4-flash",
+      "object": "model",
+      "owned_by": "deepseek"
+    }
+  ]
+}

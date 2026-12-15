@@ -95,6 +95,27 @@ void main() {
     c.dispose();
   });
 
+  test('the host\'s page context reaches the run as data, read at each message', () async {
+    model.use({
+      'rules': <Object?>[],
+      'fallback': {'text': 'Seen.'},
+    });
+    var screen = 'Inbox';
+    final c = LocalAgentController(config(), pageContext: () => {'title': screen});
+    await _until(() => c.value.isReady, 'the agent to be built');
+    final before = model.requests.length;
+    await c.run('What am I looking at?');
+    final sent = model.requests.skip(before).map((r) => '$r').join('\n');
+    expect(sent, contains('title: Inbox'));
+    screen = 'Settings';
+    final next = model.requests.length;
+    await c.run('And now?');
+    final again = model.requests.skip(next).map((r) => '$r').join('\n');
+    expect(again, contains('title: Settings'));
+    expect(again, isNot(contains('title: Inbox')), reason: 'read again for each message');
+    c.dispose();
+  });
+
   test('a write asks: approve runs it, the card is decided', () async {
     model.use({
       'rules': [

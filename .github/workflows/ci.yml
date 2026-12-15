@@ -411,7 +411,7 @@ jobs:
         with:
           sdk: 3.14.3
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t dart:analyze dart:format-check dart:test -p agent-dart --parallel=1
+      - run: pnpm nx run-many -t dart:analyze dart:format-check dart:gen-check dart:test -p agent-dart --parallel=1
       - run: pnpm nx run agent-dart:dart:conformance
 
   # The Rust port of the core (packages/agent-rust: the crate `dudko-agent`): clippy with warnings

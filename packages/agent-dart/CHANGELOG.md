@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- The provider types `openrouter`, `qwen` and `kimi` (Qwen's and Kimi's two regions:
+  `regionBaseUrl`); an assistant turn's reasoning sent back as `reasoning_content` the way each
+  provider's AI SDK package sends it (DeepSeek, Kimi, Qwen, any OpenAI-compatible server), and no
+  temperature for Kimi's fixed-sampling models.
+- Your own OpenAI-compatible servers, several of them: `ServerSpec` (base URL, key ref, extra
+  headers, tool mode, vision, window, image and speech models) with the app's rules for the base
+  URL and the headers, and `ServerClient` that sends nothing outside the base.
+- Model listings (opt-in per provider: `listModels`, `ListingConfig`): Google, Anthropic, OpenAI,
+  OpenRouter, DeepSeek, Qwen, Kimi and your servers, normalised to `ModelInfo`; each response
+  checked, capped and never redirected; the key read at each call, in a header only.
+- The model choice of the app (`lib/src/models/`): the family tables, fitness, a provider's three
+  roles, Auto across providers (opt-in: `ModelChoiceConfig.autoAcross`), the roles with the
+  person's choices, the model menu's rows - its dated data generated from the app.
+
 ## 0.1.0
 
 The first release on pub.dev.

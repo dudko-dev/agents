@@ -572,6 +572,7 @@ Future<NodeAnswer> runAgentNode(
       'egress',
       'search',
       'sandbox',
+      'media',
     },
   );
   final id = randomUuid();

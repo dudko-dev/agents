@@ -15,6 +15,7 @@ import '../skills.dart';
 import '../subagent/dynamic_shared.dart';
 import '../tiers.dart';
 import '../tools/ask_user.dart';
+import '../tools/media_shared.dart';
 import '../tools/search.dart';
 import '../tools/tool.dart';
 import '../wait_clock.dart';
@@ -108,6 +109,7 @@ Future<StepOutcome> executeStep(
   final toolCatalog = _catalogFor(ctx, initial ?? ctx.tools.keys.toList());
   final parts = ctx.prompts.executor!(
     ExecutorPromptContext(
+      pageContext: pageContextOf(ctx),
       goal: goal,
       attachments: ctx.attachmentsNote,
       state: state,
@@ -137,6 +139,21 @@ Future<StepOutcome> executeStep(
   final deadline = deadlineSignal(ctx.clock, ctx.signal, ctx.config.chatTimeoutMs);
   final call = stageCall(ctx, 'executor', parts.system);
   final compaction = ctx.config.compaction;
+  // media.viewGenerated: the pictures generate_image makes in this step are shown to its model
+  // once, when it reads pictures (and its adapter carries them in a tool result). Native tool
+  // calls only: the prompted path is text.
+  final pictures = ctx.pictures;
+  if (pictures != null) {
+    closeGeneratedPictures(pictures.desk);
+    pictures.desk.open =
+        ctx.executorMode == 'native' &&
+        ctx.tools[generateImageTool] != null &&
+        viewsGeneratedPictures(
+          ctx.executorModel,
+          pictures.setting,
+          pictures.readsImages(ctx.executorModel),
+        );
+  }
   ToolLoopResult loop;
   try {
     loop = await runToolLoop(
@@ -159,6 +176,7 @@ Future<StepOutcome> executeStep(
         maxSteps: ctx.config.maxStepsPerTask,
         shouldStop: ctx.overBudget,
         takeUpdates: ctx.takeRoundUpdates,
+        pictures: pictures != null && pictures.desk.open ? pictures.desk : null,
         temperature: ctx.config.temperature,
         abortSignal: deadline.signal,
         clearToolResults: compaction.clearToolResultsAfterTokens > 0
@@ -168,6 +186,9 @@ Future<StepOutcome> executeStep(
               )
             : null,
         callbacks: ToolLoopCallbacks(
+          onThinkingDropped: (info) => ctx.log.info(
+            "dropped the signed thinking of ${info.messages} earlier message(s): the step's history was edited before them",
+          ),
           onToolResultsCleared: (info) {
             ctx.log.info("cleared ${info.cleared} stale tool result(s) from the step's context");
             ctx.emit(
@@ -207,6 +228,8 @@ Future<StepOutcome> executeStep(
         err;
   } finally {
     deadline.done();
+    // Nothing this step made waits for another step: its prompt is built anew.
+    if (pictures != null) closeGeneratedPictures(pictures.desk);
   }
   final cut = capNotice(ctx, 'executor', loop.finishReason);
   if (cut != null) ctx.log.warn(cut);

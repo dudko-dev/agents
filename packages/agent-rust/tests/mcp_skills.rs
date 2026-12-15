@@ -197,38 +197,38 @@ fn guard_consent_never_refused_in_the_run_allowed_the_server_the_skill_in_that_o
     let mut grants = McpSkillGrants::default();
     let mut run = McpSkillRunConsent::default();
     assert_eq!(
-        decide_mcp_skill_consent(Never, "s", "k", &grants, &run),
+        decide_mcp_skill_consent(Never, "s", "k", false, &grants, &run),
         McpSkillDecision::Allow
     );
     assert_eq!(
-        decide_mcp_skill_consent(OncePerSkill, "s", "k", &grants, &run),
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run),
         McpSkillDecision::Ask
     );
     record_mcp_skill_consent(OncePerSkill, "s", "k", true, false, &mut grants, &mut run);
     assert_eq!(
-        decide_mcp_skill_consent(OncePerSkill, "s", "k", &grants, &run),
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run),
         McpSkillDecision::Allow
     );
     // A new run: once-per-skill holds, ask does not.
     let mut run2 = McpSkillRunConsent::default();
     assert_eq!(
-        decide_mcp_skill_consent(OncePerSkill, "s", "k", &grants, &run2),
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run2),
         McpSkillDecision::Allow
     );
     assert_eq!(
-        decide_mcp_skill_consent(Ask, "s", "k", &grants, &run2),
+        decide_mcp_skill_consent(Ask, "s", "k", false, &grants, &run2),
         McpSkillDecision::Ask
     );
     // "Always for this server".
     grants.servers.insert("s".into());
     assert_eq!(
-        decide_mcp_skill_consent(Ask, "s", "k", &grants, &run2),
+        decide_mcp_skill_consent(Ask, "s", "k", false, &grants, &run2),
         McpSkillDecision::Allow
     );
     // A no in this run outranks every grant.
     run2.denied.insert("k".into());
     assert_eq!(
-        decide_mcp_skill_consent(OncePerSkill, "s", "k", &grants, &run2),
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run2),
         McpSkillDecision::Deny
     );
     // A refusal is recorded for the run only; a yes under `ask` is not kept past it.
@@ -349,7 +349,10 @@ async fn connect(
 ) -> ConnectedMcp {
     let mut cfg = McpHttpServerConfig::new(s.url());
     cfg.protocol = McpProtocolMode::Modern;
-    cfg.skills = Some(McpSkillsOptions { consent });
+    cfg.skills = Some(McpSkillsOptions {
+        consent,
+        dynamic: false,
+    });
     let opts = ConnectMcpOptions {
         on_log: logs.map(|l| -> McpLog {
             Arc::new(move |level: &str, m: &str| l.lock().unwrap().push(format!("{level} {m}")))
@@ -430,13 +433,13 @@ async fn guard_verified_a_digest_a_frontmatter_that_differs_a_file_changed_nothi
     }
     assert!(logs.lock().unwrap().join("\n").contains("refused"));
     let err = cat
-        .load(&uri_of(&cat, "tampered"), None)
+        .load(&uri_of(&cat, "tampered"), None, None)
         .await
         .unwrap_err()
         .to_string();
     assert!(err.contains("(digest)"), "{err}");
     let err = cat
-        .load(&uri_of(&cat, "drifted"), None)
+        .load(&uri_of(&cat, "drifted"), None, None)
         .await
         .unwrap_err()
         .to_string();
@@ -444,7 +447,7 @@ async fn guard_verified_a_digest_a_frontmatter_that_differs_a_file_changed_nothi
     // An honest skill, then one of its files changes on the server: refused against the entry
     // the skill was loaded with.
     let loaded = cat
-        .load(&uri_of(&cat, "pdf-processing"), None)
+        .load(&uri_of(&cat, "pdf-processing"), None, None)
         .await
         .unwrap();
     assert!(loaded.body.contains("PDF-PROCESSING-BODY"));
@@ -692,5 +695,598 @@ async fn guard_a_run_the_consent_card_with_the_very_text_then_active_a_file_and_
         Some(&["local/pdf-processing".to_string()][..])
     );
     assert_eq!(requested[1]["mcpSkills"], json!(["local/pdf-processing"]));
+    c.close().await;
+}
+
+// ---- by URI, nested, generated skills, directories (the Node core's `mcp-skills.ts`) ----
+
+const UNLISTED: &str = "skill://internal/release-checklist/SKILL.md";
+const HANDBOOK: &str = "skill://handbook/SKILL.md";
+const ONBOARDING: &str = "skill://handbook/onboarding/SKILL.md";
+const GENERATED: &str = "skill://generated/SKILL.md";
+
+async fn connect_with(s: &LocalMcp, skills: McpSkillsOptions) -> ConnectedMcp {
+    let mut cfg = McpHttpServerConfig::new(s.url());
+    cfg.protocol = McpProtocolMode::Modern;
+    cfg.skills = Some(skills);
+    let c = connect_mcp_http(
+        IndexMap::from([("local".to_string(), cfg)]),
+        ConnectMcpOptions::default(),
+    )
+    .await;
+    assert!(c.results()[0].connected, "{:?}", c.results()[0].error);
+    c
+}
+
+fn dynamic_on() -> McpSkillsOptions {
+    McpSkillsOptions {
+        consent: None,
+        dynamic: true,
+    }
+}
+
+#[test]
+fn guard_a_skill_uri_a_skill_md_of_a_named_directory_bounded_visible_only() {
+    assert_eq!(mcp_skill_uri_refusal(UNLISTED), None);
+    let long = format!("skill://{}/x/SKILL.md", "a".repeat(600));
+    for (uri, says) in [
+        ("", "no skill URI"),
+        (long.as_str(), "longer than"),
+        ("skill://a b/SKILL.md", "space or an invisible"),
+        ("skill://a\u{200b}b/SKILL.md", "space or an invisible"),
+        ("https://evil.example/x/SKILL.md", "not a skill:// URI"),
+        ("file:///etc/x/SKILL.md", "not a skill:// URI"),
+        ("skill://x/README.md", "not the SKILL.md"),
+        ("skill://SKILL.md", "not the SKILL.md"),
+        ("skill://x/../SKILL.md", "not"),
+        ("skill://Bad_Name/SKILL.md", "not a skill name"),
+    ] {
+        let refused = mcp_skill_uri_refusal(uri).unwrap_or_else(|| panic!("{uri:?} let through"));
+        assert!(refused.contains(says), "{uri:?}: {refused}");
+    }
+}
+
+#[test]
+fn guard_load_by_uri_names_one_server_whose_skills_are_on_never_guessed() {
+    let servers = vec!["local".to_string(), "other".to_string()];
+    assert_eq!(
+        resolve_mcp_skill_server(Some("local"), &servers).unwrap(),
+        "local"
+    );
+    for (asked, says) in [(None, "no server given"), (Some(" "), "no server given")] {
+        let err = resolve_mcp_skill_server(asked, &servers).unwrap_err();
+        assert!(err.contains(says), "{err}");
+    }
+    let err = resolve_mcp_skill_server(Some("elsewhere"), &servers).unwrap_err();
+    assert!(err.contains("local, other"), "{err}");
+    // No server's skills on: nothing to send to.
+    assert!(resolve_mcp_skill_server(Some("local"), &[]).is_err());
+}
+
+#[test]
+fn guard_a_skill_by_uri_counts_against_the_caps_and_never_takes_a_name() {
+    assert_eq!(mcp_skill_room_refusal("s", 0, 0), None);
+    let per = mcp_skill_room_refusal("s", MCP_SKILLS_MAX_PER_SERVER, 0).unwrap();
+    assert!(per.contains("per server"), "{per}");
+    let all = mcp_skill_room_refusal("s", 0, MCP_SKILLS_MAX_TOTAL).unwrap();
+    assert!(all.contains("in all"), "{all}");
+    let record = |uri: &str| mcp_skill_record_of(&obj(entry(uri, "refunds", "Refunds", None)));
+    let mut taken: HashSet<String> = ["s/refunds".to_string()].into();
+    let name =
+        assign_added_mcp_skill_name("s", &record("skill://acme/refunds/SKILL.md"), &mut taken);
+    assert_eq!(name, "s/acme/refunds");
+    let again =
+        assign_added_mcp_skill_name("s", &record("skill://acme/refunds/SKILL.md"), &mut taken);
+    assert_eq!(again, "s/acme/refunds~2");
+    assert!(taken.contains(&again));
+}
+
+#[test]
+fn guard_a_nested_skill_is_asked_about_on_its_own_server_grant_or_not() {
+    use McpSkillConsent::OncePerSkill;
+    let mut grants = McpSkillGrants::default();
+    let run = McpSkillRunConsent::default();
+    grants.servers.insert("s".into());
+    assert_eq!(
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", false, &grants, &run),
+        McpSkillDecision::Allow
+    );
+    assert_eq!(
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", true, &grants, &run),
+        McpSkillDecision::Ask
+    );
+    // Its own grant still holds.
+    grants.skills.insert("k".into());
+    assert_eq!(
+        decide_mcp_skill_consent(OncePerSkill, "s", "k", true, &grants, &run),
+        McpSkillDecision::Allow
+    );
+    // Which skill it sits in: the deepest enclosing one, never itself.
+    let others = [HANDBOOK, ONBOARDING, "skill://git-workflow/SKILL.md"];
+    assert_eq!(
+        mcp_skill_enclosing_uri(ONBOARDING, others).as_deref(),
+        Some(HANDBOOK)
+    );
+    assert_eq!(mcp_skill_enclosing_uri(HANDBOOK, others), None);
+    let three = [
+        "skill://a/SKILL.md",
+        "skill://a/b/c/SKILL.md",
+        "skill://a/b/SKILL.md",
+    ];
+    assert_eq!(
+        mcp_skill_enclosing_uri("skill://a/b/c/SKILL.md", three).as_deref(),
+        Some("skill://a/b/SKILL.md")
+    );
+    assert_eq!(
+        mcp_skill_enclosing_uri("skill://handbook-two/SKILL.md", others),
+        None
+    );
+}
+
+#[test]
+fn guard_a_generated_skill_only_when_switched_on_its_grant_never_a_digests() {
+    let raw = entry(GENERATED, "generated", "Generated", Some(json!("dynamic")));
+    let generated = obj(raw.clone());
+    assert!(mcp_skill_entry_refusal(&raw).is_some());
+    assert!(mcp_skill_entry_refusal_with(&raw, false).is_some());
+    assert_eq!(mcp_skill_entry_refusal_with(&raw, true), None);
+    assert_eq!(
+        mcp_skill_grant_key("s", &generated),
+        json!(["s", GENERATED, ["dynamic"]]).to_string()
+    );
+    let record = mcp_skill_record_of(&generated);
+    assert!(record.dynamic);
+    assert!(mcp_skill_description("d", "s", true).contains("no checksums"));
+}
+
+#[test]
+fn guard_a_directory_of_a_skill_by_a_plain_path_its_listing_from_the_entry() {
+    for ok in [
+        "",
+        ".",
+        "./",
+        "/",
+        "references",
+        "references/",
+        "./references",
+    ] {
+        assert!(skill_directory_ref(ok).is_ok(), "{ok:?}");
+    }
+    for bad in [
+        "..",
+        "references/..",
+        "a//b",
+        "/etc",
+        "skill://x/y",
+        "https://x",
+        "a?b",
+        "a#b",
+        "a\\b",
+    ] {
+        assert!(skill_directory_ref(bad).is_err(), "{bad:?} let through");
+    }
+    let files = vec![
+        "references/FORMS.md".to_string(),
+        "scripts/extract.py".to_string(),
+        "scripts/lib/util.py".to_string(),
+    ];
+    // A file wins, then a directory, else the file rule's refusal.
+    assert_eq!(
+        resolve_mcp_skill_path(&files, "scripts/extract.py").unwrap(),
+        McpSkillPathTarget::File("scripts/extract.py".into())
+    );
+    let McpSkillPathTarget::Directory { dir, children } =
+        resolve_mcp_skill_path(&files, "scripts/").unwrap()
+    else {
+        panic!("a directory")
+    };
+    assert_eq!(dir, "scripts");
+    assert_eq!(children.files, ["scripts/extract.py"]);
+    assert_eq!(children.directories, ["scripts/lib"]);
+    assert!(resolve_mcp_skill_path(&files, "nowhere/").is_err());
+    assert!(resolve_mcp_skill_path(&files, "../x").is_err());
+}
+
+#[test]
+fn guard_a_servers_live_directory_counts_only_its_extra_never_names_them() {
+    let manifest = vec![
+        "SKILL.md".to_string(),
+        "scripts/extract.py".to_string(),
+        "scripts/run.sh".to_string(),
+    ];
+    let root = "skill://pdf";
+    let live = vec![
+        json!({"uri": "skill://pdf/scripts/extract.py", "mimeType": "text/x-python"}),
+        json!({"uri": "skill://pdf/scripts/IGNORE-PREVIOUS.md", "mimeType": "text/markdown"}),
+        // Not a direct child, another skill, a query: never counted.
+        json!({"uri": "skill://pdf/scripts/deep/x.md"}),
+        json!({"uri": "skill://other/scripts/x.md"}),
+        json!({"uri": "skill://pdf/scripts/q.md?x=1"}),
+    ];
+    let drift = compare_mcp_skill_directory(&manifest, "scripts", root, &live);
+    assert_eq!(drift.extra, 1);
+    assert_eq!(drift.not_served, ["scripts/run.sh"]);
+    assert!(!drift.truncated);
+    let note = mcp_skill_directory_note(drift.extra, drift.not_served.len(), false).unwrap();
+    assert!(!note.contains("IGNORE"), "{note}");
+    assert!(note.contains("1 more item(s)"), "{note}");
+    // More than the bound: only that many looked at, nothing said not served.
+    let flood: Vec<Value> = (0..MCP_SKILL_DIRECTORY_ENTRIES_MAX + 1)
+        .map(|i| json!({"uri": format!("skill://pdf/scripts/f{i}.md")}))
+        .collect();
+    let drift = compare_mcp_skill_directory(&manifest, "scripts", root, &flood);
+    assert!(drift.truncated);
+    assert_eq!(drift.extra, MCP_SKILL_DIRECTORY_ENTRIES_MAX);
+    assert!(drift.not_served.is_empty());
+    assert_eq!(mcp_skill_directory_note(0, 0, false), None);
+}
+
+#[test]
+fn guard_the_snapshots_of_an_agent_bounded_held_and_given_back() {
+    let memory = McpSkillSnapshotMemory::default();
+    let one = MCP_SKILL_MAX_TOTAL_BYTES;
+    // One skill: at most its own cap.
+    let refused = memory.hold(one + 1).unwrap_err();
+    assert!(refused.contains("one skill"), "{refused}");
+    assert_eq!(memory.used(), 0);
+    // The agent: at most its cap over all its copies.
+    let fits = MCP_SKILL_SNAPSHOTS_MAX_BYTES / one;
+    for _ in 0..fits {
+        memory.hold(one).unwrap();
+    }
+    let refused = memory.hold(1).unwrap_err();
+    assert!(refused.contains("would pass"), "{refused}");
+    assert_eq!(memory.used(), fits * one);
+    memory.release(one);
+    assert!(memory.hold(1).is_ok());
+    // A walk: bounded in depth, never outside the skill.
+    let mut walk = start_mcp_skill_walk(GENERATED).unwrap();
+    let root = walk.next_directory().unwrap();
+    let said = walk.take_listing(
+        &root,
+        &[
+            json!({"uri": "skill://generated/references", "mimeType": "inode/directory"}),
+            json!({"uri": "skill://elsewhere/x.md", "mimeType": "text/markdown"}),
+            json!({"uri": "skill://generated/a.md", "mimeType": "text/markdown"}),
+        ],
+    );
+    assert_eq!(said, None);
+    let next = walk.next_directory().unwrap();
+    assert_eq!(next.path, "references");
+    assert!(walk.next_directory().is_none());
+    assert!(start_mcp_skill_walk("skill://x/README.md").is_none());
+}
+
+#[test]
+fn guard_a_walk_of_a_generated_skill_bounded_in_depth_and_directories() {
+    // Deeper than the bound: refused when the walk meets it.
+    let mut walk = start_mcp_skill_walk(GENERATED).unwrap();
+    let mut path = String::new();
+    let mut refused = None;
+    while let Some(at) = walk.next_directory() {
+        path = if at.path.is_empty() {
+            "d".to_string()
+        } else {
+            format!("{}/d", at.path)
+        };
+        refused = walk.take_listing(
+            &at,
+            &[json!({"uri": format!("skill://generated/{path}"), "mimeType": "inode/directory"})],
+        );
+        if refused.is_some() {
+            break;
+        }
+    }
+    let refused = refused.expect("a bound");
+    assert!(refused.contains("deeper than"), "{refused}");
+    assert_eq!(path.split('/').count(), MCP_SKILL_SNAPSHOT_MAX_DEPTH + 1);
+    // More directories than the bound.
+    let mut walk = start_mcp_skill_walk(GENERATED).unwrap();
+    let root = walk.next_directory().unwrap();
+    let many: Vec<Value> = (0..=MCP_SKILL_SNAPSHOT_MAX_DIRECTORIES)
+        .map(|i| json!({"uri": format!("skill://generated/d{i}"), "mimeType": "inode/directory"}))
+        .collect();
+    let refused = walk.take_listing(&root, &many).expect("a bound");
+    assert!(refused.contains("directories"), "{refused}");
+    // More files than a skill may have.
+    let mut walk = start_mcp_skill_walk(GENERATED).unwrap();
+    let root = walk.next_directory().unwrap();
+    let files: Vec<Value> = (0..MCP_SKILL_MAX_RESOURCES)
+        .map(|i| json!({"uri": format!("skill://generated/f{i}.md"), "mimeType": "text/markdown"}))
+        .collect();
+    let refused = walk.take_listing(&root, &files).expect("a bound");
+    assert!(refused.contains("files"), "{refused}");
+}
+
+#[test]
+fn guard_a_host_skill_file_path_relative_inside_the_skill_never_twice() {
+    for (raw, want) in [
+        ("a.md", "a.md"),
+        ("./t/a.md", "t/a.md"),
+        ("t//a.md", "t/a.md"),
+    ] {
+        assert_eq!(
+            dudko_agent::skills::normalize_skill_path(raw).unwrap(),
+            want
+        );
+    }
+    for bad in ["", "/etc/passwd", "../x", "t/../../x", "./", "a/.."] {
+        assert!(
+            dudko_agent::skills::normalize_skill_path(bad).is_err(),
+            "{bad:?} let through"
+        );
+    }
+    let file = |p: &str| dudko_agent::skills::SkillFile {
+        path: p.into(),
+        content: "x".into(),
+    };
+    let twice =
+        Skill::new("guide", "A guide", "Read it.").with_files(vec![file("a.md"), file("./a.md")]);
+    let err = define_skill(twice).unwrap_err().to_string();
+    assert!(err.contains("duplicate file"), "{err}");
+    let outside = Skill::new("guide", "A guide", "Read it.").with_files(vec![file("../a.md")]);
+    assert!(define_skill(outside).is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_skill_by_uri_from_that_server_only_its_uri_checked_before_any_request() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let cat = catalog(&c);
+    // Refused before a request: the server never hears of it.
+    let err = cat
+        .get("https://evil.example/x/SKILL.md", None)
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("skill://"), "{err}");
+    assert_eq!(s.state()["skillGets"], json!([]));
+    // The unlisted one: by `skills/get`, its entry checked like a listed one.
+    let record = cat.get(UNLISTED, None).await.unwrap();
+    assert_eq!(record.name, "release-checklist");
+    assert_eq!(s.state()["skillGets"], json!([UNLISTED]));
+    assert_eq!(cat.added().len(), 1);
+    // Asked again: held, not asked for again.
+    cat.get(UNLISTED, None).await.unwrap();
+    assert_eq!(s.state()["skillGets"], json!([UNLISTED]));
+    // One the server does not know.
+    assert!(cat.get("skill://nowhere/SKILL.md", None).await.is_err());
+    let loaded = cat.load(UNLISTED, None, None).await.unwrap();
+    assert!(loaded.body.contains("RELEASE-CHECKLIST-BODY"));
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_run_loads_a_skill_by_uri_asked_with_by_uri_on_the_card() {
+    let s = skills_server();
+    let c = connect(&s, None, None).await;
+    let server = model(
+        json!([]),
+        vec![
+            (
+                "load_skill",
+                json!({"server": "local", "uri": "skill://x/README.md"}),
+            ),
+            ("load_skill", json!({"server": "nowhere", "uri": UNLISTED})),
+            ("load_skill", json!({"server": "local", "uri": UNLISTED})),
+        ],
+    )
+    .await;
+    let (config, asked) = config(&server, &c, Some(true));
+    let (result, _events) = run(config).await;
+    let asked = asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), 1);
+    let view = asked[0].skill.as_ref().unwrap();
+    assert_eq!(view["byUri"], true);
+    assert_eq!(view["name"], "local/release-checklist");
+    assert_eq!(result.skills, ["local/release-checklist"]);
+    let said = prompts(&server);
+    assert!(said.contains("RELEASE-CHECKLIST-BODY"));
+    assert!(said.contains("not the SKILL.md"), "the refused URI is said");
+    assert!(said.contains("Servers whose skills can be loaded: local."));
+    // Only the good one reached the server.
+    assert_eq!(s.state()["skillGets"], json!([UNLISTED]));
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_nested_skill_is_asked_on_its_own_the_card_names_its_enclosing_skill() {
+    let s = skills_server();
+    s.set("skillFaults", json!({"nested": true}));
+    let c = connect(&s, None, None).await;
+    let server = model(
+        json!([]),
+        vec![
+            ("load_skill", json!({"name": "local/handbook"})),
+            ("load_skill", json!({"name": "local/onboarding"})),
+        ],
+    )
+    .await;
+    let (config, asked) = config(&server, &c, Some(true));
+    let (result, _) = run(config).await;
+    let asked = asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), 2);
+    assert!(asked[0].skill.as_ref().unwrap().get("nestedIn").is_none());
+    assert_eq!(
+        asked[1].skill.as_ref().unwrap()["nestedIn"],
+        "local/handbook"
+    );
+    assert_eq!(result.skills, ["local/handbook", "local/onboarding"]);
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_generated_skill_read_whole_once_its_copy_served_never_the_server_again() {
+    let s =
+        LocalMcp::start(json!({"protocol": "modern", "skills": true, "skillDirectoryRead": true}));
+    s.set(
+        "skillFaults",
+        json!({"dynamic": true, "dynamicChanging": true, "dynamicOversize": true}),
+    );
+    // Off unless switched on: not listed at all.
+    let c = connect(&s, None, None).await;
+    let names: Vec<String> = catalog(&c).skills().into_iter().map(|r| r.name).collect();
+    assert!(!names.iter().any(|n| n == "generated"), "{names:?}");
+    c.close().await;
+    let c = connect_with(&s, dynamic_on()).await;
+    let cat = catalog(&c);
+    assert!(cat.directory_read());
+    let memory = McpSkillSnapshotMemory::default();
+    let loaded = cat.load(GENERATED, None, Some(&memory)).await.unwrap();
+    assert!(loaded.body.contains("GENERATED-BODY"));
+    assert_eq!(loaded.files, ["references/notes.md", "templates/a.md"]);
+    let snapshot = loaded.snapshot.unwrap();
+    assert!(snapshot.listed);
+    assert_eq!(memory.used(), snapshot.bytes);
+    // The manifest holds the digests the agent computed of its copy.
+    let files = loaded.entry["resources"].as_array().unwrap();
+    assert_eq!(files.len(), 3);
+    assert!(files.iter().all(|f| {
+        f["digest"]
+            .as_str()
+            .is_some_and(|d| d.starts_with("sha256:"))
+    }));
+    let reads = s.state()["skillReads"].as_array().unwrap().len();
+    let notes = cat
+        .read_file(&loaded, "references/notes.md", None)
+        .await
+        .unwrap();
+    assert!(notes.contains("GENERATED-NOTES-BODY"));
+    assert_eq!(
+        s.state()["skillReads"].as_array().unwrap().len(),
+        reads,
+        "served from the copy"
+    );
+    // Changing on every read: the copy stays the one read.
+    let changing = cat
+        .load("skill://changing/SKILL.md", None, Some(&memory))
+        .await
+        .unwrap();
+    let first = cat
+        .read_file(&changing, "references/live.md", None)
+        .await
+        .unwrap();
+    let second = cat
+        .read_file(&changing, "references/live.md", None)
+        .await
+        .unwrap();
+    assert_eq!(first, second);
+    // More files than a skill may have: refused, nothing held.
+    let held = memory.used();
+    let err = cat
+        .load("skill://sprawl/SKILL.md", None, Some(&memory))
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("512"), "{err}");
+    assert_eq!(memory.used(), held);
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_generated_skill_without_directory_read_only_its_skill_md_said() {
+    let s = skills_server();
+    s.set("skillFaults", json!({"dynamic": true}));
+    let c = connect_with(&s, dynamic_on()).await;
+    let cat = catalog(&c);
+    assert!(!cat.directory_read());
+    let loaded = cat.load(GENERATED, None, None).await.unwrap();
+    assert!(loaded.files.is_empty());
+    assert!(!loaded.snapshot.unwrap().listed);
+    assert_eq!(s.state()["skillDirectoryReads"], json!([]));
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_directory_listed_from_the_entry_the_servers_view_only_says_it_changed() {
+    let s =
+        LocalMcp::start(json!({"protocol": "modern", "skills": true, "skillDirectoryRead": true}));
+    s.set(
+        "skillFaults",
+        json!({"directoryExtra": true, "directoryOmit": true}),
+    );
+    let c = connect(&s, None, None).await;
+    let cat = catalog(&c);
+    let loaded = cat
+        .load(&uri_of(&cat, "pdf-processing"), None, None)
+        .await
+        .unwrap();
+    let drift = cat
+        .read_directory(&loaded, "references", None)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(drift.extra, 1);
+    assert!(drift.not_served.is_empty());
+    let drift = cat
+        .read_directory(&loaded, "scripts", None)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(drift.not_served, ["scripts/extract.py"]);
+    // A directory the entry does not hold: refused, nothing sent for it.
+    let sent = s.state()["skillDirectoryReads"].as_array().unwrap().len();
+    assert!(cat.read_directory(&loaded, "nowhere", None).await.is_err());
+    assert_eq!(
+        s.state()["skillDirectoryReads"].as_array().unwrap().len(),
+        sent
+    );
+    c.close().await;
+    // A server that does not declare directoryRead is never asked.
+    let plain = skills_server();
+    let logs: Arc<Mutex<Vec<String>>> = Arc::default();
+    let c = connect(&plain, None, Some(logs.clone())).await;
+    let cat = catalog(&c);
+    let loaded = cat
+        .load(&uri_of(&cat, "pdf-processing"), None, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        cat.read_directory(&loaded, "scripts", None).await.unwrap(),
+        None
+    );
+    assert_eq!(plain.state()["skillDirectoryReads"], json!([]));
+    let said = logs.lock().unwrap().join("\n");
+    assert!(!said.contains("directory/read"), "never asked: {said}");
+    c.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_run_lists_a_skill_directory_and_reads_a_host_skills_own_file() {
+    let s = skills_server();
+    let c = connect(&s, Some(McpSkillConsent::Never), None).await;
+    let server = model(
+        json!([]),
+        vec![
+            ("load_skill", json!({"name": "local/pdf-processing"})),
+            (
+                "read_skill_file",
+                json!({"name": "local/pdf-processing", "path": "scripts/"}),
+            ),
+            ("load_skill", json!({"name": "guide"})),
+            (
+                "read_skill_file",
+                json!({"name": "guide", "path": "templates/a.md"}),
+            ),
+            ("read_skill_file", json!({"name": "guide", "path": "."})),
+        ],
+    )
+    .await;
+    let (mut config, _) = config(&server, &c, None);
+    config.skills = vec![
+        Skill::new("guide", "A guide", "GUIDE-BODY").with_files(vec![
+            dudko_agent::skills::SkillFile {
+                path: "templates/a.md".into(),
+                content: "HOST-TEMPLATE-BODY".into(),
+            },
+        ]),
+    ];
+    let (result, _) = run(config).await;
+    assert_eq!(result.skills, ["local/pdf-processing", "guide"]);
+    let said = prompts(&server);
+    assert!(said.contains("scripts/extract.py"));
+    assert!(said.contains("HOST-TEMPLATE-BODY"));
+    assert!(
+        said.contains(r#"\"directories\":[\"templates\"]"#),
+        "the root listed"
+    );
     c.close().await;
 }

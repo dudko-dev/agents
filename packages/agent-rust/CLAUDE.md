@@ -53,7 +53,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   replanner, synthesizer, triage), `runner` (`create_agent`, `Agent::run`: the checkpoints, a
   resume, the deliveries of `RunControl` at `round` / `step` / `final`), `persistence`
   (`RunSnapshot`, `RunPersistence`, `MemoryRunStore`, the checks of a resume), `control`
-  (`RunControl`: the queue, the running helpers), `journal` (the call journal: `RunJournal`, the
+  (`RunControl`: the queue, the running helpers), `lifecycle` (the agent's life around its
+  `mcp_servers`: the run gate, the refresh between runs, `reconnect`, `close` with
+  `CloseOptions`; the runner's `Core` is swapped whole, never changed under a run), `journal` (the call journal: `RunJournal`, the
   entries, the hashes, `JournalScope`, `JournaledModel` - the model wrapper that records a reply
   before its tool calls go on; the tool side is in `tools/wrap.rs`).
 - `src/gateway/` — ONLY with the cargo feature `gateway` (axum): agent-protocol's HTTP + SSE API
@@ -86,12 +88,16 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   the tools, pagination, `list_changed`, refresh, close), `oauth` (OAuth 2.1: discovery, DCR /
   CIMD, PKCE, state, `iss`, the resource, refresh, the storage trait), `enterprise` (ID-JAG: the
   two hops, the grant target, the client assertion, redaction), `skills` + `frontmatter` (MCP
-  skills: the entry rules, names, caps, consent, the verified read, the YAML subset),
+  skills: the entry rules, names, caps, consent, the verified read, the YAML subset, a skill by
+  URI, nested skills, the catalog), `skill_directory` (a skill's directories: the refs, the
+  listing, the walk and its bounds, the drift of a live listing, the generated skills'
+  snapshots and the memory that holds them),
   `stdio` (a server as a child process, from the Node core's use of the MCP SDK's
   `StdioClientTransport`: the argv, the environment, the line reader, the process's end; the
   glue is in `transport` - `connect_stdio`, `post_stdio`, `read_stdio`), `oauth_file`
   (`FileOAuthStorage`, the Node core's `FileOAuthStore`), `enterprise_key`
-  (`EnterprisePrivateKey`: a JWK or PKCS#8 PEM as the signer, on `ring`),
+  (`EnterprisePrivateKey`: a JWK, or a PKCS#8 / SEC1 / PKCS#1 PEM, as the signer - on `ring`,
+  P-521 on `p521`),
   `elicitation` (a port of the Dart `mcp/elicitation.dart`: the form, the link, the answer, the
   caps, the one function that asks - `answer_mcp_elicitation` - and the two drivers of a tool
   call: `elicitation/create` on 2025, `input_required` on 2026-07-28), `shared`
@@ -101,7 +107,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   agent keeps, so a helper or a node built from it never connects again) and closed by
   `Agent::close`. The Node core (`packages/agent/src/mcp.ts`, `mcp-oauth.ts`,
   `mcp-enterprise-oauth.ts`) is the reference for these parts: the Dart port has none of them.
-  The agent's side of MCP skills is in `src/skills.rs` (`acquire_mcp_skill`, `read_skill_file`)
+  The agent's side of MCP skills is in `src/skills.rs` (`SkillBook`, `acquire_mcp_skill`,
+  `load_skill` by name or URI, `read_skill_file` - a host skill's files too)
   and `src/tools/approval.rs` (`ask_mcp_skill_consent`, `tighten_for_mcp_skills`).
 - `src/bin/conformance_harness.rs` — the agent-protocol core-conformance harness (core `rust`);
   it connects the scenario's MCP servers (`AGENT_CONFORMANCE_MCP_SERVERS`) with `connect_mcp_http`.
@@ -109,7 +116,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   streams, retries, cancellation), `core.rs` (the pure parts), `guards.rs` (the guards that are
   pure functions), `agent.rs` (the whole loop, and the guards a run meets), `pipeline.rs` (the validator, the
   matcher, routing, caps, failure, cancellation), `pipeline_agent.rs` (a pipeline of agents),
-  `orchestrator.rs` (the rules and whole Orchestrator runs), `persistence.rs` (snapshots, the
+  `orchestrator.rs` (the rules and whole Orchestrator runs), `agent_lifecycle.rs` (refresh
+  between runs, `reconnect`, `close` with its options, over a stdio server), `persistence.rs` (snapshots, the
   checks of a resume, whole resumed runs, `RunControl`), `journal.rs` (the call journal: replay,
   divergence, fail-closed), `gateway.rs` (feature `gateway`: the API over real sockets and its
   guards), `parity.rs` (attachments and their guards, tiers and escalation, context editing,
@@ -181,9 +189,17 @@ enterprise: an answer that is not an ID-JAG sends nothing on, the grant target f
 discovery only (issuer, expected issuer, https, the resource), redaction in errors and logs,
 only the access token stored, the options' rules, the assertion's claims and signature; HTTP+SSE:
 a call in flight at a drop is never sent again, nothing reconnects after close or past the
-retries; skills: the entry rules, names and caps, a file only by a listed path, the verified read
-(size, digest, frontmatter), consent before the text enters the context, a refused skill never
-active, code asked while an MCP skill acts; elicitation (`tests/mcp_elicitation.rs`): only a flat
+retries; a host's `http_client` never turns a redirect back on; skills: the entry rules, names
+and caps, a file only by a listed path, the verified read (size, digest, frontmatter), consent
+before the text enters the context, a refused skill never active, code asked while an MCP skill
+acts; a skill by URI (`skill://`, bounded, visible, not a `SKILL.md` path; refused before any
+request; only from a server that serves it; counted against the caps), a nested skill asked
+about on its own (the deepest enclosing skill, never a sibling by prefix), generated skills
+only when the server's `dynamic` is on, consent bound to the snapshot, the snapshot's caps (per
+skill, per agent) and the walk's bounds (depth, directories, files; inside the skill), the model
+given only the held copy, a directory read only when the server declares it (two layers: a
+mutation check removes both), directory paths (no `..`, no scheme), a drifted live listing said,
+never served; a host skill's file paths (no `..`, no duplicates); elicitation (`tests/mcp_elicitation.rs`): only a flat
 form, the server's text cleaned and capped, the link (https except loopback, no credentials,
 nothing invisible, never opened here), only the form's fields back and checked, an invalid
 answer never sent, the caps per call and per run, the time limit (the call's own clock and the run's stand still
@@ -197,13 +213,17 @@ inherited list plus the config (`env_clear`, the list, a shell function left out
 bound (two checks that back each other up - a mutation check removes both); a logged stderr
 (`McpStdioStderr::Log`) drained to its end, each line clipped and cleaned, the lines capped; the request and
 connect deadlines, and a connect that timed out leaves no process; close ends a process that
-ignores its stdin closing; a dropped connection or transport leaves none (`ConnectedMcp`'s
+ignores its stdin closing, with `SIGTERM` after the first grace and before any kill (Unix); a dropped connection or transport leaves none (`ConnectedMcp`'s
 `Drop`, `kill_on_drop`); a process that exits fails its calls, later calls fail at once, and
 nothing is started or sent again; `mcp_servers` (`tests/mcp_parity.rs`, `guard_agent_mcp_*`): a
-refused config (a name clash, `fail_on_no_tools`) closes what it connected; the token file
+refused config (a name clash, `fail_on_no_tools`) closes what it connected; the agent's life
+(`tests/agent_lifecycle.rs`, `guard_*`): a new tool list never taken under a run, a run waits
+for a refresh in flight, a closed or reconnecting agent refuses a run, `reconnect` only with no
+run (and never twice at once), `close` waits only when asked and within its one budget; the token file
 (`guard_file_storage_*`): 0600 / 0700, a wider file replaced, the rename, the server's namespace
 and one read-modify-write at a time in a process, no token, key or path in its errors; a held key (`guard_enterprise_key_*`): signs only under an algorithm it is a key for,
-refused unless a fitting private key, nothing of it in `Debug` or an error, its private members
+refused unless a fitting private key (a P-521 JWK's public point checked as `ring` checks the
+others; `from_pkcs8_pem` takes PKCS#8 only), nothing of it in `Debug` or an error, its private members
 struck out of what a server says back, in the provider's errors and log, on both hops. A change to one needs its mutation check again. A mutation check that
 removes "the process is ended" LEAKS that process: run it with `flock -o` (the lock's descriptor
 must not be inherited) and end what it left behind.
