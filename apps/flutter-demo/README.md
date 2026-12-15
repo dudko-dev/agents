@@ -86,6 +86,16 @@ has (the app's Images and Voice are not here yet):
   once, at most 100 notes of 300 characters and ~4,000 tokens) and go to the model with every
   request as data, framed. Lessons: the notebook, listed with Forget (`save_skill` asks first).
   Also: Delete per note, and Forget everything.
+- **Search my files and chats** (Settings → Memory, on by default), as the app's: `search_files`,
+  `search_chats` and `read_chat_excerpt` (read-only, no card) over an index of the workspace's
+  text files (Markdown, text, CSV, JSON, HTML; up to 2 MB each) and the saved chats, newest first
+  up to 8 million characters. Matching is by words: case and accents folded, bigrams for scripts
+  written without spaces, a prefix for a longer word, ranked by BM25F (`lib/search/`, held to the
+  app's own results by `test/local_search_test.dart`; `tool/gen_search_text.mjs` writes the fold
+  table and the cases from the app). Every result is marked as data, its lines cleaned; the chat
+  the run is in is left out. Unlike the app's, the index lives in memory and is brought up to date
+  when a search asks, words come from the app's fallback rule (no word segmentation in Dart), and
+  "Search by meaning" is not here.
 - **Skills**: the app's section - your skills and the built-in ones, each a switch, View (its text
   and files) and Delete. "Add a skill" takes a `.md`, a `.zip` or Anthropic's `.skill` file: read
   by the demo's own ZIP reader (`lib/skills/unzip.dart`: no links, no absolute or `..` names, no
@@ -105,8 +115,8 @@ has (the app's Images and Voice are not here yet):
   agent on this device; their questions show as a card in the chat.
 - **App and data**: the language (the chat's 33), the appearance - the app's four looks,
   Standard, Glass, Paper and High contrast, each a combination of the package's presets, skin
-  and light / dark -, Tools ("SQL tables", below: on until you switch it off - off, the assistant
-  does not get the tools at all), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
+  and light / dark -, Tools ("Run JavaScript" and "SQL tables", below: each on until you switch it
+  off - off, the assistant does not get the tool at all), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
   applied at once, mid-run even; the composer's own switch is the same setting; this demo starts
   on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
   usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
@@ -164,6 +174,29 @@ call (a call past it ends the task's database), 200 rows and 32,000 characters o
 Built and tested: the package's tests on Linux (a test per guard), the switch and the tools in
 this app's tests, the web build. Not built here: Android, iOS, macOS and Windows (the same hook
 and sources; `flutter-platforms.yml` builds them).
+
+## Run JavaScript
+
+`run_js`, as the app has it: the core's sandbox, a small JavaScript program for an exact result
+(arithmetic, dates, counting, parsing), with the app's limits - 10 s, 64 MiB, 8,000 characters of
+output, 20,000 of code - no network, no packages, and the workspace's files through
+`fs.readFile` / `fs.writeFile` / `fs.readdir` and `import` by path, each passing the consent of
+`fs_read` / `fs_write`. Off: no sandbox at all, and `run_js` is excluded as well. The instruction's
+"How you compute" lines are the app's for the tools that are on.
+
+- Off the web: QuickJS (quickjs-ng, MIT) compiled from source when the app is built, by
+  [`dudko_agent_quickjs`](../../packages/agent-dart-quickjs)'s build hook (a C compiler, nothing
+  downloaded), each run in an isolate of its own.
+- On the web: the app's own sandbox worker (`apps/app/src/sandbox.worker.ts`: the browser core's
+  `@dudko.dev/agent-web/sandbox-worker` on quickjs-emscripten, MIT), bundled into `web/sandbox/` by
+  `node tool/sandbox_worker.mjs` from the core's source (the nx target `flutter:build-web` and the
+  site's build run it first; it needs the monorepo's `pnpm install`, and the folder is not
+  committed). QuickJS's debug and asyncify variants are left out, as the app's build leaves them.
+
+Built and tested: the package's tests on Linux (a test per guard), the switch, the limits and the
+instruction in this app's tests, a real run on Linux's engine (`test/js_engine_test.dart`: a
+program, a workspace file read and written, the time limit), the web build. Not built here:
+Android, iOS, macOS and Windows (the same hook and sources; `flutter-platforms.yml` builds them).
 
 ## A model on this device
 
@@ -314,6 +347,8 @@ flutter pub get
 flutter run -d chrome      # or linux, macos, windows, an emulator, a device
 node tool/sql_worker.mjs   # web/sqlite/: the SQL worker of the web build (once, and when the
                            # app's SQL sources change)
+node tool/sandbox_worker.mjs   # web/sandbox/: run_js's worker of the web build (once, and when
+                               # the core's sandbox sources change)
 flutter build web --wasm   # build/web
 flutter test               # the shell and its settings, the model picker, the engines against scripted
                            # platforms (it runs llamadart's build hook: see below)

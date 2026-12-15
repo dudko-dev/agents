@@ -16,6 +16,8 @@ on:
       - 'packages/agent-dart/**'
       - 'packages/agent-flutter/**'
       - 'packages/agent-flutter-llamadart/**'
+      - 'packages/agent-dart-sqlite/**'
+      - 'packages/agent-dart-quickjs/**'
       - 'apps/flutter-demo/**'
       - '.github/workflows/flutter-platforms.yml'
   push:
@@ -24,6 +26,8 @@ on:
       - 'packages/agent-dart/**'
       - 'packages/agent-flutter/**'
       - 'packages/agent-flutter-llamadart/**'
+      - 'packages/agent-dart-sqlite/**'
+      - 'packages/agent-dart-quickjs/**'
       - 'apps/flutter-demo/**'
       - '.github/workflows/flutter-platforms.yml'
   workflow_dispatch:

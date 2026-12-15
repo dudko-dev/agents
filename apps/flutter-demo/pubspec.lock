@@ -150,6 +150,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  dudko_agent_quickjs:
+    dependency: "direct main"
+    description:
+      path: "../../packages/agent-dart-quickjs"
+      relative: true
+    source: path
+    version: "0.1.0"
   dudko_agent_sqlite:
     dependency: "direct main"
     description:

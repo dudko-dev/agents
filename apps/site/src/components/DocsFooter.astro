@@ -1,12 +1,35 @@
 ---
-// Starlight's own footer, then the site's support chat: the docs get the same button as the other
-// pages (SupportChat.astro), and the chat configurator's loader (ChatConfigurator.astro: it acts
-// only on a page whose README placed the block). Nothing else of the footer changes.
+// Starlight's own footer, then the site's legal links (the terms and the privacy policy, as the
+// footer of the site's other pages has them: a policy link is expected on every page), then the
+// site's support chat: the docs get the same button as the other pages (SupportChat.astro), and
+// the chat configurator's loader (ChatConfigurator.astro: it acts only on a page whose README
+// placed the block). Nothing else of the footer changes.
 import Default from '@astrojs/starlight/components/Footer.astro'
 import ChatConfigurator from './ChatConfigurator.astro'
 import SupportChat from './SupportChat.astro'
 ---
 
 <Default><slot /></Default>
+<nav class="docs-legal" aria-label="Legal">
+  <a href="/terms/">Terms</a>
+  <a href="/privacy/">Privacy</a>
+  <a href="/license/">License</a>
+</nav>
 <SupportChat />
 <ChatConfigurator />
+
+<style>
+  .docs-legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 1.5rem;
+    font-size: var(--sl-text-sm);
+  }
+  .docs-legal a {
+    color: var(--sl-color-gray-3);
+  }
+  .docs-legal a:hover {
+    color: var(--sl-color-white);
+  }
+</style>

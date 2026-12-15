@@ -106,6 +106,11 @@ class DemoSettings {
   /// The agent writes lessons down as skills of its own (the notebook).
   bool get learning => _v('learning');
 
+  /// Search over the person's files and chats (Settings → Memory, "Search my files and chats"):
+  /// `search_files` / `search_chats` over an index on this device only (`search/`). ON unless
+  /// turned off - it is local and free; off, no tool and the index holds nothing.
+  bool get localSearch => _v('localSearch');
+
   /// The composer's thinking chip.
   bool get thinkingChip => _v('thinkingChip');
 
@@ -129,6 +134,10 @@ class DemoSettings {
 
   /// The model may search the web (`web_search`) through a connected provider's own search.
   bool get webSearch => _v('webSearch');
+
+  /// Run JavaScript (`run_js`, the core's sandbox): Settings → App and data → Tools, as the app's
+  /// `runJs` - on unless switched off; off, the agent gets no sandbox at all.
+  bool get runJs => _v('runJs');
 
   /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file`): Settings → App and data → Tools, as
   /// the app's `runSql` - on unless switched off; off, the agent does not get them at all.
@@ -228,6 +237,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'enabledSkills': [for (final s in builtinSkills) s.name],
   'customSkills': const <Object?>[],
   'learning': true,
+  'localSearch': true,
   'egress': true,
   'egressAllow': 'en.wikipedia.org, api.github.com',
   'helpers': true,
@@ -253,6 +263,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'searchProvider': '',
   'searchModel': '',
   // The app's tools the person can switch off (Settings → App and data → Tools): on by default.
+  'runJs': true,
   'runSql': true,
   'lang': 'en',
   'skin': 'default',
