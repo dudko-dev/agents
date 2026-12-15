@@ -121,7 +121,10 @@ pub struct RemoteSubagentResult {
     pub usage: Option<Usage>,
 }
 
-/// Run the child somewhere else and resolve with its answer.
+/// Run the child somewhere else and resolve with its answer - or with
+/// `Err(defer_result(note))` when the answer will come later, from outside the run: with
+/// `config.persistence.journal` the run parks on the call (its item a tool item), and a resume
+/// answers it with `{output}` or `{error}`; without a journal the call fails.
 pub type RemoteSubagentDispatch = Arc<
     dyn Fn(
             RemoteSubagentTask,
@@ -597,6 +600,9 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                     });
                     Ok(Value::String(text))
                 }
+                // The answer comes later (a remote dispatch's `defer_result`): the call hands it
+                // on, and the journal parks the run on it.
+                Err(err @ Error::Deferred { .. }) => Err(err),
                 Err(err) => {
                     // The user's stop wins over a deadline that fired at the same moment; a stop
                     // of the whole call is the parent's, not this child's.
@@ -651,6 +657,8 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
         profiles: worker_profiles,
         remote,
     });
+    // In-process: the child's run replays from the journal, so the call runs again.
+    tool.journal_rerun = !remote;
     Ok(tool)
 }
 
@@ -697,7 +705,10 @@ async fn run_in_process(
     // the run the host started, and asks that run's shared limits when its own agent has none.
     child.run_lease = None;
     if let Some(r) = run {
-        child.outer_run = Some(r.shared.outer.clone());
+        child.outer_run = Some(crate::shared_limits::OuterRun {
+            journal: r.journal.clone(),
+            ..r.shared.outer.clone()
+        });
     }
     if cancel.is_cancelled() {
         return Err(Error::aborted());
@@ -732,6 +743,14 @@ async fn run_in_process(
         })
         .await;
     let result = result?;
+    // Its own journal parked it (the calling run has none): only the run the host started can
+    // wait.
+    if result.parked.is_some() {
+        return Err(Error::msg(format!(
+            "subagent \"{}\": its run parked, and a subagent's run cannot wait - only the run the host started can (give the calling agent persistence.journal instead)",
+            opts.name
+        )));
+    }
     if result.stopped {
         return Err(Error::Aborted(format!(
             "subagent \"{}\" was aborted",

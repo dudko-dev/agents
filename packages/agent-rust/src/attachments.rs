@@ -336,6 +336,10 @@ pub fn attachment_parts(files: &[RunFile]) -> Result<Vec<ContentPart>> {
 
 /// What a run's attachments are remembered as: memory is text, a file is its name.
 pub fn attached_mark(files: &[RunFile]) -> String {
+    // Nothing attached: no mark (an empty one would tell a later turn a file was there).
+    if files.is_empty() {
+        return String::new();
+    }
     let names: Vec<String> = files
         .iter()
         .enumerate()

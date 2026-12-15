@@ -415,10 +415,7 @@ struct FailingJournal {
 #[async_trait]
 impl RunJournal for FailingJournal {
     async fn append(&self, run_id: &str, entry: &JournalEntry) -> dudko_agent::Result<()> {
-        let kind = match entry {
-            JournalEntry::Model(_) => "model",
-            JournalEntry::Tool(_) => "tool",
-        };
+        let kind = entry.kind();
         if *self.fail_append.lock().unwrap() == Some(kind) {
             return Err(dudko_agent::Error::msg("the disk is full"));
         }
@@ -679,7 +676,7 @@ impl RunPersistence for TaggedStore {
 }
 
 #[tokio::test]
-async fn guard_a_helper_writes_no_journal_entries() {
+async fn guard_a_helpers_calls_go_into_the_runs_journal_under_its_call() {
     // The run's one step hands a task to a helper; the helper calls `note` and answers.
     let server = serve_with(|_, seen| {
         let text = seen.body["messages"].to_string();
@@ -758,27 +755,24 @@ async fn guard_a_helper_writes_no_journal_entries() {
         result.final_text
     );
     assert_eq!(notes.load(Ordering::SeqCst), 1);
-    // ... and the journal has the parent's calls only, under the parent's id: no reply of the
-    // helper's model, no result of the helper's tool.
+    // ... and the journal has them, under the parent's id and the helper's call
+    // (`<call>/c0/`): a resume replays the helper's run instead of making its calls again. The
+    // helper's own call is not recorded: it runs again, and its run replays.
     let appended = journal.appended.lock().unwrap().clone();
     assert!(!appended.is_empty());
     for (run_id, entry) in &appended {
         assert_eq!(run_id, "run-H", "{entry}");
-        // (The helper's answer is the result of the parent's own call: that one is recorded.)
-        assert!(!entry.to_string().contains("HELPER-STEP"), "{entry}");
-        assert_ne!(entry["tool"], "note", "{entry}");
+        assert_ne!(entry["tool"], "spawn_subagent", "{entry}");
+        if entry["tool"] == "note" {
+            assert!(
+                entry["position"].as_str().unwrap().contains("/c0/"),
+                "{entry}"
+            );
+        }
     }
-    // What the parent itself asked its models is all there: the plan, the step's two rounds
-    // (the second one answers), the replanner and the answer - nothing more.
-    let parents = server
-        .requests()
-        .iter()
-        .filter(|r| {
-            let text = r.body["messages"].to_string();
-            !(text.contains("HELPER-TASK") && !text.contains("PARENT-GOAL"))
-        })
-        .count();
+    assert!(appended.iter().any(|e| e.1["tool"] == "note"));
+    // Every model call of the run is there, the helper's included - nothing more.
     let models = appended.iter().filter(|e| e.1["kind"] == "model").count();
-    assert_eq!(models, parents);
+    assert_eq!(models, server.requests().len());
     assert_eq!(journal.inner.run_ids(), vec!["run-H".to_string()]);
 }

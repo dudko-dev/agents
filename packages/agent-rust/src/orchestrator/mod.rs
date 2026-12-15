@@ -1382,6 +1382,7 @@ impl GraphReviser {
                         approved,
                         reason: reason.map(str::to_string),
                         automatic,
+                        parked: false,
                     })
                 },
             },

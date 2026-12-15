@@ -254,6 +254,7 @@ async fn the_gate_passes_an_approval_and_remembers_only_when_told() {
                 approved: true,
                 reason: None,
                 remember: true,
+                park: false,
             })
         })),
         None,
