@@ -156,7 +156,9 @@ failure, the step is reported as blocked and the replanner decides what is next.
   behind the gate, a secret scan, caps, a `SkillStore`; a lesson records the pages `web_fetch`
   read in its run as `origin.fetched`).
 - **Web access** (`egress`, off by default): the `web_fetch` tool behind the Node core's safe
-  fetch (`SafeFetch`, `create_safe_fetch`, `EgressPolicy`) - see [Web access](#web-access) below.
+  fetch (`SafeFetch`, `create_safe_fetch`, `EgressPolicy`), and `web_search` (`search`, off by
+  default: an engine of the host's own, or Google Search through Gemini grounding) - see
+  [Web access](#web-access) below.
 - **MCP** (`dudko_agent::mcp`, see [MCP](#mcp) below): `mcp_servers` in the config (the
   agent connects and closes them), or `connect_mcp_http` / `connect_mcp_servers` for a host that
   mounts the tools itself - remote servers over Streamable HTTP in both protocol revisions and
@@ -435,6 +437,38 @@ goes through `SafeFetch` (the port of `safe-fetch.ts`, the same rules and codes)
   node never mount a `web_fetch` of their own: they reach the network only through their
   caller's tools, given by name.
 
+### Web search
+
+`AgentConfig.search = Some(SearchConfig { .. })` mounts `web_search({ query, maxResults?,
+freshness? })`: a short list of `{ title, url, snippet, date? }` with `untrusted: true`, plus
+`summary` (the grounding model's answer, only when no source carries a snippet and none was
+filtered out), `note`, `filtered` and `truncated` when they apply. Exactly one of:
+
+- `engine`: a search function of the host's own (`SearchEngine`: the query and `SearchOptions`
+  in, a JSON list - or `{ results, usage?, summary?, note? }` - out). Its requests are the
+  host's; what it says it spent is charged to the run as a `usage` event of phase `search`.
+- `provider: Some("google")`: Google Search through the Gemini API's grounding - one
+  `generateContent` call per search with the `google_search` tool (`model`, default
+  `gemini-2.5-flash-lite`). Its key is never in the config: `credential_ref` names it in
+  `credentials` (the agent's `CredentialStore`), read at EACH call (a rotated key is the one
+  sent), sent in the `x-goog-api-key` header to that API only - never in a URL, an event, an
+  error or a result (an error that would carry it is redacted). `base_url` replaces the endpoint
+  (a gateway of yours that holds the key: `credential_ref` is then optional). Its tokens are
+  charged to the run (phase `search`).
+
+The provider's one request goes through the safe fetch under `search_egress_policy`: the allow
+list is exactly the API's host, scheme and port, POST only, no redirect, 1 MB and 15 s
+(`timeout_ms`), a private address only with `allow_private_network` - whatever `egress` is; the
+host's deny list, CA and resolver still apply. What comes back is third-party text: a result
+needs an http(s) URL without credentials, every field is cleaned (markup, invisible characters)
+and capped, duplicates go, at most 10 results and 6000 characters in all; with `egress` set, a
+link the model could not fetch under it is left out (`filtered`), and a grounded result whose
+title names a denied site too. A search is read-only for the gate unless `read_only:
+Some(false)`. A tool of your own named `web_search` wins; a helper and a graph node never mount
+one. `create_web_search_tool(&WebSearchOptions { .. })` builds the tool for a host's own use
+(`fetch`: a transport of your own in place of the safe fetch, as the Node core's
+`IWebSearchOptions.fetch`).
+
 `create_safe_fetch(&policy)` is the same fetch for a host's own use (`fetch(url, FetchInit)` ->
 `SafeResponse`: `status`, `headers`, `url` after redirects, the body by `chunk()` / `bytes()` /
 `text()` under the same limits).
@@ -618,8 +652,7 @@ Nothing of these is in the public API, half-made or as a stub:
   agent's own executor model). Of prompt caching: Bedrock's cache points. Of the logger: the
   Node core's `log` events for every stage (this crate emits them for an escalation and for
   cleared tool results only).
-- Of web access: `web_search` (the Node core's `config.search` and its providers), a host's own
-  fetch for `web_fetch` (`IWebFetchOptions.fetch`: the tool always fetches through its own
+- Of web access: a host's own fetch for `web_fetch` (`IWebFetchOptions.fetch`: the tool always fetches through its own
   `SafeFetch`). A tool that runs
   code (the sandbox): none. On-device models, any UI, crates.io.
 

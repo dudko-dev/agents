@@ -476,6 +476,16 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
     {
         host.extend(tools);
     }
+    // What `search` switches on (web_search): its own request is pinned to the search API.
+    if seed.is_none()
+        && let Some(tools) = crate::tools::web_search::create_search_tools(
+            config.search.as_ref(),
+            config.egress.as_ref(),
+            config.credentials.as_ref(),
+        )?
+    {
+        host.extend(tools);
+    }
     let spawn_built_in =
         host.contains_key(SPAWN_SUBAGENT_TOOL) && !config.tools.contains_key(SPAWN_SUBAGENT_TOOL);
     for (name, tool) in &config.tools {

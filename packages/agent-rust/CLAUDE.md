@@ -57,9 +57,12 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   (the JSON Schema subset checker), `approval`, `wrap` (the gate, the call budget and the output
   cap around every tool's `execute`), `ask_user`, `mode`, `search` (`find_tools`), `wait_clock`,
   `safe_fetch` (the Node core's `safe-fetch.ts`: `EgressPolicy`, the address classes, the host
-  patterns, the URL check, `SafeFetch` on reqwest with its own resolver) and `web_fetch` (the
+  patterns, the URL check, `SafeFetch` on reqwest with its own resolver), `web_fetch` (the
   tool, `html_to_text`, `create_egress_tools`; mounted by `runner::create_agent` from
-  `config.egress`, never for a helper or a node).
+  `config.egress`, never for a helper or a node) and `web_search` (the Node core's
+  `web-search.ts` + `web-search-shared.ts`, from the Dart port's `tools/web_search.dart`:
+  `SearchConfig`, the google provider's request and answer, the cleaning, `search_egress_policy`,
+  `create_search_tools`; mounted from `config.search`, never for a helper or a node).
 - `src/agent/` — `context` (a run's state, a stage's call), `stages` (planner, executor,
   replanner, synthesizer, triage), `runner` (`create_agent`, `Agent::run`: the checkpoints, a
   resume, the deliveries of `RunControl` at `round` / `step` / `final`), `persistence`
@@ -135,7 +138,8 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   egress guard, case by case from the Node core's `safe-fetch.test.ts`, `web-fetch.test.ts` and
   `egress-integration.test.ts`: real sockets on loopback, a TLS server under a CA openssl makes
   at test time, brotli bytes made by Node, and a probe that runs this test binary again in a
-  child process with proxy variables set). `mcp.rs` (the
+  child process with proxy variables set), `web_search.rs` (the search tool against a loopback
+  imitation of a grounded Gemini answer). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
   `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
   token file, a held key - its keys made by Node at test time -, `mcp_servers` in the config):
@@ -208,6 +212,24 @@ content types only, the event without the query, read-only only with an allow li
 in `subagent/mod.rs` / `orchestrator/mod.rs`, and the runner's seed check - a mutation check
 removes both). A new connection per request (`pool_max_idle_per_host(0)`) has no test. A change
 to one needs its mutation check again.
+
+`web_search` (`tools/web_search.rs`, `tests/web_search.rs`, `guard_*`) is a security boundary of
+its own - a key and the model's text leave for a third party, third-party text comes back. Its
+guards, each with a test and a mutation check: the key in a header only (never the URL, the body,
+an event, an error or the result - redacted when an error carries it, in the event too), read
+from the store at each call, one printable token, a `credential_ref` only with a store; the
+request pinned by `search_egress_policy` (the API's host, scheme and port only, POST only, no
+redirect - two layers: `max_redirects` 0 and `RedirectMode::Error`, a mutation check removes
+both -, the size cap, the time limit, a private address only with the search's own
+`allow_private_network`, the host's deny list inherited); the status and the API's code word,
+never its error text; the caps in the tool itself (query, count); the cleaning (scheme,
+credentials, URL length, markup, invisible characters, duplicates, the total); the filter by the
+model's egress policy and the deny by a grounded site's name (the provider's only); the summary
+only when no source has a snippet and none was filtered; an engine's usage as whole counts,
+phase `search`; exactly one of engine / provider, the base URL and model id checked up front;
+read-only unless the host says it asks; the description; a helper never mounts one (two layers:
+`config.search = None` in `subagent/mod.rs` / `orchestrator/mod.rs`, and the runner's seed
+check). A change to one needs its mutation check again.
 
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a

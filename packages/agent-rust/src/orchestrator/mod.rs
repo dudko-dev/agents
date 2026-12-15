@@ -562,6 +562,7 @@ async fn run_agent_node(
     // A node reaches the network only through the run's tools it was given: no web_fetch of
     // its own.
     config.egress = None;
+    config.search = None;
     // A node writes no checkpoint of its own.
     config.persistence = None;
     // A helper runs on the agent's own executor model: no tiers, no escalation of its own.
