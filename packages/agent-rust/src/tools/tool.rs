@@ -55,6 +55,10 @@ pub struct AgentTool {
     /// The tool runs code (the cores' `codeExecution`): while the run acts on an MCP server's
     /// skill, every call of it is asked, whatever the mode said.
     pub code_execution: bool,
+    /// Set by `create_subagent_tool` (the Node core's `tool.subagentWorker`): the profiles by
+    /// name and whether the child runs remotely. A graph of the Orchestrator mode may run a node
+    /// on such a tool (its `worker`), through the tool's own call, gate included.
+    pub subagent_worker: Option<crate::subagent::tool::SubagentWorkerMark>,
 }
 
 impl std::fmt::Debug for AgentTool {
@@ -110,6 +114,7 @@ where
         raw_input: false,
         mcp: None,
         code_execution: false,
+        subagent_worker: None,
     }
 }
 

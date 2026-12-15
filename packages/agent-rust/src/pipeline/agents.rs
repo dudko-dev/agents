@@ -171,23 +171,57 @@ pub async fn pick_pipeline_route(
     input: Option<&PipelineNodeInput>,
     emit: Option<&(dyn Fn(AgentEvent) + Send + Sync)>,
 ) -> Result<PipelineRouteResult> {
+    pick_route_on(node, text, &RouteParts::of(agent), cancel, input, emit).await
+}
+
+/// What a route call is made with: a config, its resolved form, the model asked and what was
+/// learnt about its stages' reasoning (a node's agent's, or a run's for a node that ran on a
+/// subagent worker).
+pub(crate) struct RouteParts {
+    pub config: Arc<AgentConfig>,
+    pub r: Arc<crate::config::ResolvedConfig>,
+    pub model: Arc<dyn crate::llm::model::LanguageModel>,
+    pub reasoning: Arc<std::sync::Mutex<std::collections::HashSet<Stage>>>,
+}
+
+impl RouteParts {
+    pub(crate) fn of(agent: &Agent) -> Self {
+        let (config, r, model, reasoning) = agent.route_parts();
+        RouteParts {
+            config,
+            r,
+            model,
+            reasoning,
+        }
+    }
+}
+
+/// [`pick_pipeline_route`] on the parts it is made with.
+pub(crate) async fn pick_route_on(
+    node: &Value,
+    text: &str,
+    parts: &RouteParts,
+    cancel: &CancellationToken,
+    input: Option<&PipelineNodeInput>,
+    emit: Option<&(dyn Fn(AgentEvent) + Send + Sync)>,
+) -> Result<PipelineRouteResult> {
     let labels = labels_of(node);
     if labels.is_empty() {
         return Ok(PipelineRouteResult::default());
     }
-    let (config, ..) = agent.route_parts();
-    let quick = pick_route_with_decision_model(node, text, &config, cancel, input, emit).await?;
+    let quick =
+        pick_route_with_decision_model(node, text, &parts.config, cancel, input, emit).await?;
     if let Some(quick) = quick {
         if quick.route.is_some() {
             return Ok(quick);
         }
-        let mut slow = pick_route_with_model(node, text, agent, cancel, input).await?;
+        let mut slow = pick_route_with_model(node, text, parts, cancel, input).await?;
         let mut usage = quick.usage;
         usage.add(&slow.usage);
         slow.usage = usage;
         return Ok(slow);
     }
-    pick_route_with_model(node, text, agent, cancel, input).await
+    pick_route_with_model(node, text, parts, cancel, input).await
 }
 
 /// The node's decision model, asked before the route call (`pickRouteWithDecisionModel`):
@@ -248,12 +282,12 @@ async fn pick_route_with_decision_model(
 async fn pick_route_with_model(
     node: &Value,
     text: &str,
-    agent: &Agent,
+    parts: &RouteParts,
     cancel: &CancellationToken,
     input: Option<&PipelineNodeInput>,
 ) -> Result<PipelineRouteResult> {
     let labels = labels_of(node);
-    let (config, r, model, reasoning) = agent.route_parts();
+    let (config, r, model, reasoning) = (&parts.config, &parts.r, &parts.model, &parts.reasoning);
     let window = r.compaction.context_window_tokens;
     // The node's thinking governs its route call too (the replanner stage).
     let thinking = resolve_thinking(thinking_for(
@@ -262,12 +296,7 @@ async fn pick_route_with_model(
         &config.stage_thinking,
     ));
     let call = || {
-        let cap = stage_output_cap(
-            &config,
-            Stage::Replanner,
-            window,
-            &reasoning.lock().unwrap(),
-        );
+        let cap = stage_output_cap(config, Stage::Replanner, window, &reasoning.lock().unwrap());
         GenerateOptions {
             system: Some(ENGINE__PIPELINE_ROUTER_SYSTEM.to_string()),
             cache_system: false,
@@ -286,7 +315,7 @@ async fn pick_route_with_model(
     // A second structured attempt only when the default cap cut the first off while the model
     // reasoned: it then runs without the cap.
     for _ in 0..2 {
-        match generate_structured(&*model, &call(), &schema, "route").await {
+        match generate_structured(&**model, &call(), &schema, "route").await {
             Ok(got) => {
                 let route = match_pipeline_route(node, &got.object);
                 let reason = route
@@ -312,12 +341,8 @@ async fn pick_route_with_model(
                     break;
                 };
                 wasted.add(usage);
-                let cap = stage_output_cap(
-                    &config,
-                    Stage::Replanner,
-                    window,
-                    &reasoning.lock().unwrap(),
-                );
+                let cap =
+                    stage_output_cap(config, Stage::Replanner, window, &reasoning.lock().unwrap());
                 if finish_reason.as_deref() != Some("length")
                     || !cap.derived
                     || usage.reasoning_tokens == 0
@@ -328,7 +353,7 @@ async fn pick_route_with_model(
             }
         }
     }
-    match generate_text(&*model, &call()).await {
+    match generate_text(&**model, &call()).await {
         Ok(got) => {
             wasted.add(&got.usage);
             Ok(PipelineRouteResult {

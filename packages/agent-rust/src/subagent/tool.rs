@@ -353,6 +353,12 @@ struct Outcome {
 pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
     validate(&opts)?;
     let names: Vec<String> = opts.profiles.keys().cloned().collect();
+    let worker_profiles: IndexMap<String, String> = opts
+        .profiles
+        .iter()
+        .map(|(n, p)| (n.clone(), p.description.clone()))
+        .collect();
+    let remote = matches!(opts.isolation, SubagentIsolation::Remote { .. });
     // The profiles are described in the tool's DESCRIPTION, not only on the schema property: a
     // prompted-mode model reads the catalogue and a one-line shape.
     let description = if names.is_empty() {
@@ -599,6 +605,11 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
     .prompt_hint(hint);
     // As the cores' input: the tool reads it itself.
     tool.raw_input = true;
+    // A worker the Orchestrator mode may run a node on (`orchestrator/mod.rs`): its profiles.
+    tool.subagent_worker = Some(SubagentWorkerMark {
+        profiles: worker_profiles,
+        remote,
+    });
     Ok(tool)
 }
 
