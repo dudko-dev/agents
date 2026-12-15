@@ -548,6 +548,92 @@ class SessionAcquiredEvent extends AgentEvent {
   Map<String, Object?> body() => {'sessionId': sessionId, 'waitedMs': waitedMs};
 }
 
+/// A page context reached the run (`page.context`): with the run (`'run'`) or with a message sent
+/// while it went (`'message'`, when that message is delivered). The KEYS only, never the values;
+/// [dropped] = entries the caps, the cleaning or `config.pageContext` left out.
+class PageContextEvent extends AgentEvent {
+  PageContextEvent({required this.keys, required this.at, this.dropped = 0});
+  final List<String> keys;
+
+  /// 'run' | 'message'
+  final String at;
+  final int dropped;
+  @override
+  String get type => 'page.context';
+  @override
+  Map<String, Object?> body() => {'keys': keys, 'at': at, if (dropped > 0) 'dropped': dropped};
+}
+
+/// A media tool wrote a file (`media.generated`): an image or spoken audio. Paths and a count of
+/// reference pictures - never the bytes.
+class MediaGeneratedEvent extends AgentEvent {
+  MediaGeneratedEvent({
+    required this.kind,
+    required this.path,
+    required this.mediaType,
+    required this.bytes,
+    required this.model,
+    this.references,
+    this.step,
+  });
+
+  /// 'image' | 'speech'
+  final String kind;
+  final String path;
+  final String mediaType;
+  final int bytes;
+  final String model;
+
+  /// `{ used, count, paths, fitted? }` (`IReferenceUse`).
+  final Map<String, Object?>? references;
+  final PlanStep? step;
+  @override
+  String get type => 'media.generated';
+  @override
+  Map<String, Object?> body() => {
+    'kind': kind,
+    'path': path,
+    'mediaType': mediaType,
+    'bytes': bytes,
+    'model': model,
+    if (references != null) 'references': references,
+    if (step != null) 'step': step!.toJson(),
+  };
+}
+
+/// An audio file was transcribed (`media.transcribed`): one the user attached to the run
+/// (`'attachment'`) or one the model asked about (`'tool'`). [text] is what the model reads of it
+/// (cleaned and capped).
+class MediaTranscribedEvent extends AgentEvent {
+  MediaTranscribedEvent({
+    required this.source,
+    required this.name,
+    required this.text,
+    this.language,
+    this.durationInSeconds,
+    required this.model,
+  });
+
+  /// 'attachment' | 'tool'
+  final String source;
+  final String name;
+  final String text;
+  final String? language;
+  final num? durationInSeconds;
+  final String model;
+  @override
+  String get type => 'media.transcribed';
+  @override
+  Map<String, Object?> body() => compact({
+    'source': source,
+    'name': name,
+    'text': text,
+    'language': language,
+    'durationInSeconds': durationInSeconds,
+    'model': model,
+  });
+}
+
 /// A file tool (`fs_write`) wrote a file of the workspace: emitted after a successful write.
 class FileWrittenEvent extends AgentEvent {
   FileWrittenEvent({required this.path, required this.mediaType, required this.bytes, this.step});

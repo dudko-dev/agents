@@ -287,9 +287,10 @@ What `McpHttpServerConfig` takes (the cores' fields):
   `get_id_token`, the IdP's token exchange, the JWT-bearer grant at the MCP authorization
   server, each hop with a client secret or a `private_key_jwt` assertion signed by an
   `EnterpriseAssertionSigner`: the host's own (a keystore, a KMS - the key is never read), or a
-  key held here, `EnterprisePrivateKey::from_jwk` / `from_pkcs8_pem` (an EC P-256 or P-384 key,
-  or an RSA key; signed by `ring`). A held key signs only under an algorithm it is a key for
-  (ES256, ES384, RS* / PS*), is refused when it is not a fitting private key, and nothing of it
+  key held here, `EnterprisePrivateKey::from_jwk` / `from_pem` (PKCS#8, SEC1 `EC PRIVATE KEY`
+  or PKCS#1 `RSA PRIVATE KEY`; `from_pkcs8_pem` takes PKCS#8 only): an EC P-256, P-384 or P-521
+  key, or an RSA key (signed by `ring`; P-521 by `p521`). A held key signs only under an
+  algorithm it is a key for (ES256, ES384, ES512, RS* / PS*), is refused when it is not a fitting private key, and nothing of it
   appears in an error, in `Debug` or in a log (its private members are struck out of what a
   server answers, on both hops, as the Node core's are).
 - `skills`: the server's skills (the `io.modelcontextprotocol/skills` extension, 2026-07-28
@@ -298,9 +299,20 @@ What `McpHttpServerConfig` takes (the cores' fields):
   enters the context only after the person allowed it through `tool_approval.on_request` (the
   request carries `skill`, with the very text) - `consent`: `OncePerSkill` (the default), `Ask`
   (every run) or `Never` (a server the host vetted); `AgentConfig.mcp_skills` sets the agent's
-  default. Its files are read with `read_skill_file`, by a path its entry lists. While a run
-  acts on an MCP skill, a tool marked `code_execution(true)` is asked every time, whatever the
-  mode says.
+  default. Its files are read with `read_skill_file`, by a path its entry lists, and a
+  directory's listing by its path when the server declares `directoryRead` (bounded: depth 8,
+  64 directories, 512 files). While a run acts on an MCP skill, a tool marked
+  `code_execution(true)` is asked every time, whatever the mode says.
+  `load_skill` also takes a `uri` (`skill://...`, of a server connected with `skills`): the
+  skill is got by `skills/get` from the server that serves it (or the one named), counted
+  against the same caps, and asked about like a listed one. A NESTED skill (its URI inside
+  another skill's) is asked about on its own: a grant of the enclosing skill or of the server
+  does not cover it, and the card names the skill it is nested in. `skills.dynamic` takes a
+  server's GENERATED skills (`"resources": "dynamic"`, refused by default): the agent reads all
+  of one - `SKILL.md` and its directories, within the limits -, computes every digest itself
+  and holds that snapshot in memory (16 MiB a skill, 64 MiB an agent); the person approves that
+  copy and the model is given only that copy, never a later read. A server's live listing that
+  drifts from the snapshot is said, never served.
 
 - `ConnectMcpOptions.on_elicitation` (for all the servers of the connection): a server may ask
   the person for input in the middle of a tool call - a form (a flat object of strings, numbers,
@@ -323,7 +335,19 @@ What `McpHttpServerConfig` takes (the cores' fields):
 Tools are mounted as `server__tool` (sanitized; `_2` on a clash; a name over 64 characters is
 skipped and said), `readOnlyHint` becomes `read_only`, `tools/list` is followed through its pages
 (at most 100, a repeated cursor ends it), a `list_changed` notice calls
-`ConnectMcpOptions.on_tools_changed` and `ConnectedMcp::refresh_server` lists again. A server's
+`ConnectMcpOptions.on_tools_changed` and `ConnectedMcp::refresh_server` lists again (a
+2026-07-28 server says it on a `subscriptions/listen` stream - over HTTP, and over a stdio
+server's pipe too). For the agent's own `mcp_servers` the new list is taken BETWEEN runs: never
+under a run, which keeps the tools it started with; a run waits for a refresh in flight.
+`Agent::reconnect()` connects every server afresh (only with no run in flight; the agent's
+approvals, usage, reasoning and memory are kept) and closes the old connections after the new
+ones are in place; a failed reconnect leaves the agent as it was. `Agent::close_with`
+(`CloseOptions { wait_for_runs, timeout_ms }`, default `false` / 30 s): no run starts after it;
+with `wait_for_runs` the runs in flight are waited for, and the MCP teardown gets what is left of
+the one budget - past it, the transports are abandoned, saying so.
+`McpHttpServerConfig.http_client` is a host's hand in the HTTP client of that server's requests
+and of its OAuth / enterprise flow (the Node core's `fetch`: a proxy, mTLS, root certificates,
+instrumentation); a redirect is still never followed. A server's
 `instructions` reach the planner and the executor as quoted data (`AgentConfig.mcp_instructions`:
 `None` renders them from the tools, `Some("")` turns them off).
 
@@ -495,16 +519,9 @@ deadline for the whole request).
 
 Nothing of these is in the public API, half-made or as a stub:
 
-- **Of MCP**: of skills - a skill loaded by URI, nested skills, generated (`dynamic`) skills
-  and their snapshots, directory reads of a skill. Of the agent's own servers (`mcp_servers`) -
-  a tool list that changes under a built agent (the change is said through `on_warning`; the
-  agent keeps the tools it mounted - the Node core lists again between runs) and
-  `agent.reconnect()` (build the agent again), the close's `waitForRuns` / `timeoutMs` options.
-  Of stdio - tool-list change notices on 2026-07-28 (a `subscriptions/listen` over the pipe;
-  `refresh_server` lists again), `SIGTERM` before the kill, a PEM key in SEC1 / PKCS#1 and
-  ES512 for a key held here (PKCS#8 and a host's signer work). An `input_required` request other
-  than an elicitation (sampling, roots) fails the call, saying so - as in the Node core, which
-  serves neither. MCP Apps stays out: it is a UI feature of the browser packages, and the Node
+- **Of MCP**: an `input_required` request other than an elicitation (sampling, roots) fails
+  the call, saying so - as in the Node core, which serves neither. An encrypted PEM key and the
+  Node core's `KeyObject` (a held key is a JWK or an unencrypted PEM here). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
   core's headless code has no part of it.
 - **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
   "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
@@ -526,8 +543,7 @@ Nothing of these is in the public API, half-made or as a stub:
   to resume a snapshot that has one). Of `RunControl`: a message into a running graph.
 - The decision model (`decisionModel` / `decision`: a closed question asked before the
   replanner, triage and a pipeline's route call; the `decision` event, `usage.decisionCalls`),
-  static subagents (`createSubagentTool`), files of a host's own skill (`read_skill_file`
-  reads an MCP skill's).
+  static subagents (`createSubagentTool`).
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
   not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a
@@ -607,19 +623,21 @@ Nothing of these is in the public API, half-made or as a stub:
 - **One consent question at a time per run**: a second MCP skill asked about while a person
   decides waits for that answer (the other cores hold one pending question per skill).
 - **Enterprise assertions are signed through `EnterpriseAssertionSigner`**: a host's own, or
-  `EnterprisePrivateKey` (a JWK or PKCS#8 PEM, signed by `ring`) where the Node core takes
-  `privateKey` (a JWK, any PEM, a `KeyObject`) and signs with `node:crypto`. No ES512 with a held
-  key: `ring` has no P-521.
-- **A stdio server's process is ended by closing its stdin and, 2 s later, a kill**: the MCP
-  SDK sends `SIGTERM` in between (this crate has no `unsafe` and no signal crate). A dropped
-  connection kills it at once; the SDK has no such notion. A stdout line is bounded (10 MB, the
+  `EnterprisePrivateKey` (a JWK, or a PEM in PKCS#8, SEC1 or PKCS#1; signed by `ring`, and a
+  P-521 key - ES512 - by RustCrypto's `p521`, which `ring` has not) where the Node core takes
+  `privateKey` (a JWK, any PEM, a `KeyObject`) and signs with `node:crypto`. An encrypted PEM is
+  refused.
+- **A stdio server's process is ended as the MCP SDK ends it** - its stdin closed, 2 s, `SIGTERM`
+  (Unix, through the `nix` crate), 2 s, a kill - and a dropped connection kills it at once; the
+  SDK has no such notion. On Windows there is no `SIGTERM`: the kill follows the first grace. A stdout line is bounded (10 MB, the
   SDK's read buffer) per line here, per buffer there. A stdio server takes `request_timeout_ms`
   and `stderr` (the Node core's stdio config has neither: its stderr is always inherited).
-- **The agent's `mcp_servers` are mounted once**, by `create_agent`: there is no `reconnect()`
-  and no refresh between runs (see "Not yet"); `Agent::close` takes no options and does not wait
-  for runs. `mcp_servers` is empty by default (the Node core requires the field).
-- **The MCP client's HTTP client is the crate's own** (`mcp_http_client`: no redirects, rustls);
-  a host cannot pass its own `fetch`.
+- **`mcp_servers` is empty by default** (the Node core requires the field). `Agent::close()`
+  is `close_with(CloseOptions::default())` (the Node core's `close(opts?)`).
+- **A host's `fetch` is a builder hook**: `McpHttpServerConfig.http_client` gets reqwest's
+  `ClientBuilder` (a proxy, a client certificate, root certificates, headers) and returns it;
+  the crate sets "no redirect" after it, so a host cannot turn redirects back on (a Node host's
+  `fetch` can).
 
 ## Develop
 

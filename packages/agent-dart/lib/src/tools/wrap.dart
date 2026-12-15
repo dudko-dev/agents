@@ -17,6 +17,7 @@ import '../tiers.dart';
 import '../wait_clock.dart';
 import 'approval.dart';
 import 'ask_user.dart';
+import 'media_shared.dart' show GeneratedPictures;
 import 'tool.dart';
 
 /// What a tool's `execute` can reach of the run that called it (`ToolRunContext`).
@@ -38,6 +39,7 @@ class ToolRunContext {
     this.mcpSkills,
     this.fetched,
     this.sessionLocks,
+    this.pictures,
   });
   final void Function(AgentEvent event) emit;
 
@@ -85,6 +87,9 @@ class ToolRunContext {
   /// Internal - the session locks the run holds (its own and its callers', `sessionLock`): an
   /// in-process subagent runs under them rather than wait for its own parent.
   final List<String> Function()? sessionLocks;
+
+  /// The run's pictures for its model (`media.viewGenerated`).
+  final GeneratedPictures? pictures;
 }
 
 /// The run context the agent passes to a tool's execute (null outside a run).
@@ -144,6 +149,7 @@ class WrapToolsOptions {
     this.mcpSkills,
     this.fetched,
     this.sessionLocks,
+    this.pictures,
   });
   final ApprovalState approval;
 
@@ -184,6 +190,9 @@ class WrapToolsOptions {
 
   /// The session locks the run holds, handed to tools through their run context.
   final List<String> Function()? sessionLocks;
+
+  /// The run's pictures for its model (`media.viewGenerated`).
+  final GeneratedPictures? pictures;
 }
 
 /// Wrap every tool for one run: the consent gate, the tool-call budget, the model-facing output
@@ -283,6 +292,7 @@ ToolSet wrapToolsForRun(ToolSet tools, WrapToolsOptions o) {
                   mcpSkills: o.mcpSkills,
                   fetched: o.fetched,
                   sessionLocks: o.sessionLocks,
+                  pictures: o.pictures,
                 );
                 return execute(input, options.withRun(agentRun));
               }

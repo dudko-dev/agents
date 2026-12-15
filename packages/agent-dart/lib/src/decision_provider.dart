@@ -19,6 +19,9 @@ import 'abort.dart';
 import 'decision.dart';
 import 'decision_logprobs.dart';
 import 'json.dart';
+import 'llm/model.dart' show LanguageModel;
+import 'providers/google.dart' show GoogleModel;
+import 'providers/openai_compatible.dart' show OpenAICompatibleModel;
 import 'providers/registry.dart';
 
 /// 'google' | 'openai' | 'openrouter' | 'openai-compatible'
@@ -410,5 +413,75 @@ Future<DecisionModel?> resolveDecisionModel(Object? input, [CredentialStore? cre
     apiKey: apiKey,
     headers: spec.headers,
     name: name,
+  );
+}
+
+/// A decision model from a ready [LanguageModel] (`decisionModelFromAiSdk`: the AI SDK's
+/// `experimental_decide` over a model object). The Decisions API of the model's own provider,
+/// with the model's own endpoint and key: Gemini's (`google`), OpenAI's (`openai`), OpenRouter's
+/// (a model on openrouter.ai), and any other OpenAI-compatible server read through token
+/// logprobs. Its requests go through the same guarded post as a spec's (the endpoint's origin
+/// only, POST, no redirect, the size and time bounds; a private address only with
+/// [allowPrivateNetwork]). A model of another kind (Anthropic, a host's own) has no Decisions
+/// API here: an [ArgumentError] says so. [name] defaults to `<provider>:<modelId>`.
+DecisionModel decisionModelFromLanguageModel(
+  LanguageModel model, {
+  String? name,
+  Map<String, String>? headers,
+  bool allowPrivateNetwork = false,
+  http.Client? httpClient,
+}) {
+  final described = name ?? '${model.provider}:${model.modelId}';
+  DecisionPost postFor(Uri base) =>
+      guardedDecisionPost(base, allowPrivateNetwork: allowPrivateNetwork, client: httpClient);
+  if (model is GoogleModel) {
+    final base = Uri.parse(model.baseURL);
+    return HttpDecisionModel(
+      providerType: 'google',
+      model: model.modelId,
+      base: base,
+      post: postFor(base),
+      apiKey: model.apiKey,
+      headers: {...model.headers, ...?headers},
+      name: described,
+    );
+  }
+  if (model is OpenAICompatibleModel) {
+    final own = Uri.parse(model.baseURL);
+    final merged = {...model.headers, ...?headers};
+    if (own.host.toLowerCase() == 'openrouter.ai') {
+      final base = Uri.parse(_decisionBaseUrl['openrouter']!);
+      return HttpDecisionModel(
+        providerType: 'openrouter',
+        model: model.modelId,
+        base: base,
+        post: postFor(base),
+        apiKey: model.apiKey,
+        headers: merged,
+        name: described,
+      );
+    }
+    if (model.providerName == 'openai') {
+      return HttpDecisionModel(
+        providerType: 'openai',
+        model: model.modelId,
+        base: own,
+        post: postFor(own),
+        apiKey: model.apiKey,
+        headers: merged,
+        name: described,
+      );
+    }
+    return LogprobsDecisionModel(
+      baseURL: model.baseURL,
+      model: model.modelId,
+      post: postFor(own),
+      apiKey: model.apiKey,
+      headers: merged,
+      name: described,
+    );
+  }
+  throw ArgumentError(
+    'decisionModelFromLanguageModel: ${model.provider} has no Decisions API here - use a Gemini, OpenAI, OpenRouter or OpenAI-compatible model, or a DecisionModelSpec',
   );
 }

@@ -8,6 +8,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 import 'helpers/scripted_openai.dart';
@@ -770,6 +772,79 @@ void main() {
           ),
         ),
         throwsArgumentError,
+      );
+    });
+  });
+
+  group('decisionModelFromLanguageModel (decisionModelFromAiSdk)', () {
+    test("each provider's own Decisions API, with the model's endpoint and key", () async {
+      final requests = <http.Request>[];
+      final client = MockClient((r) async {
+        requests.add(r);
+        return http.Response('{}', 200);
+      });
+      Future<void> ask(LanguageModel model) async {
+        final m = decisionModelFromLanguageModel(model, httpClient: client);
+        await m.decide(question, const DecisionCallOptions()).then((_) {}, onError: (_) {});
+      }
+
+      await ask(GoogleModel(modelId: 'gemini-2.5-flash', apiKey: 'g-key'));
+      await ask(
+        OpenAICompatibleModel(
+          modelId: 'gpt-5',
+          baseURL: 'https://api.openai.com/v1',
+          apiKey: 'o-key',
+          providerName: 'openai',
+        ),
+      );
+      await ask(
+        OpenAICompatibleModel(
+          modelId: 'some/model',
+          baseURL: 'https://openrouter.ai/api/v1',
+          apiKey: 'r-key',
+          providerName: 'openrouter',
+        ),
+      );
+      await ask(
+        OpenAICompatibleModel(
+          modelId: 'local',
+          baseURL: 'https://llm.example.test/v1',
+          apiKey: 'l-key',
+        ),
+      );
+      expect(requests.map((r) => r.url.toString()), [
+        'https://generativelanguage.googleapis.com/v1beta/decisions',
+        'https://api.openai.com/v1/decisions',
+        'https://openrouter.ai/api/alpha/decisions',
+        'https://llm.example.test/v1/chat/completions',
+      ]);
+      expect(requests[0].headers['x-goog-api-key'], 'g-key');
+      expect(requests[1].headers['authorization'], 'Bearer o-key');
+      expect(requests[2].headers['authorization'], 'Bearer r-key');
+      for (final r in requests) {
+        expect(r.url.query, isEmpty);
+      }
+      expect(
+        decisionModelFromLanguageModel(GoogleModel(modelId: 'gemini-2.5-flash')).name,
+        'google.generative-ai:gemini-2.5-flash',
+      );
+    });
+
+    test('guard: a model with no Decisions API here is refused, not guessed', () {
+      expect(
+        () => decisionModelFromLanguageModel(AnthropicModel(modelId: 'claude', apiKey: 'k')),
+        throwsArgumentError,
+      );
+    });
+
+    test('guard: the same guarded post - a private address only on request', () async {
+      final m = decisionModelFromLanguageModel(
+        OpenAICompatibleModel(modelId: 'local', baseURL: 'http://127.0.0.1:9/v1'),
+        httpClient: MockClient((_) async => http.Response('{}', 200)),
+      );
+      await expectLater(
+        m.decide(question, const DecisionCallOptions()),
+        throwsA(predicate((e) => '$e'.contains('private or loopback'))),
       );
     });
   });
