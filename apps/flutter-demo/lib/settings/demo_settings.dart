@@ -105,6 +105,11 @@ class DemoSettings {
   /// The agent writes lessons down as skills of its own (the notebook).
   bool get learning => _v('learning');
 
+  /// Search over the person's files and chats (Settings → Memory, "Search my files and chats"):
+  /// `search_files` / `search_chats` over an index on this device only (`search/`). ON unless
+  /// turned off - it is local and free; off, no tool and the index holds nothing.
+  bool get localSearch => _v('localSearch');
+
   /// The composer's thinking chip.
   bool get thinkingChip => _v('thinkingChip');
 
@@ -221,6 +226,7 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   'enabledSkills': [for (final s in builtinSkills) s.name],
   'customSkills': const <Object?>[],
   'learning': true,
+  'localSearch': true,
   'egress': true,
   'egressAllow': 'en.wikipedia.org, api.github.com',
   'helpers': true,

@@ -43,6 +43,8 @@ import 'chat_commands.dart';
 import 'device_models.dart';
 import 'engines/sql.dart';
 import 'mcp_screen.dart';
+import 'search/index.dart';
+import 'search/tools.dart';
 import 'backup/backup_section.dart';
 import 'backup/io.dart';
 import 'backup/keys.dart' show DeriveKey, pbkdf2Sha256;
@@ -151,6 +153,30 @@ class DemoAppState extends State<DemoApp> {
     store: SembastVfsStore(_deps.db),
     namespace: 'demo',
   );
+
+  /// The index "Search my files and chats" searches (Settings → Memory): the workspace's text
+  /// files and the saved chats, in memory, brought up to date by each search.
+  late final LocalSearchIndex _searchIndex = LocalSearchIndex(
+    SearchSources(
+      listFiles: () async => [
+        for (final f in await _files.list()) (path: f.path, size: f.size, updatedAt: f.updatedAt),
+      ],
+      readFile: (path) async {
+        final f = await _files.read(path);
+        return f == null
+            ? null
+            : (size: f.size, updatedAt: f.updatedAt, content: f.content, encoding: f.encoding);
+      },
+      listChats: () async => [for (final c in await ChatStore(_deps.db).list()) _searchChat(c)],
+      chat: (id) async {
+        final c = await ChatStore(_deps.db).get(id);
+        return c == null ? null : _searchChat(c);
+      },
+    ),
+  );
+
+  static SearchChatRecord _searchChat(ChatRecord c) =>
+      (id: c.id, title: c.title, updatedAt: c.updatedAt, messages: c.messages);
 
   /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file` on the workspace): one in-memory
   /// database per run, ended when the run ends (the app's `SqlSessions.closeAll`).
@@ -576,6 +602,9 @@ class DemoAppState extends State<DemoApp> {
           if (_settings.learning) ...createMemoryTools(_facts),
           // SQL tables, unless switched off in Settings → App and data → Tools.
           if (_settings.runSql) ..._sql.tools,
+          // Search my files and chats (read-only, on this device; the chat this run is in left out).
+          if (_settings.localSearch)
+            ...createLocalSearchTools(_searchIndex, currentChat: _currentChat),
         },
       ),
       settings: _settings,
@@ -585,11 +614,14 @@ class DemoAppState extends State<DemoApp> {
       onDevice: onDevice,
       userSkills: _skills.skills,
     );
+    if (!_settings.localSearch) _searchIndex.clear();
     final noted = _settings.learning ? _withMemory(config) : config;
-    // The app's "How you compute" lines, only while the tools are there.
+    // The app's order: "How you compute" (only while the tools are there), the line about
+    // searching the files and chats, then the notes.
+    final searched = _withLocalSearch(noted);
     final memory = _settings.runSql
-        ? noted.copyWith(systemPrompt: [?noted.systemPrompt, sqlInstruction].join('\n\n'))
-        : noted;
+        ? searched.copyWith(systemPrompt: [sqlInstruction, ?searched.systemPrompt].join('\n'))
+        : searched;
     final roles = _roles;
     final withRoles = roles == null || onDevice ? memory : _withHelpers(_withRoles(memory, roles));
     final withMcp = _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
@@ -674,6 +706,22 @@ class DemoAppState extends State<DemoApp> {
 
   /// Memory on: the notes as the last part of the instruction (data, framed - `memoryInstruction`)
   /// and the two note tools without a consent card (the chat's card shows each with Undo).
+  /// The chat this run is in (null: none yet).
+  String? _currentChat() {
+    final id = _controller?.value.sessionId ?? '';
+    return id.isEmpty ? null : id;
+  }
+
+  /// With "Search my files and chats" on: the instruction says when to search - before the
+  /// notes, which stay last (data about the person, as the app frames them).
+  AgentConfig _withLocalSearch(AgentConfig config) {
+    if (!_settings.localSearch) return config;
+    final head = config.systemPrompt;
+    return config.copyWith(
+      systemPrompt: head == null || head.isEmpty ? localSearchLine : '$localSearchLine\n\n$head',
+    );
+  }
+
   AgentConfig _withMemory(AgentConfig config) {
     final approval = config.toolApproval;
     return config.copyWith(
