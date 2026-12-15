@@ -488,9 +488,18 @@ class PillTabs extends StatelessWidget {
                             : look.borderStrong,
                       ),
                     ),
-                    child: Text(
-                      t.label,
-                      style: bodyText(look, size: 15, color: on || hovered ? look.fg : look.muted),
+                    // The words in the middle of the 40 px pill (the web's flex box centres
+                    // them): a bare Text would sit at the top, its extra room all below.
+                    child: Align(
+                      widthFactor: 1,
+                      child: Text(
+                        t.label,
+                        style: bodyText(
+                          look,
+                          size: 15,
+                          color: on || hovered ? look.fg : look.muted,
+                        ),
+                      ),
                     ),
                   );
                 },
