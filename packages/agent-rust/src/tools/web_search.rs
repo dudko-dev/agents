@@ -361,7 +361,9 @@ fn record(v: &Value) -> &Map<String, Value> {
 }
 
 fn list(v: Option<&Value>) -> &[Value] {
-    v.and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
+    v.and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
 }
 
 fn count(v: Option<&Value>) -> u64 {
@@ -417,7 +419,11 @@ pub fn parse_search_response(provider: &str, json: &Value) -> SearchAnswer {
         .iter()
         .enumerate()
         .map(|(i, c)| {
-            let web = record(c).get("web").map(record).cloned().unwrap_or_default();
+            let web = record(c)
+                .get("web")
+                .map(record)
+                .cloned()
+                .unwrap_or_default();
             json!({
                 "title": web.get("title").cloned().unwrap_or(Value::Null),
                 "url": web.get("uri").cloned().unwrap_or(Value::Null),
@@ -901,9 +907,15 @@ fn validate(search: &SearchConfig, credentials: Option<&Arc<dyn CredentialStore>
             "search: credentialRef \"{r}\" is set but no CredentialStore was provided to the agent"
         ))),
         Some(_) => Ok(()),
-        None if search.base_url.as_deref().is_none_or(|b| b.trim().is_empty()) => Err(
-            Error::Config(format!("search: provider \"{provider}\" needs a credentialRef")),
-        ),
+        None if search
+            .base_url
+            .as_deref()
+            .is_none_or(|b| b.trim().is_empty()) =>
+        {
+            Err(Error::Config(format!(
+                "search: provider \"{provider}\" needs a credentialRef"
+            )))
+        }
         None => Ok(()),
     }
 }
@@ -918,7 +930,10 @@ pub struct SearchReply {
 /// A transport of the host's own for the adapter's request, in place of the safe fetch (the
 /// Node core's `IWebSearchOptions.fetch`: "already bound to a policy"). The seam for tests.
 pub type SearchFetch = Arc<
-    dyn Fn(SearchRequest, CancellationToken) -> BoxFuture<'static, std::result::Result<SearchReply, FetchError>>
+    dyn Fn(
+            SearchRequest,
+            CancellationToken,
+        ) -> BoxFuture<'static, std::result::Result<SearchReply, FetchError>>
         + Send
         + Sync,
 >;
@@ -979,7 +994,12 @@ impl Search {
 
     // The key, read from the store at each call (it may have been rotated), never kept here.
     async fn read_key(&self) -> Result<Option<String>> {
-        let Some(r) = self.search.credential_ref.as_deref().filter(|r| !r.is_empty()) else {
+        let Some(r) = self
+            .search
+            .credential_ref
+            .as_deref()
+            .filter(|r| !r.is_empty())
+        else {
             return Ok(None);
         };
         let store = self
