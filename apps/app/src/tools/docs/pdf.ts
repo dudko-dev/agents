@@ -58,12 +58,28 @@ export const pdfAttachment = (
   /** The PDF's name, already one safe path segment. */
   pdfName: string,
   maxInlineChars: number = FILE_LIMITS.maxInlineChars,
+  /**
+   * How the model reads the rest (Settings → App and data → Tools): `run_js` (the default),
+   * `fs_read` with `run_js` off, or `none` with the workspace off - then nothing is kept, and the
+   * note says the rest is not here.
+   */
+  reader: 'run_js' | 'fs_read' | 'none' = 'run_js',
 ): PdfAttachment => {
   const stem = pdfName.replace(/\.pdf$/i, '') || 'document'
   const markdown = pdfMarkdown(result)
   if (markdown.length <= maxInlineChars) return { text: markdown, name: `${stem}.md` }
+  const begin = `[This is the beginning of a long document: the first ${maxInlineChars} of ${markdown.length} characters of "${pdfName}", converted to Markdown.`
+  if (reader === 'none')
+    return {
+      text: `${begin} The rest is not kept: files are off in the user's settings. Say so when the answer needs more of it.]\n\n${markdown.slice(0, maxInlineChars)}`,
+      name: `${stem}.excerpt.md`,
+    }
   const path = `/attachments/${stem}.md`
-  const note = `[This is the beginning of a long document: the first ${maxInlineChars} of ${markdown.length} characters of "${pdfName}", converted to Markdown. The whole text is in the workspace file ${path} - read further with run_js (await fs.readFile('${path}'), then slice or search it) only when the answer needs it.]\n\n`
+  const how =
+    reader === 'fs_read'
+      ? `with fs_read ('${path}', a range of lines)`
+      : `with run_js (await fs.readFile('${path}'), then slice or search it)`
+  const note = `${begin} The whole text is in the workspace file ${path} - read further ${how} only when the answer needs it.]\n\n`
   return {
     text: note + markdown.slice(0, maxInlineChars),
     name: `${stem}.excerpt.md`,

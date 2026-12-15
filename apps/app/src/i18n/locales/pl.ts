@@ -475,6 +475,14 @@ const pl: Catalog = {
   'set.subagents': 'Agenci pomocniczy',
   'set.subagentsLead':
     'Asystent może uruchamiać pomocników do części zadania. Działają na tych samych modelach, zużywają budżet tego czatu i pytają przed zmianami, tak jak sam asystent.',
+  'set.tools': 'Narzędzia',
+  'set.toolsLead': 'Z czego asystent może korzystać w tej przeglądarce. Wszystko jest bezpłatne i działa tutaj. Gdy coś wyłączysz, asystent w ogóle tego nie dostanie.',
+  'set.runJs': 'Uruchamianie JavaScriptu',
+  'set.runJsLead': 'Małe programy w odizolowanym środowisku dla dokładnych wyników: obliczenia, daty, liczenie, analiza danych. Program nie ma dostępu do sieci.',
+  'set.runSql': 'Tabele SQL',
+  'set.runSqlLead': 'Baza danych w pamięci dla danych w wierszach i kolumnach: sumy, grupowanie, rankingi. Jej tabele istnieją przez jedno zadanie.',
+  'set.workspace': 'Pliki',
+  'set.workspaceLead': 'To, co załączasz, jest przechowywane w tej przeglądarce, asystent może czytać Twoje pliki i zapisywać nowe, a panel Pliki je pokazuje. Wyłączone: załącznik nadal idzie z wiadomością, ale nie jest przechowywany, a asystent nie może czytać ani zapisywać plików. Wyłączenie niczego nie usuwa: pliki zostają i wrócą, gdy je włączysz.',
   'set.data': 'Twoje dane',
   'set.dataText':
     'Klucze, czaty i ustawienia zostają w tej przeglądarce. Wiadomości trafiają wyłącznie do dostawców, których modele odpowiadają w czacie, każdy z własnym kluczem.',

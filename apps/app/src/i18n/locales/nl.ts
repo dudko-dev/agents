@@ -472,6 +472,14 @@ const nl: Catalog = {
   'set.subagents': 'Hulpagenten',
   'set.subagentsLead':
     'De assistent kan helpers starten voor delen van een taak. Ze draaien op dezelfde modellen, gebruiken het budget van deze chat en vragen eerst toestemming voor wijzigingen, net als de assistent.',
+  'set.tools': 'Hulpmiddelen',
+  'set.toolsLead': 'Wat de assistent in deze browser kan gebruiken. Alles is gratis en draait hier. Zet je er een uit, dan krijgt de assistent het helemaal niet.',
+  'set.runJs': 'JavaScript uitvoeren',
+  'set.runJsLead': 'Kleine programma’s in een afgeschermde omgeving voor exacte uitkomsten: rekenen, datums, tellen, gegevens ontleden. Een programma heeft geen netwerktoegang.',
+  'set.runSql': 'SQL-tabellen',
+  'set.runSqlLead': 'Een database in het geheugen voor gegevens in rijen en kolommen: totalen, groeperen, rangschikken. De tabellen blijven één taak bestaan.',
+  'set.workspace': 'Bestanden',
+  'set.workspaceLead': 'Wat je bijvoegt, blijft in deze browser bewaard, de assistent kan je bestanden lezen en nieuwe opslaan, en het paneel Bestanden toont ze. Uit: een bijlage gaat nog steeds mee met je bericht maar wordt niet bewaard, en de assistent kan geen bestanden lezen of opslaan. Uitzetten verwijdert niets: je bestanden blijven en zijn terug als je het weer aanzet.',
   'set.data': 'Je gegevens',
   'set.dataText':
     'Sleutels, chats en instellingen blijven in deze browser. Je berichten gaan alleen naar de aanbieders van wie de modellen in de chat antwoorden, elk met hun eigen sleutel.',

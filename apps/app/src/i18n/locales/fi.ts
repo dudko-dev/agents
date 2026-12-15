@@ -469,6 +469,14 @@ const fi: Catalog = {
   'set.subagents': 'Apuagentit',
   'set.subagentsLead':
     'Avustaja voi käynnistää apulaisia tehtävän osiin. Ne toimivat samoilla malleilla, käyttävät tämän keskustelun budjettia ja kysyvät ennen muutoksia, kuten avustaja itse.',
+  'set.tools': 'Työkalut',
+  'set.toolsLead': 'Mitä avustaja voi käyttää tässä selaimessa. Kaikki on maksutonta ja toimii täällä. Kun kytket jonkin pois, avustaja ei saa sitä lainkaan.',
+  'set.runJs': 'JavaScriptin suoritus',
+  'set.runJsLead': 'Pieniä ohjelmia eristetyssä ympäristössä tarkkoja tuloksia varten: laskutoimitukset, päivämäärät, laskenta, tietojen jäsennys. Ohjelmalla ei ole verkkoyhteyttä.',
+  'set.runSql': 'SQL-taulukot',
+  'set.runSqlLead': 'Muistissa toimiva tietokanta riveinä ja sarakkeina oleville tiedoille: summat, ryhmittely, järjestys. Sen taulukot säilyvät yhden tehtävän ajan.',
+  'set.workspace': 'Tiedostot',
+  'set.workspaceLead': 'Liitteesi säilytetään tässä selaimessa, avustaja voi lukea tiedostojasi ja tallentaa uusia, ja Tiedostot-paneeli näyttää ne. Pois päältä liite lähtee yhä viestin mukana mutta sitä ei säilytetä, eikä avustaja voi lukea tai tallentaa tiedostoja. Poiskytkentä ei poista mitään: tiedostosi jäävät ja palaavat, kun kytket sen päälle.',
   'set.data': 'Tietosi',
   'set.dataText':
     'Avaimet, keskustelut ja asetukset pysyvät tässä selaimessa. Viestisi menevät vain niille tarjoajille, joiden mallit vastaavat keskustelussa, kullekin sen omalla avaimella.',

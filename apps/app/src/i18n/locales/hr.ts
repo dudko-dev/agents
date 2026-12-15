@@ -473,6 +473,14 @@ const hr: Catalog = {
   'set.subagents': 'Pomoćni agenti',
   'set.subagentsLead':
     'Asistent može pokretati pomoćnike za dijelove zadatka. Rade na istim modelima, troše proračun ovog razgovora i pitaju prije promjena, kao i sam asistent.',
+  'set.tools': 'Alati',
+  'set.toolsLead': 'Što asistent može koristiti u ovom pregledniku. Sve je besplatno i radi ovdje. Kad nešto isključite, asistent to uopće ne dobiva.',
+  'set.runJs': 'Pokretanje JavaScripta',
+  'set.runJsLead': 'Mali programi u izoliranom okruženju za točne rezultate: računanje, datumi, brojanje, raščlamba podataka. Program nema pristup mreži.',
+  'set.runSql': 'SQL tablice',
+  'set.runSqlLead': 'Baza podataka u memoriji za podatke u redcima i stupcima: zbrojevi, grupiranje, poredak. Njezine tablice traju jedan zadatak.',
+  'set.workspace': 'Datoteke',
+  'set.workspaceLead': 'Ono što priložite čuva se u ovom pregledniku, asistent može čitati vaše datoteke i spremati nove, a ploča Datoteke ih prikazuje. Isključeno: privitak i dalje ide s porukom, ali se ne čuva, a asistent ne može čitati ni spremati datoteke. Isključivanje ništa ne briše: datoteke ostaju i vraćaju se kad ga uključite.',
   'set.data': 'Vaši podaci',
   'set.dataText':
     'Ključevi, razgovori i postavke ostaju u ovom pregledniku. Poruke idu samo pružateljima čiji modeli odgovaraju u razgovoru, svakome s njegovim vlastitim ključem.',

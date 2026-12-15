@@ -479,6 +479,14 @@ const de: Catalog = {
   'set.subagents': 'Hilfsagenten',
   'set.subagentsLead':
     'Der Assistent kann für Teile einer Aufgabe Helfer starten. Sie laufen auf denselben Modellen, verbrauchen das Budget dieses Chats und fragen vor Änderungen nach – wie der Assistent selbst.',
+  'set.tools': 'Werkzeuge',
+  'set.toolsLead': 'Was der Assistent in diesem Browser nutzen kann. Alles ist kostenlos und läuft hier. Schalten Sie etwas aus, bekommt der Assistent es gar nicht erst.',
+  'set.runJs': 'JavaScript ausführen',
+  'set.runJsLead': 'Kleine Programme in einer Sandbox für genaue Ergebnisse: Rechnen, Daten, Zählen, Auslesen. Ein Programm hat keinen Netzwerkzugriff.',
+  'set.runSql': 'SQL-Tabellen',
+  'set.runSqlLead': 'Eine Datenbank im Speicher für Daten in Zeilen und Spalten: Summen, Gruppierung, Rangfolgen. Ihre Tabellen gelten für eine Aufgabe.',
+  'set.workspace': 'Dateien',
+  'set.workspaceLead': 'Was Sie anhängen, wird in diesem Browser aufbewahrt, der Assistent kann Ihre Dateien lesen und neue speichern, und das Feld „Dateien“ zeigt sie. Aus: Ein Anhang geht weiterhin mit Ihrer Nachricht, wird aber nicht aufbewahrt, und der Assistent kann keine Dateien lesen oder speichern. Ausschalten löscht nichts: Ihre Dateien bleiben und sind wieder da, wenn Sie es einschalten.',
   'set.data': 'Ihre Daten',
   'set.dataText':
     'Schlüssel, Chats und Einstellungen bleiben in diesem Browser. Ihre Nachrichten gehen nur an die Anbieter, deren Modelle im Chat antworten, jeweils mit deren eigenem Schlüssel.',

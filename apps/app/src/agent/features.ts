@@ -1,6 +1,4 @@
 import type { Skill } from '@dudko.dev/agent-web'
-import { SEARCH_FILES_TOOL } from '../knowledge/tools.ts'
-import { MAKE_VOICE_TOOL } from '../voice-clone/tool.ts'
 
 /**
  * The three tool features of Settings → App and data → Tools, each a switch the person can turn
@@ -31,14 +29,18 @@ export const ALL_FEATURES: Readonly<ToolFeatures> = Object.freeze({
 
 export const RUN_JS_TOOL = 'run_js'
 export const SQL_TOOLS = ['run_sql', 'sql_tables', 'sql_load_file'] as const
-/** The tools that work on a file of the workspace, besides the `fs_*` ones (`isWorkspaceTool`). */
+/**
+ * The tools that work on a file of the workspace, besides the `fs_*` ones. Names as strings: this
+ * module imports nothing, so Settings can read it without the tools' modules
+ * (`tests/features.test.ts` holds `search_files` / `make_voice` equal to their tools' constants).
+ */
 export const WORKSPACE_TOOLS = [
   'sql_load_file',
   'pdf_to_markdown',
   'vectorize_image',
-  SEARCH_FILES_TOOL,
+  'search_files',
   'transcribe_audio',
-  MAKE_VOICE_TOOL,
+  'make_voice',
 ] as const
 
 /** The workspace's own tools are the core's file tools: `fs_list`, `fs_read`, `fs_write`, … */
@@ -76,13 +78,18 @@ export const FEATURE_SKILLS: Readonly<Record<keyof ToolFeatures, string>> = Obje
   workspace: 'working-with-files-and-documents',
 })
 
+/** The built-in skills of the features that are off, by name. */
+export const featureSkillsOff = (features: ToolFeatures): string[] =>
+  (Object.keys(FEATURE_SKILLS) as (keyof ToolFeatures)[])
+    .filter((feature) => !features[feature])
+    .map((feature) => FEATURE_SKILLS[feature])
+
 /** The built-in skills of the features that are on: a feature off has no skill to offer. */
-export const builtinSkillsFor = (builtin: readonly Skill[], features: ToolFeatures): Skill[] => {
-  const off = new Set(
-    (Object.keys(FEATURE_SKILLS) as (keyof ToolFeatures)[])
-      .filter((feature) => !features[feature])
-      .map((feature) => FEATURE_SKILLS[feature]),
-  )
+export const builtinSkillsFor = <S extends Pick<Skill, 'name'>>(
+  builtin: readonly S[],
+  features: ToolFeatures,
+): S[] => {
+  const off = new Set(featureSkillsOff(features))
   return builtin.filter((s) => !off.has(s.name))
 }
 

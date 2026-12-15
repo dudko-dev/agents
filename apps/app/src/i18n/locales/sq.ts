@@ -468,6 +468,14 @@ const sq: Catalog = {
   'set.subagents': 'Agjentë ndihmës',
   'set.subagentsLead':
     'Asistenti mund të nisë ndihmës për pjesë të një detyre. Ata punojnë me të njëjtat modele, shpenzojnë buxhetin e kësaj bisede dhe pyesin para ndryshimeve, ashtu si asistenti.',
+  'set.tools': 'Mjetet',
+  'set.toolsLead': 'Çfarë mund të përdorë asistenti në këtë shfletues. Gjithçka është falas dhe punon këtu. Nëse çaktivizoni një, asistenti nuk e merr fare.',
+  'set.runJs': 'Ekzekutimi i JavaScript',
+  'set.runJsLead': 'Programe të vogla në një mjedis të izoluar për rezultate të sakta: aritmetikë, data, numërime, analizë të dhënash. Një program nuk ka qasje në rrjet.',
+  'set.runSql': 'Tabelat SQL',
+  'set.runSqlLead': 'Një bazë të dhënash në memorie për të dhëna në rreshta dhe kolona: totale, grupime, renditje. Tabelat e saj zgjasin një detyrë.',
+  'set.workspace': 'Skedarët',
+  'set.workspaceLead': 'Ato që bashkëngjitni ruhen në këtë shfletues, asistenti mund të lexojë skedarët tuaj dhe të ruajë të rinj, dhe paneli Skedarët i tregon. Kur është çaktivizuar, një bashkëngjitje shkon ende me mesazhin, por nuk ruhet, dhe asistenti nuk mund të lexojë ose ruajë skedarë. Çaktivizimi nuk fshin asgjë: skedarët mbeten dhe kthehen kur e aktivizoni.',
   'set.data': 'Të dhënat tuaja',
   'set.dataText':
     'Çelësat, bisedat dhe cilësimet mbeten në këtë shfletues. Mesazhet tuaja shkojnë vetëm te ofruesit, modelet e të cilëve përgjigjen në bisedë, secili me çelësin e vet.',

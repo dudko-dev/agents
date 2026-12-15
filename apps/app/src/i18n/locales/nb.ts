@@ -465,6 +465,14 @@ const nb: Catalog = {
   'set.subagents': 'Hjelpeagenter',
   'set.subagentsLead':
     'Assistenten kan starte hjelpere for deler av en oppgave. De kjører på de samme modellene, bruker budsjettet til denne chatten og spør før endringer, akkurat som assistenten.',
+  'set.tools': 'Verktøy',
+  'set.toolsLead': 'Det assistenten kan bruke i denne nettleseren. Alt er gratis og kjører her. Slår du noe av, får ikke assistenten det i det hele tatt.',
+  'set.runJs': 'Kjør JavaScript',
+  'set.runJsLead': 'Små programmer i en sandkasse for nøyaktige resultater: regning, datoer, telling, tolking av data. Et program har ingen nettverkstilgang.',
+  'set.runSql': 'SQL-tabeller',
+  'set.runSqlLead': 'En database i minnet for data i rader og kolonner: summer, gruppering, rangering. Tabellene varer én oppgave.',
+  'set.workspace': 'Filer',
+  'set.workspaceLead': 'Det du legger ved, lagres i denne nettleseren, assistenten kan lese filene dine og lagre nye, og Filer-panelet viser dem. Av: et vedlegg sendes fortsatt med meldingen, men lagres ikke, og assistenten kan ikke lese eller lagre filer. Å slå det av sletter ingenting: filene blir værende og er tilbake når du slår det på.',
   'set.data': 'Dine data',
   'set.dataText':
     'Nøkler, chatter og innstillinger blir i denne nettleseren. Meldingene dine går bare til leverandørene som har modeller som svarer i chatten, hver med sin egen nøkkel.',

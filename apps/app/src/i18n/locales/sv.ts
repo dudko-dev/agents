@@ -470,6 +470,14 @@ const sv: Catalog = {
   'set.subagents': 'Hjälpagenter',
   'set.subagentsLead':
     'Assistenten kan starta hjälpare för delar av en uppgift. De körs på samma modeller, använder den här chattens budget och frågar före ändringar, precis som assistenten.',
+  'set.tools': 'Verktyg',
+  'set.toolsLead': 'Det assistenten kan använda i den här webbläsaren. Allt är gratis och körs här. Stänger du av något får assistenten det inte alls.',
+  'set.runJs': 'Kör JavaScript',
+  'set.runJsLead': 'Små program i en sandlåda för exakta resultat: räkning, datum, räknande, tolkning av data. Ett program har ingen nätverksåtkomst.',
+  'set.runSql': 'SQL-tabeller',
+  'set.runSqlLead': 'En databas i minnet för data i rader och kolumner: summor, gruppering, rangordning. Dess tabeller finns kvar under en uppgift.',
+  'set.workspace': 'Filer',
+  'set.workspaceLead': 'Det du bifogar sparas i den här webbläsaren, assistenten kan läsa dina filer och spara nya, och panelen Filer visar dem. Av: en bilaga följer fortfarande med meddelandet men sparas inte, och assistenten kan inte läsa eller spara filer. Att stänga av raderar inget: filerna finns kvar och är tillbaka när du slår på det.',
   'set.data': 'Dina data',
   'set.dataText':
     'Nycklar, chattar och inställningar stannar i den här webbläsaren. Dina meddelanden går bara till de leverantörer vars modeller svarar i chatten, var och en med sin egen nyckel.',
