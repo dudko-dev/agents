@@ -151,9 +151,12 @@ package, six private apps and private examples (with their shared package):
   device, server -, `agent_settings_panel.dart` the switches by tab), every setting reaching the
   agent's config (`agent_config.dart`), kept on the device (`demo_settings.dart`: sembast, never a
   key - a guard with a test), the model switched from the chat's chip without a new chat. A switch
-  for something the Dart core cannot do is not shown. The cloud models are GENERATED from the web
-  demo's list (`tool/gen_models.mjs` -> `lib/settings/cloud_models.g.dart`: run it after a change
-  to `apps/demo/src/models.ts`). Start-up options (`backend`, `ask`, `preset`,
+  for something the Dart core cannot do is not shown. Its models are the app's: each cloud
+  provider's own listing ranked by the app's tables (the Dart core's `data.g.dart`), roles picked
+  as the app picks them, the composer's menu the app's quick menu (Auto, Auto across providers, one
+  model for everything); the providers' names, lines, key pages and regions are GENERATED from
+  `apps/app/src/providers` (`tool/gen_providers.mjs` -> `lib/app/providers.g.dart`: run it after
+  a change there; its `--check` is `flutter:gen-check`, run by CI's "Flutter" job). Start-up options (`backend`, `ask`, `preset`,
   `theme`, `lang`) from the web's query string or `--dart-define`. The ENGINES live here, never in
   the two packages (`lib/engines/`): a model on the device - on the web the browser's built-in one
   (the Prompt API, no package), on Android / iOS / macOS / Linux / Windows llama.cpp through

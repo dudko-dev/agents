@@ -161,8 +161,8 @@ void main() {
   test('a key pasted where a model id or an address goes is not written', () async {
     await SettingsStore(db).saveModel(
       ModelChoice(
-        id: 'openrouter-custom',
-        customModelIds: {'openrouter-custom': fakeKey},
+        id: 'own-server',
+        customModelIds: {'own-server': fakeKey},
         ownServerUrl: 'https://user:$fakeKey@models.example/v1',
         backend: 'https://agents.example/api?key=$fakeGoogleKey',
       ),
@@ -196,7 +196,7 @@ void main() {
     await records.record('settings').put(db, 'nonsense');
     await records.record('model').put(db, ['nonsense']);
     expect((await SettingsStore(db).load()).overrides, isEmpty);
-    expect((await SettingsStore(db).loadModel()).id, 'google-flash');
+    expect((await SettingsStore(db).loadModel()).id, 'google');
   });
 
   test('guard: a region is one the core knows for that provider, or it is not written', () async {
@@ -209,17 +209,20 @@ void main() {
     expect(await dump(db), isNot(contains(fakeKey)));
     // ... nor read back from a record that has them.
     await StoreRef<String, Object?>.main().record('model').put(db, {
-      'id': 'qwen-plus',
+      'id': 'qwen',
       'regions': {'qwen': 'https://evil.example', 'kimi': 'cn', 'openai': 'cn'},
     });
     expect((await store.loadModel()).regions, {'kimi': 'cn'});
   });
 
-  test('the regions offered are the core\'s own', () {
-    for (final (provider, choices) in [('qwen', qwenRegionChoices), ('kimi', kimiRegionChoices)]) {
+  test('the regions offered are the app\'s, and the core\'s own', () {
+    for (final provider in regionProviders) {
+      final choices = regionChoicesOf(provider);
+      expect(choices, isNotEmpty, reason: provider);
       for (final c in choices) {
         expect(regionValid(provider, c.value), isTrue, reason: '$provider ${c.value}');
-        expect(Uri.parse(regionBaseUrl(provider, c.value)).scheme, 'https');
+        // The app's endpoint for the region is the core's.
+        expect(regionBaseUrl(provider, c.value), c.baseUrl, reason: '$provider ${c.value}');
       }
       // The first is the core's default: a key made without a choice goes there.
       expect(regionBaseUrl(provider, choices.first.value), regionBaseUrl(provider, null));

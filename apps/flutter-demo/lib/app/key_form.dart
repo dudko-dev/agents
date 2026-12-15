@@ -14,8 +14,8 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
 import 'providers.dart';
+import 'providers.g.dart';
 import 'unsaved.dart';
-import 'words.dart';
 
 /// `.field`: the label (550) above its control, 6 px apart; a `.hint` under it.
 class AppField extends StatelessWidget {
@@ -145,21 +145,22 @@ class _KeyFormState extends State<KeyForm> {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final p = widget.provider;
-    final page = keyPages[p.id];
+    // The app's key form: its placeholder and where to get a key (`providers.g.dart`).
+    final page = appProviders.where((a) => a.id == p.id).firstOrNull;
     return AppCard(
       child: Gapped(
         key: ValueKey('key-form-${p.id}'),
         gap: 14,
         children: [
           AppField(
-            label: 'API key',
+            label: page?.keyLabel ?? 'API key',
             child: TextBox(
               key: const ValueKey('key-input'),
               app: true,
               value: _key,
               obscure: !_shown,
-              placeholder: page?.placeholder,
-              semanticLabel: 'API key',
+              placeholder: page?.keyPlaceholder,
+              semanticLabel: page?.keyLabel ?? 'API key',
               keyboardType: TextInputType.visiblePassword,
               enabled: !_busy,
               onChanged: (v) => setState(() {
@@ -187,7 +188,7 @@ class _KeyFormState extends State<KeyForm> {
               ),
             ),
           if (page != null)
-            LinkLine('Where to get a key ↗', size: 15, onTap: () => widget.onOpenLink(page.url)),
+            LinkLine('Where to get a key ↗', size: 15, onTap: () => widget.onOpenLink(page.keyUrl)),
           Text(
             'To check the key, the app asks the provider for its list of models. Then the key is '
             'stored encrypted on this device.',

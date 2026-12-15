@@ -29,9 +29,6 @@ const approvalModes = ['autopilot', 'ask-writes', 'ask-all', 'read-only'];
 const chatSkins = ['default', 'glass'];
 const chatThemes = ['auto', 'light', 'dark'];
 
-/// A tier setting that follows the chosen model (`autoTiers`).
-const tierAuto = 'auto';
-
 /// The model's window when it is not known.
 const demoWindow = 128000;
 
@@ -189,9 +186,6 @@ class DemoSettings {
   /// The decision model answers the replanner's continue / finish. Needs a Google key.
   bool get decision => _v('decision');
 
-  /// 'auto', '' (none) or a model id.
-  String get tierLight => _v('tierLight');
-  String get tierStrong => _v('tierStrong');
   bool get showToolCalls => _v('showToolCalls');
   bool get showUsage => _v('showUsage');
 
@@ -261,8 +255,6 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   'helpers': true,
   'askUser': true,
   'decision': true,
-  'tierLight': tierAuto,
-  'tierStrong': tierAuto,
   'showToolCalls': true,
   'showUsage': true,
   'history': true,
@@ -320,8 +312,6 @@ bool _valid(String key, Object? value) => switch (key) {
         value.every((n) => n is String && skillNameRe.hasMatch(n)),
   'customSkills' =>
     value is List && value.length <= maxCustomSkills && value.every((s) => _skillOf(s) != null),
-  'tierLight' ||
-  'tierStrong' => value == tierAuto || value == '' || tierModels.any((m) => m.id == value),
   // Host names: short, and never a credential pasted into the wrong box.
   'egressAllow' => value is String && value.length <= 500 && findSecret(value) == null,
   'lang' => _oneOf(value, agentLabelLocales),
@@ -419,7 +409,8 @@ class ModelChoice {
     if (raw is! Map) return const ModelChoice();
     final ids = raw['customModelIds'];
     return ModelChoice(
-      id: raw['id'] is String ? raw['id'] as String : defaultModelId,
+      // An id of an earlier version (one entry per model) is its provider's entry now.
+      id: raw['id'] is String ? currentModelId(raw['id'] as String) : defaultModelId,
       customModelIds: {
         if (ids is Map)
           for (final e in ids.entries)

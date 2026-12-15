@@ -276,17 +276,9 @@ class DemoAppState extends State<DemoApp> {
     if (connected.isEmpty) return null;
     final listings = _listings.listingsOf(connected);
     final m = _model;
-    final operator = m.isCloud && !m.customEndpoint && connected.contains(_inUseId(m))
-        ? _inUseId(m)
-        : connected.first;
+    final operator = m.listed && connected.contains(_inUseId(m)) ? _inUseId(m)! : connected.first;
     final across = acrossOn(_listings.across, connected.length);
-    final r = resolveRoles(
-      operator: operator,
-      connected: connected,
-      listings: listings,
-      choices: _listings.choices,
-      across: across,
-    );
+    final r = _resolve(operator, connected, listings, across: across);
     final picks = r.picks;
     if (picks == null) return null;
     return RolesInput(
@@ -300,6 +292,22 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  ({RolePicks? picks, List<RoleFallback> fallbacks}) _resolve(
+    String operator,
+    List<String> connected,
+    List<ProviderListing> listings, {
+    required bool across,
+  }) {
+    final r = resolveRoles(
+      operator: operator,
+      connected: connected,
+      listings: listings,
+      choices: _listings.choices,
+      across: across,
+    );
+    return (picks: r.picks, fallbacks: r.fallbacks);
+  }
+
   String? _inUseId(ModelOption m) {
     for (final p in _providers) {
       if (p.kind == ProviderKind.cloud && p.modelsIn(_options).any((o) => o.id == m.id)) {
@@ -309,15 +317,24 @@ class DemoAppState extends State<DemoApp> {
     return null;
   }
 
-  /// The roles the agent runs on: only while the chat is on a cloud provider's model and that
-  /// provider's listing was read (else the model chosen, as before).
-  RolePicks? get _roles {
-    final m = _model;
-    if (!m.isCloud || m.customEndpoint) return null;
+  /// What answers in the chat (the app's `answering`): the three roles (Auto, or Auto across
+  /// providers), or the ONE model chosen in the chat's menu for everything (`effectivePicks`: a
+  /// chosen model that is gone falls back to Auto). Only while the chat is on a cloud provider and
+  /// that provider's listing was read.
+  ({RolePicks? picks, RoleModel? single})? get _answering => _answeringOn(_model);
+
+  /// [_answering] for the chat on [m] (the chip names the model the chat is still on while the
+  /// one chosen waits).
+  ({RolePicks? picks, RoleModel? single})? _answeringOn(ModelOption m) {
+    if (!m.listed) return null;
     final input = _rolesInput;
     if (input == null || !input.connected.contains(_inUseId(m))) return null;
-    return input.picks;
+    return effectivePicks(input.picks, singleRolePicks(input.listings, _listings.chatModel));
   }
+
+  /// The roles the agent runs on (see [_answering]); null: the model chosen (your own server, a
+  /// model on the device).
+  RolePicks? get _roles => _answering?.picks;
 
   Future<void> _loadMcp() async {
     await _deps.mcp.load();
@@ -362,6 +379,12 @@ class DemoAppState extends State<DemoApp> {
     // A new key under the same ref: the agent is built again with it.
     _built = '';
     _apply();
+    // A provider with a key and no listing yet (a key saved in its form): its listing is read.
+    for (final p in _cloudConnected) {
+      if (_listings.of(p) == null && !_listings.isReading(p)) {
+        unawaited(_refresh(p).catchError((Object _) {}));
+      }
+    }
   }
 
   void _changed() {
@@ -399,6 +422,8 @@ class DemoAppState extends State<DemoApp> {
         return _loader?.model;
       case ModelRuntime.cloud:
         if (_roles case final roles?) return _specOn(roles.medium.provider, roles.medium.model.id);
+        // A provider of the app runs on its listing's models: none until it is read.
+        if (m.listed) return null;
         final spec = modelSpecOf(m, _choice);
         if (spec == null) return null;
         final hasKey = _savedKeys?.contains(m.credentialRef) ?? false;
@@ -670,6 +695,157 @@ class DemoAppState extends State<DemoApp> {
       old?.dispose();
     }
     _apply();
+  }
+
+  // ── the chat's model menu (the app's composer quick menu) ─────────────────
+
+  /// A line of the roles' models (`rolesLine`): with [named], by provider.
+  String _rolesLine(RolePicks picks, {required bool named}) {
+    if (!named) return {for (final t in tiers) picks[t].model.label}.join(' · ');
+    final providers = {for (final t in tiers) picks[t].provider};
+    return [
+      for (final p in providers)
+        '${_nameOf(p)}: ${{for (final t in tiers)
+          if (picks[t].provider == p) picks[t].model.label}.join(', ')}',
+    ].join(' · ');
+  }
+
+  /// The model chip (the app's `ChatScreen` model chip and `modelOptions`): Auto, Auto across
+  /// providers (with more than one), each connected provider's models in a section (the roles
+  /// each has, as in the app), All models…; then your own server and the model on the device.
+  ComposerModelChip _modelChip(ModelOption model) {
+    final input = _rolesInput;
+    final answering = _answeringOn(model);
+    final options = <ComposerModelOption>[];
+    String? value;
+    String label = model.short;
+    String shortLabel = model.short;
+    if (input != null) {
+      final several = input.several;
+      final operator = input.connected.contains(_inUseId(model))
+          ? _inUseId(model)!
+          : input.connected.first;
+      final order = [operator, ...input.connected.where((p) => p != operator)];
+      final chosen = _listings.chatModel;
+      final plain = _resolve(operator, input.connected, input.listings, across: false).picks;
+      final wide = several
+          ? _resolve(operator, input.connected, input.listings, across: true).picks
+          : null;
+      final rows = menuRows(
+        providers: [
+          for (final p in order)
+            if (_listings.of(p) case final listing?)
+              (
+                provider: p,
+                eligible: [
+                  for (final l in chatList(
+                    p,
+                    listing.models,
+                    keep: [if (chosen?.provider == p) chosen!.id],
+                  ))
+                    l.model,
+                ],
+              ),
+        ],
+        picks: answering?.picks ?? input.picks,
+        chosen: chosen,
+      );
+      for (final row in rows) {
+        switch (row.kind) {
+          case 'auto':
+            options.add(
+              ComposerModelOption(
+                id: row.id,
+                label: 'Auto',
+                group: plain == null ? null : _rolesLine(plain, named: several),
+              ),
+            );
+          case 'across':
+            if (wide != null) {
+              options.add(
+                ComposerModelOption(
+                  id: row.id,
+                  label: 'Auto across providers',
+                  group: _rolesLine(wide, named: true),
+                ),
+              );
+            }
+          case 'model':
+            final roles = row.tiers ?? const [];
+            options.add(
+              ComposerModelOption(
+                id: row.id,
+                label: row.model!.label,
+                group: roles.isEmpty ? null : roles.map(tierName).join(' · '),
+                section: several ? _nameOf(row.provider!) : null,
+              ),
+            );
+          case 'all':
+            options.add(ComposerModelOption(id: row.id, label: 'All models…'));
+        }
+      }
+      if (model.listed && answering != null) {
+        final single = answering.single;
+        final one = single == null
+            ? null
+            : _listings.of(single.provider)?.models.where((m) => m.id == single.id).firstOrNull;
+        final acrossInUse = one == null && input.across && several;
+        value = one != null
+            ? quickModelId(single)
+            : acrossInUse
+            ? Quick.across
+            : Quick.auto;
+        label = one != null
+            ? '${_nameOf(single!.provider)} · ${one.label}'
+            : acrossInUse
+            ? 'Auto across providers'
+            : '${_nameOf(operator)} · Auto';
+        shortLabel = one != null
+            ? one.label
+            : acrossInUse
+            ? 'Auto · all'
+            : 'Auto';
+      }
+    }
+    for (final m in _options) {
+      if (m.listed || m.runtime == ModelRuntime.server) continue;
+      options.add(ComposerModelOption(id: m.id, label: m.label, section: m.group));
+    }
+    if (!model.listed) value = model.id;
+    return ComposerModelChip(
+      label: label,
+      shortLabel: shortLabel,
+      value: value,
+      options: options,
+      onSelect: _quickSelect,
+    );
+  }
+
+  /// A row of the chat's menu (the app's `onSelect`): Auto or Auto across providers clears the
+  /// one model and sets the switch; a model is the one model for everything, until an Auto is
+  /// chosen again; All models… opens the roles. The chat goes to the app's providers when it was
+  /// on your own server or the device. Your own server and the device are the model chosen.
+  void _quickSelect(String id) {
+    final q = parseQuickId(id);
+    final input = _rolesInput;
+    if (q == null || input == null) {
+      _selectModel(id);
+      return;
+    }
+    switch (q.kind) {
+      case 'all':
+        _open2(const (name: 'tiers', provider: null));
+        return;
+      case 'auto' || 'across':
+        unawaited(_listings.setAuto(across: q.kind == 'across'));
+      case 'model':
+        unawaited(_listings.setChatModel(q.choice!));
+      default:
+        return;
+    }
+    if (!_model.listed || !input.connected.contains(_inUseId(_model))) {
+      _selectModel(q.choice?.provider ?? input.connected.first);
+    }
   }
 
   void _connectServer(String address, {String? ask}) {
@@ -1298,6 +1474,15 @@ class DemoAppState extends State<DemoApp> {
               'Your choice, ${f.choice.id} (${_nameOf(f.choice.provider)}), is not available now, '
               'so Auto is used for this role.',
             ),
+          // The one model chosen in the chat's menu (`tiers.single`).
+          if (_answering?.single case final single?)
+            if (_listings.of(single.provider)?.models.where((m) => m.id == single.id).firstOrNull
+                case final one?)
+              AppNote(
+                'The chat is set to ${one.label} for everything. These three apply again when '
+                'you choose Auto in the chat.',
+                key: const ValueKey('single-model'),
+              ),
           if (several)
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
@@ -1565,7 +1750,6 @@ class DemoAppState extends State<DemoApp> {
                           'Until then the chat stays on ${on.short}.',
                           key: const ValueKey('still-on'),
                         ),
-                      _group(SettingsGroup.tiers, snapshot, remote),
                     ],
                   ),
                 ),
@@ -1807,21 +1991,10 @@ class DemoAppState extends State<DemoApp> {
         headerStart: brand,
         headerEnd: gear,
         headerStyle: headerStyle,
-        // The model chip switches the same model as Settings → Models: the agent is built
-        // again on the new one, the conversation kept.
-        model: c is RemoteAgentController
-            ? null
-            : ComposerModelChip(
-                label: model.short,
-                shortLabel: model.short,
-                value: model.id,
-                options: [
-                  for (final m in _options)
-                    if (m.runtime != ModelRuntime.server)
-                      ComposerModelOption(id: m.id, label: m.label, section: m.group),
-                ],
-                onSelect: _selectModel,
-              ),
+        // The model chip: the app's quick menu - Auto, Auto across providers, one model of any
+        // connected provider for everything, All models… - then your own server and the model
+        // on the device. The agent is built again on the choice, the conversation kept.
+        model: c is RemoteAgentController ? null : _modelChip(model),
         // The thinking chip: the controller's level for the NEXT run - the same setting as
         // Settings → Models → Advanced.
         showThinking: s.thinkingChip,
