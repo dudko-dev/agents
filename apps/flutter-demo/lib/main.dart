@@ -23,6 +23,7 @@ import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
 import 'engines/speech_plugin.dart';
 import 'oauth_client.dart';
+import 'backup/pick.dart';
 import 'skills/pick.dart';
 
 /// Where the MCP OAuth sign-in comes back: the web build's `auth.html` on this origin, an app
@@ -88,6 +89,8 @@ Future<void> main() async {
         recognizer: pluginRecognizerFactory(),
         options: {for (final name in _optionNames) name: ?_option(name)},
         pickSkillFile: pickSkillFile,
+        saveBackup: saveBackupFile,
+        pickBackup: pickBackupFile,
       ),
     ),
   );

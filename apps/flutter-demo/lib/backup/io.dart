@@ -14,8 +14,8 @@ import '../skills/import.dart';
 import '../skills/store.dart';
 import 'format.dart';
 import 'keys.dart';
-import 'restore.dart';
 import 'write.dart';
+import 'backup_section.dart';
 
 /// When the last backup was made (ms), kept beside the settings.
 Future<int?> readLastBackup(Database db) async {
@@ -26,7 +26,7 @@ Future<int?> readLastBackup(Database db) async {
 Future<void> writeLastBackup(Database db, int at) =>
     StoreRef<String, Object?>.main().record('lastBackup').put(db, at);
 
-class DemoBackupIo implements BackupSource, RestoreTarget {
+class DemoBackupIo implements BackupIo {
   DemoBackupIo({
     required this.db,
     required this.vault,

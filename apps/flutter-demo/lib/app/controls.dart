@@ -846,6 +846,7 @@ Future<bool> confirmDialog(
   required String confirm,
   bool danger = false,
   String cancel = 'Cancel',
+  ({String label, VoidCallback onPressed})? first,
 }) async {
   final look = DemoLook.read(context);
   final answer = await showGeneralDialog<bool>(
@@ -891,6 +892,19 @@ Future<bool> confirmDialog(
                           spacing: 10,
                           runSpacing: 10,
                           children: [
+                            // A way out before the answer ("Back up first"): the dialog closes,
+                            // then it runs.
+                            if (first case final f?)
+                              AppButton(
+                                key: const ValueKey('confirm-first'),
+                                label: f.label,
+                                small: true,
+                                primary: true,
+                                onPressed: () {
+                                  Navigator.of(dialogContext).pop(false);
+                                  f.onPressed();
+                                },
+                              ),
                             AppButton(
                               label: cancel,
                               small: true,
