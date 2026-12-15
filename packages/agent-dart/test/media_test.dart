@@ -391,6 +391,8 @@ void main() {
         final vfs = VirtualFileSystem();
         await vfs.write('/huge.png', png(5000, 5000));
         await vfs.write('/note.txt', 'text');
+        // A text file that reads as a picture once decoded is still a text file.
+        await vfs.write('/disguised.txt', base64Encode(png()));
         final tool = make(
           spy,
           config: MediaConfig(
@@ -398,7 +400,13 @@ void main() {
             files: vfs,
           ),
         ).tools[generateImageTool]!;
-        for (final path in ['/huge.png', '/note.txt', '/missing.png', '../../etc/passwd']) {
+        for (final path in [
+          '/huge.png',
+          '/note.txt',
+          '/disguised.txt',
+          '/missing.png',
+          '../../etc/passwd',
+        ]) {
           await expectLater(
             tool.execute!({
               'prompt': 'x',
