@@ -59,6 +59,11 @@ pub struct AgentTool {
     /// name and whether the child runs remotely. A graph of the Orchestrator mode may run a node
     /// on such a tool (its `worker`), through the tool's own call, gate included.
     pub subagent_worker: Option<crate::subagent::tool::SubagentWorkerMark>,
+    /// A tool that runs a run inside it (Node's `markJournalRerun`): with
+    /// `persistence.journal` its result is not recorded - on a replay it runs again, and the
+    /// run inside it replays from the journal (its calls are kept under this call's position).
+    /// `spawn_subagent` and an in-process subagent are marked.
+    pub journal_rerun: bool,
 }
 
 impl std::fmt::Debug for AgentTool {
@@ -115,6 +120,7 @@ where
         mcp: None,
         code_execution: false,
         subagent_worker: None,
+        journal_rerun: false,
     }
 }
 

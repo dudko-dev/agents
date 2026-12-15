@@ -93,13 +93,24 @@ pub(crate) struct PlanOutcome {
     pub failed: Option<String>,
 }
 
-fn to_steps(raw: Vec<Value>, cap: usize) -> Vec<PlanStep> {
-    raw.into_iter()
+fn to_steps(ctx: &RunCtx, raw: Vec<Value>, cap: usize) -> Vec<PlanStep> {
+    let given: Vec<(String, Value)> = raw
+        .into_iter()
         .filter_map(|s| {
             let description = s.get("description")?.as_str()?.trim().to_string();
             (!description.is_empty()).then_some((description, s))
         })
-        .take(cap.max(1))
+        .collect();
+    let cap = cap.max(1);
+    if given.len() > cap {
+        ctx.warn_event(&format!(
+            "[plan] model returned {} steps; truncated to hard cap {cap}",
+            given.len()
+        ));
+    }
+    given
+        .into_iter()
+        .take(cap)
         .enumerate()
         .map(|(i, (description, s))| PlanStep {
             id: format!("s{}", i + 1),
@@ -195,7 +206,7 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
                 return Ok(PlanOutcome {
                     plan: Plan {
                         thought: result.object["thought"].as_str().unwrap_or("").to_string(),
-                        steps: to_steps(steps.unwrap_or_default(), cap),
+                        steps: to_steps(ctx, steps.unwrap_or_default(), cap),
                     },
                     usage,
                     skills: strings(result.object.get("skills")),
@@ -260,6 +271,7 @@ pub(crate) async fn create_plan(ctx: &RunCtx, goal: &str) -> Result<PlanOutcome>
         plan: Plan {
             thought: parsed.reply,
             steps: to_steps(
+                ctx,
                 parsed
                     .plan
                     .into_iter()
@@ -558,6 +570,11 @@ pub(crate) async fn execute_step(
         } => Err(Error::Timeout(format!("The operation timed out after {limit} ms"))),
     };
     let looped = looped.map_err(|e| context_overflow_of(ctx.image_refusal(e, model), model))?;
+    // persistence.journal: a call of the loop's last round waits for a result from outside -
+    // the run parks here (no model call came after it to park on).
+    if let Some(journal) = &ctx.shared.journal {
+        journal.round_end()?;
+    }
     let finish_reason = looped.finish_reason.map(FinishReason::as_str);
     if let Some(cut) = ctx.cap_notice(Stage::Executor, finish_reason) {
         ctx.warn(&cut);

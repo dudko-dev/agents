@@ -46,10 +46,11 @@ pub mod tools;
 pub mod util;
 
 pub use agent::{
-    Agent, CloseOptions, ConversationTurn, JournalEntry, JournalError, JournalModelEntry,
-    JournalPart, JournalResponse, JournalToolEntry, MemoryRunJournal, MemoryRunStore,
-    QueuedMessage, RunControl, RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot,
-    RunStatus, SubagentInfo, UserUpdate, create_agent, create_run_control,
+    Agent, CloseOptions, ConversationTurn, JournalAnswerEntry, JournalApproval, JournalEntry,
+    JournalError, JournalModelEntry, JournalPart, JournalPendingEntry, JournalResponse,
+    JournalToolEntry, MemoryRunJournal, MemoryRunStore, ParkedItem, ParkedRun, QueuedMessage,
+    RunControl, RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot, RunStatus,
+    SubagentInfo, UserUpdate, create_agent, create_run_control, defer_result, park_answer_problem,
 };
 pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
 pub use config::{
@@ -67,6 +68,10 @@ pub use learning::{LearningConfig, MemorySkillStore, SkillStore};
 pub use limits::{LimitBreach, PerCallLimits, TokenLimits};
 pub use llm::model::LanguageModel;
 pub use loop_types::{Plan, PlanStep, StepResult, ToolCall, Usage};
+pub use memory::action_record::{
+    ActionRecorder, action_record_of, carried_action_records, clean_action_text,
+    neutralize_action_records, with_action_record,
+};
 pub use memory::compress::CompactionConfig;
 pub use memory::store::{ContextStore, MemoryStore, StoredMessage};
 pub use orchestrator::{
@@ -108,7 +113,8 @@ pub use tools::safe_fetch::{
 };
 pub use tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
 pub use tools::web_fetch::{
-    WEB_FETCH_TOOL, WebFetchOptions, create_egress_tools, create_web_fetch_tool, html_to_text,
+    WEB_FETCH_TOOL, WebFetchFn, WebFetchOptions, create_egress_tools, create_web_fetch_tool,
+    html_to_text,
 };
 pub use tools::web_search::{
     SearchConfig, SearchEngine, SearchFreshness, SearchOptions, SearchResult, WEB_SEARCH_TOOL,

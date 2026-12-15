@@ -25,6 +25,11 @@ import 'app/roles_screen.dart';
 import 'app/screens.dart';
 import 'app/unsaved.dart';
 import 'app/words.dart';
+import 'memory/cards.dart';
+import 'memory/notes_card.dart';
+import 'memory/store.dart';
+import 'memory/tools.dart';
+import 'memory/facts.dart';
 import 'chat_commands.dart';
 import 'device_models.dart';
 import 'mcp_screen.dart';
@@ -144,6 +149,12 @@ class DemoAppState extends State<DemoApp> {
 
   /// What the agent in [_controller] was built with; another key = build it again.
   String _built = '';
+
+  /// The assistant's notes (Settings → Memory), in the demo's database.
+  late final FactsStore _facts = FactsStore(_deps.db);
+
+  /// Why the last Undo of a memory card did not go through, by the card.
+  final Map<String, String> _undoProblems = {};
   bool _pending = false;
 
   /// The model the agent in [_controller] runs on (the chosen one may still wait for its key).
@@ -167,6 +178,7 @@ class DemoAppState extends State<DemoApp> {
     _deps.models?.addListener(_changed);
     _deps.models?.device.addListener(_changed);
     _listings.addListener(_listingsChanged);
+    _facts.addListener(_factsChanged);
     unawaited(_open());
   }
 
@@ -176,6 +188,7 @@ class DemoAppState extends State<DemoApp> {
     var choice = await _store.loadModel();
     final saved = await _readKeys();
     await _listings.load();
+    await _facts.load();
     // A link's options: for this visit, on top of what is kept.
     settings = settings.update({
       'preset': ?chatPresetIdOf(o['preset']),
@@ -446,7 +459,11 @@ class DemoAppState extends State<DemoApp> {
         memory: SembastContextStore(_deps.db),
         // The workspace's tools: the agent reads what was attached and writes reports, pages
         // and data the person opens from the chat.
-        tools: createFileTools(_files),
+        tools: {
+          ...createFileTools(_files),
+          // The assistant's notes, with memory on (the app's `remember_fact` / `forget_fact`).
+          if (_settings.learning) ...createMemoryTools(_facts),
+        },
       ),
       settings: _settings,
       effect: _effect,
@@ -454,9 +471,54 @@ class DemoAppState extends State<DemoApp> {
       notebook: SembastSkillStore(_deps.db),
       onDevice: onDevice,
     );
+    final memory = _settings.learning ? _withMemory(config) : config;
     final roles = _roles;
-    final withRoles = roles == null || onDevice ? config : _withRoles(config, roles);
+    final withRoles = roles == null || onDevice ? memory : _withRoles(memory, roles);
     return _settings.mcp ? _deps.mcp.applyTo(withRoles) : withRoles;
+  }
+
+  /// Memory on: the notes as the last part of the instruction (data, framed - `memoryInstruction`)
+  /// and the two note tools without a consent card (the chat's card shows each with Undo).
+  AgentConfig _withMemory(AgentConfig config) {
+    final approval = config.toolApproval;
+    return config.copyWith(
+      systemPrompt: memoryInstruction(_facts.list()),
+      toolApproval: ToolApprovalConfig(
+        mode: approval?.mode ?? ToolApprovalMode.autopilot,
+        rules: {...?approval?.rules, ...memoryApprovalRules},
+        onRequest: approval?.onRequest,
+        timeoutMs: approval?.timeoutMs,
+      ),
+    );
+  }
+
+  /// A note the assistant kept, changed or forgot: the package's card with Undo.
+  Widget? _memoryCard(ToolCallView call) {
+    final event = memoryEventOf(call);
+    if (event == null) return null;
+    final state = undoStateOf(event, _facts.list());
+    final key = '${event.kind.name}:${event.id}:${event.text}';
+    return MemoryCard(
+      key: ValueKey('memory-card-$key'),
+      kind: event.kind,
+      text: event.text,
+      undone: state == UndoState.undone,
+      problem: _undoProblems[key],
+      onUndo: state != UndoState.can
+          ? null
+          : () async {
+              final refused = await undoMemory(event, _facts);
+              if (!mounted) return null;
+              setState(() {
+                if (refused == null) {
+                  _undoProblems.remove(key);
+                } else {
+                  _undoProblems[key] = factProblemText(refused.problem!);
+                }
+              });
+              return null;
+            },
+    );
   }
 
   /// The roles as the app gives them to the core (`agent/build.ts`): Balanced runs the steps,
@@ -483,6 +545,14 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The notes changed (the assistant's tools, Settings, an Undo): the agent takes the new
+  /// instruction between runs, as the app's (a run's system prompt never changes under it).
+  void _factsChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_settings.learning) _apply();
+  }
+
   /// Bring the agent in line with the settings: build it again when something baked in at its
   /// creation changed (never in the middle of a run - then once the run ends), and hand the
   /// consent mode and the thinking level to the controller as they are.
@@ -499,6 +569,7 @@ class DemoAppState extends State<DemoApp> {
         ? ''
         : '${rebuildKeyOf(_settings, _effect, model, _choice)}|mcp${_settings.mcp ? _deps.mcp.version : 'off'}'
               '|roles${[for (final t in tiers) ?_roles?[t].key].join(',')}'
+              '|mem${_settings.learning ? _facts.rev : 'off'}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
       if (key != _built) {
@@ -863,6 +934,8 @@ class DemoAppState extends State<DemoApp> {
     _deps.models?.device.removeListener(_changed);
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
+    _facts.removeListener(_factsChanged);
+    _facts.dispose();
     _controller?.removeListener(_controllerChanged);
     _controller?.dispose();
     super.dispose();
@@ -982,8 +1055,8 @@ class DemoAppState extends State<DemoApp> {
       context,
       title: 'Delete everything on this device',
       text:
-          'Your keys, settings, chats, files, the lessons and the MCP servers are deleted from '
-          'this device. This cannot be undone.',
+          'Your keys, settings, chats, files, notes, lessons and MCP servers are deleted from this '
+          'device. This cannot be undone.',
       confirm: 'Delete everything',
       danger: true,
     );
@@ -998,6 +1071,7 @@ class DemoAppState extends State<DemoApp> {
     for (final name in getNonEmptyStoreNames(_deps.db).toList()) {
       await StoreRef<Object, Object?>(name).drop(_deps.db);
     }
+    await _facts.reload();
     if (!mounted) return;
     _listings.clear();
     final old = _controller;
@@ -1557,6 +1631,7 @@ class DemoAppState extends State<DemoApp> {
       onKeyChange: () => unawaited(_keysChanged()),
       lessons: snapshot?.learned ?? const [],
       onForget: c is LocalAgentController ? c.forgetSkill : null,
+      facts: remote ? null : _facts,
       remote: remote,
       onDevice: _model.runtime == ModelRuntime.device,
       fetchSkill: _deps.fetchSkill,
@@ -1898,6 +1973,8 @@ class DemoAppState extends State<DemoApp> {
         // A link of an answer opens in the platform's browser (a new tab on the web), as the
         // app's `target="_blank"`: only http(s) and mailto, on the person's tap.
         onOpenLink: (href) => _openLink(href, mail: true),
+        // The assistant's notes: each change a card with Undo (the app's memory cards).
+        toolCardBuilder: (context, call, _) => _memoryCard(call),
         // A run that failed says so in the app's words (`RunError`), never the provider's text;
         // one about the window or the output cap leads to that model's fine settings.
         contentBuilder: (context, m, fallback) => m.error ? _runError(context, c, m) : fallback,

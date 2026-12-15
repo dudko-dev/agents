@@ -71,6 +71,9 @@ pub trait SharedLimits: Send + Sync {
 pub(crate) struct OuterRun {
     pub root_run_id: String,
     pub shared_limits: Option<Arc<dyn SharedLimits>>,
+    /// The tool call of a journaled run this run is started from (a helper, an in-process
+    /// subagent): its calls go into that run's journal, under that call.
+    pub journal: Option<crate::agent::journal::JournalCall>,
 }
 
 type Warn = Arc<dyn Fn(String) + Send + Sync>;

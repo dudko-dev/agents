@@ -375,6 +375,7 @@ async fn run_agent(
                         approved: a.get("approved") == Some(&Value::Bool(true)),
                         reason: a.get("reason").and_then(Value::as_str).map(str::to_string),
                         remember: false,
+                        park: false,
                     },
                 })
             })

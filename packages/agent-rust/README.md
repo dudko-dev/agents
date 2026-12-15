@@ -116,7 +116,13 @@ failure, the step is reported as blocked and the replanner decides what is next.
   `ReadOnly`, rules with globs, "always allow", a time limit) and `ask_user` (a checked question,
   a checked answer, a cap per run). Waiting for a person does not count against a step's time.
 - **Memory**: `ContextStore` (`MemoryStore`), compaction of the history and of a long run's trace
-  (`compaction`, `context.compacted`).
+  (`compaction`, `context.compacted`). The runner keeps its own record of what a turn DID with
+  the answer - `[done: ...]` on the last line (`RunResult.action_record`, `ActionRecorder`,
+  `with_action_record`): the tools called and how each ended, files written, media made, a
+  helper by its role, a question by how it ended (never the person's words); cleaned, capped at
+  300 characters. A stopped or failed run keeps it under a sentence that says so; a look-alike
+  anyone else wrote (the user, a model, a summary) is made harmless; a compaction summary
+  carries the folded turns' records (the newest 900 characters).
 - **Attachments** (`RunOptions.images`, `RunOptions.files`: a `RunFile` of bytes, base64, a data
   URL or an http(s) URL): the planner, the executor and the synthesizer see them, each provider
   in its own shape (OpenAI `image_url` / `file`, Anthropic `image` / `document`, Gemini
@@ -494,6 +500,10 @@ goes through `SafeFetch` (the port of `safe-fetch.ts`, the same rules and codes)
   carry a secret. A refusal is the tool's error, so the model can choose another source.
 - **The gate**: `web_fetch` is read-only for the approval gate only when `allow` names the hosts
   it may reach - an open-internet GET can leak data through its URL, so it asks like a write.
+- `create_web_fetch_tool(&WebFetchOptions { policy, fetch })`: `fetch` (a `WebFetchFn`, the
+  Node core's `IWebFetchOptions.fetch`) is a fetch of your own, already bound to a policy,
+  used instead of the safe fetch - its response built with `SafeResponse::from_parts`. The
+  `policy` then only decides whether the tool is read-only.
 - A tool of your own named `web_fetch` in `tools` wins. A helper the model starts and a graph
   node never mount a `web_fetch` of their own: they reach the network only through their
   caller's tools, given by name.
@@ -620,8 +630,38 @@ cannot tell the difference; the hold is what keeps the promise for any consumer 
 `JournaledModel`'s stream that acts on a tool call as it arrives, and it is tested there, at the
 stream (`src/agent/journal.rs`).
 
-A helper's run (`spawn_subagent`) and a graph node's write no snapshot and no journal entry of
-their own: the store holds the run the host started, nothing else.
+A helper's run (`spawn_subagent`) and an in-process subagent's run write no snapshot of their
+own, and their calls go into the journal of the run the host started, under the call that
+started them (`<call position>/c<k>/...`): a resume runs that call again (it is not recorded
+itself), and the run inside it replays from the journal. A graph node's run is not journaled:
+the graph is replayed by its visits.
+
+### Parking a run
+
+With a journal a run can WAIT for something from outside it - a person's answer, a job's
+result - without holding a process: it parks, and a later resume goes on with the answer.
+
+- A tool returns `Err(defer_result(note))` (`deferResult()`): its call is on record as
+  pending (`kind: "pending"`), the model is not asked again, and at the end of the tool round
+  the run parks. A remote subagent's dispatch may answer the same. Without a journal (or for a
+  call the run's model did not ask for) the call fails instead, saying so.
+- The approval handler answers `ToolApprovalDecision::park()`: the question is on record with
+  a stable id (`tool.approval-resolved` with `parked: true`), and the run parks the same way.
+  Without a journal that is a denial ("cannot park: ...").
+- A helper's or an in-process subagent's call that parks parks the run that called it. An
+  in-process subagent parked by a journal of its own (the calling run has none) is an error: only
+  the run the host started can wait.
+- A parked run writes its snapshot with status `waiting` and `parked` (`ParkedRun`: `run_id`,
+  `items`, `at`) through `on_run_park` (default `on_step_complete`), emits `run.parked`
+  (`items`, `at`) and `run()` returns with `parked` and an empty `final_text`. That write is not
+  best-effort: a store that refuses it fails the run.
+- Resume with `resume_from_run_id` and `answers` (by item id): `{output}` or `{error}` for a
+  tool item, `{approved, reason?, remember?}` for an approval. They are checked before anything
+  of the resume happens: an id nothing waits for, a wrong shape, `answers` without a journal or a
+  `waiting` run resumed without one are errors (`park_answer_problem` is the check). An answer
+  goes on record (a tool entry `answered: true`, or an `answer` entry) before the run goes on;
+  an item without an answer parks the run again; an answer the resumed run never reached is
+  logged.
 
 ### Resuming a graph
 
@@ -739,8 +779,9 @@ deadline for the whole request).
 Nothing of these is in the public API, half-made or as a stub:
 
 - **Of MCP**: an `input_required` request other than an elicitation (sampling, roots) fails
-  the call, saying so - as in the Node core, which serves neither. An encrypted PEM key and the
-  Node core's `KeyObject` (a held key is a JWK or an unencrypted PEM here). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
+  the call, saying so - as in the Node core, which serves neither. The Node core's `KeyObject`
+  (a held key is a JWK or an unencrypted PEM here; a key a host decrypts itself signs through
+  its own `EnterpriseAssertionSigner`). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
   core's headless code has no part of it.
 - **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
   "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
@@ -750,31 +791,28 @@ Nothing of these is in the public API, half-made or as a stub:
   servers behind its tools), human nodes (the planner is told there is no
   person to hand a node to - as in the Node core).
 - **Of the gateway**: durable sessions, a turn that really parks and resumes, child streams
-  (static subagents, pipelines), visitor auth, the page context. **Of the journal**: the Node
-  core's `pending` / `answer` entries (a parked call), nested scopes (a helper's calls are not
-  journaled: on a resume the helper runs again; the Node core keeps them under the parent call's
-  position, with its rerun marks and parked calls, which is not ported - and a graph node's run
-  is not journaled in the Node core either: a resumed graph replays its recorded visits, which
-  is the graph resume named above). Of persistence: the runner's record of what a turn did (the
-  Node core's `actionRecord`, the `[done: ...]` mark kept with the answer in memory, a resumed
-  turn's earlier calls included) - a stored mark is READ (the note, the summary) but this crate
-  writes none. Of the shared limits: a remote subagent's calls (the Node core asks the calling
-  run's hooks over the worker's port; a remote child here is the host's dispatch).
+  (static subagents, pipelines), visitor auth, the page context. **Of the journal**: a model
+  call a tool makes inside its own call (the Node core's `.m<k>` positions: there is no ambient
+  run context in Rust), `ask_user` answered by parking (`{ park: true }` from the host's
+  handler), an MCP skill's consent card that parks, and the Node core's `outputSanitizer`
+  applied to a parked item's input. Of the shared limits: a subagent child's calls in a
+  worker thread (the Node core asks the calling run's hooks over the worker's port; there is
+  no worker isolation here, and a remote dispatch is the host's - the Node core asks no hooks
+  for it either).
 - Of the decision model: the Node core's `typesafe` provider (TypeSafe's own API) and
   `decisionModelFromAiSdk` (a decision model from a model object).
 - Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):
-  a child here runs in process or remote; `deferResult` from a remote dispatch (a parked
-  call); the journal's rerun mark of an in-process
-  child (its calls are not journaled: on a resume the call runs again, as a helper's does).
+  a child here runs in process or remote.
 - Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
   not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a
   tier's own output cap and context window (the browser core's: a model that knows its own
-  window - the Node core has none). Of prompt caching: Bedrock's cache points. Of the logger: the
-  Node core's `log` events for every stage (this crate emits them for an escalation and for
-  cleared tool results only).
-- Of web access: a host's own fetch for `web_fetch` (`IWebFetchOptions.fetch`: the tool always fetches through its own
-  `SafeFetch`). A tool that runs
+  window - the Node core has none). Of providers: Amazon Bedrock (and so its cache points; the
+  Node core's caching sets none either). Of the logger: the Node core's warnings as `log`
+  events (the browser core's logger-only warnings are kept; see "Where the Rust port differs"),
+  and its stage messages that belong to its own behaviour (unknown `suggestedTools` stripped, unknown skills dropped, a
+  thought rewritten mid-stream, `onStepStart`, `inputSanitizer`, signed thinking dropped) -
+  this crate's planner and executor do not do those things. A tool that runs
   code (the sandbox): none. On-device models, any UI, crates.io.
 
 ## Where the Rust port differs
@@ -812,7 +850,11 @@ Nothing of these is in the public API, half-made or as a stub:
   level into a budget), so a step's tool results are not cleared for it; the Node core's
   adaptive thinking allows the edit.
 - **The logger is a function** `(level, message)` with `log_level`, as in the Dart port; a
-  warning goes to `on_warning` and to the logger.
+  warning goes to `on_warning` and to the logger - not to the events, as in the browser core
+  (agent-protocol's core scenarios pin it: the output-cap notice). The Node core's own stage
+  messages this crate has the behaviour for are `log` events too: the planner's hard cap
+  (`[plan] model returned N steps; truncated to hard cap C`, warn) and a resume's
+  `[resume] continuing run ...` (info).
 - **Optional config fields are `Option`s**; enums replace the TypeScript unions of strings and
   booleans (`Planning::Auto` for `planning: 'auto'`, `Synthesize`, `ToolSelectionStrategy`,
   `ToolApprovalMode`); their wire names are unchanged.
@@ -823,9 +865,10 @@ Nothing of these is in the public API, half-made or as a stub:
   persistence.loadRun" arises here only with no persistence at all, and their warning for a
   store with neither resume hook does not exist. `RunOptions.run_id` is checked (1-128 of
   `[A-Za-z0-9_-]`) on every run that gives one, with or without a store. `SubagentInfo` has no `profile` (static subagents are not ported).
-- **The call journal** records `model` and `tool` entries only; a model entry's stage is the
-  model slot (`planner`, `executor`, `synthesizer`); a tool's whole result is kept; `spawn_subagent`
-  is a built-in here and runs again on a resume. `RunSnapshot.history` (the conversation, written
+- **The call journal**: a model entry's stage is the model slot (`planner`, `executor`,
+  `synthesizer`); a tool's whole result is kept. A tool that runs a run inside it is marked
+  with `AgentTool::journal_rerun` (the Node core's `markJournalRerun`). A parked approval's
+  request has no `runId` (the item's place is the run that parked). `RunSnapshot.history` (the conversation, written
   only with a journal) is this crate's addition: the other cores ignore the field.
 - **Elicitation's settings cannot be wrong**: `McpElicitationOptions` takes `Option<NonZeroU32>`
   caps and a `u64` time limit, so the other cores' configuration errors have nothing to refuse
@@ -858,7 +901,9 @@ Nothing of these is in the public API, half-made or as a stub:
   `EnterprisePrivateKey` (a JWK, or a PEM in PKCS#8, SEC1 or PKCS#1; signed by `ring`, and a
   P-521 key - ES512 - by RustCrypto's `p521`, which `ring` has not) where the Node core takes
   `privateKey` (a JWK, any PEM, a `KeyObject`) and signs with `node:crypto`. An encrypted PEM is
-  refused.
+  refused - as `createPrivateKey` refuses one without a passphrase in the Node core, where the
+  host decrypts it into a `KeyObject`; here the host signs with its own
+  `EnterpriseAssertionSigner`.
 - **A stdio server's process is ended as the MCP SDK ends it** - its stdin closed, 2 s, `SIGTERM`
   (Unix, through the `nix` crate), 2 s, a kill - and a dropped connection kills it at once; the
   SDK has no such notion. On Windows there is no `SIGTERM`: the kill follows the first grace. A stdout line is bounded (10 MB, the

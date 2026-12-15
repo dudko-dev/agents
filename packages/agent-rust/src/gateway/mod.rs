@@ -347,6 +347,7 @@ fn session_config(base: &AgentConfig, session: &Arc<Session>) -> AgentConfig {
                             .get("reason")
                             .and_then(Value::as_str)
                             .map(str::to_string),
+                        park: false,
                         // Every call is decided on its own: the answer cannot widen the gate.
                         remember: false,
                     })

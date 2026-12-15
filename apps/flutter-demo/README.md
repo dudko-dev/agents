@@ -53,7 +53,13 @@ has (the app's Images, Web search and Voice are not here yet):
   and the chat is on Google); and Advanced: thinking, tokens / run, tool calls
   / run, steps / run, rounds / step, the context window, auto-compact, and "skip the replanner
   and the final answer".
-- **Memory**: learning (the notebook of lessons, listed with Forget; `save_skill` asks first).
+- **Memory**: "Remember between chats", one switch for the assistant's notes and its lessons, as
+  the app's. Notes (`lib/memory/`): short lines it keeps with `remember_fact` / `forget_fact` (no
+  consent card; each change is a card in the chat with Undo), or that you add yourself. They are
+  checked before they are kept (one clean line, no password or key, no card number, a note kept
+  once, at most 100 notes of 300 characters and ~4,000 tokens) and go to the model with every
+  request as data, framed. Lessons: the notebook, listed with Forget (`save_skill` asks first).
+  Also: Delete per note, and Forget everything.
 - **Skills**: switch a skill on or off, paste a `SKILL.md` or import one from an https address.
   An imported file is data: at most 20,000 characters, no redirect followed, nothing its text
   names is read, and a text with a credential in it is refused.
@@ -70,7 +76,7 @@ has (the app's Images, Web search and Voice are not here yet):
   usage, saved chats, the files panel, the message limit, the thinking chip, attachments,
   dictation, slash commands, `/orchestrate`, the context meter: off takes the feature away),
   Reset the settings, and Delete everything on this device (the keys, the settings, the chats,
-  the files, the lessons, the MCP servers).
+  the files, the notes and lessons, the MCP servers).
 
 The settings and the chosen model are kept in the app's database on the device (sembast) and
 come back at the next start (the record is versioned: an older one is read with the new switches

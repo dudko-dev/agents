@@ -11,19 +11,13 @@ import '../abort.dart';
 import '../caching.dart';
 import '../json.dart';
 import '../llm/model.dart';
+import '../llm/preserved_thinking.dart';
 import '../loop_types.dart';
+import '../thinking.dart';
+import 'anthropic_thinking.dart';
 import 'http_util.dart';
 
-/// The thinking budget a portable level stands for when no `budgetTokens` is given (the port's
-/// table: the AI SDK leaves it to its own adapter).
-const anthropicLevelBudgets = {
-  'minimal': 1024,
-  'low': 2048,
-  'medium': 8192,
-  'high': 16384,
-  'xhigh': 32768,
-  'max': 49152,
-};
+export 'anthropic_thinking.dart' show anthropicLevelBudgets;
 
 /// The opt-in header Anthropic's API needs to answer a browser's call (CORS): the registry and
 /// the model listing send it on every platform, as the web core does.
@@ -31,7 +25,7 @@ const anthropicBrowserAccess = {'anthropic-dangerous-direct-browser-access': 'tr
 
 const _jsonTool = 'json';
 
-class AnthropicModel extends LanguageModel {
+class AnthropicModel extends LanguageModel implements ThinkingModeModel {
   AnthropicModel({
     required this.modelId,
     this.apiKey,
@@ -66,19 +60,44 @@ class AnthropicModel extends LanguageModel {
     ...headers,
   };
 
-  int? _thinkingBudget(ModelCallOptions o) {
-    final t = asObject(o.providerOptions?['anthropic']?['thinking']);
-    if (t != null && t['type'] == 'enabled') {
-      return (t['budgetTokens'] as num?)?.toInt() ?? (t['budget_tokens'] as num?)?.toInt();
-    }
-    final level = o.reasoning;
-    if (level == null || level == 'none' || level == 'provider-default') return null;
-    return anthropicLevelBudgets[level];
+  /// What a call sends about thinking (`anthropic_thinking.dart`): the portable level and the
+  /// host's `providerOptions.anthropic.thinking` / `effort`, as the model takes them.
+  AnthropicThinkingRequest thinkingRequest({
+    String? reasoning,
+    Map<String, Map<String, Object?>>? providerOptions,
+  }) {
+    final options = providerOptions?['anthropic'];
+    final effort = options?['effort'];
+    return resolveAnthropicThinking(
+      modelId,
+      reasoning: reasoning,
+      thinking: asObject(options?['thinking']),
+      effort: effort is String ? effort : null,
+    );
+  }
+
+  @override
+  String? thinkingModeFor({String? reasoning, Map<String, Map<String, Object?>>? providerOptions}) {
+    final t = thinkingRequest(reasoning: reasoning, providerOptions: providerOptions);
+    if (t.type == 'enabled') return 'enabled';
+    if (t.isAdaptive || (t.thinking == null && reasonsByDefault(modelId))) return 'adaptive';
+    return null;
   }
 
   /// The request body (public for tests).
   Map<String, Object?> requestBody(ModelCallOptions o, {required bool stream}) {
-    final budget = _thinkingBudget(o);
+    final thinking = thinkingRequest(reasoning: o.reasoning, providerOptions: o.providerOptions);
+    final row = anthropicThinkingModel(modelId);
+    final budget = thinking.budgetTokens;
+    // Claude 5 thinks adaptively when `thinking` is left out (`reasonsByDefault`).
+    final adaptive =
+        thinking.isAdaptive || (thinking.thinking == null && reasonsByDefault(modelId));
+    final thinks = adaptive || thinking.type == 'enabled';
+    // No cap asked for: a model that thinks adaptively gets its own output limit (the SDK's
+    // default), so the thinking does not eat a small default; a budget is added on top.
+    var maxTokens =
+        (o.maxOutputTokens ?? (adaptive ? row.maxOutputTokens : defaultMaxTokens)) + (budget ?? 0);
+    if (row.known && maxTokens > row.maxOutputTokens) maxTokens = row.maxOutputTokens;
     final json = o.responseFormat != null;
     // The cache lifetime the agent asked for (`promptCaching.ttl`), on every breakpoint.
     final asked = asObject(o.providerOptions?['anthropic']?['cacheControl'])?['ttl'];
@@ -110,12 +129,17 @@ class AnthropicModel extends LanguageModel {
     ];
     final extra = Map<String, Object?>.of(o.providerOptions?['anthropic'] ?? const {})
       ..remove('thinking')
+      ..remove('effort')
       ..remove('cacheControl');
+    final outputConfig = thinking.effort == null
+        ? null
+        : {...?asObject(extra.remove('output_config')), 'effort': thinking.effort};
     return compact({
       'model': modelId,
-      'max_tokens': (o.maxOutputTokens ?? defaultMaxTokens) + (budget ?? 0),
-      'temperature': budget != null ? null : o.temperature,
-      'thinking': budget == null ? null : {'type': 'enabled', 'budget_tokens': budget},
+      'max_tokens': maxTokens,
+      // Refused while the model thinks, and by the models that take no sampling at all.
+      'temperature': thinks || row.rejectsSampling ? null : o.temperature,
+      'thinking': thinking.thinking,
       'system': o.system == null || o.system!.isEmpty
           ? null
           : [
@@ -132,6 +156,7 @@ class AnthropicModel extends LanguageModel {
           : (tools.isEmpty ? null : _toolChoice(o.toolChoice)),
       if (stream) 'stream': true,
       ...extra,
+      'output_config': outputConfig,
     });
   }
 

@@ -725,6 +725,7 @@ pub(crate) async fn acquire_mcp_skill(
                         approved,
                         reason: reason.map(str::to_string),
                         automatic,
+                        parked: false,
                     })
                 },
             },

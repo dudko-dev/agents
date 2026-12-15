@@ -2,7 +2,9 @@
 
 use super::context::{ExecutorTiers, RunCtx, TierModel};
 use super::control::RunControl;
-use super::journal::{JournalScope, JournaledModel, load_journal};
+use super::journal::{
+    JournalScope, JournaledModel, ParkedItem, ParkedRun, check_no_journal, load_journal,
+};
 use super::lifecycle::{AgentInner, AgentSlot, Carry, CloseOptions, Remake, tools_changed_handler};
 use super::persistence::ConversationTurn;
 use super::persistence::{
@@ -28,6 +30,7 @@ use crate::limits::{LimitBreach, check_limits};
 use crate::llm::model::LanguageModel;
 use crate::llm::model::model_label;
 use crate::loop_types::{Plan, PlanStep, StepResult, ToolCall, Usage};
+use crate::memory::action_record::{ActionRecorder, neutralize_action_records, with_action_record};
 use crate::memory::compress::{
     CompressOptions, compact_steps, compress_history, estimate_messages_tokens, estimate_tokens,
 };
@@ -75,9 +78,9 @@ use crate::util::{clip, clip_for_log, len16, now_ms, random_uuid};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::json;
-use std::collections::BTreeMap;
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -105,6 +108,14 @@ pub struct RunResult {
     /// With `RunOptions::control`: the messages that came too late to be delivered.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub undelivered: Option<Vec<String>>,
+    /// The runner's record of what the turn did ("[done: ...]"), kept in `memory` with the
+    /// answer (`with_action_record`). `None` when no tool ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub action_record: Option<String>,
+    /// The run parked (`persistence.journal`): what it waits for. Resume it with
+    /// `resume_from_run_id` and `answers`; `final_text` is empty.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parked: Option<ParkedRun>,
 }
 
 /// The options of one run.
@@ -139,6 +150,11 @@ pub struct RunOptions {
     pub images: Vec<RunFile>,
     /// Other attachments (PDFs, text files), under the same rules, per kind.
     pub files: Vec<RunFile>,
+    /// With `resume_from_run_id` of a parked run: the answers to what it waits for, by item id
+    /// (`RunResult::parked`'s items) - an approval `{approved, reason?, remember?}`, a deferred
+    /// tool call's result `{output}` or `{error}`. Checked before anything of the resume
+    /// happens: an unknown id or a bad shape refuses it. Needs `config.persistence.journal`.
+    pub answers: Option<HashMap<String, serde_json::Value>>,
 }
 
 pub(crate) struct Core {
@@ -680,6 +696,8 @@ fn outer_of(config: &AgentConfig, run_id: &str) -> OuterRun {
             .shared_limits
             .clone()
             .or_else(|| outer.and_then(|o| o.shared_limits.clone())),
+        // Per tool call: set where a run is started from one.
+        journal: None,
     }
 }
 
@@ -786,6 +804,10 @@ struct Run<'a> {
     attached_mark: String,
     /// Escalations made in this run (a resume starts from its checkpoint's).
     escalations: u32,
+    /// What the turn did, from its events: kept in memory with the answer.
+    actions: Arc<Mutex<ActionRecorder>>,
+    /// The assistant's turn is in memory (once a run).
+    turn_kept: AtomicBool,
 }
 
 /// Where the step loop stands: what a checkpoint is made of.
@@ -869,6 +891,7 @@ impl Run<'_> {
             text: None,
             error: None,
             completed_at: None,
+            parked: None,
         }
     }
 
@@ -962,6 +985,24 @@ impl Run<'_> {
                 .append(&self.session, StoredMessage::new(role, content))
                 .await;
         }
+    }
+
+    /// The assistant's turn as memory keeps it: the answer and, on its last line, the runner's
+    /// record of what the turn did. A turn that ended without an answer (stopped, failed) keeps
+    /// its record too - when a tool ran; with none there is nothing to keep. Once a run.
+    async fn remember_turn(&self, answer: &str, ended: Option<&str>) -> Option<String> {
+        let record = self.actions.lock().unwrap().record();
+        if self.turn_kept.swap(true, Ordering::SeqCst) {
+            return record;
+        }
+        if !answer.is_empty() || record.is_some() {
+            self.remember(
+                "assistant",
+                &with_action_record(answer, record.as_deref(), ended),
+            )
+            .await;
+        }
+        record
     }
 
     fn compress_options(&self, by_tokens: bool) -> CompressOptions {
@@ -1249,13 +1290,30 @@ impl Agent {
             skills: vec![],
             budget_exceeded: None,
             undelivered: None,
+            action_record: None,
+            parked: None,
         };
         if goal.is_empty() {
             return Ok(result);
         }
         // The call journal: read BEFORE the attempt is recorded - a store that cannot hand the
-        // journal over refuses the resume, and the refused resume leaves no trace.
-        let journal_hook = persistence.as_ref().and_then(|p| p.journal());
+        // journal over refuses the resume, and an answer that cannot be taken refuses it too:
+        // the refused resume leaves no trace. A run started from a tool call of a journaled run
+        // (a helper, an in-process subagent) gets a scope of its own in that run's journal.
+        let outer_call = config.outer_run.as_ref().and_then(|o| o.journal.clone());
+        let journal_hook = match &outer_call {
+            Some(_) => None,
+            None => persistence.as_ref().and_then(|p| p.journal()),
+        };
+        if journal_hook.is_none() && outer_call.is_none() {
+            check_no_journal(
+                &run_id,
+                resumed
+                    .as_ref()
+                    .is_some_and(|r| r.status == RunStatus::Waiting),
+                options.answers.as_ref(),
+            )?;
+        }
         let recorded = match (&journal_hook, &resumed) {
             (Some(hook), Some(r)) => {
                 let warn = config.on_warning.clone();
@@ -1268,6 +1326,34 @@ impl Agent {
             }
             _ => vec![],
         };
+        let host_cancel = options.cancel.clone().unwrap_or_default();
+        // With a journal the run has a token of its own under the host's: an append that fails
+        // or a park stops the run without cancelling what the host passed.
+        // So has a run under a lease: a lost lease stops the run at once, its tools included.
+        let cancel = match (&journal_hook, &outer_call, &leased) {
+            (None, None, None) => host_cancel.clone(),
+            _ => host_cancel.child_token(),
+        };
+        let journal = match (journal_hook, &outer_call) {
+            (_, Some(call)) => Some(Arc::new(JournalScope::nested(call, cancel.clone()))),
+            (Some(hook), None) => {
+                let parked = resumed
+                    .as_ref()
+                    .filter(|r| r.status == RunStatus::Waiting)
+                    .and_then(|r| r.parked.as_ref())
+                    .map_or(&[][..], |p| p.items.as_slice());
+                Some(Arc::new(JournalScope::open(
+                    hook,
+                    &run_id,
+                    attempt,
+                    recorded,
+                    parked,
+                    options.answers.as_ref(),
+                    cancel.clone(),
+                )?))
+            }
+            (None, None) => None,
+        };
         // The resumed attempt goes on record before it says anything: a crash before its first
         // checkpoint must not let the next resume reuse the number.
         if let (Some(store), Some(r)) = (&persistence, &resumed) {
@@ -1279,28 +1365,22 @@ impl Agent {
             result.applied = r.applied;
             result.plan = r.plan.clone();
         }
-        let host_cancel = options.cancel.clone().unwrap_or_default();
-        // With a journal the run has a token of its own under the host's: an append that fails
-        // stops the run without cancelling what the host passed.
-        // So has a run under a lease: a lost lease stops the run at once, its tools included.
-        let cancel = match (&journal_hook, &leased) {
-            (None, None) => host_cancel.clone(),
-            _ => host_cancel.child_token(),
-        };
-        let journal = journal_hook.map(|hook| {
-            Arc::new(JournalScope::new(
-                hook,
-                &run_id,
-                attempt,
-                recorded,
-                cancel.clone(),
-            ))
-        });
         let person_answers = Arc::new(AtomicU64::new(0));
         let seq = Arc::new(AtomicU64::new(0));
+        // What the turn DID, read from its own events as they are emitted (and, resuming, from
+        // the calls of the steps already done): memory keeps it with the answer.
+        let actions = Arc::new(Mutex::new(ActionRecorder::new(None)));
+        if let Some(r) = &resumed {
+            let mut a = actions.lock().unwrap();
+            for call in r.trace.iter().flat_map(|t| &t.tool_calls) {
+                a.add(call);
+            }
+        }
         let emit_tagged: TaggedEmit = {
             let (on_event, answers) = (options.on_event.clone(), person_answers.clone());
+            let actions = actions.clone();
             Arc::new(move |event: AgentEvent, tag: Option<&NodeTag>| {
+                actions.lock().unwrap().observe(&event);
                 if let AgentEvent::UserQuestionAnswered {
                     automatic: false,
                     action,
@@ -1603,6 +1683,8 @@ impl Agent {
             boundary: None,
             attached_mark: attached_mark(&files),
             escalations: 0,
+            actions: actions.clone(),
+            turn_kept: AtomicBool::new(false),
         };
         run.escalations = run
             .resumed
@@ -1617,6 +1699,19 @@ impl Agent {
                 remaining_steps: r.remaining.len(),
             }),
         });
+        if let Some(r) = &run.resumed {
+            run.ctx.log(
+                "info",
+                &format!(
+                    "[resume] continuing run {} from step {}/{} (iterations={}, revisions={})",
+                    r.run_id,
+                    r.trace.len(),
+                    r.trace.len() + r.remaining.len(),
+                    r.iterations,
+                    r.revisions
+                ),
+            );
+        }
         if let Some(port) = &port {
             port.attach(emit.clone());
         }
@@ -1657,6 +1752,20 @@ impl Agent {
             None => outcome,
         };
         let journal_failed = matches!(&outcome, Err(Error::Journal(_)));
+        if !journal_failed && let Some(j) = &journal {
+            // A run inside a tool call that parked just ends: the call above it parks the run.
+            if j.is_nested() && j.scope_parked() {
+                return Err(Error::RunParked);
+            }
+            if let Some(items) = j.parked_items() {
+                result.usage = *usage.lock().unwrap();
+                let mut parked = run.park(items, &progress, result).await;
+                if let (Some(port), Ok(r)) = (&port, &mut parked) {
+                    r.undelivered = Some(port.detach());
+                }
+                return parked;
+            }
+        }
         match outcome {
             Ok(()) => {}
             Err(_) if !journal_failed && cancel.is_cancelled() => {
@@ -1672,6 +1781,11 @@ impl Agent {
                 result.final_text = err.to_string();
                 failure = Some(err.to_string());
             }
+        }
+        // A run that ended without its answer keeps what it did in memory too.
+        if result.stopped || failure.is_some() {
+            let ended = if result.stopped { "stopped" } else { "failed" };
+            result.action_record = run.remember_turn("", Some(ended)).await;
         }
         // The run is over: whatever is still queued comes back to the caller.
         if let Some(port) = &port {
@@ -1703,6 +1817,71 @@ impl Agent {
 }
 
 impl Run<'_> {
+    /// The run parks: what its round waits for goes on record (status `waiting`, the run as it
+    /// stood when the step began), and `run()` returns with it. A park that is not on record
+    /// could not be resumed with its answers: then the run fails.
+    async fn park(
+        &mut self,
+        items: Vec<ParkedItem>,
+        p: &Progress,
+        mut result: RunResult,
+    ) -> Result<RunResult> {
+        let run_id = result.run_id.clone();
+        let parked = ParkedRun {
+            run_id: run_id.clone(),
+            items,
+            at: now_ms(),
+        };
+        let mut snapshot = self
+            .boundary
+            .take()
+            .unwrap_or_else(|| self.snapshot(p, &result, RunStatus::Executing));
+        snapshot.status = RunStatus::Waiting;
+        snapshot.text = None;
+        snapshot.error = None;
+        snapshot.completed_at = None;
+        // What the user said during the step is kept: forgetting it would be worse than a
+        // replay that diverges on it.
+        let updates = self.updates.lock().unwrap().clone();
+        snapshot.user_updates = (!updates.is_empty()).then_some(updates);
+        snapshot.parked = Some(parked.clone());
+        if let Some(store) = &self.persistence
+            && let Err(err) = store.on_run_park(&snapshot).await
+        {
+            let message = format!(
+                "[park] persistence.onRunPark threw while parking run {run_id}; the run could not park: {err}"
+            );
+            (self.ctx.emit)(AgentEvent::Error {
+                phase: "execute".into(),
+                error: message.clone(),
+                code: None,
+            });
+            let mut failed = snapshot.clone();
+            failed.status = RunStatus::Failed;
+            failed.parked = None;
+            failed.error = Some(message.clone());
+            failed.completed_at = Some(now_ms());
+            self.persist("onRunComplete", failed).await;
+            return Err(Error::msg(message));
+        }
+        if let Some(journal) = &self.journal {
+            for id in journal.unused_answers() {
+                self.ctx.log("warn", &format!(
+                    "[resume] the answer for \"{id}\" was not used: the run did not come to that item again (its replay diverged before it)"
+                ));
+            }
+        }
+        (self.ctx.emit)(AgentEvent::RunParked {
+            items: parked.items.clone(),
+            at: parked.at,
+        });
+        result.trace = snapshot.trace.clone();
+        result.steps = result.trace.len() as u32;
+        result.final_text = String::new();
+        result.parked = Some(parked);
+        Ok(result)
+    }
+
     fn check_abort(&self) -> Result<()> {
         if self.ctx.aborted() {
             Err(Error::aborted())
@@ -1783,7 +1962,7 @@ impl Run<'_> {
             self.ctx.attachments_note = Some(PROMPTS__NO_ATTACHMENT_NOTE.to_string());
         }
         if resumed.is_none() {
-            let said = format!("{goal}{}", self.attached_mark);
+            let said = format!("{}{}", neutralize_action_records(goal), self.attached_mark);
             self.remember("user", &said).await;
         }
         // A resumed run's skills are active again; an MCP server's is read (verified, let in)
@@ -1966,7 +2145,7 @@ impl Run<'_> {
             emit(AgentEvent::Final {
                 text: direct.text.clone(),
             });
-            self.remember("assistant", &direct.text).await;
+            result.action_record = self.remember_turn(&direct.text, None).await;
             result.final_text = direct.text;
             return Ok(());
         }
@@ -2625,7 +2804,7 @@ impl Run<'_> {
         emit(AgentEvent::Final {
             text: summary.clone(),
         });
-        self.remember("assistant", &summary).await;
+        result.action_record = self.remember_turn(&summary, None).await;
         result.final_text = summary;
 
         if let Some(memory) = &self.memory

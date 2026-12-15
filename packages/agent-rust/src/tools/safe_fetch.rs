@@ -926,6 +926,39 @@ impl std::fmt::Debug for SafeResponse {
 }
 
 impl SafeResponse {
+    /// A response a host's own fetch made (`WebFetchOptions::fetch`), its body whole and
+    /// already decoded. Header names are taken lower-case.
+    pub fn from_parts(
+        status: u16,
+        url: impl Into<String>,
+        headers: Vec<(String, String)>,
+        body: Vec<u8>,
+    ) -> Self {
+        let seen = body.len() as u64;
+        SafeResponse {
+            status,
+            status_text: String::new(),
+            headers: headers
+                .into_iter()
+                .map(|(k, v)| (k.to_lowercase(), v))
+                .collect(),
+            url: url.into(),
+            inner: None,
+            decoder: Decoder::Identity,
+            sink: CappedSink(Arc::new(Mutex::new(CapState {
+                out: body,
+                seen,
+                max: u64::MAX,
+                over: false,
+            }))),
+            finished: false,
+            max: u64::MAX,
+            deadline: Instant::now() + Duration::from_secs(24 * 3600),
+            timeout_ms: 0,
+            cancel: None,
+        }
+    }
+
     pub fn status(&self) -> u16 {
         self.status
     }
