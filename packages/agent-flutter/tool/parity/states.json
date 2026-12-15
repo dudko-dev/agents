@@ -1,0 +1,1260 @@
+{
+  "states": {
+    "empty": {
+      "events": []
+    },
+    "conversation": {
+      "events": [
+        {
+          "type": "run.start",
+          "goal": "Where is my order 42? Please check the warehouse too."
+        },
+        {
+          "type": "plan.created",
+          "plan": {
+            "thought": "Three steps.",
+            "steps": [
+              {
+                "id": "s1",
+                "description": "Look up the order",
+                "expectedOutcome": "Its state"
+              },
+              {
+                "id": "s2",
+                "description": "Check the warehouse stock for the order and its boxes"
+              },
+              {
+                "id": "s3",
+                "description": "Write the answer"
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "index": 1,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.reasoning-delta",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "delta": "The order id is 42."
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "input": {
+            "id": 42,
+            "fields": [
+              "state",
+              "warehouse",
+              "eta"
+            ]
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "ok": true,
+          "output": {
+            "state": "shipped",
+            "warehouse": "Minsk",
+            "eta": "2026-12-12"
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "result": {
+            "summary": "Shipped.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "lookup_order",
+                "input": {
+                  "id": 42,
+                  "fields": [
+                    "state",
+                    "warehouse",
+                    "eta"
+                  ]
+                },
+                "output": {
+                  "state": "shipped"
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "index": 2,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "ok": false,
+          "output": "The warehouse service did not answer."
+        },
+        {
+          "type": "step.escalated",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "from": "light",
+          "to": "strong",
+          "model": "gemini-3.5-pro",
+          "reason": "tool-failed"
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "ok": true,
+          "output": {
+            "boxes": 2
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "result": {
+            "summary": "Two boxes in Minsk.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "warehouse_stock",
+                "input": {
+                  "order": 42
+                },
+                "output": "no answer",
+                "ok": false
+              },
+              {
+                "name": "warehouse_stock",
+                "input": {
+                  "order": 42
+                },
+                "output": {
+                  "boxes": 2
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s3",
+            "description": "Write the answer"
+          },
+          "index": 3,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s3",
+            "description": "Write the answer"
+          },
+          "result": {
+            "summary": "Answer written.",
+            "blocked": false,
+            "toolCalls": []
+          }
+        },
+        {
+          "type": "final",
+          "text": "Order 42 is shipped from Minsk in two boxes and arrives on 12 December."
+        },
+        {
+          "type": "usage",
+          "usage": {
+            "inputTokens": 12345,
+            "outputTokens": 456,
+            "totalTokens": 12801,
+            "reasoningTokens": 120,
+            "cachedInputTokens": 9000
+          }
+        }
+      ],
+      "context": 200000,
+      "usage": true
+    },
+    "running": {
+      "events": [
+        {
+          "type": "run.start",
+          "goal": "Research two things.",
+          "runId": "run-1"
+        },
+        {
+          "type": "plan.created",
+          "plan": {
+            "thought": "Two steps.",
+            "steps": [
+              {
+                "id": "s1",
+                "description": "Look up the order",
+                "expectedOutcome": "Its state"
+              },
+              {
+                "id": "s2",
+                "description": "Check the warehouse stock for the order and its boxes"
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "index": 1,
+          "total": 2
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "input": {
+            "id": 42,
+            "fields": [
+              "state",
+              "warehouse",
+              "eta"
+            ]
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "ok": true,
+          "output": {
+            "state": "shipped"
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "result": {
+            "summary": "Shipped.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "lookup_order",
+                "input": {
+                  "id": 42,
+                  "fields": [
+                    "state",
+                    "warehouse",
+                    "eta"
+                  ]
+                },
+                "output": {
+                  "state": "shipped"
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "index": 2,
+          "total": 2
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "subagent.start",
+          "id": "h1",
+          "name": "spawn_subagent",
+          "task": "Count the boxes of order 42",
+          "parentId": "run-1",
+          "depth": 1,
+          "dynamic": true,
+          "role": "a careful clerk",
+          "tools": [
+            "lookup_order"
+          ]
+        }
+      ],
+      "status": "running",
+      "chips": true
+    },
+    "approval": {
+      "events": [
+        {
+          "type": "run.start",
+          "goal": "Note: buy milk."
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "index": 1,
+          "total": 1
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "write_note",
+          "input": {
+            "text": "buy milk"
+          }
+        },
+        {
+          "type": "tool.approval-requested",
+          "id": "p1",
+          "name": "write_note",
+          "input": {
+            "text": "buy milk"
+          },
+          "readOnly": false,
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          }
+        }
+      ],
+      "status": "running"
+    },
+    "question": {
+      "events": [
+        {
+          "type": "run.start",
+          "goal": "Write a note."
+        }
+      ],
+      "status": "running",
+      "question": {
+        "id": "q1",
+        "question": "Which colour should the note be?",
+        "options": [
+          {
+            "label": "Red"
+          },
+          {
+            "label": "Blue",
+            "description": "calmer"
+          },
+          {
+            "label": "Green"
+          }
+        ],
+        "multiple": false,
+        "allowOther": true
+      }
+    },
+    "composer": {
+      "events": [],
+      "chips": true,
+      "attachments": [
+        {
+          "name": "report.csv",
+          "mediaType": "text/csv",
+          "text": "a,b\n1,2\n"
+        },
+        {
+          "name": "notes.txt",
+          "mediaType": "text/plain",
+          "text": "buy milk\n"
+        }
+      ]
+    },
+    "activity": {
+      "events": [
+        {
+          "type": "run.start",
+          "goal": "Where is my order 42? Please check the warehouse too."
+        },
+        {
+          "type": "plan.created",
+          "plan": {
+            "thought": "Three steps.",
+            "steps": [
+              {
+                "id": "s1",
+                "description": "Look up the order",
+                "expectedOutcome": "Its state"
+              },
+              {
+                "id": "s2",
+                "description": "Check the warehouse stock for the order and its boxes"
+              },
+              {
+                "id": "s3",
+                "description": "Write the answer"
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "index": 1,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.reasoning-delta",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "delta": "The order id is 42."
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "input": {
+            "id": 42,
+            "fields": [
+              "state",
+              "warehouse",
+              "eta"
+            ]
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "ok": true,
+          "output": {
+            "state": "shipped",
+            "warehouse": "Minsk",
+            "eta": "2026-12-12"
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "result": {
+            "summary": "Shipped.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "lookup_order",
+                "input": {
+                  "id": 42,
+                  "fields": [
+                    "state",
+                    "warehouse",
+                    "eta"
+                  ]
+                },
+                "output": {
+                  "state": "shipped"
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "index": 2,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "ok": false,
+          "output": "The warehouse service did not answer."
+        },
+        {
+          "type": "step.escalated",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "from": "light",
+          "to": "strong",
+          "model": "gemini-3.5-pro",
+          "reason": "tool-failed"
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "ok": true,
+          "output": {
+            "boxes": 2
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "result": {
+            "summary": "Two boxes in Minsk.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "warehouse_stock",
+                "input": {
+                  "order": 42
+                },
+                "output": "no answer",
+                "ok": false
+              },
+              {
+                "name": "warehouse_stock",
+                "input": {
+                  "order": 42
+                },
+                "output": {
+                  "boxes": 2
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s3",
+            "description": "Write the answer"
+          },
+          "index": 3,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s3",
+            "description": "Write the answer"
+          },
+          "result": {
+            "summary": "Answer written.",
+            "blocked": false,
+            "toolCalls": []
+          }
+        },
+        {
+          "type": "final",
+          "text": "Order 42 is shipped from Minsk in two boxes and arrives on 12 December."
+        },
+        {
+          "type": "usage",
+          "usage": {
+            "inputTokens": 12345,
+            "outputTokens": 456,
+            "totalTokens": 12801,
+            "reasoningTokens": 120,
+            "cachedInputTokens": 9000
+          }
+        }
+      ],
+      "activityOpen": true
+    },
+    "history": {
+      "events": [
+        {
+          "type": "run.start",
+          "goal": "Where is my order 42? Please check the warehouse too."
+        },
+        {
+          "type": "plan.created",
+          "plan": {
+            "thought": "Three steps.",
+            "steps": [
+              {
+                "id": "s1",
+                "description": "Look up the order",
+                "expectedOutcome": "Its state"
+              },
+              {
+                "id": "s2",
+                "description": "Check the warehouse stock for the order and its boxes"
+              },
+              {
+                "id": "s3",
+                "description": "Write the answer"
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "index": 1,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.reasoning-delta",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "delta": "The order id is 42."
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "input": {
+            "id": 42,
+            "fields": [
+              "state",
+              "warehouse",
+              "eta"
+            ]
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "ok": true,
+          "output": {
+            "state": "shipped",
+            "warehouse": "Minsk",
+            "eta": "2026-12-12"
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "result": {
+            "summary": "Shipped.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "lookup_order",
+                "input": {
+                  "id": 42,
+                  "fields": [
+                    "state",
+                    "warehouse",
+                    "eta"
+                  ]
+                },
+                "output": {
+                  "state": "shipped"
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "index": 2,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "ok": false,
+          "output": "The warehouse service did not answer."
+        },
+        {
+          "type": "step.escalated",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "from": "light",
+          "to": "strong",
+          "model": "gemini-3.5-pro",
+          "reason": "tool-failed"
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "ok": true,
+          "output": {
+            "boxes": 2
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "result": {
+            "summary": "Two boxes in Minsk.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "warehouse_stock",
+                "input": {
+                  "order": 42
+                },
+                "output": "no answer",
+                "ok": false
+              },
+              {
+                "name": "warehouse_stock",
+                "input": {
+                  "order": 42
+                },
+                "output": {
+                  "boxes": 2
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s3",
+            "description": "Write the answer"
+          },
+          "index": 3,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s3",
+            "description": "Write the answer"
+          },
+          "result": {
+            "summary": "Answer written.",
+            "blocked": false,
+            "toolCalls": []
+          }
+        },
+        {
+          "type": "final",
+          "text": "Order 42 is shipped from Minsk in two boxes and arrives on 12 December."
+        },
+        {
+          "type": "usage",
+          "usage": {
+            "inputTokens": 12345,
+            "outputTokens": 456,
+            "totalTokens": 12801,
+            "reasoningTokens": 120,
+            "cachedInputTokens": 9000
+          }
+        }
+      ],
+      "historyOpen": true
+    },
+    "files": {
+      "events": [
+        {
+          "type": "run.start",
+          "goal": "Where is my order 42? Please check the warehouse too."
+        },
+        {
+          "type": "plan.created",
+          "plan": {
+            "thought": "Three steps.",
+            "steps": [
+              {
+                "id": "s1",
+                "description": "Look up the order",
+                "expectedOutcome": "Its state"
+              },
+              {
+                "id": "s2",
+                "description": "Check the warehouse stock for the order and its boxes"
+              },
+              {
+                "id": "s3",
+                "description": "Write the answer"
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "index": 1,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.reasoning-delta",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "delta": "The order id is 42."
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "input": {
+            "id": 42,
+            "fields": [
+              "state",
+              "warehouse",
+              "eta"
+            ]
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "name": "lookup_order",
+          "ok": true,
+          "output": {
+            "state": "shipped",
+            "warehouse": "Minsk",
+            "eta": "2026-12-12"
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s1",
+            "description": "Look up the order",
+            "expectedOutcome": "Its state"
+          },
+          "result": {
+            "summary": "Shipped.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "lookup_order",
+                "input": {
+                  "id": 42,
+                  "fields": [
+                    "state",
+                    "warehouse",
+                    "eta"
+                  ]
+                },
+                "output": {
+                  "state": "shipped"
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "index": 2,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "ok": false,
+          "output": "The warehouse service did not answer."
+        },
+        {
+          "type": "step.escalated",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "from": "light",
+          "to": "strong",
+          "model": "gemini-3.5-pro",
+          "reason": "tool-failed"
+        },
+        {
+          "type": "step.tool-call",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "input": {
+            "order": 42
+          }
+        },
+        {
+          "type": "step.tool-result",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "name": "warehouse_stock",
+          "ok": true,
+          "output": {
+            "boxes": 2
+          }
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s2",
+            "description": "Check the warehouse stock for the order and its boxes"
+          },
+          "result": {
+            "summary": "Two boxes in Minsk.",
+            "blocked": false,
+            "toolCalls": [
+              {
+                "name": "warehouse_stock",
+                "input": {
+                  "order": 42
+                },
+                "output": "no answer",
+                "ok": false
+              },
+              {
+                "name": "warehouse_stock",
+                "input": {
+                  "order": 42
+                },
+                "output": {
+                  "boxes": 2
+                },
+                "ok": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "step.start",
+          "step": {
+            "id": "s3",
+            "description": "Write the answer"
+          },
+          "index": 3,
+          "total": 3,
+          "tier": "light",
+          "model": "gemini-3.5-flash"
+        },
+        {
+          "type": "step.complete",
+          "step": {
+            "id": "s3",
+            "description": "Write the answer"
+          },
+          "result": {
+            "summary": "Answer written.",
+            "blocked": false,
+            "toolCalls": []
+          }
+        },
+        {
+          "type": "final",
+          "text": "Order 42 is shipped from Minsk in two boxes and arrives on 12 December."
+        },
+        {
+          "type": "usage",
+          "usage": {
+            "inputTokens": 12345,
+            "outputTokens": 456,
+            "totalTokens": 12801,
+            "reasoningTokens": 120,
+            "cachedInputTokens": 9000
+          }
+        }
+      ],
+      "filesOpen": true
+    }
+  },
+  "chats": [
+    {
+      "id": "chat-1",
+      "title": "Where is my order 42?",
+      "updatedAt": 1700000000000,
+      "messageCount": 2
+    },
+    {
+      "id": "chat-2",
+      "title": "A note about milk",
+      "updatedAt": 1699990000000,
+      "messageCount": 4
+    },
+    {
+      "id": "chat-3",
+      "title": "A long title of a conversation that does not fit the row",
+      "updatedAt": 1699900000000,
+      "messageCount": 12
+    }
+  ],
+  "files": [
+    {
+      "path": "/notes/milk.md",
+      "text": "# Milk\n\nBuy two litres.\n"
+    },
+    {
+      "path": "/orders/42.json",
+      "text": "{\"id\": 42, \"state\": \"shipped\"}\n"
+    },
+    {
+      "path": "/report.csv",
+      "text": "a,b\n1,2\n"
+    }
+  ],
+  "model": {
+    "label": "Gemini 3.5 Flash",
+    "value": "flash",
+    "options": [
+      {
+        "id": "flash",
+        "label": "Gemini 3.5 Flash",
+        "group": "fast"
+      },
+      {
+        "id": "pro",
+        "label": "Gemini 3.5 Pro",
+        "group": "strong"
+      }
+    ]
+  }
+}

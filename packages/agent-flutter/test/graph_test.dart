@@ -10,6 +10,8 @@ import 'dart:io';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/web_targets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'helpers/fake_controller.dart';
@@ -33,7 +35,7 @@ Future<void> pumpChat(WidgetTester tester, Widget chat, {Size size = const Size(
 }
 
 Future<void> guidelines(WidgetTester tester) async {
-  await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(webTapTargetGuideline));
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
   // The activity's muted summary in an answer's bubble included (it measured 4.39:1 in the light
   // theme before the muted token was darkened).

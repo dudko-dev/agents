@@ -50,7 +50,7 @@ avoided goes in the README.
 - `lib/src/theme/` — `theme.dart` (`AgentChatTheme`: the token cascade, CSS colour / shadow / font
   parsing, `readableFill`), `tokens.g.dart` (GENERATED).
 - `lib/src/markdown/parse.dart` — the Markdown parser (a port of agent-web-ui's `./markdown`).
-- `lib/src/widgets/` — `agent_chat.dart` (`AgentChat`, `ChatHistoryList`), `messages.dart`,
+- `lib/src/widgets/` — `icons.dart` (the web's icons), `agent_chat.dart` (`AgentChat`, `ChatHistoryList`), `messages.dart`,
   `steps.dart`, `prompts.dart` (approval, mode switch, question), `composer.dart`, `parts.dart`
   (usage, context meter, plan, status, `ChatCard`, `ChatButton`), `subagents.dart`
   (`SubagentTree`, `SubagentRow`, the composer's `AgentsChip`), `graph.dart` (the graph of agents:
@@ -189,9 +189,31 @@ here is proved to build on every platform there. Dart's formatter, page width 10
   all the languages, and generated here - never English in Dart (`test/labels_test.dart` fails on
   label text in `labels.dart`; `agentLabelAliases` only renames); every colour, radius and size from
   `AgentChatTheme`. Every part has a `show*` flag or a builder with the default as `fallback`.
-- 44 px targets (`minTarget`), a tooltip on every icon button, `Semantics` for headings, toggles,
-  expanded states; `widgets_test.dart` runs the guidelines at 320 px in every preset and scheme -
-  a new part goes into that test's conversation.
+- ONE TO ONE with the web chat (the owner's rule): the same layout, sizes, spacing, radii,
+  colours, type, icons, chips, menus and states as the React package's components under
+  agent-web-ui's `styles.css`. A widget is drawn to the CSS rule it ports (named in a comment:
+  `.awr-toolbar__chip`), never with a Material control's defaults: the icons are the web's path
+  data (`widgets/icons.dart`: `AwrIcons`, `AwrIcon`, `AwrSpinner`), the controls `parts.dart`'s
+  (`ChatPressable`, `ChatButton`, `ChatIconButton`, `ToolbarChip`, `ChatMenuAnchor`, ...). A value
+  that is a token comes from `AgentChatTheme`; a number that the stylesheet writes out (a 6 px
+  gap, a 22 px badge) is written out here with the rule's name beside it.
+- Pictures decide, not opinion - `tool/parity/`: `gen_states.mjs` writes `states.json` (the
+  states both sides draw), `web/` is a Vite page of the React chat on those states with
+  `shots.mjs` (Playwright: 1280 / 390 / 320, light / dark, a preset; `PARITY_RECTS=<selector>`
+  prints the boxes and fonts of the web's elements - measure before guessing),
+  `test/parity/render_test.dart` draws the same states (only with `CHAT_PARITY_OUT=<dir>`; Inter
+  and DejaVu Sans Mono loaded, as the web page loads them), `pairs.sh <dir>` puts each pair on one
+  sheet (red frame the web, blue Flutter). The extra preset is `PARITY_PRESET` (the page) /
+  `CHAT_PARITY_PRESET` (the test), `graphite` by default. After a change of the look: render both, read the
+  sheets, fix, again. Neither the page nor the renders are part of `flutter:test`.
+- The web's sizes for targets, by pointer (`ChatPointerScope`: coarse on Android / iOS,
+  `AgentChat.coarsePointer`): icon buttons 30 / 38, chips 28 / 34, Send 32 / 38; 44 px
+  (`minTarget`) for a narrow panel's controls and rows and a question's options. A tooltip on every
+  icon button, `Semantics` for headings, toggles, expanded states; `widgets_test.dart` runs the
+  label and contrast guidelines at 320 px in every preset and scheme and holds the controls to
+  those sizes - a new part goes into that test's conversation. The tap-target guideline in the
+  tests is `test/helpers/web_targets.dart`'s `webTapTargetGuideline` (the web's smallest control, 28 x 30; a
+  line that unfolds and a row cut by its scroller are skipped) - never loosen it to pass a test.
 - Material widgets come from `package:material_ui` (Flutter 3.50 deprecates
   `package:flutter/material.dart`).
 - Goldens: `flutter test --update-goldens test/golden_test.dart test/graph_golden_test.dart` after a

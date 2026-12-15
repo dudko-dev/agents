@@ -7,9 +7,12 @@
 // is drawn for.
 
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui show Gradient;
 import 'dart:ui' show ImageFilter;
 
 import 'package:dudko_agent/dudko_agent.dart' show VirtualFileSystem;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../controller/controller.dart';
@@ -28,6 +31,7 @@ import 'composer.dart';
 import 'files.dart';
 import '../files/sandboxed_surface.dart';
 import 'graph.dart';
+import 'icons.dart';
 import 'mcp.dart';
 import 'mcp_app.dart';
 import 'messages.dart';
@@ -88,87 +92,161 @@ class ChatHistoryList extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = AgentChatTheme.of(context);
     final l = AgentLabels.of(context);
-    final time = formatTime ?? chatTimeOf;
+    // The date as the person's locale writes it (the web's `toLocaleDateString`), where the
+    // app has Material's localizations; `YYYY-MM-DD` without them.
+    final dates = Localizations.of<MaterialLocalizations>(context, MaterialLocalizations);
+    final time =
+        formatTime ??
+        (int ms) {
+          final d = DateTime.fromMillisecondsSinceEpoch(ms);
+          final n = DateTime.now();
+          final today = d.year == n.year && d.month == n.month && d.day == n.day;
+          return today || dates == null ? chatTimeOf(ms) : dates.formatCompactDate(d);
+        };
+    final bar = ChatPanelScope.barOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(t.gap(12), t.gap(8), t.gap(8), t.gap(4)),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title ?? l.t('history'),
-                    style: t.text(weight: FontWeight.w700),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              ChatButton(
-                key: const ValueKey('history-new'),
-                label: l.t('newChat'),
-                icon: Icons.add,
-                onPressed: disabled ? null : onNew,
-              ),
-              ?headerEnd,
-            ],
+        ChatPanelHead(
+          title: title ?? l.t('history'),
+          children: [
+            ChatButton(
+              key: const ValueKey('history-new'),
+              label: l.t('newChat'),
+              icon: AwrIcons.plus,
+              ghost: true,
+              minHeight: bar ? minTarget : null,
+              padding: bar ? const EdgeInsets.symmetric(horizontal: 12) : null,
+              fontSize: bar ? 14 : 13,
+              onPressed: disabled ? null : onNew,
+            ),
+            ?headerEnd,
+          ],
+        ),
+        if (chats.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Text(l.t('historyEmpty'), style: t.text(size: 12, color: t.muted)),
+          ),
+        Expanded(
+          child: ListView.separated(
+            // `.awr-history__list`: 0 6 8, its rows 2 px apart; under a narrow panel's bar the
+            // bar's own 6 px margin, and 12 px at the end.
+            padding: EdgeInsets.fromLTRB(6, bar ? 6 : 0, 6, bar ? 12 : 8),
+            itemCount: chats.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 2),
+            itemBuilder: (context, i) {
+              final c = chats[i];
+              final active = c.id == activeId;
+              final row = _HistoryRow(
+                key: ValueKey('history-${c.id}'),
+                chat: c,
+                active: active,
+                meta: '${time(c.updatedAt)} · ${l.n('messagesCount', c.messages.length)}',
+                onOpen: disabled || active ? null : () => onSelect(c),
+                onDelete: onDelete == null || disabled ? null : () => onDelete!(c),
+                showDelete: onDelete != null,
+              );
+              return chatBuilder?.call(context, c, active, row) ?? row;
+            },
           ),
         ),
-        Expanded(
-          child: chats.isEmpty
-              ? Padding(
-                  padding: EdgeInsets.all(t.gap(12)),
-                  child: Text(l.t('historyEmpty'), style: t.text(color: t.muted)),
-                )
-              : Material(
-                  // The tiles paint their selection on this, over the sidebar's colour.
-                  type: MaterialType.transparency,
-                  child: ListView(
+      ],
+    );
+  }
+}
+
+/// A saved chat's row (`.awr-history__item`): its title over its time and messages, the chat's
+/// own background when hovered or in view, an × to delete it.
+class _HistoryRow extends StatefulWidget {
+  const _HistoryRow({
+    super.key,
+    required this.chat,
+    required this.active,
+    required this.meta,
+    required this.onOpen,
+    required this.onDelete,
+    required this.showDelete,
+  });
+  final ChatRecord chat;
+  final bool active;
+  final String meta;
+  final VoidCallback? onOpen;
+  final VoidCallback? onDelete;
+  final bool showDelete;
+
+  @override
+  State<_HistoryRow> createState() => _HistoryRowState();
+}
+
+class _HistoryRowState extends State<_HistoryRow> {
+  var _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AgentChatTheme.of(context);
+    final l = AgentLabels.of(context);
+    final bar = ChatPanelScope.barOf(context);
+    final c = widget.chat;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Container(
+        constraints: BoxConstraints(minHeight: bar ? minTarget : 0),
+        decoration: BoxDecoration(
+          color: widget.active || _hovered ? t.bg : null,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: ChatPressable(
+                onPressed: widget.onOpen,
+                selected: widget.active,
+                builder: (context, state) => Container(
+                  foregroundDecoration: chatFocusRing(t, state.focused, 8),
+                  // A narrow panel's row: at least 52 px, 8 10 inside, the title at the chat's
+                  // size, its time and count 2 px under it at 12 px.
+                  constraints: BoxConstraints(minHeight: bar ? 52 : 0),
+                  alignment: AlignmentDirectional.centerStart,
+                  padding: bar
+                      ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+                      : const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final c in chats)
-                        () {
-                          final active = c.id == activeId;
-                          final row = Semantics(
-                            key: ValueKey('history-${c.id}'),
-                            selected: active,
-                            child: ListTile(
-                              dense: true,
-                              minTileHeight: minTarget,
-                              selected: active,
-                              enabled: !disabled,
-                              selectedTileColor: t.accent.withValues(alpha: 0.12),
-                              title: Text(
-                                c.title,
-                                style: t.text(
-                                  size: t.fontSize * 0.92,
-                                  weight: active ? FontWeight.w600 : FontWeight.w400,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                '${time(c.updatedAt)} · ${l.n('messagesCount', c.messages.length)}',
-                                style: t.text(size: t.fontSize * 0.8, color: t.muted),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              onTap: disabled || active ? null : () => onSelect(c),
-                              trailing: onDelete == null
-                                  ? null
-                                  : ChatIconButton(
-                                      icon: Icons.delete_outline,
-                                      tooltip: '${l.t('deleteChat')}: ${c.title}',
-                                      onPressed: disabled ? null : () => onDelete!(c),
-                                    ),
-                            ),
-                          );
-                          return chatBuilder?.call(context, c, active, row) ?? row;
-                        }(),
+                      Text(
+                        c.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.text(size: bar ? null : 13),
+                      ),
+                      if (bar) const SizedBox(height: 2),
+                      Text(
+                        widget.meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.text(size: bar ? 12 : 11, color: t.muted),
+                      ),
                     ],
                   ),
                 ),
+              ),
+            ),
+            if (widget.showDelete) ...[
+              SizedBox(width: bar ? 8 : 2),
+              ChatIconButton(
+                icon: AwrIcons.x,
+                iconSize: 14,
+                size: bar ? minTarget : null,
+                tooltip: '${l.t('deleteChat')}: ${c.title}',
+                onPressed: widget.onDelete,
+              ),
+            ],
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -192,6 +270,10 @@ class AgentChat extends StatefulWidget {
     this.showTotalUsage = true,
     this.showHistory = true,
     this.showApprovalMode = true,
+    this.defaultHistoryOpen,
+    this.defaultFilesOpen = false,
+    this.stoppableSubagents = true,
+    this.coarsePointer,
     this.showApprovals = true,
     this.showQuestions = true,
     this.showComposer = true,
@@ -272,6 +354,21 @@ class AgentChat extends StatefulWidget {
   final bool showTotalUsage;
   final bool showHistory;
   final bool showApprovalMode;
+
+  /// Whether the saved chats' panel starts open (default: open beside a wide chat, closed over
+  /// a narrow one - the web's `defaultHistoryOpen`).
+  final bool? defaultHistoryOpen;
+
+  /// Whether the files' panel starts open (default false - the web's `defaultFilesOpen`).
+  final bool defaultFilesOpen;
+
+  /// A running subagent's row in the transcript has a Stop of its own (default true - the web's
+  /// `stoppableSubagents`).
+  final bool stoppableSubagents;
+
+  /// The pointer is a finger (38 px icon buttons, 34 px chips, a 16 px message box) or a mouse
+  /// (30 / 28 px, 14 px). Default: by the platform - Android and iOS are touch.
+  final bool? coarsePointer;
   final bool showApprovals;
   final bool showQuestions;
   final bool showComposer;
@@ -401,7 +498,12 @@ class AgentChat extends StatefulWidget {
 class _AgentChatState extends State<AgentChat> {
   List<ChatRecord> _chats = const [];
   StreamSubscription<List<ChatRecord>>? _watch;
-  bool _historyOpen = false;
+  // The person's own choice for the chats' panel; none yet: open beside a wide chat.
+  late bool? _historyChoice = widget.defaultHistoryOpen;
+  late bool _filesOpen = widget.defaultFilesOpen;
+  // The file the files' panel opens at ("Show in Files", a link of an answer).
+  String? _filesPath;
+  bool _narrow = false;
   Object? _savedMessages;
   bool _loading = false;
   // The list was read at least once (the binding decides nothing before).
@@ -420,15 +522,12 @@ class _AgentChatState extends State<AgentChat> {
   void _openFile(BuildContext context, String path) {
     final w = _workspace;
     if (w == null) return;
-    unawaited(
-      showFilesPanel(
-        context,
-        w,
-        path: path,
-        htmlScripts: widget.htmlScripts,
-        surfaceFactory: widget.sandboxedFrameFactory,
-      ),
-    );
+    // The files' panel on that file (beside a wide chat, over a narrow one).
+    setState(() {
+      _filesPath = path;
+      _filesOpen = true;
+      if (_narrow) _historyChoice = false;
+    });
   }
 
   @override
@@ -576,13 +675,13 @@ class _AgentChatState extends State<AgentChat> {
   void _select(ChatRecord c) {
     if (c.id != widget.controller.value.sessionId) _binding?.intend(ChatChangeCause.pick, c.id);
     _open(c);
-    setState(() => _historyOpen = false);
+    if (_narrow) setState(() => _historyChoice = false);
   }
 
   void _newChat() {
     _binding?.intend(ChatChangeCause.newChat);
     _startNew();
-    setState(() => _historyOpen = false);
+    if (_narrow) setState(() => _historyChoice = false);
   }
 
   Future<void> _delete(ChatRecord rec) async {
@@ -629,60 +728,128 @@ class _AgentChatState extends State<AgentChat> {
     final c = widget.controller;
     final remote = c is RemoteAgentController;
     final history = widget.history != null && widget.showHistory;
+    final files = _workspace != null && widget.showFiles;
     return LayoutBuilder(
       builder: (context, box) {
         final narrow = box.maxWidth < widget.narrowWidth;
-        final main = _main(context, t, l, s, remote, history, narrow);
-        final sidebar = history
-            ? Container(
-                width: narrow ? (box.maxWidth * 0.85).clamp(0, 300).toDouble() : 240,
-                decoration: BoxDecoration(
-                  color: t.isGlass ? t.composerBg : t.subtle,
-                  border: Border(right: BorderSide(color: t.border)),
+        _narrow = narrow;
+        // Beside a wide chat both panels may be open; over a narrow one, one at a time.
+        final historyOpen = history && (_historyChoice ?? !narrow);
+        final filesOpen = files && _filesOpen && !(narrow && historyOpen);
+        final main = _main(context, t, l, s, remote, history, narrow, historyOpen, filesOpen);
+        // `.awr-chat--narrow > .awr-chat__sidebar`: min(88%, 360px).
+        final over = math.min(box.maxWidth * 0.88, 360.0);
+        Widget close(VoidCallback onClose) => ChatIconButton(
+          key: const ValueKey('panel-close'),
+          // `.awr-chat__closeside`: the web's × is the character, 26 px and light.
+          icon: Text(
+            '\u00d7',
+            style: t.text(size: 26, weight: FontWeight.w300).copyWith(height: 1),
+          ),
+          size: minTarget,
+          tooltip: l.t('close'),
+          onPressed: onClose,
+        );
+        Widget aside(Widget child, {required double width, required bool start}) => Container(
+          // The web's width is the content's (content-box): its 1 px line comes on top.
+          width: narrow ? over : width + 1,
+          decoration: BoxDecoration(
+            color: t.isGlass ? t.composerBg : t.subtle,
+            border: Border(
+              right: start ? BorderSide(color: t.border) : BorderSide.none,
+              left: start ? BorderSide.none : BorderSide(color: t.border),
+            ),
+            boxShadow: narrow
+                ? const [BoxShadow(color: Color(0x2e000000), offset: Offset(0, 8), blurRadius: 24)]
+                : null,
+          ),
+          child: ChatPanelScope(bar: narrow, child: child),
+        );
+        final sidebar = historyOpen
+            ? aside(
+                width: t.sidebarWidth,
+                start: true,
+                Semantics(
+                  container: true,
+                  label: l.t('history'),
+                  child: ChatHistoryList(
+                    chats: _chats,
+                    activeId: s.sessionId,
+                    onSelect: _select,
+                    onNew: _newChat,
+                    onDelete: (rec) => unawaited(_delete(rec)),
+                    // Switching while a run goes would leave it writing into another chat.
+                    disabled: s.isRunning,
+                    headerEnd: narrow ? close(() => setState(() => _historyChoice = false)) : null,
+                  ),
                 ),
-                child: ChatHistoryList(
-                  chats: _chats,
-                  activeId: s.sessionId,
-                  onSelect: _select,
-                  onNew: _newChat,
-                  onDelete: (rec) => unawaited(_delete(rec)),
-                  // Switching while a run goes would leave it writing into another chat.
-                  disabled: s.isRunning,
+              )
+            : null;
+        final filesPanel = filesOpen
+            ? aside(
+                width: t.filesWidth,
+                start: false,
+                Semantics(
+                  container: true,
+                  label: l.t('files'),
+                  child: FilesPanel(
+                    key: ValueKey('files-panel-${_filesPath ?? ''}'),
+                    files: _workspace!,
+                    htmlScripts: widget.htmlScripts,
+                    surfaceFactory: widget.sandboxedFrameFactory,
+                    initialPath: _filesPath,
+                    headerEnd: narrow ? close(() => setState(() => _filesOpen = false)) : null,
+                  ),
                 ),
               )
             : null;
         Widget panel;
-        if (sidebar == null) {
-          panel = main;
-        } else if (!narrow) {
+        if (!narrow) {
           panel = Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_historyOpen || !narrow) sidebar,
+              ?sidebar,
               Expanded(child: main),
+              ?filesPanel,
             ],
           );
         } else {
+          final overlay = sidebar ?? filesPanel;
+          void closeOverlay() => setState(() {
+            _historyChoice = false;
+            _filesOpen = false;
+          });
           panel = Stack(
             children: [
-              Positioned.fill(child: main),
-              if (_historyOpen) ...[
+              Positioned.fill(
+                child: ExcludeSemantics(excluding: overlay != null, child: main),
+              ),
+              if (overlay != null) ...[
                 Positioned.fill(
                   child: GestureDetector(
-                    onTap: () => setState(() => _historyOpen = false),
+                    key: const ValueKey('panel-scrim'),
+                    onTap: closeOverlay,
                     child: ColoredBox(color: t.scrim),
                   ),
                 ),
                 Positioned(
                   top: 0,
                   bottom: 0,
-                  left: 0,
-                  child: Material(color: t.bg, child: sidebar),
+                  left: sidebar != null ? 0 : null,
+                  right: sidebar != null ? null : 0,
+                  child: CallbackShortcuts(
+                    bindings: {const SingleActivator(LogicalKeyboardKey.escape): closeOverlay},
+                    child: FocusScope(autofocus: true, child: overlay),
+                  ),
                 ),
               ],
             ],
           );
         }
+        panel = ChatPointerScope(
+          coarse: widget.coarsePointer ?? ChatPointerScope.coarseOf(context),
+          child: panel,
+        );
         final style = t.text();
         return Material(
           type: MaterialType.transparency,
@@ -690,30 +857,12 @@ class _AgentChatState extends State<AgentChat> {
             style: style,
             child: IconTheme(
               data: IconThemeData(color: t.icon),
-              child: DecoratedBox(
-                decoration: t.isGlass
-                    ? BoxDecoration(
-                        color: t.bg,
-                        gradient: RadialGradient(
-                          center: Alignment.topLeft,
-                          radius: 1.4,
-                          colors: [t.glassTint1, t.glassTint1.withValues(alpha: 0)],
-                        ),
-                      )
-                    : BoxDecoration(color: t.bg),
-                child: t.isGlass
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: RadialGradient(
-                            center: Alignment.bottomRight,
-                            radius: 1.3,
-                            colors: [t.glassTint2, t.glassTint2.withValues(alpha: 0)],
-                          ),
-                        ),
-                        child: panel,
-                      )
-                    : panel,
-              ),
+              child: t.isGlass
+                  ? CustomPaint(
+                      painter: _GlassBackdrop(t.bg, t.glassTint1, t.glassTint2),
+                      child: panel,
+                    )
+                  : ColoredBox(color: t.bg, child: panel),
             ),
           ),
         );
@@ -729,9 +878,13 @@ class _AgentChatState extends State<AgentChat> {
     bool remote,
     bool history,
     bool narrow,
+    bool historyOpen,
+    bool filesOpen,
   ) {
     final c = widget.controller;
-    final header = widget.showHeader ? _header(context, t, l, s, remote, history, narrow) : null;
+    final header = widget.showHeader
+        ? _header(context, t, l, s, remote, history, narrow, historyOpen, filesOpen)
+        : null;
     final approvals = widget.showApprovals && s.pendingApprovals.isNotEmpty
         ? (() {
             final fallback = ToolApprovalPrompt(
@@ -779,11 +932,8 @@ class _AgentChatState extends State<AgentChat> {
         : null;
     final waiting =
         (approvals != null || questions != null || elicitations != null || appRequests != null)
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [?approvals, ?questions, ?elicitations, ?appRequests],
-          )
-        : null;
+        ? [?approvals, ?questions, ?elicitations, ?appRequests]
+        : const <Widget>[];
     final textOnly = widget.textOnly || remote;
     final composerFallback = AgentComposer(
       running: s.isRunning,
@@ -842,6 +992,8 @@ class _AgentChatState extends State<AgentChat> {
       speech: widget.speech,
       toolbar: widget.composerToolbar,
       showAgents: widget.showAgents,
+      approvalMode: widget.showApprovalMode && !remote ? s.approvalMode : null,
+      onApprovalMode: c.setApprovalMode,
       subagents: s.subagents,
       onStopSubagent: (id) => c.stopSubagent(id),
       graph: s.graph ?? _runMessage(s)?.graph,
@@ -875,14 +1027,12 @@ class _AgentChatState extends State<AgentChat> {
           )
         : null;
     final transcript = s.restoring || (binding?.opening ?? false)
-        ? Center(
-            child: Semantics(
-              liveRegion: true,
-              child: Text(l.t('restoring'), style: t.text(color: t.muted)),
-            ),
-          )
+        ? Semantics(liveRegion: true, label: l.t('restoring'), child: const RestoringPlaceholder())
         : MessageList(
             state: s,
+            narrow: narrow,
+            trailing: waiting,
+            onStopSubagent: widget.stoppableSubagents ? (id) => c.stopSubagent(id) : null,
             options: widget.transcript,
             messageBuilder: widget.messageBuilder,
             toolCallBuilder: widget.toolCallBuilder,
@@ -949,29 +1099,30 @@ class _AgentChatState extends State<AgentChat> {
             ),
           )
         : child;
+    // `.awr-chat__footer`: 8 12 12, and 6 8 8 on a phone (`max-width: 480px`).
+    final phone = MediaQuery.sizeOf(context).width <= 480;
+    final footer = phone
+        ? const EdgeInsets.fromLTRB(8, 6, 8, 8)
+        : EdgeInsets.fromLTRB(t.gap(12), t.gap(8), t.gap(12), t.gap(12));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (header != null) pane(header),
         ?notHere,
         Expanded(child: transcript),
-        if (waiting != null || composer != null || widget.showContext != null)
-          pane(
-            Padding(
-              padding: EdgeInsets.fromLTRB(t.gap(12), t.gap(8), t.gap(12), t.gap(12)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (waiting != null)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-                      ),
-                      child: SingleChildScrollView(child: waiting),
-                    ),
-                  if (widget.showContext != null)
-                    ContextMeter(
+        if (composer != null || widget.showContext != null)
+          // The footer is no pane of its own on glass: only the header and the message box are
+          // (`:is(.awr-chat__header, .awr-composer2)`).
+          Padding(
+            padding: footer,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.showContext != null)
+                  Padding(
+                    padding: EdgeInsets.only(bottom: composer == null ? 0 : t.gap(8)),
+                    child: ContextMeter(
                       usage: s.usage,
                       usedTokens: s.usage.inputTokens,
                       budgetTokens: widget.showContext! > 0 ? widget.showContext! : null,
@@ -989,9 +1140,9 @@ class _AgentChatState extends State<AgentChat> {
                               );
                             },
                     ),
-                  ?composer,
-                ],
-              ),
+                  ),
+                ?composer,
+              ],
             ),
           ),
       ],
@@ -1030,67 +1181,73 @@ class _AgentChatState extends State<AgentChat> {
     bool remote,
     bool history,
     bool narrow,
+    bool historyOpen,
+    bool filesOpen,
   ) {
+    final status = s.isRunning ? 'running' : s.status;
+    // `.awr-chat__header`: 8 px between its parts, 8 12 around them, at least 44 px, a line under.
+    final parts = <Widget>[
+      if (history)
+        ChatIconButton(
+          key: const ValueKey('history-toggle'),
+          icon: AwrIcons.history,
+          on: historyOpen,
+          toggled: historyOpen,
+          tooltip: l.t('showHistory'),
+          onPressed: () => setState(() {
+            _historyChoice = !historyOpen;
+            if (narrow && !historyOpen) _filesOpen = false;
+          }),
+        ),
+      Expanded(
+        child: widget.title == null
+            ? const SizedBox.shrink()
+            : Semantics(
+                header: true,
+                child: Text(
+                  widget.title!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.text(weight: FontWeight.w600),
+                ),
+              ),
+      ),
+      // A narrow header keeps the dot and drops the word.
+      if (widget.showStatus) StatusDot(status: status, showText: !narrow),
+      // The web's badge is in the row before the first run too, empty: it keeps its 8 px gap.
+      if (widget.showTotalUsage && s.totalUsage.isEmpty) const SizedBox.shrink(),
+      if (widget.showTotalUsage && !s.totalUsage.isEmpty)
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: narrow ? 120 : 420),
+          child: UsageBadge(usage: s.totalUsage, compact: narrow, title: l.t('totalUsage')),
+        ),
+      if (_workspace != null && widget.showFiles)
+        ChatIconButton(
+          key: const ValueKey('files-open'),
+          icon: AwrIcons.file,
+          on: filesOpen,
+          toggled: filesOpen,
+          tooltip: l.t('showFiles'),
+          onPressed: () => setState(() {
+            _filesOpen = !filesOpen;
+            _filesPath = null;
+            if (narrow && _filesOpen) _historyChoice = false;
+          }),
+        ),
+    ];
     final fallback = Container(
-      constraints: const BoxConstraints(minHeight: 52),
-      padding: EdgeInsets.symmetric(horizontal: t.gap(8)),
+      padding: EdgeInsets.symmetric(horizontal: t.gap(12), vertical: t.gap(8)),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: t.border)),
       ),
+      // The web's `min-height: 44px` is the content's (content-box): 60 px and the line.
+      constraints: BoxConstraints(minHeight: 44 + 2 * t.gap(8) + 1),
       child: Row(
         children: [
-          if (history && narrow)
-            ChatIconButton(
-              icon: Icons.menu,
-              tooltip: l.t('showHistory'),
-              onPressed: () => setState(() => _historyOpen = !_historyOpen),
-            ),
-          SizedBox(width: t.gap(4)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.title != null)
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      widget.title!,
-                      style: t.text(weight: FontWeight.w700),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                if (widget.showStatus) StatusDot(status: s.isRunning ? 'running' : s.status),
-              ],
-            ),
-          ),
-          if (widget.showTotalUsage && !s.totalUsage.isEmpty)
-            Flexible(
-              flex: 0,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: narrow ? 120 : 240),
-                child: UsageBadge(usage: s.totalUsage, compact: true, title: l.t('totalUsage')),
-              ),
-            ),
-          if (_workspace != null && widget.showFiles)
-            ListenableBuilder(
-              listenable: _workspace!,
-              builder: (context, _) => ChatIconButton(
-                key: const ValueKey('files-open'),
-                icon: Icons.folder_outlined,
-                tooltip: '${l.t('showFiles')} (${_workspace!.files.length})',
-                onPressed: () => unawaited(
-                  showFilesPanel(
-                    context,
-                    _workspace!,
-                    htmlScripts: widget.htmlScripts,
-                    surfaceFactory: widget.sandboxedFrameFactory,
-                  ),
-                ),
-              ),
-            ),
-          if (widget.showApprovalMode && !remote)
-            ApprovalModeSwitch(mode: s.approvalMode, onChanged: widget.controller.setApprovalMode),
+          for (var i = 0; i < parts.length; i++) ...[
+            if (i > 0) SizedBox(width: t.gap(8)),
+            parts[i],
+          ],
         ],
       ),
     );
@@ -1100,3 +1257,44 @@ class _AgentChatState extends State<AgentChat> {
 
 /// Saved messages as `Json` (for a host that keeps its own history).
 List<Json> messagesJsonOf(AgentSnapshot s) => [for (final m in s.messages) m.json];
+
+/// The glass skin's backdrop (`--awr-glass-backdrop`): the canvas colour, and over it two
+/// elliptical tints - `radial-gradient(120% 90% at 0% 0%, tint-1, transparent 60%)` and
+/// `radial-gradient(110% 80% at 100% 100%, tint-2, transparent 58%)`.
+class _GlassBackdrop extends CustomPainter {
+  const _GlassBackdrop(this.canvasColor, this.tint1, this.tint2);
+  final Color canvasColor;
+  final Color tint1;
+  final Color tint2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = canvasColor);
+    void tint(Color color, Offset at, double rx, double ry, double end) {
+      if (rx <= 0 || ry <= 0) return;
+      final matrix = Matrix4.identity()
+        ..translateByDouble(at.dx, at.dy, 0, 1)
+        ..scaleByDouble(rx, ry, 1, 1);
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            Offset.zero,
+            1,
+            [color, color.withValues(alpha: 0)],
+            [0, end],
+            TileMode.clamp,
+            matrix.storage,
+          ),
+      );
+    }
+
+    tint(tint1, Offset.zero, size.width * 1.2, size.height * 0.9, 0.6);
+    tint(tint2, size.bottomRight(Offset.zero), size.width * 1.1, size.height * 0.8, 0.58);
+  }
+
+  @override
+  bool shouldRepaint(_GlassBackdrop old) =>
+      canvasColor != old.canvasColor || tint1 != old.tint1 || tint2 != old.tint2;
+}
