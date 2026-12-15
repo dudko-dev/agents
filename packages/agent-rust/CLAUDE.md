@@ -77,13 +77,20 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   entries, the hashes, `JournalScope`, `JournaledModel` - the model wrapper that records a reply
   before its tool calls go on; the tool side is in `tools/wrap.rs`).
 - `src/gateway/` — ONLY with the cargo feature `gateway` (axum): agent-protocol's HTTP + SSE API
-  over the agent, in memory. `rules` (pure: routes, ids, bodies, the bearer check, cursors, the
-  answer checks, `check_bind`), `session` (one session's state under one mutex never held across
-  an await: the queue, turns, items, the bounded event log; its held answers and kept items are
-  tested in the file's own `tests` module, on a session without an agent), `serving` (the accept
-  loop of `serve`: hyper's connection builder with the head deadline, the 408 the reference's
-  `node:http` writes, the drain), `mod` (`Gateway`, `GatewayOptions`, the handler, the SSE
-  stream, `bind`, `serve`). `src/bin/gateway.rs` is the conformance profile.
+  over the agent. `rules` (pure: routes, ids, bodies, the bearer check, cursors, the answer
+  checks, `check_bind`), `session` (one session's state under one mutex never held across an
+  await - the swarm's session reducer and `planTurn` in one place: the queue, turns that PARK
+  (the run ends `parked` on the core's journal and is resumed with `answers` as its next
+  attempt), items, static subagent children on their own streams, the bounded event logs, the
+  recovery after a restart; its held answers and kept items are tested in the file's own
+  `tests` module, on a session without an agent), `store` (`GatewayStore`, `FileGatewayStore`:
+  ids only for names, `0700` / `0600`, whole files renamed into place, lines appended; its own
+  `tests`), `serving` (the accept loop of `serve`: hyper's connection builder with the head
+  deadline, the 408 the reference's `node:http` writes, the drain), `mod` (`Gateway`,
+  `GatewayBuilder` - the agent's persistence and memory, the subagent tools whose dispatch
+  defers, the handlers that park -, `GatewayOptions`, the handler, the SSE stream, `bind`,
+  `serve`, the ordered store writer). `src/bin/gateway.rs` is the conformance profile
+  (`--store <dir>` for the file store).
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
   tree) and the tool itself: a privilege boundary. A helper runs on the run's models, its
   executor tiers included (`ExecutorTiers::as_config`). `tool.rs` is the Node core's
@@ -398,11 +405,15 @@ every token compared, no branch; the settings' `Debug` prints none); the head de
 bare 408 (only when a request was due: never on an idle keep-alive connection, never on an open
 event stream); the body bounds (declared length, streamed, the deadline - the same bare 408);
 the event log's bounds (events, bytes, the newest kept); the kept items (256, a waiting one
-never dropped) and the held answers (16, a wrong kind dropped); the message length; ids and the undecoded
-path; the cursor; the caps on queued messages, sessions and streams (a closed stream frees its
-place); the answer checks (kind, once, own session); a refusal never runs the call; a stopped
-turn's item. No route may ever read a file or fetch a URL. A change to one needs its mutation
-check again.
+never dropped) and the held answers (16, only while a turn runs, a wrong kind or a subagent's
+item dropped at the park); the message length; ids and the undecoded path; the cursor; the caps
+on queued messages, sessions and streams (a closed stream frees its place); the answer checks
+(kind, once, own session, an item of the parked turn only, never a subagent's item); a refusal
+never runs the call; a stopped turn's item; a child's stream only for a child of that session;
+the subagent calls per round and per session; the page context (an object, only its allowed
+keys); the `steer` switch; the file store (ids only for names, only what it wrote is loaded,
+`0700` / `0600`) and `/readyz` once a write failed. No route may ever read a file or fetch a
+URL; only the store names files, from ids. A change to one needs its mutation check again.
 
 The decision model (`src/decision.rs`, `tests/decision.rs`, `guard_*`) is never a security
 control, but what it may decide is held: only one of the question's options (the triage's

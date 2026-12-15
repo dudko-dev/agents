@@ -1,0 +1,508 @@
+//! Where a gateway keeps what must outlive its process: each session's state (the reducer's
+//! record: the inbox, the turns, a parked turn and its answers, the items), its event streams
+//! (the session's own and each static subagent child's), and what the agent itself keeps - its
+//! runs' snapshots and call journal (a parked or interrupted turn is resumed from them) and the
+//! conversations (`config.memory`). The swarm keeps the same in Postgres, a Durable Object,
+//! Firestore or DynamoDB; [`FileGatewayStore`] keeps it in a directory of this machine.
+//!
+//! A store is written in the order the session changed (one writer task per gateway) and read
+//! once, when the gateway opens ([`super::Gateway::open`]). Every path it makes is built from ids
+//! the gateway checked (`[A-Za-z0-9_-]`, a run id of at most 128 of them): an id that is not one
+//! is refused, never turned into a path.
+
+use super::rules::{Cursor, format_cursor, is_id, parse_cursor};
+use crate::agent::{JournalEntry, RunJournal};
+use crate::agent::{RunPersistence, RunSnapshot, assert_safe_run_id};
+use crate::error::{Error, Result};
+use crate::memory::store::{ContextStore, StoredMessage};
+use async_trait::async_trait;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+/// One session as a store gives it back: its state (as the gateway wrote it) and its streams'
+/// rows, oldest first. `stream` `None` is the session's own; `Some(item)` a child's.
+#[derive(Debug, Clone, Default)]
+pub struct StoredSession {
+    pub id: String,
+    pub state: Value,
+    pub rows: Vec<StoredRow>,
+}
+
+/// One event of a stream, as it was written.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredRow {
+    pub stream: Option<String>,
+    pub cursor: Cursor,
+    pub event: String,
+}
+
+/// A gateway's durable store. The gateway writes through it in order and reads it once.
+#[async_trait]
+pub trait GatewayStore: Send + Sync {
+    /// Every session there is.
+    async fn load_sessions(&self) -> Result<Vec<StoredSession>>;
+    /// The session's state, whole (it replaces the one before).
+    async fn save_session(&self, session_id: &str, state: &Value) -> Result<()>;
+    /// One more event of a stream of the session.
+    async fn append_event(&self, session_id: &str, row: &StoredRow) -> Result<()>;
+    /// The session is gone (made room for another): everything of it.
+    async fn remove_session(&self, session_id: &str) -> Result<()>;
+    /// The agent's runs: snapshots and the call journal (a store without a journal cannot park).
+    fn runs(&self) -> Arc<dyn RunPersistence>;
+    /// The conversations (`config.memory`), by session id.
+    fn memory(&self) -> Arc<dyn ContextStore>;
+}
+
+fn checked_session(id: &str) -> Result<&str> {
+    if is_id(id) {
+        Ok(id)
+    } else {
+        Err(Error::Config(format!("not a session id: {id:?}")))
+    }
+}
+
+/// A store in a directory:
+///
+/// ```text
+/// <dir>/sessions/<session>/state.json         the session's state
+/// <dir>/sessions/<session>/events.jsonl       its stream, a line per event
+/// <dir>/sessions/<session>/<item>.jsonl       a child's stream
+/// <dir>/runs/<run>.json, <dir>/runs/<run>.journal.jsonl   the agent's runs
+/// <dir>/memory/<session>.json                 the conversation
+/// ```
+///
+/// Directories `0700`, files `0600` (Unix); a whole file is written to a temporary name and
+/// renamed. One process at a time: nothing here locks the directory against another.
+pub struct FileGatewayStore {
+    dir: PathBuf,
+    runs: Arc<FileRunStore>,
+    memory: Arc<FileMemory>,
+}
+
+impl FileGatewayStore {
+    /// A store in `dir` (made when it is not there).
+    pub fn new(dir: impl Into<PathBuf>) -> Result<Self> {
+        let dir: PathBuf = dir.into();
+        for sub in ["sessions", "runs", "memory"] {
+            make_dir(&dir.join(sub))?;
+        }
+        make_dir(&dir)?;
+        Ok(FileGatewayStore {
+            runs: Arc::new(FileRunStore {
+                dir: dir.join("runs"),
+            }),
+            memory: Arc::new(FileMemory {
+                dir: dir.join("memory"),
+                lock: tokio::sync::Mutex::new(()),
+            }),
+            dir,
+        })
+    }
+
+    fn session_dir(&self, id: &str) -> Result<PathBuf> {
+        Ok(self.dir.join("sessions").join(checked_session(id)?))
+    }
+}
+
+fn io(what: &str, path: &Path, err: std::io::Error) -> Error {
+    Error::msg(format!(
+        "gateway store: cannot {what} {}: {err}",
+        path.display()
+    ))
+}
+
+fn make_dir(path: &Path) -> Result<()> {
+    std::fs::create_dir_all(path).map_err(|e| io("make", path, e))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o700))
+            .map_err(|e| io("protect", path, e))?;
+    }
+    Ok(())
+}
+
+async fn write_whole(path: &Path, text: &str) -> Result<()> {
+    let tmp = path.with_extension("tmp");
+    let (tmp2, path2, text) = (tmp.clone(), path.to_path_buf(), text.to_string());
+    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        use std::io::Write;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&tmp2)?;
+        file.write_all(text.as_bytes())?;
+        file.sync_all()?;
+        std::fs::rename(&tmp2, &path2)
+    })
+    .await
+    .map_err(|e| Error::msg(format!("gateway store: {e}")))?
+    .map_err(|e| io("write", &tmp, e))
+}
+
+async fn append_line(path: &Path, line: &str) -> Result<()> {
+    let (path2, line) = (path.to_path_buf(), format!("{line}\n"));
+    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        use std::io::Write;
+        let mut options = std::fs::OpenOptions::new();
+        options.append(true).create(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = options.open(&path2)?;
+        file.write_all(line.as_bytes())?;
+        file.sync_data()
+    })
+    .await
+    .map_err(|e| Error::msg(format!("gateway store: {e}")))?
+    .map_err(|e| io("append to", path, e))
+}
+
+async fn read_text(path: &Path) -> Result<Option<String>> {
+    match tokio::fs::read_to_string(path).await {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(io("read", path, e)),
+    }
+}
+
+/// The rows of one stream file. A line that cannot be read (a write cut short by a crash: the
+/// last one) is skipped.
+fn rows_of(text: &str, stream: Option<&str>) -> Vec<StoredRow> {
+    text.lines()
+        .filter_map(|line| {
+            let v: Value = serde_json::from_str(line).ok()?;
+            let cursor = parse_cursor(v["cursor"].as_str()).ok()?;
+            Some(StoredRow {
+                stream: stream.map(str::to_string),
+                cursor,
+                event: v.get("event")?.to_string(),
+            })
+        })
+        .collect()
+}
+
+#[async_trait]
+impl GatewayStore for FileGatewayStore {
+    async fn load_sessions(&self) -> Result<Vec<StoredSession>> {
+        let root = self.dir.join("sessions");
+        let mut out = vec![];
+        let mut dir = tokio::fs::read_dir(&root)
+            .await
+            .map_err(|e| io("list", &root, e))?;
+        while let Some(entry) = dir.next_entry().await.map_err(|e| io("list", &root, e))? {
+            let Some(id) = entry.file_name().to_str().map(str::to_string) else {
+                continue;
+            };
+            // Only what the gateway itself could have written.
+            if !is_id(&id) {
+                continue;
+            }
+            let path = entry.path();
+            let Some(text) = read_text(&path.join("state.json")).await? else {
+                continue;
+            };
+            let state: Value = serde_json::from_str(&text)
+                .map_err(|e| Error::msg(format!("gateway store: session {id}: {e}")))?;
+            let mut rows = vec![];
+            let mut files = tokio::fs::read_dir(&path)
+                .await
+                .map_err(|e| io("list", &path, e))?;
+            while let Some(file) = files.next_entry().await.map_err(|e| io("list", &path, e))? {
+                let name = file.file_name().to_string_lossy().to_string();
+                let Some(stem) = name.strip_suffix(".jsonl") else {
+                    continue;
+                };
+                let stream = match stem {
+                    "events" => None,
+                    item if is_id(item) => Some(item),
+                    _ => continue,
+                };
+                if let Some(text) = read_text(&file.path()).await? {
+                    rows.extend(rows_of(&text, stream));
+                }
+            }
+            out.push(StoredSession { id, state, rows });
+        }
+        Ok(out)
+    }
+
+    async fn save_session(&self, session_id: &str, state: &Value) -> Result<()> {
+        let dir = self.session_dir(session_id)?;
+        make_dir(&dir)?;
+        write_whole(&dir.join("state.json"), &state.to_string()).await
+    }
+
+    async fn append_event(&self, session_id: &str, row: &StoredRow) -> Result<()> {
+        let dir = self.session_dir(session_id)?;
+        let file = match &row.stream {
+            None => "events.jsonl".to_string(),
+            // `events` is the session's own: a child's item never takes that name.
+            Some(item) if is_id(item) && item != "events" && item != "state" => {
+                format!("{item}.jsonl")
+            }
+            Some(item) => return Err(Error::Config(format!("not an item id: {item:?}"))),
+        };
+        make_dir(&dir)?;
+        let event: Value = serde_json::from_str(&row.event)
+            .map_err(|e| Error::msg(format!("gateway store: an event that is not JSON: {e}")))?;
+        let line = json!({"cursor": format_cursor(row.cursor), "event": event}).to_string();
+        append_line(&dir.join(file), &line).await
+    }
+
+    async fn remove_session(&self, session_id: &str) -> Result<()> {
+        let dir = self.session_dir(session_id)?;
+        match tokio::fs::remove_dir_all(&dir).await {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(io("remove", &dir, e)),
+        }
+        self.memory.clear(session_id).await
+    }
+
+    fn runs(&self) -> Arc<dyn RunPersistence> {
+        self.runs.clone()
+    }
+
+    fn memory(&self) -> Arc<dyn ContextStore> {
+        self.memory.clone()
+    }
+}
+
+/// The agent's runs in a directory: `<run>.json` (the last snapshot) and `<run>.journal.jsonl`
+/// (the call journal, a line per entry).
+pub struct FileRunStore {
+    dir: PathBuf,
+}
+
+impl FileRunStore {
+    fn path(&self, run_id: &str, suffix: &str) -> Result<PathBuf> {
+        assert_safe_run_id(run_id, "runId")?;
+        Ok(self.dir.join(format!("{run_id}{suffix}")))
+    }
+
+    async fn keep(&self, snapshot: &RunSnapshot) -> Result<()> {
+        write_whole(
+            &self.path(&snapshot.run_id, ".json")?,
+            &snapshot.to_json().to_string(),
+        )
+        .await
+    }
+}
+
+#[async_trait]
+impl RunPersistence for FileRunStore {
+    async fn on_run_start(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.keep(snapshot).await
+    }
+    async fn on_step_complete(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.keep(snapshot).await
+    }
+    async fn on_run_complete(&self, snapshot: &RunSnapshot) -> Result<()> {
+        self.keep(snapshot).await
+    }
+    async fn load_run(&self, run_id: &str) -> Result<Option<RunSnapshot>> {
+        match read_text(&self.path(run_id, ".json")?).await? {
+            None => Ok(None),
+            Some(text) => {
+                let raw: Value = serde_json::from_str(&text)
+                    .map_err(|e| Error::msg(format!("gateway store: run {run_id}: {e}")))?;
+                RunSnapshot::from_json(&raw).map(Some)
+            }
+        }
+    }
+    fn journal(&self) -> Option<Arc<dyn RunJournal>> {
+        Some(Arc::new(FileRunJournal {
+            dir: self.dir.clone(),
+        }))
+    }
+}
+
+struct FileRunJournal {
+    dir: PathBuf,
+}
+
+#[async_trait]
+impl RunJournal for FileRunJournal {
+    async fn append(&self, run_id: &str, entry: &JournalEntry) -> Result<()> {
+        assert_safe_run_id(run_id, "runId")?;
+        append_line(
+            &self.dir.join(format!("{run_id}.journal.jsonl")),
+            &entry.to_json().to_string(),
+        )
+        .await
+    }
+    async fn load(&self, run_id: &str) -> Result<Vec<Value>> {
+        assert_safe_run_id(run_id, "runId")?;
+        let path = self.dir.join(format!("{run_id}.journal.jsonl"));
+        let Some(text) = read_text(&path).await? else {
+            return Ok(vec![]);
+        };
+        // A line a crash cut short is the last one: the entries before it stand.
+        Ok(text
+            .lines()
+            .filter_map(|l| serde_json::from_str(l).ok())
+            .collect())
+    }
+}
+
+/// The conversations: a file per session, read, changed and written whole, one at a time.
+struct FileMemory {
+    dir: PathBuf,
+    lock: tokio::sync::Mutex<()>,
+}
+
+impl FileMemory {
+    fn path(&self, session_id: &str) -> Result<PathBuf> {
+        Ok(self
+            .dir
+            .join(format!("{}.json", checked_session(session_id)?)))
+    }
+
+    async fn read(&self, session_id: &str) -> Result<Vec<StoredMessage>> {
+        match read_text(&self.path(session_id)?).await? {
+            None => Ok(vec![]),
+            Some(text) => serde_json::from_str(&text)
+                .map_err(|e| Error::msg(format!("gateway store: memory {session_id}: {e}"))),
+        }
+    }
+
+    async fn write(&self, session_id: &str, messages: &[StoredMessage]) -> Result<()> {
+        let text = serde_json::to_string(messages).map_err(|e| Error::msg(e.to_string()))?;
+        write_whole(&self.path(session_id)?, &text).await
+    }
+}
+
+#[async_trait]
+impl ContextStore for FileMemory {
+    async fn load(&self, session_id: &str) -> Result<Vec<StoredMessage>> {
+        let _one = self.lock.lock().await;
+        self.read(session_id).await
+    }
+    async fn append(&self, session_id: &str, message: StoredMessage) -> Result<()> {
+        let _one = self.lock.lock().await;
+        let mut all = self.read(session_id).await?;
+        all.push(message);
+        self.write(session_id, &all).await
+    }
+    async fn replace(&self, session_id: &str, messages: Vec<StoredMessage>) -> Result<()> {
+        let _one = self.lock.lock().await;
+        self.write(session_id, &messages).await
+    }
+    async fn clear(&self, session_id: &str) -> Result<()> {
+        let _one = self.lock.lock().await;
+        match tokio::fs::remove_file(self.path(session_id)?).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(e) => Err(Error::msg(format!(
+                "gateway store: memory {session_id}: {e}"
+            ))),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dir(tag: &str) -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "dudko-agent-store-{tag}-{}",
+            crate::util::random_uuid()
+        ))
+    }
+
+    fn row(stream: Option<&str>) -> StoredRow {
+        StoredRow {
+            stream: stream.map(str::to_string),
+            cursor: (1, 0, 0),
+            event: json!({"type": "turn.started"}).to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn guard_the_file_store_takes_only_ids_for_names() {
+        let root = dir("names");
+        let store = FileGatewayStore::new(&root).unwrap();
+        for bad in ["../x", "a/b", "", ".", "..", "a b", &"x".repeat(65)] {
+            assert!(
+                store.save_session(bad, &json!({})).await.is_err(),
+                "{bad:?}"
+            );
+            assert!(
+                store.append_event(bad, &row(None)).await.is_err(),
+                "{bad:?}"
+            );
+            assert!(store.remove_session(bad).await.is_err(), "{bad:?}");
+            assert!(store.memory().load(bad).await.is_err(), "{bad:?}");
+        }
+        // A child's stream never takes the session's own file, nor a name that is not an id.
+        for item in ["events", "state", "../../runs/x", "a.b"] {
+            assert!(
+                store.append_event("s-1", &row(Some(item))).await.is_err(),
+                "{item:?}"
+            );
+        }
+        // A run's id is checked as the core checks it.
+        let runs = store.runs();
+        assert!(runs.load_run("../sessions/s-1/state").await.is_err());
+        assert!(runs.journal().unwrap().load("../x").await.is_err());
+        // Nothing was written outside the store.
+        let mut names: Vec<String> = std::fs::read_dir(&root)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["memory", "runs", "sessions"]);
+        assert_eq!(std::fs::read_dir(root.join("sessions")).unwrap().count(), 0);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[tokio::test]
+    async fn guard_a_store_loads_only_what_the_gateway_could_have_written() {
+        let root = dir("load");
+        let store = FileGatewayStore::new(&root).unwrap();
+        store
+            .save_session("s-1", &json!({"turn": 1}))
+            .await
+            .unwrap();
+        store.append_event("s-1", &row(None)).await.unwrap();
+        store
+            .append_event("s-1", &row(Some("item-1")))
+            .await
+            .unwrap();
+        // A line a crash cut short, a file and a directory that are not the gateway's.
+        let s1 = root.join("sessions/s-1");
+        let mut text = std::fs::read_to_string(s1.join("events.jsonl")).unwrap();
+        text.push_str("{\"cursor\":\"2:0");
+        std::fs::write(s1.join("events.jsonl"), text).unwrap();
+        let valid = "{\"cursor\":\"1:0:1\",\"event\":{\"type\":\"x\"}}\n";
+        std::fs::write(s1.join("not an id.jsonl"), valid).unwrap();
+        std::fs::create_dir_all(root.join("sessions/not an id")).unwrap();
+        std::fs::write(root.join("sessions/not an id/state.json"), "{}").unwrap();
+        let loaded = store.load_sessions().await.unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].id, "s-1");
+        assert_eq!(loaded[0].state, json!({"turn": 1}));
+        let mut streams: Vec<Option<String>> =
+            loaded[0].rows.iter().map(|r| r.stream.clone()).collect();
+        streams.sort();
+        assert_eq!(streams, [None, Some("item-1".to_string())]);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode(&s1), 0o700);
+            assert_eq!(mode(&s1.join("state.json")), 0o600);
+            assert_eq!(mode(&s1.join("item-1.jsonl")), 0o600);
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}

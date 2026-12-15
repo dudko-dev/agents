@@ -7,8 +7,8 @@ mod common;
 
 use common::{Reply, Seen, openai_json, openai_text, openai_tool_call, serve_with};
 use dudko_agent::gateway::{
-    BearerCheck, Gateway, GatewayAuth, GatewayOptions, Route, bind, check_bind,
-    constant_time_equal, is_id, match_route, parse_cursor, serve,
+    BearerCheck, FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, GatewaySubagent, Route,
+    bind, check_bind, constant_time_equal, is_id, match_route, parse_cursor, serve,
 };
 use dudko_agent::{
     AgentConfig, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
@@ -17,8 +17,9 @@ use dudko_agent::{
 use futures::{FutureExt, StreamExt};
 use serde_json::{Value, json};
 use std::net::{IpAddr, Ipv4Addr};
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
@@ -38,14 +39,17 @@ fn tool_results(seen: &Seen) -> usize {
         .unwrap_or(0)
 }
 
-/// A gateway on a free loopback port. The model: a request that says PLEASE-HOLD never answers; one
-/// that says WRITE-THE-NOTE calls `write_note` (asked); anything else is answered "hello".
+/// A gateway on a free loopback port. The model: a request that says PLEASE-HOLD never answers;
+/// HOLD-WHILE-SET never answers while `hold` is set; WRITE-THE-NOTE calls `write_note` (asked);
+/// ASK-A-COLOUR calls `ask_user`; ASK-RESEARCH calls the static subagent `research`, whose own
+/// run (it sees CHILD-TASK) answers "found it"; anything else is answered "hello".
 struct Served {
     url: String,
     notes: Arc<AtomicU32>,
+    hold: Arc<AtomicBool>,
     gateway: Gateway,
     shutdown: CancellationToken,
-    _model: common::Server,
+    model: Arc<common::Server>,
 }
 
 impl Drop for Served {
@@ -54,20 +58,69 @@ impl Drop for Served {
     }
 }
 
+/// What else a test's gateway has.
+#[derive(Default, Clone)]
+struct Setup {
+    /// A file store in this directory.
+    store: Option<PathBuf>,
+    /// The static subagent `research`.
+    research: bool,
+}
+
 async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
-    let model = serve_with(|_, seen| {
+    served_with(change, Setup::default()).await
+}
+
+async fn served_with(change: impl FnOnce(&mut GatewayOptions), setup: Setup) -> Served {
+    let hold = Arc::new(AtomicBool::new(false));
+    let held = hold.clone();
+    let model = serve_with(move |_, seen| {
         let text = seen.body["messages"].to_string();
-        if text.contains("PLEASE-HOLD") {
+        if text.contains("PLEASE-HOLD") || (text.contains("HOLD-WHILE-SET") && held.load(Ordering::SeqCst)) {
             Reply::hang()
         } else if text.contains("WRITE-THE-NOTE") && tool_results(seen) == 0 {
             openai_tool_call("write_note", json!({"text": "buy milk"}))
         } else if text.contains("WRITE-THE-NOTE") {
             say(seen, "the note is saved")
+        } else if text.contains("ASK-A-COLOUR") && tool_results(seen) == 0 {
+            openai_tool_call(
+                "ask_user",
+                json!({"question": "Which colour?", "options": [{"label": "red"}, {"label": "blue"}]}),
+            )
+        } else if text.contains("ASK-A-COLOUR") {
+            say(seen, &format!("the answer was {}", last_tool_result(seen)))
+        } else if text.contains("ASK-RESEARCH") && tool_results(seen) == 0 {
+            openai_tool_call("research", json!({"task": "look up CHILD-TASK"}))
+        } else if text.contains("ASK-RESEARCH") {
+            say(seen, &format!("research said {}", last_tool_result(seen)))
+        } else if text.contains("CHILD-TASK") && held.load(Ordering::SeqCst) {
+            Reply::hang()
+        } else if text.contains("CHILD-TASK") {
+            say(seen, "found it")
         } else {
             say(seen, "hello")
         }
     })
     .await;
+    start(
+        Arc::new(model),
+        hold,
+        Arc::new(AtomicU32::new(0)),
+        change,
+        setup,
+    )
+    .await
+}
+
+fn last_tool_result(seen: &Seen) -> String {
+    seen.body["messages"]
+        .as_array()
+        .and_then(|m| m.iter().rev().find(|m| m["role"] == "tool"))
+        .map(|m| m["content"].to_string())
+        .unwrap_or_default()
+}
+
+fn config_of(model: &common::Server) -> AgentConfig {
     let mut config = AgentConfig::new(
         ProviderModelSpec::new("openai-compatible", "test-model")
             .base_url(format!("{}/v1", model.url))
@@ -77,7 +130,18 @@ async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
     config.planning = Planning::Off;
     config.synthesize = Synthesize::Off;
     config.replan = false;
-    let notes = Arc::new(AtomicU32::new(0));
+    config
+}
+
+/// A gateway (again) on `model`: what a restart is, when `setup.store` is the same directory.
+async fn start(
+    model: Arc<common::Server>,
+    hold: Arc<AtomicBool>,
+    notes: Arc<AtomicU32>,
+    change: impl FnOnce(&mut GatewayOptions),
+    setup: Setup,
+) -> Served {
+    let mut config = config_of(&model);
     let count = notes.clone();
     config.tools.insert(
         "write_note".into(),
@@ -104,16 +168,43 @@ async fn served(change: impl FnOnce(&mut GatewayOptions)) -> Served {
     change(&mut options);
     let listener = bind(&options).await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
-    let gateway = Gateway::new(config, options);
+    let mut builder = Gateway::builder(config, options);
+    if setup.research {
+        builder = builder.subagent(GatewaySubagent::new(
+            "research",
+            "Research one question.",
+            config_of(&model),
+        ));
+    }
+    if let Some(dir) = &setup.store {
+        builder = builder.store(Arc::new(FileGatewayStore::new(dir).unwrap()));
+    }
+    let gateway = builder.open().await.unwrap();
     let shutdown = CancellationToken::new();
     tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
     Served {
         url,
         notes,
+        hold,
         gateway,
         shutdown,
-        _model: model,
+        model,
     }
+}
+
+/// The same gateway after a restart: this one closed, its writes done, another opened on the
+/// same store and model.
+async fn restarted(s: Served, setup: Setup) -> Served {
+    s.gateway.close();
+    s.gateway.flush().await;
+    s.shutdown.cancel();
+    let (model, hold, notes) = (s.model.clone(), s.hold.clone(), s.notes.clone());
+    drop(s);
+    start(model, hold, notes, |_| {}, setup).await
+}
+
+fn store_dir(tag: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("dudko-agent-gateway-{tag}-{}", std::process::id()))
 }
 
 fn client() -> reqwest::Client {
@@ -327,7 +418,7 @@ async fn guard_a_bearer_token_is_required_on_every_route_but_health() {
         assert_eq!(body["error"]["code"], "unauthorized");
     }
     // Nothing was started by a caller that was refused.
-    assert_eq!(s._model.requests().len(), 0);
+    assert_eq!(s.model.requests().len(), 0);
     // Either token of the rotation is good; the scheme's case does not matter.
     for good in [format!("Bearer {old}"), format!("bearer  {new} ")] {
         assert_eq!(send(Some(good)).await.unwrap().status().as_u16(), 201);
@@ -478,7 +569,7 @@ async fn guard_a_body_that_does_not_arrive_is_given_up_on() {
     assert_eq!(body, "", "{answer}");
     assert!(!answer.contains("error"), "{answer}");
     // Nothing was started with half a message.
-    assert_eq!(s._model.requests().len(), 0);
+    assert_eq!(s.model.requests().len(), 0);
 }
 
 // ── the request's head ───────────────────────────────────────────────────
@@ -530,7 +621,7 @@ async fn guard_a_request_head_that_does_not_arrive_is_answered_408_and_the_conne
         );
     }
     // No route ran for any of them.
-    assert_eq!(s._model.requests().len(), 0);
+    assert_eq!(s.model.requests().len(), 0);
     // A head that arrives in time is served as ever.
     let whole = b"GET /healthz HTTP/1.1\r\nhost: x\r\n\r\n";
     let answer = raw(&s.url, whole, Duration::from_secs(3)).await;
@@ -570,7 +661,7 @@ async fn guard_a_message_is_bounded_in_length() {
     // Counted as the other gateways count: UTF-16 units.
     let (status, _) = post(&sessions, json!({"message": "😀".repeat(6)})).await;
     assert_eq!(status, 413);
-    assert_eq!(s._model.requests().len(), 0);
+    assert_eq!(s.model.requests().len(), 0);
     let id = create(&s, &"x".repeat(10)).await;
     let (status, body) = post(
         &format!("{}/sessions/{id}/messages", s.url),
@@ -1026,8 +1117,10 @@ async fn guard_a_call_the_person_refused_does_not_run() {
     state_when(&s, &id, |v| v["status"] == "idle").await;
     assert_eq!(s.notes.load(Ordering::SeqCst), 0);
     let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    // The run parked (its own resolution says so) and the resumed run took the person's answer.
     let resolved = events
         .iter()
+        .rev()
         .find(|e| e["type"] == "tool.approval-resolved")
         .unwrap();
     assert_eq!(
@@ -1082,4 +1175,451 @@ async fn an_answer_nothing_asked_for_is_held_only_while_a_turn_runs() {
         (status, &body["error"]["code"]),
         (400, &json!("invalid_answer"))
     );
+}
+
+// ── parking: a turn that waits for a person ends its run, and the same run goes on ──
+
+#[tokio::test]
+async fn a_parked_turn_resumes_the_same_run_as_its_next_attempt() {
+    let s = served(|_| {}).await;
+    let (id, item) = waiting_for_approval(&s).await;
+    let view = state_when(&s, &id, |v| v["turns"][0]["status"] == "parked").await;
+    assert_eq!(view["turns"][0]["runId"], format!("run-{id}-1"));
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!((status, &body["kind"]), (202, &json!("approval")), "{body}");
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(
+        (&last["status"], &last["text"], &last["runId"]),
+        (
+            &json!("completed"),
+            &json!("the note is saved"),
+            &json!(format!("run-{id}-1"))
+        )
+    );
+    // One run, two attempts: the parked one and its resume.
+    let attempts: std::collections::BTreeSet<u64> = events[1..events.len() - 1]
+        .iter()
+        .map(|e| e["attempt"].as_u64().unwrap())
+        .collect();
+    assert_eq!(attempts.into_iter().collect::<Vec<_>>(), [1, 2]);
+    assert!(events.iter().any(|e| e["type"] == "run.parked"));
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "completed");
+    assert_eq!(view["parked"], Value::Null);
+}
+
+#[tokio::test]
+async fn an_ask_user_question_parks_and_its_answer_reaches_the_resumed_run() {
+    let s = served(|_| {}).await;
+    let id = create(&s, "ASK-A-COLOUR").await;
+    let view = state_when(&s, &id, |v| v["status"] == "parked").await;
+    let request = &view["parked"]["requests"][0];
+    assert_eq!(request["kind"], "tool", "{view}");
+    let item = request["requestId"].as_str().unwrap();
+    // An approval's answer is not this item's.
+    let answers = format!("{}/sessions/{id}/answers/{item}", s.url);
+    let (status, _) = post(&answers, json!({"approved": true})).await;
+    assert_eq!(status, 400);
+    // The person's pick, as the question's answer (ask_user checks it against its options).
+    let (status, _) = post(&answers, json!({"output": {"choice": ["blue"]}})).await;
+    assert_eq!(status, 202);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed");
+    assert!(
+        last["text"].as_str().unwrap().contains("blue"),
+        "{}",
+        last["text"]
+    );
+}
+
+// ── a durable store: a gateway opened again goes on ──
+
+#[tokio::test]
+async fn a_parked_turn_outlives_a_restart_and_takes_its_answer_after_it() {
+    let dir = store_dir("parked");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    let (id, item) = waiting_for_approval(&s).await;
+    let before = events_until(&format!("{}/sessions/{id}/events", s.url), |e| {
+        e["type"] == "run.parked"
+    })
+    .await;
+    let s = restarted(s, setup).await;
+    let view = state_when(&s, &id, |v| v["status"] == "parked").await;
+    assert_eq!(view["parked"]["requests"][0]["requestId"], item);
+    // The stream is the one before the restart.
+    let replay = events_until(&format!("{}/sessions/{id}/events", s.url), |e| {
+        e["type"] == "run.parked"
+    })
+    .await;
+    assert_eq!(replay, before);
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"approved": true}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events.last().unwrap()["text"], "the note is saved");
+    assert_eq!(s.notes.load(Ordering::SeqCst), 1);
+    // The conversation went on too: the next turn's history has the first.
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["history"][1]["content"], "the note is saved");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn a_turn_a_shutdown_interrupts_goes_on_after_the_restart_not_stopped() {
+    let dir = store_dir("interrupted");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "HOLD-WHILE-SET").await;
+    state_when(&s, &id, |v| v["status"] == "running").await;
+    // The model has the request: the turn is inside its run.
+    for _ in 0..200 {
+        if !s.model.requests().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    let hold = s.hold.clone();
+    let s = restarted(s, setup).await;
+    hold.store(false, Ordering::SeqCst);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(
+        (&last["status"], &last["text"]),
+        (&json!("completed"), &json!("hello"))
+    );
+    // One turn: not a stopped one and a second.
+    assert_eq!(events.iter().filter(|e| ended(e)).count(), 1);
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turn"], 1);
+    assert_eq!(view["turns"].as_array().unwrap().len(), 1);
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn guard_a_store_that_cannot_be_written_makes_the_gateway_not_ready() {
+    let dir = store_dir("broken");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..Setup::default()
+    };
+    let s = served_with(|_| {}, setup).await;
+    let (status, _) = get(&format!("{}/readyz", s.url)).await;
+    assert_eq!(status, 200);
+    // Nothing more can be written under it.
+    std::fs::remove_dir_all(dir.join("sessions")).unwrap();
+    std::fs::write(dir.join("sessions"), "not a directory").unwrap();
+    let id = create(&s, "hi").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    s.gateway.flush().await;
+    let (status, body) = get(&format!("{}/readyz", s.url)).await;
+    assert_eq!(status, 503, "{body}");
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ── static subagents: children on streams of their own ──
+
+async fn researched(s: &Served) -> (String, Value) {
+    let id = create(s, "ASK-RESEARCH").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap().clone();
+    assert_eq!(last["status"], "completed", "{last}");
+    let (status, body) = get(&format!("{}/sessions/{id}/subagents", s.url)).await;
+    assert_eq!(status, 200);
+    (id, body["subagents"].clone())
+}
+
+#[tokio::test]
+async fn a_static_subagent_runs_as_a_child_on_its_own_stream_and_answers_the_call() {
+    let s = served_with(
+        |_| {},
+        Setup {
+            research: true,
+            ..Setup::default()
+        },
+    )
+    .await;
+    let (id, children) = researched(&s).await;
+    let children = children.as_array().unwrap();
+    assert_eq!(children.len(), 1, "{children:?}");
+    let child = &children[0];
+    let item = child["itemId"].as_str().unwrap();
+    assert_eq!(
+        (&child["name"], &child["task"], &child["state"]),
+        (
+            &json!("research"),
+            &json!("look up CHILD-TASK"),
+            &json!("answered")
+        )
+    );
+    assert_eq!(
+        child["events"],
+        format!("/sessions/{id}/subagents/{item}/events")
+    );
+    // The parent's stream has the markers; the answer was the child's.
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let started = events
+        .iter()
+        .find(|e| e["type"] == "subagent.started")
+        .unwrap();
+    assert_eq!(started["itemId"], item);
+    assert!(events.iter().any(|e| e["type"] == "subagent.ended"));
+    assert!(
+        events.last().unwrap()["text"]
+            .as_str()
+            .unwrap()
+            .contains("found it")
+    );
+    // The child's own stream.
+    let own = events_until(
+        &format!("{}/sessions/{id}/subagents/{item}/events", s.url),
+        ended,
+    )
+    .await;
+    assert_eq!(own[0]["type"], "turn.started");
+    assert_eq!(own[0]["input"], "look up CHILD-TASK");
+    assert_eq!(
+        (&own.last().unwrap()["status"], &own.last().unwrap()["text"]),
+        (&json!("completed"), &json!("found it"))
+    );
+}
+
+#[tokio::test]
+async fn guard_a_subagent_s_item_takes_no_client_answer_and_a_stop_ends_its_child() {
+    let s = served_with(
+        |_| {},
+        Setup {
+            research: true,
+            ..Setup::default()
+        },
+    )
+    .await;
+    // The child's model call is held: the turn is parked on a child that runs.
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "ASK-RESEARCH").await;
+    let view = state_when(&s, &id, |v| v["status"] == "parked").await;
+    let request = &view["parked"]["requests"][0];
+    assert_eq!(request["subagent"]["name"], "research", "{view}");
+    let item = request["requestId"].as_str().unwrap().to_string();
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/answers/{item}", s.url),
+        json!({"output": "my own answer"}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (409, &json!("answered_by_subagent"))
+    );
+    // A stop gives up on the call: the turn ends stopped, the child with it.
+    let (status, _) = post(&format!("{}/sessions/{id}/stop", s.url), json!({})).await;
+    assert_eq!(status, 202);
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "stopped");
+    let (_, body) = get(&format!("{}/sessions/{id}/subagents", s.url)).await;
+    assert_eq!(body["subagents"][0]["state"], "cancelled");
+    let own = events_until(
+        &format!("{}/sessions/{id}/subagents/{item}/events", s.url),
+        ended,
+    )
+    .await;
+    assert_eq!(own.last().unwrap()["status"], "stopped");
+}
+
+#[tokio::test]
+async fn guard_a_child_s_stream_is_served_only_for_a_child_of_that_session() {
+    let s = served_with(
+        |_| {},
+        Setup {
+            research: true,
+            ..Setup::default()
+        },
+    )
+    .await;
+    let (_, children) = researched(&s).await;
+    let item = children[0]["itemId"].as_str().unwrap();
+    // Another session (an ordinary one) has no such child ...
+    let other = one_turn(&s).await;
+    let (status, _) = get(&format!(
+        "{}/sessions/{other}/subagents/{item}/events",
+        s.url
+    ))
+    .await;
+    assert_eq!(status, 404);
+    // ... and an item that is not a subagent's is no child either.
+    let (parked, own) = waiting_for_approval(&s).await;
+    let (status, _) = get(&format!(
+        "{}/sessions/{parked}/subagents/{own}/events",
+        s.url
+    ))
+    .await;
+    assert_eq!(status, 404);
+}
+
+#[tokio::test]
+async fn guard_the_subagent_calls_of_a_session_are_capped() {
+    let s = served_with(
+        |o| o.subagents_per_session = 1,
+        Setup {
+            research: true,
+            ..Setup::default()
+        },
+    )
+    .await;
+    let (id, _) = researched(&s).await;
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "ASK-RESEARCH again"}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), |e| {
+        ended(e) && e["turn"] == 2
+    })
+    .await;
+    let last = events.last().unwrap();
+    assert!(
+        last["text"]
+            .as_str()
+            .unwrap()
+            .contains("at most 1 subagent calls in one session"),
+        "{last}"
+    );
+    let (_, body) = get(&format!("{}/sessions/{id}/subagents", s.url)).await;
+    let started = body["subagents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["state"] == "answered")
+        .count();
+    assert_eq!(started, 2);
+    // Only one child ran: the second call was answered by the refusal.
+    let children = s
+        .model
+        .requests()
+        .iter()
+        .filter(|r| {
+            let t = r.body["messages"].to_string();
+            t.contains("CHILD-TASK") && !t.contains("ASK-RESEARCH")
+        })
+        .count();
+    assert_eq!(children, 1);
+}
+
+// ── a message's page context ──
+
+#[tokio::test]
+async fn guard_the_page_context_is_kept_only_under_its_allowed_keys() {
+    let s = served(|o| o.context_keys = vec!["page".into()]).await;
+    let (status, body) = post(
+        &format!("{}/sessions", s.url),
+        json!({"message": "hi", "context": {"page": "PAGE-ONE", "secret": "NEVER-SENT"}}),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let sent: String = s
+        .model
+        .requests()
+        .iter()
+        .map(|r| r.body.to_string())
+        .collect();
+    assert!(sent.contains("PAGE-ONE"));
+    assert!(!sent.contains("NEVER-SENT"));
+    // Not an object: refused.
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "hi", "context": "PAGE-TWO"}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (400, &json!("invalid_context"))
+    );
+}
+
+#[tokio::test]
+async fn guard_without_allowed_keys_the_page_context_is_ignored() {
+    let s = served(|_| {}).await;
+    let (status, body) = post(
+        &format!("{}/sessions", s.url),
+        json!({"message": "hi", "context": {"page": "PAGE-ONE"}}),
+    )
+    .await;
+    assert_eq!(status, 201);
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    let sent: String = s
+        .model
+        .requests()
+        .iter()
+        .map(|r| r.body.to_string())
+        .collect();
+    assert!(!sent.contains("PAGE-ONE"));
+}
+
+#[tokio::test]
+async fn guard_steering_can_be_switched_off() {
+    let s = served(|o| o.steer = false).await;
+    let id = create(&s, "PLEASE-HOLD").await;
+    state_when(&s, &id, |v| v["status"] == "running").await;
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "and this", "steer": true}),
+    )
+    .await;
+    assert_eq!(
+        (status, &body["error"]["code"]),
+        (400, &json!("steer_not_allowed"))
+    );
+    // Without "steer" it waits for the next turn.
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "and this"}),
+    )
+    .await;
+    assert_eq!(status, 202);
+}
+
+#[tokio::test]
+async fn guard_the_subagent_calls_of_a_round_are_capped() {
+    let s = served_with(
+        |o| o.subagents_per_round = 0,
+        Setup {
+            research: true,
+            ..Setup::default()
+        },
+    )
+    .await;
+    let id = create(&s, "ASK-RESEARCH").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert!(
+        last["text"]
+            .as_str()
+            .unwrap()
+            .contains("at most 0 subagent calls in one round"),
+        "{last}"
+    );
+    assert!(!events.iter().any(|e| e["type"] == "subagent.started"));
 }

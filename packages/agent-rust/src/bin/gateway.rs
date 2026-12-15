@@ -3,13 +3,16 @@
 //! planning, no synthesis), `lookup` (read-only), `write_note` (asked every time) and `ask_user`.
 //!
 //! ```text
-//! gateway --model <OpenAI-compatible base URL> [--port <n>] [--host <ip>]
+//! gateway --model <OpenAI-compatible base URL> [--port <n>] [--host <ip>] [--store <dir>]
 //! ```
+//!
+//! `--store`: the sessions, their streams and the runs in that directory ([`FileGatewayStore`]);
+//! a gateway started again on it goes on where it was. Without it everything is in memory.
 //!
 //! A bearer token is read from the environment (`GATEWAY_TOKEN`), never from the command line.
 //! Without one the gateway listens on loopback only.
 
-use dudko_agent::gateway::{Gateway, GatewayAuth, GatewayOptions, bind, serve};
+use dudko_agent::gateway::{FileGatewayStore, Gateway, GatewayAuth, GatewayOptions, bind, serve};
 use dudko_agent::{
     AgentConfig, AskUserAnswer, AskUserConfig, Planning, ProviderModelSpec, Synthesize,
     ToolApprovalConfig, ToolApprovalMode, ToolPermission, define_tool,
@@ -87,7 +90,9 @@ fn profile(model_url: &str) -> AgentConfig {
 async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(model) = flag(&args, "--model") else {
-        eprintln!("usage: gateway --model <OpenAI-compatible base URL> [--port <n>] [--host <ip>]");
+        eprintln!(
+            "usage: gateway --model <OpenAI-compatible base URL> [--port <n>] [--host <ip>] [--store <dir>]"
+        );
         std::process::exit(2);
     };
     let mut options = GatewayOptions::default();
@@ -118,9 +123,26 @@ async fn main() {
     if let Ok(addr) = listener.local_addr() {
         eprintln!("listening on http://{addr}");
     }
-    // Runs until the process is ended: everything it holds is in memory.
+    let mut builder = Gateway::builder(profile(&model), options);
+    if let Some(dir) = flag(&args, "--store") {
+        match FileGatewayStore::new(dir) {
+            Ok(store) => builder = builder.store(Arc::new(store)),
+            Err(err) => {
+                eprintln!("{err}");
+                std::process::exit(1);
+            }
+        }
+    }
+    let gateway = match builder.open().await {
+        Ok(gateway) => gateway,
+        Err(err) => {
+            eprintln!("{err}");
+            std::process::exit(1);
+        }
+    };
+    // Runs until the process is ended.
     let shutdown = CancellationToken::new();
-    if let Err(err) = serve(Gateway::new(profile(&model), options), listener, shutdown).await {
+    if let Err(err) = serve(gateway, listener, shutdown).await {
         eprintln!("{err}");
         std::process::exit(1);
     }

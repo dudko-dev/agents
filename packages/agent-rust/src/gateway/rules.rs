@@ -71,9 +71,11 @@ pub enum Route {
     Events(String),
     Subagents(String),
     Pipelines(String),
-    /// A child's own stream (a static subagent, a pipeline, a node visit): this gateway starts
-    /// none, so there is never one to serve.
-    ChildEvents(String),
+    /// A static subagent child's own stream: the session and the item.
+    SubagentEvents(String, String),
+    /// A pipeline's or a node visit's own stream: this gateway starts no pipeline, so there is
+    /// never one to serve.
+    PipelineEvents(String),
 }
 
 /// A node visit's number in a route: 1-999.
@@ -105,8 +107,13 @@ pub fn match_route(method: &str, path: &str) -> Result<Route, HttpError> {
         ["sessions", s, "events"] => ("GET", vec![*s], Route::Events(id(s))),
         ["sessions", s, "subagents"] => ("GET", vec![*s], Route::Subagents(id(s))),
         ["sessions", s, "pipelines"] => ("GET", vec![*s], Route::Pipelines(id(s))),
-        ["sessions", s, "subagents" | "pipelines", item, "events"] => {
-            ("GET", vec![*s, *item], Route::ChildEvents(id(s)))
+        ["sessions", s, "subagents", item, "events"] => (
+            "GET",
+            vec![*s, *item],
+            Route::SubagentEvents(id(s), id(item)),
+        ),
+        ["sessions", s, "pipelines", item, "events"] => {
+            ("GET", vec![*s, *item], Route::PipelineEvents(id(s)))
         }
         [
             "sessions",
@@ -121,7 +128,7 @@ pub fn match_route(method: &str, path: &str) -> Result<Route, HttpError> {
             if !is_visit(visit) && method == "GET" {
                 return Err(missing());
             }
-            ("GET", vec![*s, *item, *node], Route::ChildEvents(id(s)))
+            ("GET", vec![*s, *item, *node], Route::PipelineEvents(id(s)))
         }
         _ => return Err(missing()),
     };
@@ -192,6 +199,8 @@ pub struct Incoming {
     pub id: String,
     pub text: String,
     pub thinking: Option<String>,
+    /// The page context it carries, as the gateway took it (`context_of`).
+    pub context: Option<Map<String, Value>>,
 }
 
 /// A message's `thinking`: absent, or one of the levels. Anything else is refused, never ignored.
@@ -249,6 +258,7 @@ pub fn message_of(
         id,
         text,
         thinking: thinking_of(body)?,
+        context: None,
     })
 }
 
@@ -358,7 +368,8 @@ pub fn parse_cursor(raw: Option<&str>) -> Result<Cursor, String> {
 // ── answers ──────────────────────────────────────────────────────────────
 
 /// What a turn can wait for a person on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ParkedKind {
     Approval,
     Tool,

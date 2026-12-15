@@ -9,39 +9,57 @@
 //! POST /sessions/:id/stop                 { end? }
 //! GET  /sessions/:id                      the session's state
 //! GET  /sessions/:id/events               SSE: replay from the log, then live
-//! GET  /sessions/:id/subagents | /pipelines   (always empty: no static children here)
+//! GET  /sessions/:id/subagents             the static subagents' children (their own streams)
+//! GET  /sessions/:id/subagents/:item/events   SSE: one child's stream
+//! GET  /sessions/:id/pipelines              (always empty: no pipelines here)
 //! GET  /healthz  /readyz                  no auth
 //! ```
 //!
-//! Everything is IN MEMORY and in this process: sessions, their event logs and the turns (one
-//! `Agent::run` per turn). A turn that waits for a person (a tool approval, `ask_user`) stays a
-//! running `Agent::run` whose handler waits for the answers route; the state shows it as
-//! `parked`. Nothing survives a restart, and one process serves one gateway.
+//! One `Agent::run` per turn. A turn that needs a person (a tool approval, `ask_user`, a static
+//! subagent's call) PARKS: its run ends `parked` with the core's call journal, the items wait in
+//! the session, and once each has its answer the SAME run is resumed (`resume_from_run_id`,
+//! `answers`) as its next attempt - the swarm's `planTurn` / `takeTurn`. Static subagents
+//! ([`GatewaySubagent`]) run as children of the session, each on a stream of its own; a child's
+//! answer is the call's. A message may carry the page's context (`context`), kept only under
+//! `context_keys`.
 //!
-//! The guards (each with a `guard_*` test in `tests/gateway.rs`, or beside the session's code in
-//! `session.rs`): loopback only without a token; the bearer check (constant time, health routes
-//! open); a request's head and its body each read under a deadline ([`serve`]: a head that does
-//! not arrive is answered 408 and the connection closed); bodies bounded before and while they
-//! are read; ids in routes and bodies (never a path - the gateway reads no file at all); the
-//! caps on message length, queued messages, sessions, open streams, held answers, kept items
-//! and a session's event log; the cursor; an answer checked per kind, once, for its own session.
+//! The sessions, their event logs, the runs (snapshots + journal) and the conversations live in a
+//! [`GatewayStore`]: this process's memory by default, or files ([`FileGatewayStore`]) that a
+//! gateway opened again ([`GatewayBuilder::open`]) goes on from - a parked turn still waits, a
+//! turn or a child that was running is resumed from its run's snapshot (or started again when it
+//! had no plan yet). One process serves one store.
+//!
+//! The guards (each with a `guard_*` test in `tests/gateway.rs`, or beside the code in
+//! `session.rs` / `store.rs`): loopback only without a token; the bearer check (constant time,
+//! health routes open); a request's head and its body each read under a deadline ([`serve`]: a
+//! head that does not arrive is answered 408 and the connection closed); bodies bounded before
+//! and while they are read; ids in routes and bodies (never a path; the file store takes only
+//! ids for names); the caps on message length, queued messages, sessions, open streams, held
+//! answers, kept items, subagent calls per round and per session, and a session's event log; the
+//! cursor; an answer checked per kind, once, for its own session and never for an item a
+//! subagent answers; a child's stream only for a child of THAT session; the page context only
+//! under its allowed keys.
 
 mod rules;
 mod serving;
 mod session;
+mod store;
 
 pub use rules::{
     BearerCheck, Cursor, HttpError, PROTOCOL_VERSION, PROTOCOL_VERSION_HEADER, ParkedKind, Route,
     answer_kind_of, answer_problem, check_bind, constant_time_equal, format_cursor, is_id,
     match_route, parse_body, parse_cursor,
 };
+pub use store::{FileGatewayStore, FileRunStore, GatewayStore, StoredRow, StoredSession};
 
-use crate::agent::{Agent, create_agent};
+use crate::agent::{Agent, MemoryRunStore, RunPersistence, create_agent, defer_result};
 use crate::config::AgentConfig;
 use crate::error::{Error, Result};
-use crate::memory::store::MemoryStore;
+use crate::memory::store::{ContextStore, MemoryStore};
+use crate::page_context::{PAGE_CONTEXT_DEFAULT_MAX_CHARS, PageContextConfig, clean_page_context};
+use crate::subagent::{RemoteSubagentDispatch, SubagentToolOptions, create_subagent_tool};
 use crate::tools::approval::{ToolApprovalDecision, ToolApprovalRequest};
-use crate::tools::ask_user::{ASK_USER_TOOL, AskUserAnswer, AskUserRequest};
+use crate::tools::ask_user::{AskUserAnswer, AskUserRequest};
 use crate::util::random_uuid;
 use axum::body::Body;
 use axum::extract::{Request, State};
@@ -49,12 +67,13 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, Response, StatusCode};
 use futures::FutureExt;
 use rules::{message_of, object_body, steer_of};
 use serde_json::{Map, Value, json};
-use session::{Accepted, AgentOf, Session, SessionLimits};
-use std::collections::HashMap;
+use session::{Accepted, AgentOf, Env, Session, SessionLimits, Write};
+use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, Weak};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::sync::{OnceCell, mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 
 /// Who may call.
@@ -108,13 +127,25 @@ pub struct GatewayOptions {
     pub sse_keep_alive_ms: u64,
     /// The conversation a session keeps for its state at most (default 200000 characters).
     pub history_max_chars: usize,
-    /// The events one session keeps for its stream at most (default 20000) ...
+    /// The events one stream keeps at most (default 20000) ...
     pub max_session_events: usize,
     /// ... and their size as JSON at most (default 8 MiB). The oldest are dropped first (the
     /// newest is always kept); a stream whose cursor is older than what is kept goes on from
     /// the oldest event there is - "every stored frame after the cursor", as a pruned event
     /// log of the reference gateway is read.
     pub max_session_event_bytes: usize,
+    /// The page context a message may carry (`context` of `POST /sessions` and of a message):
+    /// the keys the operator allows, exact names - every other key is dropped. Empty (the
+    /// default): no context at all, a message's `context` is ignored. The values are cleaned
+    /// and capped as the core does (`context_max_chars`, default 2000).
+    pub context_keys: Vec<String>,
+    pub context_max_chars: usize,
+    /// Whether a message may ask to steer the running turn (`"steer": true`). Default yes.
+    pub steer: bool,
+    /// Static subagent calls started per round of a turn (default 4) and per session (50); a
+    /// call beyond them is answered with an error the model reads.
+    pub subagents_per_round: usize,
+    pub subagents_per_session: usize,
 }
 
 impl Default for GatewayOptions {
@@ -135,18 +166,70 @@ impl Default for GatewayOptions {
             history_max_chars: 200_000,
             max_session_events: 20_000,
             max_session_event_bytes: 8 * 1024 * 1024,
+            context_keys: vec![],
+            context_max_chars: PAGE_CONTEXT_DEFAULT_MAX_CHARS,
+            steer: true,
+            subagents_per_round: 4,
+            subagents_per_session: 50,
         }
     }
+}
+
+/// A static subagent of the gateway (the swarm's `SUBAGENTS`): a tool of the session's agent
+/// whose call PARKS the turn, and an agent of its own that the session runs as a child, on a
+/// stream of its own (`GET /sessions/:id/subagents/:itemId/events`); the child's answer is the
+/// call's result. A child asks nobody: its config's approval handler and `ask_user` are taken
+/// out (a question in it is refused, as the swarm's `CHILD_ASK=deny`).
+#[derive(Clone)]
+pub struct GatewaySubagent {
+    /// The tool's name: `[a-z][a-z0-9_-]{0,47}`, no `__`, not a tool of the agent's.
+    pub name: String,
+    /// When the parent model should call it.
+    pub description: String,
+    pub config: AgentConfig,
+    /// Mark the tool read-only for the parent's approval gate.
+    pub read_only: bool,
+}
+
+impl GatewaySubagent {
+    pub fn new(
+        name: impl Into<String>,
+        description: impl Into<String>,
+        config: AgentConfig,
+    ) -> Self {
+        GatewaySubagent {
+            name: name.into(),
+            description: description.into(),
+            config,
+            read_only: false,
+        }
+    }
+}
+
+/// The note a subagent call's parked item carries (swarm's `subagentNote`).
+fn subagent_note(name: &str) -> String {
+    format!(
+        "subagent \"{name}\" runs as a child of this session; its answer will be this call's result"
+    )
+}
+
+fn subagent_name_ok(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && name.len() <= 48
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
+        && !name.contains("__")
 }
 
 struct Inner {
     options: GatewayOptions,
     bearer: Option<BearerCheck>,
-    config: AgentConfig,
+    env: Arc<Env>,
     sessions: Mutex<indexmap::IndexMap<String, Arc<Session>>>,
-    agents: Mutex<HashMap<String, Arc<Agent>>>,
     streams: AtomicUsize,
     closing: CancellationToken,
+    /// A write to the store failed: `/readyz` says the backend is down.
+    store_failed: Arc<AtomicBool>,
 }
 
 /// The gateway: cheap to clone, every clone is the same gateway.
@@ -162,69 +245,253 @@ impl Drop for StreamSlot {
     }
 }
 
-fn question_of(request: &AskUserRequest) -> Value {
-    json!({
-        "toolName": ASK_USER_TOOL,
-        "input": {
-            "question": request.question.question,
-            "options": request.question.options,
-            "multiple": request.question.multiple,
-            "allowOther": request.question.allow_other,
-        },
-    })
+/// How a gateway is put together: its agent, its options, its static subagents, its store.
+pub struct GatewayBuilder {
+    config: AgentConfig,
+    options: GatewayOptions,
+    subagents: Vec<GatewaySubagent>,
+    store: Option<Arc<dyn GatewayStore>>,
 }
 
-/// A `tool` item's answer as the question's: `{ output: { choice | other | declined } }`, or
-/// `{ error }` - the question failed.
-fn ask_user_answer(answer: &Map<String, Value>) -> Result<AskUserAnswer> {
-    if let Some(Value::String(error)) = answer.get("error") {
-        return Err(Error::msg(error.clone()));
+impl GatewayBuilder {
+    /// A static subagent (see [`GatewaySubagent`]).
+    pub fn subagent(mut self, subagent: GatewaySubagent) -> Self {
+        self.subagents.push(subagent);
+        self
     }
-    let output = answer.get("output").and_then(Value::as_object);
-    let labels = output
-        .and_then(|o| o.get("choice"))
-        .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|l| l.as_str().map(str::to_string))
-                .collect::<Vec<_>>()
-        });
-    if let Some(labels) = labels {
-        return Ok(AskUserAnswer::Choice(labels));
-    }
-    if let Some(Value::String(other)) = output.and_then(|o| o.get("other")) {
-        return Ok(AskUserAnswer::Other(other.clone()));
-    }
-    if output.and_then(|o| o.get("declined")) == Some(&Value::Bool(true)) {
-        return Ok(AskUserAnswer::Declined);
-    }
-    Err(Error::msg(
-        "the answer is not one to a question: { choice: [label, ...] }, { other: text } or { declined: true }",
-    ))
-}
 
-impl Gateway {
-    /// A gateway for agents of `config`. Each session gets an agent of its own: the config's
-    /// `tool_approval.on_request` and `ask_user.on_question` (where the config has those
-    /// sections) are the gateway's - a call that asks waits for the session's answers route -
-    /// and a config without `memory` gets the gateway's (a conversation per session).
-    pub fn new(mut config: AgentConfig, options: GatewayOptions) -> Self {
-        if config.memory.is_none() {
-            config.memory = Some(Arc::new(MemoryStore::new()));
+    /// Where the sessions, their streams, the runs and the conversations are kept (default:
+    /// this process's memory - nothing survives it).
+    pub fn store(mut self, store: Arc<dyn GatewayStore>) -> Self {
+        self.store = Some(store);
+        self
+    }
+
+    /// The gateway, with every session its store has: a parked turn still waits, a turn or a
+    /// child that was running goes on from its run's snapshot.
+    pub async fn open(self) -> Result<Gateway> {
+        let store = self.store.clone();
+        let gateway = self.build()?;
+        let Some(store) = store else {
+            return Ok(gateway);
+        };
+        let stored = store.load_sessions().await?;
+        let mut restored = vec![];
+        {
+            let mut sessions = gateway.0.sessions.lock().unwrap();
+            for one in stored {
+                let session = Session::restore(one, gateway.0.env.clone())?;
+                sessions.insert(session.id.clone(), session.clone());
+                restored.push(session);
+            }
         }
+        for session in restored {
+            session.recover();
+        }
+        Ok(gateway)
+    }
+
+    fn build(self) -> Result<Gateway> {
+        let GatewayBuilder {
+            mut config,
+            options,
+            subagents,
+            store,
+        } = self;
+        let runs: Arc<dyn RunPersistence> = match &store {
+            Some(store) => store.runs(),
+            None => Arc::new(MemoryRunStore::with_journal()),
+        };
+        // Parking needs a journal: the host's store when it keeps one, else the gateway's.
+        if config
+            .persistence
+            .as_ref()
+            .is_none_or(|p| p.journal().is_none())
+        {
+            config.persistence = Some(runs.clone());
+        }
+        let runs = config.persistence.clone().unwrap_or(runs);
+        let memory: Arc<dyn ContextStore> = match &store {
+            Some(store) => store.memory(),
+            None => Arc::new(MemoryStore::new()),
+        };
+        if config.memory.is_none() {
+            config.memory = Some(memory.clone());
+        }
+        let mut names = HashSet::new();
+        let mut children: HashMap<String, AgentConfig> = HashMap::new();
+        for sub in subagents {
+            if !subagent_name_ok(&sub.name) {
+                return Err(Error::Config(format!(
+                    "subagent \"{}\" must match [a-z][a-z0-9_-]{{0,47}} (and have no \"__\")",
+                    sub.name
+                )));
+            }
+            if config.tools.contains_key(&sub.name) || !names.insert(sub.name.clone()) {
+                return Err(Error::Config(format!(
+                    "subagent \"{}\" is already a tool of the agent",
+                    sub.name
+                )));
+            }
+            let name = sub.name.clone();
+            let dispatch: RemoteSubagentDispatch = Arc::new(move |_task, _ctx| {
+                let note = subagent_note(&name);
+                async move { Err(defer_result(Some(&note))) }.boxed()
+            });
+            let mut tool = SubagentToolOptions::remote(&sub.name, &sub.description, dispatch);
+            tool.read_only = sub.read_only;
+            config
+                .tools
+                .insert(sub.name.clone(), create_subagent_tool(tool)?);
+            let mut child = sub.config;
+            if child
+                .persistence
+                .as_ref()
+                .is_none_or(|p| p.journal().is_none())
+            {
+                child.persistence = Some(runs.clone());
+            }
+            if child.memory.is_none() {
+                child.memory = Some(memory.clone());
+            }
+            // Nobody to ask inside a child: its questions are refused.
+            if let Some(approval) = child.tool_approval.as_mut() {
+                approval.on_request = None;
+            }
+            child.ask_user = None;
+            children.insert(sub.name, child);
+        }
+        let config = park_questions(config);
         let bearer = match &options.auth {
             GatewayAuth::None => None,
             GatewayAuth::Bearer(tokens) => Some(BearerCheck::new(tokens)),
         };
-        Gateway(Arc::new(Inner {
+        let store_failed = Arc::new(AtomicBool::new(false));
+        let persist = store
+            .clone()
+            .map(|store| writer(store, store_failed.clone()));
+        let agent_of = agents(config, children);
+        let env = Arc::new(Env {
+            agent_of,
+            subagents: names,
+            runs,
+            persist,
+            limits: SessionLimits {
+                max_queued_messages: options.max_queued_messages,
+                history_max_chars: options.history_max_chars,
+                max_events: options.max_session_events,
+                max_event_bytes: options.max_session_event_bytes,
+                subagents_per_round: options.subagents_per_round,
+                subagents_per_session: options.subagents_per_session,
+            },
+        });
+        Ok(Gateway(Arc::new(Inner {
             options,
             bearer,
-            config,
+            env,
             sessions: Mutex::default(),
-            agents: Mutex::default(),
             streams: AtomicUsize::new(0),
             closing: CancellationToken::new(),
-        }))
+            store_failed,
+        })))
+    }
+}
+
+/// The store's writer: one task, the writes in the order they were made.
+fn writer(store: Arc<dyn GatewayStore>, failed: Arc<AtomicBool>) -> mpsc::UnboundedSender<Write> {
+    let (tx, mut rx) = mpsc::unbounded_channel::<Write>();
+    tokio::spawn(async move {
+        while let Some(write) = rx.recv().await {
+            let done = match write {
+                Write::State(id, state) => store.save_session(&id, &state).await,
+                Write::Row(id, row) => store.append_event(&id, &row).await,
+                Write::Remove(id) => store.remove_session(&id).await,
+                Write::Barrier(tx) => {
+                    let _ = tx.send(());
+                    Ok(())
+                }
+            };
+            if done.is_err() {
+                failed.store(true, Ordering::SeqCst);
+            }
+        }
+    });
+    tx
+}
+
+/// The agents: the session's (built once, for every session) and each subagent's.
+fn agents(config: AgentConfig, children: HashMap<String, AgentConfig>) -> AgentOf {
+    let main: Arc<OnceCell<Arc<Agent>>> = Arc::new(OnceCell::new());
+    let config = Arc::new(config);
+    let children: Arc<HashMap<String, (AgentConfig, OnceCell<Arc<Agent>>)>> = Arc::new(
+        children
+            .into_iter()
+            .map(|(k, v)| (k, (v, OnceCell::new())))
+            .collect(),
+    );
+    Arc::new(move |name: Option<String>| {
+        let (main, config, children) = (main.clone(), config.clone(), children.clone());
+        async move {
+            match name {
+                None => main
+                    .get_or_try_init(|| async {
+                        create_agent((*config).clone()).await.map(Arc::new)
+                    })
+                    .await
+                    .cloned(),
+                Some(name) => {
+                    let (child, cell) = children
+                        .get(&name)
+                        .ok_or_else(|| Error::msg(format!("no subagent \"{name}\" here")))?;
+                    cell.get_or_try_init(|| async {
+                        create_agent(child.clone()).await.map(Arc::new)
+                    })
+                    .await
+                    .cloned()
+                }
+            }
+        }
+        .boxed()
+    })
+}
+
+/// The agent's questions PARK its turn: an approval the gate asks and an `ask_user` question
+/// wait for the answers route, without holding the run (the core's journal).
+fn park_questions(mut config: AgentConfig) -> AgentConfig {
+    if let Some(approval) = config.tool_approval.as_mut() {
+        approval.on_request = Some(Arc::new(
+            |_request: ToolApprovalRequest, _cancel: CancellationToken| {
+                async { Ok(ToolApprovalDecision::park()) }.boxed()
+            },
+        ));
+    }
+    if let Some(ask_user) = config.ask_user.as_mut() {
+        ask_user.on_question =
+            Arc::new(|_request: AskUserRequest, _cancel| async { Ok(AskUserAnswer::Park) }.boxed());
+    }
+    config
+}
+
+impl Gateway {
+    /// A gateway for agents of `config`, in this process's memory. Every session's turns run
+    /// on one agent of `config`: its `tool_approval` and `ask_user` questions PARK the turn
+    /// until the session's answers route has their answers (`on_request` / `on_question` are
+    /// the gateway's), a config without `memory` gets the gateway's (a conversation per
+    /// session), and one whose `persistence` keeps no journal gets the gateway's runs.
+    pub fn new(config: AgentConfig, options: GatewayOptions) -> Self {
+        Self::builder(config, options)
+            .build()
+            .unwrap_or_else(|e| panic!("a gateway without subagents cannot fail: {e}"))
+    }
+
+    /// A gateway with static subagents and a store (see [`GatewayBuilder`]).
+    pub fn builder(config: AgentConfig, options: GatewayOptions) -> GatewayBuilder {
+        GatewayBuilder {
+            config,
+            options,
+            subagents: vec![],
+            store: None,
+        }
     }
 
     /// The axum router of the API.
@@ -234,7 +501,8 @@ impl Gateway {
             .with_state(self.clone())
     }
 
-    /// End every event stream and stop every running turn.
+    /// End every event stream and stop every running turn. With a store a running turn is
+    /// interrupted, not stopped: a gateway opened on the store again goes on with it.
     pub fn close(&self) {
         self.0.closing.cancel();
         for session in self.0.sessions.lock().unwrap().values() {
@@ -242,30 +510,19 @@ impl Gateway {
         }
     }
 
+    /// Every write made so far is in the store.
+    pub async fn flush(&self) {
+        if let Some(tx) = &self.0.env.persist {
+            let (done, wait) = oneshot::channel();
+            if tx.send(Write::Barrier(done)).is_ok() {
+                let _ = wait.await;
+            }
+        }
+    }
+
     /// Open event streams right now.
     pub fn open_streams(&self) -> usize {
         self.0.streams.load(Ordering::SeqCst)
-    }
-
-    fn agent_of(&self) -> AgentOf {
-        let inner = Arc::downgrade(&self.0);
-        Arc::new(move |session: Arc<Session>| {
-            let inner = inner.clone();
-            async move {
-                let inner = inner.upgrade().ok_or_else(Error::aborted)?;
-                if let Some(agent) = inner.agents.lock().unwrap().get(&session.id) {
-                    return Ok(agent.clone());
-                }
-                let agent = Arc::new(create_agent(session_config(&inner.config, &session)).await?);
-                inner
-                    .agents
-                    .lock()
-                    .unwrap()
-                    .insert(session.id.clone(), agent.clone());
-                Ok(agent)
-            }
-            .boxed()
-        })
     }
 
     fn session(&self, id: &str) -> std::result::Result<Arc<Session>, HttpError> {
@@ -281,7 +538,8 @@ impl Gateway {
     fn create_session(&self) -> std::result::Result<Arc<Session>, HttpError> {
         let mut sessions = self.0.sessions.lock().unwrap();
         if sessions.len() >= self.0.options.max_sessions {
-            // Room is made only by a session nothing runs in; else the new one is refused.
+            // Room is made only by a session nothing runs or waits in; else the new one is
+            // refused.
             let spare = sessions
                 .iter()
                 .find(|(_, s)| s.is_idle_or_ended())
@@ -289,7 +547,9 @@ impl Gateway {
             match spare {
                 Some(id) => {
                     sessions.shift_remove(&id);
-                    self.0.agents.lock().unwrap().remove(&id);
+                    if let Some(tx) = &self.0.env.persist {
+                        let _ = tx.send(Write::Remove(id));
+                    }
                 }
                 None => {
                     return Err(HttpError::new(
@@ -301,79 +561,47 @@ impl Gateway {
                 }
             }
         }
-        let session = Session::new(
-            random_uuid(),
-            SessionLimits {
-                max_queued_messages: self.0.options.max_queued_messages,
-                history_max_chars: self.0.options.history_max_chars,
-                max_events: self.0.options.max_session_events,
-                max_event_bytes: self.0.options.max_session_event_bytes,
-            },
-        );
+        let session = Session::new(random_uuid(), self.0.env.clone());
         sessions.insert(session.id.clone(), session.clone());
         Ok(session)
     }
 }
 
-/// The agent config of one session: the gateway's handlers in place of the host's.
-fn session_config(base: &AgentConfig, session: &Arc<Session>) -> AgentConfig {
-    let mut config = base.clone();
-    if let Some(approval) = config.tool_approval.as_mut() {
-        let session: Weak<Session> = Arc::downgrade(session);
-        approval.on_request = Some(Arc::new(
-            move |request: ToolApprovalRequest, cancel: CancellationToken| {
-                let session = session.clone();
-                async move {
-                    let session = session.upgrade().ok_or_else(Error::aborted)?;
-                    let mut ask = json!({
-                        "toolName": request.tool_name,
-                        "input": request.input,
-                        "readOnly": request.read_only,
-                    });
-                    if let Some(rule) = &request.rule {
-                        ask["rule"] = json!(rule);
-                    }
-                    let answer = session
-                        .ask(
-                            &request.id,
-                            ParkedKind::Approval,
-                            json!({"request": ask}),
-                            cancel,
-                        )
-                        .await?;
-                    Ok(ToolApprovalDecision {
-                        approved: answer.get("approved") == Some(&Value::Bool(true)),
-                        reason: answer
-                            .get("reason")
-                            .and_then(Value::as_str)
-                            .map(str::to_string),
-                        park: false,
-                        // Every call is decided on its own: the answer cannot widen the gate.
-                        remember: false,
-                    })
-                }
-                .boxed()
-            },
-        ));
-        // The person answers through the API, in their own time.
-        approval.timeout_ms.get_or_insert(0);
+/// A message's page context as the turn gets it, or `None` (swarm-shared's `contextOf`).
+/// Untrusted - the page, or the visitor, writes it: not an object is a 400; only the
+/// operator's `context_keys` (none: ignored), cleaned and capped as the core does.
+pub fn context_of(
+    raw: Option<&Value>,
+    keys: &[String],
+    max_chars: usize,
+) -> std::result::Result<Option<Map<String, Value>>, HttpError> {
+    let raw = match raw {
+        None | Some(Value::Null) => return Ok(None),
+        Some(Value::Object(_)) => raw.unwrap_or(&Value::Null),
+        Some(_) => {
+            return Err(HttpError::new(
+                400,
+                "invalid_context",
+                "\"context\" must be an object",
+            ));
+        }
+    };
+    if keys.is_empty() {
+        return Ok(None);
     }
-    if let Some(ask_user) = config.ask_user.as_mut() {
-        let session: Weak<Session> = Arc::downgrade(session);
-        ask_user.on_question = Arc::new(move |request: AskUserRequest, cancel| {
-            let session = session.clone();
-            async move {
-                let session = session.upgrade().ok_or_else(Error::aborted)?;
-                let answer = session
-                    .ask(&request.id, ParkedKind::Tool, question_of(&request), cancel)
-                    .await?;
-                ask_user_answer(&answer)
-            }
-            .boxed()
-        });
-        ask_user.timeout_ms.get_or_insert(0);
-    }
-    config
+    let config = PageContextConfig {
+        max_chars: Some(max_chars),
+        include: Some(keys.to_vec()),
+        exclude: None,
+    };
+    Ok(clean_page_context(raw, Some(&config))
+        .filter(|c| !c.entries.is_empty())
+        .map(|c| {
+            c.entries
+                .into_iter()
+                .map(|(k, v)| (k, Value::String(v)))
+                .collect()
+        }))
 }
 
 // ── HTTP ─────────────────────────────────────────────────────────────────
@@ -522,9 +750,13 @@ async fn route(
     match matched {
         Route::Healthz => return Ok(json_response(200, &json!({"status": "ok"}), cors)),
         Route::Readyz => {
+            let down = inner.store_failed.load(Ordering::SeqCst);
             return Ok(json_response(
-                200,
-                &json!({"status": "ready", "checks": {"events": "ok", "backend": "ok"}}),
+                if down { 503 } else { 200 },
+                &json!({
+                    "status": if down { "not ready" } else { "ready" },
+                    "checks": {"events": "ok", "backend": if down { "down" } else { "ok" }},
+                }),
                 cors,
             ));
         }
@@ -539,8 +771,14 @@ async fn route(
                 .header("www-authenticate", "Bearer"),
         );
     }
-    let agent_of = gateway.agent_of();
     let max_chars = inner.options.message_max_chars;
+    let context = |body: &Map<String, Value>| {
+        context_of(
+            body.get("context"),
+            &inner.options.context_keys,
+            inner.options.context_max_chars,
+        )
+    };
     match matched {
         Route::Healthz | Route::Readyz => unreachable!("answered above"),
         Route::Create => {
@@ -553,7 +791,11 @@ async fn route(
                 ));
             }
             let first = match body.contains_key("message") {
-                true => Some(message_of(&body, "message", max_chars, random_uuid)?),
+                true => {
+                    let mut first = message_of(&body, "message", max_chars, random_uuid)?;
+                    first.context = context(&body)?;
+                    Some(first)
+                }
                 false => None,
             };
             let session = gateway.create_session()?;
@@ -561,7 +803,7 @@ async fn route(
             if let Some(first) = first {
                 answer["messageId"] = json!(first.id);
                 session.accept_message(first, false)?;
-                session.pump(&agent_of);
+                session.pump();
             }
             let mut headers = cors.to_vec();
             headers.push(("location", format!("/sessions/{}", session.id)));
@@ -571,10 +813,18 @@ async fn route(
             let body = object_body(read_json(gateway, &parts.headers, body).await?, true)?;
             let session = gateway.session(&id)?;
             let steer = steer_of(&body)?;
-            let message = message_of(&body, "text", max_chars, random_uuid)?;
+            if steer && !inner.options.steer {
+                return Err(HttpError::new(
+                    400,
+                    "steer_not_allowed",
+                    "this gateway does not take messages into a running turn: send it without \"steer\"",
+                ));
+            }
+            let mut message = message_of(&body, "text", max_chars, random_uuid)?;
+            message.context = context(&body)?;
             let mut answer = json!({"messageId": message.id});
             let decided = session.accept_message(message, steer)?;
-            session.pump(&agent_of);
+            session.pump();
             if steer {
                 answer["steer"] = json!(decided == Accepted::Steered);
             }
@@ -603,7 +853,7 @@ async fn route(
                     ));
                 }
             };
-            gateway.session(&id)?.accept_stop(end, &agent_of)?;
+            gateway.session(&id)?.accept_stop(end)?;
             let mut answer = json!({"stopping": true});
             if end {
                 answer["ending"] = json!(true);
@@ -616,50 +866,71 @@ async fn route(
             Ok(json_response(200, &view, cors))
         }
         Route::Subagents(id) => {
-            gateway.session(&id)?;
-            Ok(json_response(200, &json!({"subagents": []}), cors))
+            let session = gateway.session(&id)?;
+            Ok(json_response(
+                200,
+                &json!({"subagents": session.subagents()}),
+                cors,
+            ))
         }
         Route::Pipelines(id) => {
             gateway.session(&id)?;
             Ok(json_response(200, &json!({"pipelines": []}), cors))
         }
-        Route::ChildEvents(id) => {
+        Route::PipelineEvents(id) => {
             cursor_of(&parts)?;
             Err(HttpError::not_found(format!(
                 "no such stream of session {id}"
             )))
         }
-        Route::Events(id) => {
-            let from = cursor_of(&parts)?;
-            // The slot is taken before the session is looked at: the cap holds under a race.
-            let open = inner.streams.fetch_add(1, Ordering::SeqCst);
-            let slot = StreamSlot(inner.clone());
-            if open >= inner.options.sse_max_connections {
-                return Err(
-                    HttpError::new(503, "too_many_streams", "too many open event streams")
-                        .header("retry-after", "5"),
-                );
-            }
-            let session = gateway
-                .session(&id)
-                .map_err(|_| HttpError::not_found(format!("no such stream: {id}")))?;
-            let response = Response::builder()
-                .status(StatusCode::OK)
-                .header("content-type", "text/event-stream; charset=utf-8")
-                .header("cache-control", "no-store, no-transform")
-                .header("x-content-type-options", "nosniff")
-                .header("x-accel-buffering", "no")
-                .body(Body::from_stream(event_stream(
-                    session,
-                    from,
-                    slot,
-                    inner.closing.clone(),
-                    Duration::from_millis(inner.options.sse_keep_alive_ms.max(1)),
-                )))
-                .unwrap_or_default();
-            Ok(with_headers(response, cors))
-        }
+        Route::Events(id) => events(gateway, &parts, cors, &id, None),
+        Route::SubagentEvents(id, item) => events(gateway, &parts, cors, &id, Some(item)),
     }
+}
+
+/// An event stream: the session's own (`item` `None`) or a static subagent child's.
+fn events(
+    gateway: &Gateway,
+    parts: &axum::http::request::Parts,
+    cors: &[(&'static str, String)],
+    id: &str,
+    item: Option<String>,
+) -> std::result::Result<Response<Body>, HttpError> {
+    let inner = &gateway.0;
+    let from = cursor_of(parts)?;
+    // The slot is taken before the session is looked at: the cap holds under a race.
+    let open = inner.streams.fetch_add(1, Ordering::SeqCst);
+    let slot = StreamSlot(inner.clone());
+    if open >= inner.options.sse_max_connections {
+        return Err(
+            HttpError::new(503, "too_many_streams", "too many open event streams")
+                .header("retry-after", "5"),
+        );
+    }
+    let no_stream = || HttpError::not_found(format!("no such stream: {id}"));
+    let session = gateway.session(id).map_err(|_| no_stream())?;
+    // A child's stream only for an item a subagent of THIS session answers.
+    if let Some(item) = &item
+        && !session.has_child(item)
+    {
+        return Err(no_stream());
+    }
+    let response = Response::builder()
+        .status(StatusCode::OK)
+        .header("content-type", "text/event-stream; charset=utf-8")
+        .header("cache-control", "no-store, no-transform")
+        .header("x-content-type-options", "nosniff")
+        .header("x-accel-buffering", "no")
+        .body(Body::from_stream(event_stream(
+            session,
+            item,
+            from,
+            slot,
+            inner.closing.clone(),
+            Duration::from_millis(inner.options.sse_keep_alive_ms.max(1)),
+        )))
+        .unwrap_or_default();
+    Ok(with_headers(response, cors))
 }
 
 /// Where a stream starts: `Last-Event-ID` (a reconnecting EventSource) over `?after=`.
@@ -679,6 +950,7 @@ const BATCH: usize = 100;
 
 fn event_stream(
     session: Arc<Session>,
+    item: Option<String>,
     from: Cursor,
     slot: StreamSlot,
     closing: CancellationToken,
@@ -693,7 +965,7 @@ fn event_stream(
         loop {
             // Marked seen BEFORE the read: a row written after it wakes the wait below.
             news.borrow_and_update();
-            let rows = session.rows_after(cursor, BATCH);
+            let rows = session.rows_after(item.as_deref(), cursor, BATCH);
             let full = rows.len() == BATCH;
             for (at, json) in rows {
                 let id = format_cursor(at);
