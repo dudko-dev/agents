@@ -53,6 +53,17 @@ has (the app's Images, Web search and Voice are not here yet):
   and the chat is on Google); and Advanced: thinking, tokens / run, tool calls
   / run, steps / run, rounds / step, the context window, auto-compact, and "skip the replanner
   and the final answer".
+- **Fine settings** of a model ("Fine-tune <model>" under each role): its context window, its
+  thinking (a level, or a token budget), the output cap of one call and how it calls tools
+  (native, or through instructions) - each empty for Auto, saying what Auto gives, kept on the
+  device per provider and model, and applied to the stages that model runs (a window never over
+  the one the provider lists; a level the model does not take is High).
+- **Helpers on other providers' models** (`ask_model`): with more than one provider connected,
+  the agent may hand one self-contained task to another model - `deep` (the strongest of all),
+  `fast` (the cheapest capable one) or a provider's own (`gemini`, `claude`, `gpt`, ...), each
+  called with its own provider's key. At most 4 per answer, 2 at once, each with a small loop,
+  200,000 tokens and three minutes; a helper reads and writes the files through the chat's own
+  consent and gets none of the memory, and cannot ask another model.
 - **Memory**: "Remember between chats", one switch for the assistant's notes and its lessons, as
   the app's. Notes (`lib/memory/`): short lines it keeps with `remember_fact` / `forget_fact` (no
   consent card; each change is a card in the chat with Undo), or that you add yourself. They are

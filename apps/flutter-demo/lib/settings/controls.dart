@@ -521,6 +521,7 @@ class TextBox extends StatefulWidget {
     this.keyboardType,
     this.app = false,
     this.trailing,
+    this.invalid = false,
   });
   final String value;
   final ValueChanged<String> onChanged;
@@ -541,6 +542,9 @@ class TextBox extends StatefulWidget {
 
   /// A button inside the field at its end (`.keyform__reveal`: the field's padding-end is 48px).
   final Widget? trailing;
+
+  /// `.input[aria-invalid='true']`: the danger colour for the border (the app's field only).
+  final bool invalid;
 
   @override
   State<TextBox> createState() => _TextBoxState();
@@ -648,7 +652,7 @@ extension on _TextBoxState {
         constraints: const BoxConstraints(minHeight: 44),
         decoration: BoxDecoration(
           color: look.bg,
-          border: Border.all(color: look.borderStrong),
+          border: Border.all(color: widget.invalid ? look.danger : look.borderStrong),
           borderRadius: BorderRadius.circular(look.radius),
         ),
         child: Stack(

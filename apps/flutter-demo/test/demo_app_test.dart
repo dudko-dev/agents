@@ -1085,7 +1085,38 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('tune-smart')));
     expect(app.screens, ['tiers', 'tune']);
     expect(find.text('Fine settings'), findsOneWidget);
-    expect(find.text(picks.smart.model.label), findsOneWidget);
+    expect(find.text(picks.smart.model.label.toUpperCase()), findsOneWidget);
+    expect(find.text('GOOGLE AI'), findsOneWidget);
+    // Every field on Auto, each saying what Auto gives; nothing to reset yet.
+    for (final f in ['window', 'thinking', 'cap', 'tools']) {
+      expect(find.byKey(ValueKey('tune-$f')), findsOneWidget, reason: f);
+    }
+    expect(find.byKey(const ValueKey('tune-reset-all')), findsNothing);
+    // A number that is not one, or out of its bounds, is refused in words and not kept.
+    await type(tester, 'window-input', 'lots');
+    await tap(tester, find.byKey(const ValueKey('window-save')));
+    expect(find.text('Type a whole number.'), findsOneWidget);
+    await type(tester, 'window-input', '100');
+    await tap(tester, find.byKey(const ValueKey('window-save')));
+    expect(find.text('Use a number from 2,048 to 10,000,000.'), findsOneWidget);
+    expect(app.listings.tunings, isEmpty);
+    // A window and an output cap saved: kept, "Reset to Auto" beside them.
+    await type(tester, 'window-input', '50,000');
+    await tap(tester, find.byKey(const ValueKey('window-save')));
+    await type(tester, 'outputCap-input', '4096');
+    await tap(tester, find.byKey(const ValueKey('outputCap-save')));
+    final key = 'google|${picks.smart.model.id}';
+    expect(app.listings.tunings[key]?.toJson(), {'window': 50000, 'outputCap': 4096});
+    expect(find.byKey(const ValueKey('window-reset')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tune-reset-all')), findsOneWidget);
+    // Thinking: a level, then a token budget with its own field.
+    await choose(tester, 'thinking-select', 'Low');
+    expect(app.listings.tunings[key]?.thinking, 'low');
+    await choose(tester, 'thinking-select', 'A token budget');
+    expect(app.listings.tunings[key]?.toJson()['thinking'], {'budget': 8000});
+    expect(find.byKey(const ValueKey('tune-budget')), findsOneWidget);
+    await choose(tester, 'thinking-select', 'Auto');
+    expect(app.listings.tunings[key]?.thinking, isNull);
     await tap(tester, find.byKey(const ValueKey('screen-back')));
     expect(app.screens, ['tiers']);
     await tap(tester, find.byKey(const ValueKey('roles-continue')));
@@ -1105,6 +1136,12 @@ void main() {
     for (final spec in [c.model, c.planner, c.synthesizer]) {
       expect((spec! as ProviderModelSpec).credentialRef, 'google');
     }
+    // The Smart model's fine settings reach the stages it runs: its output cap, and the run's
+    // window is never over the one typed.
+    expect(c.limits?.perCall?.planner, 4096);
+    expect(c.limits?.perCall?.synthesizer, 4096);
+    expect(c.compaction?.contextWindowTokens, lessThanOrEqualTo(50000));
+    expect(c.stageThinking, isNull, reason: 'thinking went back to Auto');
     // Settings → Models: the In use card names the three; a role chosen by hand reaches the
     // config, and Automatic gives it back.
     await openSettings(tester, 'models');
