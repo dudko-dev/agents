@@ -3,6 +3,7 @@
 use super::context::{ExecutorTiers, RunCtx, TierModel};
 use super::control::RunControl;
 use super::journal::{JournalScope, JournaledModel, load_journal};
+use super::lifecycle::{AgentInner, AgentSlot, Carry, CloseOptions, Remake, tools_changed_handler};
 use super::persistence::ConversationTurn;
 use super::persistence::{
     RunPersistence, RunSnapshot, RunStatus, UserUpdate, record_resume, resolve_resume,
@@ -134,10 +135,8 @@ pub struct RunOptions {
     pub files: Vec<RunFile>,
 }
 
-struct Core {
-    /// The connection to `config.mcp_servers`, when the agent made one: closed with the agent.
-    mcp: Option<crate::mcp::ConnectedMcp>,
-    config: Arc<AgentConfig>,
+pub(crate) struct Core {
+    pub(crate) config: Arc<AgentConfig>,
     r: Arc<ResolvedConfig>,
     planner_model: Arc<dyn LanguageModel>,
     executor_model: Arc<dyn LanguageModel>,
@@ -145,7 +144,7 @@ struct Core {
     planner_prompted: bool,
     executor_prompted: bool,
     /// Every tool the agent mounts, built-ins included, not wrapped.
-    tools: ToolSet,
+    pub(crate) tools: ToolSet,
     builtins: Vec<String>,
     notebook: Vec<String>,
     strategy: ToolSelectionStrategy,
@@ -156,18 +155,32 @@ struct Core {
     tiers: Option<Arc<ExecutorTiers>>,
     approval: Arc<ApprovalState>,
     spawn: Option<Arc<SpawnDeps>>,
-    book: Option<Arc<SkillBook>>,
+    pub(crate) book: Option<Arc<SkillBook>>,
     learning_nudge: bool,
-    usage: Mutex<Usage>,
+    usage: Arc<Mutex<Usage>>,
+    /// The copies of generated MCP skills this agent holds.
+    memory: Arc<crate::mcp::McpSkillSnapshotMemory>,
     orchestrator: ResolvedOrchestrator,
     /// What the nodes of this agent's graphs are built from (a helper lays out no graph).
     node_deps: Option<Arc<NodeDeps>>,
 }
 
+impl Core {
+    /// What a rebuilt core of the same agent keeps.
+    pub(crate) fn carry(&self) -> Carry {
+        Carry {
+            approval: self.approval.clone(),
+            usage: self.usage.clone(),
+            reasoning: self.reasoning.clone(),
+            memory: self.memory.clone(),
+        }
+    }
+}
+
 /// A configured agent. Cheap to clone; runs may overlap.
 #[derive(Clone)]
 pub struct Agent {
-    core: Arc<Core>,
+    inner: Arc<AgentInner>,
 }
 
 impl std::fmt::Debug for Agent {
@@ -195,7 +208,16 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
     // starts a server's process) again - it gets the mounted tools, as every other tool.
     let servers = std::mem::take(&mut config.mcp_servers);
     if servers.is_empty() || config.seed.is_some() {
-        return build_agent(config, None).await;
+        let core = build_core(config, None).await?;
+        return Ok(Agent {
+            inner: AgentInner::new(core, None, None, None),
+        });
+    }
+    // The notebook outlives a rebuilt core (a refresh, a reconnect): its store is the agent's.
+    if let Some(learning) = &mut config.learning
+        && learning.store.is_none()
+    {
+        learning.store = Some(Arc::new(crate::learning::MemorySkillStore::new()));
     }
     let configured = servers.len();
     let warn = config.on_warning.clone();
@@ -204,29 +226,20 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
             w(message)
         }
     });
-    let changed = on_log.clone();
-    let mcp = crate::mcp::connect_mcp_servers(
-        servers,
-        crate::mcp::ConnectMcpOptions {
-            client_name: config.client_name.clone(),
-            on_log: Some(on_log),
-            // The agent's tools are mounted once: a changed list is said, not followed.
-            on_tools_changed: Some(Arc::new(move |server: &str| {
-                changed(
-                    "warn",
-                    &format!(
-                        "[mcp] {server}: the server's tool list changed; this agent keeps the tools it mounted - create it again to take the new list"
-                    ),
-                )
-            })),
-            connect_timeout_ms: config.mcp_connect_timeout_ms,
-            on_elicitation: config.on_elicitation.clone(),
-            elicitation: config.elicitation,
-            ..Default::default()
-        },
-    )
-    .await;
+    // A server's changed tool list: re-listed between runs (`lifecycle`).
+    let slot: AgentSlot = Arc::default();
+    let options = crate::mcp::ConnectMcpOptions {
+        client_name: config.client_name.clone(),
+        on_log: Some(on_log),
+        on_tools_changed: Some(tools_changed_handler(slot.clone())),
+        connect_timeout_ms: config.mcp_connect_timeout_ms,
+        on_elicitation: config.on_elicitation.clone(),
+        elicitation: config.elicitation,
+        ..Default::default()
+    };
+    let mcp = crate::mcp::connect_mcp_servers(servers.clone(), options.clone()).await;
     let results = mcp.results();
+    let base = config.clone();
     let refusal = if config.fail_on_no_tools && results.iter().all(|r| !r.connected) {
         let reasons: Vec<String> = results
             .iter()
@@ -249,22 +262,21 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
     };
     let built = match refusal {
         Some(message) => Err(Error::Config(message)),
-        None => build_agent(config, None).await,
+        None => build_core(config, None).await,
     };
     match built {
-        Ok(mut agent) => {
-            // Nothing else holds the core yet.
-            match Arc::get_mut(&mut agent.core) {
-                Some(core) => core.mcp = Some(mcp),
-                None => {
-                    mcp.close().await;
-                    return Err(Error::Other(
-                        "the agent could not keep its MCP connection".into(),
-                    ));
-                }
-            }
-            Ok(agent)
-        }
+        Ok(core) => Ok(Agent {
+            inner: AgentInner::new(
+                core,
+                Some(mcp),
+                Some(Remake {
+                    base,
+                    servers,
+                    options,
+                }),
+                Some(&slot),
+            ),
+        }),
         // A config that cannot be built must not leave a connection or a process behind.
         Err(e) => {
             mcp.close().await;
@@ -273,10 +285,9 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
     }
 }
 
-async fn build_agent(
-    mut config: AgentConfig,
-    mcp: Option<crate::mcp::ConnectedMcp>,
-) -> Result<Agent> {
+/// The agent's parts over `config`. `carry`: what a rebuilt core of the same agent keeps (the
+/// approval state, the usage, the models' reasoning, the copies of generated skills).
+pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -> Result<Core> {
     // The instructions of the MCP servers behind the mounted tools, once (`None`: rendered from
     // the tools; `Some("")`: off; any other text: the host's own).
     if config.mcp_instructions.is_none() {
@@ -347,6 +358,10 @@ async fn build_agent(
         }
     };
     let mut reasoning = HashSet::new();
+    let memory = carry.map_or_else(
+        || Arc::new(crate::mcp::McpSkillSnapshotMemory::default()),
+        |c| c.memory.clone(),
+    );
     // A tier whose model reasons by default: the executor gets no default output cap.
     if let Some(t) = &tiers
         && t.by_tier
@@ -380,15 +395,14 @@ async fn build_agent(
         (None, Some(c)) => Some(AskUserChannel::new(c)?.max_per_run),
         _ => None,
     };
-    let approval = match &seed {
-        Some(s) => s.approval.clone(),
-        None => Arc::new(ApprovalState::new(config.tool_approval.clone())),
+    let approval = match (&seed, carry) {
+        (Some(s), _) => s.approval.clone(),
+        (None, Some(c)) => c.approval.clone(),
+        (None, None) => Arc::new(ApprovalState::new(config.tool_approval.clone())),
     };
     // The skills of the MCP servers behind the mounted tools (`skills` on a server's config).
     let skill_sources = crate::mcp::shared::collect_mcp_skill_sources(&config.tools);
-    let book = if config.skills.is_empty()
-        && config.learning.is_none()
-        && skill_sources.iter().all(|s| s.skills().is_empty())
+    let book = if config.skills.is_empty() && config.learning.is_none() && skill_sources.is_empty()
     {
         None
     } else {
@@ -396,11 +410,13 @@ async fn build_agent(
             config.skills.clone(),
             &skill_sources,
             config.mcp_skills.and_then(|m| m.consent),
+            memory.clone(),
             &warn,
         )?))
     };
     // Asked through toolApproval.onRequest: without one, nobody can say yes - said once, here.
     if seed.is_none()
+        && carry.is_none()
         && config
             .tool_approval
             .as_ref()
@@ -485,7 +501,7 @@ async fn build_agent(
             create_load_skill_tool(book.clone()),
         ));
         // A file of a skill: only an MCP server's skills bundle any here.
-        if book.has_mcp() {
+        if book.has_files() {
             builtin.push((
                 READ_SKILL_FILE_TOOL.to_string(),
                 create_read_skill_file_tool(book.clone()),
@@ -571,34 +587,31 @@ async fn build_agent(
     });
     let mut tools = base;
     tools.extend(builtin);
-    Ok(Agent {
-        core: Arc::new(Core {
-            mcp,
-            planner_prompted: select_tool_mode(&*planner_model, config.tool_mode)
-                == ToolMode::Prompted,
-            executor_prompted: select_tool_mode(&*executor_model, config.tool_mode)
-                == ToolMode::Prompted,
-            config: Arc::new(config),
-            r: Arc::new(r),
-            planner_model,
-            executor_model,
-            synthesizer_model,
-            tools,
-            builtins,
-            notebook,
-            strategy,
-            tool_catalog,
-            tool_def_tokens,
-            reasoning: Arc::new(Mutex::new(reasoning)),
-            tiers,
-            approval,
-            spawn,
-            learning_nudge: learning.as_ref().is_some_and(|l| l.nudge),
-            book,
-            usage: Mutex::new(Usage::default()),
-            orchestrator,
-            node_deps,
-        }),
+    Ok(Core {
+        planner_prompted: select_tool_mode(&*planner_model, config.tool_mode) == ToolMode::Prompted,
+        executor_prompted: select_tool_mode(&*executor_model, config.tool_mode)
+            == ToolMode::Prompted,
+        config: Arc::new(config),
+        r: Arc::new(r),
+        planner_model,
+        executor_model,
+        synthesizer_model,
+        tools,
+        builtins,
+        notebook,
+        strategy,
+        tool_catalog,
+        tool_def_tokens,
+        reasoning: carry.map_or_else(|| Arc::new(Mutex::new(reasoning)), |c| c.reasoning.clone()),
+        tiers,
+        approval,
+        spawn,
+        learning_nudge: learning.as_ref().is_some_and(|l| l.nudge),
+        book,
+        usage: carry.map_or_else(Arc::default, |c| c.usage.clone()),
+        memory,
+        orchestrator,
+        node_deps,
     })
 }
 
@@ -865,46 +878,65 @@ impl Run<'_> {
 }
 
 impl Agent {
+    fn core(&self) -> Arc<Core> {
+        self.inner.core()
+    }
+
     /// The tokens of every run of this agent so far.
     pub fn usage(&self) -> Usage {
-        *self.core.usage.lock().unwrap()
+        *self.core().usage.lock().unwrap()
     }
 
     /// One outcome per server of `mcp_servers`, in declaration order: which connected, why one
     /// did not, whether it needs an authorization. Empty without `mcp_servers`.
     pub fn mcp_results(&self) -> Vec<crate::mcp::McpServerResult> {
-        self.core
-            .mcp
-            .as_ref()
-            .map(|m| m.results())
-            .unwrap_or_default()
+        self.inner.mcp().map(|m| m.results()).unwrap_or_default()
     }
 
     /// The connection to `mcp_servers` (its catalogue, protocols, a stdio server's process
-    /// id), when the agent made one.
-    pub fn mcp(&self) -> Option<&crate::mcp::ConnectedMcp> {
-        self.core.mcp.as_ref()
+    /// id), when the agent made one - the one in use now (a reconnect replaces it).
+    pub fn mcp(&self) -> Option<Arc<crate::mcp::ConnectedMcp>> {
+        self.inner.mcp()
     }
 
-    /// Close the agent's MCP connections: sessions ended, streams given up, a stdio server's
-    /// process ended (its stdin closed, then killed after a moment). The servers' tools fail
-    /// from here on; a run in flight fails at its next call of one. Safe to call twice; an
-    /// agent without `mcp_servers` has nothing to close. Dropping the last handle of the agent
-    /// ends a stdio server's process too, without the orderly goodbye.
+    /// How many runs are in flight.
+    pub fn active_runs(&self) -> usize {
+        self.inner.active_runs()
+    }
+
+    /// Connect `mcp_servers` again and mount their tools afresh (the Node core's
+    /// `reconnect`): between runs only - it fails while a run is going, while the agent is
+    /// closed or another reconnect is in flight. The old connections are closed once the new
+    /// ones are in place; a reconnect that fails leaves the agent as it was. What the agent
+    /// carries (approvals, usage, its copies of generated skills) is kept.
+    pub async fn reconnect(&self) -> Result<()> {
+        super::lifecycle::reconnect(&self.inner).await
+    }
+
+    /// Close the agent at once ([`Agent::close_with`] with the defaults: no wait for runs,
+    /// a 30 s budget for the teardown).
     pub async fn close(&self) {
-        if let Some(mcp) = &self.core.mcp {
-            mcp.close().await;
-        }
+        self.close_with(CloseOptions::default()).await
+    }
+
+    /// Close the agent: no run starts after it; its MCP connections are closed - sessions
+    /// ended, streams given up, a stdio server's process ended (SIGTERM, then killed after a
+    /// moment). With `wait_for_runs` the runs in flight are waited for first; `timeout_ms` caps
+    /// the whole call (a teardown past it is abandoned, said). A run still going fails at its
+    /// next call of a server's tool. Safe to call twice. Dropping the last handle of the agent
+    /// ends a stdio server's process too, without the orderly goodbye.
+    pub async fn close_with(&self, options: CloseOptions) {
+        super::lifecycle::close(&self.inner, options).await
     }
 
     /// The names of the tools the agent mounted, built-ins included.
     pub fn tool_names(&self) -> Vec<String> {
-        self.core.tools.keys().cloned().collect()
+        self.core().tools.keys().cloned().collect()
     }
 
     /// The strategy in force (`Auto` resolved).
     pub fn tool_selection_strategy(&self) -> ToolSelectionStrategy {
-        self.core.strategy
+        self.core().strategy
     }
 
     /// What a pipeline's route call takes from the node's agent: its config, its planner's
@@ -918,7 +950,7 @@ impl Agent {
         Arc<dyn LanguageModel>,
         Arc<Mutex<HashSet<Stage>>>,
     ) {
-        let core = &self.core;
+        let core = self.core();
         (
             core.config.clone(),
             core.r.clone(),
@@ -928,13 +960,26 @@ impl Agent {
     }
 
     /// The gate's state: read or change the approval mode between runs.
-    pub fn approval(&self) -> &Arc<ApprovalState> {
-        &self.core.approval
+    pub fn approval(&self) -> Arc<ApprovalState> {
+        self.core().approval.clone()
     }
 
     /// Carry out `goal`. Never fails: a failure is an `error` event and the result's text.
+    /// A run that arrives while the agent re-lists a server's tools waits for it and starts on
+    /// the new tools; a closed agent, or one that is reconnecting, refuses it.
     pub async fn run(&self, goal: &str, options: RunOptions) -> Result<RunResult> {
-        let core = &*self.core;
+        let _active = super::lifecycle::enter(&self.inner, options.cancel.as_ref()).await?;
+        let core = self.core();
+        self.run_on(core, goal, options).await
+    }
+
+    async fn run_on(
+        &self,
+        core_arc: Arc<Core>,
+        goal: &str,
+        options: RunOptions,
+    ) -> Result<RunResult> {
+        let core = &*core_arc;
         // The run's thinking in place of the config's: every stage without an entry of its own.
         let viewed;
         let config = match &options.thinking {
@@ -1072,7 +1117,7 @@ impl Agent {
             resumed.as_ref().map(|r| r.usage).unwrap_or_default(),
         ));
         let add_usage: Arc<dyn Fn(&Usage, &str) + Send + Sync> = {
-            let (usage, emit, agent) = (usage.clone(), emit.clone(), self.core.clone());
+            let (usage, emit, agent) = (usage.clone(), emit.clone(), core_arc.clone());
             Arc::new(move |u: &Usage, phase: &str| {
                 usage.lock().unwrap().add(u);
                 agent.usage.lock().unwrap().add(u);

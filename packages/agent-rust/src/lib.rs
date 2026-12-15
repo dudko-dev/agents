@@ -41,10 +41,10 @@ pub mod tools;
 pub mod util;
 
 pub use agent::{
-    Agent, ConversationTurn, JournalEntry, JournalError, JournalModelEntry, JournalPart,
-    JournalResponse, JournalToolEntry, MemoryRunJournal, MemoryRunStore, QueuedMessage, RunControl,
-    RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot, RunStatus, SubagentInfo,
-    UserUpdate, create_agent, create_run_control,
+    Agent, CloseOptions, ConversationTurn, JournalEntry, JournalError, JournalModelEntry,
+    JournalPart, JournalResponse, JournalToolEntry, MemoryRunJournal, MemoryRunStore,
+    QueuedMessage, RunControl, RunJournal, RunOptions, RunPersistence, RunResult, RunSnapshot,
+    RunStatus, SubagentInfo, UserUpdate, create_agent, create_run_control,
 };
 pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
 pub use config::{
