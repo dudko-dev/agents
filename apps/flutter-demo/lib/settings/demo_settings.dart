@@ -12,6 +12,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show agentLabelLocales, chatPresetIds, credentialOriginOf, thinkingChoices;
 import 'package:sembast/sembast.dart';
 
+import '../app/images.dart' show imageProviderIds, pictureChoices;
 import 'models.dart';
 
 /// The panel's thinking levels: the web demo's seven, in menu order. `off` leaves the provider's
@@ -148,6 +149,14 @@ class DemoSettings {
   /// Its model that searches ('' : the app's pick from its listing).
   String get searchModel => _v('searchModel');
 
+  /// Pictures (Settings → Images): on unless the person picked Off; the provider that makes them
+  /// ('' : the app's pick), its image model ('' : the app's pick) and what the assistant does when
+  /// asked for a picture ('ask' | 'generate' | 'draw').
+  bool get imageGeneration => _v('imageGeneration');
+  String get imageProvider => _v('imageProvider');
+  String get imageModel => _v('imageModel');
+  String get pictures => _v('pictures');
+
   /// The apps of MCP servers, drawn in the chat.
   bool get mcpApps => _v('mcpApps');
 
@@ -258,6 +267,12 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   // The app's tools the person can switch off (Settings → App and data → Tools): on by default.
   'runJs': true,
   'runSql': true,
+  // Pictures, as the app has them (Settings → Images): on, the provider and model the app's
+  // pick, and the assistant asks once per chat whether to generate or to draw.
+  'imageGeneration': true,
+  'imageProvider': '',
+  'imageModel': '',
+  'pictures': 'ask',
   'lang': 'en',
   'skin': 'default',
   'preset': 'default',
@@ -309,6 +324,9 @@ bool _valid(String key, Object? value) => switch (key) {
   'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
+  'imageProvider' => value == '' || _oneOf(value, imageProviderIds),
+  'imageModel' => value is String && value.length <= 200 && findSecret(value) == null,
+  'pictures' => _oneOf(value, pictureChoices),
   'lang' => _oneOf(value, agentLabelLocales),
   'skin' => _oneOf(value, chatSkins),
   'preset' => value == 'default' || _oneOf(value, chatPresetIds),
