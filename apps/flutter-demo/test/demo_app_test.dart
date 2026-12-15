@@ -10,6 +10,8 @@
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_demo/app/tools_ui.dart';
+import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_demo/app/controls.dart';
 import 'package:dudko_agent_demo/app/empty_state.dart';
 import 'package:dudko_agent_demo/app/screens.dart';
@@ -328,6 +330,35 @@ void main() {
     expect(h.config.search, isNull);
   });
 
+  testWidgets('SQL tables: on by default, the app\'s words; off means absent', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On: the three tools (sql_load_file on the workspace), read-only, and the app's lines.
+    expect(app.settings.runSql, isTrue);
+    for (final name in sqlTools) {
+      expect(h.config.tools![name]?.readOnly, isTrue, reason: name);
+    }
+    expect(h.config.systemPrompt, contains(sqlInstruction));
+    expect(h.config.tools![runSqlTool]!.description, runSqlDescription());
+    await openSettings(tester, 'app');
+    expect(find.byKey(const ValueKey('tools-setting')), findsOneWidget);
+    expect(find.text(toolsTitle.toUpperCase()), findsOneWidget);
+    expect(find.text(toolsLead), findsOneWidget);
+    expect(find.text(runSqlName), findsOneWidget);
+    expect(find.text(runSqlLead), findsOneWidget);
+    // Off: no tool, no word of it in the instruction - and the agent built again without them.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(app.settings.runSql, isFalse);
+    expect(h.built.length, greaterThan(built));
+    for (final name in sqlTools) {
+      expect(h.config.tools!.containsKey(name), isFalse, reason: name);
+    }
+    expect(h.config.systemPrompt ?? '', isNot(contains('run_sql')));
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(h.config.tools!.keys, containsAll(sqlTools));
+  });
+
   testWidgets('tool consent: applied live, the agent is not built again', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
@@ -358,9 +389,9 @@ void main() {
     await openSettings(tester, 'memory');
     await tap(tester, find.byKey(const ValueKey('check-learning')));
     expect(h.config.learning, isNull);
-    // Off: no notes in the instruction, no note tools.
+    // Off: no notes in the instruction (only the SQL tables' lines), no note tools.
     expect(h.config.tools!.keys, isNot(contains('remember_fact')));
-    expect(h.config.systemPrompt, isNull);
+    expect(h.config.systemPrompt, sqlInstruction);
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
     expect(h.config.subagents, isNull);

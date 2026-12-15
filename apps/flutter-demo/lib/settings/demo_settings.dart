@@ -168,6 +168,10 @@ class DemoSettings {
   /// The model may search the web (`web_search`) through a connected provider's own search.
   bool get webSearch => _v('webSearch');
 
+  /// SQL tables (`run_sql`, `sql_tables`, `sql_load_file`): Settings → App and data → Tools, as
+  /// the app's `runSql` - on unless switched off; off, the agent does not get them at all.
+  bool get runSql => _v('runSql');
+
   /// The provider that searches ('' : the chat's own when it can, else the first that can).
   String get searchProvider => _v('searchProvider');
 
@@ -283,6 +287,8 @@ final Map<String, Object?> defaultSettings = Map.unmodifiable({
   'webSearch': false,
   'searchProvider': '',
   'searchModel': '',
+  // The app's tools the person can switch off (Settings → App and data → Tools): on by default.
+  'runSql': true,
   'lang': 'en',
   'skin': 'default',
   'preset': 'default',

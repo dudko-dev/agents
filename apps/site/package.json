@@ -53,6 +53,9 @@
           "{workspaceRoot}/apps/flutter-demo/**/*",
           "{workspaceRoot}/packages/agent-flutter/**/*",
           "{workspaceRoot}/packages/agent-dart/**/*",
+          "{workspaceRoot}/packages/agent-dart-sqlite/**/*",
+          "{workspaceRoot}/apps/app/src/tools/sql/**/*",
+          "{workspaceRoot}/apps/app/package.json",
           "!{workspaceRoot}/apps/flutter-demo/**/*.md",
           "!{workspaceRoot}/packages/agent-flutter/**/*.md",
           "!{workspaceRoot}/packages/agent-dart/**/*.md"
