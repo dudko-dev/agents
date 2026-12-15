@@ -158,6 +158,28 @@ pub fn mcp_http_client() -> reqwest::Client {
         .unwrap_or_default()
 }
 
+/// A host's hand in the HTTP client of one server (the Node core's `fetch` option): a corporate
+/// proxy, a client certificate (mTLS), extra root certificates, a user agent, timeouts. It is
+/// given reqwest's builder and returns it; the redirect policy is set AFTER it, so a redirect is
+/// still never followed whatever it sets.
+pub type McpHttpClientBuilder =
+    Arc<dyn Fn(reqwest::ClientBuilder) -> reqwest::ClientBuilder + Send + Sync>;
+
+/// [`mcp_http_client`] with a host's [`McpHttpClientBuilder`] applied first. A builder that
+/// cannot be built (a bad certificate, a bad proxy) is a config error of that server.
+pub fn mcp_http_client_with(
+    customize: Option<&McpHttpClientBuilder>,
+) -> Result<reqwest::Client, McpError> {
+    let Some(customize) = customize else {
+        return Ok(mcp_http_client());
+    };
+    customize(reqwest::Client::builder())
+        // Last, so the host's builder cannot turn it back on.
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|e| McpError::Config(format!("the HTTP client could not be built: {e}")))
+}
+
 /// A Bearer challenge (`WWW-Authenticate`): what discovery and a wider scope start from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct McpAuthChallenge {

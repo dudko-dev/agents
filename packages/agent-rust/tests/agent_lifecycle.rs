@@ -264,3 +264,118 @@ async fn guard_close_refuses_new_runs_waits_for_runs_when_asked_within_its_budge
     held.release.notify_one();
     let _ = run.await.unwrap();
 }
+
+/// An agent over the hand-written stdio server (`tests/helpers/stdio_mcp.mjs`), whose re-lists
+/// and restarts can be made slow.
+async fn stdio_agent(
+    server: &common::Server,
+    env: Vec<(String, String)>,
+) -> (Agent, Arc<Mutex<Vec<String>>>) {
+    let mut config = AgentConfig::new(
+        ProviderModelSpec::new("openai-compatible", "test-model")
+            .base_url(format!("{}/v1", server.url))
+            .api_key("test"),
+    );
+    config.tool_mode = ToolMode::Native;
+    let helper = format!("{}/tests/helpers/stdio_mcp.mjs", env!("CARGO_MANIFEST_DIR"));
+    let mut cfg = McpStdioServerConfig::new("node", [helper]);
+    cfg.env = Some(env);
+    cfg.stderr = McpStdioStderr::Discard;
+    config.mcp_servers = IndexMap::from([("io".to_string(), cfg.into())]);
+    let warnings: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = warnings.clone();
+    config.on_warning = Some(Arc::new(move |m: &str| sink.lock().unwrap().push(m.into())));
+    (create_agent(config).await.unwrap(), warnings)
+}
+
+fn plain_model_reply(seen: &Seen) -> Reply {
+    let system = system_of(seen);
+    if system.contains("You are the PLANNER") {
+        say(
+            seen,
+            &json!({"thought": "ok", "steps": [{"description": "Answer"}]}).to_string(),
+        )
+    } else if system.contains("You are the REPLANNER") {
+        say(seen, r#"{"decision": "finish", "reason": "done"}"#)
+    } else {
+        say(seen, "the answer")
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_a_run_waits_for_a_refresh_in_flight_a_reconnect_refuses_runs_and_a_second_one() {
+    let server = serve_with(|_, seen| plain_model_reply(seen)).await;
+    let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("agent_lifecycle");
+    std::fs::create_dir_all(&dir).unwrap();
+    let starts = dir.join(format!("starts-{}", std::process::id()));
+    let _ = std::fs::remove_file(&starts);
+    let env = vec![
+        ("STDIO_STARTS".into(), starts.display().to_string()),
+        ("STDIO_SLOW_LIST_MS".into(), "1500".into()),
+        ("STDIO_SLOW_RESTART_MS".into(), "1500".into()),
+    ];
+    let (agent, _) = stdio_agent(&server, env).await;
+    assert!(agent.tool_names().iter().any(|n| n == "io__notify"));
+
+    // A refresh in flight (the server takes 1.5 s to list again): a run starts after it.
+    let mcp = agent.mcp().unwrap();
+    call_tool(&mcp, "io__notify", json!({})).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let started = Instant::now();
+    agent.run("Hi.", RunOptions::default()).await.unwrap();
+    assert!(
+        started.elapsed() >= Duration::from_millis(1000),
+        "the run waited for the refresh: {:?}",
+        started.elapsed()
+    );
+
+    // A reconnect that takes its time (the new process answers late): no run, no second one.
+    let reconnecting = {
+        let agent = agent.clone();
+        tokio::spawn(async move { agent.reconnect().await })
+    };
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let refused = agent.run("Hi.", RunOptions::default()).await.unwrap_err();
+    assert!(
+        refused
+            .to_string()
+            .contains("Agent is reconnecting; retry shortly"),
+        "{refused}"
+    );
+    let twice = agent.reconnect().await.unwrap_err();
+    assert!(
+        twice.to_string().contains("Already reconnecting"),
+        "{twice}"
+    );
+    reconnecting.await.unwrap().unwrap();
+    agent.run("Hi.", RunOptions::default()).await.unwrap();
+    agent.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn guard_close_abandons_a_teardown_past_its_budget() {
+    let server = serve_with(|_, seen| plain_model_reply(seen)).await;
+    // A server that ignores its stdin closing and SIGTERM: its end takes two graces and a kill.
+    let (agent, warnings) = stdio_agent(&server, vec![("STDIO_STUBBORN".into(), "1".into())]).await;
+    let started = Instant::now();
+    agent
+        .close_with(CloseOptions {
+            wait_for_runs: false,
+            timeout_ms: 500,
+        })
+        .await;
+    assert!(
+        started.elapsed() < Duration::from_millis(2000),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(
+        warnings
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|w| w.contains("MCP teardown exceeded")),
+        "{:?}",
+        warnings.lock().unwrap()
+    );
+}
