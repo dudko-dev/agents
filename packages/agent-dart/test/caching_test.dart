@@ -26,6 +26,17 @@ class ListModel extends LanguageModel {
   }
 }
 
+/// A [ListModel] that says its thinking mode as [anthropic] would for the same call.
+class ModeModel extends ListModel implements ThinkingModeModel {
+  ModeModel(this.anthropic, super.replies);
+  final AnthropicModel anthropic;
+  @override
+  String? thinkingModeFor({
+    String? reasoning,
+    Map<String, Map<String, Object?>>? providerOptions,
+  }) => anthropic.thinkingModeFor(reasoning: reasoning, providerOptions: providerOptions);
+}
+
 const done = FinishPart(finishReason: 'stop', usage: Usage(inputTokens: 1, outputTokens: 1));
 const more = FinishPart(finishReason: 'tool-calls', usage: Usage(inputTokens: 1, outputTokens: 1));
 StreamPart call(String name, Object args, String id) =>
@@ -340,6 +351,57 @@ void main() {
         },
       });
       expect(firstResult(manual.sent.last), startsWith('one xxxx'));
+    });
+
+    test('guard: the model says the mode - Claude 5 with nothing sent thinks adaptively, so the '
+        'loop keeps editing; a 4.x budget level stays append-only', () async {
+      Future<ModeModel> run(String modelId, String? reasoning) async {
+        final model = ModeModel(AnthropicModel(modelId: modelId), (n, o) {
+          if (n >= 3) return [const TextDeltaPart('done'), done];
+          return [
+            const ReasoningDeltaPart('thinking'),
+            ReasoningSignaturePart('sig-$n'),
+            call('one', const <String, Object?>{}, 'c$n'),
+            more,
+          ];
+        });
+        await runToolLoop(
+          model,
+          ToolLoopOptions(
+            mode: 'native',
+            prompt: 'go',
+            tools: {'one': big('one')},
+            maxSteps: 6,
+            reasoning: reasoning,
+            clearToolResults: const ToolResultClearing(triggerTokens: 500, keep: 1),
+          ),
+        );
+        return model;
+      }
+
+      String firstResult(ModelCallOptions o) =>
+          '${(o.messages.firstWhere((m) => m.role == 'tool').content.single as ToolResultPart).output.value}';
+      final five = await run('claude-haiku-5-5', null);
+      final last = five.sent.last;
+      expect(
+        firstResult(last),
+        isNot(startsWith('one xxxx')),
+        reason: 'the stale result is stubbed',
+      );
+      final stubAt = last.messages.indexWhere((m) => m.role == 'tool');
+      for (final m in last.messages.skip(stubAt + 1)) {
+        expect(m.content.whereType<ReasoningPart>().where((p) => p.signature != null), isEmpty);
+      }
+      expect(
+        firstResult((await run('claude-opus-5-5', 'high')).sent.last),
+        isNot(startsWith('one xxxx')),
+      );
+      expect(
+        firstResult((await run('claude-haiku-4-5', 'medium')).sent.last),
+        startsWith('one xxxx'),
+      );
+      // No thinking asked of a 4.x model: signed blocks in the history still keep it append-only.
+      expect(firstResult((await run('claude-haiku-4-5', null)).sent.last), startsWith('one xxxx'));
     });
   });
 

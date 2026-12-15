@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Anthropic thinking as `@ai-sdk/anthropic` sends it (`anthropic_thinking.dart`): adaptive
+  thinking with `output_config.effort` for a level on Claude 4.6 and later - Claude 5 refused the
+  budget it was sent before -, a budget asked for there made adaptive, `'none'` where thinking
+  cannot be turned off, a thinking model's own output limit as `max_tokens` when no cap is set, no
+  `temperature` to a model that takes none, and the host's `anthropic.effort` in
+  `output_config`. `ThinkingModeModel`: the tool loop keeps editing (and drops stale signed
+  blocks) when the model thinks adaptively.
 - Several instances of one store (the browser core's tabs): `sessionLock` (`wait` / `fail` /
   `off`, `SessionBusyError`), `sessionRelay` (`SessionRelayConfig`), `watchSession`, the storage
   notices (`StorageChange`, `postStorageChange`, `onStorageChange`), the events `session.busy` /

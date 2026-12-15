@@ -6,22 +6,31 @@
 // loop edits its own history between rounds: stale tool results become stubs (context editing),
 // the active tools grow (find_tools). Each such edit made every later round of the step fail.
 //
-// This port's Anthropic provider asks for thinking in the MANUAL mode only
-// (`thinking: { type: 'enabled', budget_tokens }`). There the API also requires the turn a
-// request continues to START with its thinking block, so a block can never be dropped - and the
-// history before it must never change. The TypeScript cores' rule for that mode is the one
-// ported: a loop that holds signed thinking makes no edits at all - no stubs, the tools as they
-// were when the first signed block was made - until the step ends. (Their second rule, dropping
-// the signed blocks an edit invalidated, is for adaptive thinking, which this port's provider
-// does not send; a host that asks for it in its provider options (`anthropic.thinking.type:
-// 'adaptive'`) gets that rule, `createSignedThinkingGuard`.) Reasoning of other providers is not
-// signed against the prefix and is never held back: Gemini's thought signatures ride on the tool
-// calls.
+// The API has two modes. In the MANUAL one (`thinking: { type: 'enabled', budget_tokens }`, the
+// models before Claude 4.6 - this port's Anthropic provider sends it there for a level) the API
+// also requires the turn a request continues to START with its thinking block, so a block can
+// never be dropped - and the history before it must never change. The TypeScript cores' rule for
+// that mode is the one ported: a loop that holds signed thinking makes no edits at all - no
+// stubs, the tools as they were when the first signed block was made - until the step ends.
+// Their second rule, dropping the signed blocks an edit invalidated
+// (`createSignedThinkingGuard`), is for ADAPTIVE thinking: what the provider sends for a level on
+// Claude 4.6 and later, what Claude 5 does when nothing is sent, or what a host asks for
+// (`anthropic.thinking.type: 'adaptive'`). A model says which mode a call is in
+// ([ThinkingModeModel]); for one that does not, the provider options decide, and signed thinking
+// in the history keeps the loop append-only. Reasoning of other providers is not signed against
+// the prefix and is never held back: Gemini's thought signatures ride on the tool calls.
 
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'model.dart';
+
+/// A model that says which thinking mode a call of it is in (this port's Anthropic provider):
+/// `'adaptive'` (a signed block may be dropped: the guard), `'enabled'` (manual: append-only) or
+/// null (no thinking, or not known).
+abstract interface class ThinkingModeModel {
+  String? thinkingModeFor({String? reasoning, Map<String, Map<String, Object?>>? providerOptions});
+}
 
 /// A reasoning part that carries a signature the provider checks against the conversation.
 bool isSignedReasoningPart(ContentPart part) => part is ReasoningPart && part.signature != null;

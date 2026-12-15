@@ -509,9 +509,20 @@ core is here, or has an analogue under "Where the Dart port differs".
   model is shown - as the SDK does.
 - **OpenAI** is spoken over Chat Completions (the AI SDK's OpenAI provider defaults to the
   Responses API).
-- **Anthropic structured output** is a forced `json` tool. A thinking **level** without a budget
-  is sent as a budget of the port's own table (`anthropicLevelBudgets`: `'xhigh'` 32768 and
-  `'max'` 49152 tokens, on top of the call's output cap).
+- **Anthropic structured output** is a forced `json` tool.
+- **Anthropic thinking** follows `@ai-sdk/anthropic` 4.0.115 (`anthropic_thinking.dart`: its
+  catalog's thinking, effort, sampling and output columns and its family rules for an unlisted
+  id). Claude 4.6 and later (every Claude 5) get adaptive thinking for a level -
+  `thinking: {type: 'adaptive', display: 'summarized'}` with `output_config.effort` (`'minimal'`
+  becomes `'low'`, `'xhigh'` `'high'` where the model stops there) - and a budget asked for on a
+  model that takes none (Opus 4.7 and later, Claude 5) becomes adaptive thinking. `'none'` is
+  `thinking: {type: 'disabled'}`, except where thinking cannot be turned off: the lowest effort on
+  Opus 5.5 and Fable, `between_tools` on Sonnet 5.5. A model that thinks adaptively and has no
+  output cap gets its own limit as `max_tokens` (a budget is never added there); `temperature` is
+  not sent while the model thinks, nor to a model that takes no sampling. The one table of the
+  port's own: a level on a model that takes only a budget (Claude 4.5 and earlier) is a budget of
+  `anthropicLevelBudgets` (`'xhigh'` 32768 and `'max'` 49152 tokens, on top of the call's output
+  cap), where the SDK takes a share of the model's output limit. No warnings are reported.
 - **A thinking level becomes what the model takes**, by the AI SDK's own rule and tables, ported
   (`@ai-sdk/google` 4.0.139, `@ai-sdk/openai` 4.0.134): the level itself when the model has it,
   else the nearest LOWER one it has, else the nearest higher. The tables are copies: a model newer
@@ -689,10 +700,12 @@ core is here, or has an analogue under "Where the Dart port differs".
   the Dart VM (`Isolate.run`, the browser core's `fitReferenceInWorker`); on the web it runs on the
   calling isolate (there is no other), so an encode there holds up that isolate - the time bound
   ends the wait, not the work.
-- **The signed-thinking guard that drops blocks** (`createSignedThinkingGuard`) runs only for a
-  stage whose provider options ask for ADAPTIVE thinking (`anthropic.thinking.type: 'adaptive'`,
-  given by the host); this port's own Anthropic provider asks for manual thinking, where the
-  loop stays append-only, as in the browser core.
+- **The signed-thinking guard that drops blocks** (`createSignedThinkingGuard`) runs for a stage
+  in ADAPTIVE thinking: this port's Anthropic provider says which mode a call is in
+  (`ThinkingModeModel` - adaptive for a level on Claude 4.6 and later, and on Claude 5 when
+  nothing is sent); for another model, its provider options (`anthropic.thinking.type:
+  'adaptive'`). In manual thinking (a budget) the loop stays append-only, as in the browser core,
+  and so does a loop whose model says nothing and holds signed thinking.
 - **`plan.thought-delta`** is not emitted: the Node core streams the planner's `thought` from its
   partial structured output, which this port's structured output does not stream (neither does the
   browser core's). `model.load` is not emitted either: the browser core declares it and never

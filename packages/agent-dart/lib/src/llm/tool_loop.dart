@@ -159,10 +159,21 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
   // The active tools of the last round: what an append-only loop keeps offering.
   List<String>? frozenActive;
   final pictures = opts.pictures;
-  // Adaptive thinking (the host's provider options): a signed block may be dropped, so the loop
-  // edits its history as ever and the guard drops what an edit invalidated. Manual thinking (this
-  // port's Anthropic provider, or the host's `thinking.type: 'enabled'`) is append-only instead.
-  final adaptive = isAdaptiveThinking(opts.providerOptions);
+  // Adaptive thinking (the model says so, or the host's provider options): a signed block may be
+  // dropped, so the loop edits its history as ever and the guard drops what an edit invalidated.
+  // Manual thinking (`thinking.type: 'enabled'`) is append-only instead.
+  final mode = model is ThinkingModeModel
+      ? (model as ThinkingModeModel).thinkingModeFor(
+          reasoning: opts.reasoning,
+          providerOptions: opts.providerOptions,
+        )
+      : null;
+  final adaptive = model is ThinkingModeModel
+      ? mode == 'adaptive'
+      : isAdaptiveThinking(opts.providerOptions);
+  final manual = model is ThinkingModeModel
+      ? mode == 'enabled'
+      : isManualThinking(opts.providerOptions);
   final guard = adaptive && (opts.activeTools != null || clear != null || pictures != null)
       ? createSignedThinkingGuard(opts.callbacks.onThinkingDropped)
       : null;
@@ -175,8 +186,7 @@ Future<ToolLoopResult> _runNative(LanguageModel model, ToolLoopOptions opts) asy
     }
     // Signed thinking in the history: no edit from here on - the tools as they were, no stubs -
     // or the provider refuses the whole request (preserved_thinking.dart).
-    final appendOnly =
-        !adaptive && (isManualThinking(opts.providerOptions) || hasSignedReasoning(messages));
+    final appendOnly = !adaptive && (manual || hasSignedReasoning(messages));
     final active = appendOnly ? frozenActive : _activeOf(opts);
     frozenActive = active;
     final offered = [
