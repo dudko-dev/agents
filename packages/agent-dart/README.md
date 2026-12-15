@@ -464,12 +464,32 @@ class of the sealed `AgentEvent` hierarchy, numbered `seq` / `attempt` like the 
   final agent = createAgent(AgentConfig(model: model));
   ```
 
+- **Several instances of one store** (`sessionLock`, `sessionRelay`, `watchSession`, the storage
+  notices; what the browser core does across tabs): two instances of an app that share a store -
+  two windows of a desktop app, two tabs of a Flutter web page - never run one session at once.
+  `sessionLock: 'wait'` (the default when the memory is shared) queues a run behind the other's
+  (`session.busy` with `heldBy: 'this-tab' | 'another-tab'`, then `session.acquired` with
+  `waitedMs`), `'fail'` throws `SessionBusyError`, `'off'` lets them race; a stop while waiting ends
+  the run as stopped, `Agent.compact(wait: false)` never waits. The lock is released when the run
+  ends, however it ends, and with an instance that dies (the platform frees it); a helper inherits
+  its run's lock. While a run holds the session it relays its events to watchers
+  (`sessionRelay: false` turns that off, `SessionRelayConfig(control: false)` refuses their
+  messages and stops): `watchSession(scope, sessionId:, onEvent:, onState:)` sees it live from
+  another instance (a late watcher gets a bounded replay), `send` reaches the run at its next
+  boundary (`message.queued` / `message.delivered` with `origin: 'another-tab'`), `stop` stops it.
+  Everything that crosses is checked and capped (strings, arrays, keys, depth, a replay's size and
+  rate, a message's size and count) and only the holder's answers are believed. The stores post
+  `StorageChange` notices (`postStorageChange` / `onStorageChange`: kind, op, a key and a namespace
+  - never a value, and no key at all for credentials and OAuth) so another instance can reload.
+  The platform is a seam: `SyncScope(tab, dbName)` on a store that is a `SharedStore`, a
+  `SyncTab` of a `SessionLock` and channels; `MemorySyncOrigin` (tests, one process) and
+  `singleInstanceSyncTab()` (one instance, nothing to tell) are here, the Flutter package has the
+  web, desktop and mobile ones (`openSyncScope`).
+
 ## Not yet
 
-What the browser core has and this package does not:
-
-- **Tabs** (`sessionLock`, `sessionRelay`, `watchSession`, the storage notices, the
-  `session.acquired` / `session.busy` events).
+What the browser core has and this package does not: nothing - every feature of the browser
+core is here, or has an analogue under "Where the Dart port differs".
 
 ## Where the Dart port differs
 
@@ -602,7 +622,15 @@ What the browser core has and this package does not:
   `providerOptions` (`ModelMessage.providerOptions`) is read for one thing only: the Anthropic
   provider takes `anthropic.cacheControl` on the LAST message as its breakpoint - what
   `withRollingBreakpoint` puts there for a host that builds its own conversation.
-- **`VfsSkillStore`** tells no other tab (there are none).
+- **`VfsSkillStore`** posts no storage notice (the Flutter package's stores do).
+- **Several instances**: the browser core reads its tab and database name from the store itself
+  (IndexedDB has both); here a store opts in by being a `SharedStore` whose `sync` is a
+  `SyncScope(tab, dbName)` - the platform's tab handed in, never global. `sessionRelay` takes
+  `false` or `SessionRelayConfig` (the object literal's `{ control }`); `watchSession` takes the
+  scope as its first argument. The lock and the channel are a seam (`SessionLock`, `SyncChannel`):
+  Web Locks and `BroadcastChannel` on the web, a file lock and a mailbox directory on a desktop, one
+  instance on a phone (the Flutter package). The lock's name, the protocol, its caps and timers are
+  the browser core's.
 - **Models on the device**: the browser core has one engine built in (WebLLM, `web-llm` in the
   registry) and recognises on-device models by their provider id; the port has the seam instead
   (`OnDeviceRuntime`, no `web-llm` provider type) and recognises them by type - a model that
