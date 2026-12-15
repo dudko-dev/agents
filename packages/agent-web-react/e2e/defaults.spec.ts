@@ -178,7 +178,7 @@ test('a model of another provider: the Google key that media and the decision mo
   await expect(stateOf(page, 'Use a decision model')).toHaveText('off: needs a Google key')
   // Auto tiers follow the chosen model: Claude's lightest and strongest, waiting for its key.
   await expect(page.getByLabel('Light model').locator('option').first()).toHaveText(
-    'auto (Claude Haiku 4.5)',
+    'auto (Claude Haiku 5.5)',
   )
   await expect(page.getByLabel('Strong model').locator('option').first()).toHaveText(
     'auto (Claude Fable 5.1)',
