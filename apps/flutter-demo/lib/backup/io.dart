@@ -53,8 +53,9 @@ class DemoBackupIo implements BackupIo {
   @override
   Future<List<ChatRecord>> chats() => _chats.list();
 
+  /// Always there, as the app's: the defaults when nothing was saved yet.
   @override
-  Future<Object?> settings() => StoreRef<String, Object?>.main().record('settings').get(db);
+  Future<Object?> settings() async => (await _settings.load()).toStored();
 
   @override
   Future<Map<String, Object?>?> models() async {

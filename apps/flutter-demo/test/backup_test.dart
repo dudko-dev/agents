@@ -562,7 +562,16 @@ void main() {
       expect(r['files'], isNull);
       expect(await to.chats.list(), isEmpty);
       expect(await to.files.list(), isEmpty);
-      expect(await to.io.settings(), isNull);
+      expect(await StoreRef<String, Object?>.main().record('settings').get(to.db), isNull);
+    });
+
+    test('the settings are in every backup, the defaults on a fresh device (as the app)', () async {
+      final fresh = await world();
+      final opened = openBackup(
+        (await makeBackup(fresh.io, includeFiles: false)).bytes,
+        builtinSkills: builtin,
+      );
+      expect(opened.settings, isNotNull);
     });
   });
 }
