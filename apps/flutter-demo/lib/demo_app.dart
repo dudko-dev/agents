@@ -1692,6 +1692,8 @@ class DemoAppState extends State<DemoApp> {
     final fill = _tab == 'mcp' && !remote && _settings.mcp;
     return AppScreen(
       key: const ValueKey('settings-screen'),
+      // The app's Settings page is its wide column (`Page wide`: 44rem).
+      wide: true,
       title: 'Settings',
       onBack: () => unawaited(_leave()),
       onClose: () => unawaited(_leave(all: true)),

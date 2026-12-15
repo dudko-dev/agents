@@ -430,7 +430,8 @@ class Lead extends StatelessWidget {
     final look = DemoLook.read(context);
     return Text(
       text,
-      style: bodyText(look, size: size, color: look.muted),
+      // The app's body text: 1.55 lines.
+      style: bodyText(look, size: size, color: look.muted).copyWith(height: 1.55),
     );
   }
 }
@@ -660,7 +661,7 @@ class AppNote extends StatelessWidget {
         borderRadius: BorderRadius.circular(look.radiusSm),
         border: BorderDirectional(start: BorderSide(color: look.accent, width: 3)),
       ),
-      child: Text(text, style: bodyText(look, size: 15)),
+      child: Text(text, style: bodyText(look, size: 15).copyWith(height: 1.55)),
     );
   }
 }

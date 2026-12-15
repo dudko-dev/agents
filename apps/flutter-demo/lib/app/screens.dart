@@ -225,7 +225,7 @@ class AppScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScreenHead(title: title, onBack: onBack, onClose: onClose),
+          ScreenHead(title: title, onBack: onBack, onClose: onClose, maxWidth: wide ? 704 : 544),
           Expanded(
             child: fill == null
                 ? AppMain(wide: wide, children: [...top, ...children])
