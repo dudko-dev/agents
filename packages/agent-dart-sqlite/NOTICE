@@ -1,0 +1,13 @@
+dudko_agent_sqlite
+Copyright (c) 2026 Siarhei Dudko - MIT (LICENSE).
+
+This package contains, in third_party/sqlite/, the source code of SQLite 3.55.0 (the official
+amalgamation, unmodified), compiled into the package's native library by its build hook.
+
+SQLite is in the public domain (https://sqlite.org/copyright.html):
+
+  The author disclaims copyright to this source code. In place of a legal notice, here is a
+  blessing: May you do good and not evil. May you find forgiveness for yourself and forgive
+  others. May you share freely, never taking more than you give.
+
+Public domain needs no notice in copies; an app may still name SQLite among its licences.

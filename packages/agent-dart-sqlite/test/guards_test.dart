@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:dudko_agent_sqlite/dudko_agent_sqlite.dart';
+import 'package:dudko_agent_sqlite/src/cap.dart';
 import 'package:dudko_agent_sqlite/src/guard.dart';
 import 'package:dudko_agent_sqlite/src/native.dart';
 import 'package:test/test.dart';
@@ -276,7 +277,39 @@ void main() {
     });
   });
 
+  group('the collector', () {
+    test('guard: past maxRows a row is only counted, never kept', () {
+      final c = RowCollector();
+      for (var i = 0; i < 500; i++) {
+        c.add([i, 'x' * 10]);
+      }
+      expect(c.rows, hasLength(200));
+      expect(c.cut, true);
+      // A row of huge cells: kept cut, and the next ones not kept once the answer is full.
+      final big = RowCollector();
+      for (var i = 0; i < 50; i++) {
+        big.add(['y' * 100000]);
+      }
+      expect(big.rows.length, lessThan(50));
+      expect((big.rows.first.first! as String).length, lessThan(2100));
+    });
+  });
+
   group('the isolate', () {
+    test(
+      'guard: a worker that does not answer in timeoutMs is terminated (the web\'s only stop)',
+      () async {
+        final port = _SilentPort();
+        const limits = SqlLimits(timeoutMs: 300);
+        final session = SqlSession(() => port, limits);
+        final clock = Stopwatch()..start();
+        final r = await session.run('SELECT 1');
+        expect(r['error'], sqlTimeoutError(limits));
+        expect(port.terminated, true);
+        expect(clock.elapsedMilliseconds, lessThan(3000));
+      },
+    );
+
     test('guard: a call past its time ends the isolate and the task\'s database, and its '
         'database is freed', () async {
       const limits = SqlLimits(timeoutMs: 500);
@@ -300,6 +333,21 @@ void main() {
       ]);
       again.closeAll();
       expect(await settledDatabases(), 0);
+    });
+
+    test('guard: a call the engine stopped at its deadline ends the task\'s database', () async {
+      final ports = <_TimeoutPort>[];
+      final session = SqlSession(() {
+        final port = _TimeoutPort();
+        ports.add(port);
+        return port;
+      });
+      final r = await session.run('SELECT 1');
+      expect(r['error'], sqlTimeoutError());
+      expect(ports.single.terminated, true);
+      // The next call starts a new database.
+      await session.run('SELECT 1');
+      expect(ports, hasLength(2));
     });
 
     test('guard: each run has its own database, ended with the run', () async {
@@ -349,5 +397,55 @@ void main() {
         ]);
       }, limits: const SqlLimits(maxDatabaseBytes: 1024 * 1024));
     });
+
+    test('guard: a load that fails half-way is rolled back, and a table it replaced is kept', () {
+      withEngine((e) {
+        expect(e.load(table: 'keep', format: 'csv', text: 'x\n1\n2')['ok'], true);
+        // The second row is over one value's cap: SQLite refuses that statement only, so the
+        // table made and the row inserted go only by the engine's ROLLBACK.
+        final text = 'x\nshort\n${'y' * 2000}\n';
+        expect(e.load(table: 'keep', format: 'csv', text: text, replace: true)['ok'], false);
+        expect(e.load(table: 'fresh', format: 'csv', text: text)['ok'], false);
+        expect(e.run('SELECT count(*) FROM keep')['rows'], [
+          [2],
+        ]);
+        expect(e.run("SELECT count(*) FROM sqlite_schema WHERE name = 'fresh'")['rows'], [
+          [0],
+        ]);
+        // And no transaction is left open: the next write commits.
+        expect(e.run('CREATE TABLE after(x)')['ok'], true);
+      }, limits: const SqlLimits(maxValueBytes: 1000));
+    });
   });
+}
+
+/// A worker that starts and then never answers: a query running away where nothing interrupts it.
+class _SilentPort implements SqlWorkerPort {
+  var terminated = false;
+  @override
+  void post(Map<String, Object?> message) {}
+  @override
+  void listen(void Function(Map<Object?, Object?> message) onMessage, void Function() onError) {
+    scheduleMicrotask(() => onMessage({'id': 0, 'op': 'ready'}));
+  }
+
+  @override
+  void terminate() => terminated = true;
+}
+
+/// A worker whose engine answers every call with its deadline passed.
+class _TimeoutPort implements SqlWorkerPort {
+  var terminated = false;
+  void Function(Map<Object?, Object?> message)? _on;
+  @override
+  void post(Map<String, Object?> message) =>
+      scheduleMicrotask(() => _on?.call({'id': message['id'], 'op': 'timeout'}));
+  @override
+  void listen(void Function(Map<Object?, Object?> message) onMessage, void Function() onError) {
+    _on = onMessage;
+    scheduleMicrotask(() => onMessage({'id': 0, 'op': 'ready'}));
+  }
+
+  @override
+  void terminate() => terminated = true;
 }
