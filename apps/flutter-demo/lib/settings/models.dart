@@ -1,9 +1,10 @@
-// The models the demo can drive - a port of the web demo's `models.ts` and of the tier rules of
-// its `use-model.ts`: cloud providers called straight from the app with the person's own key
-// (`cloud_models.g.dart`, the web demo's list), the providers only this demo had, a model ON the
-// device where this build has an engine, and an agent on a server.
+// What the demo can drive, as the app (`apps/app`) offers it: the app's cloud providers, called
+// straight from the device with the person's own key (`providers.g.dart`, generated from the
+// app's definitions) - each provider's models are its own listing, ranked by the app's tables -,
+// your own OpenAI-compatible server, a model ON the device where this build has an engine, and an
+// agent on a server.
 
-import 'cloud_models.g.dart';
+import '../app/providers.g.dart';
 
 /// Where a model runs.
 enum ModelRuntime {
@@ -34,7 +35,6 @@ class ModelOption {
     this.keyUrl,
     required this.note,
     this.contextWindow,
-    this.rank,
   });
 
   final String id;
@@ -69,124 +69,58 @@ class ModelOption {
   /// The context window, in tokens (unset = 128k).
   final int? contextWindow;
 
-  /// Where the model stands among its provider's models: 1 = the light one. What "auto" tiers
-  /// read. Unset = never an auto tier.
-  final int? rank;
-
   bool get isCloud => runtime == ModelRuntime.cloud;
+
+  /// A provider of the app: its models come from its listing.
+  bool get listed => isCloud && !customEndpoint;
 
   /// The label without its "— fast" tail (the chip, the tier states).
   String get short => label.split(' — ').first;
 }
 
-/// The providers of the app (`apps/app`) the web demo's list does not carry, as the Dart core
-/// calls them: DeepSeek, Qwen on Alibaba Cloud Model Studio and Kimi on Moonshot AI (the last two
-/// in a region: `ModelChoice.regions`, the core's `regionBaseUrl`), then your own server.
-const _extraCloudModels = <ModelOption>[
-  ModelOption(
-    id: 'deepseek-chat',
-    group: 'DeepSeek',
-    label: 'DeepSeek Chat',
-    providerType: 'deepseek',
-    model: 'deepseek-chat',
-    credentialRef: 'deepseek',
-    keyLabel: 'DeepSeek API key',
-    keyPlaceholder: 'sk-…',
-    keyUrl: 'https://platform.deepseek.com/api_keys',
-    note: 'DeepSeek’s chat model, called with your own key.',
-  ),
-  ModelOption(
-    id: 'qwen-flash',
-    group: 'Qwen · Alibaba Cloud',
-    label: 'Qwen Flash — fast',
-    providerType: 'qwen',
-    model: 'qwen-flash',
-    credentialRef: 'qwen',
-    keyLabel: 'Model Studio API key',
-    keyPlaceholder: 'sk-…',
-    keyUrl: 'https://modelstudio.console.alibabacloud.com/',
-    note: 'Qwen’s fast model on Alibaba Cloud Model Studio, in the region of your key.',
-    contextWindow: 1000000,
-    rank: 1,
-  ),
-  ModelOption(
-    id: 'qwen-plus',
-    group: 'Qwen · Alibaba Cloud',
-    label: 'Qwen Plus — balanced',
-    providerType: 'qwen',
-    model: 'qwen-plus',
-    credentialRef: 'qwen',
-    keyLabel: 'Model Studio API key',
-    keyPlaceholder: 'sk-…',
-    keyUrl: 'https://modelstudio.console.alibabacloud.com/',
-    note: 'Qwen’s balanced model on Alibaba Cloud Model Studio, in the region of your key.',
-    contextWindow: 1000000,
-    rank: 2,
-  ),
-  ModelOption(
-    id: 'qwen-max',
-    group: 'Qwen · Alibaba Cloud',
-    label: 'Qwen Max — smart',
-    providerType: 'qwen',
-    model: 'qwen-max',
-    credentialRef: 'qwen',
-    keyLabel: 'Model Studio API key',
-    keyPlaceholder: 'sk-…',
-    keyUrl: 'https://modelstudio.console.alibabacloud.com/',
-    note: 'Qwen’s strongest model on Alibaba Cloud Model Studio, in the region of your key.',
-    contextWindow: 128000,
-    rank: 3,
-  ),
-  ModelOption(
-    id: 'kimi-k2_6',
-    group: 'Kimi · Moonshot AI',
-    label: 'Kimi K2.6 — balanced',
-    providerType: 'kimi',
-    model: 'kimi-k2.6',
-    credentialRef: 'kimi',
-    keyLabel: 'Moonshot (Kimi) API key',
-    keyPlaceholder: 'sk-…',
-    keyUrl: 'https://platform.kimi.ai/',
-    note:
-        'Cheap, images and video, thinking you can switch off. No PDFs (convert them first). In '
-        'the region of your key.',
-    contextWindow: 262144,
-    rank: 1,
-  ),
-  ModelOption(
-    id: 'kimi-k3',
-    group: 'Kimi · Moonshot AI',
-    label: 'Kimi K3 — smart',
-    providerType: 'kimi',
-    model: 'kimi-k3',
-    credentialRef: 'kimi',
-    keyLabel: 'Moonshot (Kimi) API key',
-    keyPlaceholder: 'sk-…',
-    keyUrl: 'https://platform.kimi.ai/',
-    note: 'Kimi’s flagship (open weights): always thinks, images and video, a 1M window.',
-    contextWindow: 1048576,
-    rank: 2,
-  ),
-  ModelOption(
-    id: 'own-server',
-    group: 'Your server (OpenAI-compatible)',
-    label: 'Any model — type its id and address',
-    providerType: 'openai-compatible',
-    model: 'llama3.2',
-    customModel: true,
-    customEndpoint: true,
-    credentialRef: 'openai-compatible',
-    keyLabel: 'API key (if your server asks for one)',
-    keyPlaceholder: 'your server’s key',
-    note:
-        'Ollama, LM Studio, llama.cpp, vLLM: any server that speaks the OpenAI chat API - '
-        'http on this device, https elsewhere.',
-  ),
-];
+/// Your own OpenAI-compatible server: the one entry whose id and address the person types.
+const ownServerModelOption = ModelOption(
+  id: ownServerModelOptionId,
+  group: 'Your server (OpenAI-compatible)',
+  label: 'Any model — type its id and address',
+  providerType: 'openai-compatible',
+  model: 'llama3.2',
+  customModel: true,
+  customEndpoint: true,
+  credentialRef: 'openai-compatible',
+  keyLabel: 'API key (if your server asks for one)',
+  keyPlaceholder: 'your server’s key',
+  note:
+      'Ollama, LM Studio, llama.cpp, vLLM: any server that speaks the OpenAI chat API - '
+      'http on this device, https elsewhere.',
+);
 
-/// The keys of the web demo's list the app offers too (it has no Groq, Cerebras, Mistral or xAI;
-/// its Kimi is the core's own provider, above).
-const _appKeys = {'google', 'anthropic', 'openai', 'openrouter'};
+/// The id of your own server's entry.
+const ownServerModelOptionId = 'own-server';
+
+/// Where the Dart core's wire format for a provider of the app is not its own id: OpenRouter's key
+/// is kept, as it always was, for its OpenAI-compatible endpoint (the vault binds a key to its type
+/// and origin, so the keys saved before still answer).
+const _wire = <String, ({String type, String baseURL})>{
+  'openrouter': (type: 'openai-compatible', baseURL: 'https://openrouter.ai/api/v1'),
+};
+
+/// A provider of the app as the demo's entry: no model of its own - the models come from the
+/// provider's listing, ranked by the app's tables (`resolveRoles`), or the one model chosen in the
+/// chat's menu.
+ModelOption _providerOption(AppProvider p) => ModelOption(
+  id: p.id,
+  group: p.label,
+  label: p.label,
+  providerType: _wire[p.id]?.type ?? p.id,
+  baseURL: _wire[p.id]?.baseURL,
+  model: '',
+  credentialRef: p.id,
+  keyLabel: '${p.label} ${p.keyLabel}',
+  keyPlaceholder: p.keyPlaceholder,
+  keyUrl: p.keyUrl,
+  note: p.blurb,
+);
 
 /// The id of the model on this device (one entry: which model is picked in its own list).
 const deviceModelOptionId = 'on-device';
@@ -229,14 +163,14 @@ const serverModelOption = ModelOption(
       'server’s.',
 );
 
-/// Every cloud model: the web demo's list of the app's providers, then the app's others.
+/// The cloud entries: one per provider of the app (`providers.g.dart`, generated from
+/// `apps/app/src/providers`), then your own server.
 final List<ModelOption> cloudModels = [
-  for (final m in webCloudModels)
-    if (_appKeys.contains(m.credentialRef)) m,
-  ..._extraCloudModels,
+  for (final p in appProviders) _providerOption(p),
+  ownServerModelOption,
 ];
 
-/// The picker's list for this build: the cloud models, a model on the device where there is an
+/// The picker's list for this build: the cloud entries, a model on the device where there is an
 /// engine ([device]: `true` = the browser's built-in one, `false` = llama.cpp, null = none), and
 /// an agent on a server.
 List<ModelOption> modelOptions({bool? device}) => [
@@ -245,39 +179,15 @@ List<ModelOption> modelOptions({bool? device}) => [
   serverModelOption,
 ];
 
-/// The model a first visit starts on (the web demo's).
-const defaultModelId = 'google-flash';
+/// The entry a first visit starts on (the app's first provider).
+const defaultModelId = 'google';
 
-/// What can be a light or a strong executor: the cloud models with a fixed id.
-final List<ModelOption> tierModels = [
-  for (final m in cloudModels)
-    if (!m.customModel) m,
-];
-
-/// "Auto" tiers for a chosen model: the lightest ranked model of the SAME key below it and the
-/// strongest above it. The same key, so auto tiers never ask for a second one. A model on the
-/// device, a typed id or a provider with a single model has none.
-({ModelOption? light, ModelOption? strong}) autoTiers(ModelOption chosen) {
-  final rank = chosen.rank;
-  if (rank == null || !chosen.isCloud) return (light: null, strong: null);
-  final family = [
-    for (final m in tierModels)
-      if (m.credentialRef == chosen.credentialRef && m.rank != null && m.id != chosen.id) m,
-  ]..sort((a, b) => a.rank!.compareTo(b.rank!));
-  ModelOption? light;
-  ModelOption? strong;
-  for (final m in family) {
-    if (m.rank! < rank) light ??= m;
-    if (m.rank! > rank) strong = m;
+/// The entry of an id stored by an earlier version, whose cloud entries were one per model
+/// (`google-flash`, `openrouter-custom`): that provider's entry now. Any other id as it is.
+String currentModelId(String id) {
+  if (appProviders.any((p) => p.id == id)) return id;
+  for (final p in appProviders) {
+    if (id.startsWith('${p.id}-')) return p.id;
   }
-  return (light: light, strong: strong);
-}
-
-/// A tier setting ('auto', '' or a model id) as the model it names - null = none.
-ModelOption? tierModelOf(String setting, ModelOption? auto) {
-  if (setting == 'auto') return auto;
-  for (final m in tierModels) {
-    if (m.id == setting) return m;
-  }
-  return null;
+  return id;
 }

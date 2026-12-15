@@ -9,10 +9,13 @@ Settings and its chat header, drawn with the package's web-styled widgets in the
 palette.
 
 **The start screen** (while nothing is connected): what this is, and a card per provider -
-Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba Cloud Model Studio) and Kimi
-(Moonshot AI), the last two with a region; "Your server (OpenAI-compatible)" (its address and a
+the app's: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba Cloud) and Kimi
+(Moonshot AI), the last two with a region, their names, lines, key pages and regions generated
+from the app's own definitions (`tool/gen_providers.mjs` -> `lib/app/providers.g.dart`); "Your server (OpenAI-compatible)" (its address and a
 model id); "Chat on this device" (below); and "A server (agent backend)". A card opens that
-provider's **Connect** screen; a key saved there opens the chat on it. Every call goes straight
+provider's **Connect** screen; a key is checked by reading the provider's model listing, and,
+saved, opens the chat on it. The models are that listing, ranked by the app's tables (the Dart
+core's port of them), as the app does - no list of models of the demo's own. Every call goes straight
 to the provider. Each key is kept in the device's vault (the platform's secure storage; in a
 browser a non-extractable WebCrypto key in IndexedDB), bound to that provider and endpoint (for
 Qwen and Kimi: the region's) - several providers' keys side by side.
@@ -27,8 +30,11 @@ Qwen and Kimi: the region's) - several providers' keys side by side.
   (models, tools, skills, memory, MCP, the files) stays in Settings as "Set by the server".
 
 **The chat**: the app's service bar as its header (a pill, the mark and the name, the Settings
-gear at the end), the model chip in the composer (switching a model mid-chat keeps the
-conversation).
+gear at the end), the model menu in the composer, as the app's: Auto (the chat provider's
+three roles), Auto across providers (with more than one connected), one model of any connected
+provider for everything (planner, every step, the answer - until an Auto is chosen again; kept
+across a restart), All models… (the roles), then your own server and the model on the device.
+Switching keeps the conversation; the next run is on the choice.
 
 **Settings** - a screen above the chat with Back, Close and the app's pill tabs; Back (and the
 system's Back) goes one level up, Close (and Esc) back to the chat, and text typed into a form
@@ -37,13 +43,14 @@ has (the app's Images, Web search and Voice are not here yet):
 
 - **Providers**: each provider with "Connected" / "Answers in the chat", Use for the chat,
   Connect / Change and Remove the key (or Disconnect a server).
-- **Models**: In use - Balanced (the chat's model), Smart and Fast (a strong and a light model
-  beside it: automatic - the strongest and the lightest of its provider, on the same key - or any
-  model whose key is saved; a failed step is retried on the next stronger one); what the agent
+- **Models**: In use - Smart (plans and answers), Balanced (the steps) and Fast (the light
+  steps), picked from the connected providers' listings as the app picks them, each any model of
+  any connected provider by hand ("Auto across providers" with several; a failed step is retried
+  on Smart), and a note while the chat's menu has one model for everything; what the agent
   can do: read the web (`web_fetch`, from the hosts you list: the core's egress policy), start
   helper agents (`spawn_subagent`), ask you a question with buttons (`ask_user`), and Google's
   small decision model for the replanner's continue / finish (in use when a Google key is saved
-  and the chosen model or a tier is Google's); and Advanced: thinking, tokens / run, tool calls
+  and the chat is on Google); and Advanced: thinking, tokens / run, tool calls
   / run, steps / run, rounds / step, the context window, auto-compact, and "skip the replanner
   and the final answer".
 - **Memory**: learning (the notebook of lessons, listed with Forget; `save_skill` asks first).

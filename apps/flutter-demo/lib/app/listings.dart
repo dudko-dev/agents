@@ -1,5 +1,5 @@
 // The providers' own model listings and the person's model per role - the app's `models/store.ts`
-// and `settings.roleModels` / `autoAcross`: only the listing and the choices are kept (sembast, the
+// and `settings.roleModels` / `autoAcross` / `chatModel` (the one model chosen in the chat's menu): only the listing and the choices are kept (sembast, the
 // store `model_listings`), the picks are made again from them each time (the Dart core's
 // `resolveRoles`), so a better table helps an old install too. A listing is read with the
 // provider's own key, bound to its endpoint in the vault (`ProviderCredentialStore.keyFor`), and
@@ -40,6 +40,7 @@ class ModelListings extends ChangeNotifier {
   final Map<String, Listing> _listings = {};
   Map<String, RoleModel> _choices = const {};
   bool? _across;
+  RoleModel? _chatModel;
   final Set<String> _reading = {};
   final Map<String, ProviderError> _errors = {};
 
@@ -51,6 +52,9 @@ class ModelListings extends ChangeNotifier {
 
   /// "Auto across providers" as the person set it (null: the default - on with two providers).
   bool? get across => _across;
+
+  /// The one model chosen in the chat's menu for everything (`settings.chatModel`); null: Auto.
+  RoleModel? get chatModel => _chatModel;
 
   bool isReading(String provider) => _reading.contains(provider);
   ProviderError? errorOf(String provider) => _errors[provider];
@@ -97,6 +101,10 @@ class ModelListings extends ChangeNotifier {
     }
     _choices = out;
     _across = v['across'] is bool ? v['across'] as bool : null;
+    final chat = v['chat'];
+    _chatModel = chat is Map && chat['provider'] is String && chat['id'] is String
+        ? (provider: chat['provider'] as String, id: chat['id'] as String)
+        : null;
   }
 
   Future<void> _saveChoices() => _store.record(_choicesKey).put(db, {
@@ -104,6 +112,7 @@ class ModelListings extends ChangeNotifier {
       for (final e in _choices.entries) e.key: {'provider': e.value.provider, 'id': e.value.id},
     },
     'across': ?_across,
+    if (_chatModel case final c?) 'chat': {'provider': c.provider, 'id': c.id},
   });
 
   /// A role's model: [model] null = Automatic (the choice cleared).
@@ -115,6 +124,22 @@ class ModelListings extends ChangeNotifier {
       next[tier] = model;
     }
     _choices = next;
+    notifyListeners();
+    await _saveChoices();
+  }
+
+  /// The chat's menu: one model for everything (`setChatModel` of the app).
+  Future<void> setChatModel(RoleModel model) async {
+    _chatModel = model;
+    notifyListeners();
+    await _saveChoices();
+  }
+
+  /// The chat's menu: Auto, or Auto across providers - no one model, the switch as chosen
+  /// (`setAuto` of the app).
+  Future<void> setAuto({required bool across}) async {
+    _chatModel = null;
+    _across = across;
     notifyListeners();
     await _saveChoices();
   }
@@ -184,6 +209,7 @@ class ModelListings extends ChangeNotifier {
     _errors.clear();
     _choices = const {};
     _across = null;
+    _chatModel = null;
     notifyListeners();
   }
 }

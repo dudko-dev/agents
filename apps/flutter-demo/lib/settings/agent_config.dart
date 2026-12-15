@@ -1,5 +1,6 @@
-// The agent's config as the settings decide it - a port of the web demo's `useSettingsConfig`,
-// `useDemoTiers` and the decision model of `use-extras.ts`. Pure: the settings, the chosen model
+// The agent's config as the settings decide it - a port of the web demo's `useSettingsConfig` and
+// the decision model of `use-extras.ts` (the roles - Fast, Balanced, Smart - are the app's, from
+// the providers' listings: `demo_app.dart`). Pure: the settings, the chosen model
 // and which keys are in the vault go in, an `AgentConfig` comes out.
 
 import 'package:dudko_agent/dudko_agent.dart';
@@ -14,22 +15,10 @@ const decisionCredentialRef = 'google';
 /// What is IN EFFECT, not merely ticked: the panel's "on" / "off: why".
 class SettingsEffect {
   const SettingsEffect({
-    this.light,
-    this.strong,
-    this.lightMissingKey,
-    this.strongMissingKey,
     this.decision = false,
     this.decisionNeedsGoogleModel = false,
     this.window = demoWindow,
   });
-
-  /// The tier models that are built and in the agent's config.
-  final ModelOption? light;
-  final ModelOption? strong;
-
-  /// Tier models that are chosen but have no key in the vault yet (they stay off until it is).
-  final ModelOption? lightMissingKey;
-  final ModelOption? strongMissingKey;
 
   /// The decision model is in the agent's config.
   final bool decision;
@@ -40,8 +29,6 @@ class SettingsEffect {
 
   /// The window compaction works with.
   final int window;
-
-  bool get tiersOn => light != null || strong != null;
 }
 
 /// The model's spec for the core: the provider, the id (the typed one for "any model"), the
@@ -75,30 +62,13 @@ SettingsEffect effectOf(
   Set<String> savedKeys, {
   int? modelWindow,
 }) {
-  final auto = autoTiers(model);
-  ModelOption? light;
-  ModelOption? strong;
-  ModelOption? lightMissing;
-  ModelOption? strongMissing;
-  // Tiers are a second and a third model in memory or on the wire: only beside a cloud model.
-  if (model.isCloud) {
-    final l = tierModelOf(s.tierLight, auto.light);
-    final g = tierModelOf(s.tierStrong, auto.strong);
-    if (l != null) savedKeys.contains(l.credentialRef) ? light = l : lightMissing = l;
-    if (g != null) savedKeys.contains(g.credentialRef) ? strong = g : strongMissing = g;
-  }
-  final googleStage = [
-    model,
-    ?light,
-    ?strong,
-  ].any((m) => m.isCloud && m.credentialRef == decisionCredentialRef && m.providerType == 'google');
+  final googleStage =
+      model.isCloud &&
+      model.credentialRef == decisionCredentialRef &&
+      model.providerType == 'google';
   final wantsDecision = s.decision && !s.fastAnswers && model.isCloud;
   final hasGoogleKey = savedKeys.contains(decisionCredentialRef);
   return SettingsEffect(
-    light: light,
-    strong: strong,
-    lightMissingKey: lightMissing,
-    strongMissingKey: strongMissing,
     decision: wantsDecision && hasGoogleKey && googleStage,
     decisionNeedsGoogleModel: wantsDecision && hasGoogleKey && !googleStage,
     window: s.contextWindowTokens > 0
@@ -118,7 +88,6 @@ AgentConfig configOf({
   bool onDevice = false,
 }) {
   final s = settings;
-  ProviderModelSpec tier(ModelOption m) => modelSpecOf(m, choice)!;
   return AgentConfig(
     model: base.model,
     credentials: base.credentials,
@@ -153,12 +122,6 @@ AgentConfig configOf({
     // The notebook, kept on the device: its lessons, each written with consent.
     learning: s.learning ? LearningConfig(store: notebook) : null,
     skills: s.activeSkills.isEmpty ? null : s.activeSkills,
-    executorTiers: effect.tiersOn
-        ? {
-            if (effect.light case final m?) ModelTier.light: tier(m),
-            if (effect.strong case final m?) ModelTier.strong: tier(m),
-          }
-        : null,
     decisionModel: effect.decision
         ? const DecisionModelSpec(
             providerType: 'google',
@@ -189,7 +152,5 @@ String rebuildKeyOf(DemoSettings s, SettingsEffect e, ModelOption model, ModelCh
   s.helpers,
   s.askUser,
   e.decision,
-  e.light?.id ?? '',
-  e.strong?.id ?? '',
   for (final k in s.activeSkills) '${k.name}:${k.content.length}:${k.description.length}',
 ].join('|');

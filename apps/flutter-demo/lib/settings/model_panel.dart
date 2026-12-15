@@ -229,8 +229,7 @@ class _ModelPanelState extends State<ModelPanel> {
             semanticLabel: 'Region',
             value: choice.regions[selected.providerType] ?? 'intl',
             options: [
-              for (final r
-                  in selected.providerType == 'qwen' ? qwenRegionChoices : kimiRegionChoices)
+              for (final r in regionChoicesOf(selected.providerType!))
                 SelectOption(r.value, r.label),
             ],
             onChanged: (v) => widget.onChoice(

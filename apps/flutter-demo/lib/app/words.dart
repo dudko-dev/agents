@@ -98,20 +98,6 @@ String listingDate(int ms) {
   return '${_months[d.month - 1]} ${d.day}, ${d.year}';
 }
 
-/// Where a provider's keys are made, and what one looks like (the app's `ProviderDef`).
-const keyPages = {
-  'google': (url: 'https://aistudio.google.com/apikey', placeholder: 'AIza…'),
-  'anthropic': (url: 'https://console.anthropic.com/settings/keys', placeholder: 'sk-ant-…'),
-  'openai': (url: 'https://platform.openai.com/api-keys', placeholder: 'sk-…'),
-  'openrouter': (url: 'https://openrouter.ai/keys', placeholder: 'sk-or-…'),
-  'deepseek': (url: 'https://platform.deepseek.com/api_keys', placeholder: 'sk-…'),
-  'qwen': (
-    url: 'https://www.alibabacloud.com/help/en/model-studio/get-api-key',
-    placeholder: 'sk-…',
-  ),
-  'kimi': (url: 'https://platform.kimi.ai/console/api-keys', placeholder: 'sk-…'),
-};
-
 /// A run's error in the app's words (`toRunError`, `err.run*`): the core's own failures
 /// (`runErrorOf`: the prompt did not fit, no plan, a plan cut off, no answer) each its sentence
 /// naming [model]; anything else - a provider's error, whose text is the provider's - the app's

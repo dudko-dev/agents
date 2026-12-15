@@ -72,6 +72,7 @@ Future<DemoAppState> pumpApp(
   Future<String> Function(Uri)? fetchSkill,
   http.Client? remoteClient,
   McpServers? servers,
+  bool listOnOpen = true,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -95,7 +96,7 @@ Future<DemoAppState> pumpApp(
         remoteClient: remoteClient,
         openLink: (_) async {},
         listingClient: h.listings.client,
-        listOnOpen: false,
+        listOnOpen: listOnOpen,
         createAgentWith: (config) {
           h.built.add(config);
           return createAgent(config);
@@ -200,7 +201,7 @@ void main() {
     expect(app.screens, isEmpty);
     expect(find.byType(AgentChat), findsOneWidget);
     expect((h.config.model as ProviderModelSpec).providerType, 'anthropic');
-    expect(app.choice.id, 'anthropic-sonnet');
+    expect(app.choice.id, 'anthropic');
   });
 
   testWidgets('a key typed into the page is in the vault and nowhere else', (tester) async {
@@ -346,17 +347,18 @@ void main() {
     expect(h.config.decisionModel, isNull);
   });
 
-  testWidgets('model tiers: Fast and Smart, escalation from one to the other', (tester) async {
+  testWidgets('the roles: Fast and Smart as the tiers, escalation from one to the other', (
+    tester,
+  ) async {
     final h = await harness(tester);
     await pumpApp(tester, h);
     final tiers = h.config.executorTiers!;
     expect((tiers[ModelTier.light]! as ProviderModelSpec).model, isNot(isEmpty));
     expect(tiers.keys, containsAll([ModelTier.light, ModelTier.strong]));
-    await openSettings(tester, 'models');
-    await choose(tester, 'select-tierLight', 'None');
-    expect(h.config.executorTiers!.keys, [ModelTier.strong]);
-    await choose(tester, 'select-tierStrong', 'None');
-    expect(h.config.executorTiers, isNull);
+    expect(
+      (tiers[ModelTier.strong]! as ProviderModelSpec).model,
+      (h.config.planner! as ProviderModelSpec).model,
+    );
   });
 
   testWidgets('Advanced: thinking live, the limits in the config', (tester) async {
@@ -509,66 +511,132 @@ void main() {
     expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
   });
 
-  testWidgets('the model chip switches the model in the same chat', (tester) async {
+  // The chat's model menu at the BOTTOM of the chat (the app's composer quick menu). Before it
+  // took the app's shape, a model picked there named a static entry ("Gemini 3.1 Pro") while the
+  // agent kept running on the listing's Auto roles (`_roles` won over the choice whenever a
+  // listing was read): the chip said one model, every call went to another.
+  testWidgets('the chat\'s menu: one model for everything, the next run on it, kept', (
+    tester,
+  ) async {
     final h = await harness(tester);
     await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
     final app = await pumpApp(tester, h);
     final controller = app.controller;
-    final chip = chatOf(tester).model!;
-    expect(chip.value, 'google-flash');
-    expect(chip.options.map((o) => o.id), containsAll(['google-pro', 'anthropic-sonnet']));
-    chip.onSelect!('anthropic-sonnet');
-    await settle(tester);
-    expect(app.controller, same(controller), reason: 'the same chat: no new controller');
-    final model = h.config.model as ProviderModelSpec;
-    expect(model.providerType, 'anthropic');
-    expect(model.credentialRef, 'anthropic');
-    expect(chatOf(tester).model!.value, 'anthropic-sonnet');
-    // Settings → Models' Balanced is the same choice.
-    await openSettings(tester, 'models');
-    await choose(
-      tester,
-      'model-select',
-      modelOptions().firstWhere((m) => m.id == 'google-pro').label,
+    var chip = chatOf(tester).model!;
+    expect(chip.value, Quick.across, reason: 'two providers: Auto across by default');
+    final ids = chip.options.map((o) => o.id).toList();
+    expect(ids.take(2), [Quick.auto, Quick.across]);
+    expect(ids, contains(Quick.all));
+    // A Google model that is none of the roles: it answers everything.
+    final auto = h.config;
+    final rows = [
+      for (final o in chip.options)
+        if (parseQuickId(o.id) case (kind: 'model', :final choice?)) (option: o, choice: choice),
+    ];
+    final roleIds = {
+      for (final spec in [auto.model, auto.planner, ...?auto.executorTiers?.values])
+        (spec! as ProviderModelSpec).model,
+    };
+    final pick = rows.firstWhere(
+      (r) => r.choice.provider == 'google' && !roleIds.contains(r.choice.id),
     );
-    expect(app.controller, same(controller));
-    expect((h.config.model as ProviderModelSpec).model, contains('pro'));
+    chip.onSelect!(pick.option.id);
+    await settle(tester);
+    for (final spec in [h.config.model, h.config.planner, h.config.synthesizer]) {
+      final s = spec! as ProviderModelSpec;
+      expect(s.model, pick.choice.id, reason: 'every call on the model chosen');
+      expect(s.providerType, 'google');
+      expect(s.credentialRef, 'google');
+    }
+    expect(h.config.executorTiers, isNull, reason: 'one model: no tiers');
+    expect(app.controller, same(controller), reason: 'the same chat: no new controller');
+    chip = chatOf(tester).model!;
+    expect(chip.value, pick.option.id);
+    expect(chip.label, 'Google AI · ${pick.option.label}');
+    // Another provider's model, with ITS key.
+    final claude = rows.firstWhere((r) => r.choice.provider == 'anthropic');
+    chip.onSelect!(claude.option.id);
+    await settle(tester);
+    final c = h.config.model as ProviderModelSpec;
+    expect(
+      (c.providerType, c.model, c.credentialRef),
+      ('anthropic', claude.choice.id, 'anthropic'),
+    );
+    // Settings → Models says so.
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('single-model')), findsOneWidget);
     await tap(tester, find.byKey(const ValueKey('screen-close')));
-    expect(chatOf(tester).model!.value, 'google-pro');
-    // Providers: "Use for the chat" on a connected provider.
-    await openSettings(tester, 'providers');
-    await tap(tester, find.byKey(const ValueKey('use-anthropic')));
-    expect((h.config.model as ProviderModelSpec).providerType, 'anthropic');
-    expect(app.controller, same(controller));
+    // Kept across a restart: the listing too, no request.
+    final requests = h.listings.requests.length;
+    await pumpApp(tester, h);
+    expect((h.config.model as ProviderModelSpec).model, claude.choice.id);
+    expect(chatOf(tester).model!.value, claude.option.id);
+    expect(h.listings.requests.length, requests);
   });
 
-  testWidgets('a model without a key waits for it; the chat stays', (tester) async {
+  testWidgets('the chat\'s menu: Auto and Auto across providers give the roles back', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h);
+    final across = h.config;
+    final one = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.kind == 'model');
+    chatOf(tester).model!.onSelect!(one.id);
+    await settle(tester);
+    expect(h.config.executorTiers, isNull);
+    // Auto: the chat provider's own three - Google's, every one with Google's key.
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    expect(chatOf(tester).model!.value, Quick.auto);
+    expect(chatOf(tester).model!.label, 'Google AI · Auto');
+    final c = h.config;
+    for (final s in [c.model, c.planner, c.synthesizer].cast<ProviderModelSpec>()) {
+      expect((s.providerType, s.credentialRef), ('google', 'google'));
+    }
+    expect((c.planner! as ProviderModelSpec).model, isNot((c.model as ProviderModelSpec).model));
+    // Auto across providers: the roles picked from both, as before the one model.
+    chatOf(tester).model!.onSelect!(Quick.across);
+    await settle(tester);
+    expect(chatOf(tester).model!.value, Quick.across);
+    String ids(AgentConfig c) => [
+      for (final s in [c.model, c.planner, c.synthesizer]) (s! as ProviderModelSpec).model,
+    ].join(',');
+    expect(ids(h.config), ids(across));
+    // "All models…" opens the roles.
+    chatOf(tester).model!.onSelect!(Quick.all);
+    await settle(tester);
+    expect(app.screens, ['tiers']);
+  });
+
+  testWidgets('the chat\'s menu: your own server, and back to a provider\'s model', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
-    final controller = app.controller;
-    final built = h.built.length;
-    chatOf(tester).model!.onSelect!('openai-sol');
+    final chip = chatOf(tester).model!;
+    expect(chip.options.map((o) => o.id), contains(ownServerModelOptionId));
+    expect(chip.options.map((o) => o.id), isNot(contains('anthropic')), reason: 'not connected');
+    chip.onSelect!(ownServerModelOptionId);
     await settle(tester);
-    expect(h.built, hasLength(built), reason: 'nothing is built without a key');
-    expect(app.controller, same(controller));
-    // The chat stays on the model it has, and Models says so; the chip names that model.
-    expect(chatOf(tester).model!.value, 'google-flash');
-    await openSettings(tester, 'models');
-    expect(find.byKey(const ValueKey('still-on')), findsOneWidget);
-    // With its key the chosen model takes over, in the same chat.
-    await openConnect(tester, 'openai');
-    await connectKey(tester, 'test-openai-2');
-    expect(app.screens, isEmpty);
-    expect((h.config.model as ProviderModelSpec).providerType, 'openai');
-    expect(chatOf(tester).model!.value, 'openai-sol');
-    expect(app.controller, same(controller));
+    expect(app.choice.id, ownServerModelOptionId);
+    // No address yet: the chat stays on Google's Auto, and the chip says so.
+    expect(chatOf(tester).model!.value, Quick.auto);
+    final one = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.kind == 'model');
+    chatOf(tester).model!.onSelect!(one.id);
+    await settle(tester);
+    expect(app.choice.id, 'google', reason: 'the chat goes back to the provider');
+    expect((h.config.model as ProviderModelSpec).model, parseQuickId(one.id)!.choice!.id);
   });
 
   testWidgets('a region: Qwen\'s key and calls go to the region chosen', (tester) async {
-    final h = await harness(tester);
+    // Qwen alone (with a second provider, Auto across may pick the other's models).
+    final h = await harness(tester, googleKey: false);
     final app = await pumpApp(tester, h);
-    await openConnect(tester, 'qwen');
-    await choose(tester, 'key-region', 'Beijing (China)');
+    await tap(tester, find.byKey(const ValueKey('provider-qwen')));
+    await choose(tester, 'key-region', 'China (Beijing)');
     await connectKey(tester, 'test-qwen');
     expect(app.choice.regions, {'qwen': 'cn'});
     expect(h.listings.requests.where((r) => r.key == 'test-qwen').map((r) => r.host).toSet(), {
@@ -657,7 +725,10 @@ void main() {
     final h = await harness(tester);
     await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
     await pumpApp(tester, h);
-    chatOf(tester).model!.onSelect!('anthropic-sonnet');
+    final claude = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.choice?.provider == 'anthropic');
+    chatOf(tester).model!.onSelect!(claude.id);
     await settle(tester);
     await openSettings(tester, 'models');
     await tap(tester, find.byKey(const ValueKey('check-helpers')));
@@ -668,7 +739,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     h.built.clear();
     final again = await pumpApp(tester, h);
-    expect(again.choice.id, 'anthropic-sonnet');
+    expect(chatOf(tester).model!.value, claude.id);
     expect(again.settings.maxIterations, 9);
     expect(again.settings.helpers, isFalse);
     expect(chatOf(tester).locale, 'de');
@@ -691,7 +762,6 @@ void main() {
     // What the server decides stays in its place and says so.
     await openSettings(tester, 'models');
     expect(find.byKey(const ValueKey('tiers-by-server')), findsOneWidget);
-    expect(find.byKey(const ValueKey('select-tierLight')), findsNothing);
     expect(find.byKey(const ValueKey('check-helpers')), findsNothing);
     expect(find.text('Set by the server.'), findsNWidgets(2));
     await tap(tester, find.text('Advanced'));
