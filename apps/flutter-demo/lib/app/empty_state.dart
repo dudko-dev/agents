@@ -34,17 +34,18 @@ class ChatEmptyState extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 544),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(4, MediaQuery.sizeOf(context).height * 0.08, 4, 0),
+            padding: EdgeInsets.fromLTRB(10, MediaQuery.sizeOf(context).height * 0.08, 10, 0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Padding(padding: EdgeInsets.only(bottom: 4), child: AppMark(size: 40)),
+                const AppMark(size: 40),
+                const SizedBox(height: 10),
                 Semantics(
                   header: true,
                   child: Text(
                     'How can I help?',
                     textAlign: TextAlign.center,
-                    style: look.text(size: 22, weight: FontWeight.w700),
+                    style: look.text(size: 22, weight: FontWeight.w700).copyWith(height: 1.5),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -52,7 +53,7 @@ class ChatEmptyState extends StatelessWidget {
                   'Ask in any language. For exact answers, like sums, dates or tidying a list, I can '
                   'run a small program.',
                   textAlign: TextAlign.center,
-                  style: look.text(size: 16, color: look.muted),
+                  style: look.text(color: look.muted).copyWith(height: 1.5),
                 ),
                 const SizedBox(height: 22),
                 for (final (i, words) in chatSuggestions.indexed) ...[
@@ -91,13 +92,13 @@ class _Chip extends StatelessWidget {
           width: double.infinity,
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          foregroundDecoration: chatFocusRing(chat, st.focused, look.radiusSm),
+          foregroundDecoration: chatFocusRing(chat, st.focused, look.radius),
           decoration: BoxDecoration(
             color: look.card,
-            borderRadius: BorderRadius.circular(look.radiusSm),
+            borderRadius: BorderRadius.circular(look.radius),
             border: Border.all(color: st.hovered && onPressed != null ? look.accent : look.border),
           ),
-          child: Text(words, style: look.text(size: 16)),
+          child: Text(words, style: look.text().copyWith(height: 1.5)),
         ),
       ),
     );
