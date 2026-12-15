@@ -500,6 +500,10 @@ goes through `SafeFetch` (the port of `safe-fetch.ts`, the same rules and codes)
   carry a secret. A refusal is the tool's error, so the model can choose another source.
 - **The gate**: `web_fetch` is read-only for the approval gate only when `allow` names the hosts
   it may reach - an open-internet GET can leak data through its URL, so it asks like a write.
+- `create_web_fetch_tool(&WebFetchOptions { policy, fetch })`: `fetch` (a `WebFetchFn`, the
+  Node core's `IWebFetchOptions.fetch`) is a fetch of your own, already bound to a policy,
+  used instead of the safe fetch - its response built with `SafeResponse::from_parts`. The
+  `policy` then only decides whether the tool is read-only.
 - A tool of your own named `web_fetch` in `tools` wins. A helper the model starts and a graph
   node never mount a `web_fetch` of their own: they reach the network only through their
   caller's tools, given by name.
@@ -775,8 +779,9 @@ deadline for the whole request).
 Nothing of these is in the public API, half-made or as a stub:
 
 - **Of MCP**: an `input_required` request other than an elicitation (sampling, roots) fails
-  the call, saying so - as in the Node core, which serves neither. An encrypted PEM key and the
-  Node core's `KeyObject` (a held key is a JWK or an unencrypted PEM here). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
+  the call, saying so - as in the Node core, which serves neither. The Node core's `KeyObject`
+  (a held key is a JWK or an unencrypted PEM here; a key a host decrypts itself signs through
+  its own `EnterpriseAssertionSigner`). MCP Apps stays out: it is a UI feature of the browser packages, and the Node
   core's headless code has no part of it.
 - **Of pipelines and the Orchestrator mode**: the pipeline DOCUMENT format (`format:
   "agent-pipeline"`, `schemaVersion: 1`, with `settings.agent`, `mcpServers`, `skills` and
@@ -790,8 +795,10 @@ Nothing of these is in the public API, half-made or as a stub:
   call a tool makes inside its own call (the Node core's `.m<k>` positions: there is no ambient
   run context in Rust), `ask_user` answered by parking (`{ park: true }` from the host's
   handler), an MCP skill's consent card that parks, and the Node core's `outputSanitizer`
-  applied to a parked item's input. Of the shared limits: a remote subagent's calls (the Node core asks the calling
-  run's hooks over the worker's port; a remote child here is the host's dispatch).
+  applied to a parked item's input. Of the shared limits: a subagent child's calls in a
+  worker thread (the Node core asks the calling run's hooks over the worker's port; there is
+  no worker isolation here, and a remote dispatch is the host's - the Node core asks no hooks
+  for it either).
 - Of the decision model: the Node core's `typesafe` provider (TypeSafe's own API) and
   `decisionModelFromAiSdk` (a decision model from a model object).
 - Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):
@@ -800,11 +807,12 @@ Nothing of these is in the public API, half-made or as a stub:
   `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
   not ported), a picture a TOOL returns shown to the model, and the page context. Of tiers: a
   tier's own output cap and context window (the browser core's: a model that knows its own
-  window - the Node core has none). Of prompt caching: Bedrock's cache points. Of the logger: the
-  Node core's `log` events for every stage (this crate emits them for an escalation and for
-  cleared tool results only).
-- Of web access: a host's own fetch for `web_fetch` (`IWebFetchOptions.fetch`: the tool always fetches through its own
-  `SafeFetch`). A tool that runs
+  window - the Node core has none). Of providers: Amazon Bedrock (and so its cache points; the
+  Node core's caching sets none either). Of the logger: the Node core's warnings as `log`
+  events (the browser core's logger-only warnings are kept; see "Where the Rust port differs"),
+  and its stage messages that belong to its own behaviour (unknown `suggestedTools` stripped, unknown skills dropped, a
+  thought rewritten mid-stream, `onStepStart`, `inputSanitizer`, signed thinking dropped) -
+  this crate's planner and executor do not do those things. A tool that runs
   code (the sandbox): none. On-device models, any UI, crates.io.
 
 ## Where the Rust port differs
@@ -842,7 +850,11 @@ Nothing of these is in the public API, half-made or as a stub:
   level into a budget), so a step's tool results are not cleared for it; the Node core's
   adaptive thinking allows the edit.
 - **The logger is a function** `(level, message)` with `log_level`, as in the Dart port; a
-  warning goes to `on_warning` and to the logger.
+  warning goes to `on_warning` and to the logger - not to the events, as in the browser core
+  (agent-protocol's core scenarios pin it: the output-cap notice). The Node core's own stage
+  messages this crate has the behaviour for are `log` events too: the planner's hard cap
+  (`[plan] model returned N steps; truncated to hard cap C`, warn) and a resume's
+  `[resume] continuing run ...` (info).
 - **Optional config fields are `Option`s**; enums replace the TypeScript unions of strings and
   booleans (`Planning::Auto` for `planning: 'auto'`, `Synthesize`, `ToolSelectionStrategy`,
   `ToolApprovalMode`); their wire names are unchanged.
@@ -889,7 +901,9 @@ Nothing of these is in the public API, half-made or as a stub:
   `EnterprisePrivateKey` (a JWK, or a PEM in PKCS#8, SEC1 or PKCS#1; signed by `ring`, and a
   P-521 key - ES512 - by RustCrypto's `p521`, which `ring` has not) where the Node core takes
   `privateKey` (a JWK, any PEM, a `KeyObject`) and signs with `node:crypto`. An encrypted PEM is
-  refused.
+  refused - as `createPrivateKey` refuses one without a passphrase in the Node core, where the
+  host decrypts it into a `KeyObject`; here the host signs with its own
+  `EnterpriseAssertionSigner`.
 - **A stdio server's process is ended as the MCP SDK ends it** - its stdin closed, 2 s, `SIGTERM`
   (Unix, through the `nix` crate), 2 s, a kill - and a dropped connection kills it at once; the
   SDK has no such notion. On Windows there is no `SIGTERM`: the kill follows the first grace. A stdout line is bounded (10 MB, the
