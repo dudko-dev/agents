@@ -56,7 +56,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/providers/` — `openai_compatible`, `anthropic`, `google`, `registry` (`ProviderModelSpec`,
   `StageOverride`, `CredentialStore`), `http_util` (JSON POST with the retry rule, the SSE
   reader), `reasoning` and `tables` (COPIES of the AI SDK's tables as the Dart port carries them:
-  update them from there, never from memory). `tests/providers.rs` pins the request bodies.
+  update them from there, never from memory), and `mod`'s `media_sniff` (a COPY of the AI SDK's
+  `detect-media-type.ts` signature tables: a tool's file part of `image/*` gets its subtype from
+  its bytes; its own `tests`). `tests/providers.rs` pins the request bodies.
 - `src/tools/` — `tool` (`AgentTool`, `define_tool`, the catalogue, prompted dispatch), `schema`
   (the JSON Schema subset checker), `approval`, `wrap` (the gate, the call budget and the output
   cap around every tool's `execute`), `ask_user`, `mode`, `search` (`find_tools`), `wait_clock`,

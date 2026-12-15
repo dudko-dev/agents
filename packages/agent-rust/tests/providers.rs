@@ -558,7 +558,8 @@ async fn streamed(model: &dyn LanguageModel, o: CallOptions) -> ModelResponse {
 // ── A picture a tool returns (`ToolResultOutput::content`) ─────────────────────────────────────
 
 /// The weather conversation, the tool answering with a text, a picture, a file whose type is a
-/// wildcard (no provider guesses one: left out), a picture by URL and one as a data URL.
+/// wildcard and whose bytes match no signature (left out), a wildcard one whose bytes are a GIF
+/// (its subtype sniffed, as the AI SDK's `resolveFullMediaType` does), a picture by URL and a PDF.
 fn conversation_with_a_picture() -> CallOptions {
     use dudko_agent::llm::model::{ToolContentPart, ToolFileData};
     let mut call = conversation();
@@ -573,6 +574,11 @@ fn conversation_with_a_picture() -> CallOptions {
                 ToolContentPart::File {
                     media_type: "image/*".into(),
                     data: ToolFileData::Base64("AAAA".into()),
+                    filename: None,
+                },
+                ToolContentPart::File {
+                    media_type: "image/*".into(),
+                    data: ToolFileData::Base64("R0lGODlhAQABAAAAACw=".into()),
                     filename: None,
                 },
                 ToolContentPart::File {
@@ -611,6 +617,7 @@ async fn anthropic_a_tool_result_with_a_picture_is_a_content_array() {
             {"type": "tool_result", "tool_use_id": "call_1", "content": [
                 {"type": "text", "text": "The radar:"},
                 {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/gif", "data": "R0lGODlhAQABAAAAACw="}},
                 {"type": "image", "source": {"type": "url", "url": "https://example.com/radar.png"}},
                 {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERi0="}},
             ]},
@@ -644,6 +651,7 @@ async fn google_a_tool_result_with_a_picture_rides_inside_the_function_response_
                 "response": {"name": "get_weather", "content": "The radar:\n{\"type\":\"file\",\"mediaType\":\"image/png\",\"data\":{\"type\":\"url\",\"url\":\"https://example.com/radar.png\"}}"},
                 "parts": [
                     {"inlineData": {"mimeType": "image/png", "data": "iVBORw0KGgo="}},
+                    {"inlineData": {"mimeType": "image/gif", "data": "R0lGODlhAQABAAAAACw="}},
                     {"inlineData": {"mimeType": "application/pdf", "data": "JVBERi0="}},
                 ],
             }},
@@ -661,6 +669,8 @@ async fn google_a_tool_result_with_a_picture_rides_inside_the_function_response_
         json!({"role": "user", "parts": [
             {"functionResponse": {"name": "get_weather", "response": {"name": "get_weather", "content": "The radar:"}}},
             {"inlineData": {"mimeType": "image/png", "data": "iVBORw0KGgo="}},
+            {"text": "Tool executed successfully and returned this image as a response"},
+            {"inlineData": {"mimeType": "image/gif", "data": "R0lGODlhAQABAAAAACw="}},
             {"text": "Tool executed successfully and returned this image as a response"},
             {"text": "{\"type\":\"file\",\"mediaType\":\"image/png\",\"data\":{\"type\":\"url\",\"url\":\"https://example.com/radar.png\"}}"},
             {"inlineData": {"mimeType": "application/pdf", "data": "JVBERi0="}},
