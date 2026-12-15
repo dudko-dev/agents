@@ -101,9 +101,18 @@ pub(crate) struct RunCtx {
     /// Said to the model when this message carries no file but an earlier one did.
     pub attachments_note: Option<String>,
     pub tiers: Option<Arc<ExecutorTiers>>,
+    /// The run's page context, cleaned; a message's own context replaces it when delivered.
+    pub page_context: Arc<Mutex<Option<crate::page_context::CleanPageContext>>>,
 }
 
 impl RunCtx {
+    /// The run's page context for a stage's user prompt, or `None` when there is none.
+    pub fn page_context_text(&self) -> Option<String> {
+        let guard = self.page_context.lock().unwrap_or_else(|e| e.into_inner());
+        let text = crate::page_context::render_page_context(guard.as_ref());
+        (!text.is_empty()).then_some(text)
+    }
+
     /// The SKILLS index, read live: a lesson written mid-run is listed at once.
     pub fn skills(&self) -> Option<String> {
         self.book.as_ref().and_then(|b| b.index())

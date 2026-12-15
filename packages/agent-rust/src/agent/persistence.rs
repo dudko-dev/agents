@@ -147,6 +147,10 @@ pub struct RunSnapshot {
     pub subagents_spawned: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub questions_asked: Option<u32>,
+    /// The page context the run was started with (or the last one a delivered message sent),
+    /// cleaned: a resume shows the stages the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_context: Option<crate::page_context::CleanPageContext>,
     /// The attempt that wrote the snapshot: 1 for the run as first started, one more per resume.
     #[serde(
         default,

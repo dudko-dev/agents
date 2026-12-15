@@ -41,6 +41,10 @@ use crate::orchestrator::{
     orchestrator_resources, render_graph_failure, resolve_orchestrator, run_orchestrated_graph,
     single_terminal, visited_nodes,
 };
+use crate::page_context::{
+    PageContextConfig, clean_page_context, page_context_keys, page_context_note,
+    resolve_page_context_config, with_page_context_note,
+};
 use crate::prompts::HistoryMessage;
 use crate::providers::registry::{build_model, resolve_stage};
 use crate::run_lease::{
@@ -116,6 +120,10 @@ pub struct RunResult {
     /// `resume_from_run_id` and `answers`; `final_text` is empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parked: Option<ParkedRun>,
+    /// The line the conversation keeps of the page context the run was asked with
+    /// (`(page: <title or path>)`), when it had one with a title or a path.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub page_note: Option<String>,
 }
 
 /// The options of one run.
@@ -155,6 +163,12 @@ pub struct RunOptions {
     /// tool call's result `{output}` or `{error}`. Checked before anything of the resume
     /// happens: an unknown id or a bad shape refuses it. Needs `config.persistence.journal`.
     pub answers: Option<HashMap<String, serde_json::Value>>,
+    /// What the user is looking at as they send this message, e.g.
+    /// `{"path": "/docs", "title": "Docs"}`: a flat object of primitives. Cleaned and capped
+    /// (`config.page_context`), shown to the stages as DATA in the user prompt, fenced and
+    /// quoted - never an instruction, never an input of a policy. A resume keeps its
+    /// checkpoint's and ignores this one.
+    pub context: Option<serde_json::Value>,
 }
 
 pub(crate) struct Core {
@@ -188,6 +202,8 @@ pub(crate) struct Core {
     /// `config.run_lease`, checked (a helper, a node and an in-process subagent have none: they
     /// run under their caller's).
     lease: Option<ResolvedRunLease>,
+    /// `config.page_context`, checked.
+    page_context_config: PageContextConfig,
 }
 
 impl Core {
@@ -228,6 +244,8 @@ fn filter_tools(tools: ToolSet, only: Option<&[String]>, never: Option<&[String]
 /// Build an agent: connect its MCP servers, resolve the models, mount the tools, check the
 /// config.
 pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
+    // A wrong `page_context` is said at once, not at the first run with a context.
+    resolve_page_context_config(config.page_context.as_ref())?;
     // The scale-out hooks, checked before anything connects: a lease that cannot work is a
     // configuration error. Its owner is made once, here: a rebuilt core keeps it.
     if let Some(lease) = resolve_run_lease(config.run_lease.as_ref())? {
@@ -342,6 +360,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
         }
     }
     let r = resolve_config(&config)?;
+    let page_context_config = resolve_page_context_config(config.page_context.as_ref())?;
     let orchestrator = resolve_orchestrator(config.orchestrator.as_ref())?;
     // Two layers with the configs that drop it: a run inside another runs under that run's lease.
     let lease = match (&config.seed, &config.outer_run) {
@@ -683,6 +702,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
         orchestrator,
         node_deps,
         lease,
+        page_context_config,
     })
 }
 
@@ -886,6 +906,7 @@ impl Run<'_> {
             escalations: (self.escalations > 0).then_some(self.escalations),
             subagents_spawned: (top && spawned > 0).then_some(spawned),
             questions_asked: (top && asked > 0).then_some(asked),
+            page_context: self.ctx.page_context.lock().unwrap().clone(),
             attempt: Some(i64::from(self.attempt)),
             lease_owner: None,
             text: None,
@@ -1292,9 +1313,23 @@ impl Agent {
             undelivered: None,
             action_record: None,
             parked: None,
+            page_note: None,
         };
         if goal.is_empty() {
             return Ok(result);
+        }
+        // The page context: the checkpoint's on a resume, else this run's, cleaned against the
+        // config. Never a policy input: only the prompts read it.
+        let page_context = Arc::new(Mutex::new(match &resumed {
+            Some(r) => r.page_context.clone(),
+            None => options
+                .context
+                .as_ref()
+                .and_then(|c| clean_page_context(c, Some(&core.page_context_config))),
+        }));
+        let page_note = page_context_note(page_context.lock().unwrap().as_ref());
+        if !page_note.is_empty() {
+            result.page_note = Some(page_note);
         }
         // The call journal: read BEFORE the attempt is recorded - a store that cannot hand the
         // journal over refuses the resume, and an answer that cannot be taken refuses it too:
@@ -1549,6 +1584,8 @@ impl Agent {
         let deliver: Arc<dyn Fn(&str) -> Vec<String> + Send + Sync> = {
             let (port, updates, emit) = (port.clone(), updates.clone(), emit.clone());
             let (memory, session) = (memory.clone(), session.clone());
+            let (page_context, page_config) =
+                (page_context.clone(), core.page_context_config.clone());
             Arc::new(move |at: &str| {
                 let Some(port) = &port else { return vec![] };
                 let taken = port.drain();
@@ -1562,8 +1599,25 @@ impl Agent {
                         text: m.text.clone(),
                         at: at.to_string(),
                     });
+                    // A context sent with the message replaces the run's: only the latest one
+                    // is shown.
+                    let sent = m.context.as_ref().and_then(|c| {
+                        clean_page_context(
+                            &serde_json::Value::Object(c.clone()),
+                            Some(&page_config),
+                        )
+                    });
+                    if let Some(sent) = &sent {
+                        *page_context.lock().unwrap() = Some(sent.clone());
+                        emit(AgentEvent::PageContext {
+                            keys: page_context_keys(Some(sent)),
+                            at: "message".to_string(),
+                            dropped: sent.dropped,
+                        });
+                    }
                     if let Some(memory) = memory.clone() {
-                        let (session, text) = (session.clone(), m.text.clone());
+                        let session = session.clone();
+                        let text = with_page_context_note(&m.text, sent.as_ref());
                         // Persistence is best-effort.
                         tokio::spawn(async move {
                             let _ = memory
@@ -1632,6 +1686,7 @@ impl Agent {
             attachments,
             attachment_kinds: attachment_kinds.clone(),
             attachments_note: None,
+            page_context: page_context.clone(),
             tiers: core.tiers.as_ref().map(|t| {
                 Arc::new(ExecutorTiers {
                     by_tier: t
@@ -1699,6 +1754,16 @@ impl Agent {
                 remaining_steps: r.remaining.len(),
             }),
         });
+        if run.resumed.is_none() {
+            let start = page_context.lock().unwrap().clone();
+            if let Some(start) = start {
+                emit(AgentEvent::PageContext {
+                    keys: page_context_keys(Some(&start)),
+                    at: "run".to_string(),
+                    dropped: start.dropped,
+                });
+            }
+        }
         if let Some(r) = &run.resumed {
             run.ctx.log(
                 "info",
@@ -1962,7 +2027,14 @@ impl Run<'_> {
             self.ctx.attachments_note = Some(PROMPTS__NO_ATTACHMENT_NOTE.to_string());
         }
         if resumed.is_none() {
-            let said = format!("{}{}", neutralize_action_records(goal), self.attached_mark);
+            let said = format!(
+                "{}{}",
+                with_page_context_note(
+                    &neutralize_action_records(goal),
+                    self.ctx.page_context.lock().unwrap().as_ref()
+                ),
+                self.attached_mark
+            );
             self.remember("user", &said).await;
         }
         // A resumed run's skills are active again; an MCP server's is read (verified, let in)

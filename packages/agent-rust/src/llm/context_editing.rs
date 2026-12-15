@@ -34,12 +34,34 @@ fn stub(name: &str) -> String {
 }
 
 fn output_type(kind: OutputKind) -> &'static str {
-    match kind {
-        OutputKind::Text => "text",
-        OutputKind::Json => "json",
-        OutputKind::ErrorText => "error-text",
-        OutputKind::ErrorJson => "error-json",
+    kind.as_str()
+}
+
+/// A tool result's value as the estimate reads it: a file part of a `content` result counts
+/// as one picture ([`MEDIA_PART_TOKENS`]), never its bytes.
+fn output_value(output: &ToolResultOutput) -> (Value, u64) {
+    if output.kind != OutputKind::Content {
+        return (output.value.clone(), 0);
     }
+    let mut media = 0;
+    let parts = output
+        .value
+        .as_array()
+        .map(|parts| {
+            parts
+                .iter()
+                .map(|p| {
+                    if p.get("type").and_then(Value::as_str) == Some("file") {
+                        media += 1;
+                        json!({"type": "file"})
+                    } else {
+                        p.clone()
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    (Value::Array(parts), media)
 }
 
 fn part_json(p: &ContentPart) -> Value {
@@ -61,7 +83,7 @@ fn part_json(p: &ContentPart) -> Value {
             output,
         } => json!({
             "type": "tool-result", "toolCallId": tool_call_id, "toolName": tool_name,
-            "output": {"type": output_type(output.kind), "value": output.value},
+            "output": {"type": output_type(output.kind), "value": output_value(output).0},
         }),
     }
 }
@@ -72,8 +94,12 @@ pub fn estimate_messages(messages: &[ModelMessage]) -> u64 {
     let media = messages
         .iter()
         .flat_map(|m| &m.content)
-        .filter(|p| matches!(p, ContentPart::File { .. }))
-        .count() as u64;
+        .map(|p| match p {
+            ContentPart::File { .. } => 1,
+            ContentPart::ToolResult { output, .. } => output_value(output).1,
+            _ => 0,
+        })
+        .sum::<u64>();
     let json: Vec<Value> = messages
         .iter()
         .map(|m| {

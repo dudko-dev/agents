@@ -1131,6 +1131,8 @@ fn mount(shared: &Arc<Shared>, name: &str, descriptors: &[Json]) {
             code_execution: false,
             subagent_worker: None,
             journal_rerun: false,
+            to_model_output: None,
+            model_output_final: false,
             description: description.clone(),
             input_schema,
             execute: Arc::new(move |input, ctx| {

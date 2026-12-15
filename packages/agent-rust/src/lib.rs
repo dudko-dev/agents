@@ -31,6 +31,7 @@ pub mod loop_types;
 pub mod mcp;
 pub mod memory;
 pub mod orchestrator;
+pub mod page_context;
 pub mod parse;
 pub mod pipeline;
 pub mod prompts;
@@ -77,6 +78,7 @@ pub use memory::store::{ContextStore, MemoryStore, StoredMessage};
 pub use orchestrator::{
     AgentMode, GraphEditTrigger, NodePlanning, OrchestratorConfig, OrchestratorDefaultTools,
 };
+pub use page_context::{CleanPageContext, PageContext, PageContextConfig};
 pub use pipeline::{
     Pipeline, PipelineBeforeNode, PipelineControl, PipelineError, PipelineNodeInput,
     PipelineNodeOutput, PipelineOptions, PipelineResult, PipelineRunOptions, PipelineVisitStart,
@@ -111,7 +113,7 @@ pub use tools::safe_fetch::{
     EgressError, EgressErrorCode, EgressPolicy, EgressProtocol, FetchError, FetchInit,
     RedirectMode, ResolvedAddress, SafeFetch, SafeResponse, create_safe_fetch,
 };
-pub use tools::tool::{AgentTool, ToolCallContext, ToolSet, define_tool};
+pub use tools::tool::{AgentTool, ModelOutputArgs, ToolCallContext, ToolSet, define_tool};
 pub use tools::web_fetch::{
     WEB_FETCH_TOOL, WebFetchFn, WebFetchOptions, create_egress_tools, create_web_fetch_tool,
     html_to_text,

@@ -15,6 +15,8 @@ use std::sync::{Arc, Mutex};
 pub struct QueuedMessage {
     pub id: String,
     pub text: String,
+    /// The page context sent with it, as given (the run cleans it against its config).
+    pub context: Option<crate::page_context::PageContext>,
 }
 
 /// One running subagent, as the host sees it.
@@ -88,6 +90,17 @@ impl RunControl {
     /// Queue a message for the run. `false` when there is nothing to deliver it to (an empty
     /// text, or the run is over).
     pub fn send(&self, text: &str) -> bool {
+        self.queue(text, None)
+    }
+
+    /// [`RunControl::send`] with what the user is looking at as they send it (see
+    /// `RunOptions::context`): it replaces the run's page context when the message is
+    /// delivered. A value that is not an object is ignored.
+    pub fn send_with_context(&self, text: &str, context: &serde_json::Value) -> bool {
+        self.queue(text, crate::page_context::copy_page_context(context))
+    }
+
+    fn queue(&self, text: &str, context: Option<crate::page_context::PageContext>) -> bool {
         let clean = text.trim();
         let (emit, message) = {
             let mut s = self.0.lock().unwrap();
@@ -98,6 +111,7 @@ impl RunControl {
             let message = QueuedMessage {
                 id: format!("msg-{}", s.seq),
                 text: clean.to_string(),
+                context,
             };
             s.queue.push(message.clone());
             (s.emit.clone(), message)

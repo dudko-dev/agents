@@ -246,7 +246,11 @@ fn messages(o: &CallOptions) -> Vec<Value> {
                 (Role::Tool, ContentPart::ToolResult { tool_call_id, output, .. }) => Some(compact(json!({
                     "type": "tool_result",
                     "tool_use_id": tool_call_id,
-                    "content": output.text(),
+                    // Parts: text, and a picture the model sees (the tool's `to_model_output`).
+                    "content": match output.content_parts() {
+                        Some(parts) => Value::Array(super::anthropic_tool_content(&parts)),
+                        None => Value::String(output.text()),
+                    },
                     "is_error": if output.is_error() { json!(true) } else { Value::Null },
                 }))),
                 _ => None,

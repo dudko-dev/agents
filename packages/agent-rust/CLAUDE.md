@@ -28,6 +28,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/events.rs` (`AgentEvent`, `EventEnvelope`), `loop_types.rs`, `config.rs` (+ the output
   caps), `limits.rs`, `parse.rs` (the JSON salvage parser), `prompts.rs`, `thinking.rs`,
   `error.rs`, `util.rs`.
+- `src/page_context.rs` — the page context (the cores' `page-context-shared.ts`): the cleaning,
+  the caps, `render_page_context` (the quoted block a stage's USER prompt carries), the note
+  memory keeps, `copy_page_context` (a queued message's). The runner holds the run's context
+  (`RunCtx.page_context`); the snapshot keeps it.
 - `src/attachments.rs` — a run's attachments (`RunFile`; the caps, the media-type allow-list,
   the strict base64, the URL rules, `attachment_parts`), what a model takes (`accepts`,
   `supports_images`, `supports_pdf`: the browser core's capability table), the memory mark.
@@ -166,7 +170,7 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   imitation of a grounded Gemini answer), `subagent_tool.rs` (host-defined subagents, and the
   tiers of a helper and a graph node), `pipeline_control.rs` (`PipelineControl`, `before_node`,
   a message into an orchestrated run), `orchestrator_resume.rs` (a graph's resume, a subagent
-  worker), `scale_out.rs` (the run lease, the shared limits, compaction in the journal). `mcp.rs` (the
+  worker), `scale_out.rs` (the run lease, the shared limits, compaction in the journal), `page_context.rs` (the page context's guards and whole runs), `tool_picture.rs` (a picture a tool returns: the hook, the cap, the journal). `mcp.rs` (the
   transports, mounting, OAuth), `mcp_enterprise.rs`, `mcp_skills.rs`, `mcp_sse_reconnect.rs`, `mcp_elicitation.rs`, `mcp_stdio.rs` (against
   `tests/helpers/stdio_mcp.mjs`, a hand-written stdio server run with Node), `mcp_parity.rs` (the
   token file, a held key - its keys made by Node at test time -, `mcp_servers` in the config):
@@ -408,6 +412,17 @@ cap and the time ceiling, a private address only with `allow_private_network`), 
 cannot work refused at `create_agent` (and a model and a spec not both), a spec's `Debug`
 without its key or headers, no probability = confidence 0, a server without logprobs never
 asked again, a lettered question of 2 to 26 options or nothing is sent. A change to one needs
+its mutation check again.
+
+The page context (`src/page_context.rs`, `tests/page_context.rs`, `guard_*`) is untrusted page
+text: invisible and control characters out, the key's pattern and length, only strings / finite
+numbers / booleans, the caps (entries, a value, the whole block, a queued copy), `include` /
+`exclude`, `max_chars` checked at `create_agent`, every line of the block quoted, the note one
+line without brackets and capped, only the USER prompt of the four stages (never a system
+prompt, never the decision model's question, never a policy), the event without values, a
+delivered message's context replaces the run's, a resume shows the snapshot's. A picture a tool
+returns (`tools/wrap.rs`, `tests/tool_picture.rs`): the output cap clips its text parts; a
+replayed call shows the journal's record and never asks the hook again. A change to one needs
 its mutation check again.
 
 Attachments (`src/attachments.rs`, `tests/parity.rs`, `guard_*`): the count, per-file and total

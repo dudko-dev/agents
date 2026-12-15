@@ -554,3 +554,145 @@ async fn streamed(model: &dyn LanguageModel, o: CallOptions) -> ModelResponse {
     }
     out
 }
+
+// ── A picture a tool returns (`ToolResultOutput::content`) ─────────────────────────────────────
+
+/// The weather conversation, the tool answering with a text, a picture, a file whose type is a
+/// wildcard (no provider guesses one: left out), a picture by URL and one as a data URL.
+fn conversation_with_a_picture() -> CallOptions {
+    use dudko_agent::llm::model::{ToolContentPart, ToolFileData};
+    let mut call = conversation();
+    call.messages[2] = ModelMessage {
+        role: Role::Tool,
+        content: vec![ContentPart::ToolResult {
+            tool_call_id: "call_1".into(),
+            tool_name: "get_weather".into(),
+            output: ToolResultOutput::content(vec![
+                ToolContentPart::Text("The radar:".into()),
+                ToolContentPart::image("iVBORw0KGgo=", "image/png"),
+                ToolContentPart::File {
+                    media_type: "image/*".into(),
+                    data: ToolFileData::Base64("AAAA".into()),
+                    filename: None,
+                },
+                ToolContentPart::File {
+                    media_type: "image/png".into(),
+                    data: ToolFileData::Url("https://example.com/radar.png".into()),
+                    filename: None,
+                },
+                ToolContentPart::File {
+                    media_type: "application/pdf".into(),
+                    data: ToolFileData::Base64("JVBERi0=".into()),
+                    filename: Some("report.pdf".into()),
+                },
+            ]),
+        }],
+    };
+    call
+}
+
+#[tokio::test]
+async fn anthropic_a_tool_result_with_a_picture_is_a_content_array() {
+    let server = serve(vec![Reply::sse(&[
+        json!({"type": "message_start", "message": {"usage": {"input_tokens": 1, "output_tokens": 0}}}),
+        json!({"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 1}}),
+        json!({"type": "message_stop"}),
+    ])])
+    .await;
+    let model = AnthropicModel::new("claude-test")
+        .api_key("test-key")
+        .base_url(format!("{}/v1", server.url))
+        .http(fast());
+    streamed(&model, conversation_with_a_picture()).await;
+    let seen = &server.requests()[0];
+    assert_eq!(
+        seen.body["messages"][2],
+        json!({"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "call_1", "content": [
+                {"type": "text", "text": "The radar:"},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}},
+                {"type": "image", "source": {"type": "url", "url": "https://example.com/radar.png"}},
+                {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": "JVBERi0="}},
+            ]},
+        ]})
+    );
+}
+
+#[tokio::test]
+async fn google_a_tool_result_with_a_picture_rides_inside_the_function_response_on_gemini_3() {
+    let server = serve(vec![
+        Reply::sse(&[
+            json!({"candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}]}),
+        ]),
+        Reply::sse(&[
+            json!({"candidates": [{"content": {"parts": [{"text": "ok"}]}, "finishReason": "STOP"}]}),
+        ]),
+    ])
+    .await;
+    // A model whose functionResponse takes parts (the AI SDK's table: multimodal-responses).
+    let model = GoogleModel::new("gemini-3-pro-preview")
+        .api_key("test-key")
+        .base_url(format!("{}/v1beta", server.url))
+        .http(fast());
+    streamed(&model, conversation_with_a_picture()).await;
+    let seen = &server.requests()[0];
+    assert_eq!(
+        seen.body["contents"][2],
+        json!({"role": "user", "parts": [
+            {"functionResponse": {
+                "name": "get_weather",
+                "response": {"name": "get_weather", "content": "The radar:\n{\"type\":\"file\",\"mediaType\":\"image/png\",\"data\":{\"type\":\"url\",\"url\":\"https://example.com/radar.png\"}}"},
+                "parts": [
+                    {"inlineData": {"mimeType": "image/png", "data": "iVBORw0KGgo="}},
+                    {"inlineData": {"mimeType": "application/pdf", "data": "JVBERi0="}},
+                ],
+            }},
+        ]})
+    );
+    // An older model: the legacy layout, the picture as a part after its function response.
+    let model = GoogleModel::new("gemini-2.5-flash")
+        .api_key("test-key")
+        .base_url(format!("{}/v1beta", server.url))
+        .http(fast());
+    streamed(&model, conversation_with_a_picture()).await;
+    let seen = &server.requests()[1];
+    assert_eq!(
+        seen.body["contents"][2],
+        json!({"role": "user", "parts": [
+            {"functionResponse": {"name": "get_weather", "response": {"name": "get_weather", "content": "The radar:"}}},
+            {"inlineData": {"mimeType": "image/png", "data": "iVBORw0KGgo="}},
+            {"text": "Tool executed successfully and returned this image as a response"},
+            {"text": "{\"type\":\"file\",\"mediaType\":\"image/png\",\"data\":{\"type\":\"url\",\"url\":\"https://example.com/radar.png\"}}"},
+            {"inlineData": {"mimeType": "application/pdf", "data": "JVBERi0="}},
+            {"text": "Tool executed successfully and returned this file as a response"},
+        ]})
+    );
+}
+
+#[test]
+fn google_the_function_response_parts_table_and_its_rule() {
+    use dudko_agent::providers::reasoning::google_function_response_parts as parts;
+    assert!(parts("gemini-3-pro-preview"));
+    assert!(parts("gemini-flash-latest"));
+    assert!(!parts("gemini-2.5-flash"));
+    assert!(!parts("gemma-3-27b-it"));
+    // Not in the table: the rule (a Gemini past 2.x).
+    assert!(parts("gemini-9-ultra"));
+    assert!(!parts("gemini-1.5-pro-002"));
+    assert!(!parts("gemini-2.0-flash-exp-01"));
+    assert!(!parts("some-other-model"));
+}
+
+#[tokio::test]
+async fn openai_a_tool_result_with_a_picture_is_its_json_text() {
+    let server = serve(vec![openai_text("ok")]).await;
+    let model = OpenAICompatibleModel::named("local", "m1", format!("{}/v1", server.url))
+        .api_key("test-key")
+        .http(fast());
+    streamed(&model, conversation_with_a_picture()).await;
+    let seen = &server.requests()[0];
+    let content = seen.body["messages"][3]["content"].as_str().unwrap();
+    let parts: Value = serde_json::from_str(content).unwrap();
+    assert_eq!(parts[0], json!({"type": "text", "text": "The radar:"}));
+    assert_eq!(parts[1]["mediaType"], "image/png");
+}

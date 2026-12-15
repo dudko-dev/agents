@@ -183,6 +183,11 @@ pub struct AgentConfig {
     /// not fetch under `egress` are left out. A tool of the same name in `tools` wins; a helper
     /// or a graph node never mounts one of its own.
     pub search: Option<crate::tools::web_search::SearchConfig>,
+    /// How much of a page context (`RunOptions::context`, `RunControl::send_with_context`) the
+    /// agent takes, and which keys. A context is untrusted DATA in the user prompt of the
+    /// stages, fenced and quoted; it never decides a policy. Default: every key, 2000
+    /// characters. Checked by `create_agent`.
+    pub page_context: Option<crate::page_context::PageContextConfig>,
     pub prompts: Prompts,
     /// Mark the system prompt as a cache breakpoint, roll one over a step's tool loop and send
     /// OpenAI a prompt cache key per stage (default true).
@@ -316,6 +321,7 @@ impl AgentConfig {
             learning: None,
             egress: None,
             search: None,
+            page_context: None,
             prompts: Prompts::default(),
             prompt_caching: None,
             prompt_cache: None,

@@ -273,6 +273,17 @@ pub enum AgentEvent {
     },
     #[serde(rename = "message.queued")]
     MessageQueued { id: String, text: String },
+    /// A page context reached the run (`RunOptions::context` at `run`, or one sent with a
+    /// message at `message`): its keys only, never the values.
+    #[serde(rename = "page.context")]
+    PageContext {
+        keys: Vec<String>,
+        /// `run` | `message`
+        at: String,
+        /// Entries the caps, the cleaning or `config.page_context` left out.
+        #[serde(skip_serializing_if = "is_zero_usize")]
+        dropped: usize,
+    },
     #[serde(rename = "message.delivered")]
     MessageDelivered {
         id: String,
@@ -590,4 +601,8 @@ impl<'de> Deserialize<'de> for EventEnvelope {
             event,
         })
     }
+}
+
+fn is_zero_usize(n: &usize) -> bool {
+    *n == 0
 }
