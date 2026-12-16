@@ -4,7 +4,8 @@
 //   lock_holder.dart <dir> hold <name>         take the lock, say "held" (or "busy"), keep it until
 //                                              a line "release" (or until killed)
 //   lock_holder.dart <dir> try <name>          say "held" or "busy", then let go
-//   lock_holder.dart <dir> post <channel> <n>  post n messages {"i": k} and exit
+//   lock_holder.dart <dir> post <channel> <n>  post n messages {"i": k}, say "posted"
+//                                              once they are all on disk, and exit
 
 import 'dart:async';
 import 'dart:convert';
@@ -36,8 +37,11 @@ Future<void> main(List<String> args) async {
       for (var i = 0; i < int.parse(args[3]); i += 1) {
         hub.post({'i': i});
       }
-      // Let the writes land.
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      // A post returns before its file is written: wait for the files, not for a guessed time (a
+      // fixed 300 ms lost messages on a CI runner where each fsync took tens of milliseconds).
+      await flushFileSync();
+      stdout.writeln('posted');
+      await stdout.flush();
       exit(0);
   }
 }

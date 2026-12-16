@@ -276,6 +276,30 @@ void main() {
       offB();
     });
 
+    test('guard: once flushFileSync completes, every post is in the mailbox', () async {
+      // A post returns before its file is written; a process that exits after it (a window
+      // closing on its last notice) must be able to wait for the files, or the messages die
+      // with it. Nothing listens here: the files themselves are the delivery.
+      final hub = fileSyncTab(dir).hubOf('flush')!;
+      final channel = FileSyncChannel(Directory('${dir.path}/mb'), 'direct');
+      for (var i = 0; i < 20; i += 1) {
+        hub.post({'i': i});
+        channel.post({'i': i});
+      }
+      channel.close(); // closing does not drop what was posted
+      await flushFileSync();
+      int count(String path) =>
+          Directory(path).listSync(recursive: true).whereType<File>().where((f) {
+            return f.path.endsWith('.json') && !f.uri.pathSegments.last.startsWith('.');
+          }).length;
+      expect(count('${dir.path}/channels'), 20);
+      expect(count('${dir.path}/mb'), 20);
+      channel.post({'after': 'close'}); // a closed channel posts nothing
+      await channel.flush();
+      expect(count('${dir.path}/mb'), 20);
+      await flushFileSync(); // nothing pending: completes at once
+    });
+
     test('old messages are swept; one posted before a listener opened is not for it', () async {
       final channel = FileSyncChannel(
         Directory('${dir.path}/mb'),
@@ -343,8 +367,19 @@ void main() {
       final heard = <Object?>[];
       final off = hub.listen(heard.add);
       final poster = await instance(dir, ['post', 'relay', '5']);
+      // "posted": its five files are on disk (it waited for them, not for a guessed time).
+      expect(await firstLine(poster), 'posted');
       await poster.exitCode.timeout(const Duration(seconds: 60));
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
       while (heard.length < 5) {
+        if (DateTime.now().isAfter(deadline)) {
+          final files = Directory('${dir.path}/channels')
+              .listSync(recursive: true)
+              .whereType<File>()
+              .map((f) => f.uri.pathSegments.last)
+              .toList();
+          fail('heard ${heard.length} of 5; the mailbox holds $files');
+        }
         await pump();
       }
       expect(heard, [
