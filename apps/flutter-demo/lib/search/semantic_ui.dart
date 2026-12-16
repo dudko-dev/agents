@@ -231,10 +231,10 @@ class _SemanticSearchState extends State<SemanticSearch> {
             ? embeddingEstimate(provider, pick.model.id, tokens, pick.model)
             : null;
         final stateText = on ? _stateText[progress.state] : null;
-        return Semantics(
+        // No Semantics of its own: a labelled container would take in the switch's toggle and be
+        // read as one switch the size of the section.
+        return KeyedSubtree(
           key: const ValueKey('semantic-search'),
-          container: true,
-          label: semOn,
           child: Gapped(
             gap: 12,
             children: [

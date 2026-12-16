@@ -10,6 +10,7 @@ import 'package:dudko_agent_demo/app/controls.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
 import 'package:dudko_agent_demo/settings/controls.dart' show SelectBox;
 import 'package:dudko_agent_demo/settings/demo_settings.dart';
+import 'dart:ui' show Tristate;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -52,6 +53,20 @@ void main() {
     await openSettings(tester, 'memory');
     expect(find.byKey(const ValueKey('semantic-search')), findsOneWidget);
     expect(switchOn(tester), isFalse);
+    // To a screen reader the switch is a switch of its own, not the whole section.
+    final handle = tester.ensureSemantics();
+    await tester.pump();
+    final nodes = find.semantics
+        .byPredicate(
+          (n) =>
+              n.label.startsWith('Search by meaning') &&
+              n.flagsCollection.isToggled != Tristate.none,
+        )
+        .evaluate()
+        .toList();
+    expect(nodes, hasLength(1));
+    expect(nodes.single.rect.height, lessThan(100));
+    handle.dispose();
     // Google's own model suggested.
     expect(
       tester.widget<SelectBox<String>>(find.byKey(const ValueKey('semantic-provider'))).value,
