@@ -550,6 +550,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Ja he acabat allà',
   elicitUrlRefused: 'Aquest enllaç no és una adreça segura (https), així que no s’obre des d’aquí.',
   'appReason.platform': 'aquest dispositiu no té cap vista web on executar-la',
+  appWindow: 'S’executa en una finestra pròpia.',
+  appWindowClosed: 'La seva finestra s’ha tancat. Torneu-la a carregar per obrir-la de nou.',
   appFullscreenBadge: 'pantalla completa',
   appFullscreenExit: 'Surt de la pantalla completa',
   appDownloadLead: 'L’app «{server}» vol desar un fitxer al vostre dispositiu',

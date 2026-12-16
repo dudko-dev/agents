@@ -519,6 +519,8 @@ const Map<String, Object> catalogEn = {
   'elicitUrlDone': 'I have finished there',
   'elicitUrlRefused': 'This link is not a secure (https) address, so it is not opened from here.',
   'appReason.platform': 'this device has no web view to run it in',
+  'appWindow': 'It runs in a window of its own.',
+  'appWindowClosed': 'Its window was closed. Reload to open it again.',
   'appFullscreenBadge': 'full screen',
   'appFullscreenExit': 'Exit full screen',
   'appDownloadLead': 'The app “{server}” wants to save a file to your device',

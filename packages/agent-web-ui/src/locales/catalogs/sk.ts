@@ -574,6 +574,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Tam mám hotovo',
   elicitUrlRefused: 'Tento odkaz nie je zabezpečená adresa (https), preto sa odtiaľto neotvára.',
   'appReason.platform': 'toto zariadenie nemá webové zobrazenie, v ktorom by mohla bežať',
+  appWindow: 'Beží vo vlastnom okne.',
+  appWindowClosed: 'Jej okno bolo zatvorené. Načítajte ju znova a okno sa opäť otvorí.',
   appFullscreenBadge: 'celá obrazovka',
   appFullscreenExit: 'Ukončiť celú obrazovku',
   appDownloadLead: 'Aplikácia „{server}“ chce uložiť súbor do vášho zariadenia',

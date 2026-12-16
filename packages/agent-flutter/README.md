@@ -598,20 +598,33 @@ connects what is on.
   proxy's window and origin, a second handshake stopping the app. On the web an `<iframe>` in the
   page (`pageOrigin` is the page's own); on Android, iOS and macOS a WebView (`webview_flutter`)
   whose page is given `pageOrigin` - an origin the sandbox page's allowed hosts must list - and
-  holds the same `<iframe>` and a relay to Dart. On Linux and Windows (no embedded web view) the
-  extension is not even declared to the server (`McpAppHost.supported`, which a host may override
-  with `McpAppHost.supportedOverride`, or `McpServers(appsSupported:)`): by the extension's own
-  negotiation the server answers with its text results, and its tools for an app alone are not
-  offered (the server's apps are handled as declined: no app of it is read, no `mcp.app` event, so
-  no frame or "cannot be shown here" plaque is drawn for it).
+  holds the same `<iframe>` and a relay to Dart. On Linux and Windows (Flutter embeds no web view
+  there) each app runs in a WINDOW of its own (`desktop_webview_window`, Apache-2.0 - WebKitGTK
+  4.1 on Linux, WebView2 on Windows, the same plugin `flutter_web_auth_2` signs in with): the
+  window opens `<pageOrigin>/mcp-app-window` and a script at document start - top frame and that
+  exact address only - writes the same page (its policy first, the shell as the `srcdoc` of a
+  frame, a relay) before anything of that address runs, so the page is on `pageOrigin` as on a
+  phone; the window may go to that address once, and after it load only its own frames (the
+  shell's `about:srcdoc` and the sandbox page's exact URL) - nowhere else; Dart hears only the relay's
+  channel from `pageOrigin`, and posts to the proxy's exact origin, never `*`; the window has no
+  address bar, reload or navigation buttons, the camera and microphone denied (WebView2), its
+  data under the app's support directory. The answer's frame says "It runs in a window of its
+  own." (no full screen there); closing the window stops the app ("Reload" opens it again), and a
+  machine without a web engine (no WebView2 runtime) gets the frame's "cannot be shown here".
+  Where `McpAppHost.supported` is false (a host may override it with
+  `McpAppHost.supportedOverride`, or `McpServers(appsSupported:)`) the extension is not even
+  declared to the server: by the extension's own negotiation the server answers with its text
+  results, and its tools for an app alone are not offered (the server's apps are handled as
+  declined: no app of it is read, no `mcp.app` event, so no frame or "cannot be shown here"
+  plaque is drawn for it).
   The app's JSON-RPC is agent-web-ui's bridge, ported
   (`McpAppBridge`: the allow-list, the checks, three in flight); its tool calls go through the
   agent's consent gate (the card says the app asks; Approve / Always allow are `ArmedButton`s);
   links, messages, files and sampling requests are cards above the message box
   (`AppRequestPrompt`, each "yes" armed only after 500 ms shown, uncovered and still); full screen
   only for an app that declared it, right after a press in its frame. Without a sandbox page that
-  can be used, or on Linux / Windows (no web view in Flutter), the frame says so and the app does
-  not run - never in a weaker frame. Where it differs from the web: there is no opaque fallback
+  can be used, or without a web engine on the machine, the frame says so and the app does not
+  run - never in a weaker frame. Where it differs from the web: there is no opaque fallback
   (the web runs an app without a sandbox page in an opaque `srcdoc` frame); "the person just acted
   in the frame" is a pointer down on it within 5 s (a WebView has no transient user activation to
   read); the side panel (`variant: 'panel'`) is not ported - full screen is; the host context's
@@ -676,7 +689,7 @@ no general `resources/*` or `prompts/*` API (only what skills and apps read), so
 | **MCP Apps** (`io.modelcontextprotocol/ui`) | | | |
 | The extension declared, `_meta.ui` read, `visibility` (an app-only tool not mounted), the `mcp.app` event | yes (`apps` per server / connection) | yes (`McpServerSpec(apps: true)`, the add form's "Its apps" with `offerApps`) | `agent-dart/test/mcp_apps_test.dart`, `mcp_servers_test.dart` "a server's apps…" |
 | `readUiResource` (only a `ui://` its server declares, MIME / size checked, cached), the CSP from declared origins | yes (`ConnectedMcp.apps`) | yes (`McpServers.appsOf`) | `mcp_apps_test.dart` |
-| The sandboxed frame on an origin of its own (the shell, the sandbox page `/sandbox/v1/<policy>`, the handshake, a reload breaks it) | n/a | yes (`McpAppFrame`: a WebView on Android / iOS / macOS, an `<iframe>` on the web; the SAME shell and sandbox page) | `mcp_app_test.dart` (fixtures from the TypeScript), `mcp_app_frame_test.dart` |
+| The sandboxed frame on an origin of its own (the shell, the sandbox page `/sandbox/v1/<policy>`, the handshake, a reload breaks it) | n/a | yes (`McpAppFrame`: a WebView on Android / iOS / macOS, a window of its own on Linux / Windows, an `<iframe>` on the web; the SAME shell and sandbox page) | `mcp_app_test.dart` (fixtures from the TypeScript), `mcp_app_frame_test.dart`, `mcp_app_window_test.dart` |
 | The JSON-RPC bridge and its allow-list (`ui/initialize`, `tools/call`, `ui/open-link`, `ui/message`, size, display mode; at most 3 in flight) | n/a | yes (`McpAppBridge`, a port of `mcp-app.ts`) | `mcp_app_test.dart` (scripted conversations against the TypeScript's answers) |
 | An app's tool call through the consent gate (`approveAppToolCall`, "always allow" per server identity) | yes (`Agent.approveAppToolCall`, `appGrantKey`) | yes (`McpAppHost`, `LocalAgentController.approveAppToolCall` with the frame) | `mcp_apps_test.dart`, `mcp_app_frame_test.dart` |
 | Link and message requests (`AppRequestPrompt`) | n/a | yes (`AppRequestPrompt`; an accepted message is a draft in the box) | `mcp_app_frame_test.dart` |

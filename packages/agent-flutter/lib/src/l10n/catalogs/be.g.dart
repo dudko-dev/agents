@@ -582,6 +582,8 @@ const Map<String, Object> catalogBe = {
   'elicitUrlRefused':
       'Гэтая спасылка — не абаронены адрас (https), таму адсюль яна не адкрываецца.',
   'appReason.platform': 'на гэтай прыладзе няма вэб-прагляду, каб яе запусціць',
+  'appWindow': 'Яна працуе ва ўласным акне.',
+  'appWindowClosed': 'Яе акно закрыта. Перазагрузіце, каб адкрыць яго зноў.',
   'appFullscreenBadge': 'на ўвесь экран',
   'appFullscreenExit': 'Выйсці з поўнаэкраннага рэжыму',
   'appDownloadLead': 'Праграма «{server}» хоча захаваць файл на вашай прыладзе',

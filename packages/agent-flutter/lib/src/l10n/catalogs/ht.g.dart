@@ -516,6 +516,8 @@ const Map<String, Object> catalogHt = {
   'elicitUrlRefused':
       'Lyen sa a pa yon adrès ki an sekirite (https), kidonk li pa louvri depi isit la.',
   'appReason.platform': 'aparèy sa a pa gen yon vi wèb pou l mache ladan',
+  'appWindow': 'Li mache nan pwòp fenèt li.',
+  'appWindowClosed': 'Yo fèmen fenèt li. Rechaje pou louvri l ankò.',
   'appFullscreenBadge': 'tout ekran',
   'appFullscreenExit': 'Kite tout ekran',
   'appDownloadLead': 'Aplikasyon “{server}” vle anrejistre yon fichye sou aparèy ou a',

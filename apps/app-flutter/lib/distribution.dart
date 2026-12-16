@@ -73,7 +73,9 @@ class Distribution {
   /// An agent on a server (agent-protocol) can be connected.
   bool get serverMode => !store;
 
-  /// MCP Apps can be drawn at all (and their switch is shown).
+  /// MCP Apps can be drawn at all (and their switch is shown). Linux and Windows are never store
+  /// builds of ours: there they are drawn (a window per app) and, as everywhere, each server's
+  /// switch is off until the person turns it on.
   bool get mcpApps => !(store && _apple);
 
   /// The defaults of the settings in this build: [base] with [storeOffByDefault] off in a store

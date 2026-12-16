@@ -565,6 +565,8 @@ const Map<String, Object> catalogIt = {
   'elicitUrlRefused':
       'Questo link non è un indirizzo sicuro (https), quindi non viene aperto da qui.',
   'appReason.platform': 'questo dispositivo non ha una vista web in cui eseguirla',
+  'appWindow': 'Viene eseguita in una finestra propria.',
+  'appWindowClosed': 'La sua finestra è stata chiusa. Ricarica per riaprirla.',
   'appFullscreenBadge': 'schermo intero',
   'appFullscreenExit': 'Esci dallo schermo intero',
   'appDownloadLead': 'L’app «{server}» vuole salvare un file sul tuo dispositivo',

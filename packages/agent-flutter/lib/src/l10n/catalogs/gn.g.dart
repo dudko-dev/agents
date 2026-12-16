@@ -525,6 +525,8 @@ const Map<String, Object> catalogGn = {
   'elicitUrlDone': 'Amohu’ãma upépe',
   'elicitUrlRefused': 'Ko juajuha ndaha’éi pyendapy isegúrova (https), upévare ndojepe’ái ko’águi.',
   'appReason.platform': 'ko mba’e’oka ndoguerekói vista web omboguata hag̃ua',
+  'appWindow': 'Omba’apo ovetã teépe.',
+  'appWindowClosed': 'Ovetã oñemboty. Emyanyhẽjey ejeipe’a jey hag̃ua.',
   'appFullscreenBadge': 'pantalla tuichakue',
   'appFullscreenExit': 'Esẽ pantalla tuichakuégui',
   'appDownloadLead': 'Aplicación “{server}” oñongatuse peteĩ archivo ne mba’e’okápe',

@@ -543,6 +543,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlRefused:
     'Kay t’inkiqa manam waqaychasqa direccionchu (https), chaymi kaymanta mana kichakunchu.',
   'appReason.platform': 'kay aparatopiqa manam web qhawana kanchu purichinanpaq',
+  appWindow: 'Kikin ventananpi purin.',
+  appWindowClosed: 'Ventanan wichqasqa. Musuqmanta cargay hukmanta kichanaykipaq.',
   appFullscreenBadge: 'hunt’asqa pantalla',
   appFullscreenExit: 'Hunt’asqa pantallamanta lluqsiy',
   appDownloadLead: '“{server}” aplicacionmi aparatoykipi huk archivota waqaychayta munan',

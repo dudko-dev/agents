@@ -13,7 +13,8 @@ topics:
   - chat
   - ui
 # Declared, not detected: webview_flutter (the sandboxed frame, MCP Apps) has no Linux or Windows
-# implementation, and there the package shows the source instead - it builds and runs on all six.
+# implementation - there the sandboxed frame shows the source instead, and an MCP App opens in a
+# window of its own (desktop_webview_window) - it builds and runs on all six.
 platforms:
   android:
   ios:
@@ -45,6 +46,8 @@ dependencies:
   file_picker: ^13.6.1
   share_plus: ^13.3.1
   webview_flutter: ^4.14.1
+  # MCP Apps on Linux and Windows: a native window per app (WebKitGTK, WebView2). Apache-2.0.
+  desktop_webview_window: ^0.4.3
   url_launcher: ^6.3.2
 
 dev_dependencies:

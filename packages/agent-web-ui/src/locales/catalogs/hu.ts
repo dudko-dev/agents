@@ -529,6 +529,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Ott végeztem',
   elicitUrlRefused: 'Ez a hivatkozás nem biztonságos (https) cím, ezért innen nem nyílik meg.',
   'appReason.platform': 'ezen az eszközön nincs webnézet, amelyben futhatna',
+  appWindow: 'Saját ablakban fut.',
+  appWindowClosed: 'Az ablakát bezárták. Töltse be újra, hogy ismét megnyíljon.',
   appFullscreenBadge: 'teljes képernyő',
   appFullscreenExit: 'Kilépés a teljes képernyőből',
   appDownloadLead: 'A(z) „{server}” alkalmazás fájlt szeretne menteni az eszközére',

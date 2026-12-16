@@ -578,6 +578,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Я закончил там',
   elicitUrlRefused: 'Эта ссылка — не защищённый адрес (https), поэтому отсюда она не открывается.',
   'appReason.platform': 'на этом устройстве нет веб-представления, чтобы его запустить',
+  appWindow: 'Оно работает в собственном окне.',
+  appWindowClosed: 'Его окно закрыто. Перезагрузите, чтобы открыть его снова.',
   appFullscreenBadge: 'во весь экран',
   appFullscreenExit: 'Выйти из полноэкранного режима',
   appDownloadLead: 'Приложение «{server}» хочет сохранить файл на вашем устройстве',

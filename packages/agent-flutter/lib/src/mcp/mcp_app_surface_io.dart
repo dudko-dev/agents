@@ -1,23 +1,93 @@
 // The MCP App surface on a device: a WebView (`webview_flutter`: Android, iOS, macOS) whose page is
-// `buildMcpAppHostPage` - the shell in one frame and the relay. None on Linux and Windows.
+// `buildMcpAppHostPage` - the shell in one frame and the relay; on Linux and Windows a window of
+// its own (`desktop_webview_window`, `McpAppWindowSurface`: `mcp_app_window.dart` decides, this
+// file only opens the plugin's window).
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, Platform;
 
+import 'package:desktop_webview_window/desktop_webview_window.dart' as dww;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'mcp_app_surface.dart';
+import 'mcp_app_window.dart';
+
+bool get _embedded => Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
+bool get _windowed => Platform.isLinux || Platform.isWindows;
 
 McpAppSurface? createPlatformSurface() {
   if (kIsWeb) return null;
-  if (!(Platform.isAndroid || Platform.isIOS || Platform.isMacOS)) return null;
-  return _WebViewSurface();
+  if (_embedded) return _WebViewSurface();
+  if (_windowed) return McpAppWindowSurface(openPluginWindow);
+  return null;
 }
 
-bool platformSurfaceSupported() =>
-    !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+bool platformSurfaceSupported() => !kIsWeb && (_embedded || _windowed);
+
+/// The plugin's window for an app (`desktop_webview_window`): the title bar with the title only
+/// (no back, forward, reload or address), camera and microphone denied, WebView2's data under the
+/// app's support directory (never beside the executable, which may not be writable).
+Future<McpAppNativeWindow> openPluginWindow({required String title}) async {
+  if (!await dww.WebviewWindow.isWebviewAvailable()) {
+    throw StateError('no web view runtime on this device');
+  }
+  var folder = 'webview_window_WebView2';
+  if (Platform.isWindows) {
+    final support = await getApplicationSupportDirectory();
+    folder = '${support.path}${Platform.pathSeparator}mcp-apps-webview2';
+    await Directory(folder).create(recursive: true);
+  }
+  final w = await dww.WebviewWindow.create(
+    configuration: dww.CreateConfiguration(
+      windowWidth: mcpAppWindowWidth,
+      windowHeight: mcpAppWindowHeight,
+      title: title,
+      titleBar: const dww.TitleBarOptions(
+        showNavigation: false,
+        showReload: false,
+        showTitle: true,
+        showHost: false,
+      ),
+      windows: dww.WindowsWebviewOptions(userDataFolder: folder, denyCameraAndMicrophone: true),
+    ),
+  );
+  return _PluginWindow(w);
+}
+
+class _PluginWindow implements McpAppNativeWindow {
+  _PluginWindow(this._w);
+  final dww.Webview _w;
+
+  @override
+  Future<void> addStartScript(String javaScript) =>
+      _w.addScriptToExecuteOnDocumentCreated(javaScript);
+
+  @override
+  Future<void> setNavigationDecider(bool Function(String url) decide) =>
+      _w.setOnUrlRequestCallback(decide);
+
+  @override
+  void onMessage(void Function(String name, Object? data, String origin) handler) =>
+      _w.addJavaScriptHandler(mcpAppWindowChannel, (data, origin) {
+        handler(mcpAppWindowChannel, data, origin);
+      });
+
+  @override
+  Future<void> post(String name, Object? data, {required String targetOrigin}) =>
+      _w.postMessage(name, data, targetOrigin: targetOrigin);
+
+  @override
+  Future<void> launch(String url) => _w.launch(url);
+
+  @override
+  Future<void> get closed => _w.onClose;
+
+  @override
+  Future<void> close() => _w.close();
+}
 
 String? platformPageOrigin() => null;
 

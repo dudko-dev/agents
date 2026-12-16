@@ -52,6 +52,7 @@ import 'engines/js.dart';
 import 'engines/pdf_engine.dart';
 import 'files/pdf.dart';
 import 'engines/sql.dart';
+import 'mcp_apps.dart';
 import 'mcp_screen.dart';
 import 'search/embed.dart';
 import 'search/index.dart';
@@ -305,6 +306,10 @@ class DemoAppState extends State<DemoApp> {
   bool _loaded = false;
 
   AgentController? _controller;
+
+  /// The chat's host of MCP Apps (`mcp_apps.dart`), for [_appHostOf] - an agent on this device.
+  McpAppHost? _appHost;
+  AgentController? _appHostOf;
 
   /// The server the chat is connected to (an agent-protocol address), when it is.
   String? _source;
@@ -1863,6 +1868,21 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The MCP Apps host of the chat's agent [c]: one per controller (the old one let go after the
+  /// frame that drew it), none for an agent on a server or where this build has no MCP Apps.
+  McpAppHost? _appsFor(AgentController c) {
+    if (c is! LocalAgentController || !_deps.distribution.mcpApps) return null;
+    if (_appHost != null && identical(_appHostOf, c)) return _appHost;
+    final old = _appHost;
+    if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    _appHostOf = c;
+    return _appHost = appMcpAppHost(
+      servers: _deps.mcp,
+      controller: c,
+      openUrl: (uri) async => _openLink(uri.toString()),
+    );
+  }
+
   /// Opens [href] in the platform's browser: http(s) only, and mailto for an answer's links
   /// ([mail]) - any other scheme (javascript:, file:, an app's own) is never opened.
   void _openLink(String href, {bool mail = false}) {
@@ -1896,6 +1916,7 @@ class DemoAppState extends State<DemoApp> {
     _skills.dispose();
     _controller?.removeListener(_controllerChanged);
     _controller?.dispose();
+    _appHost?.dispose();
     _sql.closeAll();
     _modelClient.close();
     super.dispose();
@@ -2561,9 +2582,12 @@ class DemoAppState extends State<DemoApp> {
   Widget _mcpPanel(BuildContext context) {
     final look = DemoLook.read(context);
     final labels = AgentLabels.of(context);
+    final s = _settings;
     final panel = McpServersPanel(
       servers: _deps.mcp,
       showTitle: false,
+      // A server's apps switch (off until the person turns it on), where this build draws them.
+      offerApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
       lead: [
         Text(
           'Connect your own tool servers (Model Context Protocol, over HTTP). The assistant can '
@@ -3339,8 +3363,11 @@ class DemoAppState extends State<DemoApp> {
         keepAttachments: s.workspace,
         // Their questions come here; an agent on a server has its own servers.
         mcp: _source == null && s.mcp ? _deps.mcp : null,
-        // MCP Apps: none at all in a store build on iOS / macOS (`distribution.dart`).
+        // MCP Apps: none at all in a store build on iOS / macOS (`distribution.dart`); a server's
+        // apps on an origin of their own (`mcp_apps.dart`) - in the chat, or in a window of their
+        // own on Linux / Windows.
         showApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
+        mcpApps: _source == null && s.mcp && s.mcpApps ? _appsFor(c) : null,
         onOpenElicitationLink: openElicitationLink,
         history: s.history ? ChatStore(_deps.db) : null,
         historySource: _source,

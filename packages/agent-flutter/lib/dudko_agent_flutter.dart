@@ -33,6 +33,7 @@ export 'src/mcp/enterprise_key.dart';
 export 'src/mcp/mcp_app.dart';
 export 'src/mcp/mcp_app_host.dart';
 export 'src/mcp/mcp_app_surface.dart';
+export 'src/mcp/mcp_app_window.dart';
 export 'src/mcp/mcp_servers.dart';
 export 'src/l10n/labels.dart';
 export 'src/local_model/local_model.dart';

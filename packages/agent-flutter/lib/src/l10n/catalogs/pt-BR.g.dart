@@ -569,6 +569,8 @@ const Map<String, Object> catalogPtBR = {
   'elicitUrlRefused':
       'Este link não é um endereço seguro (https), então não é aberto a partir daqui.',
   'appReason.platform': 'este dispositivo não tem uma visualização web onde executá-lo',
+  'appWindow': 'Ele roda em uma janela própria.',
+  'appWindowClosed': 'A janela dele foi fechada. Recarregue para abri-la de novo.',
   'appFullscreenBadge': 'tela cheia',
   'appFullscreenExit': 'Sair da tela cheia',
   'appDownloadLead': 'O app “{server}” quer salvar um arquivo no seu dispositivo',

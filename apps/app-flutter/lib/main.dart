@@ -31,6 +31,8 @@ import 'tts/tts_assets.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_platform.dart';
 import 'device_models.dart';
+import 'distribution.dart';
+import 'mcp_apps.dart';
 import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
 import 'engines/js.dart';
@@ -116,6 +118,7 @@ Future<void> runAgentApp({
           clientName: appClientName,
           clientMetadata: appClientMetadata,
           clientMetadataUrl: appClientMetadataUrlFor(redirect),
+          appsSupported: appMcpAppsSupported(Distribution.current),
         ),
         // A model ON this device. Off the web: llama.cpp with the picker of small models (a
         // consent, then a download kept under the app's support directory) or the person's own

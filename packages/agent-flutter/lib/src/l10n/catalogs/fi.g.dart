@@ -527,6 +527,8 @@ const Map<String, Object> catalogFi = {
   'elicitUrlDone': 'Olen valmis siellä',
   'elicitUrlRefused': 'Tämä linkki ei ole suojattu osoite (https), joten sitä ei avata täältä.',
   'appReason.platform': 'tässä laitteessa ei ole verkkonäkymää, jossa sen voisi ajaa',
+  'appWindow': 'Se toimii omassa ikkunassaan.',
+  'appWindowClosed': 'Sen ikkuna suljettiin. Lataa uudelleen avataksesi sen taas.',
   'appFullscreenBadge': 'koko näyttö',
   'appFullscreenExit': 'Poistu koko näytön tilasta',
   'appDownloadLead': 'Sovellus ”{server}” haluaa tallentaa tiedoston laitteellesi',

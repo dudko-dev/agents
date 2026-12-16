@@ -544,6 +544,8 @@ const Map<String, Object> catalogSrLatn = {
   'elicitUrlDone': 'Završio sam tamo',
   'elicitUrlRefused': 'Ova veza nije bezbedna adresa (https), pa se ne otvara odavde.',
   'appReason.platform': 'ovaj uređaj nema veb-prikaz u kom bi radila',
+  'appWindow': 'Radi u svom prozoru.',
+  'appWindowClosed': 'Njen prozor je zatvoren. Ponovo učitajte da biste ga opet otvorili.',
   'appFullscreenBadge': 'ceo ekran',
   'appFullscreenExit': 'Izađi iz celog ekrana',
   'appDownloadLead': 'Aplikacija „{server}“ želi da sačuva datoteku na vašem uređaju',
