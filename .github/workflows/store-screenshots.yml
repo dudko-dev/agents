@@ -1,0 +1,184 @@
+name: Store screenshots
+
+# The App Store screenshots of apps/app-flutter ("AI Agent by dudko.dev"), taken from the NATIVE
+# app: the iOS and iPadOS simulators (an iPhone 6.9" and an iPad 13", the status bar at 9:41) and
+# macOS (its window). integration_test/store_screenshots_test.dart drives the app through five
+# scenes against a scripted model on 127.0.0.1 inside the test (fake keys, nothing leaves the
+# runner); store/capture_server.py takes the system's screenshot at each scene; store/compose.py
+# puts each on a store image with its caption (store/captions.json) - English and Russian.
+#
+# Output: the artifact `store-screenshots` - final/{en,ru}/{iphone,ipad,mac}/01..05.png,
+# final/{en,ru}/assets/{featured,header}.png and raw/. Nothing is signed, uploaded or deployed,
+# and there are no secrets here (none must be added).
+on:
+  workflow_dispatch:
+  push:
+    branches: [store-screenshots]
+
+concurrency:
+  group: '${{ github.workflow }} @ ${{ github.ref }}'
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # The pin is apps/app-flutter/flutter-sdk.json (as flutter-platforms.yml's).
+  FLUTTER_VERSION: 3.50.2
+
+jobs:
+  shots:
+    name: Shots (${{ matrix.device }})
+    runs-on: macos-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iphone, ipad, mac]
+    defaults:
+      run:
+        working-directory: apps/app-flutter
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://storage.googleapis.com/flutter_infra_release/releases/stable"
+          arch=""
+          if [ "$RUNNER_ARCH" = "ARM64" ]; then arch="arm64_"; fi
+          curl -sSfL --retry 3 -o flutter.zip "$base/macos/flutter_macos_${arch}${FLUTTER_VERSION}-stable.zip"
+          unzip -q flutter.zip
+          rm flutter.zip
+          echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
+          echo "PUB_CACHE=$PWD/pub-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/pub-cache
+          key: flutter-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/app-flutter/pubspec.lock', 'packages/agent-flutter/pubspec.yaml', 'packages/agent-dart/pubspec.yaml') }}
+          restore-keys: |
+            flutter-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
+
+      # ONNX Runtime for iOS / macOS (the models on this device): tool/ort_apple.sh downloads and
+      # checks it against its pinned SHA-256.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/dudko-agents/onnxruntime
+          key: onnxruntime-apple-${{ hashFiles('apps/app-flutter/tool/ort_apple.sh') }}
+
+      - run: flutter --disable-analytics && flutter --version
+      - run: flutter pub get
+
+      - name: Boot the simulator
+        if: matrix.device != 'mac'
+        run: |
+          set -euo pipefail
+          xcrun simctl list devicetypes | grep -E 'iPhone|iPad' || true
+          # The largest of each: an iPhone of 6.9" (1320 x 2868) and an iPad of 13" (2064 x 2752).
+          if [ "${{ matrix.device }}" = iphone ]; then
+            want='iPhone 17 Pro Max|iPhone 16 Pro Max'
+          else
+            want='iPad Pro 13-inch (M5)|iPad Pro 13-inch (M4)'
+          fi
+          type="$(xcrun simctl list devicetypes -j | python3 -c "
+          import json, sys
+          have = {d['name']: d['identifier'] for d in json.load(sys.stdin)['devicetypes']}
+          print(next((have[n] for n in sys.argv[1].split('|') if n in have), ''))" "$want")"
+          [ -n "$type" ] || { echo "no device type of: $want" >&2; exit 1; }
+          echo "device type: $type"
+          runtime="$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS']; r.sort(key=lambda x: [int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")"
+          echo "runtime: $runtime"
+          udid="$(xcrun simctl create store-shots "$type" "$runtime")"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl ui "$udid" appearance dark
+          xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active \
+            --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: The Mac's display and window size
+        if: matrix.device == 'mac'
+        run: |
+          set -euo pipefail
+          system_profiler SPDisplaysDataType || true
+          # The window's content: 1440 x 900 points (2880 x 1800 at 2x). For these pictures only.
+          sed -i '' 's/<rect key="contentRect" x="335" y="390" width="800" height="600"\/>/<rect key="contentRect" x="80" y="60" width="1440" height="900"\/>/' macos/Runner/Base.lproj/MainMenu.xib
+          grep -n 'contentRect' macos/Runner/Base.lproj/MainMenu.xib
+          # A dark title bar, as the app's dark look.
+          defaults write -g AppleInterfaceStyle Dark
+          swiftc -O -o "$RUNNER_TEMP/window_id" store/window_id.swift
+
+      - name: Run the scenes
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/raw/${{ matrix.device }}"
+          mkdir -p "$out"
+          if [ "${{ matrix.device }}" = mac ]; then
+            capture='id="$('"$RUNNER_TEMP"'/window_id "AI Agent")" && screencapture -x -o -l"$id" {out}'
+            device=macos
+            ratio=2
+          else
+            capture="xcrun simctl io $UDID screenshot --type=png {out}"
+            device="$UDID"
+            ratio=""
+          fi
+          python3 store/capture_server.py --port 8765 --out "$out" --capture "$capture" > "$RUNNER_TEMP/capture.log" 2>&1 &
+          sleep 1
+          flutter drive --driver=test_driver/integration_test.dart \
+            --target=integration_test/store_screenshots_test.dart -d "$device" \
+            --dart-define=STORE=true --dart-define=SHOT_URL=http://127.0.0.1:8765/shot \
+            ${ratio:+--dart-define=SHOT_RATIO=$ratio} 2>&1 | tee "$RUNNER_TEMP/drive.log"
+          cat "$RUNNER_TEMP/capture.log"
+          ls -la "$out" "$out/flutter"
+          for n in 01-chat-plan 02-files-picture 03-settings-models 04-on-device-model 05-consent; do
+            test -s "$out/$n.png" || { echo "missing $n" >&2; exit 1; }
+          done
+
+      - name: The capture log
+        if: always()
+        run: cat "$RUNNER_TEMP/capture.log" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: raw-${{ matrix.device }}
+          path: ${{ runner.temp }}/raw/${{ matrix.device }}
+          if-no-files-found: ignore
+
+  compose:
+    name: Compose the store images
+    needs: shots
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: raw-*
+          path: ${{ runner.temp }}/raw
+      - name: Inter 4.1 (SIL Open Font License), checked
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o inter.zip https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
+          echo "9883fdd4a49d4fb66bd8177ba6625ef9a64aa45899767dde3d36aa425756b11e  inter.zip" | sha256sum -c -
+          mkdir fonts
+          unzip -q -j inter.zip extras/ttf/InterDisplay-Bold.ttf extras/ttf/Inter-Medium.ttf LICENSE.txt -d fonts
+      - run: python3 -m pip install --quiet pillow==11.3.0
+      - name: Compose
+        run: |
+          set -euo pipefail
+          for d in iphone ipad mac; do mv "$RUNNER_TEMP/raw/raw-$d" "$RUNNER_TEMP/raw/$d"; done
+          python3 apps/app-flutter/store/compose.py --raw "$RUNNER_TEMP/raw" \
+            --fonts "$RUNNER_TEMP/fonts" --captions apps/app-flutter/store/captions.json \
+            --out "$RUNNER_TEMP/store/final"
+          cp -R "$RUNNER_TEMP/raw" "$RUNNER_TEMP/store/raw"
+          cp "$RUNNER_TEMP/fonts/LICENSE.txt" "$RUNNER_TEMP/store/final/Inter-LICENSE.txt"
+          find "$RUNNER_TEMP/store/final" -name '*.png' | sort
+      - uses: actions/upload-artifact@v7
+        with:
+          name: store-screenshots
+          path: ${{ runner.temp }}/store

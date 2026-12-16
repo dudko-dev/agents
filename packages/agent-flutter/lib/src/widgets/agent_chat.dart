@@ -830,7 +830,8 @@ class _AgentChatState extends State<AgentChat> {
           // Glass (`.awr-chat__sidebar` / `.awr-chat__files`: `backdrop-filter`): the pane blurs
           // what is behind it - over a narrow chat, the transcript would read through it.
           return DecoratedBox(
-            key: const ValueKey('chat-aside-glass'),
+            // One key per side: beside a wide chat both panels can be open at once.
+            key: ValueKey(start ? 'chat-aside-glass' : 'chat-aside-glass-end'),
             decoration: BoxDecoration(boxShadow: narrow ? shadow : null),
             child: ClipRect(
               child: BackdropFilter(

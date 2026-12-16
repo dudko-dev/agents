@@ -76,11 +76,12 @@ const _optionNames = ['backend', 'ask', 'preset', 'theme', 'lang', 'mcp', 'mcpTr
 Future<void> main() => runAgentApp();
 
 /// Starts the app with the platform's parts. The store screenshots
-/// (`integration_test/store_screenshots_test.dart`) run it as it is, handing only [vault] (their
-/// fake keys in memory, never the keychain), [databaseName] (a database of their own) and
-/// [options] (start-up options on top of the build's own).
+/// (`integration_test/store_screenshots_test.dart`) run it as it is, handing only [vault] and
+/// [mcpVault] (their fake keys in memory, never the keychain), [databaseName] (a database of
+/// their own) and [options] (start-up options on top of the build's own).
 Future<void> runAgentApp({
   SecretVault? vault,
+  SecretVault? mcpVault,
   String databaseName = 'dudko-agent-demo.db',
   Map<String, String> options = const {},
 }) async {
@@ -105,7 +106,7 @@ Future<void> runAgentApp({
         // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
         pdf: PdfrxTextEngine(),
         mcp: McpServers(
-          vault: defaultVault(namespace: 'dudko-agent-demo-mcp'),
+          vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
           redirectUrl: redirect,
           // On the site the demo has a client document (oauth_client.dart); elsewhere it
           // registers.

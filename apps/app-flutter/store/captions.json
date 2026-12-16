@@ -1,0 +1,58 @@
+{
+  "_about": "The App Store images' words (store/compose.py, .github/workflows/store-screenshots.yml). Edit freely: a headline of up to 40 characters, a sub-line of up to about 70; compose.py refuses a headline over 40 or a line that does not fit its image. The scenes' keys are the raw screenshots' names.",
+  "scenes": ["01-chat-plan", "02-files-picture", "03-settings-models", "04-on-device-model", "05-consent"],
+  "en": {
+    "01-chat-plan": {
+      "headline": "Plans the task, then does it",
+      "sub": "Every step and tool call, right in the chat"
+    },
+    "02-files-picture": {
+      "headline": "Makes files and pictures",
+      "sub": "Plans, tables and images, kept on your device"
+    },
+    "03-settings-models": {
+      "headline": "Bring your own key",
+      "sub": "Google, OpenAI, Anthropic and more - Auto picks a model for each role"
+    },
+    "04-on-device-model": {
+      "headline": "Models on your device, if you want",
+      "sub": "Downloaded only when you ask - the size and licence shown first"
+    },
+    "05-consent": {
+      "headline": "Asks before anything is sent",
+      "sub": "Your keys stay on your device. No server of ours in between"
+    },
+    "assets": {
+      "name": "AI Agent",
+      "line": "Your own AI agent: it plans, uses tools and makes files",
+      "sub": "Bring your own key. No account, no server of ours."
+    }
+  },
+  "ru": {
+    "01-chat-plan": {
+      "headline": "Составляет план и выполняет",
+      "sub": "Каждый шаг и вызов инструмента видно в чате"
+    },
+    "02-files-picture": {
+      "headline": "Создаёт файлы и картинки",
+      "sub": "Планы, таблицы и изображения хранятся на устройстве"
+    },
+    "03-settings-models": {
+      "headline": "Ваши собственные ключи",
+      "sub": "Google, OpenAI, Anthropic и другие - Авто подберёт модель для каждой роли"
+    },
+    "04-on-device-model": {
+      "headline": "Модели на устройстве - по желанию",
+      "sub": "Скачиваются только по запросу, размер и лицензия видны заранее"
+    },
+    "05-consent": {
+      "headline": "Спрашивает, прежде чем отправить",
+      "sub": "Ключи остаются на устройстве. Нашего сервера в цепочке нет"
+    },
+    "assets": {
+      "name": "AI Agent",
+      "line": "Ваш ИИ-агент: план, инструменты и файлы",
+      "sub": "Свой ключ. Без аккаунта и без нашего сервера."
+    }
+  }
+}

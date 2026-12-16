@@ -18,7 +18,9 @@ import 'dart:ui' as ui;
 
 import 'package:dudko_agent_app/main.dart' show runAgentApp;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show MemoryVaultForTests;
+
 import 'package:flutter/rendering.dart' show OffsetLayer;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,13 +33,26 @@ const _shotUrl = String.fromEnvironment('SHOT_URL');
 const _shotDir = String.fromEnvironment('SHOT_DIR');
 const _shotRatio = String.fromEnvironment('SHOT_RATIO');
 
+/// Where a local run writes its frames and its log.
+Directory get _localDir =>
+    Directory(_shotDir.isEmpty ? '${Directory.systemTemp.path}/store-shots' : _shotDir)
+      ..createSync(recursive: true);
+
 /// Shaped like the keys, made here: no real credential.
 const _googleKey = 'AIzaDEMO-not-a-real-key-0000000000000';
 const _openAiKey = 'sk-demo-not-a-real-key-000000000000000000';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // The app draws its own frames, as it does outside a test: the test only waits and taps.
   binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+
+  if (_shotUrl.isEmpty) {
+    // A local run: the app's output goes nowhere a desktop test shows, so into a file.
+    final log = File('${_localDir.path}/log.txt')..writeAsStringSync('');
+    debugPrint = (String? message, {int? wrapWidth}) =>
+        log.writeAsStringSync('$message\n', mode: FileMode.append, flush: true);
+  }
 
   testWidgets('store screenshots', (tester) async {
     final models = ScriptedModels(await _coverPicture());
@@ -48,11 +63,13 @@ void main() {
     try {
       await runAgentApp(
         vault: MemoryVaultForTests(),
+        mcpVault: MemoryVaultForTests(),
         databaseName: 'store-shots-${DateTime.now().microsecondsSinceEpoch}.db',
         options: const {'theme': 'dark', 'lang': 'en'},
       );
       await s.run();
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('STORE-FAIL $e\n$st');
       await s.dump('failure');
       debugPrint('STORE-LOG ${models.log.join('\n')}');
       rethrow;
@@ -66,42 +83,151 @@ class _Scenes {
   final ScriptedModels models;
 
   Future<void> run() async {
+    final semantics = t.ensureSemantics();
+    addTearDown(semantics.dispose);
     await waitFor(find.text('Google AI'));
-    await dump('start');
     await tap(find.text('Google AI'));
-    await dump('connect');
+    await typeInto(find.byType(EditableText).first, _googleKey);
+    await tap(find.text('Connect').last);
+    await waitFor(find.text('Start chatting'), timeout: const Duration(seconds: 60));
+    await dump('connected');
+    await tap(find.text('Start chatting').last);
+    await dump('chat-empty');
+    await send(tripRequest);
+    await waitFor(find.text('Continue'));
+    await shot('05-consent');
+    await tap(find.text('Continue'));
+    await waitFor(find.text('Always allow'));
+    await dump('approval');
+    await tap(find.text('Always allow').first);
+    await waitIdle();
+    await tap(find.textContaining(RegExp(r'^3 steps · ')));
+    await pumpFor(const Duration(seconds: 2));
+    await reveal(find.text(tripRequest), 0.0);
+    await shot('01-chat-plan');
+
+    await send(pictureRequest);
+    await allowIfAsked();
+    await waitIdle();
+    await tap(find.bySemanticsLabel('Show files'));
+    await tap(find.textContaining('/media/image').first);
+    await pumpFor(const Duration(seconds: 2));
+    await shot('02-files-picture');
+    final closePreview = find.bySemanticsLabel(RegExp('^Close'));
+    while (found(closePreview)) {
+      await tap(closePreview.last);
+    }
+
+    await tap(find.bySemanticsLabel('Settings'));
+    await dump('settings');
+    await tap(find.text('Connect').at(1));
+    await dump('openai-connect');
+    await typeInto(find.byType(EditableText).last, _openAiKey);
+    await tap(find.text('Connect').last);
+    await waitFor(find.text('Start chatting'));
+    await dump('openai-connected');
+    await tap(find.bySemanticsLabel('Back').last);
+    await tap(find.text('Models').first);
+    await reveal(find.text('Providers').first, 0);
+    await shot('03-settings-models');
+
+    await tap(find.text('Memory').first);
+    await reveal(find.bySemanticsLabel(RegExp(r'^Provider(?!s)')), 0.5);
+    await dump('memory');
+    await tap(find.bySemanticsLabel(RegExp(r'^Provider(?!s)')));
+    await dump('memory-provider');
+    await tap(find.textContaining('On this device').last);
+    await reveal(find.bySemanticsLabel(RegExp('^Embedding model')), 0.4);
+    await tap(find.bySemanticsLabel(RegExp('^Embedding model')));
+    await pumpFor(const Duration(seconds: 1));
+    await shot('04-on-device-model');
+  }
+
+  /// An approval card, if the run asks: Always allow.
+  Future<void> allowIfAsked() async {
+    final end = DateTime.now().add(const Duration(seconds: 20));
+    while (DateTime.now().isBefore(end)) {
+      if (found(find.text('Always allow'))) {
+        await tap(find.text('Always allow').first);
+        return;
+      }
+      if (found(find.bySemanticsLabel('Send'))) return;
+      await _idle(const Duration(milliseconds: 200));
+    }
+  }
+
+  /// Scrolls [f] into view, [alignment] 0 at the top, 1 at the bottom.
+  Future<void> reveal(Finder f, double alignment) async {
+    await waitFor(f);
+    await Scrollable.ensureVisible(
+      f.evaluate().first,
+      alignment: alignment,
+      duration: const Duration(milliseconds: 300),
+    );
+    await pumpFor(const Duration(milliseconds: 800));
+  }
+
+  /// The composer: the words typed, then Send.
+  Future<void> send(String text) async {
+    final field = find.byType(EditableText).last;
+    await typeInto(field, text);
+    await tap(find.bySemanticsLabel('Send'));
+  }
+
+  /// A run ended: Send is back.
+  Future<void> waitIdle() async {
+    await pumpFor(const Duration(seconds: 1));
+    await waitFor(find.bySemanticsLabel('Send'), timeout: const Duration(seconds: 120));
+    await pumpFor(const Duration(seconds: 2));
+  }
+
+  Future<void> typeInto(Finder f, String text) async {
+    await tap(f);
+    await t.enterText(f, text);
+    await pumpFor(const Duration(milliseconds: 400));
   }
 
   // --- helpers --------------------------------------------------------------------------
 
+  /// Waits [d] while the app runs and draws (a forced frame, in case nothing asked for one).
+  Future<void> _idle(Duration d) async {
+    SchedulerBinding.instance.scheduleForcedFrame();
+    await Future<void>.delayed(d);
+  }
+
   Future<void> pumpFor(Duration d) async {
     final end = DateTime.now().add(d);
     while (DateTime.now().isBefore(end)) {
-      await t.pump(const Duration(milliseconds: 50));
+      await _idle(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Whether [f] finds anything (a `.first` / `.last` / `.at` of nothing throws instead).
+  bool found(Finder f) {
+    try {
+      return f.evaluate().isNotEmpty;
+    } on StateError {
+      return false;
+    } on RangeError {
+      return false;
     }
   }
 
   Future<void> waitFor(Finder f, {Duration timeout = const Duration(seconds: 60)}) async {
     final end = DateTime.now().add(timeout);
-    while (f.evaluate().isEmpty) {
-      if (DateTime.now().isAfter(end)) throw TestFailure('Not found in $timeout: $f');
-      await t.pump(const Duration(milliseconds: 100));
+    while (!found(f)) {
+      if (DateTime.now().isAfter(end)) {
+        throw TestFailure('Not found in $timeout: ${f.describeMatch(Plurality.zero)}');
+      }
+      await _idle(const Duration(milliseconds: 100));
     }
-    await t.pump(const Duration(milliseconds: 100));
-  }
-
-  Future<void> waitGone(Finder f, {Duration timeout = const Duration(seconds: 90)}) async {
-    final end = DateTime.now().add(timeout);
-    while (f.evaluate().isNotEmpty) {
-      if (DateTime.now().isAfter(end)) throw TestFailure('Still there after $timeout: $f');
-      await t.pump(const Duration(milliseconds: 100));
-    }
+    await _idle(const Duration(milliseconds: 100));
   }
 
   Future<void> tap(Finder f) async {
     await waitFor(f);
     await t.ensureVisible(f.first);
-    await t.pump(const Duration(milliseconds: 300));
+    await _idle(const Duration(milliseconds: 300));
     await t.tap(f.first, warnIfMissed: false);
     await pumpFor(const Duration(milliseconds: 600));
   }
@@ -145,10 +271,7 @@ class _Scenes {
         c.close();
       }
     } else {
-      final dir = Directory(
-        _shotDir.isEmpty ? '${Directory.systemTemp.path}/store-shots' : _shotDir,
-      )..createSync(recursive: true);
-      File('${dir.path}/$name.png').writeAsBytesSync(png);
+      File('${_localDir.path}/$name.png').writeAsBytesSync(png);
     }
     debugPrint('STORE-SHOT $name');
   }
