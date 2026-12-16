@@ -208,7 +208,13 @@ Future<ConvertedFile> convertPdf(
   Duration timeout = PdfLimits.timeout,
   int maxFileBytes = PdfLimits.maxFileBytes,
 }) async {
-  final text = await readPdfText(file.bytes, engine, timeout: timeout);
+  final PdfText text;
+  try {
+    text = await readPdfText(file.bytes, engine, timeout: timeout);
+  } on ConvertRefused catch (e) {
+    // The app's notice: the file's name, then why.
+    throw ConvertRefused('${file.name}: ${e.message}');
+  }
   final name = attachmentFileName(
     file.name.toLowerCase().endsWith('.pdf') ? file.name : '${file.name}.pdf',
   );

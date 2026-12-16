@@ -190,7 +190,7 @@ void main() {
     test('guard: an original over 50 MB is refused before it is read', () async {
       final e = _Engine();
       final big = Uint8List(PdfLimits.maxSourceBytes + 1)..setAll(0, _pdf);
-      expect(await _refusal(convertPdf(_file('b.pdf', big), e)), pdfTooLarge(50));
+      expect(await _refusal(convertPdf(_file('b.pdf', big), e)), 'b.pdf: ${pdfTooLarge(50)}');
       expect(e.calls, 0);
     });
 
@@ -200,7 +200,7 @@ void main() {
         await _refusal(
           convertPdf(_file('x.pdf', Uint8List.fromList(utf8.encode('PK\x03\x04'))), e),
         ),
-        pdfFailed,
+        'x.pdf: $pdfFailed',
       );
       expect(e.calls, 0);
       // The header may come after some bytes, as readers allow.
@@ -213,7 +213,7 @@ void main() {
         await _refusal(
           convertPdf(_file('p.pdf', _pdf), _Engine(error: const PdfReadError('protected'))),
         ),
-        pdfProtected,
+        'p.pdf: $pdfProtected',
       );
     });
 
@@ -222,11 +222,11 @@ void main() {
         await _refusal(
           convertPdf(_file('d.pdf', _pdf), _Engine(error: const PdfReadError('damaged'))),
         ),
-        pdfFailed,
+        'd.pdf: $pdfFailed',
       );
       expect(
         await _refusal(convertPdf(_file('d.pdf', _pdf), _Engine(error: StateError('boom')))),
-        pdfFailed,
+        'd.pdf: $pdfFailed',
       );
     });
 
@@ -239,7 +239,7 @@ void main() {
             timeout: const Duration(milliseconds: 20),
           ),
         ),
-        pdfFailed,
+        'slow.pdf: $pdfFailed',
       );
     });
 
