@@ -1,19 +1,23 @@
 // The app's own words (its start screen, Connect screens, Settings, dialogs, notices) in the 33
 // languages of the web app (`apps/app`): `tr('key')`, `trn('key', count)`. The catalogs are
-// GENERATED (`tool/gen_i18n.mjs` -> `i18n/*.g.dart`): a key the web app has is its words in every
-// language (`set.language`, `onb.title`, ...), a key starting with `fl.` is this app's own
-// (`i18n/<tag>.json`). `{name}` placeholders are filled from the params, a number written as the
-// language writes it, and `count` picks a plural form by the language's rules (the chat's
+// GENERATED (`tool/gen_i18n.mjs` -> `i18n/*.g.dart`, `assets/i18n/<tag>.txt`): a key the web app
+// has is its words in every language (`set.language`, `onb.title`, ...), a key starting with `fl.`
+// is this app's own (`i18n/<tag>.json`). `{name}` placeholders are filled from the params, a
+// number written as the language writes it, and `count` picks a plural form by the language's rules (the chat's
 // `AgentLabels` does both). The chat's own labels are the package's (`AgentLabels`), in the same
 // language.
 //
 // One language at a time: [setAppLanguage] switches it (the app's root does, from the setting),
-// and the root rebuilds its whole tree, so a widget reads `tr` while it builds.
+// and the root rebuilds its whole tree, so a widget reads `tr` while it builds. English is compiled
+// in; every other language is an asset read when it is picked ([loadAppLanguage]: before the
+// first frame for the language the app starts in, else the root rebuilds once it is read).
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:ui' as ui;
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
@@ -23,18 +27,60 @@ import 'i18n/all.g.dart';
 
 export 'i18n/all.g.dart' show appLocales, appLocaleNames, appLocalesUnreviewed;
 
+/// Each language's words read so far (English is compiled in; every other is an asset, read
+/// when the language is picked - [loadAppLanguage]).
+final _catalogs = <String, Map<String, Object>>{};
+final _loading = <String, Future<void>>{};
+
+Map<String, Object> _catalogOf(String tag) =>
+    _catalogs[tag] ?? (_catalogs['en'] ??= unpackAppWords(appWordsEn));
+
 AgentLabels _words = _wordsOf('en');
 
-AgentLabels _wordsOf(String tag) =>
-    AgentLabels.forLocale(tag).withOverrides(appWordCatalogs[tag] ?? appWordCatalogs['en']!);
+AgentLabels _wordsOf(String tag) => AgentLabels.forLocale(tag).withOverrides(_catalogOf(tag));
+
+/// Reads a language's packed words (its asset). A test may replace it.
+Future<String> Function(String tag) readAppWords = (tag) async {
+  final data = await rootBundle.load(appWordsAsset(tag));
+  return utf8.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+};
+
+/// Whether [tag]'s words are here ([setAppLanguage] switches to it at once).
+bool appLanguageLoaded(String tag) => tag == 'en' || _catalogs.containsKey(tag);
+
+/// Reads [tag]'s words (one of [appLocales]) once; a failure leaves the language unread (the app
+/// stays in the language it is in) and a later call tries again.
+Future<void> loadAppLanguage(String tag) {
+  if (!appLocales.contains(tag) || appLanguageLoaded(tag)) return Future.value();
+  return _loading[tag] ??= _read(tag);
+}
+
+Future<void> _read(String tag) async {
+  try {
+    _catalogs[tag] = unpackAppWords(await readAppWords(tag));
+  } catch (_) {
+    // Not read: the app stays in its language.
+  } finally {
+    _loading.removeWhere((t, _) => t == tag);
+  }
+}
+
+/// Forgets every language read (the app back in English): for tests.
+@visibleForTesting
+void forgetAppLanguages() {
+  _catalogs.removeWhere((tag, _) => tag != 'en');
+  _words = _wordsOf('en');
+}
 
 /// The language the app's words are in now (one of [appLocales]).
 String get appLanguage => _words.locale;
 
-/// Switches the app's words to [tag] (one of [appLocales]; anything else is English).
+/// Switches the app's words to [tag] (one of [appLocales]; anything else is English). A language
+/// whose words are not read yet is not switched to: the app stays in its language until
+/// [loadAppLanguage] has read them and this is called again.
 void setAppLanguage(String tag) {
   final next = appLocales.contains(tag) ? tag : 'en';
-  if (next != _words.locale) _words = _wordsOf(next);
+  if (next != _words.locale && appLanguageLoaded(next)) _words = _wordsOf(next);
 }
 
 /// The app's text of [key] in the current language, `{placeholders}` filled from [params].

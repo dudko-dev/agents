@@ -10,6 +10,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/app/i18n.dart' show loadAppLanguage, readAppWords;
+import 'package:dudko_agent_app/app/i18n/all.g.dart' show appWordsAsset;
 import 'package:dudko_agent_app/decisions/classifier.dart';
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/pictures/pictures.dart';
@@ -90,6 +92,11 @@ void main() {
 
   setUpAll(() async {
     if (skip == null) await _loadFonts();
+    // The languages' words from their asset files, read before any widget test's fake clock.
+    readAppWords = (tag) async => File(appWordsAsset(tag)).readAsStringSync();
+    for (final tag in ['ru', 'de', 'el']) {
+      await loadAppLanguage(tag);
+    }
   });
 
   /// The whole view, or only what [part] covers of it.

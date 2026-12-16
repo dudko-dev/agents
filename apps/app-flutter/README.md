@@ -213,9 +213,12 @@ written right to left; the app lays a language that is out from the right (`appT
 Material's own few words (a text field's menu) are English in the three languages Flutter has
 none for.
 
-The words are the web app's (`apps/app/src/i18n`): `tool/gen_i18n.mjs` writes them into
-`lib/app/i18n/*.g.dart` - only the keys the app uses - with the words only this app has, from
-`i18n/<tag>.json` (`fl.*` keys; English in `i18n/en.json`). It refuses a key missing in a
+The words are the web app's (`apps/app/src/i18n`): `tool/gen_i18n.mjs` writes them - only the
+keys the app uses - with the words only this app has, from `i18n/<tag>.json` (`fl.*` keys; English
+in `i18n/en.json`). English is compiled in (`lib/app/i18n/en.g.dart`); every other language is an
+asset of its own (`assets/i18n/<tag>.txt`), read when it is picked - before the first screen for
+the language the app starts in, as the web app loads a language as a chunk of its own - so a
+visitor on the web downloads only theirs. It refuses a key missing in a
 language, a placeholder that differs from English's, plural forms other than the language's
 (`Intl.PluralRules`) and an `fl.*` key nothing uses. Run it after a change to either (Dart on the
 PATH: it formats what it writes); its `--check` is part of `flutter:gen-check`. In code, `tr('key',

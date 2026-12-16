@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:material_ui/material_ui.dart';
 
 import 'decisions/classifier.dart';
+import 'app/i18n.dart' show deviceLanguage, loadAppLanguage;
 import 'demo_app.dart';
 import 'ondevice/parts_platform.dart';
 import 'pictures/pictures.dart';
@@ -99,7 +100,11 @@ Future<void> runAgentApp({
   registerPdfLicences();
   // ONNX Runtime's notices and the on-device embedding model's licence.
   registerDeviceModelLicences();
+  // The words of the language the app starts in (a link's, else the device's), read while the
+  // database opens; one kept in the settings is read before the first screen (`DemoApp`).
+  final words = loadAppLanguage(options['lang'] ?? _option('lang') ?? deviceLanguage());
   final db = await openAgentDatabase(name: databaseName);
+  await words;
   final redirect = _mcpRedirect();
   final host = nativeDeviceHost();
   final runtime = deviceRuntime();

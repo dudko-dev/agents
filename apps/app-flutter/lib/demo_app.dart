@@ -424,6 +424,8 @@ class DemoAppState extends State<DemoApp> {
     // A store build has no agent on a server: its start-up option is not read.
     final backend = _deps.distribution.serverMode ? o['backend'] : null;
     if (backend != null) choice = choice.copyWith(id: serverModelOptionId, backend: backend);
+    // The words of the language kept, read before the first screen is drawn in it.
+    await loadAppLanguage(settings.lang);
     if (!mounted) return;
     setState(() {
       _settings = settings;
@@ -1600,6 +1602,16 @@ class DemoAppState extends State<DemoApp> {
     if (mounted) (context as Element).visitChildren(mark);
   }
 
+  void _readLanguage(String tag) {
+    unawaited(
+      loadAppLanguage(tag).then((_) {
+        if (!mounted || tag != _settings.lang || !appLanguageLoaded(tag)) return;
+        setState(() {});
+        _rebuildAll();
+      }),
+    );
+  }
+
   void _reset() {
     final lang = _settings.lang;
     setState(() => _settings = DemoSettings());
@@ -2152,8 +2164,10 @@ class DemoAppState extends State<DemoApp> {
       brightness: chat.brightness,
       surface: look.panel,
     );
-    // The app's own words in the language picked (the device's until one is picked).
+    // The app's own words in the language picked (the device's until one is picked); a language
+    // not read yet is read, and the app is drawn in it once it is.
     setAppLanguage(s.lang);
+    if (!appLanguageLoaded(s.lang)) _readLanguage(s.lang);
     return MaterialApp(
       navigatorKey: _navigator,
       // The task switcher's name (Android), the page's title on the web.

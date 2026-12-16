@@ -115,3 +115,6 @@ flutter:
     - assets/licences/misaki-js/
     # Reading aloud's phonemes: misaki-js' tokenizer rules and tagger (tool/gen_tts.mjs).
     - assets/g2p/
+    # The app's words in every language but English, one file each, read when the language is
+    # picked (tool/gen_i18n.mjs).
+    - assets/i18n/

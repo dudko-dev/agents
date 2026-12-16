@@ -7,7 +7,8 @@
 import 'dart:io';
 
 import 'package:dudko_agent_app/app/i18n.dart';
-import 'package:dudko_agent_app/app/i18n/all.g.dart' show appWordCatalogs;
+import 'package:dudko_agent_app/app/i18n/all.g.dart'
+    show appWordKeys, appWordsAsset, appWordsEn, unpackAppWords;
 import 'package:dudko_agent_app/app/screens.dart' show LanguageSelect;
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/settings/demo_settings.dart';
@@ -39,7 +40,27 @@ Set<String> _placeholders(Object value) => {
     for (final m in _placeholder.allMatches(text)) m.group(1)!,
 };
 
+final _read = <String, Map<String, Object>>{};
+
+/// A language's words as the build carries them: English compiled in, the others the assets.
+Map<String, Object> _wordsOf(String tag) => _read[tag] ??= unpackAppWords(
+  tag == 'en' ? appWordsEn : File(appWordsAsset(tag)).readAsStringSync(),
+);
+
+final _fromBundle = readAppWords;
+
+/// The assets read from the files: the bundle answers on real I/O, which a widget test's fake
+/// clock never lets finish.
+Future<void> _readAllFromFiles() async {
+  readAppWords = (tag) async => File(appWordsAsset(tag)).readAsStringSync();
+  for (final tag in appLocales) {
+    await loadAppLanguage(tag);
+  }
+}
+
 void main() {
+  setUpAll(_readAllFromFiles);
+
   group('catalogs', () {
     test('the 33 languages are the chat\'s, in the web app\'s order', () {
       expect(appLocales, agentLabelLocales);
@@ -49,10 +70,10 @@ void main() {
     });
 
     test('every key in every language, with English\'s placeholders', () {
-      final en = appWordCatalogs['en']!;
+      final en = _wordsOf('en');
       expect(en.length, greaterThan(600));
       for (final tag in appLocales) {
-        final words = appWordCatalogs[tag]!;
+        final words = _wordsOf(tag);
         expect(words.keys.toSet(), en.keys.toSet(), reason: tag);
         for (final key in en.keys) {
           expect(_placeholders(words[key]!), _placeholders(en[key]!), reason: '$tag $key');
@@ -61,7 +82,7 @@ void main() {
     });
 
     test('a plural key has exactly the language\'s forms', () {
-      final en = appWordCatalogs['en']!;
+      final en = _wordsOf('en');
       final plurals = [
         for (final e in en.entries)
           if (e.value is Map) e.key,
@@ -69,7 +90,7 @@ void main() {
       expect(plurals, contains('fl.bk.byte'));
       for (final tag in appLocales) {
         for (final key in plurals) {
-          final forms = appWordCatalogs[tag]![key];
+          final forms = _wordsOf(tag)[key];
           expect(forms, isA<Map<String, String>>(), reason: '$tag $key');
           expect((forms! as Map).keys.toSet(), _categories(tag), reason: '$tag $key');
         }
@@ -77,9 +98,9 @@ void main() {
     });
 
     test('a translated language says its own words, not English\'s', () {
-      final en = appWordCatalogs['en']!;
+      final en = _wordsOf('en');
       for (final tag in appLocales.where((t) => t != 'en')) {
-        final words = appWordCatalogs[tag]!;
+        final words = _wordsOf(tag);
         final own = [
           for (final k in en.keys.where((k) => k.startsWith('fl.')))
             if (words[k] is String && words[k] == en[k] && (en[k]! as String).contains(' ')) k,
@@ -88,6 +109,54 @@ void main() {
         expect(own.length, lessThan(6), reason: '$tag repeats English: $own');
       }
     });
+
+    test('English is compiled in, every other language is an asset of the build', () {
+      expect(_wordsOf('en'), hasLength(appWordKeys.length));
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec, contains('    - assets/i18n/\n'));
+      final assets = Directory('assets/i18n').listSync().map((f) => f.uri.pathSegments.last);
+      expect(assets.toSet(), {for (final t in appLocales.skip(1)) '$t.txt'});
+      expect(appLocales.first, 'en');
+    });
+
+    test('the bundle holds each language\'s words', () async {
+      final ru = await _fromBundle('ru');
+      expect(unpackAppWords(ru), _wordsOf('ru'));
+    });
+
+    test(
+      'a language is switched to only once its words are read; a failed read leaves it',
+      () async {
+        addTearDown(_readAllFromFiles);
+        forgetAppLanguages();
+        expect(appLanguageLoaded('ru'), isFalse);
+        setAppLanguage('ru');
+        expect(appLanguage, 'en', reason: 'not read yet');
+        readAppWords = (_) async => throw const FormatException('gone');
+        await loadAppLanguage('ru');
+        expect(appLanguageLoaded('ru'), isFalse);
+        setAppLanguage('ru');
+        expect(appLanguage, 'en');
+        readAppWords = (_) async => 'not the words';
+        await loadAppLanguage('ru');
+        expect(appLanguageLoaded('ru'), isFalse, reason: 'a text without every key is refused');
+        var reads = 0;
+        readAppWords = (tag) async {
+          reads++;
+          return File(appWordsAsset(tag)).readAsStringSync();
+        };
+        await Future.wait([loadAppLanguage('ru'), loadAppLanguage('ru')]);
+        expect(reads, 1, reason: 'one read for two calls');
+        await loadAppLanguage('ru');
+        await loadAppLanguage('en');
+        await loadAppLanguage('xx');
+        expect(reads, 1);
+        setAppLanguage('ru');
+        expect(appLanguage, 'ru');
+        expect(tr('set.language'), _wordsOf('ru')['set.language']);
+        setAppLanguage('en');
+      },
+    );
 
     tearDown(() => setAppLanguage('en'));
 
@@ -232,18 +301,24 @@ void main() {
     }
 
     testWidgets('the `lang` start-up option and the setting pick the language', (tester) async {
+      // Not read yet: each is read before the first screen is drawn in it.
+      forgetAppLanguages();
+      addTearDown(_readAllFromFiles);
       await page(tester, options: const {'lang': 'de'});
       expect(appLanguage, 'de');
-      expect(find.text(appWordCatalogs['de']!['fl.onbTitle']! as String), findsWidgets);
+      expect(find.text(_wordsOf('de')['fl.onbTitle']! as String), findsWidgets);
 
       await page(tester, settings: const {'lang': 'ru'});
       expect(appLanguage, 'ru');
-      expect(find.text(appWordCatalogs['ru']!['fl.onbTitle']! as String), findsWidgets);
+      expect(find.text(_wordsOf('ru')['fl.onbTitle']! as String), findsWidgets);
       final material = tester.widget<MaterialApp>(find.byType(MaterialApp));
       expect(material.locale, const Locale('ru'));
     });
 
     testWidgets('picked in Settings → App and data, the whole shell follows', (tester) async {
+      // French not read yet: read when picked, and the shell is drawn again once it is.
+      forgetAppLanguages();
+      addTearDown(_readAllFromFiles);
       await page(tester, key: true);
       await tap(tester, find.byKey(const ValueKey('open-settings')));
       await tap(tester, find.byKey(const ValueKey('tab-app')));
@@ -251,12 +326,11 @@ void main() {
       final picker = find.byKey(const ValueKey('select-lang'));
       expect(tester.widget<LanguageSelect>(picker).names.keys, appLocales);
       tester.widget<LanguageSelect>(picker).onChanged('fr');
+      expect(appLanguageLoaded('fr'), isFalse);
       await settle(tester);
+      expect(appLanguageLoaded('fr'), isTrue);
       expect(appLanguage, 'fr');
-      expect(
-        find.text((appWordCatalogs['fr']!['set.language']! as String).toUpperCase()),
-        findsWidgets,
-      );
+      expect(find.text((_wordsOf('fr')['set.language']! as String).toUpperCase()), findsWidgets);
       expect(find.text('LANGUAGE'), findsNothing);
     });
 
