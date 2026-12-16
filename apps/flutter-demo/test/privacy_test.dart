@@ -103,6 +103,46 @@ void main() {
       expect(rec.calls.length, greaterThan(before));
     });
 
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('320 x 640, text x$scale: the whole dialog on screen, Continue tapped as it is', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final h = await harness(tester);
+        final rec = RecordingModel();
+        await pumpApp(tester, h, alter: recordInto(rec), size: const Size(320, 640));
+        // Sent as the box sends it (the suggestions may be below the fold at this size).
+        unawaited(chatOf(tester).controller.run('Plan a trip to Lisbon'));
+        await settle(tester);
+        const screen = Rect.fromLTWH(0, 0, 320, 640);
+        final dialog = tester.getRect(find.byKey(const ValueKey('consent-dialog')));
+        expect(
+          screen.contains(dialog.topLeft) &&
+              screen.contains(dialog.bottomRight - const Offset(1, 1)),
+          isTrue,
+          reason: '$dialog',
+        );
+        for (final key in ['consent-continue', 'consent-cancel']) {
+          final button = find.byKey(ValueKey(key));
+          expect(button.hitTestable(), findsOneWidget, reason: key);
+          final r = tester.getRect(button);
+          expect(
+            dialog.contains(r.topLeft) && dialog.contains(r.bottomRight - const Offset(1, 1)),
+            isTrue,
+            reason: '$key $r',
+          );
+        }
+        expect(tester.takeException(), isNull);
+        // Tapped where it is: no scrolling.
+        await tester.tap(find.byKey(const ValueKey('consent-continue')), warnIfMissed: true);
+        await settle(tester);
+        expect(find.byKey(const ValueKey('consent-dialog')), findsNothing);
+        await runOut(tester);
+        expect(rec.calls, isNotEmpty, reason: 'sent after Continue');
+      });
+    }
+
     testWidgets('GUARD: Cancel keeps the typed message in the box; Continue sends it', (
       tester,
     ) async {

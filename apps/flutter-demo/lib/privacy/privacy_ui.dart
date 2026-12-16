@@ -72,61 +72,76 @@ Future<bool> askConsent(
                       border: Border.all(color: look.borderStrong),
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: SingleChildScrollView(
-                      child: Gapped(
-                        gap: 14,
-                        children: [
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              title,
-                              style: bodyText(look, size: 18, weight: FontWeight.w600),
-                            ),
-                          ),
-                          Text(consentText(r), style: bodyText(look, size: 15, color: look.muted)),
-                          if (r.policy case final policy?)
-                            Builder(
-                              builder: (context) => Text.rich(
-                                TextSpan(
-                                  children: [
-                                    linkSpan(
-                                      context,
-                                      '${r.name}’s privacy policy ↗',
-                                      () => openLink(policy),
-                                    ),
-                                  ],
+                    // The words scroll; the buttons stay in view under them, so Continue and
+                    // Cancel are always on the screen - at 320 x 640 and with larger text too.
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Flexible(
+                          child: SingleChildScrollView(
+                            key: const ValueKey('consent-words'),
+                            child: Gapped(
+                              gap: 14,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    title,
+                                    style: bodyText(look, size: 18, weight: FontWeight.w600),
+                                  ),
                                 ),
-                                key: const ValueKey('consent-policy'),
-                                style: bodyText(look, size: 15),
-                              ),
+                                Text(
+                                  consentText(r),
+                                  style: bodyText(look, size: 15, color: look.muted),
+                                ),
+                                if (r.policy case final policy?)
+                                  Builder(
+                                    builder: (context) => Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          linkSpan(
+                                            context,
+                                            '${r.name}’s privacy policy ↗',
+                                            () => openLink(policy),
+                                          ),
+                                        ],
+                                      ),
+                                      key: const ValueKey('consent-policy'),
+                                      style: bodyText(look, size: 15),
+                                    ),
+                                  ),
+                                Text(
+                                  'You are asked once for each. Settings → App and data → Your '
+                                  'data lists what you allowed, and can take it back.',
+                                  style: bodyText(look, size: 13, color: look.muted),
+                                ),
+                              ],
                             ),
-                          Text(
-                            'You are asked once for each. Settings → App and data → Your data '
-                            'lists what you allowed, and can take it back.',
-                            style: bodyText(look, size: 13, color: look.muted),
                           ),
-                          Wrap(
-                            alignment: WrapAlignment.end,
-                            spacing: 10,
-                            runSpacing: 10,
-                            children: [
-                              AppButton(
-                                key: const ValueKey('consent-cancel'),
-                                label: 'Cancel',
-                                small: true,
-                                onPressed: () => Navigator.of(dialogContext).pop(false),
-                              ),
-                              AppButton(
-                                key: const ValueKey('consent-continue'),
-                                label: 'Continue',
-                                small: true,
-                                primary: true,
-                                onPressed: () => Navigator.of(dialogContext).pop(true),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          alignment: WrapAlignment.end,
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            AppButton(
+                              key: const ValueKey('consent-cancel'),
+                              label: 'Cancel',
+                              small: true,
+                              onPressed: () => Navigator.of(dialogContext).pop(false),
+                            ),
+                            AppButton(
+                              key: const ValueKey('consent-continue'),
+                              label: 'Continue',
+                              small: true,
+                              primary: true,
+                              onPressed: () => Navigator.of(dialogContext).pop(true),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
