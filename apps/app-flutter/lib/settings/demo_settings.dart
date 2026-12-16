@@ -360,7 +360,11 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'ttsVoice': '',
   'deviceVoice': '',
   'lang': 'en',
-  'skin': 'default',
+  // Glass is the look of a first start (`Appearance.glass`: this skin, no preset, dark). Only what
+  // the person changed is stored, so someone who never picked a look gets Glass too; a look picked
+  // (Standard among them) is stored and kept. Drawn solid when the system asks for more contrast
+  // or less transparency (`app/solid.dart`).
+  'skin': 'glass',
   'preset': 'default',
   // The web demo and the site it lives on are dark.
   'theme': 'dark',

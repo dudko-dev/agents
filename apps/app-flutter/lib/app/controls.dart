@@ -6,6 +6,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../distribution.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
 
@@ -65,16 +66,36 @@ class _MarkPainter extends CustomPainter {
   bool shouldRepaint(_MarkPainter old) => old.color != color;
 }
 
-/// The brand in a bar: the mark and "Agent Flutter" (the word after "Agent" in the accent).
+/// The app's name for the bars below it (`distribution.dart`: "AI Agent" in the apps on a device,
+/// "Agent Flutter" on the site); none, this build's own.
+class AppNameScope extends InheritedWidget {
+  const AppNameScope({super.key, required this.name, required super.child});
+  final AppName name;
+
+  static AppName of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppNameScope>()?.name ?? Distribution.current.name;
+
+  @override
+  bool updateShouldNotify(AppNameScope old) => old.name != name;
+}
+
+/// The brand in a bar: the mark and the app's name ([AppNameScope]), its second word in the
+/// accent - "AI Agent" in the apps on a device, "Agent Flutter" on the web.
 class AppBrand extends StatelessWidget {
   const AppBrand({super.key, this.size = 24, this.compact = false});
   final double size;
 
-  /// Under 430 px the app names itself by its first word alone.
+  /// Under 430 px the web's longer name is its first word alone; the apps' stays whole, and
+  /// under 360 px the apps' bar shows the mark alone (its buttons keep their room).
   final bool compact;
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
+    final name = AppNameScope.of(context);
+    final whole = !compact || name.wholeWhenNarrow;
+    if (compact && name.wholeWhenNarrow && MediaQuery.sizeOf(context).width < 360) {
+      return AppMark(size: size);
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -84,12 +105,13 @@ class AppBrand extends StatelessWidget {
           child: Semantics(
             header: true,
             child: Text.rich(
+              key: const ValueKey('app-name'),
               TextSpan(
                 children: [
-                  TextSpan(text: compact ? 'Agent' : 'Agent '),
-                  if (!compact)
+                  TextSpan(text: whole ? '${name.lead} ' : name.lead),
+                  if (whole)
                     TextSpan(
-                      text: 'Flutter',
+                      text: name.accent,
                       style: TextStyle(color: look.accentStrong, fontWeight: FontWeight.w600),
                     ),
                 ],

@@ -21,6 +21,7 @@ import 'package:dudko_agent_app/app/voice.dart'
 import 'package:dudko_agent_app/app/voice_ui.dart';
 import 'package:dudko_agent_sqlite/sql_tools.dart';
 import 'package:dudko_agent_app/app/controls.dart';
+import 'package:dudko_agent_app/app/look.dart';
 import 'package:dudko_agent_app/app/empty_state.dart';
 import 'package:dudko_agent_app/app/screens.dart';
 import 'package:dudko_agent_app/backup/backup_section.dart';
@@ -317,6 +318,16 @@ Future<ChatMessageView> runTo(WidgetTester tester, AgentController c, String tex
 
 AgentChat chatOf(WidgetTester tester) =>
     tester.widget<AgentChat>(find.byType(AgentChat, skipOffstage: false));
+
+/// The look chosen in Settings → App and data → Appearance (its card's name), or null.
+String? lookChosen(WidgetTester tester) => [
+  for (final a in Appearance.values)
+    if (tester.widget<LookCard>(find.byKey(ValueKey('look-${a.name}'))).selected) a.name,
+].singleOrNull;
+
+/// The name in the bar, as it reads.
+String appName(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const ValueKey('app-name')).first).textSpan!.toPlainText();
 
 void main() {
   testWidgets('opens on the start screen while nothing is connected', (tester) async {
@@ -1232,8 +1243,10 @@ void main() {
     expect(chat.longText?.maxInputChars, 4000);
     expect(chat.locale, 'en');
     await openSettings(tester, 'app');
-    // Standard is the look of a first visit.
-    expect(find.byKey(const ValueKey('look-standard')), findsOneWidget);
+    // Glass is the look of a first visit, nothing stored for it.
+    expect(lookChosen(tester), 'glass');
+    expect(chatOf(tester).skin, 'glass');
+    expect(app.settings.overrides.containsKey('skin'), isFalse);
     for (final key in [
       'showThoughts',
       'showToolCalls',
@@ -1245,6 +1258,9 @@ void main() {
       await tap(tester, find.byKey(ValueKey('check-$key')));
     }
     await choose(tester, 'select-lang', 'Deutsch');
+    await tap(tester, find.byKey(const ValueKey('look-standard')));
+    expect(app.settings.skin, 'default');
+    expect(lookChosen(tester), 'standard');
     await tap(tester, find.byKey(const ValueKey('look-glass')));
     expect(app.settings.skin, 'glass');
     await tap(tester, find.byKey(const ValueKey('look-paper')));
@@ -1262,6 +1278,62 @@ void main() {
     expect(chat.skin, 'default');
     expect(chat.theme, 'light');
     expect(h.built, hasLength(built), reason: 'the chat\'s look builds no agent');
+  });
+
+  testWidgets('Glass is drawn solid while the system asks for more contrast; Glass stays chosen', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    expect(chatOf(tester).skin, 'glass');
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      highContrast: true,
+    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await settle(tester);
+    expect(chatOf(tester).skin, 'default', reason: 'no blur, no see-through panes');
+    expect(app.settings.skin, 'glass');
+    await openSettings(tester, 'app');
+    expect(lookChosen(tester), 'glass');
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
+    await settle(tester);
+    expect(chatOf(tester).skin, 'glass');
+  });
+
+  testWidgets('the bar names the app "AI Agent" on a device, "Agent Flutter" on the web', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    // A store web build with BRAND_NATIVE (the stores' screenshots) is named as the apps are;
+    // BRAND_NATIVE without STORE is not honoured.
+    final cases = <(Distribution, String, String)>[
+      for (final p in [
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+        TargetPlatform.linux,
+      ]) ...[
+        (Distribution(store: false, platform: p), 'AI Agent', 'AI Agent'),
+        (Distribution(store: true, platform: p), 'AI Agent', 'AI Agent'),
+      ],
+      (const Distribution(store: true, platform: null, brandNative: true), 'AI Agent', 'AI Agent'),
+      if (!storeBuild) ...[
+        (const Distribution(store: false, platform: null), 'Agent Flutter', 'Agent'),
+        (
+          const Distribution(store: false, platform: null, brandNative: true),
+          'Agent Flutter',
+          'Agent',
+        ),
+      ],
+    ];
+    for (final (d, wide, narrow) in cases) {
+      await pumpApp(tester, h, distribution: d, size: const Size(800, 900));
+      expect(appName(tester), wide, reason: '${d.platform} store ${d.store}');
+      await pumpApp(tester, h, distribution: d, size: const Size(390, 844));
+      expect(appName(tester), narrow, reason: '${d.platform} store ${d.store} narrow');
+    }
   });
 
   testWidgets('skills: switched off, added from a file after a review, removed', (tester) async {
