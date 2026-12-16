@@ -56,6 +56,10 @@ import 'search/embed.dart';
 import 'search/index.dart';
 import 'search/semantic.dart';
 import 'search/semantic_ui.dart';
+import 'search/device/catalog.dart';
+import 'search/device/device_ui.dart';
+import 'search/device/model.dart';
+import 'search/device/platform.dart';
 import 'search/tools.dart';
 import 'backup/backup_section.dart';
 import 'backup/io.dart';
@@ -98,6 +102,7 @@ class DemoDeps {
     this.modelClient,
     this.listOnOpen = true,
     this.pdf,
+    this.embeddingModel,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
 
@@ -124,6 +129,10 @@ class DemoDeps {
 
   /// The models on this device with their picker (llama.cpp, off the web).
   final DeviceModels? models;
+
+  /// Search by meaning's model on this device (multilingual-e5-small on ONNX Runtime,
+  /// `search/device/`): null where this build runs none - no "On this device" there.
+  final DeviceModelController? embeddingModel;
 
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
@@ -334,6 +343,10 @@ class DemoAppState extends State<DemoApp> {
     _deps.mcp.addListener(_changed);
     _deps.device?.addListener(_changed);
     _deps.models?.addListener(_changed);
+    // Search by meaning's model on this device: its state read now, and followed - a model
+    // deleted turns search by meaning off, one whole on the device lets it embed.
+    _deps.embeddingModel?.addListener(_embeddingModelChanged);
+    unawaited(_deps.embeddingModel?.refresh());
     _deps.models?.device.addListener(_changed);
     _listings.addListener(_listingsChanged);
     _facts.addListener(_factsChanged);
@@ -670,6 +683,11 @@ class DemoAppState extends State<DemoApp> {
         unawaited(_refresh(p).catchError((Object _) {}));
       }
     }
+  }
+
+  void _embeddingModelChanged() {
+    if (!mounted || !_loaded) return;
+    setState(_settleSemantic);
   }
 
   void _changed() {
@@ -1200,6 +1218,22 @@ class DemoAppState extends State<DemoApp> {
   /// when it was turned on - never another by itself.
   SemanticResolution get _semantic {
     final provider = _settings.semanticProvider;
+    if (provider == deviceProvider) {
+      final device = _deps.embeddingModel;
+      final known = deviceEmbeddingModelOf(_settings.semanticModel);
+      // Saved for the device but no model of it here (this build runs none, or an unknown id):
+      // off, never a provider in its place.
+      if (device == null || known == null || known.id != device.model.id) {
+        return _settings.semanticSearch
+            ? const SemanticGone(SemanticOff('device'))
+            : const SemanticOffNow();
+      }
+      return resolveDeviceSemantic(
+        on: _settings.semanticSearch,
+        modelId: device.model.id,
+        phase: device.status.phase,
+      );
+    }
     final listing = provider.isEmpty ? null : _listings.of(provider);
     return resolveSemantic(
       on: _settings.semanticSearch,
@@ -1245,9 +1279,13 @@ class DemoAppState extends State<DemoApp> {
           if (mounted) _update({'semanticSearch': false, 'semanticOff': off.encode()});
         });
       case SemanticOn(:final provider, :final modelId):
-        final key = embeddingKey(provider, modelId);
+        final device = provider == deviceProvider ? _deps.embeddingModel : null;
+        final key = device != null
+            ? deviceEmbeddingKey(device.model)
+            : embeddingKey(provider, modelId);
         if (_semanticGiven == key) return;
-        final embedder = _embedderOf(provider, modelId);
+        // On this device: nothing leaves it, so no provider's consent is asked for.
+        final embedder = device != null ? device.embedder() : _embedderOf(provider, modelId);
         if (embedder == null) return;
         _semanticGiven = key;
         unawaited(_searchIndex.setSemantic(embedder));
@@ -1273,7 +1311,11 @@ class DemoAppState extends State<DemoApp> {
   /// Turn search by meaning on with [provider]'s [modelId] (or switch to it): the person allows
   /// that provider to receive their text first - a no changes nothing.
   Future<void> _semanticTo(String provider, String modelId) async {
-    if (!await _consentTo(Recipient.provider(provider, _nameOf(provider)))) return;
+    // The model on this device sends nothing: its download was what the person was asked about.
+    if (provider != deviceProvider &&
+        !await _consentTo(Recipient.provider(provider, _nameOf(provider)))) {
+      return;
+    }
     if (!mounted) return;
     _update({
       'semanticSearch': true,
@@ -1695,6 +1737,7 @@ class DemoAppState extends State<DemoApp> {
     _deps.mcp.removeListener(_changed);
     _deps.device?.removeListener(_changed);
     _deps.models?.removeListener(_changed);
+    _deps.embeddingModel?.removeListener(_embeddingModelChanged);
     _deps.models?.device.removeListener(_changed);
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
@@ -2520,7 +2563,8 @@ class DemoAppState extends State<DemoApp> {
     final on = _settings.semanticSearch;
     final connected = _cloudConnected;
     final saved = _settings.semanticProvider.isEmpty ? null : _settings.semanticProvider;
-    final provider = on
+    final device = _deps.embeddingModel;
+    final provider = on || (saved == deviceProvider && device != null)
         ? saved
         : resolveEmbeddingProvider(chosen: saved, operator: _inUse?.id, connected: connected);
     if (_settings.localSearch) unawaited(_searchIndex.refresh().catchError((Object _) {}));
@@ -2545,6 +2589,14 @@ class DemoAppState extends State<DemoApp> {
       onStop: _searchIndex.pause,
       onResume: _searchIndex.resume,
       onRetry: _searchIndex.retry,
+      device: device == null
+          ? null
+          : DeviceChoice(
+              controller: device,
+              runtimeNote: deviceRuntimeNote,
+              keptWhere: deviceKeptWhere,
+              onOpenLink: (href) => _openLink(href),
+            ),
     );
   }
 

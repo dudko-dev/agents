@@ -10,7 +10,8 @@
 // request a call, no retry (a retry is a second charge). A failure is a kind ([EmbedError]) -
 // never the provider's text, which can quote the key.
 //
-// The app's models on the device (e5, EmbeddingGemma) are not in the demo.
+// A model ON THIS DEVICE (the app's multilingual-e5-small; its EmbeddingGemma 2 is not in the demo
+// yet) makes vectors through `device/model.dart`'s embedder: nothing is sent for it.
 
 import 'dart:async';
 import 'dart:convert';
@@ -224,11 +225,12 @@ int embeddingTokens(String text) => estimateTokens(text);
 // ── on, off, unknown ────────────────────────────────────────────────────────────────────────
 
 /// Why it turned itself off, as the settings keep it for Settings to say (`semanticOff`): the
-/// saved provider gone, the saved model gone from its listing, or nothing saved at all.
+/// saved provider gone, the saved model gone from its listing, nothing saved at all, or the
+/// model on this device gone from it (`device`).
 class SemanticOff {
   const SemanticOff(this.reason, {this.provider, this.model});
 
-  /// 'provider' | 'model' | 'unsaved'
+  /// 'provider' | 'model' | 'unsaved' | 'device'
   final String reason;
   final String? provider;
   final String? model;
@@ -241,6 +243,7 @@ class SemanticOff {
     if (parts.length != 3) return null;
     final reason = parts[0];
     if (reason == 'unsaved') return const SemanticOff('unsaved');
+    if (reason == 'device') return const SemanticOff('device');
     if ((reason != 'provider' && reason != 'model') || !canEmbed(parts[1])) return null;
     return SemanticOff(reason, provider: parts[1], model: parts[2].isEmpty ? null : parts[2]);
   }
@@ -329,6 +332,24 @@ SemanticResolution resolveSemantic({
   return SemanticOn(saved, savedModel);
 }
 
+/// Who embeds on the device: the provider id saved for "On this device".
+const deviceProvider = 'device';
+
+/// The app's `resolveDeviceSemantic`: "Search by meaning" on with the model on this device saved.
+/// Its files whole on the device embed; while they are being checked (or downloaded again)
+/// nothing is made and nothing cleared; gone from the device, it turns OFF - never a fallback to a
+/// provider, which would send what the person chose to keep here.
+SemanticResolution resolveDeviceSemantic({
+  required bool on,
+  required String modelId,
+  required String phase,
+}) {
+  if (!on) return const SemanticOffNow();
+  if (phase == 'ready') return SemanticOn(deviceProvider, modelId);
+  if (phase == 'unknown' || phase == 'downloading') return const SemanticUnknown();
+  return const SemanticGone(SemanticOff('device'));
+}
+
 // ── the call ────────────────────────────────────────────────────────────────────────────────
 
 /// Why making vectors failed, as Settings says it (the app's `EmbedFailureKind`). `consent` is the
@@ -342,6 +363,8 @@ const embedFailureKinds = [
   'unusable',
   'failed',
   'consent',
+  'device-missing',
+  'device-failed',
 ];
 
 class EmbedError implements Exception {
@@ -364,6 +387,10 @@ abstract class Embedder {
     AbortSignal signal,
   );
 }
+
+/// Marks an embedder that runs ON THIS DEVICE (the app's `Embedder.local`): nothing is sent,
+/// nothing costs, no quota - the index applies no per-minute bound and counts no tokens.
+abstract class LocalEmbedder implements Embedder {}
 
 /// What a failed answer means for Settings: the status first, then the provider's word.
 String embedFailureOf(int status, String body) {

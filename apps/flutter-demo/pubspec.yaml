@@ -62,12 +62,17 @@ dependencies:
   # pdfium_flutter's pod PDFium's XCFramework on iOS / macOS; on the web pdfium.wasm ships with the
   # package. Every notice in the app's licences (lib/engines/pdf_licences.dart).
   pdfrx: ^3.7.0
+  # Search by meaning ON THIS DEVICE (lib/search/device/): the model's files checked by SHA-256 as
+  # they arrive (crypto, BSD-3-Clause), ONNX Runtime's C API through dart:ffi (ffi, BSD-3-Clause)
+  # off the web, the Cache API and a Web Worker on the web (web, BSD-3-Clause).
+  crypto: ^3.0.6
+  ffi: ^2.1.4
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_secure_storage: ^11.2.0
   flutter_test:
     sdk: flutter
-  crypto: ^3.0.6
   lints: ^6.1.0
   speech_to_text_platform_interface: ^2.5.0
 
@@ -95,3 +100,4 @@ flutter:
   # PDFium's notices and those of the libraries in it (`lib/engines/pdf_licences.dart`).
   assets:
     - assets/licences/pdfium/
+    - assets/licences/onnxruntime/

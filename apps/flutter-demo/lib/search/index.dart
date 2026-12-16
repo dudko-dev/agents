@@ -757,18 +757,20 @@ class LocalSearchIndex {
         _report(state: 'full');
         break;
       }
+      // On this device: nothing is sent, so no per-minute bound and nothing counted.
+      final local = e is LocalEmbedder;
       final batch = <String>[];
       var tokens = 0;
       for (final id in pending) {
         if (batch.length >= e.maxPerCall || batch.length >= room) break;
         final t = _tokens[id] ?? 0;
-        if (batch.isNotEmpty && tokens + t > EmbeddingLimits.tokensPerMinute) break;
+        if (!local && batch.isNotEmpty && tokens + t > EmbeddingLimits.tokensPerMinute) break;
         batch.add(id);
         tokens += t;
       }
       final controller = AbortController();
       _abort = controller;
-      final wait = _meter.until(tokens);
+      final wait = local ? Duration.zero : _meter.until(tokens);
       if (wait > Duration.zero) {
         _report(state: 'building');
         await _pause(wait, controller.signal);
@@ -781,10 +783,12 @@ class LocalSearchIndex {
       try {
         final r = await e.embed(texts, 'document', controller.signal);
         if (controller.signal.aborted) break;
-        _meter.add(r.tokens ?? tokens);
         _quotaWaits = 0;
-        _sent += r.tokens ?? tokens;
-        if (r.tokens == null) _estimated = true;
+        if (!local) {
+          _meter.add(r.tokens ?? tokens);
+          _sent += r.tokens ?? tokens;
+          if (r.tokens == null) _estimated = true;
+        }
         final made = <String, Float32List>{};
         for (var i = 0; i < batch.length; i++) {
           final v = i < r.vectors.length ? unitVector(r.vectors[i]) : null;
@@ -842,7 +846,9 @@ class LocalSearchIndex {
     final text = _cutQuery(query).trim();
     if (text.isEmpty) return null;
     final tokens = embeddingTokens(text);
-    if (!_meter.fits(tokens)) return null;
+    // On this device: nothing is sent, so no per-minute bound and nothing counted.
+    final local = e is LocalEmbedder;
+    if (!local && !_meter.fits(tokens)) return null;
     final controller = AbortController();
     final stop = _abort;
     final off = stop?.signal.addListener(controller.abort);
@@ -850,8 +856,10 @@ class LocalSearchIndex {
       final r = await e
           .embed([text], 'query', controller.signal)
           .timeout(const Duration(milliseconds: EmbeddingLimits.queryTimeoutMs));
-      _meter.add(r.tokens ?? tokens);
-      onUsage?.call(r.tokens ?? tokens);
+      if (!local) {
+        _meter.add(r.tokens ?? tokens);
+        onUsage?.call(r.tokens ?? tokens);
+      }
       final v = r.vectors.isEmpty ? null : unitVector(r.vectors.first);
       if (v == null || v.length != _vectors.dimensions || _embedder?.key != e.key) {
         throw const EmbedError('unusable');

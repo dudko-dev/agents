@@ -69,6 +69,17 @@ const main = async () => {
     }
     log(`the sandbox worker: ${seconds(at)}`)
   }
+  // Search by meaning's model on this device: onnxruntime-web's WebAssembly (the app's own pinned
+  // copy, each file checked by SHA-256) and its worker, into web/ort/ (git-ignored). Loaded only
+  // when the model first runs; the model itself is downloaded on the person's request, never here.
+  {
+    const at = Date.now()
+    const r = spawnSync(process.execPath, ['tool/ort_worker.mjs'], { cwd: app, stdio: 'inherit' })
+    if (r.error || r.status !== 0) {
+      throw new Error(`the ONNX Runtime worker failed (${r.error?.message ?? `exit ${r.status}`})`)
+    }
+    log(`the ONNX Runtime worker: ${seconds(at)}`)
+  }
   // A build left from before is never what gets mounted.
   rmSync(OUT, { recursive: true, force: true })
   step('flutter build web', [
@@ -90,6 +101,9 @@ const main = async () => {
     'sqlite/sql-worker.js',
     'sqlite/sqlite3.wasm',
     'sandbox/sandbox-worker.js',
+    'ort/e5-worker.js',
+    'ort/ort.wasm.bundle.min.mjs',
+    'ort/ort-wasm-simd-threaded.wasm.gz',
   ]) {
     if (!existsSync(resolve(OUT, file))) throw new Error(`the build has no ${file} (${OUT})`)
   }

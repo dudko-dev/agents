@@ -1,0 +1,257 @@
+// "Search by meaning" ON THIS DEVICE (the app's `device-models/models.ts`): the one embedding model
+// the demo offers - multilingual-e5-small, the app's pinned files at the app's pinned commit, each
+// with its size and SHA-256 - and how its input and output are shaped as the app's are (the
+// `query: ` / `passage: ` prefixes, a text in pieces that fit the model's 512 tokens whole, mean
+// pooling of the last hidden state over the attention mask, unit length).
+
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import '../embed.dart' show embeddingTokens;
+
+/// Where every model file comes from (the app's `MODEL_HOST`).
+const modelHost = 'https://huggingface.co';
+
+class DeviceModelFile {
+  const DeviceModelFile(this.path, this.bytes, this.sha256);
+
+  /// The file's path in the repository at the revision.
+  final String path;
+  final int bytes;
+
+  /// Its SHA-256, lower-case hex.
+  final String sha256;
+}
+
+class DeviceEmbeddingModel {
+  const DeviceEmbeddingModel({
+    required this.id,
+    required this.label,
+    required this.repo,
+    required this.revision,
+    required this.license,
+    required this.licenseUrl,
+    required this.licenseHolder,
+    required this.files,
+    required this.dimensions,
+  });
+
+  /// The app's model id (part of the vectors' key).
+  final String id;
+  final String label;
+
+  /// The Hugging Face repository and the 40-digit commit its files are read at.
+  final String repo;
+  final String revision;
+  final String license;
+  final String licenseUrl;
+
+  /// Whose model it is (the licence's holder, as its model card says).
+  final String licenseHolder;
+  final List<DeviceModelFile> files;
+  final int dimensions;
+
+  /// Every file's bytes: what the consent says and what it must hold.
+  int get bytes => files.fold(0, (n, f) => n + f.bytes);
+
+  DeviceModelFile file(String path) => files.firstWhere((f) => f.path == path);
+}
+
+/// multilingual-e5-small (MIT, by intfloat), the app's ONNX export of it (Xenova's), its 8-bit
+/// weights - the app's `DEVICE_MODELS['multilingual-e5-small']`, sizes and hashes as the app pins
+/// them (checked against the files at that commit).
+const e5Small = DeviceEmbeddingModel(
+  id: 'multilingual-e5-small',
+  label: 'multilingual-e5-small',
+  repo: 'Xenova/multilingual-e5-small',
+  revision: '761b726dd34fb83930e26aab4e9ac3899aa1fa78',
+  license: 'MIT',
+  licenseUrl: 'https://huggingface.co/intfloat/multilingual-e5-small',
+  licenseHolder: 'intfloat/multilingual-e5-small',
+  dimensions: 384,
+  files: [
+    DeviceModelFile(
+      'config.json',
+      658,
+      'cb99455288675345e1a4f411438d5d0adbba5fbd3a67ea4fb03c015433b996c1',
+    ),
+    DeviceModelFile(
+      'tokenizer_config.json',
+      443,
+      'a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b',
+    ),
+    DeviceModelFile(
+      'tokenizer.json',
+      17082730,
+      '0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39',
+    ),
+    DeviceModelFile(
+      'onnx/model_quantized.onnx',
+      118308185,
+      'f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193',
+    ),
+  ],
+);
+
+/// The models "On this device" lists for search by meaning (the app also lists EmbeddingGemma 2,
+/// which the demo does not offer yet).
+const deviceEmbeddingModels = [e5Small];
+
+DeviceEmbeddingModel? deviceEmbeddingModelOf(String? id) =>
+    deviceEmbeddingModels.where((m) => m.id == id).firstOrNull;
+
+/// The tokenizer and the weights, as the runtime reads them.
+const e5TokenizerPath = 'tokenizer.json';
+const e5OnnxPath = 'onnx/model_quantized.onnx';
+
+/// A file's address: `https://huggingface.co/<repo>/resolve/<commit>/<path>` (the app's
+/// `modelFileUrl`).
+String modelFileUrl(DeviceEmbeddingModel model, String path) =>
+    '$modelHost/${model.repo}/resolve/${model.revision}/$path';
+
+/// What the vectors of a model on this device are stored under (the app's `DEVICE_EMBEDDING_KEY`):
+/// another revision is another key, so its vectors are made again.
+String deviceEmbeddingKey(DeviceEmbeddingModel model) =>
+    'device|${model.id}@${model.revision}|${model.dimensions}';
+
+/// A size as the app writes it (`formatBytes`, English): 658 bytes, 17 kB, 129.1 MB, 1.2 GB.
+String formatModelSize(int bytes) {
+  String one(double v) {
+    final r = (v * 10).round() / 10;
+    final s = r == r.roundToDouble() ? '${r.round()}' : '$r';
+    return s.replaceAllMapped(RegExp(r'^(\d+)(\d{3})'), (m) => '${m[1]},${m[2]}');
+  }
+
+  if (bytes < 1024) return bytes == 1 ? '1 byte' : '$bytes bytes';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} kB';
+  if (bytes < 1024 * 1024 * 1024) return '${one(bytes / (1024 * 1024))} MB';
+  return '${one(bytes / (1024 * 1024 * 1024))} GB';
+}
+
+// ── the input and the output, as the app's ──
+
+/// e5 needs a prefix on every text (the app's `e5Input`): `query: ` for what is searched for,
+/// `passage: ` for what is searched in.
+String e5Input(String purpose, String text) => '${purpose == 'query' ? 'query' : 'passage'}: $text';
+
+/// How much text one e5 input may carry so that nothing of it is cut (the app's `E5_WINDOW`,
+/// measured there): 1,000 characters and 480 tokens by the core's estimate.
+const e5WindowChars = 1000;
+const e5WindowTokens = 480;
+
+/// Texts one call carries to the model (the app's `DEVICE_EMBED_BATCH`): small, so the work yields
+/// between batches.
+const deviceEmbedBatch = 8;
+
+/// A text in pieces that each fit the window, cut at a space where there is one (the app's
+/// `splitForWindow`): together they are the whole text. A text that fits is one piece.
+List<String> splitForWindow(
+  String text, {
+  int maxChars = e5WindowChars,
+  int maxTokens = e5WindowTokens,
+}) {
+  bool fits(String s) => s.length <= maxChars && embeddingTokens(s) <= maxTokens;
+  if (fits(text)) return [text];
+  final pieces = <String>[];
+  var rest = text;
+  while (rest.isNotEmpty) {
+    if (fits(rest)) {
+      pieces.add(rest);
+      break;
+    }
+    var lo = 1;
+    var hi = math.min(rest.length, maxChars);
+    while (lo < hi) {
+      final mid = (lo + hi + 1) ~/ 2;
+      if (fits(rest.substring(0, mid))) {
+        lo = mid;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    final space = lo - 1 < 0 ? -1 : rest.lastIndexOf(' ', lo - 1);
+    final cut = space > lo / 2 ? space + 1 : lo;
+    pieces.add(rest.substring(0, cut));
+    rest = rest.substring(cut);
+  }
+  return pieces;
+}
+
+/// The mean of unit vectors, of unit length again (the app's `meanVector`: a text's vector from
+/// its pieces').
+List<double> meanVector(List<List<double>> vectors) {
+  if (vectors.length == 1) return vectors.first;
+  final out = List<double>.filled(vectors.isEmpty ? 0 : vectors.first.length, 0);
+  for (final v in vectors) {
+    for (var i = 0; i < out.length; i++) {
+      out[i] += i < v.length ? v[i] : 0;
+    }
+  }
+  var norm = 0.0;
+  for (final x in out) {
+    norm += x * x;
+  }
+  norm = math.sqrt(norm);
+  if (norm == 0) norm = 1;
+  return [for (final x in out) x / norm];
+}
+
+/// A batch of id lists as the model takes it: padded with [padId] to the longest, the attention
+/// mask 1 over the ids and 0 over the padding (the pipeline's `padding: true`).
+({Int64List ids, Int64List mask, int rows, int columns}) padBatch(
+  List<List<int>> batch, {
+  required int padId,
+}) {
+  final columns = batch.fold(0, (n, ids) => ids.length > n ? ids.length : n);
+  final ids = Int64List(batch.length * columns);
+  final mask = Int64List(batch.length * columns);
+  for (var r = 0; r < batch.length; r++) {
+    for (var c = 0; c < columns; c++) {
+      final at = r * columns + c;
+      if (c < batch[r].length) {
+        ids[at] = batch[r][c];
+        mask[at] = 1;
+      } else {
+        ids[at] = padId;
+      }
+    }
+  }
+  return (ids: ids, mask: mask, rows: batch.length, columns: columns);
+}
+
+/// The last hidden state (`rows × columns × dims`) averaged over each row's mask, then of unit
+/// length (the pipeline's `pooling: 'mean', normalize: true`).
+List<List<double>> meanPool(
+  Float32List hidden,
+  Int64List mask, {
+  required int rows,
+  required int columns,
+  required int dims,
+}) {
+  if (hidden.length != rows * columns * dims || mask.length != rows * columns) {
+    throw ArgumentError('the model answered another shape');
+  }
+  final out = <List<double>>[];
+  for (var r = 0; r < rows; r++) {
+    final sum = List<double>.filled(dims, 0);
+    var count = 0;
+    for (var c = 0; c < columns; c++) {
+      if (mask[r * columns + c] == 0) continue;
+      count++;
+      final base = (r * columns + c) * dims;
+      for (var d = 0; d < dims; d++) {
+        sum[d] += hidden[base + d];
+      }
+    }
+    var norm = 0.0;
+    for (var d = 0; d < dims; d++) {
+      sum[d] /= count == 0 ? 1 : count;
+      norm += sum[d] * sum[d];
+    }
+    norm = math.sqrt(norm);
+    // The pipeline divides by the norm, at least 1e-12 (`normalize`'s eps).
+    final by = norm < 1e-12 ? 1e-12 : norm;
+    out.add([for (final x in sum) x / by]);
+  }
+  return out;
+}

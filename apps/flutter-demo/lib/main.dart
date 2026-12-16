@@ -18,6 +18,10 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:material_ui/material_ui.dart';
 
 import 'demo_app.dart';
+import 'search/device/catalog.dart';
+import 'search/device/licences.dart';
+import 'search/device/model.dart';
+import 'search/device/platform.dart';
 import 'device_models.dart';
 import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
@@ -72,6 +76,8 @@ Future<void> main() async {
   registerJsEngineLicences();
   // PDFium's notices (its libraries' too): the PDF engine, on every platform.
   registerPdfLicences();
+  // ONNX Runtime's notices and the on-device embedding model's licence.
+  registerDeviceModelLicences();
   final db = await openAgentDatabase(name: 'dudko-agent-demo.db');
   final redirect = _mcpRedirect();
   final host = nativeDeviceHost();
@@ -117,6 +123,17 @@ Future<void> main() async {
         pickSkillFile: pickSkillFile,
         saveBackup: saveBackupFile,
         pickBackup: pickBackupFile,
+        // Search by meaning on this device: multilingual-e5-small, downloaded only on the
+        // person's yes (its size, its source, its licence), run by ONNX Runtime off the UI
+        // isolate (a worker on the web). None where this build has no runtime for it.
+        embeddingModel: deviceRuntimeOffered()
+            ? DeviceModelController(
+                model: e5Small,
+                store: openDeviceModelStore,
+                fetch: deviceModelFetch(),
+                engineOf: deviceEngine,
+              )
+            : null,
       ),
     ),
   );

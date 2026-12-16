@@ -200,7 +200,16 @@ package, six private apps and private examples (with their shared package):
   as WAV, Linux through `parecord`; nothing beyond those entries), the provider's consent before
   a recording goes - and a Listen button - the device's voices (`flutter_tts`, MIT;
   speech-dispatcher's `spd-say` run as a program on Linux) or a provider's voice played by
-  `audioplayers` (MIT). Its nx targets are `flutter:*`;
+  `audioplayers` (MIT) - and search by meaning ON THIS DEVICE (`lib/search/device/`):
+  multilingual-e5-small (MIT) pinned as the app's entry (revision, sizes, SHA-256), downloaded
+  from `huggingface.co` only after its consent (a security boundary: a `guard:` test per line in
+  `test/device_embedding_test.dart`, mutation-checked), the XLM-R Unigram tokenizer in Dart held to
+  the app's by fixtures (`tool/gen_e5.mjs`, its `--check` in `flutter:gen-check`), run by ONNX
+  Runtime (MIT) off the UI isolate - the demo's own `dart:ffi` binding over the C API with
+  Microsoft's binaries ONLY, pinned by SHA-256 (GitHub releases for Linux / Windows in
+  `linux|windows/onnxruntime.cmake`, the Maven AAR for Android; not offered on iOS / macOS yet),
+  onnxruntime-web's WebAssembly in a worker on the web (`tool/ort_worker.mjs` copies the app's
+  pinned copy into git-ignored `web/ort/`, loaded only when the model first runs). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
   Android, iOS, macOS and Windows. Its web build is a page of the site, https://agent.dudko.dev/app-flutter/,
   compiled by the SITE's build (`apps/site/scripts/flutter-demo.mjs`, below): `web/index.html` is

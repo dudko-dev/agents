@@ -1,0 +1,28 @@
+import 'catalog.dart';
+import 'download.dart';
+import 'engine.dart';
+import 'engine_web.dart';
+import 'store_web.dart';
+
+/// The model's files (the Cache API).
+Future<ModelFileStore> openDeviceModelStore() async => CacheModelStore();
+
+ModelFetch deviceModelFetch() => browserModelFetch();
+
+E5Engine deviceEngine(DeviceEmbeddingModel model, ModelFileStore store) =>
+    webEngine(model, store as CacheModelStore);
+
+/// The web build carries onnxruntime-web's WebAssembly (`web/ort/`, loaded on first use).
+bool deviceRuntimeOffered() => true;
+
+/// The runtime's part of the consent (the app's words): onnxruntime-web from this site, its size
+/// as `tool/ort_worker.mjs` writes it (the gzipped WebAssembly, the bundle and the worker).
+String get deviceRuntimeNote =>
+    'Its runtime (${formatModelSize(ortWebRuntimeBytes)}) comes from this site.';
+
+/// What `web/ort/` holds, in bytes - `tool/ort_worker.mjs` fails when its files are more than 1 %
+/// away from this, so the consent never says a stale size.
+const ortWebRuntimeBytes = 3773320;
+
+/// Where the files are kept, as the consent says it (the app's words).
+const deviceKeptWhere = 'kept in this browser on this device';
