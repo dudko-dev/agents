@@ -799,6 +799,9 @@ Settings → MCP servers: an address (Streamable HTTP), a name (the prefix of it
   never stores a page, so the answer's `?code=` is never cached); the answer is taken out of the
   address before anything else runs.
 
+The app names itself to every server the same way, "Agent (agent.dudko.dev)": in the MCP
+handshake, in that client document and in a dynamic registration.
+
 Each server has a switch (off: not connected, its tools not the assistant's), "Refresh tools"
 while it is connected (its tools, skills and apps listed again over the same connection: no new
 handshake or sign-in; a chat that is answering keeps the tools it has until it finishes - and a

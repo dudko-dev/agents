@@ -1755,7 +1755,11 @@ its own.
   redirects refused; `connectProblem`: a failure as a catalog sentence, never "Failed to
   fetch"), `manager` (the ONE module that imports the core's `./mcp`: a singleton owning the
   list, one connection per server, header values written to and read from the vault only, OAuth
-  through the core's `BrowserOAuthProvider` on `VaultOAuthStorage`; `sync`: the list as stored,
+  through the core's `BrowserOAuthProvider` on `VaultOAuthStorage`; ONE name to a server,
+  `servers.ts`' `MCP_CLIENT_NAME` ("Agent (agent.dudko.dev)": `initialize`'s clientInfo, a dynamic
+  registration's client_name, `public/oauth/client.json`'s - `tests/mcp.test.ts` holds the three
+  equal; the agent config's `clientName` `agent.dudko.dev/app` is an id - its OpenAI-compatible
+  provider's name and prompt-cache key - not this); `sync`: the list as stored,
   read again on another tab's change and before every change of this tab's - a server that left
   it is closed here, its secrets left alone; an `oauth` notice connects a server that waits for
   a sign-in; `refresh`: "Refresh tools" on a connected server - the core's `refreshServer` over
