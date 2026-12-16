@@ -103,7 +103,7 @@ class _Scenes {
     await waitIdle();
     await tap(find.textContaining(RegExp(r'^3 steps · ')));
     await pumpFor(const Duration(seconds: 2));
-    await reveal(find.text(tripRequest), 0.0);
+    await toTop(find.textContaining(RegExp(r'^3 steps · ')));
     await shot('01-chat-plan');
 
     await send(pictureRequest);
@@ -164,6 +164,25 @@ class _Scenes {
       alignment: alignment,
       duration: const Duration(milliseconds: 300),
     );
+    await pumpFor(const Duration(milliseconds: 800));
+  }
+
+  /// Scrolls the list that holds [inside] to its first item (the transcript builds lazily, so
+  /// an item scrolled away may not be in the tree to reveal).
+  Future<void> toTop(Finder inside) async {
+    await waitFor(inside);
+    final position = find
+        .ancestor(of: inside.first, matching: find.byType(Scrollable))
+        .evaluate()
+        .map((e) => (e as StatefulElement).state as ScrollableState)
+        .firstWhere((s) => s.position.axis == Axis.vertical)
+        .position;
+    final reversed = position.axisDirection == AxisDirection.up;
+    // A lazy list learns its extent as it builds: jump until the end stays put.
+    for (var i = 0; i < 6; i++) {
+      position.jumpTo(reversed ? position.maxScrollExtent : position.minScrollExtent);
+      await pumpFor(const Duration(milliseconds: 300));
+    }
     await pumpFor(const Duration(milliseconds: 800));
   }
 
