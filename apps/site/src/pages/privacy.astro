@@ -221,6 +221,10 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
           <strong>Internet</strong>: to reach the AI provider, the MCP servers and the sites you set
           up.
         </li>
+        <li>
+          <strong>Network state</strong> (Android): declared by ONNX Runtime's library, which runs
+          the search model on the device; the app does not read it.
+        </li>
       </ul>
       <p>
         The Chrome extension's access to your tabs and pages is described{' '}
@@ -275,6 +279,16 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         system's secure storage (above), everything else in a database in the app's private folder,
         and downloaded models in that folder too. It talks only to the providers, servers and sites
         you set up. It contains no analytics, advertising or crash-reporting library.
+      </p>
+      <p>
+        <strong>Search by meaning on this device</strong> (Settings → Memory, off until you turn it
+        on): instead of a provider's embeddings you can choose "On this device". Its model,
+        multilingual-e5-small (129.1 MB), is downloaded from Hugging Face (<code>huggingface.co</code>)
+        only after you allow it - the request carries nothing of your chats or files - checked by
+        its size and SHA-256 and kept in the app's folder; Delete under "Manage downloads" removes
+        it. It runs with ONNX Runtime, which comes with the app (in the Flutter web build, from this
+        site): the text of your files and chats is turned into vectors on the device and sent
+        nowhere for it.
       </p>
 
       <h3 id="chrome">The Chrome extension</h3>

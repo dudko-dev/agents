@@ -86,6 +86,14 @@ test('the built page: its base, its words without the canvas, no service worker,
   assert.match(bootstrap, /flutter-first-frame/)
   for (const file of ['main.dart.wasm', 'main.dart.mjs', 'main.dart.js', 'canvaskit/skwasm.wasm'])
     assert.ok(existsSync(join(here, file)), file)
+  // Search by meaning's runtime on the device, served from the demo's own origin: the worker and
+  // onnxruntime-web's files tool/ort_worker.mjs pins (never a CDN).
+  for (const file of [
+    'ort/e5-worker.js',
+    'ort/ort.wasm.bundle.min.mjs',
+    'ort/ort-wasm-simd-threaded.wasm.gz',
+  ])
+    assert.ok(existsSync(join(here, file)), file)
 })
 
 test('guard: the manifest stays inside /app-flutter/ (the app at /app/ has its own scope)', () => {
@@ -106,7 +114,9 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   for (const [name] of sizes) assert.doesNotMatch(name, /\.symbols$|\.js\.map$/, name)
   const total = sizes.reduce((n, [, size]) => n + size, 0)
   // Measured: 38 MB in all (three renderers' engines; a visitor loads one), and 5.2 MB more for
-  // the PDF engine (pdfrx's pdfium.wasm, loaded only when a PDF is attached). Cloudflare's limit
+  // the PDF engine (pdfrx's pdfium.wasm, loaded only when a PDF is attached), 3.8 MB for search
+  // by meaning's runtime on the device (ort/: onnxruntime-web's WebAssembly gzipped, loaded only
+  // when the model first runs; the model itself is never part of the build). Cloudflare's limit
   // is 25 MiB a file; the app's own code is ~5 MB of wasm.
   assert.ok(total < 56 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)

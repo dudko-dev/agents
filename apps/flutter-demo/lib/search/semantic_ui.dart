@@ -2,8 +2,9 @@
 // (`ui/settings/MemorySection.tsx`' `SemanticSearch` over `CapabilityPicker`): what it does, the
 // switch (off until turned on), why it turned itself off, the provider and its embedding model
 // attached under it, what is sent where, the estimate, the switch to another model asked first,
-// and the progress with Stop / Resume / Try again. English as the app's `en.ts` (`ks.sem*`); the
-// app's model on this device is not in the demo.
+// and the progress with Stop / Resume / Try again; "On this device" among the providers, with its
+// model, its download (consent first) and "Manage downloads" (`device/device_ui.dart`). English as
+// the app's `en.ts` (`ks.sem*`).
 
 import 'package:dudko_agent/dudko_agent.dart' show ModelInfo;
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -12,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import '../app/controls.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
+import 'device/catalog.dart';
+import 'device/device_ui.dart';
 import 'embed.dart';
 import 'semantic.dart';
 import 'vectors.dart';
@@ -21,7 +24,7 @@ import 'vectors.dart';
 const semLead =
     'Also finds what you mean, not only the words you type: “the invoice from the plumber” can '
     'find a note about “payment for the pipe repair”. It needs a connected provider that makes '
-    'embeddings, and it is off until you turn it on.';
+    'embeddings, or a model downloaded to this device, and it is off until you turn it on.';
 const semOn = 'Search by meaning';
 const semNoProvider =
     'None of your connected providers makes embeddings here (Google, OpenAI, OpenRouter and Qwen '
@@ -83,6 +86,8 @@ const semFailure = {
       'the model sent vectors that cannot be kept (another size than asked for, or than the ones '
       'kept): choose another embedding model.',
   'failed': 'the provider’s answer could not be used.',
+  'device-missing': 'the model is not on this device any more.',
+  'device-failed': 'the model on this device could not run (the browser may be short of memory).',
   // The demo's own: the consent before anything goes to a provider (`privacy/`).
   'consent':
       'this provider is not allowed to receive your text (Settings → App and data → Your data).',
@@ -139,7 +144,11 @@ class SemanticSearch extends StatefulWidget {
     required this.onStop,
     required this.onResume,
     required this.onRetry,
+    this.device,
   });
+
+  /// "On this device" - absent where this build runs no model on the device.
+  final DeviceChoice? device;
 
   final bool on;
 
@@ -179,10 +188,84 @@ class _SemanticSearchState extends State<SemanticSearch> {
   /// On: another provider or model chosen, not switched to yet.
   ({String provider, String? model})? _draft;
 
+  /// "On this device" shown while nothing of it is the selection yet (its model not here).
+  var _deviceShown = false;
+
+  /// The device's model picked but not here: its download (consent first) attached to the picker.
+  var _pending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.device?.listenable.addListener(_onDevice);
+  }
+
   @override
   void didUpdateWidget(SemanticSearch old) {
     super.didUpdateWidget(old);
     if (!widget.on) _draft = null;
+    if (old.device?.controller != widget.device?.controller) {
+      old.device?.listenable.removeListener(_onDevice);
+      widget.device?.listenable.addListener(_onDevice);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.device?.listenable.removeListener(_onDevice);
+    super.dispose();
+  }
+
+  /// The device's model changed: a pending one whole on the device becomes the selection.
+  void _onDevice() {
+    final d = widget.device;
+    if (!mounted || d == null) return;
+    if (_pending && d.status.ready) {
+      _pending = false;
+      _selectDevice();
+    }
+    setState(() {});
+  }
+
+  /// The device's model, here, becomes the one shown (off) or switched to (on).
+  void _selectDevice() {
+    final d = widget.device!;
+    if (widget.on) {
+      _choose(deviceProvider, d.model.id);
+    } else {
+      widget.onSuggest(deviceProvider, d.model.id);
+    }
+  }
+
+  void _chooseProvider(String id) {
+    final d = widget.device;
+    setState(() => _pending = false);
+    if (id != deviceProvider || d == null) {
+      setState(() => _deviceShown = false);
+      if (widget.on) {
+        _choose(id, null);
+      } else {
+        widget.onSuggest(id, '');
+      }
+      return;
+    }
+    setState(() => _deviceShown = true);
+    if (d.status.ready) {
+      _selectDevice();
+    } else if (!widget.on) {
+      // Off, the provider is only shown: no model here yet turns on nothing.
+      widget.onSuggest(deviceProvider, '');
+    }
+  }
+
+  void _pickDevice() {
+    final d = widget.device!;
+    if (d.status.ready) {
+      setState(() => _pending = false);
+      _selectDevice();
+    } else {
+      setState(() => _pending = true);
+    }
   }
 
   void _choose(String provider, String? model) {
@@ -197,7 +280,17 @@ class _SemanticSearchState extends State<SemanticSearch> {
     final on = w.on;
     final able = w.connected.where(canEmbed).toList();
     final draft = _draft;
-    final provider = draft?.provider ?? w.provider;
+    final device = w.device;
+    final embeds = draft?.provider ?? w.provider;
+    final onDevice = device != null && embeds == deviceProvider;
+    final deviceReady = device != null && device.status.ready;
+    final deviceLabel = device?.model.label ?? '';
+    // The provider SHOWN: the selection's, or "On this device" while the person looks at it.
+    final shown = device != null && (onDevice || _deviceShown) ? deviceProvider : embeds;
+    final shownDevice = shown == deviceProvider;
+    // Only a model that is here is the one shown (off) or switched to (on).
+    final chosenDevice = onDevice && (deviceReady || on);
+    final provider = embeds == deviceProvider ? null : embeds;
     final listing = provider == null ? null : w.listingOf(provider);
     final listed = listing?.models ?? const <ModelInfo>[];
     final override = draft != null ? draft.model : (w.model.isEmpty ? null : w.model);
@@ -207,7 +300,7 @@ class _SemanticSearchState extends State<SemanticSearch> {
     final settled = provider != null && w.settled(provider);
     final unread = listing?.unread ?? false;
     final name = provider == null ? '' : w.nameOf(provider);
-    final unable = able.isEmpty;
+    final unable = able.isEmpty && device == null;
     final small = look.text(size: 14, color: look.muted).copyWith(height: 1.55);
     Widget label(String text) =>
         Text(text, style: look.text(weight: const FontWeight(550)).copyWith(height: 1.55));
@@ -243,20 +336,27 @@ class _SemanticSearchState extends State<SemanticSearch> {
                 key: const ValueKey('semantic-switch'),
                 label: semOn,
                 value: on && !unable,
-                onChanged: unable || (!on && (provider == null || pick == null))
+                onChanged:
+                    unable || (!on && !(onDevice ? deviceReady : provider != null && pick != null))
                     ? null
                     : (next) {
                         if (!next) return w.onOff();
-                        if (provider != null && pick != null) w.onTurnOn(provider, pick.model.id);
+                        if (onDevice) {
+                          if (deviceReady) w.onTurnOn(deviceProvider, device.model.id);
+                        } else if (provider != null && pick != null) {
+                          w.onTurnOn(provider, pick.model.id);
+                        }
                       },
               ),
               if (stopped != null)
                 AppNote(key: const ValueKey('semantic-stopped'), switch (stopped.reason) {
                   'unsaved' => semOffUnsaved,
+                  'device' => semOffDevice,
                   'model' => semOffModel(w.nameOf(stopped.provider ?? ''), stopped.model ?? ''),
                   _ => semOffProvider(w.nameOf(stopped.provider ?? '')),
                 }),
-              if (unable) const AppNote(semNoProvider, key: ValueKey('semantic-unable')),
+              // No provider that embeds: said - and the model on this device is still offered.
+              if (able.isEmpty) const AppNote(semNoProvider, key: ValueKey('semantic-unable')),
               if (!unable)
                 Gapped(
                   gap: 8,
@@ -268,28 +368,93 @@ class _SemanticSearchState extends State<SemanticSearch> {
                         SelectBox<String>(
                           key: const ValueKey('semantic-provider'),
                           app: true,
-                          value: provider ?? '',
+                          value: shown ?? '',
                           semanticLabel: 'Provider',
                           options: [
-                            if (provider == null) const SelectOption('', 'Choose a provider…'),
+                            if (shown == null) const SelectOption('', 'Choose a provider…'),
                             for (final id in [
                               if (provider != null && !able.contains(provider)) provider,
                               ...able,
                             ])
                               SelectOption(id, w.nameOf(id)),
+                            if (device != null) const SelectOption(deviceProvider, odTitle),
                           ],
                           onChanged: (id) {
                             if (id.isEmpty) return;
-                            if (on) {
-                              _choose(id, null);
-                            } else {
-                              w.onSuggest(id, '');
-                            }
+                            _chooseProvider(id);
                           },
                         ),
                       ],
                     ),
-                    if (provider != null && candidates.isNotEmpty)
+                    if (shownDevice && device != null) ...[
+                      attached([
+                        Gapped(
+                          gap: 6,
+                          children: [
+                            label(semModel),
+                            SelectBox<String>(
+                              key: const ValueKey('semantic-device-model'),
+                              app: true,
+                              value: _pending || chosenDevice ? device.model.id : '',
+                              semanticLabel: semModel,
+                              options: [
+                                if (!chosenDevice && !_pending) const SelectOption('', pickChoose),
+                                SelectOption(
+                                  device.model.id,
+                                  deviceRowText(device.model, device.status, chosen: chosenDevice),
+                                ),
+                              ],
+                              onChanged: (id) {
+                                if (id.isNotEmpty) _pickDevice();
+                              },
+                            ),
+                          ],
+                        ),
+                      ]),
+                      if (onDevice &&
+                          !_pending &&
+                          !deviceReady &&
+                          on &&
+                          device.status.phase != 'unknown' &&
+                          device.status.phase != 'downloading')
+                        // The model chosen went away: said, with ONE click to download it again.
+                        Gapped(
+                          key: const ValueKey('semantic-needs'),
+                          gap: 8,
+                          children: [
+                            AppNote(pickNeedsNote(deviceLabel)),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: AppButton(
+                                key: const ValueKey('semantic-redownload'),
+                                label: pickRedownload(formatModelSize(device.model.bytes)),
+                                primary: true,
+                                onPressed: () => setState(() => _pending = true),
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (_pending)
+                        Gapped(
+                          key: const ValueKey('semantic-pending'),
+                          gap: 8,
+                          children: [
+                            DeviceDownloadCard(
+                              device: device,
+                              onCancel: () => setState(() => _pending = false),
+                            ),
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: LinkLine(
+                                pickKeep,
+                                key: const ValueKey('semantic-keep'),
+                                onTap: () => setState(() => _pending = false),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                    if (!shownDevice && provider != null && candidates.isNotEmpty)
                       attached([
                         Gapped(
                           gap: 6,
@@ -325,9 +490,13 @@ class _SemanticSearchState extends State<SemanticSearch> {
                         if (auto == null && pick == null)
                           AppNote(semNoAuto(name), key: const ValueKey('semantic-no-auto')),
                       ]),
-                    if (provider != null && settled && candidates.isEmpty && !unread)
+                    if (!shownDevice &&
+                        provider != null &&
+                        settled &&
+                        candidates.isEmpty &&
+                        !unread)
                       AppNote(semNoModel(name), key: const ValueKey('semantic-no-model')),
-                    if (provider != null && settled && unread)
+                    if (!shownDevice && provider != null && settled && unread)
                       Gapped(
                         key: const ValueKey('semantic-unread'),
                         gap: 8,
@@ -344,13 +513,28 @@ class _SemanticSearchState extends State<SemanticSearch> {
                       ),
                   ],
                 ),
+              if (!unable && shownDevice)
+                onDevice && deviceReady
+                    ? AppNote(odSemNote(deviceLabel), key: const ValueKey('semantic-sends-device'))
+                    : Text(
+                        pickDeviceLead,
+                        key: const ValueKey('semantic-device-first'),
+                        style: small,
+                      ),
+              if (!unable &&
+                  device != null &&
+                  (shownDevice || onDevice) &&
+                  (deviceReady || device.status.phase == 'stopped'))
+                DeviceManage(device: device),
               if (!unable && provider != null && pick != null && draft == null)
                 AppNote(semSends(name, pick.model.label), key: const ValueKey('semantic-sends')),
-              if (!unable && draft != null && pick != null)
+              if (!unable && draft != null && provider != null && pick != null)
                 AppNote(
                   semSwitchAsk(name, pick.model.label),
                   key: const ValueKey('semantic-switch-ask'),
                 ),
+              if (!unable && draft != null && onDevice)
+                AppNote(odSemSwitchAsk(deviceLabel), key: const ValueKey('semantic-switch-ask')),
               if (!unable && estimate != null && tokens > 0)
                 Text(
                   estimate.usd != null
@@ -366,9 +550,16 @@ class _SemanticSearchState extends State<SemanticSearch> {
                   children: [
                     AppButton(
                       key: const ValueKey('semantic-switch-confirm'),
-                      label: semSwitch,
+                      label: onDevice ? odSemSwitch : semSwitch,
                       primary: true,
-                      onPressed: provider == null || pick == null
+                      onPressed: onDevice
+                          ? (!deviceReady
+                                ? null
+                                : () {
+                                    setState(() => _draft = null);
+                                    w.onTurnOn(deviceProvider, device.model.id);
+                                  })
+                          : provider == null || pick == null
                           ? null
                           : () {
                               setState(() => _draft = null);

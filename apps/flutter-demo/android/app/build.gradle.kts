@@ -1,4 +1,5 @@
 import java.io.FileInputStream
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -88,3 +89,30 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// ONNX Runtime (MIT, Microsoft) for search by meaning's model on this device: Microsoft's own AAR
+// from Maven Central, pinned by version AND by the SHA-256 of the file Gradle resolved - a
+// different file fails the build (`checkOnnxRuntime`). The app opens its libonnxruntime.so
+// through dart:ffi (lib/search/device/engine_native.dart); the Java API is not used.
+val onnxRuntime = "com.microsoft.onnxruntime:onnxruntime-android:1.31.1"
+val onnxRuntimeSha256 = "d4d50660300ed2c4f38ffdfd5ab5bfa3a22f995f282dda24f42ea3ea55467b49"
+
+dependencies {
+    implementation(onnxRuntime)
+}
+
+val checkOnnxRuntime by tasks.registering {
+    val aar = configurations.detachedConfiguration(dependencies.create("$onnxRuntime@aar"))
+        .apply { isTransitive = false }
+    inputs.files(aar)
+    doLast {
+        val file = aar.singleFile
+        val sha = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        if (sha != onnxRuntimeSha256) {
+            throw GradleException("$onnxRuntime is not the pinned file: ${file.name} is $sha")
+        }
+    }
+}
+
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(checkOnnxRuntime) }

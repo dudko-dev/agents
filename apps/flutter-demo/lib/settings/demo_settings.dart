@@ -392,7 +392,7 @@ bool _valid(String key, Object? value) => switch (key) {
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'imageProvider' => value == '' || _oneOf(value, imageProviderIds),
   'semanticProvider' =>
-    value == '' || _oneOf(value, const ['google', 'openai', 'openrouter', 'qwen']),
+    value == '' || _oneOf(value, const ['google', 'openai', 'openrouter', 'qwen', 'device']),
   'semanticModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'semanticOff' => value is String && value.length <= 300 && findSecret(value) == null,
   'imageModel' => value is String && value.length <= 200 && findSecret(value) == null,

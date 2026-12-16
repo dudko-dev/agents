@@ -46,8 +46,8 @@ abstract final class EmbeddingLimits {
 /// The lowest cosine similarity a chunk may have to count as found by meaning, per model (the
 /// key of the vectors). A JUDGMENT from the ranges the providers' models are reported to give,
 /// not measured here, each erring high - on "nothing found" rather than on unrelated hits (the
-/// app's `SEMANTIC_FLOORS`, where each figure's reason is written down). The app's models on the
-/// device are not in the demo.
+/// app's `SEMANTIC_FLOORS`, where each figure's reason is written down), the model on this device
+/// (multilingual-e5-small, whose similarities sit high: 0.8) among them.
 final List<({RegExp match, double floor})> semanticFloors = [
   (match: RegExp(r'^google\|gemini-embedding-'), floor: 0.65),
   (match: RegExp(r'^openai\|text-embedding-ada-002\|'), floor: 0.8),
@@ -59,6 +59,7 @@ final List<({RegExp match, double floor})> semanticFloors = [
   (match: RegExp(r'^openrouter\|baai/bge-m3\|'), floor: 0.55),
   (match: RegExp(r'^openrouter\|intfloat/(?:multilingual-)?e5-'), floor: 0.8),
   (match: RegExp(r'^openrouter\|qwen/qwen3-embedding-'), floor: 0.5),
+  (match: RegExp(r'^device\|multilingual-e5-small[@|]'), floor: 0.8),
 ];
 
 /// A model not named in [semanticFloors]: the highest of the modern ones.

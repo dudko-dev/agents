@@ -1,0 +1,359 @@
+// "On this device" in search by meaning's picker, as the app draws it (`CapabilityPicker`'s device
+// rows, `DeviceModel` with its consent opened, "Manage downloads"): a model's row in words, the
+// download of the model picked - its consent first (the size, where from, where it is kept, the
+// licence; only its confirm downloads), then its progress with Stop, a stop or a failure said -
+// and the model on the device with Delete (asked first). English as the app's `en.ts` (`od.*`,
+// `pick.*`).
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/controls.dart';
+import '../../settings/controls.dart';
+import '../../settings/look.dart';
+import 'catalog.dart';
+import 'download.dart';
+import 'model.dart';
+
+// ── the app's words ──
+
+const odTitle = 'On this device';
+const pickChoose = 'Choose a model…';
+const pickChecking = 'Checking…';
+const pickDownloaded = 'Downloaded';
+String pickDownload(String size) => 'Download · $size';
+String pickDownloading(int percent) => 'Downloading $percent%';
+String pickNeedsDownload(String size) => 'Needs download · $size';
+String pickRedownload(String size) => 'Download again · $size';
+String pickNeedsNote(String model) =>
+    '$model is no longer on this device (deleted, or cleared by the browser). Nothing else is used '
+    'instead: download it again, or choose another.';
+const pickManage = 'Manage downloads';
+const pickKeep = 'Keep the current choice';
+const pickDeviceLead =
+    'Models on this device are free, and what they work on stays here. A model that is not '
+    'downloaded yet shows its size, licence and source first, and is chosen once the download is '
+    'done.';
+String odDownloading(String loaded, String total) => 'Downloading: $loaded of $total';
+const odStop = 'Stop';
+String odReady(String size) => 'Downloaded: $size on this device.';
+const odDelete = 'Delete the downloaded model';
+const odStopped =
+    'Stopped. The files that arrived whole are kept: downloading again goes on from there.';
+const odFailed = 'The download did not finish. Nothing broken is kept - try again.';
+String odConsentAsk(String model) => 'Download $model to this device?';
+
+/// The app's `od.consentWhat`, with where the files are kept and where the runtime comes from as
+/// this platform has them.
+String odConsentWhat(String size, {required String keptWhere, required String runtime}) =>
+    '$size from Hugging Face (huggingface.co), $keptWhere. It runs here: your recordings and the '
+    'text of your files and chats are not sent anywhere for it. What it makes goes on like '
+    'anything you write: a transcript into your message, the passages a search finds to the '
+    'chat’s model. $runtime';
+String odLicense(String license) => 'Licence: $license.';
+String odDownload(String size) => 'Download ($size)';
+String odStart(String size) => 'Download the model ($size)…';
+const odResume = 'Continue the download';
+String odSemNote(String model) =>
+    'The text of the indexed files and chats is turned into vectors by $model on this device: '
+    'nothing is sent to make them, and it is free. What a search finds still goes to the chat’s '
+    'model, as with any provider. The first time it takes a while.';
+String odSemSwitchAsk(String model) =>
+    'Switch to $model on this device? Your whole index is turned into vectors again by it - '
+    'nothing is sent, but it takes a while - and the vectors made so far are deleted.';
+const odSemSwitch = 'Switch and make again';
+String odDeleteAskSearch(String model, String size) =>
+    'Delete $model ($size) from this device? Search by meaning turns off and its vectors are '
+    'deleted. You can download it again and turn it back on.';
+const semOffDevice =
+    'Search by meaning turned itself off: its model is not on this device - deleted, cleared by '
+    'the browser, or this is another device (a backup does not carry it). Nothing was sent to a '
+    'provider, and the vectors were deleted. Download the model again to turn it back on.';
+
+/// "On this device" as search by meaning's picker sees it.
+class DeviceChoice {
+  const DeviceChoice({
+    required this.controller,
+    required this.runtimeNote,
+    required this.keptWhere,
+    required this.onOpenLink,
+  });
+  final DeviceModelController controller;
+
+  /// Where the runtime comes from, and where the files are kept, on this platform.
+  final String runtimeNote;
+  final String keptWhere;
+  final void Function(String href) onOpenLink;
+
+  DeviceEmbeddingModel get model => controller.model;
+  DeviceModelStatus get status => controller.status;
+  Listenable get listenable => controller;
+}
+
+/// A model's row in the picker, in words (the app's `deviceStateText`).
+String deviceRowText(DeviceEmbeddingModel model, DeviceModelStatus status, {required bool chosen}) {
+  final size = formatModelSize(model.bytes);
+  final state = switch (status.phase) {
+    'unknown' => pickChecking,
+    'ready' => pickDownloaded,
+    'downloading' => pickDownloading(
+      status.total == 0 ? 0 : (status.loaded * 100 / status.total).floor(),
+    ),
+    _ => chosen ? pickNeedsDownload(size) : pickDownload(size),
+  };
+  return '${model.label} · $state';
+}
+
+/// The licence's line: "Licence: MIT." and its holder, a link to the model card.
+class LicenceLine extends StatelessWidget {
+  const LicenceLine({super.key, required this.model, required this.onOpenLink});
+  final DeviceEmbeddingModel model;
+  final void Function(String href) onOpenLink;
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        Text(odLicense(model.license), style: look.text(size: 13, color: look.muted)),
+        LinkLine(model.licenseHolder, onTap: () => onOpenLink(model.licenseUrl)),
+      ],
+    );
+  }
+}
+
+/// The download of the model picked, attached to the picker (the app's `DeviceModel` with its
+/// consent opened): the consent first - only its confirm downloads - then the progress with Stop.
+class DeviceDownloadCard extends StatefulWidget {
+  const DeviceDownloadCard({super.key, required this.device, required this.onCancel});
+  final DeviceChoice device;
+
+  /// The person said no: the picker keeps what it had.
+  final VoidCallback onCancel;
+
+  @override
+  State<DeviceDownloadCard> createState() => _DeviceDownloadCardState();
+}
+
+class _DeviceDownloadCardState extends State<DeviceDownloadCard> {
+  late var _asking = !widget.device.status.ready && widget.device.status.phase != 'downloading';
+
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    final d = widget.device;
+    final m = d.model;
+    final size = formatModelSize(m.bytes);
+    final muted = look.text(size: 13, color: look.muted).copyWith(height: 1.5);
+    return ListenableBuilder(
+      listenable: d.listenable,
+      builder: (context, _) {
+        final status = d.status;
+        final phase = status.phase;
+        return KeyedSubtree(
+          key: ValueKey('device-model-card-${m.id}'),
+          child: AppCard(
+            padding: const EdgeInsets.all(14),
+            child: Gapped(
+              gap: 6,
+              children: [
+                Text(m.label, style: look.text(size: 15, weight: const FontWeight(600))),
+                Text(odDownload(size), key: const ValueKey('device-size'), style: muted),
+                LicenceLine(model: m, onOpenLink: d.onOpenLink),
+                if (_asking && phase != 'downloading')
+                  Padding(padding: const EdgeInsets.only(top: 6), child: _consent(look, d, size)),
+                if (phase == 'downloading') ..._progress(look, d, status),
+                if (phase == 'stopped' && !_asking)
+                  const AppNote(odStopped, key: ValueKey('device-stopped')),
+                if (phase == 'failed' && !_asking)
+                  Text(
+                    odFailed,
+                    key: const ValueKey('device-failed'),
+                    style: look.text(size: 14, color: look.danger),
+                  ),
+                if ((phase == 'stopped' || phase == 'failed') && !_asking)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AppButton(
+                      key: const ValueKey('device-download'),
+                      label: phase == 'stopped' ? odResume : odStart(size),
+                      primary: true,
+                      onPressed: () => setState(() => _asking = true),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _consent(DemoLook look, DeviceChoice d, String size) => Container(
+    key: const ValueKey('device-consent'),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: look.panel,
+      border: Border.all(color: look.border),
+      borderRadius: BorderRadius.circular(look.radiusSm),
+    ),
+    child: Gapped(
+      gap: 8,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            odConsentAsk(d.model.label),
+            style: look.text(size: 15, weight: const FontWeight(600)),
+          ),
+        ),
+        Text(
+          odConsentWhat(size, keptWhere: d.keptWhere, runtime: d.runtimeNote),
+          key: const ValueKey('device-consent-text'),
+          style: look.text(size: 14).copyWith(height: 1.55),
+        ),
+        LicenceLine(model: d.model, onOpenLink: d.onOpenLink),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            AppButton(label: 'Cancel', onPressed: widget.onCancel),
+            AppButton(
+              key: const ValueKey('device-consent-ok'),
+              label: odDownload(size),
+              primary: true,
+              onPressed: () {
+                setState(() => _asking = false);
+                // The ONE caller of the download: the person's yes to this model at this size.
+                d.controller.download(DownloadConsent(d.model.id, d.model.bytes));
+              },
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  List<Widget> _progress(DemoLook look, DeviceChoice d, DeviceModelStatus s) {
+    final total = s.total == 0 ? d.model.bytes : s.total;
+    final text = odDownloading(formatModelSize(s.loaded), formatModelSize(total));
+    return [
+      Semantics(
+        key: const ValueKey('device-progress'),
+        label: d.model.label,
+        value: text,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 8,
+            child: Stack(
+              children: [
+                Positioned.fill(child: ColoredBox(color: look.panel2)),
+                FractionallySizedBox(
+                  widthFactor: (s.loaded / total).clamp(0, 1).toDouble(),
+                  child: ColoredBox(color: look.accent),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      Text(text, style: look.text(size: 13, color: look.muted)),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: AppButton(
+          key: const ValueKey('device-stop'),
+          label: odStop,
+          onPressed: d.controller.stop,
+        ),
+      ),
+    ];
+  }
+}
+
+/// "Manage downloads": the model on the device, its size and Delete (asked first, in place).
+class DeviceManage extends StatefulWidget {
+  const DeviceManage({super.key, required this.device});
+  final DeviceChoice device;
+  @override
+  State<DeviceManage> createState() => _DeviceManageState();
+}
+
+class _DeviceManageState extends State<DeviceManage> {
+  var _open = false;
+  var _deleting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = DemoLook.read(context);
+    final d = widget.device;
+    final m = d.model;
+    final size = formatModelSize(m.bytes);
+    return DetailsCard(
+      key: const ValueKey('semantic-manage'),
+      open: _open,
+      onToggle: (v) => setState(() => _open = v),
+      summary: Text(pickManage, style: look.text(size: 15, weight: const FontWeight(550))),
+      children: [
+        Gapped(
+          gap: 6,
+          children: [
+            Text(m.label, style: look.text(size: 15, weight: const FontWeight(600))),
+            LicenceLine(model: m, onOpenLink: d.onOpenLink),
+            if (d.status.ready)
+              Text(
+                odReady(size),
+                key: const ValueKey('device-ready'),
+                style: look.text(size: 14, color: look.ok),
+              ),
+            if (_deleting)
+              Container(
+                key: const ValueKey('device-delete-ask'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: look.panel2,
+                  border: Border.all(color: look.border),
+                  borderRadius: BorderRadius.circular(look.radiusSm),
+                ),
+                child: Gapped(
+                  gap: 8,
+                  children: [
+                    Text(odDeleteAskSearch(m.label, size), style: look.text(size: 14)),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        AppButton(
+                          label: 'Cancel',
+                          onPressed: () => setState(() => _deleting = false),
+                        ),
+                        AppButton(
+                          key: const ValueKey('device-delete-confirm'),
+                          label: odDelete,
+                          danger: true,
+                          onPressed: () {
+                            setState(() => _deleting = false);
+                            d.controller.delete();
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              )
+            else if (d.status.phase != 'downloading')
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppButton(
+                  key: const ValueKey('device-delete'),
+                  label: odDelete,
+                  danger: true,
+                  onPressed: () => setState(() => _deleting = true),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

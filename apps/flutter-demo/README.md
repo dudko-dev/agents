@@ -113,8 +113,10 @@ has (the app's Voice is not here yet):
     quota answer waited out three times), with its progress, Stop / Resume and Try again; a
     search's own embedding is counted in the run's usage. The vectors stay on the device, kept
     by the text they were made from (so a part whose text is the same is never sent again);
-    another model deletes them and starts again, and turning it off deletes them all. Unlike the
-    app's, there is no model on the device for it.
+    another model deletes them and starts again, and turning it off deletes them all. Or
+    **"On this device"**, as the app's: multilingual-e5-small downloaded once on your request and
+    run here - nothing sent, nothing counted; see [Search by meaning on this
+    device](#search-by-meaning-on-this-device).
 - **Skills**: the app's section - your skills and the built-in ones, each a switch, View (its text
   and files) and Delete. "Add a skill" takes a `.md`, a `.zip` or Anthropic's `.skill` file: read
   by the demo's own ZIP reader (`lib/skills/unzip.dart`: no links, no absolute or `..` names, no
@@ -247,6 +249,68 @@ Highway (Apache-2.0), ICU (Unicode), Little CMS (MIT), libjpeg-turbo (IJG, BSD-3
 zlib (zlib). The pdfrx packages' MIT notices are there as every package's are. Tested: the guards
 with a fake engine, the real engine on PDFs the test writes (a page with no text, the page bound,
 damaged files) on Linux, the search finding the kept text, and the notices on the licence page.
+
+## Search by meaning on this device
+
+"On this device" in Search by meaning's provider list, drawn as the app's picker draws it: its model
+with its state (`Download · 129.1 MB`, `Downloading 42%`, `Downloaded`), the download's consent
+attached under the picker (the size, where from, where it is kept, the licence with a link; only
+its confirm downloads, Cancel or "Keep the current choice" fetch nothing), the progress with Stop,
+"Manage downloads" with the size on the device and Delete (asked first). The model is chosen only
+once it is whole on the device; turning search by meaning on asks no provider's consent, since
+nothing leaves the device. Deleted (or gone), search by meaning turns itself off and says why -
+never a provider in its place. Allowed in store builds: nothing is downloaded until you ask.
+
+**The model** (`lib/search/device/catalog.dart`), the app's entry exactly: Xenova's ONNX conversion
+of [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (MIT),
+pinned to revision `761b726dd34fb83930e26aab4e9ac3899aa1fa78`, four files by size and SHA-256 -
+`config.json`, `tokenizer_config.json`, `tokenizer.json` (17,082,730 bytes) and
+`onnx/model_quantized.onnx` (118,308,185 bytes), 129.1 MB in all - from `https://huggingface.co`
+only. Never bundled.
+
+**The download** (`lib/search/device/download.dart`, a security boundary: a `guard:` test per line
+in `test/device_embedding_test.dart`, mutation-checked): only after the consent for this model at
+its size; only the model's own address at its revision; every redirect judged (https on
+`huggingface.co`, `hf.co` or `*.hf.co`, at most 5), the browser's landing address judged too;
+status 200; the bytes counted as they arrive and refused past the file's size, the exact size at
+the end; SHA-256 hashed as they arrive; a file kept only whole (a `.part` renamed, or a Cache API
+entry put at the end). Stop keeps the files that arrived whole (the next download goes on from
+there); another revision's files are deleted. Off the web the files are under the app's support
+directory (`device-models/huggingface.co/…`), on the web in the Cache API
+(`dudko-agent-demo-device-models`).
+
+**The model running** - as the app's pipeline: the XLM-R SentencePiece Unigram tokenizer in Dart
+(`tokenizer.dart`, with Unicode NFKC from Node's tables, `nfkc.g.dart`), held to the app's own
+tokenizer by fixtures (`test/fixtures/e5_tokenizer.json`, written by `tool/gen_e5.mjs` with the
+app's transformers.js); `query: ` / `passage: ` prefixes; a part cut at 1,000 characters / 480
+tokens, a longer text the mean of its parts; 8 texts a batch; mean pooling over the mask and L2
+normalisation; 384 numbers. Each file's SHA-256 is checked again before the session is made (a
+file that does not match is deleted: the model is then "not here"). Off the UI isolate: an isolate
+over ONNX Runtime's C API through the demo's own `dart:ffi` binding (`ort_ffi.dart`: API version
+16, telemetry off, threads half the cores up to 4) on Android, Linux and Windows; a module Web
+Worker on the web (`tool/ort/e5-worker.js`: the runtime's WebAssembly checked by its SHA-256, one
+thread, no WebGPU). Measured against the app's vectors (`test/fixtures/e5_vectors.json`): native
+ONNX Runtime 1.31.1 cosine > 0.9999 (`test/e5_engine_test.dart`, which runs when
+`DUDKO_ORT_LIBRARY` and `DUDKO_E5_ROOT` are set); onnxruntime-web in Chrome 0.997-0.999 against the
+vectors made under Node (its WebAssembly kernels round the 8-bit model differently). The 8-bit
+model quantizes per batch, so a text's vector moves a little with the batch it is in - the app's
+does too. Not offered on iOS and macOS yet (ONNX Runtime's Apple package is not wired).
+
+What is downloaded to build or run it - every binary from Microsoft, pinned:
+
+| What | Where from | When | Licence |
+| --- | --- | --- | --- |
+| `libonnxruntime.so` 1.31.1 (Linux x64 / arm64) | github.com/microsoft/onnxruntime releases, `onnxruntime-linux-{x64,aarch64}-1.31.1.tgz`, SHA-256 `c849e36a…bdc9` / `5317505e…0c78` (the same library as NuGet `Microsoft.ML.OnnxRuntime` 1.31.1) | `linux/onnxruntime.cmake`, at `flutter build linux` (cached in `~/.cache/dudko-agents/onnxruntime`) | MIT; ThirdPartyNotices |
+| `onnxruntime.dll` 1.31.1 (Windows x64 / arm64) | the same releases, `onnxruntime-win-{x64,arm64}-1.31.1.zip`, SHA-256 `5869e26b…4b2c` / `817f4129…143f7f` | `windows/onnxruntime.cmake`, at `flutter build windows` | MIT; ThirdPartyNotices |
+| `onnxruntime-android` 1.31.1 AAR (Android) | Maven Central `com.microsoft.onnxruntime:onnxruntime-android`, SHA-256 `d4d50660…7b49` checked by `checkOnnxRuntime` | Gradle, at `flutter build apk` | MIT; ThirdPartyNotices |
+| `ort.wasm.bundle.min.mjs`, `ort-wasm-simd-threaded.wasm` (web, 3.8 MB gzipped) | npm `onnxruntime-web` 1.31.0-dev.20260914-8d85527a0 - the app's own pinned dependency, nothing new downloaded - copied by `tool/ort_worker.mjs` (each file's SHA-256 pinned) into `web/ort/`, served from the site's own origin, loaded only when the model first runs | with `pnpm install` | MIT |
+| multilingual-e5-small (the four files above) | huggingface.co, revision-pinned, SHA-256 | at run time, only on your request | MIT |
+
+ONNX Runtime's LICENSE and ThirdPartyNotices.txt (copied from the NuGet package) and the model's
+licence are on the app's licence page (`lib/search/device/licences.dart`,
+`assets/licences/onnxruntime/`). The Android AAR also declares `ACCESS_NETWORK_STATE` and a
+telemetry initializer for its Java API; the app removes the initializer in its manifest and opens
+the native library itself, telemetry off.
 
 ## Run JavaScript
 
