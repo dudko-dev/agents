@@ -65,6 +65,14 @@ android {
         }
     }
 
+    // No lint during the release build. `lintVitalRelease` (which also runs the plugins' own
+    // `lintVitalAnalyzeRelease`) crashed inside lint itself on webview_flutter_android
+    // (NoSuchMethodError in JavaDocParser) - a lint bug, not a finding - and failed
+    // `flutter build appbundle`. Lint is not what guards this app; its tests are.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             signingConfig = if (hasUploadKey) {

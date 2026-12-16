@@ -1,0 +1,13 @@
+// The Runner target's Release settings: the app's own (AppInfo.xcconfig) and its signing.
+// Only this target reads this file - not RunnerTests, not Flutter Assemble, not the Swift
+// packages - so the store build's manual signing below applies to the app alone.
+#include "AppInfo.xcconfig"
+
+// Local builds: Xcode's automatic signing, as the target had before.
+CODE_SIGN_STYLE = Automatic
+PROVISIONING_PROFILE_SPECIFIER =
+
+// The store build only: .github/workflows/flutter-release.yml writes Signing.xcconfig (manual
+// signing: the team, "Apple Distribution", the Mac App Store profile) and deletes it afterwards.
+// Git ignores it; without it nothing below changes.
+#include? "Signing.xcconfig"

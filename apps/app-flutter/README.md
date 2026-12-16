@@ -865,8 +865,8 @@ builds what it can, keeps it as the run's artifact and says the upload was skipp
 | Job | Result | Upload, when the secrets are set |
 | --- | --- | --- |
 | Android | the App Bundle (`.aab`), an artifact | Google Play, the internal track (a draft release) |
-| iOS | the archive | App Store Connect (TestFlight) |
-| macOS | the archive | App Store Connect (TestFlight) |
+| iOS | the signed `.ipa`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight) |
+| macOS | the signed `.pkg`, an artifact (unsigned build without the signing secrets) | App Store Connect (TestFlight) |
 | Linux, Windows | the release bundles, artifacts (not STORE) | - |
 
 The repository's secrets (Settings → Secrets and variables → Actions):
@@ -878,10 +878,16 @@ The repository's secrets (Settings → Secrets and variables → Actions):
 | `ANDROID_KEY_ALIAS` | the key's alias (`upload` below) |
 | `ANDROID_KEY_PASSWORD` | the key's password |
 | `PLAY_SERVICE_ACCOUNT_JSON` | a Google Cloud service account's JSON key with release rights in Play Console |
-| `APP_STORE_CONNECT_API_KEY_P8` | the App Store Connect API key's `.p8` file, its text |
+| `APPLE_TEAM_ID` | the developer team's ID |
+| `APPLE_CERTIFICATE_P12` | the "Apple Distribution" certificate with its private key, `.p12`, base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | that `.p12`'s password |
+| `IOS_PROFILE` | the App Store provisioning profile for `dev.dudko.agent` (`.mobileprovision`), base64 |
+| `MAC_INSTALLER_CERTIFICATE_P12` | the "Mac Installer Distribution" certificate (its legacy name: "3rd Party Mac Developer Installer"), `.p12`, base64 |
+| `MAC_INSTALLER_CERTIFICATE_PASSWORD` | that `.p12`'s password |
+| `MACOS_PROFILE` | the Mac App Store provisioning profile for `dev.dudko.agent` (`.provisionprofile`), base64 |
+| `APP_STORE_CONNECT_API_KEY_P8` | the App Store Connect API key's `.p8` file, its text (the upload only) |
 | `APP_STORE_CONNECT_KEY_ID` | that key's ID |
 | `APP_STORE_CONNECT_ISSUER_ID` | the issuer ID (Users and Access → Integrations) |
-| `APPLE_TEAM_ID` | the developer team's ID |
 
 **The Android upload key** (once; keep the file and the passwords outside the repository - Play App
 Signing holds the key that signs what people install):
@@ -912,10 +918,21 @@ Google Cloud create a service account and a JSON key for it, enable the Google P
 Developer API, and in Play Console → Users and permissions invite the service account's address
 with "Release to testing tracks" for this app. The key's JSON is `PLAY_SERVICE_ACCOUNT_JSON`.
 
-**App Store Connect**: create the app (bundle ID `dev.dudko.agent`, iOS and macOS) and, in Users
-and Access → Integrations → App Store Connect API, a team key with the App Manager role. Download the
-`.p8` (once), and take the key ID, the issuer ID and the team ID (Membership details). The workflow
-signs with automatic signing through that key (`-allowProvisioningUpdates`).
+**App Store Connect**: create the app (bundle ID `dev.dudko.agent`, iOS and macOS). The workflow
+signs MANUALLY - no cloud signing, no Admin key: in Certificates, Identifiers & Profiles make an
+"Apple Distribution" certificate (and, for the Mac, a "Mac Installer Distribution" one), export each
+from Keychain Access as a `.p12` with a password, and make an App Store profile (iOS) and a Mac App
+Store profile (macOS) for `dev.dudko.agent` with that distribution certificate; `base64 -i file`
+gives each secret's value. Each platform's set is all or nothing - iOS: `APPLE_CERTIFICATE_P12`,
+`APPLE_CERTIFICATE_PASSWORD`, `IOS_PROFILE`, `APPLE_TEAM_ID`; macOS: the same certificate and team,
+`MAC_INSTALLER_CERTIFICATE_P12`, `MAC_INSTALLER_CERTIFICATE_PASSWORD`, `MACOS_PROFILE`. None of a
+set: that platform is built unsigned and says so; part of one: the job fails and names what is
+missing. The certificates go into a keychain of the run and the profile where Xcode reads it, all
+removed at the end; only the Runner target is signed (the workflow writes `Signing.xcconfig`, which
+only the Runner's Release xcconfig includes - git-ignored). The App Store Connect API key
+(Users and Access → Integrations → App Store Connect API, the App Manager role; the `.p8` downloads
+once) is used for the upload only (`xcrun altool --upload-app`); without it the signed `.ipa` /
+`.pkg` stays in the run's artifacts. Nothing is ever submitted for review.
 
 Before a submission the store listings need what only the owner can give: the privacy answers
 (Play's Data safety, Apple's App Privacy - "no data collected" matches the manifests), the content
