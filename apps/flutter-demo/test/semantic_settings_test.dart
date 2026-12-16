@@ -109,6 +109,10 @@ void main() {
     expect(app.settings.localSearch, isFalse);
     expect(app.settings.semanticSearch, isFalse);
     expect(find.byKey(const ValueKey('semantic-search')), findsNothing);
+    // Back on: search by meaning does not come back by itself.
+    await tap(tester, find.byKey(const ValueKey('check-localSearch')));
+    expect(app.settings.localSearch, isTrue);
+    expect(app.settings.semanticSearch, isFalse);
   });
 
   testWidgets('turned off by itself when its provider is gone, never another in its place', (
