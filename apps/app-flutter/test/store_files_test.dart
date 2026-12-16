@@ -2,6 +2,8 @@
 // - the privacy manifests (iOS, macOS): no tracking, no data collected, the required-reason APIs
 //   of the app's code and its compiled-in SQLite - and each one IN its target's resources;
 // - the Info.plists: exempt encryption, the Mac's category, no "demo" in a name;
+// - Apple: the release workflow's manual signing (Signing.xcconfig, written by the workflow and
+//   git-ignored) reaches the Runner target's Release configuration only;
 // - Android: the release signed with the upload key when one is given, the debug key only
 //   otherwise, said out loud; the key never in the repository;
 // - the icons (tool/gen_icons.mjs): every one of the sizes the platforms list, the iOS ones
@@ -133,6 +135,52 @@ void main() {
           .whereType<File>()
           .where((f) => RegExp(r'(\.jks|\.keystore|key\.properties)$').hasMatch(f.path));
       expect(keys, isEmpty);
+    });
+  });
+
+  group('Apple release signing (.github/workflows/flutter-release.yml)', () {
+    const include = '#include? "Signing.xcconfig"';
+
+    test('iOS: only the Runner target\'s Release xcconfig includes it', () {
+      expect(read('ios/Flutter/Release.xcconfig'), contains(include));
+      expect(read('ios/Flutter/Debug.xcconfig'), isNot(contains('Signing')));
+      final project = read('ios/Runner.xcodeproj/project.pbxproj');
+      // Flutter/Release.xcconfig is a TARGET base configuration (Runner's Release and Profile),
+      // never the project's - which every target of the project would read.
+      final bases = RegExp(
+        r'baseConfigurationReference = \w{24} /\* Release\.xcconfig \*/;',
+      ).allMatches(project);
+      expect(bases.length, 2);
+      expect(project, isNot(contains('CODE_SIGN_STYLE = Manual')));
+    });
+
+    test(
+      'macOS: the Runner target\'s Release reads Runner-Release.xcconfig, which includes it',
+      () {
+        final config = read('macos/Runner/Configs/Runner-Release.xcconfig');
+        expect(config, contains('#include "AppInfo.xcconfig"'));
+        expect(config.indexOf(include), greaterThan(config.indexOf('CODE_SIGN_STYLE = Automatic')));
+        for (final other in ['AppInfo', 'Debug', 'Release', 'Warnings']) {
+          expect(read('macos/Runner/Configs/$other.xcconfig'), isNot(contains('Signing')));
+        }
+        final project = read('macos/Runner.xcodeproj/project.pbxproj');
+        final release = RegExp(
+          r'/\* Release \*/ = \{\s*isa = XCBuildConfiguration;\s*'
+          r'baseConfigurationReference = \w{24} /\* Runner-Release\.xcconfig \*/;([^}]*)\}',
+        ).firstMatch(project);
+        expect(release, isNotNull, reason: 'the Runner target\'s Release is based on it');
+        // Settings in the target itself would beat any xcconfig: none for signing there.
+        expect(release!.group(1), isNot(contains('CODE_SIGN_STYLE')));
+        expect(release.group(1), isNot(contains('PROVISIONING_PROFILE_SPECIFIER')));
+        expect(release.group(1), contains('Runner/Release.entitlements'));
+      },
+    );
+
+    test('GUARD: the generated files are git-ignored', () {
+      expect(read('ios/.gitignore').split('\n'), contains('Flutter/Signing.xcconfig'));
+      expect(read('macos/.gitignore').split('\n'), contains('Runner/Configs/Signing.xcconfig'));
+      expect(File('ios/Flutter/Signing.xcconfig').existsSync(), isFalse);
+      expect(File('macos/Runner/Configs/Signing.xcconfig').existsSync(), isFalse);
     });
   });
 

@@ -5,10 +5,14 @@ name: Flutter release builds
 #   server, MCP Apps off by default - lib/distribution.dart), signed with the UPLOAD key from the
 #   secrets, kept as an artifact; uploaded to Google Play's internal track only when
 #   PLAY_SERVICE_ACCOUNT_JSON is set.
-# - iOS and macOS: App Store archives with `STORE=true`, signed by Xcode's cloud signing through the
-#   App Store Connect API key, and uploaded to App Store Connect (TestFlight) - only when the
-#   APP_STORE_CONNECT_* secrets and APPLE_TEAM_ID are set; without them the job builds unsigned
-#   (proving the store build compiles) and says that it skipped the upload.
+# - iOS and macOS: App Store builds with `STORE=true`, MANUAL signing (no cloud signing): the
+#   distribution certificate (and on macOS the installer one) in a temporary keychain, the App
+#   Store profile installed, both removed at the end. Only the Runner target is signed - the job
+#   writes Signing.xcconfig, which only the Runner's Release xcconfig includes (git-ignored). The
+#   .ipa / .pkg is kept as an artifact and uploaded to App Store Connect (TestFlight; never sent to
+#   review) with `xcrun altool` when the APP_STORE_CONNECT_* key is set. A platform's signing
+#   secrets are all-or-nothing: none set builds unsigned (proving the store build compiles) and
+#   says so; some set fails the job, naming the missing ones.
 # - Windows and Linux: release bundles WITHOUT the store flag (the GitHub Releases builds keep the
 #   agent-on-a-server mode), as artifacts.
 # It publishes no GitHub release and creates no tag. Every secret is optional; the README's
@@ -132,14 +136,27 @@ jobs:
         include:
           - platform: ios
             name: iOS (App Store, store)
+            package: ipa
           - platform: macos
             name: macOS (Mac App Store, store)
+            package: pkg
     defaults:
       run:
         working-directory: apps/app-flutter
     env:
-      HAS_ASC: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 != '' && secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
       PLATFORM: ${{ matrix.platform }}
+      # Which secrets are set (true / false), never their values.
+      SET_APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 != '' }}
+      SET_APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
+      SET_MAC_INSTALLER_CERTIFICATE_P12: ${{ secrets.MAC_INSTALLER_CERTIFICATE_P12 != '' }}
+      SET_MAC_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MAC_INSTALLER_CERTIFICATE_PASSWORD != '' }}
+      SET_IOS_PROFILE: ${{ secrets.IOS_PROFILE != '' }}
+      SET_MACOS_PROFILE: ${{ secrets.MACOS_PROFILE != '' }}
+      SET_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID != '' }}
+      SET_APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 != '' }}
+      SET_APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID != '' }}
+      SET_APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID != '' }}
+      BUNDLE_ID: dev.dudko.agent
     steps:
       - uses: actions/checkout@v7
       - name: Install Flutter ${{ env.FLUTTER_VERSION }}
@@ -152,9 +169,55 @@ jobs:
           unzip -q flutter.zip && rm flutter.zip
           echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter --disable-analytics && flutter pub get
-      # No App Store Connect key: the store build is compiled unsigned, and nothing is uploaded.
-      - name: Build unsigned (no App Store Connect key)
-        if: env.HAS_ASC != 'true'
+
+      # What this platform's signing needs, all or nothing: none set → unsigned, some → an error
+      # naming the missing ones. The App Store Connect key (the upload) likewise.
+      - name: Which secrets are set
+        run: |
+          set -euo pipefail
+          signing=(APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD APPLE_TEAM_ID)
+          if [ "$PLATFORM" = ios ]; then
+            signing+=(IOS_PROFILE)
+          else
+            signing+=(MAC_INSTALLER_CERTIFICATE_P12 MAC_INSTALLER_CERTIFICATE_PASSWORD MACOS_PROFILE)
+          fi
+          upload=(APP_STORE_CONNECT_API_KEY_P8 APP_STORE_CONNECT_KEY_ID APP_STORE_CONNECT_ISSUER_ID)
+          # Prints "all", "none", or "some" and the missing names.
+          judge() {
+            local missing=() name flag
+            for name in "$@"; do
+              flag="SET_$name"
+              if [ "${!flag}" != true ]; then missing+=("$name"); fi
+            done
+            if [ "${#missing[@]}" -eq 0 ]; then echo all
+            elif [ "${#missing[@]}" -eq "$#" ]; then echo none
+            else echo "some ${missing[*]}"; fi
+          }
+          sign="$(judge "${signing[@]}")"
+          up="$(judge "${upload[@]}")"
+          failed=0
+          case "$sign" in
+            all) echo "SIGNING=true" >> "$GITHUB_ENV" ;;
+            none)
+              echo "SIGNING=false" >> "$GITHUB_ENV"
+              echo "::notice::No $PLATFORM signing secrets are set (${signing[*]}): the store build is made unsigned and nothing is uploaded."
+              echo "**$PLATFORM**: no signing secrets set - built unsigned, nothing uploaded." >> "$GITHUB_STEP_SUMMARY" ;;
+            *)
+              echo "::error::The $PLATFORM signing secrets are all or nothing. Missing: ${sign#some }"
+              failed=1 ;;
+          esac
+          case "$up" in
+            all) echo "UPLOAD=true" >> "$GITHUB_ENV" ;;
+            none) echo "UPLOAD=false" >> "$GITHUB_ENV" ;;
+            *)
+              echo "::error::The App Store Connect key's secrets are all or nothing. Missing: ${up#some }"
+              failed=1 ;;
+          esac
+          exit "$failed"
+
+      # No signing secrets: the store build is compiled unsigned, and nothing is uploaded.
+      - name: Build unsigned (no signing secrets)
+        if: env.SIGNING != 'true'
         run: |
           set -euo pipefail
           if [ "$PLATFORM" = ios ]; then
@@ -162,52 +225,218 @@ jobs:
           else
             flutter build macos --release --dart-define=STORE=true --build-number="$BUILD_NUMBER"
           fi
-          echo "::notice::The App Store Connect secrets are not set: built unsigned, the TestFlight upload was skipped."
 
-      # The key Xcode signs (cloud-managed certificates, automatic profiles) and uploads with.
-      - name: The App Store Connect key
-        if: env.HAS_ASC == 'true'
+      # The certificates into a keychain of this run (its password random, never stored), the
+      # profile where Xcode looks for it. The "Clean up" step at the end removes all of it.
+      - name: Certificates and profile
+        if: env.SIGNING == 'true'
         env:
-          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          MAC_INSTALLER_CERTIFICATE_P12: ${{ secrets.MAC_INSTALLER_CERTIFICATE_P12 }}
+          MAC_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MAC_INSTALLER_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+          MACOS_PROFILE: ${{ secrets.MACOS_PROFILE }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
-          key="$RUNNER_TEMP/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
-          printf '%s\n' "$APP_STORE_CONNECT_API_KEY_P8" > "$key"
-          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+          decode() { printf '%s' "$1" | tr -d '\r\n ' | base64 --decode > "$2"; }
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
 
-      - name: Archive and upload to App Store Connect (STORE=true)
-        if: env.HAS_ASC == 'true'
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          security create-keychain -p "$password" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$password" "$KEYCHAIN"
+          # In the search list (codesign, productbuild and xcodebuild look there), before the
+          # runner's own keychains.
+          existing=()
+          while IFS= read -r line; do
+            line="${line#"${line%%[![:space:]]*}"}"; line="${line#\"}"; line="${line%\"}"
+            [ -n "$line" ] && existing+=("$line")
+          done < <(security list-keychains -d user)
+          security list-keychains -d user -s "$KEYCHAIN" ${existing[@]+"${existing[@]}"}
+
+          p12="$RUNNER_TEMP/certificate.p12"
+          decode "$APPLE_CERTIFICATE_P12" "$p12"
+          security import "$p12" -k "$KEYCHAIN" -f pkcs12 -P "$APPLE_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productbuild
+          rm -f "$p12"
+          if [ "$PLATFORM" = macos ]; then
+            decode "$MAC_INSTALLER_CERTIFICATE_P12" "$p12"
+            security import "$p12" -k "$KEYCHAIN" -f pkcs12 -P "$MAC_INSTALLER_CERTIFICATE_PASSWORD" \
+              -T /usr/bin/productbuild -T /usr/bin/pkgbuild -T /usr/bin/security
+            rm -f "$p12"
+          fi
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$KEYCHAIN" > /dev/null
+
+          if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -q '"Apple Distribution: '; then
+            echo "::error::APPLE_CERTIFICATE_P12 holds no valid \"Apple Distribution\" identity."
+            exit 1
+          fi
+          if [ "$PLATFORM" = macos ]; then
+            # The legacy "3rd Party Mac Developer Installer" and the newer "Mac Installer
+            # Distribution" are the same kind of certificate: export picks it by its SHA-1.
+            installer="$(security find-identity -v "$KEYCHAIN" \
+              | grep -E '"(3rd Party Mac Developer Installer|Mac Installer Distribution): ' \
+              | awk '{ print $2 }' | head -n 1 || true)"
+            if [ -z "$installer" ]; then
+              echo "::error::MAC_INSTALLER_CERTIFICATE_P12 holds no valid installer identity."
+              exit 1
+            fi
+            echo "INSTALLER_SHA1=$installer" >> "$GITHUB_ENV"
+          fi
+
+          if [ "$PLATFORM" = ios ]; then
+            profile="$RUNNER_TEMP/profile.mobileprovision"; ext=mobileprovision
+            decode "$IOS_PROFILE" "$profile"
+            appid_key=application-identifier
+          else
+            profile="$RUNNER_TEMP/profile.provisionprofile"; ext=provisionprofile
+            decode "$MACOS_PROFILE" "$profile"
+            appid_key=com.apple.application-identifier
+          fi
+          plist="$RUNNER_TEMP/profile.plist"
+          security cms -D -i "$profile" > "$plist"
+          pb() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
+          name="$(pb Name)"
+          uuid="$(pb UUID)"
+          team="$(pb TeamIdentifier:0)"
+          appid="$(pb "Entitlements:$appid_key")"
+          rm -f "$plist"
+          if [ "${appid#*.}" != "$BUNDLE_ID" ]; then
+            echo "::error::The $PLATFORM profile is for ${appid#*.}, not $BUNDLE_ID."
+            exit 1
+          fi
+          if [ "$team" != "$TEAM_ID" ]; then
+            echo "::error::The $PLATFORM profile belongs to another team than APPLE_TEAM_ID."
+            exit 1
+          fi
+          case "$name" in
+            *'//'* | *'$'* | *'"'*)
+              echo "::error::The profile's name has characters an xcconfig cannot carry (//, \$ or \")."
+              exit 1 ;;
+          esac
+          # ~/Library/MobileDevice is where Xcode up to 15 looks, UserData where Xcode 16+ does.
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$profile" "$dir/$uuid.$ext"
+          done
+          rm -f "$profile"
+          {
+            echo "PROFILE_NAME=$name"
+            echo "PROFILE_UUID=$uuid"
+            echo "PROFILE_EXT=$ext"
+          } >> "$GITHUB_ENV"
+          echo "Installed the $PLATFORM profile \"$name\" for $BUNDLE_ID."
+
+      - name: Archive and export (STORE=true, manual signing)
+        if: env.SIGNING == 'true'
         env:
-          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
           # Flutter writes the build's settings (the define, the build number), Xcode does the rest.
-          flutter build "$PLATFORM" --release --config-only --dart-define=STORE=true --build-number="$BUILD_NUMBER"
-          auth=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          # --no-codesign: Flutter must not go looking for a signing identity itself (iOS only;
+          # `flutter build macos` has no such option and does not look).
+          if [ "$PLATFORM" = ios ]; then
+            flutter build ios --release --config-only --no-codesign --dart-define=STORE=true --build-number="$BUILD_NUMBER"
+            signing="ios/Flutter/Signing.xcconfig"
+            destination="generic/platform=iOS"
+          else
+            flutter build macos --release --config-only --dart-define=STORE=true --build-number="$BUILD_NUMBER"
+            signing="macos/Runner/Configs/Signing.xcconfig"
+            destination="generic/platform=macOS"
+          fi
+          # Manual signing for the Runner target ONLY: just its Release xcconfig includes this
+          # file (ios/Flutter/Release.xcconfig, macos/Runner/Configs/Runner-Release.xcconfig), so
+          # the Swift packages keep their own settings. Nothing goes on the xcodebuild command line,
+          # where it would apply to every target. Git-ignored; "Clean up" deletes it.
+          {
+            echo "// Written by .github/workflows/flutter-release.yml for the store build."
+            echo "CODE_SIGN_STYLE = Manual"
+            echo "DEVELOPMENT_TEAM = $TEAM_ID"
+            echo "CODE_SIGN_IDENTITY = Apple Distribution"
+            echo "CODE_SIGN_IDENTITY[sdk=iphoneos*] = Apple Distribution"
+            echo "PROVISIONING_PROFILE_SPECIFIER = $PROFILE_NAME"
+          } > "$signing"
+
           archive="$RUNNER_TEMP/Runner-$PLATFORM.xcarchive"
-          destination="generic/platform=iOS"
-          if [ "$PLATFORM" = macos ]; then destination="generic/platform=macOS"; fi
           xcodebuild -workspace "$PLATFORM/Runner.xcworkspace" -scheme Runner -configuration Release \
-            -destination "$destination" -archivePath "$archive" \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic "${auth[@]}" archive
+            -destination "$destination" -archivePath "$archive" archive
+
+          xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+          installer=""
+          if [ "$PLATFORM" = macos ]; then
+            installer="<key>installerSigningCertificate</key><string>$INSTALLER_SHA1</string>"
+          fi
+          # method app-store-connect: Xcode 15.3+ (macos-latest has 16). destination export: the
+          # .ipa / .pkg is written here, and altool uploads it below.
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$TEAM_ID</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>destination</key><string>export</string>
+            <key>teamID</key><string>$(xml "$TEAM_ID")</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            $installer
+            <key>provisioningProfiles</key><dict>
+              <key>$BUNDLE_ID</key><string>$(xml "$PROFILE_NAME")</string>
+            </dict>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           PLIST
           xcodebuild -exportArchive -archivePath "$archive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export-$PLATFORM" "${auth[@]}"
-          rm -f "$ASC_KEY_PATH"
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export-$PLATFORM"
+          ls "$RUNNER_TEMP/export-$PLATFORM"/*.${{ matrix.package }}
+
+      - uses: actions/upload-artifact@v7
+        if: env.SIGNING == 'true'
+        with:
+          name: ${{ matrix.platform }}-${{ matrix.package }}
+          path: ${{ runner.temp }}/export-${{ matrix.platform }}/*.${{ matrix.package }}
+          if-no-files-found: error
+
+      # Upload only: the build lands in App Store Connect / TestFlight; nothing is sent to review.
+      - name: Upload to App Store Connect
+        if: env.SIGNING == 'true' && env.UPLOAD == 'true'
+        env:
+          APP_STORE_CONNECT_API_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          # One of the places altool looks for AuthKey_<key id>.p8; "Clean up" deletes it.
+          keys="$HOME/.appstoreconnect/private_keys"
+          mkdir -p "$keys"
+          (umask 077 && printf '%s\n' "$APP_STORE_CONNECT_API_KEY_P8" > "$keys/AuthKey_${ASC_KEY_ID}.p8")
+          type=ios
+          if [ "$PLATFORM" = macos ]; then type=macos; fi
+          for file in "$RUNNER_TEMP/export-$PLATFORM"/*.${{ matrix.package }}; do
+            xcrun altool --upload-app -f "$file" -t "$type" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          done
           echo "Uploaded to App Store Connect: it shows in TestFlight once Apple has processed it."
+          echo "**$PLATFORM**: uploaded to App Store Connect (TestFlight), not submitted for review." >> "$GITHUB_STEP_SUMMARY"
+      - name: App Store Connect upload skipped
+        if: env.SIGNING == 'true' && env.UPLOAD != 'true'
+        run: |
+          echo "::notice::The App Store Connect key is not set (APP_STORE_CONNECT_API_KEY_P8, APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID): the signed .${{ matrix.package }} is in the run's artifacts, the upload was skipped."
+          echo "**$PLATFORM**: signed, upload skipped (no App Store Connect key) - the .${{ matrix.package }} is an artifact." >> "$GITHUB_STEP_SUMMARY"
+
+      # Whatever happened above: the keychain, the profile, the key and the generated xcconfig go.
+      - name: Clean up
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
+          if [ -n "${PROFILE_UUID:-}" ]; then
+            rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.$PROFILE_EXT" \
+              "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.$PROFILE_EXT"
+          fi
+          rm -f "$HOME"/.appstoreconnect/private_keys/AuthKey_*.p8
+          rm -f ios/Flutter/Signing.xcconfig macos/Runner/Configs/Signing.xcconfig
+          rm -f "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP"/profile.* "$RUNNER_TEMP/ExportOptions.plist"
 
   desktop:
     name: ${{ matrix.name }}
@@ -241,14 +470,14 @@ jobs:
             7z x flutter.zip -bso0 -bsp0 && rm flutter.zip
             git config --global --add safe.directory '*'
             git config --global core.longpaths true
-            echo "$(cygpath -w "$PWD/flutter/bin")" >> "$GITHUB_PATH"
+            cygpath -w "$PWD/flutter/bin" >> "$GITHUB_PATH"
           else
             curl -sSfL --retry 3 -o flutter.tar.xz "$base/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
             tar -xf flutter.tar.xz && rm flutter.tar.xz
             echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
           fi
       - if: runner.os == 'Linux'
-        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
       - run: flutter --disable-analytics && flutter pub get
       # Not a store build: the GitHub Releases builds keep every mode.
       - run: flutter build ${{ matrix.platform }} --release --build-number="$BUILD_NUMBER"
