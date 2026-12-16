@@ -287,15 +287,23 @@ tokens, a longer text the mean of its parts; 8 texts a batch; mean pooling over 
 normalisation; 384 numbers. Each file's SHA-256 is checked again before the session is made (a
 file that does not match is deleted: the model is then "not here"). Off the UI isolate: an isolate
 over ONNX Runtime's C API through the demo's own `dart:ffi` binding (`ort_ffi.dart`: API version
+<<<<<<< HEAD
 16, telemetry off, threads half the cores up to 4) on Android, iOS, Linux, macOS and Windows; a module Web
+=======
+16, telemetry off, threads half the cores up to 4) on Android, Linux and Windows; a module Web
+>>>>>>> origin/main
 Worker on the web (`tool/ort/e5-worker.js`: the runtime's WebAssembly checked by its SHA-256, one
 thread, no WebGPU). Measured against the app's vectors (`test/fixtures/e5_vectors.json`): native
 ONNX Runtime 1.31.1 cosine > 0.9999 (`test/e5_engine_test.dart`, which runs when
 `DUDKO_ORT_LIBRARY` and `DUDKO_E5_ROOT` are set); onnxruntime-web in Chrome 0.997-0.999 against the
 vectors made under Node (its WebAssembly kernels round the 8-bit model differently). The 8-bit
 model quantizes per batch, so a text's vector moves a little with the batch it is in - the app's
+<<<<<<< HEAD
 does too. On macOS only on Apple silicon: Microsoft ships no x86_64 macOS library of 1.31.1, so
 an Intel Mac does not list "On this device" (the app checks the processor and never loads it).
+=======
+does too. Not offered on iOS and macOS yet (ONNX Runtime's Apple package is not wired).
+>>>>>>> origin/main
 
 What is downloaded to build or run it - every binary from Microsoft, pinned:
 
@@ -303,8 +311,11 @@ What is downloaded to build or run it - every binary from Microsoft, pinned:
 | --- | --- | --- | --- |
 | `libonnxruntime.so` 1.31.1 (Linux x64 / arm64) | github.com/microsoft/onnxruntime releases, `onnxruntime-linux-{x64,aarch64}-1.31.1.tgz`, SHA-256 `c849e36a…bdc9` / `5317505e…0c78` (the same library as NuGet `Microsoft.ML.OnnxRuntime` 1.31.1) | `linux/onnxruntime.cmake`, at `flutter build linux` (cached in `~/.cache/dudko-agents/onnxruntime`) | MIT; ThirdPartyNotices |
 | `onnxruntime.dll` 1.31.1 (Windows x64 / arm64) | the same releases, `onnxruntime-win-{x64,arm64}-1.31.1.zip`, SHA-256 `5869e26b…4b2c` / `817f4129…143f7f` | `windows/onnxruntime.cmake`, at `flutter build windows` | MIT; ThirdPartyNotices |
+<<<<<<< HEAD
 | `onnxruntime.xcframework` 1.31.1, the static library of the device's or the simulator's slice (iOS) | NuGet `Microsoft.ML.OnnxRuntime` 1.31.1 from api.nuget.org (159,626,394 bytes, SHA-256 `6871ccbc…7c679a`; NuGet's own SHA-512 of it matches), its `runtimes/ios/native/onnxruntime.xcframework.zip` (SHA-256 `d871ff5f…a3a4`), each slice pinned too | `tool/ort_apple.sh`, Runner's build phase "ONNX Runtime", at `flutter build ios`; linked into the app (`ios/Flutter/OnnxRuntime.xcconfig`) | MIT; ThirdPartyNotices |
 | `libonnxruntime.dylib` 1.31.1 (macOS, Apple silicon) | the same NuGet package, `runtimes/osx-arm64/native/` (SHA-256 `2685dc29…6fdc`) | `tool/ort_apple.sh`, at `flutter build macos`; copied into the app's `Frameworks/` and signed with the app's identity | MIT; ThirdPartyNotices |
+=======
+>>>>>>> origin/main
 | `onnxruntime-android` 1.31.1 AAR (Android) | Maven Central `com.microsoft.onnxruntime:onnxruntime-android`, SHA-256 `d4d50660…7b49` checked by `checkOnnxRuntime` | Gradle, at `flutter build apk` | MIT; ThirdPartyNotices |
 | `ort.wasm.bundle.min.mjs`, `ort-wasm-simd-threaded.wasm` (web, 3.8 MB gzipped) | npm `onnxruntime-web` 1.31.0-dev.20260914-8d85527a0 - the app's own pinned dependency, nothing new downloaded - copied by `tool/ort_worker.mjs` (each file's SHA-256 pinned) into `web/ort/`, served from the site's own origin, loaded only when the model first runs | with `pnpm install` | MIT |
 | multilingual-e5-small (the four files above) | huggingface.co, revision-pinned, SHA-256 | at run time, only on your request | MIT |
@@ -323,9 +334,13 @@ whether it runs in a container) and keeps a device id under `~/.cache/Microsoft/
 process's environment variable `ORT_DISABLE_TELEMETRY=1` (`core/platform/telemetry_1ds.cc`,
 `telemetry_environment.h` at v1.31.1): `ort_ffi.dart`'s `disableOrtTelemetry` sets it through the
 C library inside `OrtLibrary.open`, the one place the library is opened (in the engine's isolate),
+<<<<<<< HEAD
 before `DynamicLibrary.open` (on iOS, where the library is linked into the app, before its first
 symbol is looked up: the client starts with the environment, not with the process), and refuses
 to go on when it did not take; `DisableTelemetryEvents`
+=======
+before `DynamicLibrary.open`, and refuses to go on when it did not take; `DisableTelemetryEvents`
+>>>>>>> origin/main
 is called as well. `test/ort_telemetry_test.dart` holds it (mutation-checked). Measured on Linux
 x64 with a real inference, every proxy pointed at a local sink and `strace -e connect`: without
 the opt-out the process connected to `mobile.events.data.microsoft.com:443` four times within a

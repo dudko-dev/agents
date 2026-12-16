@@ -6,7 +6,11 @@
 
 import 'dart:async';
 import 'dart:convert';
+<<<<<<< HEAD
 import 'dart:ffi' show Abi, DynamicLibrary, Pointer, Void;
+=======
+import 'dart:ffi' show Pointer, Void;
+>>>>>>> origin/main
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -21,6 +25,7 @@ import 'store_native.dart';
 import 'tokenizer.dart';
 
 /// Where the app keeps ONNX Runtime's library: next to the executable on Windows, in the bundle's
+<<<<<<< HEAD
 /// `lib/` on Linux, the APK's native libraries on Android (by name), the app's `Frameworks/` on
 /// macOS (`tool/ort_apple.sh`), linked into the app itself on iOS ([ortInProcess]). Null: not
 /// offered here.
@@ -46,12 +51,30 @@ String? ortLibraryPathFor({required String os, required String executable}) {
 /// Whether this build can run the model: the runtime is offered on this platform and present -
 /// on macOS on Apple silicon only (Microsoft ships no x86_64 macOS library of this version). Never
 /// loads it (the library is opened only by the engine, telemetry off first).
+=======
+/// `lib/` on Linux, the APK's native libraries on Android (by name). Null: not offered here (iOS
+/// and macOS are not yet - no official binary of it could be pinned for them).
+String? ortLibraryPath() {
+  final override = Platform.environment['DUDKO_ORT_LIBRARY'];
+  if (override != null && override.isNotEmpty) return override;
+  final exe = File(Platform.resolvedExecutable).parent.path;
+  if (Platform.isLinux) return p.join(exe, 'lib', 'libonnxruntime.so');
+  if (Platform.isWindows) return p.join(exe, 'onnxruntime.dll');
+  if (Platform.isAndroid) return 'libonnxruntime.so';
+  return null;
+}
+
+/// Whether this build can run the model: the runtime is offered on this platform and present.
+>>>>>>> origin/main
 bool deviceRuntimeHere() {
   final path = ortLibraryPath();
   if (path == null) return false;
   if (Platform.isAndroid) return true;
+<<<<<<< HEAD
   if (path == ortInProcess) return DynamicLibrary.process().providesSymbol('OrtGetApiBase');
   if (Platform.isMacOS && Abi.current() != Abi.macosArm64) return false;
+=======
+>>>>>>> origin/main
   return File(path).existsSync();
 }
 
