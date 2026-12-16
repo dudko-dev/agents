@@ -159,6 +159,17 @@ jobs:
       BUNDLE_ID: dev.dudko.agent
     steps:
       - uses: actions/checkout@v7
+      # The newest stable Xcode on the runner, not the image's default: App Store Connect warns
+      # (ITMS-90725) when a build uses an SDK older than the one it will require. Betas and
+      # release candidates are skipped (Xcode_27.0_beta.app); a plain Xcode_<version>.app is a
+      # stable release.
+      - name: Newest stable Xcode
+        run: |
+          set -euo pipefail
+          newest="$(ls -d /Applications/Xcode_*.app | grep -E '/Xcode_[0-9]+(\.[0-9]+)*\.app$' | sort -V | tail -1)"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk "$([ "$PLATFORM" = ios ] && echo iphoneos || echo macosx)" --show-sdk-version
       - name: Install Flutter ${{ env.FLUTTER_VERSION }}
         working-directory: ${{ runner.temp }}
         run: |
