@@ -31,6 +31,7 @@ import 'composer.dart';
 import 'files.dart';
 import '../files/sandboxed_surface.dart';
 import 'graph.dart';
+import 'header_row.dart';
 import 'icons.dart';
 import 'mcp.dart';
 import 'mcp_app.dart';
@@ -1258,8 +1259,11 @@ class _AgentChatState extends State<AgentChat> {
             if (narrow && !historyOpen) _filesOpen = false;
           }),
         ),
-      ?widget.headerStart,
-      Expanded(
+      // A host's brand: cut (its own ellipsis) when a phone has no room for every part.
+      if (widget.headerStart case final start?) HeaderPart(fit: HeaderFit.shrink, child: start),
+      // `.awr-chat__header .awr-chat__title`: `flex: 1 1 auto; min-width: 0`, cut first.
+      HeaderPart(
+        fit: HeaderFit.fill,
         child: widget.title == null
             ? const SizedBox.shrink()
             : Semantics(
@@ -1276,10 +1280,15 @@ class _AgentChatState extends State<AgentChat> {
       if (widget.showStatus) StatusDot(status: status, showText: !narrow),
       // The web's badge is in the row before the first run too, empty: it keeps its 8 px gap.
       if (widget.showTotalUsage && s.totalUsage.isEmpty) const SizedBox.shrink(),
+      // The conversation's total gives way first where the row has no room for it (the app's
+      // header drops it under 360 px; each answer still shows its own usage under it).
       if (widget.showTotalUsage && !s.totalUsage.isEmpty)
-        ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: narrow ? 120 : 420),
-          child: UsageBadge(usage: s.totalUsage, compact: narrow, title: l.t('totalUsage')),
+        HeaderPart(
+          fit: HeaderFit.drop,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: narrow ? 120 : 420),
+            child: UsageBadge(usage: s.totalUsage, compact: narrow, title: l.t('totalUsage')),
+          ),
         ),
       if (_workspace != null && widget.showFiles)
         ChatIconButton(
@@ -1314,14 +1323,7 @@ class _AgentChatState extends State<AgentChat> {
       constraints: style?.height != null
           ? BoxConstraints.tightFor(height: style!.height)
           : BoxConstraints(minHeight: 44 + 2 * t.gap(8) + 1),
-      child: Row(
-        children: [
-          for (var i = 0; i < parts.length; i++) ...[
-            if (i > 0) SizedBox(width: style?.gap ?? t.gap(8)),
-            parts[i],
-          ],
-        ],
-      ),
+      child: HeaderRow(gap: style?.gap ?? t.gap(8), children: parts),
     );
     final radius = own is BoxDecoration ? own.borderRadius : null;
     final fallback = glassBox
