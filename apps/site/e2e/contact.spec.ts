@@ -20,7 +20,7 @@ const TURNSTILE_STUB = `(() => {
   window.turnstile = {
     render(el, o) {
       opts = o
-      window.__turnstile = { sitekey: o.sitekey, action: o.action, theme: o.theme, size: o.size }
+      window.__turnstile = { sitekey: o.sitekey, action: o.action, theme: o.theme, size: o.size, appearance: o.appearance }
       const box = document.createElement('div')
       box.style.cssText = 'background:#222;' + (o.size === 'compact' ? 'width:150px;height:140px' : 'width:100%;min-width:300px;height:65px')
       el.append(box)
@@ -95,7 +95,12 @@ test('fill in and send: one request with the fields and the token, then the than
       action: 'contact',
       theme: 'dark',
       size: 'flexible',
+      appearance: 'interaction-only',
     })
+  // The check passed: it gives way to the Send button, as in the support chat.
+  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible()
+  await expect(page.locator('[data-contact-check]')).toBeHidden()
+  await expect(page.locator('[data-contact-checking]')).toBeHidden()
   await fill(page)
   await expect(page.locator('[data-contact-counter]')).toHaveText(`${MESSAGE.length} / 5,000`)
   const send = page.getByRole('button', { name: 'Send' })
@@ -182,6 +187,22 @@ test('errors are said inline, with the address where it helps, and the check run
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(status(page)).toContainText('Check your e-mail address')
   await expect(page.locator('#contact-email')).toBeFocused()
+})
+
+test('no Send button until the check has passed: "A quick check first…" in its place', async ({
+  page,
+}) => {
+  await fake(page)
+  // A Turnstile that never answers: the check is still running.
+  await page.route(`${TURNSTILE}/turnstile/v0/api.js*`, (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: 'window.turnstile = { render: () => "w1", reset() {} }',
+    }),
+  )
+  await page.goto('/contact/')
+  await expect(page.locator('[data-contact-checking]')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Send' })).toBeHidden()
 })
 
 test('without JavaScript: the address, and no form', async ({ browser }) => {

@@ -15,6 +15,7 @@ interface Turnstile {
       action?: string
       theme?: 'dark' | 'light' | 'auto'
       size?: 'normal' | 'compact' | 'flexible'
+      appearance?: 'always' | 'execute' | 'interaction-only'
       callback: (token: string) => void
       'expired-callback': () => void
       'error-callback': () => void
@@ -78,6 +79,8 @@ export const mountContactForm = (root: HTMLElement): void => {
   const message = form.querySelector<HTMLTextAreaElement>('textarea[name="message"]')!
   const counter = root.querySelector<HTMLElement>('[data-contact-counter]')!
   const check = root.querySelector<HTMLElement>('[data-contact-check]')!
+  const checking = root.querySelector<HTMLElement>('[data-contact-checking]')!
+  const actions = root.querySelector<HTMLElement>('[data-contact-actions]')!
   const done = root.querySelector<HTMLElement>('[data-contact-done]')!
   const address = root.dataset.address ?? ''
   const endpoint = root.dataset.endpoint ?? '/api/contact'
@@ -118,8 +121,16 @@ export const mountContactForm = (root: HTMLElement): void => {
   let token = ''
   let widget: string | undefined
   let turnstile: Turnstile | undefined
+  // Until the check has passed there is no Send button: the check (and "A quick check first…")
+  // stands in its place, then gives way to it - as the support chat does with its message box.
+  const gate = (open: boolean) => {
+    actions.hidden = !open
+    check.hidden = open
+    checking.hidden = open
+  }
   const resetCheck = () => {
     token = ''
+    gate(false)
     if (widget !== undefined) turnstile?.reset(widget)
   }
 
@@ -127,6 +138,7 @@ export const mountContactForm = (root: HTMLElement): void => {
     button.disabled = true
     say('error', MESSAGES.unavailable!, true)
   } else {
+    gate(false)
     loadTurnstile()
       .then((t) => {
         turnstile = t
@@ -137,20 +149,28 @@ export const mountContactForm = (root: HTMLElement): void => {
           theme: 'dark',
           // Flexible needs 300 px; a phone of 320 px has less inside the card.
           size: contentWidth(check) >= 300 ? 'flexible' : 'compact',
+          // Seen only when Cloudflare has to ask the visitor something.
+          appearance: 'interaction-only',
           callback: (t) => {
             token = t
+            gate(true)
             if (status.dataset.kind === 'info') say('info', '')
           },
+          // A token that expired before Send: the check runs again in the button's place.
           'expired-callback': () => {
-            token = ''
+            resetCheck()
           },
           'error-callback': () => {
             token = ''
+            checking.hidden = true
             say('error', 'The check that you are a person could not run.', true)
           },
         })
       })
-      .catch(() => say('error', 'The check that you are a person could not load.', true))
+      .catch(() => {
+        checking.hidden = true
+        say('error', 'The check that you are a person could not load.', true)
+      })
   }
 
   let busy = false
@@ -199,10 +219,13 @@ export const mountContactForm = (root: HTMLElement): void => {
       done.querySelector<HTMLElement>('h2')?.focus()
       return
     }
+    say('error', MESSAGES[error] ?? 'Something went wrong.', OFFER_ADDRESS.has(error))
+    if (error === 'unavailable') {
+      button.disabled = true
+      return
+    }
     // A token is good for one check: every attempt gets a new one.
     resetCheck()
-    say('error', MESSAGES[error] ?? 'Something went wrong.', OFFER_ADDRESS.has(error))
-    if (error === 'unavailable') button.disabled = true
     const field = /^invalid_(\w+)$/.exec(error)?.[1]
     form.querySelector<HTMLElement>(`[name="${field}"]`)?.focus()
   })
