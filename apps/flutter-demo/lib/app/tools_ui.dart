@@ -1,7 +1,8 @@
 // Settings → App and data → Tools, as the app has it (`ui/Settings.tsx`' `ToolsSection`): a card
-// per tool the person can switch off - here "Run JavaScript" (`run_js`, the core's sandbox) and
-// "SQL tables" (`run_sql`, `sql_tables`, `sql_load_file`): the demo has no switch for its files.
-// OFF MEANS ABSENT: the agent does not get the tool, and the instruction does not name it.
+// per tool the person can switch off - "Run JavaScript" (`run_js`, the core's sandbox), "SQL
+// tables" (`run_sql`, `sql_tables`, `sql_load_file`) and "Files" (the workspace: `features.ts`'
+// `workspace`). OFF MEANS ABSENT: the agent does not get the tool, and the instruction does not
+// name it. Files off deletes nothing: the files stay and are back when it is on again.
 import 'package:material_ui/material_ui.dart';
 
 import '../settings/controls.dart';
@@ -9,7 +10,7 @@ import '../settings/look.dart';
 import 'controls.dart';
 
 /// The app's words (`set.tools`, `set.toolsLead`, `set.runJs`, `set.runJsLead`, `set.runSql`,
-/// `set.runSqlLead`).
+/// `set.runSqlLead`, `set.workspace`, `set.workspaceLead`).
 const toolsTitle = 'Tools';
 const toolsLead =
     'What the assistant can use in this browser. All of them are free and run here. Switch one '
@@ -22,6 +23,39 @@ const runSqlName = 'SQL tables';
 const runSqlLead =
     'A database in memory for data in rows and columns: totals, grouping, ranking. Its tables '
     'last for one task.';
+const workspaceName = 'Files';
+const workspaceLead =
+    'What you attach is kept in this browser, the assistant can read your files and save new '
+    'ones, and the Files panel shows them. Off, an attachment still goes with your message but is '
+    'not kept, and the assistant cannot read or save files. Turning it off deletes nothing: your '
+    'files stay and are back when you turn it on.';
+
+/// The tools that work on a file of the workspace besides the `fs_*` ones (the app's
+/// `WORKSPACE_TOOLS`): with Files off, none of them reaches the agent or a helper.
+const workspaceTools = [
+  'sql_load_file',
+  'pdf_to_markdown',
+  'vectorize_image',
+  'search_files',
+  'transcribe_audio',
+  'make_voice',
+];
+
+/// Whether a tool of this name is one that Files off takes away (the app's `isToolOff` for
+/// `workspace`): the workspace's own `fs_*` tools and [workspaceTools].
+bool isWorkspaceTool(String name) => name.startsWith('fs_') || workspaceTools.contains(name);
+
+/// [tools] without the workspace's tools when Files is off (the same map when it is on).
+Map<String, T> withWorkspace<T>(Map<String, T> tools, {required bool on}) => on
+    ? tools
+    : {
+        for (final e in tools.entries)
+          if (!isWorkspaceTool(e.key)) e.key: e.value,
+      };
+
+/// What the core would mount itself of the workspace when Files is off (the app's
+/// `excludedFor`): its own `transcribe_audio` over the workspace's audio files.
+const workspaceExcluded = ['transcribe_audio'];
 
 /// run_js's limits, the app's (`use-app-agent.ts`' `SANDBOX_LIMITS`): small programs, exact
 /// results.
@@ -30,9 +64,10 @@ const sandboxMemoryLimitBytes = 64 * 1024 * 1024;
 const sandboxMaxOutputChars = 8000;
 const sandboxMaxCodeChars = 20000;
 
-/// "How you compute", the app's (`instructions.ts`' `computeLines`), by the tools on, and its
-/// line for a CSV or JSON file of the workspace (`dataFilesLine`) - with both off, nothing.
-String computeInstruction({required bool runJs, required bool runSql}) {
+/// "How you compute", the app's (`instructions.ts`' `computeLines`), by the tools on, and - with
+/// Files on - its line for a CSV or JSON file of the workspace (`dataFilesLine`); with both off,
+/// nothing.
+String computeInstruction({required bool runJs, required bool runSql, bool files = true}) {
   if (!runJs && !runSql) return '';
   const js =
       '- When a result must be exact or the work is mechanical, write a small JavaScript program '
@@ -64,7 +99,7 @@ String computeInstruction({required bool runJs, required bool runSql}) {
             'not copy a large file into the chat or into the code.\n';
   return 'How you compute:\n${runJs ? js : ''}${runSql ? sql : ''}$small'
       '- Tell the user the result in words; they can open your tool calls to see the code.\n'
-      '$data';
+      '${files ? data : ''}';
 }
 
 /// The lines with SQL on and run_js off.
@@ -80,11 +115,15 @@ class ToolsSection extends StatelessWidget {
     required this.onRunJs,
     required this.runSql,
     required this.onRunSql,
+    required this.workspace,
+    required this.onWorkspace,
   });
   final bool runJs;
   final ValueChanged<bool> onRunJs;
   final bool runSql;
   final ValueChanged<bool> onRunSql;
+  final bool workspace;
+  final ValueChanged<bool> onWorkspace;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +140,13 @@ class ToolsSection extends StatelessWidget {
             lead: runSqlLead,
             value: runSql,
             onChanged: onRunSql,
+          ),
+          _ToolRow(
+            id: 'workspace',
+            name: workspaceName,
+            lead: workspaceLead,
+            value: workspace,
+            onChanged: onWorkspace,
           ),
         ],
       ),

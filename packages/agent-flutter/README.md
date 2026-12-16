@@ -411,6 +411,12 @@ with append, `fs_delete`; the reads pass `ask-writes`, a write is asked):
   nothing: a write that fails deletes what this message wrote, says so, and the message does not
   go), so the model is told where each file is.
 
+What a host shows of it is its own, as on the web: `showFiles: false` drops the Files button and
+panel (the web's `showFilesPanel`; a workspace link then opens nothing) while the chips stay -
+the pictures and files an answer made still show; `showFileChips: false` drops the chips;
+`keepAttachments: false` keeps no attachment - it goes with its message only (the web's
+`composer.files: undefined`).
+
 **The sandboxed frame** (`SandboxedFrame`, agent-web-ui's `html-preview.ts` ported, string for
 string): untrusted HTML gets our Content-Security-Policy as its first element (no network source
 at all, no frame, no form, scripts only with `htmlScripts: true`), inside a shell of ours whose own

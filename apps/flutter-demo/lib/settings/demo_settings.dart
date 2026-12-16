@@ -145,6 +145,12 @@ class DemoSettings {
   /// the app's `runSql` - on unless switched off; off, the agent does not get them at all.
   bool get runSql => _v('runSql');
 
+  /// Files (the workspace: the `fs_*` tools and every tool on a file of it, the Files panel,
+  /// attachments kept as files): Settings → App and data → Tools, as the app's `workspace` - on
+  /// unless switched off. Off, an attachment still goes with its message but is not kept, and the
+  /// files already there are NOT deleted (on again, every one is back).
+  bool get workspace => _v('workspace');
+
   /// The provider that searches ('' : the chat's own when it can, else the first that can).
   String get searchProvider => _v('searchProvider');
 
@@ -296,6 +302,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   // The app's tools the person can switch off (Settings → App and data → Tools): on by default.
   'runJs': true,
   'runSql': true,
+  'workspace': true,
   // Pictures, as the app has them (Settings → Images): on, the provider and model the app's
   // pick, and the assistant asks once per chat whether to generate or to draw.
   'imageGeneration': true,

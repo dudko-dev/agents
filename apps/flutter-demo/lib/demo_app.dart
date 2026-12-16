@@ -730,8 +730,9 @@ class DemoAppState extends State<DemoApp> {
         memory: SembastContextStore(_deps.db),
         httpClient: _modelClient,
         // The workspace's tools: the agent reads what was attached and writes reports, pages
-        // and data the person opens from the chat.
-        tools: {
+        // and data the person opens from the chat. Files off (Settings → App and data → Tools):
+        // none of them, nor a tool on a file of it (`sql_load_file`, `search_files`).
+        tools: withWorkspace({
           ...createFileTools(_files),
           // The assistant's notes, with memory on (the app's `remember_fact` / `forget_fact`).
           if (_settings.learning) ...createMemoryTools(_facts),
@@ -740,7 +741,7 @@ class DemoAppState extends State<DemoApp> {
           // Search my files and chats (read-only, on this device; the chat this run is in left out).
           if (_settings.localSearch)
             ...createLocalSearchTools(_searchIndex, currentChat: _currentChat),
-        },
+        }, on: _settings.workspace),
       ),
       settings: _settings,
       effect: _effect,
@@ -755,11 +756,17 @@ class DemoAppState extends State<DemoApp> {
     // generate_image is, the drawing, the rules of Settings → Images), the line about searching
     // the files and chats, then the notes.
     final searched = _withImages(_withLocalSearch(noted));
-    final compute = computeInstruction(runJs: _settings.runJs, runSql: _settings.runSql);
-    final memory = _withSandbox(
-      compute.isEmpty
-          ? searched
-          : searched.copyWith(systemPrompt: [compute, ?searched.systemPrompt].join('\n')),
+    final compute = computeInstruction(
+      runJs: _settings.runJs,
+      runSql: _settings.runSql,
+      files: _settings.workspace,
+    );
+    final memory = _withFiles(
+      _withSandbox(
+        compute.isEmpty
+            ? searched
+            : searched.copyWith(systemPrompt: [compute, ?searched.systemPrompt].join('\n')),
+      ),
     );
     final roles = _roles;
     final withRoles = roles == null || onDevice ? memory : _withHelpers(_withRoles(memory, roles));
@@ -867,6 +874,12 @@ class DemoAppState extends State<DemoApp> {
         )
       : config.copyWith(excludedTools: {...?config.excludedTools, runJsTool}.toList());
 
+  /// Files off: what the core would mount itself of the workspace excluded as a second lock (the
+  /// app's `excludedFor`: its own `transcribe_audio` over the workspace's audio files).
+  AgentConfig _withFiles(AgentConfig config) => _settings.workspace
+      ? config
+      : config.copyWith(excludedTools: {...?config.excludedTools, ...workspaceExcluded}.toList());
+
   /// The image model in use (null: pictures are off, nothing connected makes them, or the key
   /// lists no image model yet).
   ImageChoice? get _imageChoice {
@@ -924,6 +937,7 @@ class DemoAppState extends State<DemoApp> {
       choice: _settings.pictures,
       image: image,
       runJs: _settings.runJs,
+      files: _settings.workspace,
     );
     final head = config.systemPrompt;
     return config.copyWith(
@@ -932,7 +946,8 @@ class DemoAppState extends State<DemoApp> {
           ? config.media
           : MediaConfig(
               imageModel: model,
-              imageInputs: image?.references,
+              // The person's pictures are files of the workspace: none with Files off.
+              imageInputs: _settings.workspace ? image?.references : false,
               transcriptionModel: transcription,
               maxCalls: maxImagesPerRun,
               files: _files,
@@ -1048,9 +1063,9 @@ class DemoAppState extends State<DemoApp> {
   AgentConfig _withLocalSearch(AgentConfig config) {
     if (!_settings.localSearch) return config;
     final head = config.systemPrompt;
-    return config.copyWith(
-      systemPrompt: head == null || head.isEmpty ? localSearchLine : '$localSearchLine\n\n$head',
-    );
+    // Files off: the chats only (no search_files).
+    final line = _settings.workspace ? localSearchLine : localSearchChatsLine;
+    return config.copyWith(systemPrompt: head == null || head.isEmpty ? line : '$line\n\n$head');
   }
 
   AgentConfig _withMemory(AgentConfig config) {
@@ -1144,7 +1159,10 @@ class DemoAppState extends State<DemoApp> {
       _helperProfiles,
       specOf: (p) => _specOn(p.provider, p.model.id),
       credentials: _keys,
-      tools: {...createFileTools(_files), if (_settings.runSql) ..._sql.tools},
+      tools: withWorkspace({
+        ...createFileTools(_files),
+        if (_settings.runSql) ..._sql.tools,
+      }, on: _settings.workspace),
       httpClient: _modelClient,
     );
     if (tool == null) return config;
@@ -1180,7 +1198,7 @@ class DemoAppState extends State<DemoApp> {
               '|tune${_tuneKey()}'
               '|help${[for (final p in _helperProfiles) '${p.name}:${p.provider}|${p.model.id}'].join(',')}'
               '|search${_searchKey()}'
-              '|js${_settings.runJs}|sql${_settings.runSql}'
+              '|js${_settings.runJs}|sql${_settings.runSql}|files${_settings.workspace}'
               '|img${_imageKey()}|stt${_sttKey()}'
               '|${identityHashCode(stage is OnDeviceLanguageModel ? stage : model.id)}';
     if (current is LocalAgentController) {
@@ -2615,6 +2633,8 @@ class DemoAppState extends State<DemoApp> {
             onRunJs: (on) => _update({'runJs': on}),
             runSql: _settings.runSql,
             onRunSql: (on) => _update({'runSql': on}),
+            workspace: _settings.workspace,
+            onWorkspace: (on) => _update({'workspace': on}),
           ),
           _group(SettingsGroup.consent, snapshot, remote),
           _group(SettingsGroup.chatUi, snapshot, remote),
@@ -2851,8 +2871,9 @@ class DemoAppState extends State<DemoApp> {
             ? chatCommands(c, onDevice: c is LocalAgentController ? c.config.model : null)
             : const [],
         textOnly: !s.attachments,
+        // Files off: the whole text goes (nothing is kept to read the rest from).
         longText: s.messageLimit
-            ? const ComposerLongText(maxInputChars: 4000, excerptChars: 4000)
+            ? ComposerLongText(maxInputChars: 4000, excerptChars: s.workspace ? 4000 : null)
             : null,
         showMic: s.dictation,
         // A Listen button on each answer (Settings → Voice): the device's voices, or a provider's.
@@ -2866,7 +2887,10 @@ class DemoAppState extends State<DemoApp> {
             ? ComposerVoiceMessageOptions(capture: capture)
             : null,
         files: c is LocalAgentController ? _files : null,
-        showFiles: s.filesPanel,
+        // Files off (Settings → App and data → Tools): no Files panel nor its button, and an
+        // attachment goes with its message only; the pictures an answer made still show.
+        showFiles: s.filesPanel && s.workspace,
+        keepAttachments: s.workspace,
         // Their questions come here; an agent on a server has its own servers.
         mcp: _source == null && s.mcp ? _deps.mcp : null,
         // MCP Apps: none at all in a store build on iOS / macOS (`distribution.dart`).

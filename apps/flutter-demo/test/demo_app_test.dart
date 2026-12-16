@@ -987,6 +987,68 @@ void main() {
     expect(h.config.systemPrompt, contains(computeAllInstruction));
   });
 
+  testWidgets('Files: on by default, the app\'s words; off means absent, and deletes nothing', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On: the workspace's tools, sql_load_file, search_files; attachments kept, the Files panel.
+    expect(app.settings.workspace, isTrue);
+    expect(h.config.tools!.keys, containsAll(['fs_list', 'fs_read', 'fs_write', 'sql_load_file']));
+    expect(h.config.tools!.keys, contains(searchFilesTool));
+    expect(h.config.excludedTools ?? const <String>[], isNot(contains('transcribe_audio')));
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
+    expect(h.config.systemPrompt, contains(picturesLines(runJs: true)));
+    expect(h.config.systemPrompt, contains(localSearchLine));
+    expect(h.config.media!.imageInputs, isTrue);
+    var chat = chatOf(tester);
+    expect(chat.files, isNotNull);
+    expect((chat.showFiles, chat.keepAttachments), (true, true));
+    expect(chat.longText?.excerptChars, 4000);
+    await tester.runAsync(() => chat.files!.write('/notes/kept.md', 'mine'));
+    await openSettings(tester, 'app');
+    expect(find.text(workspaceName), findsOneWidget);
+    expect(find.text(workspaceLead), findsOneWidget);
+    // The app's order: Run JavaScript, SQL tables, Files.
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('runsql-setting'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('workspace-setting'))).dy),
+    );
+    // Off: no tool on a file, the core's own transcribe_audio excluded, the app's files-off lines,
+    // no panel, attachments not kept - and the agent built again.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('workspace-switch')));
+    expect(app.settings.workspace, isFalse);
+    expect(h.built.length, greaterThan(built));
+    final tools = h.config.tools!.keys;
+    expect(tools.where((n) => n.startsWith('fs_')), isEmpty);
+    expect(tools, isNot(contains('sql_load_file')));
+    expect(tools, isNot(contains(searchFilesTool)));
+    expect(tools, containsAll(['run_sql', 'sql_tables', searchChatsTool, readChatTool]));
+    expect(h.config.excludedTools, contains('transcribe_audio'));
+    final prompt = h.config.systemPrompt!;
+    expect(prompt, contains(noFilesLines));
+    expect(prompt, contains(noFilesPictureRule('Nano Banana 2')));
+    expect(prompt, contains(noFilesReferenceLine));
+    expect(prompt, contains(localSearchChatsLine));
+    expect(prompt, contains(computeInstruction(runJs: true, runSql: true, files: false)));
+    for (final gone in ['fs_list', 'fs_write', 'sql_load_file', 'search_files', '/media']) {
+      expect(prompt, isNot(contains(gone)), reason: gone);
+    }
+    expect(h.config.media!.imageInputs, isFalse);
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    chat = chatOf(tester);
+    expect((chat.showFiles, chat.keepAttachments), (false, false));
+    expect(chat.longText?.excerptChars, isNull);
+    // Deletes nothing: the file is there, and back in the tools when Files is on again.
+    expect(chat.files, isNotNull);
+    expect((await tester.runAsync(() => chat.files!.read('/notes/kept.md')))!.content, 'mine');
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('workspace-switch')));
+    expect(h.config.tools!.keys, containsAll(['fs_read', 'sql_load_file', searchFilesTool]));
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
+  });
+
   testWidgets('tool consent: applied live, the agent is not built again', (tester) async {
     final h = await harness(tester);
     final app = await pumpApp(tester, h);
