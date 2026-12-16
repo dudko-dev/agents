@@ -25,3 +25,6 @@ apps/vscode/.vscode-test/
 apps/vscode/dist-test/
 *.vsix
 apps/chrome/agent-chrome.zip
+
+# Local secrets of wrangler dev (.dev.vars.example is the template)
+.dev.vars

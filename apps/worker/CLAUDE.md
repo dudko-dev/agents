@@ -4,8 +4,9 @@
 > commands (pnpm + nx) and the rules shared by all packages; this file is about this project only.
 
 The Cloudflare Worker of https://agent.dudko.dev. The site itself is static assets and is served
-without it: the root `wrangler.jsonc` runs this script for `/mcp/*` ONLY (`assets.run_worker_first`).
-Today it serves one thing, the **demo MCP server** at `/mcp/demo`, which the demo's "Try the demo
+without it: the root `wrangler.jsonc` runs this script for `/mcp/*` and `/api/contact` ONLY
+(`assets.run_worker_first`). It serves two things: the **contact form's endpoint** at
+`POST /api/contact` (the site's `/contact/`, below), and the **demo MCP server** at `/mcp/demo`, which the demo's "Try the demo
 server" button (MCP tab) connects to; any other `/mcp/...` path is handed back to the assets
 (`env.ASSETS`, the site's 404 page). Private, never published. The server has one MCP App (the
 `io.modelcontextprotocol/ui` extension): `trip_board`'s trip board, the demo's way to show MCP
@@ -26,7 +27,8 @@ What it serves:
 
 ## Principles
 
-- **A public endpoint: bounded, and keeps nothing.** No storage, no secret, no outbound request, no
+- **A public endpoint: bounded, and keeps nothing.** No storage, no secret, no outbound request
+  (the contact form is the ONE documented exception to the last two, below), no
   log of anything a request carries (the SDK's `onerror` callbacks are silenced; nothing calls
   `console`). The limits are in `src/demo-server.ts` (`DEMO_LIMITS`): the body is bounded before it is
   parsed (413), JSON-RPC batches are refused (one message, so at most one tool call, per request), a
@@ -36,6 +38,35 @@ What it serves:
   other pages cannot use it, other kinds of clients can). Each limit has a test in
   `tests/demo-server.test.ts`; a new one gets one too. Request RATES are not limited here: that is
   a Cloudflare rate-limiting rule (dashboard), not code.
+- **The contact form: the one secret, the one outbound request - and still nothing kept.**
+  `src/contact.ts` (`createContactHandler`), its lists and limits in `src/contact-fields.ts` (no
+  runtime dependency: the site's page imports them as `worker/contact`, so the form offers exactly
+  what is accepted). In order, each a guard with its test in `tests/contact.test.ts` and a mutation
+  check (break it, see the test fail, restore): POST only (405); `Origin` must be the request's own
+  origin - a missing one too (403; a browser always sends it with a POST); the config (503
+  `unavailable` without `TURNSTILE_SECRET`, `CONTACT_EMAIL`, `CONTACT_RATE_LIMITER`, a valid
+  `CONTACT_FROM` / `CONTACT_TO`, `CONTACT_HOSTNAME` - the page then shows the address); the Workers
+  Rate Limiting binding keyed by `CF-Connecting-IP` (429; 5 a minute in `wrangler.jsonc`), before the
+  body is read; JSON or a urlencoded form (415); the body bounded before it is parsed, declared and
+  streamed (413, `CONTACT_LIMITS.requestBytes`); a JSON object only (400); a filled honeypot
+  (`website`) answers `{ ok: true }` and sends nothing; the fields (400, a code each): the e-mail
+  (a strict syntax, 254, no control character - CR / LF above all, it goes into `Reply-To`), the
+  name (optional, 100, no control character), the product (required, a slug of `CONTACT_PRODUCTS`,
+  `Object.hasOwn`), the kind (optional, a slug of `CONTACT_KINDS`), the message (required, 5000
+  characters, line breaks and tabs only), the token (required, bounded); Turnstile's siteverify
+  (`secret`, `response`, `remoteip`; 403 unless `success === true`, `hostname === CONTACT_HOSTNAME`
+  and `action === "contact"` - Cloudflare's test secret answers with no action and the hostname
+  `example.com`, so only it may lack the action, and the hostname check still refuses it on the
+  deployed config); one e-mail (502 when the binding refuses). The message is built by hand (no
+  dependency): fixed headers, `Reply-To: <visitor>`, the Subject
+  `[agent.dudko.dev][<product>] <Kind>: <first words>` RFC 2047 encoded (words of 75 at most, never
+  a CR / LF from the text), `X-Contact-Product` / `X-Contact-Kind` (slugs from the fixed lists, for
+  the inbox's filters), Date, Message-ID, the body text/plain UTF-8 base64 (the product and kind
+  first, then name, e-mail, user agent - cut to 300 -, the message). `CONTACT_PLUS_ADDRESSING`
+  `"true"` sends to `support+<product>@dudko.dev` (off by default). `cloudflare:email` is imported
+  when a message is sent, never at module scope (Node runs the source and the bundle in tests;
+  `scripts/build.mjs` leaves `cloudflare:*` external). Nothing is logged (a test spies on
+  `console`). JSON answers: `{ ok: true }` / `{ ok: false, error }`.
 - **Stateless, both protocol eras, one factory.** `createMcpHandler` of `@modelcontextprotocol/server`
   builds a fresh `McpServer` per request from `buildServer` (`legacy: 'stateless'` serves the 2025
   revisions with a session-less streamable HTTP transport). No Durable Object: a question to the
@@ -58,7 +89,7 @@ What it serves:
   `"dynamic"`. Each skill under `DEMO_SKILL_MAX_BYTES` (8 KiB; about 4 KiB and 2.6 KiB now), plain
   ASCII English, no URL. A skill names only this server's tools, says what it cannot do (book
   anything) and leaves host details out (it says "a file of this skill", not a host's tool name).
-- **Web-standard only in the Worker.** `src/index.ts`, `src/demo-server.ts`, `src/tools.ts`,
+- **Web-standard only in the Worker.** `src/index.ts`, `src/contact.ts`, `src/contact-fields.ts`, `src/demo-server.ts`, `src/tools.ts`,
   `src/trip-board.ts`, `src/trip-board-app.ts`, `src/skills.ts` import no `node:*` (the build
   fails if the bundle does: there is no `nodejs_compat`). `src/node.ts` is the Node adapter for the demo's Vite servers
   and the tests; it is never in the bundle.
@@ -97,8 +128,14 @@ What it serves:
 
 ## Layout
 
-- `src/index.ts` — the Worker: `handleRequest` (`/mcp/demo` → the demo server, anything else →
-  `env.ASSETS`), `export default { fetch }`, `Env`. The demo server is made on the first request,
+- `src/index.ts` — the Worker: `handleRequest` (`/mcp/demo` → the demo server, `/api/contact` →
+  the contact form, anything else → `env.ASSETS`), `export default { fetch }`, `Env` (with
+  `ContactEnv`).
+- `src/contact.ts` — the contact form's endpoint (see above): `createContactHandler`,
+  `checkContactFields`, `verifyTurnstile`, `contactEmail` / `contactSubject` / `contactBody` /
+  `contactRecipient`, `encodeHeaderWords`, `firstWords`. `src/contact-fields.ts` — `CONTACT_PATH`,
+  `CONTACT_LIMITS`, `CONTACT_PRODUCTS`, `CONTACT_KINDS`, `CONTACT_HONEYPOT`, `TURNSTILE_ACTION`
+  (the package's `./contact` export). `src/cloudflare-email.d.ts` — the types of `cloudflare:email`. The demo server is made on the first request,
   not at module scope (a Worker may not make random values or timers while its script loads).
 - `src/demo-server.ts` — `createDemoMcpServer()` (`fetch`, `close`): the SDK handler behind the
   limits, the origin check, the line a person gets on a GET; `DEMO_MCP_PATH`, `DEMO_LIMITS`,
@@ -132,7 +169,10 @@ What it serves:
   (`mcpSkillEntryRefusal` from the built `@dudko.dev/agent-web`), sizes / digests / frontmatter
   against the bytes `resources/read` serves, URI = name, `skills/get` (a known entry, -32602
   otherwise), unknown files and cursors (-32602), the size caps, plain ASCII, nothing logged.
-  `tests/worker.test.ts` — `wrangler.jsonc` (only `/mcp/*` reaches the Worker) and the routing,
+  `tests/contact.test.ts` — the contact form's every guard, the MIME message, plus addressing,
+  nothing logged (Turnstile and the e-mail binding faked).
+  `tests/worker.test.ts` — `wrangler.jsonc` (only `/mcp/*` and `/api/contact` reach the Worker; its
+  bindings and vars) and the routing,
   on the source and on the bundle (`skills/list` included: the digests are made there too), and that the docs links (`open_docs`,
   the app) name headings that exist. The React package's `e2e/demo-server-app.spec.ts` drives the app in
   the demo: its consent prompt, link prompt, message draft, height and the phone sheet, full screen
@@ -157,10 +197,21 @@ Cloudflare does, after `pnpm nx build site`: `npx wrangler dev --local` at the r
 
 ## Deployment notes (for the owner)
 
-- Nothing to set up for the Worker itself: Workers Builds runs `pnpm nx build site`, then wrangler with
-  the root `wrangler.jsonc` (`main` + `assets`). No secret, no binding but `ASSETS`, no flag.
+- Workers Builds runs `pnpm nx build site`, then wrangler with the root `wrangler.jsonc` (`main` +
+  `assets` + the contact form's `send_email`, `ratelimits` and `vars`). No flag.
+- The contact form needs, once: a Turnstile widget for `agent.dudko.dev` (its site key into
+  `apps/site/src/data/site.ts`, `CONTACT_TURNSTILE_SITE_KEY`; its secret as the Worker secret
+  `TURNSTILE_SECRET` - `wrangler secret put TURNSTILE_SECRET` or the dashboard); Email Routing on
+  `dudko.dev` with `CONTACT_TO` (`support@dudko.dev`) a verified destination address and
+  `CONTACT_FROM` (`noreply@dudko.dev`) an address of that zone. Until then `/api/contact` answers
+  503 and the page shows the address. Plus addressing (`CONTACT_PLUS_ADDRESSING: "true"`): only
+  once Email Routing's subaddressing is on and a `support+<product>@` address reaches the
+  destination. Locally: `.dev.vars.example` at the root (Cloudflare's test secret,
+  `CONTACT_HOSTNAME=example.com`), `npx wrangler dev --local`; the local simulator of `send_email`
+  delivers nothing.
 - Recommended: a rate-limiting rule for `/mcp/*` in the Cloudflare dashboard (Security → WAF → Rate
-  limiting rules), e.g. per IP. The code bounds each request, not how many there are.
+  limiting rules), e.g. per IP. The demo server's code bounds each request, not how many there
+  are (the contact form has its own binding).
 - CPU: one request builds one MCP server and answers one message, a few milliseconds of CPU.
 
 ## Conventions

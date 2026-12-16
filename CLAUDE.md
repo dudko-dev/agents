@@ -366,6 +366,13 @@ package, six private apps and private examples (with their shared package):
   build) - run it after a visible change to one of those pages and commit the PNGs. A card's words
   sit in the centre 630×630 square (the crop Telegram and WhatsApp show); the script measures them
   and refuses a card whose words leave it (`scripts/og-safe.mjs`, pinned by `tests/seo.test.ts`).
+  `/contact/` (`src/pages/contact.astro` + `src/scripts/contact-form.ts`) is the apps' SUPPORT
+  page (the stores' "Support URL"; `/support/` is donations): a form posted to the root Worker's
+  `/api/contact` (apps/worker), its products / kinds / limits imported from `worker/contact` (one
+  list), `?product=<slug>` preselects one, Turnstile loaded by that page only (its site key
+  `CONTACT_TURNSTILE_SITE_KEY`; Cloudflare's test key on any host but the site's), the address as
+  the fallback without JavaScript; the footers link it (`tests/contact.test.ts`,
+  `e2e/contact.spec.ts`).
   `/privacy/` (`src/pages/privacy.astro`, its effective date `PRIVACY_UPDATED`, its contact
   `SUPPORT_EMAIL`) is the privacy policy of the mobile app (AI Agent by dudko.dev, `apps/app-flutter`
   on Android and iOS), the extensions (the stores link it), the web apps and the site: what each
@@ -442,9 +449,12 @@ package, six private apps and private examples (with their shared package):
   behind a switch that is off, every call asked, run in the page's own world top frame only, what
   the page answers sanitized and fenced). Its Chrome Web Store zip (`pack:store`) is a build
   WITHOUT `page_run_js` (`src/edition.ts`). Its own `CLAUDE.md` has the rules.
-- `apps/worker` — the Cloudflare Worker of the site, for `/mcp/*` only: the public demo MCP server at
-  `/mcp/demo` (the demo's "Try the demo server"). Stateless, both protocol revisions, abuse limits
-  in code; bundled to `apps/worker/dist/index.js`. The demo's `vite dev` / `vite preview` serve the
+- `apps/worker` — the Cloudflare Worker of the site, for `/mcp/*` and `/api/contact` only: the
+  public demo MCP server at `/mcp/demo` (the demo's "Try the demo server"), stateless, both
+  protocol revisions, abuse limits in code; and the contact form's endpoint (`POST /api/contact`,
+  the site's `/contact/`: same origin, bounded, Turnstile, a rate limit, one e-mail through Email
+  Routing tagged with the product - a security boundary, its guards in its `CLAUDE.md`, each
+  tested and mutation-checked). Bundled to `apps/worker/dist/index.js`. The demo's `vite dev` / `vite preview` serve the
   same handler on Node (`apps/worker/src/node.ts`), which is what the browser tests talk to.
 - `apps/app-sandbox` — a SECOND Cloudflare Worker, NOT the site's: https://agent-demo-apps.dudko.workers.dev,
   the MCP Apps sandbox page (`/sandbox/v1/<policy>`, 404 elsewhere) the demo AND the app (`/app/`,
@@ -786,7 +796,7 @@ nobody looks for an hour, hand-off, push again).
   cached). The site is static
   assets, served without a script; there IS a Worker script (`main`: `apps/worker/dist/index.js`,
   built by `pnpm nx build site` through `site`'s dev dependency on `worker`), and
-  `assets.run_worker_first: ["/mcp/*"]` runs it for those paths ONLY - every other path, the 404
+  `assets.run_worker_first: ["/mcp/*", "/api/contact"]` runs it for those paths ONLY - every other path, the 404
   page included, is answered by the assets exactly as before. Keep it that way: a path added to
   `run_worker_first` is a path the static site no longer answers first
   (`apps/worker/tests/worker.test.ts` pins the config). Keep `"previews": {}`.

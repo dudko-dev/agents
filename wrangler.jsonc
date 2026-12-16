@@ -3,9 +3,10 @@
 // the docs at the root, the demo under /demo/. The build runs on Cloudflare (Workers Builds).
 //
 // The site is static assets and is served without any script. The Worker script
-// (apps/worker, bundled to apps/worker/dist/index.js) runs ONLY for /mcp/* (`run_worker_first`),
-// where it serves the demo MCP server at /mcp/demo and hands any other /mcp/ path back to the
-// assets - so every path outside /mcp/ is answered exactly as before the Worker existed.
+// (apps/worker, bundled to apps/worker/dist/index.js) runs ONLY for /mcp/* and /api/contact
+// (`run_worker_first`): it serves the demo MCP server at /mcp/demo and the contact form's endpoint
+// at /api/contact (the page /contact/), and hands any other /mcp/ path back to the assets - so
+// every other path is answered exactly as before the Worker existed.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "agents",
@@ -18,7 +19,27 @@
     // How the Worker hands a path it does not serve back to the static assets.
     "binding": "ASSETS",
     // The Worker runs for these paths only; everything else never reaches it.
-    "run_worker_first": ["/mcp/*"]
+    "run_worker_first": ["/mcp/*", "/api/contact"]
+  },
+  // The contact form (apps/worker/src/contact.ts). Its secret, TURNSTILE_SECRET, is set with
+  // `wrangler secret put TURNSTILE_SECRET` (or the dashboard), never here; locally `.dev.vars`
+  // (`.dev.vars.example`). Without the secret, the binding or a var, /api/contact answers 503 and
+  // the page shows the plain address.
+  // Email Routing: CONTACT_FROM is an address of the zone with Email Routing on, CONTACT_TO a
+  // verified destination. The binding is not restricted here; the Worker sends to CONTACT_TO only
+  // (or its +<product> subaddress when CONTACT_PLUS_ADDRESSING is "true").
+  "send_email": [{ "name": "CONTACT_EMAIL" }],
+  // Workers Rate Limiting: 5 messages a minute per IP (the key is CF-Connecting-IP).
+  "ratelimits": [
+    { "name": "CONTACT_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }
+  ],
+  "vars": {
+    "CONTACT_FROM": "noreply@dudko.dev",
+    "CONTACT_TO": "support@dudko.dev",
+    // The host a Turnstile token must have been made on.
+    "CONTACT_HOSTNAME": "agent.dudko.dev",
+    // "true": send to support+<product>@dudko.dev (Email Routing's subaddressing must be on).
+    "CONTACT_PLUS_ADDRESSING": "false"
   },
   // Pull requests get a preview: Workers Builds runs `npx wrangler preview` for them, and that
   // command refuses to run without this block (it may stay empty).

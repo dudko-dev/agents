@@ -91,11 +91,21 @@ export const APPS = [
   { path: '/studio/', html: 'apps/studio/index.html' },
 ] as const
 
-export const TERMS_UPDATED = '2026-12-07'
+export const TERMS_UPDATED = '2026-12-16'
 /** The date of the privacy policy (`/privacy/`, its effective date): change it with the text. */
 export const PRIVACY_UPDATED = '2026-12-16'
-/** Where to write about privacy (`/privacy/`, "Contact"). */
+/** Where to write about privacy (`/privacy/`, "Contact"), and the contact form's fallback. */
 export const SUPPORT_EMAIL = 'support@dudko.dev'
+
+/**
+ * The contact form (`/contact/`, src/pages/contact.astro) uses the support chat's Turnstile widget
+ * (its own action, "contact"): one widget for the site. Its secret must also be the root Worker's
+ * `TURNSTILE_SECRET` (apps/worker, `/api/contact`; `wrangler secret put TURNSTILE_SECRET` or the
+ * dashboard). On any other host (localhost, the e2e) the page uses Cloudflare's test key.
+ */
+export const CONTACT_TURNSTILE_SITE_KEY = TURNSTILE_SITE_KEY
+/** Cloudflare's documented always-passes TEST site key: every host but the site's own. */
+export const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =
   'Open-source TypeScript agents that plan, call MCP tools and answer. One loop for Node and the browser, with a chat for React, Vue, Angular, Svelte or any page.'

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { CONTACT_PATH } from '../src/contact.ts'
 import { DEMO_MCP_PATH } from '../src/demo-server.ts'
 import { handleRequest, type Env } from '../src/index.ts'
 import { DEMO_SKILL_URIS } from '../src/skills.ts'
@@ -56,17 +57,45 @@ const reachesWorker = (patterns: string[], path: string): boolean => {
   )
 }
 
-test('wrangler.jsonc: a Worker for /mcp/* only, in front of the same static site', () => {
+test('wrangler.jsonc: a Worker for /mcp/* and /api/contact only, in front of the same static site', () => {
   assert.equal(config.main, './apps/worker/dist/index.js')
   assert.deepEqual(config.assets, {
     directory: './apps/site/dist',
     not_found_handling: '404-page',
     binding: 'ASSETS',
-    run_worker_first: ['/mcp/*'],
+    run_worker_first: ['/mcp/*', CONTACT_PATH],
   })
-  // The binding the Worker reads is the one the config names.
-  const env: Env = { ASSETS: { fetch: async () => new Response() } }
-  assert.deepEqual(Object.keys(env), [config.assets.binding])
+  // The bindings the Worker reads are the ones the config names: the assets, the contact form's
+  // e-mail and rate limiter, its vars (the secret is not in the config: `wrangler secret put`).
+  const env: Required<Env> = {
+    ASSETS: { fetch: async () => new Response() },
+    CONTACT_EMAIL: { send: async () => {} },
+    CONTACT_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    TURNSTILE_SECRET: 'x',
+    CONTACT_FROM: 'x',
+    CONTACT_TO: 'x',
+    CONTACT_HOSTNAME: 'x',
+    CONTACT_PLUS_ADDRESSING: 'x',
+  }
+  assert.equal(config.assets.binding, 'ASSETS')
+  assert.deepEqual(config.send_email, [{ name: 'CONTACT_EMAIL' }])
+  assert.deepEqual(config.ratelimits, [
+    { name: 'CONTACT_RATE_LIMITER', namespace_id: '1001', simple: { limit: 5, period: 60 } },
+  ])
+  assert.deepEqual(config.vars, {
+    CONTACT_FROM: 'noreply@dudko.dev',
+    CONTACT_TO: 'support@dudko.dev',
+    CONTACT_HOSTNAME: 'agent.dudko.dev',
+    CONTACT_PLUS_ADDRESSING: 'false',
+  })
+  assert.equal(config.vars.TURNSTILE_SECRET, undefined, 'the secret is never in the config')
+  for (const name of [
+    config.assets.binding,
+    ...config.send_email.map((b: { name: string }) => b.name),
+    ...config.ratelimits.map((b: { name: string }) => b.name),
+    ...Object.keys(config.vars),
+  ])
+    assert.ok(name in env, `${name} is not in Env`)
   // Workers Builds' previews need the block, even empty.
   assert.deepEqual(config.previews, {})
   // The SDK runs on workerd as it is: no Node compatibility layer.
@@ -75,7 +104,13 @@ test('wrangler.jsonc: a Worker for /mcp/* only, in front of the same static site
   const patterns: string[] = config.assets.run_worker_first
   assert.equal(reachesWorker(patterns, DEMO_MCP_PATH), true)
   assert.equal(reachesWorker(patterns, '/mcp/anything/else'), true)
+  assert.equal(reachesWorker(patterns, CONTACT_PATH), true)
   for (const path of [
+    '/contact/',
+    '/api/',
+    '/api/contact/',
+    '/api/contact/x',
+    '/api/other',
     '/',
     '/demo/',
     '/studio/',
@@ -118,6 +153,19 @@ const routes = async (fetch: Handler): Promise<void> => {
     skills.message.result.skills.map((s: { uri: string }) => s.uri),
     DEMO_SKILL_URIS,
   )
+  // The contact form's endpoint: a GET is 405, a POST from the site with no secret configured 503.
+  const get = await fetch(new Request(`https://agent.dudko.dev${CONTACT_PATH}`), env)
+  assert.equal(get.status, 405)
+  const unconfigured = await fetch(
+    new Request(`https://agent.dudko.dev${CONTACT_PATH}`, {
+      method: 'POST',
+      headers: { origin: 'https://agent.dudko.dev', 'content-type': 'application/json' },
+      body: '{}',
+    }),
+    env,
+  )
+  assert.equal(unconfigured.status, 503)
+  assert.deepEqual(await unconfigured.json(), { ok: false, error: 'unavailable' })
   // Any other path the Worker sees is the assets' answer: the site's own 404 page.
   for (const path of ['/mcp/other', '/mcp/demo/', '/']) {
     const res = await fetch(new Request(`https://agent.dudko.dev${path}`), env)

@@ -3,9 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "The Cloudflare Worker of agent.dudko.dev: the public demo MCP server at /mcp/demo. Every other path is the static site.",
+  "description": "The Cloudflare Worker of agent.dudko.dev: the public demo MCP server at /mcp/demo and the contact form's endpoint at /api/contact. Every other path is the static site.",
   "exports": {
     ".": "./src/index.ts",
+    "./contact": "./src/contact-fields.ts",
     "./demo-server": "./src/demo-server.ts",
     "./node": "./src/node.ts"
   },

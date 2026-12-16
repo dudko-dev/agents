@@ -1,0 +1,10 @@
+# Local development of the root Worker (`npx wrangler dev --local` at the repository root, after
+# `pnpm nx build site`): copy this file to `.dev.vars` (git-ignored). These are Cloudflare's
+# documented TEST values, never real ones - the real secret is set with
+# `wrangler secret put TURNSTILE_SECRET` and lives only on Cloudflare.
+#
+# The always-passes test secret: it accepts only the dummy token the test site key makes
+# (1x00000000000000000000AA, which the /contact/ page uses on any host but agent.dudko.dev), and
+# its answers name the hostname example.com - hence the override below.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+CONTACT_HOSTNAME=example.com

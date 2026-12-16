@@ -28,6 +28,9 @@ const result = await build({
   conditions: ['workerd', 'worker', 'browser'],
   target: 'es2022',
   define: { 'process.env.NODE_ENV': '"production"' },
+  // workerd's built-in modules (`cloudflare:email`, which src/contact.ts imports when it sends):
+  // resolved by the runtime, as wrangler leaves them.
+  external: ['cloudflare:*'],
   sourcemap: true,
   metafile: true,
   logLevel: 'warning',
