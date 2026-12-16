@@ -1,6 +1,12 @@
 {
   "_about": "The App Store images' words (store/compose.py, .github/workflows/store-screenshots.yml). Edit freely: a headline of up to 40 characters, a sub-line of up to about 70; compose.py refuses a headline over 40 or a line that does not fit its image. The scenes' keys are the raw screenshots' names.",
-  "scenes": ["01-chat-plan", "02-files-picture", "03-settings-models", "04-on-device-model", "05-consent"],
+  "scenes": [
+    "01-chat-plan",
+    "02-files-picture",
+    "03-settings-models",
+    "04-on-device-model",
+    "05-consent"
+  ],
   "en": {
     "01-chat-plan": {
       "headline": "Plans the task, then does it",
@@ -12,11 +18,11 @@
     },
     "03-settings-models": {
       "headline": "Bring your own key",
-      "sub": "Google, OpenAI, Anthropic and more - Auto picks a model for each role"
+      "sub": "Google, OpenAI, Anthropic and more — Auto picks a model for each role"
     },
     "04-on-device-model": {
       "headline": "Models on your device, if you want",
-      "sub": "Downloaded only when you ask - the size and licence shown first"
+      "sub": "Downloaded only when you ask — the size and licence shown first"
     },
     "05-consent": {
       "headline": "Asks before anything is sent",
@@ -24,8 +30,8 @@
     },
     "assets": {
       "name": "AI Agent",
-      "line": "Your own AI agent: it plans, uses tools and makes files",
-      "sub": "Bring your own key. No account, no server of ours."
+      "line": "Plans, uses tools, makes files",
+      "sub": "Your own key. No account, no server of ours."
     }
   },
   "ru": {
@@ -39,10 +45,10 @@
     },
     "03-settings-models": {
       "headline": "Ваши собственные ключи",
-      "sub": "Google, OpenAI, Anthropic и другие - Авто подберёт модель для каждой роли"
+      "sub": "Google, OpenAI, Anthropic и другие — Авто подберёт модель для каждой роли"
     },
     "04-on-device-model": {
-      "headline": "Модели на устройстве - по желанию",
+      "headline": "Модели на устройстве — по желанию",
       "sub": "Скачиваются только по запросу, размер и лицензия видны заранее"
     },
     "05-consent": {
@@ -51,8 +57,8 @@
     },
     "assets": {
       "name": "AI Agent",
-      "line": "Ваш ИИ-агент: план, инструменты и файлы",
-      "sub": "Свой ключ. Без аккаунта и без нашего сервера."
+      "line": "План, инструменты и файлы",
+      "sub": "Свой ключ. Без аккаунта и нашего сервера."
     }
   }
 }
