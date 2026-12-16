@@ -16,6 +16,7 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'import.dart';
 import 'store.dart';
+import '../app/i18n.dart';
 
 /// A file the person chose: its name, its size when the platform says it, and its bytes.
 class PickedSkillFile {
@@ -30,32 +31,24 @@ typedef PickSkillFile = Future<PickedSkillFile?> Function();
 
 /// A problem in the app's words (`sk.err.*`).
 String skillProblemText(SkillProblem p) => switch (p) {
-  SkillProblem.type => 'Choose a .md, .zip or .skill file.',
-  SkillProblem.archive => 'This file is not a ZIP archive, or it is damaged.',
-  SkillProblem.big =>
-    'The archive is too large: too many files, too many bytes, or it unpacks to far more than '
-        'its size.',
-  SkillProblem.entryName || SkillProblem.link || SkillProblem.twice =>
-    'The archive has an entry that cannot be used: a path outside the archive, a link, or the '
-        'same name twice.',
-  SkillProblem.encrypted =>
-    'The archive is protected with a password. Remove the password and try again.',
-  SkillProblem.method =>
-    'The archive uses a compression this app cannot read. Save it as a standard ZIP.',
-  SkillProblem.noSkill => 'No SKILL.md was found in the archive.',
-  SkillProblem.frontmatter || SkillProblem.notText =>
-    'SKILL.md must be text that starts with a name and a description between --- lines.',
-  SkillProblem.name =>
-    'A name is lowercase Latin letters, digits and single hyphens, up to 64 characters.',
-  SkillProblem.description => 'A description is needed, up to 1024 characters.',
-  SkillProblem.size => 'The skill is too large.',
+  SkillProblem.type => tr('sk.err.type'),
+  SkillProblem.archive => tr('sk.err.archive'),
+  SkillProblem.big => tr('sk.err.big'),
+  SkillProblem.entryName || SkillProblem.link || SkillProblem.twice => tr('sk.err.entry'),
+  SkillProblem.encrypted => tr('sk.err.encrypted'),
+  SkillProblem.method => tr('sk.err.method'),
+  SkillProblem.noSkill => tr('sk.err.noSkill'),
+  SkillProblem.frontmatter || SkillProblem.notText => tr('sk.err.frontmatter'),
+  SkillProblem.name => tr('sk.err.name'),
+  SkillProblem.description => tr('sk.err.description'),
+  SkillProblem.size => tr('sk.err.size'),
 };
 
 String? _refusalText(SaveRefusal? r) => switch (r?.kind) {
   null || SaveProblem.exists => null,
   SaveProblem.draft => skillProblemText(r!.draft!),
-  SaveProblem.builtin => 'A built-in skill has this name. Choose another name.',
-  SaveProblem.limit => 'That is the most skills the app keeps. Delete one first.',
+  SaveProblem.builtin => tr('sk.err.builtin'),
+  SaveProblem.limit => tr('sk.err.limit'),
 };
 
 TextStyle _body(DemoLook look, {double size = 16, FontWeight? weight, Color? color}) =>
@@ -110,8 +103,8 @@ class _Error extends StatelessWidget {
 Widget _actions(List<Widget> buttons) => Wrap(spacing: 8, runSpacing: 8, children: buttons);
 
 String _filesLine(SkillDraft d) => [
-  if (d.files.isNotEmpty) 'Files: ${d.files.length}',
-  if (d.skipped.isNotEmpty) 'Left out (not text): ${d.skipped.length}',
+  if (d.files.isNotEmpty) tr('sk.files', {'count': d.files.length}),
+  if (d.skipped.isNotEmpty) tr('sk.skipped', {'count': d.skipped.length}),
 ].join(' · ');
 
 class SkillsSection extends StatefulWidget {
@@ -213,9 +206,9 @@ class _SkillsSectionState extends State<SkillsSection> {
   Future<void> _delete(Skill s) async {
     final go = await confirmDialog(
       context,
-      title: 'Delete',
-      text: 'Delete the skill ${s.name} from this device?',
-      confirm: 'Delete',
+      title: tr('common.delete'),
+      text: tr('sk.deleteConfirm', {'name': s.name}),
+      confirm: tr('common.delete'),
       danger: true,
     );
     if (!go) return;
@@ -234,21 +227,13 @@ class _SkillsSectionState extends State<SkillsSection> {
           key: const ValueKey('skills'),
           gap: 12,
           children: [
-            const SectionTitle('Skills'),
-            const Lead(
-              "A skill is a set of instructions for a kind of task. The assistant sees each skill's "
-              'description and reads the rest only when a task needs it.',
-              size: 16,
-            ),
-            const AppNote(
-              'Everything in a skill is text. The app runs nothing from it: the assistant can read '
-              'its files, and runs code only in its own sandbox, after asking you. A skill you add '
-              'is your responsibility.',
-            ),
-            const _Subsection('Your skills'),
+            SectionTitle(tr('sk.title')),
+            Lead(tr('sk.lead'), size: 16),
+            AppNote(tr('sk.dataNote')),
+            _Subsection(tr('sk.yours')),
             if (widget.store.loaded && own.isEmpty && _drafts == null)
               Text(
-                'You have not added any skills yet.',
+                tr('sk.none'),
                 key: const ValueKey('skills-none'),
                 style: _body(look, color: look.muted),
               ),
@@ -275,16 +260,13 @@ class _SkillsSectionState extends State<SkillsSection> {
                   _actions([
                     AppButton(
                       key: const ValueKey('skill-add'),
-                      label: _reading ? 'Checking…' : 'Add a skill',
+                      label: _reading ? tr('key.checking') : tr('sk.add'),
                       onPressed: _reading || widget.pickFile == null
                           ? null
                           : () => unawaited(_choose()),
                     ),
                   ]),
-                  const _Small(
-                    'A Markdown file (.md), or a .zip or .skill archive with one or more skill '
-                    'folders (each with a SKILL.md).',
-                  ),
+                  _Small(tr('sk.addHint')),
                   if (_problem case final p?)
                     _Error(
                       '${skillProblemText(p.code)}${p.subject == null ? '' : ' (${p.subject})'}',
@@ -292,7 +274,7 @@ class _SkillsSectionState extends State<SkillsSection> {
                     ),
                 ],
               ),
-            const _Subsection('Built in'),
+            _Subsection(tr('sk.builtin')),
             Gapped(gap: 10, children: [for (final s in widget.builtin) _row(look, s, own: false)]),
           ],
         );
@@ -321,24 +303,24 @@ class _SkillsSectionState extends State<SkillsSection> {
                 key: ValueKey('skill-${s.name}'),
                 value: widget.enabled.contains(s.name),
                 onChanged: (on) => widget.onToggle(s.name, on),
-                semanticLabel: 'Use the skill ${s.name}',
+                semanticLabel: tr('sk.use', {'name': s.name}),
               ),
             ],
           ),
           // What the skill's author wrote: text, never markup.
           _Small(s.description),
-          if (own && files.isNotEmpty) _Small('Files: ${files.length}'),
+          if (own && files.isNotEmpty) _Small(tr('sk.files', {'count': files.length})),
           if (own)
             _actions([
               AppButton(
                 key: ValueKey('skill-view-${s.name}'),
-                label: open ? 'Hide' : 'View',
+                label: open ? tr('key.hide') : tr('sk.view'),
                 small: true,
                 onPressed: () => setState(() => _open = open ? null : s.name),
               ),
               AppButton(
                 key: ValueKey('skill-delete-${s.name}'),
-                label: 'Delete',
+                label: tr('common.delete'),
                 small: true,
                 danger: true,
                 onPressed: () => unawaited(_delete(s)),
@@ -453,7 +435,7 @@ class _ReviewState extends State<_Review> {
             child: Semantics(
               header: true,
               child: Text(
-                'Add to your skills',
+                tr('sk.reviewTitle'),
                 style: bodyText(look, size: 18.72, weight: FontWeight.w700),
               ),
             ),
@@ -463,13 +445,13 @@ class _ReviewState extends State<_Review> {
           _actions([
             AppButton(
               key: const ValueKey('skill-review-save'),
-              label: 'Add',
+              label: tr('mem.add'),
               primary: true,
               onPressed: _busy || blocked ? null : () => unawaited(_save()),
             ),
             AppButton(
               key: const ValueKey('skill-review-cancel'),
-              label: 'Cancel',
+              label: tr('common.cancel'),
               onPressed: _busy ? null : () => widget.onDone([..._kept]),
             ),
           ]),
@@ -493,7 +475,7 @@ class _ReviewState extends State<_Review> {
           Gapped(
             gap: 6,
             children: [
-              Text('Name', style: _body(look, weight: const FontWeight(550))),
+              Text(tr('srv.name'), style: _body(look, weight: const FontWeight(550))),
               TextBox(
                 key: ValueKey('skill-draft-name-$i'),
                 value: d.name,
@@ -502,7 +484,7 @@ class _ReviewState extends State<_Review> {
                 invalid:
                     problem?.kind == SaveProblem.builtin ||
                     (problem?.kind == SaveProblem.draft && problem?.draft == SkillProblem.name),
-                semanticLabel: 'Name',
+                semanticLabel: tr('srv.name'),
                 onChanged: (v) => _edit(i, d.copyWith(name: v.trim())),
               ),
             ],
@@ -510,7 +492,7 @@ class _ReviewState extends State<_Review> {
           Gapped(
             gap: 6,
             children: [
-              Text('When to use it', style: _body(look, weight: const FontWeight(550))),
+              Text(tr('sk.description'), style: _body(look, weight: const FontWeight(550))),
               TextBox(
                 key: ValueKey('skill-draft-description-$i'),
                 value: d.description,
@@ -519,7 +501,7 @@ class _ReviewState extends State<_Review> {
                 invalid:
                     problem?.kind == SaveProblem.draft &&
                     problem?.draft == SkillProblem.description,
-                semanticLabel: 'When to use it',
+                semanticLabel: tr('sk.description'),
                 onChanged: (v) => _edit(i, d.copyWith(description: v)),
               ),
             ],
@@ -533,7 +515,7 @@ class _ReviewState extends State<_Review> {
                 child: _Check(
                   key: ValueKey('skill-draft-replace-$i'),
                   checked: replace,
-                  label: 'Replace the skill you already have with this name',
+                  label: tr('sk.replace'),
                   onChanged: (v) => setState(() {
                     _items = [
                       for (final (n, it) in _items.indexed)

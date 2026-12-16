@@ -12,6 +12,7 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
 import 'words.dart';
+import 'i18n.dart';
 
 /// What both screens read: the connected providers' listings and the person's choices.
 class RolesInput {
@@ -50,7 +51,9 @@ RoleModel? _choiceOf(String value) {
 String _reasonLine(TierPick pick) {
   final window = pick.model.contextWindow;
   final reason = reasonText(pick.reason);
-  return window == null ? reason : '$reason · ${compactTokens(window)} tokens of context';
+  return window == null
+      ? reason
+      : '$reason · ${tr('tiers.window', {'tokens': compactTokens(window)})}';
 }
 
 /// `.tier__head`: the role (accent-strong, 650), what it does, and a badge at its end.
@@ -159,8 +162,8 @@ class ListingLine extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              '${named ? '$name: ' : ''}$count suitable model${count == 1 ? '' : 's'} · '
-              'List from ${listingDate(listing.fetchedAt)} ',
+              '${named ? '$name: ' : ''}${trn('tiers.count', count)} · '
+              '${tr('tiers.updated', {'date': listingDate(listing.fetchedAt)})} ',
               style: style,
             ),
             // `.listing .linkbtn`: a control of its own size (min-height 40).
@@ -175,7 +178,7 @@ class ListingLine extends StatelessWidget {
                   child: Align(
                     widthFactor: 1,
                     child: Text(
-                      'Refresh the list',
+                      tr('tiers.refresh'),
                       style: look
                           .text(size: 14, color: look.accentStrong)
                           .copyWith(
@@ -217,22 +220,17 @@ List<Widget> rolesScreen(
   return [
     Text(
       several
-          ? 'Picked for you from what your providers offer. Each role can be any model of any of '
-                'them.'
-          : 'Picked for you from what ${input.nameOf(input.connected.first)} offers. You can '
-                'change each one.',
+          ? tr('tiers.leadAll')
+          : tr('tiers.lead', {'provider': input.nameOf(input.connected.first)}),
       style: look.text(size: 17, color: look.muted),
     ),
     if (several)
       AcrossCard(
         key: const ValueKey('across'),
-        label: 'Auto across providers',
+        label: tr('chat.autoAcross'),
         value: input.across,
         onChanged: onAcross,
-        hint:
-            'Each role is picked from all your providers: the strongest for Smart, the best value '
-            'for Balanced, the lowest cost for Fast. Every call goes to its own provider, with its '
-            'own key.',
+        hint: tr('tiers.acrossHint'),
       ),
     for (final tier in tiers)
       Builder(
@@ -257,9 +255,10 @@ List<Widget> rolesScreen(
                 ),
                 if (fallback != null)
                   AppNote(
-                    'Your choice, ${fallback.choice.id} '
-                    '(${input.nameOf(fallback.choice.provider)}), is not available now, so Auto '
-                    'is used for this role.',
+                    tr('tiers.fallback', {
+                      'model': fallback.choice.id,
+                      'provider': input.nameOf(fallback.choice.provider),
+                    }),
                   ),
                 SelectBox<String>(
                   key: ValueKey('tier-select-$tier'),
@@ -267,7 +266,7 @@ List<Widget> rolesScreen(
                   semanticLabel: tierName(tier),
                   value: value,
                   options: [
-                    const SelectOption('', 'Automatic'),
+                    SelectOption('', tr('tiers.auto')),
                     for (final l in input.listings)
                       for (final row in chatList(
                         l.provider,
@@ -294,24 +293,18 @@ List<Widget> rolesScreen(
     if (hidden > 0)
       AcrossCard(
         key: const ValueKey('show-all-models'),
-        label: 'Show all models',
+        label: tr('models.showAll'),
         value: showAll,
         onChanged: onShowAll,
-        hint:
-            'Models that cannot run the agent are hidden: $hidden. Switch this on to list them '
-            'with the reason; you can still pick one.',
+        hint: tr('models.hiddenNote', {'count': hidden}),
       ),
-    if (input.picks.distinct < 3)
-      const AppNote(
-        'This provider has fewer than three suitable models, so one model takes more than one '
-        'role.',
-      ),
+    if (input.picks.distinct < 3) AppNote(tr('tiers.reused')),
     ...listingLines,
     SizedBox(
       width: double.infinity,
       child: AppButton(
         key: const ValueKey('roles-continue'),
-        label: 'Start chatting',
+        label: tr('tiers.continue'),
         primary: true,
         onPressed: onContinue,
       ),
@@ -320,9 +313,9 @@ List<Widget> rolesScreen(
 }
 
 String _whyText(String reason) => switch (reason) {
-  'not-chat' => 'not a chat model',
-  'no-tools' => 'no tool calling',
-  _ => 'too small for the agent',
+  'not-chat' => tr('models.whyNotChat'),
+  'no-tools' => tr('models.whyNoTools'),
+  _ => tr('models.whyTooSmall'),
 };
 
 /// One provider's models (the app's `models` screen): what THIS provider gives each role, a
@@ -351,14 +344,14 @@ List<Widget> providerModelsScreen(
   final keep = {for (final c in input.choices.values) c.id};
   return [
     Text(
-      'The model $name gives each role. Choose one of its models to use it for that role.',
+      tr('tiers.providerLead', {'provider': name}),
       style: look.text(size: 17, color: look.muted),
     ),
     Align(
       alignment: AlignmentDirectional.centerStart,
       child: AppButton(
         key: const ValueKey('roles-all'),
-        label: 'Roles across all providers',
+        label: tr('tiers.allRoles'),
         onPressed: onRoles,
       ),
     ),
@@ -368,7 +361,11 @@ List<Widget> providerModelsScreen(
         child: Gapped(
           gap: 6,
           children: [
-            _TierHead(tier: r.tier, badge: r.elsewhere == null ? 'In use' : null, accent: true),
+            _TierHead(
+              tier: r.tier,
+              badge: r.elsewhere == null ? tr('tiers.inUse') : null,
+              accent: true,
+            ),
             if (r.model case final m?) ...[
               Text(m.model.label, style: look.text(size: 18, weight: FontWeight.w600)),
               Padding(
@@ -378,7 +375,8 @@ List<Widget> providerModelsScreen(
             ],
             if (r.elsewhere case final e?)
               AppNote(
-                'In use: ${e.model.label} · ${input.nameOf(e.provider)}\n${reasonText(e.reason)}',
+                '${tr('tiers.inUseElsewhere', {'model': e.model.label, 'provider': input.nameOf(e.provider)})}'
+                '\n${reasonText(e.reason)}',
               ),
             SelectBox<String>(
               key: ValueKey('provider-select-${r.tier}'),
@@ -389,9 +387,9 @@ List<Widget> providerModelsScreen(
                 'auto' => '',
                 _ => '\u0000',
               },
-              placeholder: 'Choose a model…',
+              placeholder: tr('tiers.chooseHere'),
               options: [
-                const SelectOption('', 'Automatic'),
+                SelectOption('', tr('tiers.auto')),
                 if (listing != null)
                   for (final row in chatList(
                     provider,
@@ -413,17 +411,13 @@ List<Widget> providerModelsScreen(
           ],
         ),
       ),
-    if (own != null && own.distinct < 3)
-      const AppNote(
-        'This provider has fewer than three suitable models, so one model takes more than one '
-        'role.',
-      ),
+    if (own != null && own.distinct < 3) AppNote(tr('tiers.reused')),
     ...listingLines,
     SizedBox(
       width: double.infinity,
       child: AppButton(
         key: const ValueKey('roles-continue'),
-        label: 'Start chatting',
+        label: tr('tiers.continue'),
         primary: true,
         onPressed: onContinue,
       ),
@@ -439,7 +433,7 @@ Widget _tuneButton(String tier, String provider, ModelInfo model, TuneModel onTu
   width: double.infinity,
   child: AppButton(
     key: ValueKey('tune-$tier'),
-    label: 'Fine-tune ${model.label}',
+    label: tr('tune.openFor', {'model': model.label}),
     small: true,
     ghost: true,
     onPressed: () => onTune(provider, model),

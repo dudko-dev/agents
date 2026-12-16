@@ -8,29 +8,26 @@ import 'package:material_ui/material_ui.dart';
 import '../ondevice/device_option_picker.dart';
 import '../search/device/device_ui.dart';
 import '../settings/agent_config.dart' show decisionModelId;
+import '../app/i18n.dart';
 import '../settings/controls.dart' show SelectOption;
 import 'classifier.dart';
 
 // ── the app's words ──
 
-const decAnsweredBy = 'Answered by';
+String get decAnsweredBy => tr('fl.dec.answeredBy');
 const decGoogle = 'Google · $decisionModelId';
 
 /// The app's `dec.sendsDevice`.
-const decSendsDevice =
-    'Answered on this device: nothing is sent. A small classifier - it answers only when it is sure.';
+String get decSendsDevice => tr('dec.sendsDevice');
 
 /// The app's `od.consentDecisions`, with where the files are kept and where the runtime comes from
 /// as this platform has them.
 String odConsentDecisions(String size, {required String keptWhere, required String runtime}) =>
-    '$size from Hugging Face (huggingface.co), $keptWhere. It runs here: what it reads is not sent '
-    'anywhere for it. It answers the agent’s closed questions only when it is sure, and leaves the '
-    'rest to the chat’s model. $runtime';
+    tr('fl.od.consentDecisions', {'size': size, 'kept': keptWhere, 'runtime': runtime});
 
 /// The app's `od.deleteAskDecisions`.
 String odDeleteAskDecisions(String model, String size) =>
-    'Delete $model ($size) from this device? Decisions on this device stop until you download it '
-    'again.';
+    tr('od.deleteAskDecisions', {'model': model, 'size': size});
 
 class DecisionPicker extends StatelessWidget {
   const DecisionPicker({

@@ -16,44 +16,25 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'facts.dart';
 import 'store.dart';
+import '../app/i18n.dart';
 
 /// A refused note in the app's words (`mem.err.*`).
 String factProblemText(FactProblem p) => switch (p) {
-  FactProblem.empty => 'Write the note first.',
-  FactProblem.long =>
-    'A note can be up to ${memoryLimits.maxChars} characters. Split it into shorter ones.',
-  FactProblem.secret => 'This looks like a password or a key. Memory never keeps one.',
-  FactProblem.card => 'This looks like a card number. Memory never keeps one.',
-  FactProblem.duplicate => 'This is remembered already.',
-  FactProblem.full || FactProblem.tokens => 'The notes are full. Delete one to make room.',
-  FactProblem.missing => 'This note is no longer in memory.',
+  FactProblem.empty => tr('mem.err.empty'),
+  FactProblem.long => tr('mem.err.long', {'max': memoryLimits.maxChars}),
+  FactProblem.secret => tr('mem.err.secret'),
+  FactProblem.card => tr('mem.err.card'),
+  FactProblem.duplicate => tr('mem.err.duplicate'),
+  FactProblem.full || FactProblem.tokens => tr('mem.err.full'),
+  FactProblem.missing => tr('mem.err.missing'),
 };
 
 /// How many lessons the notebook keeps (the core's default, the app's `LESSON_LIMITS`).
 const maxLessons = defaultMaxLearnedSkills;
 
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/// `formatDateTime` in English: "Dec 15, 2026, 3:04 PM" (Intl's medium date, short time).
-String memoryDate(int ms) {
-  final d = DateTime.fromMillisecondsSinceEpoch(ms);
-  final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
-  final m = d.minute.toString().padLeft(2, '0');
-  return '${_months[d.month - 1]} ${d.day}, ${d.year}, $h:$m ${d.hour < 12 ? 'AM' : 'PM'}';
-}
+/// `formatDateTime`: "Dec 15, 2026, 3:04 PM" in English (Intl's medium date, short time), the
+/// language's own way in another.
+String memoryDate(int ms) => trDateTime(DateTime.fromMillisecondsSinceEpoch(ms));
 
 TextStyle _body(DemoLook look, {double size = 16, FontWeight? weight, Color? color}) =>
     bodyText(look, size: size, weight: weight, color: color).copyWith(height: 1.55);
@@ -170,16 +151,8 @@ class _MemorySectionState extends State<MemorySection> {
       key: const ValueKey('memory'),
       gap: 12,
       children: [
-        const SectionTitle('Memory'),
-        const Lead(
-          "The assistant's own memory, kept on this device. The assistant writes it itself: notes "
-          'on what will help in a later chat - your projects, decisions taken, what you prefer - '
-          'and lessons on how to do things here. The notes go to the model that answers with each '
-          'request; a lesson only when the assistant picks it (until then, its name and when it '
-          'applies). Each change shows in the chat with Undo, and you can correct or delete '
-          'anything here.',
-          size: 16,
-        ),
+        SectionTitle(tr('mem.title')),
+        Lead(tr('mem.lead'), size: 16),
         Gapped(
           gap: 12,
           children: [
@@ -188,43 +161,30 @@ class _MemorySectionState extends State<MemorySection> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      'Remember between chats',
-                      style: _body(look, weight: const FontWeight(650)),
-                    ),
+                    child: Text(tr('mem.on'), style: _body(look, weight: const FontWeight(650))),
                   ),
                   const SizedBox(width: 12),
                   AppSwitch(
                     key: const ValueKey('check-learning'),
                     value: widget.enabled,
                     onChanged: widget.onEnabled,
-                    semanticLabel: 'Remember between chats',
+                    semanticLabel: tr('mem.on'),
                   ),
                 ],
               ),
             ),
-            if (!widget.enabled)
-              const AppNote(
-                'Off: the assistant does not read its notes and lessons and writes no new ones. '
-                'What is kept stays until you delete it.',
-              ),
+            if (!widget.enabled) AppNote(tr('mem.off')),
           ],
         ),
-        const _Subsection('What the assistant remembers'),
-        const _Small(
-          'Notes it took in your chats: your projects, decisions, preferences. They go to the '
-          'model with each request.',
-        ),
+        _Subsection(tr('mem.notesTitle')),
+        _Small(tr('mem.notesLead')),
         _Small(
-          'Notes: ${facts.length} of ${memoryLimits.maxFacts}',
+          tr('mem.count', {'count': facts.length, 'max': memoryLimits.maxFacts}),
           key: const ValueKey('memory-count'),
         ),
-        if (full) const AppNote('The notes are full. Delete one to make room.'),
+        if (full) AppNote(tr('mem.err.full')),
         if (widget.facts.loaded && facts.isEmpty)
-          Text(
-            'No notes yet. The assistant writes one when something will help in a later chat.',
-            style: _body(look, color: look.muted),
-          ),
+          Text(tr('mem.none'), style: _body(look, color: look.muted)),
         if (facts.isNotEmpty)
           Gapped(
             key: const ValueKey('memory-notes'),
@@ -238,18 +198,13 @@ class _MemorySectionState extends State<MemorySection> {
                 ),
             ],
           ),
-        const _Subsection('What it has learned'),
-        const _Small(
-          'Lessons it wrote down for itself: how to do a kind of task here, what worked. The model '
-          "sees each lesson's name and when it applies; the assistant reads a lesson when it "
-          'picks it.',
+        _Subsection(tr('mem.lessonsTitle')),
+        _Small(tr('mem.lessonsLead')),
+        _Small(
+          tr('mem.lessonsCount', {'count': lessons.length, 'max': maxLessons}),
+          key: const ValueKey('lessons-count'),
         ),
-        _Small('Lessons: ${lessons.length} of $maxLessons', key: const ValueKey('lessons-count')),
-        if (lessons.isEmpty)
-          Text(
-            'No lessons yet. The assistant writes one down when it works out how to do something.',
-            style: _body(look, color: look.muted),
-          ),
+        if (lessons.isEmpty) Text(tr('mem.lessonsNone'), style: _body(look, color: look.muted)),
         if (lessons.isNotEmpty)
           Gapped(
             key: const ValueKey('memory-lessons'),
@@ -270,15 +225,12 @@ class _MemorySectionState extends State<MemorySection> {
           _actions([
             AppButton(
               key: const ValueKey('memory-forget-all'),
-              label: 'Forget everything',
+              label: tr('mem.forgetAll'),
               danger: true,
               onPressed: widget.onForgetAll,
             ),
           ]),
-        const _Small(
-          'Notes and lessons are part of a backup, as data like your chats: not under the '
-          'passphrase. "Delete everything on this device" removes them too.',
-        ),
+        _Small(tr('mem.data')),
       ],
     );
   }
@@ -306,7 +258,7 @@ class _FactRowState extends State<_FactRow> {
       final r = await widget.store.update(widget.fact.id, _draft);
       if (!r.ok) problem = factProblemText(r.problem!);
     } catch (_) {
-      problem = 'This could not be saved. Try again.';
+      problem = tr('mem.err.failed');
     }
     if (!mounted) return;
     setState(() {
@@ -326,13 +278,13 @@ class _FactRowState extends State<_FactRow> {
           ? Gapped(
               gap: 12,
               children: [
-                Text('The note', style: _body(look, weight: const FontWeight(550))),
+                Text(tr('mem.editLabel'), style: _body(look, weight: const FontWeight(550))),
                 TextBox(
                   key: ValueKey('memory-edit-input-$id'),
                   value: _draft,
                   app: true,
                   invalid: _problem != null,
-                  semanticLabel: 'The note',
+                  semanticLabel: tr('mem.editLabel'),
                   onChanged: (v) => setState(() => _draft = v),
                   onSubmitted: _busy ? null : () => unawaited(_save()),
                 ),
@@ -340,14 +292,14 @@ class _FactRowState extends State<_FactRow> {
                 _actions([
                   AppButton(
                     key: ValueKey('memory-edit-save-$id'),
-                    label: 'Save',
+                    label: tr('tune.save'),
                     small: true,
                     primary: true,
                     onPressed: _busy ? null : () => unawaited(_save()),
                   ),
                   AppButton(
                     key: ValueKey('memory-edit-cancel-$id'),
-                    label: 'Cancel',
+                    label: tr('common.cancel'),
                     small: true,
                     onPressed: _busy
                         ? null
@@ -365,16 +317,16 @@ class _FactRowState extends State<_FactRow> {
                 // What the assistant or the person wrote: text, never markup.
                 Text(f.text, style: _body(look)),
                 _Small(
-                  f.by == FactBy.person
-                      ? 'Told by you · ${memoryDate(f.edited ?? f.at)}'
-                      : 'Noted by the assistant · ${memoryDate(f.edited ?? f.at)}',
+                  tr(f.by == FactBy.person ? 'mem.byYou' : 'mem.byAssistant', {
+                    'date': memoryDate(f.edited ?? f.at),
+                  }),
                 ),
                 _actions([
                   Semantics(
-                    label: 'Edit: ${f.text}',
+                    label: tr('fl.a11y.edit', {'what': f.text}),
                     child: AppButton(
                       key: ValueKey('memory-edit-$id'),
-                      label: 'Edit',
+                      label: tr('srv.edit'),
                       small: true,
                       onPressed: () => setState(() {
                         _draft = f.text;
@@ -384,10 +336,10 @@ class _FactRowState extends State<_FactRow> {
                     ),
                   ),
                   Semantics(
-                    label: 'Delete: ${f.text}',
+                    label: tr('fl.a11y.delete', {'what': f.text}),
                     child: AppButton(
                       key: ValueKey('memory-delete-$id'),
-                      label: 'Delete',
+                      label: tr('common.delete'),
                       small: true,
                       danger: true,
                       onPressed: () => unawaited(widget.store.remove(id)),
@@ -437,27 +389,27 @@ class _LessonRowState extends State<_LessonRow> {
           Text(l.description, style: _body(look)),
           _Small(
             revision > 1
-                ? 'Rewritten, version $revision · $when'
-                : 'Written down by the assistant · $when',
+                ? tr('mem.lessonRevised', {'revision': revision, 'date': when})
+                : tr('mem.lessonBy', {'date': when}),
           ),
-          if (shown.isNotEmpty) _Small('From: ${shown.join(', ')}'),
+          if (shown.isNotEmpty) _Small(tr('mem.lessonFrom', {'sources': shown.join(', ')})),
           _actions([
             if (content != null)
               Semantics(
-                label: '${_open ? 'Hide' : 'View'}: ${l.name}',
+                label: tr(_open ? 'fl.a11y.hide' : 'fl.a11y.view', {'what': l.name}),
                 child: AppButton(
                   key: ValueKey('memory-lesson-view-${l.name}'),
-                  label: _open ? 'Hide' : 'View',
+                  label: _open ? tr('key.hide') : tr('sk.view'),
                   small: true,
                   onPressed: () => setState(() => _open = !_open),
                 ),
               ),
             if (forget != null)
               Semantics(
-                label: 'Delete: ${l.name}',
+                label: tr('fl.a11y.delete', {'what': l.name}),
                 child: AppButton(
                   key: ValueKey('memory-lesson-delete-${l.name}'),
-                  label: 'Delete',
+                  label: tr('common.delete'),
                   small: true,
                   danger: true,
                   onPressed: () {
@@ -465,7 +417,7 @@ class _LessonRowState extends State<_LessonRow> {
                     unawaited(
                       forget(l.name).then<void>((_) {}).catchError((Object _) {
                         if (mounted) {
-                          setState(() => _problem = 'This could not be saved. Try again.');
+                          setState(() => _problem = tr('mem.err.failed'));
                         }
                       }),
                     );
@@ -518,7 +470,7 @@ class _AddNoteState extends State<_AddNote> {
       final r = await widget.store.add(text, FactBy.person);
       if (!r.ok) problem = factProblemText(r.problem!);
     } catch (_) {
-      problem = 'This could not be saved. Try again.';
+      problem = tr('mem.err.failed');
     }
     if (!mounted) return;
     setState(() {
@@ -539,7 +491,7 @@ class _AddNoteState extends State<_AddNote> {
         _actions([
           AppButton(
             key: const ValueKey('memory-add'),
-            label: 'Tell the assistant something to remember',
+            label: tr('mem.addOpen'),
             small: true,
             ghost: true,
             muted: true,
@@ -553,7 +505,7 @@ class _AddNoteState extends State<_AddNote> {
           Gapped(
             gap: 12,
             children: [
-              Text('What should it remember?', style: _body(look, weight: const FontWeight(550))),
+              Text(tr('mem.addLabel'), style: _body(look, weight: const FontWeight(550))),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -564,7 +516,7 @@ class _AddNoteState extends State<_AddNote> {
                       app: true,
                       enabled: !full,
                       invalid: _problem != null,
-                      semanticLabel: 'What should it remember?',
+                      semanticLabel: tr('mem.addLabel'),
                       onChanged: (v) => setState(() {
                         _draft = v;
                         _problem = null;
@@ -575,16 +527,13 @@ class _AddNoteState extends State<_AddNote> {
                   const SizedBox(width: 8),
                   AppButton(
                     key: const ValueKey('memory-add-save'),
-                    label: 'Add',
+                    label: tr('mem.add'),
                     primary: true,
                     onPressed: _busy || full ? null : () => unawaited(_add()),
                   ),
                 ],
               ),
-              _Small(
-                'One short note, for example "I use metric units" or "The garden project is due '
-                'in May". Up to ${memoryLimits.maxChars} characters.',
-              ),
+              _Small(tr('mem.addHint', {'max': memoryLimits.maxChars})),
               if (_problem case final p?) _Error(p, key: const ValueKey('memory-add-error')),
             ],
           ),

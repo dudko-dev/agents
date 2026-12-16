@@ -1,6 +1,6 @@
 // Pictures of the app's shell for the record, shot for shot what the web app's are compared with
 // (the start screen, a Connect screen, the chat, each tab of Settings) at 1280, 390 and 320 px,
-// in Standard and Paper - drawn by the real app against a memory database and vault, with Roboto
+// in Standard and Paper, and the shell in Russian, German and Greek at 320 px - drawn by the real app against a memory database and vault, with Roboto
 // from the Flutter SDK's cache instead of the test font's boxes.
 // Skipped unless DEMO_RENDERS_DIR names where the PNGs go:
 //
@@ -10,6 +10,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/app/i18n.dart' show loadAppLanguage, readAppWords;
+import 'package:dudko_agent_app/app/i18n/all.g.dart' show appWordsAsset;
 import 'package:dudko_agent_app/decisions/classifier.dart';
 import 'package:dudko_agent_app/demo_app.dart';
 import 'package:dudko_agent_app/pictures/pictures.dart';
@@ -90,6 +92,11 @@ void main() {
 
   setUpAll(() async {
     if (skip == null) await _loadFonts();
+    // The languages' words from their asset files, read before any widget test's fake clock.
+    readAppWords = (tag) async => File(appWordsAsset(tag)).readAsStringSync();
+    for (final tag in ['ru', 'de', 'el']) {
+      await loadAppLanguage(tag);
+    }
   });
 
   /// The whole view, or only what [part] covers of it.
@@ -178,6 +185,27 @@ void main() {
       ),
     );
     await settle(tester);
+  }
+
+  // The shell in other languages at the narrowest width: Russian, and the longest words of the
+  // 33 (German, Greek). None of the 33 is written right to left.
+  for (final lang in ['ru', 'de', 'el']) {
+    final settings = <String, Object?>{'preset': 'default', 'theme': 'dark', 'lang': lang};
+    const tall = Size(320, 2600);
+    testWidgets('render: the shell in $lang, 320 px', skip: skip != null, (tester) async {
+      await page(tester, tall, settings: settings);
+      await save(tester, '$lang/start-320');
+      await tap(tester, find.byKey(const ValueKey('provider-google')));
+      await save(tester, '$lang/connect-google-320');
+      expect(tester.takeException(), isNull);
+      await page(tester, tall, key: true, settings: settings);
+      await tap(tester, find.byKey(const ValueKey('open-settings')));
+      for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'app']) {
+        await tap(tester, find.byKey(ValueKey('tab-$tab')));
+        await save(tester, '$lang/settings-$tab-320');
+      }
+      expect(tester.takeException(), isNull);
+    });
   }
 
   // The app's two looks the web pictures are of: Standard (dark) and Paper (light).

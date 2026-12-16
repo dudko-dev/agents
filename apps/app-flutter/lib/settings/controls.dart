@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app/unsaved.dart';
 import 'look.dart';
+import '../app/i18n.dart';
 
 /// Children under each other with the stylesheet's `margin-top` / `gap` between them.
 class Gapped extends StatelessWidget {
@@ -211,6 +212,27 @@ TextSpan codeSpan(BuildContext context, String text) {
     style: look.text(size: 13, color: null, mono: true).copyWith(color: null),
   );
 }
+
+/// A translated sentence as spans: each `{name}` of [text] that [spans] names becomes that span
+/// (a link, a `<code>`), the rest plain text - so a sentence keeps its own word order in every
+/// language.
+List<InlineSpan> placeSpans(String text, Map<String, InlineSpan> spans) {
+  final out = <InlineSpan>[];
+  var at = 0;
+  for (final m in RegExp(r'\{(\w+)\}').allMatches(text)) {
+    final span = spans[m[1]];
+    if (span == null) continue;
+    if (m.start > at) out.add(TextSpan(text: text.substring(at, m.start)));
+    out.add(span);
+    at = m.end;
+  }
+  if (at < text.length) out.add(TextSpan(text: text.substring(at)));
+  return out;
+}
+
+/// [placeSpans] with each named value drawn as a `<code>`.
+List<InlineSpan> withCode(BuildContext context, String text, Map<String, String> code) =>
+    placeSpans(text, {for (final e in code.entries) e.key: codeSpan(context, e.value)});
 
 /// An `<a>`: `--accent-strong`, underlined.
 /// A link on a line of its own: underlined `0.2em` under the text (`text-underline-offset`),
@@ -1037,11 +1059,11 @@ class ModeSwitch extends StatelessWidget {
   final ValueChanged<String> onChanged;
 
   /// The web component's own button words.
-  static const words = {
-    'autopilot': 'Autopilot',
-    'ask-writes': 'Ask before changes',
-    'ask-all': 'Ask always',
-    'read-only': 'Read-only',
+  static Map<String, String> get words => {
+    'autopilot': tr('fl.mode.autopilot'),
+    'ask-writes': tr('fl.mode.askWrites'),
+    'ask-all': tr('mcp.mode.askAll'),
+    'read-only': tr('mcp.group.read'),
   };
 
   static String _hintKey(String mode) => switch (mode) {
@@ -1059,7 +1081,7 @@ class ModeSwitch extends StatelessWidget {
       width: double.infinity,
       child: Semantics(
         container: true,
-        label: 'Tool consent',
+        label: tr('fl.consent.title'),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: look.chat.subtle,
@@ -1126,16 +1148,19 @@ class ApiKeyForm extends StatefulWidget {
     required this.credentialRef,
     required this.providerType,
     this.baseURL,
-    this.label = 'API key',
+    String? label,
     this.placeholder = 'sk-…',
     this.present = false,
     this.onChange,
-  });
+  }) : _label = label;
   final ProviderCredentialStore credentials;
   final String credentialRef;
   final String providerType;
   final String? baseURL;
-  final String label;
+  final String? _label;
+
+  /// The field's name ("API key" in the app's language unless given).
+  String get label => _label ?? tr('key.apiKey');
   final String placeholder;
 
   /// A key is saved under [credentialRef] for this provider and endpoint.
@@ -1185,7 +1210,7 @@ class _ApiKeyFormState extends State<ApiKeyForm> {
     } on CredentialRefused catch (e) {
       _error = e.message;
     } catch (e) {
-      _error = 'The key could not be saved.';
+      _error = tr('fl.key.saveFailed');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1248,7 +1273,7 @@ class _ApiKeyFormState extends State<ApiKeyForm> {
               const SizedBox(width: 8),
               Icon(Icons.check, size: 12, color: t.ok),
               const SizedBox(width: 4),
-              Text('stored, encrypted', style: look.text(size: 12, color: t.ok)),
+              Text(tr('fl.key.stored'), style: look.text(size: 12, color: t.ok)),
             ],
           ],
         ),
@@ -1263,16 +1288,16 @@ class _ApiKeyFormState extends State<ApiKeyForm> {
                   obscure: true,
                   enabled: !_busy,
                   semanticLabel: widget.label,
-                  placeholder: widget.present ? '•••••••• (replace)' : widget.placeholder,
+                  placeholder: widget.present ? tr('fl.key.replace') : widget.placeholder,
                   onChanged: (v) => setState(() => _value = v),
                   onSubmitted: _save,
                 ),
               ),
               const SizedBox(width: 6),
-              button('Save', _busy || _value.trim().isEmpty ? null : _save),
+              button(tr('tune.save'), _busy || _value.trim().isEmpty ? null : _save),
               if (widget.present) ...[
                 const SizedBox(width: 6),
-                button('Remove', _busy ? null : _remove, ghost: true),
+                button(tr('mcp.remove'), _busy ? null : _remove, ghost: true),
               ],
             ],
           ),

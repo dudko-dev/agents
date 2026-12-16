@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../distribution.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
+import 'i18n.dart';
 
 /// The app's icons (`ui/Mark.tsx`), in the package's 24 × 24 path format.
 abstract final class AppIcons {
@@ -617,7 +618,7 @@ class ScreenHead extends StatelessWidget {
                 AppIconButton(
                   key: const ValueKey('screen-back'),
                   icon: AppIcons.back,
-                  label: 'Back',
+                  label: tr('key.back'),
                   onPressed: onBack,
                 ),
                 const SizedBox(width: 4),
@@ -636,7 +637,7 @@ class ScreenHead extends StatelessWidget {
                   AppIconButton(
                     key: const ValueKey('screen-close'),
                     icon: AppIcons.close,
-                    label: 'Back to the chat',
+                    label: tr('set.back'),
                     onPressed: onClose,
                   ),
               ],
@@ -876,14 +877,15 @@ Future<bool> confirmDialog(
   required String text,
   required String confirm,
   bool danger = false,
-  String cancel = 'Cancel',
+  String? cancel,
   ({String label, VoidCallback onPressed})? first,
 }) async {
+  final cancelLabel = cancel ?? tr('common.cancel');
   final look = DemoLook.read(context);
   final answer = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: cancel,
+    barrierLabel: cancelLabel,
     barrierColor: const Color(0xb8020409),
     pageBuilder: (dialogContext, _, _) => DemoLookScope(
       look: look,
@@ -937,7 +939,7 @@ Future<bool> confirmDialog(
                                 },
                               ),
                             AppButton(
-                              label: cancel,
+                              label: cancelLabel,
                               small: true,
                               onPressed: () => Navigator.of(dialogContext).pop(false),
                             ),

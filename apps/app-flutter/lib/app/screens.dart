@@ -12,6 +12,7 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
 import 'providers.dart';
+import 'i18n.dart';
 
 /// `.page`: the bar on top (`.page__bar`: the brand, the language), then the screen's column.
 class AppPage extends StatelessWidget {
@@ -71,7 +72,7 @@ class StartScreen extends StatelessWidget {
             Semantics(
               header: true,
               child: Text(
-                kIsWeb ? 'Your assistant, in this browser' : 'Your assistant, in this app',
+                kIsWeb ? tr('onb.title') : tr('fl.onbTitle'),
                 style: bodyText(
                   look,
                   size: (width * 0.06).clamp(24, 36),
@@ -79,21 +80,17 @@ class StartScreen extends StatelessWidget {
                 ).copyWith(height: 1.15),
               ),
             ),
-            const Lead(
-              'Connect a model provider with your own API key. The key is encrypted and kept on '
-              'this device, and it is sent only to that provider.',
-              size: 17,
-            ),
+            Lead(tr('onb.lead'), size: 17),
           ],
         ),
         Gapped(
           gap: 12,
           children: [
-            const SectionTitle('Choose a provider'),
+            SectionTitle(tr('onb.pick')),
             ProviderGrid(providers: providers, connected: connected, onPick: onPick),
           ],
         ),
-        const Lead('You can connect more providers later in Settings.'),
+        Lead(tr('onb.more')),
         ?restore,
       ],
     );
@@ -184,7 +181,7 @@ class ProviderCard extends StatelessWidget {
               Text(provider.name, style: bodyText(look, weight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(provider.blurb, style: bodyText(look, size: 14, color: look.muted)),
-              if (connected) ...[const SizedBox(height: 4), const AppBadge('Connected')],
+              if (connected) ...[const SizedBox(height: 4), AppBadge(tr('set.connected'))],
             ],
           ),
         ),
@@ -259,16 +256,16 @@ class AppScreen extends StatelessWidget {
 
 /// Settings' tabs, in the app's order; the one of a feature the demo does not have yet (Voice)
 /// is not there. Web search shows only when a connected provider can search.
-const settingsTabs = [
-  (id: 'providers', label: 'Providers'),
-  (id: 'models', label: 'Models'),
-  (id: 'images', label: 'Images'),
-  (id: 'search', label: 'Web search'),
-  (id: 'voice', label: 'Voice'),
-  (id: 'memory', label: 'Memory'),
-  (id: 'skills', label: 'Skills'),
-  (id: 'mcp', label: 'MCP servers'),
-  (id: 'app', label: 'App and data'),
+List<({String id, String label})> get settingsTabs => [
+  (id: 'providers', label: tr('set.providers')),
+  (id: 'models', label: tr('set.models')),
+  (id: 'images', label: tr('img.title')),
+  (id: 'search', label: tr('search.title')),
+  (id: 'voice', label: tr('voice.title')),
+  (id: 'memory', label: tr('mem.title')),
+  (id: 'skills', label: tr('sk.title')),
+  (id: 'mcp', label: tr('mcp.title')),
+  (id: 'app', label: tr('set.tabApp')),
 ];
 
 /// One provider in Settings → Providers (`.prow`): its name and state, its blurb, its actions.
@@ -299,8 +296,8 @@ class ProviderRow extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(provider.name, style: bodyText(look, weight: FontWeight.w700)),
-              if (connected) const AppBadge('Connected'),
-              if (inUse) const AppBadge('Answers in the chat', accent: true),
+              if (connected) AppBadge(tr('set.connected')),
+              if (inUse) AppBadge(tr('set.operator'), accent: true),
             ],
           ),
           Lead(provider.blurb),
@@ -337,7 +334,7 @@ class LanguageSelect extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SelectBox<String>(
-    semanticLabel: 'Language',
+    semanticLabel: tr('set.language'),
     value: value,
     options: [for (final tag in agentLabelLocales) SelectOption(tag, names[tag] ?? tag)],
     onChanged: onChanged,

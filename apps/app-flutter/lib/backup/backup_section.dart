@@ -23,6 +23,7 @@ import 'web.dart';
 import 'write.dart';
 import '../skills/import.dart' show SkillDraft;
 import 'zip_write.dart';
+import '../app/i18n.dart';
 
 /// Hands the backup to the platform: a download on the web, a save dialog elsewhere. False: the
 /// person cancelled (nothing saved).
@@ -62,84 +63,45 @@ class BackupDeps {
 
 // ── words ─────────────────────────────────────────────────────────────────────────────────────
 
-const _lead =
-    'One file with your chats, settings, model choices, skills and MCP servers - and, if you '
-    'choose, your files and your keys. Keep it outside this app: in Files, on a cloud drive or on '
-    'a computer.';
-const _passphraseHint =
-    'At least $passphraseMin characters. A few unrelated words are easy to remember and hard to '
-    'guess.';
-const _noKeys =
-    'Without a passphrase the keys are not in this backup - you will enter them again after a '
-    'restore.';
-const _withKeys =
-    'Your keys and MCP header values go into the backup, encrypted with this passphrase. Without '
-    'it nobody can read them, not even this app. Keep the passphrase apart from the file.';
-const _oauthNote = 'Sign-ins to MCP servers are never in a backup: after a restore, sign in again.';
-const _restoreLead =
-    'Choose a backup file this app or the web app (agent.dudko.dev/app) made. Nothing is written '
-    'before you have seen what is in it.';
-const _fromWeb =
-    'A backup of the web app: what this app has comes back. Not restored, because this app does '
-    'not have it:';
+String get _lead => tr('fl.bk.lead');
+String get _passphraseHint => tr('bk.passphraseHint', {'min': passphraseMin});
+String get _noKeys => tr('bk.noKeys');
+String get _withKeys => tr('bk.withKeys');
+String get _oauthNote => tr('bk.oauthNote');
+String get _restoreLead => tr('fl.bk.restoreLead');
+String get _fromWeb => tr('fl.bk.fromWeb');
 
 /// What of a web backup does not come back here, each in words (`WebNotes.leftOut`).
 List<String> webLeftOutLines(WebNotes notes) {
-  String n(int count, String one, String many) => count == 1 ? one : many;
   return [
     for (final e in notes.leftOut.entries)
       switch (e.key) {
-        'chatApps' =>
-          'The views of MCP Apps in ${e.value} ${n(e.value, 'chat', 'chats')}: the chats come '
-              'back without them.',
-        'skillBuiltin' =>
-          '${e.value} ${n(e.value, 'skill', 'skills')} with the name of a built-in skill of this '
-              'app.',
-        'deviceChat' =>
-          'The web app\'s "Chat on this device": its models stay in that browser. This app has '
-              'its own models on the device.',
-        'servers' =>
-          '${e.value} of your servers: this app keeps one "Your server" (the chat\'s, else the '
-              'first).',
-        'roles' =>
-          '${e.value} model ${n(e.value, 'choice', 'choices')} on one of your servers or on the '
-              'device: those roles are Automatic here.',
-        'voices' => 'Your own and cloned voices.',
-        'semantic' =>
-          'Search by meaning: its provider is not one this app embeds with, so it stays off.',
-        'settings' =>
-          'Settings this app does not have: pinned and recent models, the fine settings of each '
-              'model, decisions, pictures on the device.',
-        _ => 'Something else this app does not have.',
+        'chatApps' => trn('fl.bk.web.chatApps', e.value),
+        'skillBuiltin' => trn('fl.bk.web.skillBuiltin', e.value),
+        'deviceChat' => tr('fl.bk.web.deviceChat'),
+        'servers' => tr('fl.bk.web.servers', {'count': e.value}),
+        'roles' => trn('fl.bk.web.roles', e.value),
+        'voices' => tr('fl.bk.web.voices'),
+        'semantic' => tr('fl.bk.web.semantic'),
+        'settings' => tr('fl.bk.web.settings'),
+        _ => tr('fl.bk.web.other'),
       },
   ];
 }
 
-const _merge =
-    'Chats and files are added beside yours, and nothing of yours is overwritten. A chat that is '
-    'in both stays in its newer version.';
-const _partBad = 'This part did not pass the checks and is left out.';
-const _writeFailed =
-    'this part could not be written (is the storage full?), and nothing of it was kept.';
+String get _merge => tr('bk.merge');
+String get _partBad => tr('bk.part.bad');
+String get _writeFailed => tr('bk.err.write');
 
 String _openProblem(String code) => switch (code) {
-  'not-backup' => 'This file is not a backup of this app.',
-  'too-large' || 'files-too-large' => 'This file is larger than a backup of this app can be.',
-  'newer' => 'This backup was made by a newer version of the app. Update the app, then try again.',
-  _ => 'This backup is damaged or was changed, so it cannot be read. Nothing was restored.',
+  'not-backup' => tr('bk.err.notBackup'),
+  'too-large' || 'files-too-large' => tr('bk.err.tooLarge'),
+  'newer' => tr('fl.bk.newer'),
+  _ => tr('bk.err.damaged'),
 };
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
-];
-
-/// A date and time as the app's English says it (`dateStyle: medium, timeStyle: short`).
-String backupDate(DateTime at) {
-  final t = at.toLocal();
-  final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
-  final m = t.minute.toString().padLeft(2, '0');
-  return '${_months[t.month - 1]} ${t.day}, ${t.year}, $h:$m ${t.hour < 12 ? 'AM' : 'PM'}';
-}
+/// A date and time as the app says it (`dateStyle: medium, timeStyle: short`).
+String backupDate(DateTime at) => trDateTime(at);
 
 /// A size as the app says it (`formatBytes`: steps of 1,024; MB and GB with one decimal).
 String backupBytes(int bytes) {
@@ -150,7 +112,11 @@ String backupBytes(int bytes) {
 
   String grouped(int n) =>
       n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-  if (bytes < 1024) return '${grouped(bytes)} ${bytes == 1 ? 'byte' : 'bytes'}';
+  if (bytes < 1024) {
+    return appLanguage == 'en'
+        ? '${grouped(bytes)} ${bytes == 1 ? 'byte' : 'bytes'}'
+        : trn('fl.bk.byte', bytes);
+  }
   if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} kB';
   if (bytes < 1024 * 1024 * 1024) return '${trim(bytes / (1024 * 1024), 1)} MB';
   return '${trim(bytes / (1024 * 1024 * 1024), 1)} GB';
@@ -187,13 +153,13 @@ class _BackupSectionState extends State<BackupSection> {
     final look = DemoLook.read(context);
     final last = _last;
     return AppSection(
-      title: 'Backup',
+      title: tr('bk.title'),
       children: [
-        const Lead(_lead),
+        Lead(_lead),
         Text(
           last == null
-              ? 'Last backup: never'
-              : 'Last backup: ${backupDate(DateTime.fromMillisecondsSinceEpoch(last))}',
+              ? tr('bk.never')
+              : tr('bk.last', {'date': backupDate(DateTime.fromMillisecondsSinceEpoch(last))}),
           key: const ValueKey('last-backup'),
           style: look.text(size: 14),
         ),
@@ -203,7 +169,7 @@ class _BackupSectionState extends State<BackupSection> {
           children: [
             AppButton(
               key: const ValueKey('backup-open'),
-              label: 'Back up',
+              label: tr('bk.backUp'),
               primary: true,
               small: true,
               onPressed: widget.deps.save == null
@@ -213,7 +179,7 @@ class _BackupSectionState extends State<BackupSection> {
             ),
             AppButton(
               key: const ValueKey('restore-open'),
-              label: 'Restore from a backup',
+              label: tr('bk.restore'),
               small: true,
               onPressed: widget.deps.pick == null
                   ? null
@@ -242,7 +208,7 @@ Future<void> _showFrame(
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: false,
-    barrierLabel: 'Close',
+    barrierLabel: tr('common.close'),
     barrierColor: const Color(0xb8020409),
     pageBuilder: (dialogContext, _, _) {
       void close() {
@@ -315,7 +281,7 @@ Future<void> _showFrame(
                                             builder: (_, b, _) => AppIconButton(
                                               key: const ValueKey('dialog-close'),
                                               icon: AppIcons.close,
-                                              label: 'Close',
+                                              label: tr('common.close'),
                                               onPressed: b ? null : close,
                                             ),
                                           ),
@@ -465,7 +431,7 @@ Future<void> showBackupDialog(BuildContext context, BackupDeps deps) {
   final busy = ValueNotifier(false);
   return _showFrame(
     context,
-    title: 'Back up',
+    title: tr('bk.backUp'),
     key: const ValueKey('backup-dialog'),
     busy: busy,
     body: (dialogContext) => _BackupBody(deps: deps, busy: busy),
@@ -525,11 +491,11 @@ class _BackupBodyState extends State<_BackupBody> {
     final passphrase = _first.text;
     if (passphrase.isNotEmpty || _again.text.isNotEmpty) {
       if (passphrase.runes.length < passphraseMin) {
-        setState(() => _problem = 'The passphrase is shorter than $passphraseMin characters.');
+        setState(() => _problem = tr('bk.err.short', {'min': passphraseMin}));
         return;
       }
       if (passphrase != _again.text) {
-        setState(() => _problem = 'The two passphrases are not the same.');
+        setState(() => _problem = tr('bk.err.mismatch'));
         return;
       }
     }
@@ -551,18 +517,17 @@ class _BackupBodyState extends State<_BackupBody> {
         // The passphrase leaves its fields too.
         _first.clear();
         _again.clear();
-        setState(() => _saved = 'Saved as ${made.name}. Keep it outside this app.');
+        setState(() => _saved = tr('fl.bk.saved', {'name': made.name}));
       }
     } on BackupError catch (err) {
       if (!mounted) return;
       setState(
         () => _problem = err.code == 'files-too-large'
-            ? 'Your files are more than ${ZipLimits.maxTotalBytes ~/ (1024 * 1024)} MB together: '
-                  'too much for one backup. Untick “Include files”, or delete some files first.'
-            : 'The backup could not be made. Nothing was saved.',
+            ? tr('bk.err.files', {'mb': ZipLimits.maxTotalBytes ~/ (1024 * 1024)})
+            : tr('bk.err.failed'),
       );
     } on Object {
-      if (mounted) setState(() => _problem = 'The backup could not be made. Nothing was saved.');
+      if (mounted) setState(() => _problem = tr('bk.err.failed'));
     } finally {
       if (mounted) setState(() => _setBusy(false));
     }
@@ -576,20 +541,23 @@ class _BackupBodyState extends State<_BackupBody> {
     return Gapped(
       gap: 14,
       children: [
-        const Lead(_lead, size: 16),
+        Lead(_lead, size: 16),
         _Check(
           key: const ValueKey('backup-include-files'),
           checked: _includeFiles,
-          label: 'Include files',
+          label: tr('bk.includeFiles'),
           onChanged: _busy ? null : (v) => setState(() => _includeFiles = v),
         ),
         if (files != null && files.count > 0)
-          _line(context, 'Files: ${files.count}, ${backupBytes(files.bytes)}'),
+          _line(
+            context,
+            tr('bk.filesCount', {'count': files.count, 'size': backupBytes(files.bytes)}),
+          ),
         Gapped(
           gap: 8,
           children: [
             Text(
-              'Keys (optional)',
+              tr('bk.passphraseTitle'),
               style: bodyText(DemoLook.read(context), size: 16, weight: FontWeight.w500),
             ),
             Gapped(
@@ -597,14 +565,14 @@ class _BackupBodyState extends State<_BackupBody> {
               children: [
                 _Secret(
                   key: const ValueKey('backup-passphrase'),
-                  label: 'Passphrase',
+                  label: tr('bk.passphrase'),
                   controller: _first,
                   enabled: !_busy,
                   onChanged: () => setState(() {}),
                 ),
                 _Secret(
                   key: const ValueKey('backup-passphrase-again'),
-                  label: 'Passphrase again',
+                  label: tr('bk.passphraseAgain'),
                   controller: _again,
                   enabled: !_busy,
                   onChanged: () => setState(() {}),
@@ -613,7 +581,11 @@ class _BackupBodyState extends State<_BackupBody> {
                 if (strength != null)
                   _line(
                     context,
-                    'Strength: $strength',
+                    switch (strength) {
+                      'weak' => tr('bk.strength.weak'),
+                      'fair' => tr('bk.strength.fair'),
+                      _ => tr('bk.strength.strong'),
+                    },
                     tone: strength,
                     key: const ValueKey('backup-strength'),
                   ),
@@ -633,13 +605,13 @@ class _BackupBodyState extends State<_BackupBody> {
         _actions([
           AppButton(
             key: const ValueKey('backup-download'),
-            label: _busy ? 'Working…' : 'Download the backup',
+            label: _busy ? tr('common.working') : tr('bk.download'),
             primary: true,
             onPressed: _busy ? null : () => unawaited(_submit()),
           ),
           AppButton(
             key: const ValueKey('backup-cancel'),
-            label: _saved != null ? 'Close' : 'Cancel',
+            label: _saved != null ? tr('common.close') : tr('common.cancel'),
             onPressed: _busy ? null : () => Navigator.of(context).pop(),
           ),
         ]),
@@ -683,22 +655,22 @@ bool? _okOf(OpenedBackup b, String part) => switch (part) {
 ({String label, bool ok})? partLine(OpenedBackup b, String part) {
   final ok = _okOf(b, part);
   if (ok == null) return null;
-  if (part == 'settings') return (label: 'Settings (yours are replaced)', ok: ok);
+  if (part == 'settings') return (label: tr('bk.part.settings'), ok: ok);
   final count = _countOf(b, part);
   if (ok && count == 0) return null;
   if (part == 'files') {
     final size = (b.files?.value ?? const <BackupFileInfo>[]).fold(0, (n, f) => n + f.size);
-    return (label: 'Files: $count, ${backupBytes(size)}', ok: ok);
+    return (label: tr('bk.filesCount', {'count': count, 'size': backupBytes(size)}), ok: ok);
   }
-  final name = switch (part) {
-    'chats' => 'Chats',
-    'facts' => 'Notes',
-    'lessons' => 'Lessons',
-    'skills' => 'Skills',
-    'mcp' => 'MCP servers',
-    _ => 'Model choices',
+  final label = switch (part) {
+    'chats' => tr('bk.part.chats', {'count': count}),
+    'facts' => tr('bk.part.memory', {'count': count}),
+    'lessons' => tr('bk.part.lessons', {'count': count}),
+    'skills' => tr('bk.part.skills', {'count': count}),
+    'mcp' => tr('bk.part.mcp', {'count': count}),
+    _ => tr('bk.part.models', {'count': count}),
   };
-  return (label: '$name: $count', ok: ok);
+  return (label: label, ok: ok);
 }
 
 /// The result of a restore, a line per part (`resultLines`).
@@ -720,77 +692,53 @@ List<({String text, bool ok})> resultLines(
 
   said(
     'chats',
-    (o) =>
-        'Chats: ${o['added']} added, ${o['updated']} updated, ${o['kept']} kept as they were here.',
+    (o) => tr('bk.res.chats', {'added': o['added'], 'updated': o['updated'], 'kept': o['kept']}),
   );
   said(
     'files',
-    (o) =>
-        'Files: ${o['added']} added (${o['renamed']} of them beside a file of the same name), '
-        '${o['same']} were here already.',
+    (o) => tr('bk.res.files', {'added': o['added'], 'renamed': o['renamed'], 'same': o['same']}),
   );
   said(
     'skills',
-    (o) => 'Skills: ${o['added']} added, ${o['replaced']} replaced, ${o['kept']} of yours kept.',
+    (o) => tr('bk.res.skills', {'added': o['added'], 'replaced': o['replaced'], 'kept': o['kept']}),
   );
-  said('mcp', (o) => 'MCP servers: ${o['added']} added, ${o['kept']} were here already.');
-  said('facts', (o) => 'Notes: ${o['added']} added, ${o['kept']} were here already.');
+  said('mcp', (o) => tr('bk.res.mcp', {'added': o['added'], 'kept': o['kept']}));
+  said('facts', (o) => tr('bk.res.memory', {'added': o['added'], 'kept': o['kept']}));
   final facts = r['facts'];
   if (facts != null && facts.ok && facts['full'] > 0) {
-    lines.add((text: 'The notes are full: ${facts['full']} left out.', ok: false));
+    lines.add((text: tr('bk.res.memoryFull', {'count': facts['full']}), ok: false));
   }
-  said('lessons', (o) => 'Lessons: ${o['added']} added, ${o['kept']} were here already.');
+  said('lessons', (o) => tr('bk.res.lessons', {'added': o['added'], 'kept': o['kept']}));
   final lessons = r['lessons'];
   if (lessons != null && lessons.ok && lessons['full'] > 0) {
-    lines.add((text: 'The lessons are full: ${lessons['full']} left out.', ok: false));
+    lines.add((text: tr('bk.res.lessonsFull', {'count': lessons['full']}), ok: false));
   }
   final mcp = r['mcp'];
   if (mcp != null && mcp.ok) {
     if (mcp['allowed'] > 0) {
-      lines.add((
-        text:
-            'The restored MCP servers bring back “Always allow” for some of their tools '
-            '(${mcp['allowed']}). Check them in Settings, MCP servers.',
-        ok: true,
-      ));
+      lines.add((text: tr('bk.res.mcpAllow', {'count': mcp['allowed']}), ok: true));
     }
     if (mcp['signIn'] > 0) {
-      lines.add((
-        text: 'MCP servers that sign in: sign in again in Settings, MCP servers.',
-        ok: true,
-      ));
+      lines.add((text: tr('bk.res.signIn'), ok: true));
     }
     if (mcp['noHeaders'] > 0) {
-      lines.add((
-        text:
-            'MCP servers whose header values were not in the backup cannot connect: remove them '
-            'and add them again with their values.',
-        ok: true,
-      ));
+      lines.add((text: tr('bk.res.noHeaders'), ok: true));
     }
   }
-  said('models', (_) => 'Model choices: restored.');
-  said('settings', (_) => 'Settings: restored.');
+  said('models', (_) => tr('bk.res.models'));
+  said('settings', (_) => tr('bk.res.settings'));
   final k = r['keys'];
   if (k != null) {
     lines.add(
       k.ok
-          ? (
-              text: 'Keys: ${k['added']} restored, ${k['kept']} kept (this device has its own).',
-              ok: true,
-            )
-          : (text: 'Keys are in this backup, under a passphrase. - $_writeFailed', ok: false),
+          ? (text: tr('bk.res.keys', {'added': k['added'], 'kept': k['kept']}), ok: true)
+          : (text: '${tr('bk.keysInside')} - $_writeFailed', ok: false),
     );
   } else if (!keys) {
-    lines.add((text: 'No keys were restored: enter them again in Settings, Providers.', ok: true));
+    lines.add((text: tr('bk.res.noKeys'), ok: true));
   }
   if (keysLeftOut > 0) {
-    lines.add((
-      text:
-          'Keys of $keysLeftOut ${keysLeftOut == 1 ? 'provider or server' : 'providers or servers'} '
-          'this app does not have were left out.',
-      ok: true,
-    ));
+    lines.add((text: trn('fl.bk.keysLeftOut', keysLeftOut), ok: true));
   }
   return lines;
 }
@@ -801,7 +749,7 @@ Future<void> showRestoreDialog(BuildContext context, BackupDeps deps) {
   final restored = ValueNotifier(false);
   return _showFrame(
     context,
-    title: 'Restore from a backup',
+    title: tr('bk.restore'),
     key: const ValueKey('restore-dialog'),
     busy: busy,
     // Closed after a restore: the app reads everything again, as "Restart the app" does.
@@ -900,7 +848,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
       final passphrase = _passphrase.text;
       if (passphrase.isEmpty) {
         setState(() {
-          _problem = "Type the backup's passphrase, or restore without the keys.";
+          _problem = tr('bk.err.needPassphrase');
           _setBusy(false);
         });
         return;
@@ -934,9 +882,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
         }
       } on KeysError catch (err) {
         setState(() {
-          _problem = err.code == 'passphrase'
-              ? 'This passphrase does not open the keys of this backup. Nothing was restored.'
-              : _openProblem('damaged');
+          _problem = err.code == 'passphrase' ? tr('bk.err.passphrase') : _openProblem('damaged');
           _setBusy(false);
         });
         return;
@@ -987,17 +933,20 @@ class _RestoreBodyState extends State<_RestoreBody> {
   Widget _pick(BuildContext context) => Gapped(
     gap: 14,
     children: [
-      const Lead(_restoreLead, size: 16),
+      Lead(_restoreLead, size: 16),
       if (_problem != null)
         _line(context, _problem!, tone: 'error', key: const ValueKey('restore-error')),
       _actions([
         AppButton(
           key: const ValueKey('restore-choose'),
-          label: _busy ? 'Working…' : 'Choose the backup file',
+          label: _busy ? tr('common.working') : tr('bk.choose'),
           primary: true,
           onPressed: _busy ? null : () => unawaited(_choose()),
         ),
-        AppButton(label: 'Cancel', onPressed: _busy ? null : () => Navigator.of(context).pop()),
+        AppButton(
+          label: tr('common.cancel'),
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+        ),
       ]),
     ],
   );
@@ -1012,7 +961,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
       children: [
         if (created != null)
           Text(
-            'Made on ${backupDate(created)}.',
+            tr('bk.made', {'date': backupDate(created)}),
             key: const ValueKey('restore-made'),
             style: bodyText(DemoLook.read(context), size: 16),
           ),
@@ -1042,7 +991,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
           _Check(
             key: const ValueKey('restore-replace-skills'),
             checked: _replaceSkills,
-            label: 'Replace my skills of the same name: ${_clashes.join(', ')}',
+            label: tr('bk.replaceSkills', {'names': _clashes.join(', ')}),
             onChanged: _busy ? null : (v) => setState(() => _replaceSkills = v),
           ),
         _line(context, _merge),
@@ -1056,33 +1005,36 @@ class _RestoreBodyState extends State<_RestoreBody> {
             ],
           ),
         if (!keysInside)
-          const AppNote('Keys are not in this backup - you will enter them again.')
+          AppNote(tr('bk.keysOutside'))
         else if (keysOk) ...[
-          const AppNote('Keys are in this backup, under a passphrase.'),
+          AppNote(tr('bk.keysInside')),
           _Secret(
             key: const ValueKey('restore-passphrase'),
-            label: "The backup's passphrase",
+            label: tr('bk.keysPassphrase'),
             controller: _passphrase,
             enabled: !_busy,
           ),
         ] else
-          _line(context, 'Keys are in this backup, under a passphrase. $_partBad', tone: 'error'),
+          _line(context, '${tr('bk.keysInside')} $_partBad', tone: 'error'),
         if (_problem != null)
           _line(context, _problem!, tone: 'error', key: const ValueKey('restore-error')),
         _actions([
           AppButton(
             key: const ValueKey('restore-now'),
-            label: _busy ? 'Working…' : 'Restore',
+            label: _busy ? tr('common.working') : tr('bk.restoreNow'),
             primary: true,
             onPressed: _busy ? null : () => unawaited(_restore(withKeys: true)),
           ),
           if (keysOk)
             AppButton(
               key: const ValueKey('restore-no-keys'),
-              label: 'Restore without the keys',
+              label: tr('bk.restoreNoKeys'),
               onPressed: _busy ? null : () => unawaited(_restore(withKeys: false)),
             ),
-          AppButton(label: 'Cancel', onPressed: _busy ? null : () => Navigator.of(context).pop()),
+          AppButton(
+            label: tr('common.cancel'),
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          ),
         ]),
       ],
     );
@@ -1093,7 +1045,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
     child: Gapped(
       gap: 14,
       children: [
-        _line(context, 'Restored. Restart the app to see everything.', tone: 'ok'),
+        _line(context, tr('bk.done'), tone: 'ok'),
         Gapped(
           key: const ValueKey('restore-result'),
           gap: 0,
@@ -1115,7 +1067,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
         _actions([
           AppButton(
             key: const ValueKey('restore-restart'),
-            label: 'Restart the app',
+            label: tr('bk.restart'),
             primary: true,
             onPressed: () {
               Navigator.of(context).pop();
@@ -1146,16 +1098,13 @@ class RestoreStart extends StatelessWidget {
       child: Gapped(
         gap: 8,
         children: [
-          const SectionTitle('Backup'),
-          Text(
-            'Moving from another copy of the app? Restore its backup here.',
-            style: bodyText(look, size: 14, color: look.muted),
-          ),
+          SectionTitle(tr('bk.title')),
+          Text(tr('bk.start'), style: bodyText(look, size: 14, color: look.muted)),
           Wrap(
             children: [
               AppButton(
                 key: const ValueKey('restore-start-open'),
-                label: 'Restore from a backup',
+                label: tr('bk.restore'),
                 small: true,
                 onPressed: () => unawaited(showRestoreDialog(context, deps)),
               ),

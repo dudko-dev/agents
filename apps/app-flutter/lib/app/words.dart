@@ -3,62 +3,54 @@
 // quote the key.
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'i18n.dart';
 
 /// A failed key check or listing, in words (`toUserError` of a [ProviderError]).
 String providerErrorText(Object error) {
   if (error is! ProviderError) {
-    return 'The provider could not be reached. Check the connection; a browser extension can '
-        'also block the request.';
+    return tr('err.network');
   }
   final status = error.status;
   return switch (error.code) {
-    'unauthorized' => 'The provider did not accept the key (401). Check that it was copied whole.',
-    'forbidden' => 'The key has no access to this (403). Check its permissions.',
-    'rate-limited' =>
-      'The provider refused for now (429): too many requests, or the quota is used up.',
-    'no-balance' =>
-      'The provider refused: the balance of the account is used up (${status ?? 402}). Top it '
-          'up with the provider and try again.',
-    'not-found' => 'The provider does not know this address (404).',
-    'server' => 'The provider answered with an error (${status ?? 500}). Try again in a while.',
-    'bad-response' => 'The provider answered in a way the app did not expect.',
-    'invalid-credential' =>
-      'Some of the details are not in the form the provider uses. Check them and try again.',
-    'no-models' ||
-    'local-no-models' => 'The key works, but the provider lists no chat model that can use tools.',
-    _ =>
-      'The provider could not be reached. Check the connection; a browser extension can also '
-          'block the request.',
+    'unauthorized' => tr('err.unauthorized'),
+    'forbidden' => tr('err.forbidden'),
+    'rate-limited' => tr('err.rateLimited'),
+    'no-balance' => tr('err.noBalance', {'status': '${status ?? 402}'}),
+    'not-found' => tr('err.notFound'),
+    'server' => tr('err.server', {'status': '${status ?? 500}'}),
+    'bad-response' => tr('err.badResponse'),
+    'invalid-credential' => tr('err.invalidCredential'),
+    'no-models' || 'local-no-models' => tr('err.noModels'),
+    _ => tr('err.network'),
   };
 }
 
 /// A role's name (`tiers.smart` / `medium` / `cheap`).
 String tierName(String tier) => switch (tier) {
-  'smart' => 'Smart',
-  'medium' => 'Balanced',
-  _ => 'Fast',
+  'smart' => tr('tiers.smart'),
+  'medium' => tr('tiers.medium'),
+  _ => tr('tiers.cheap'),
 };
 
 /// What a role does (`tiers.*Hint`).
 String tierHint(String tier) => switch (tier) {
-  'smart' => 'Plans the work and writes the answer.',
-  'medium' => 'Does most of the work.',
-  _ => 'Simple steps, at the lowest cost.',
+  'smart' => tr('tiers.smartHint'),
+  'medium' => tr('tiers.mediumHint'),
+  _ => tr('tiers.cheapHint'),
 };
 
 /// Why a model got its role (`reason.*`).
 String reasonText(PickReason r) => switch (r.code) {
-  'newest' when r.preview == true => 'newest ${r.family}, a preview',
-  'newest' => 'newest ${r.family}',
-  'cheapest' => 'lowest price among models that use tools',
-  'priciest' => 'highest price, so likely the most capable',
-  'middle' => 'priced between the other two',
-  'nearest' => 'the closest one left',
-  'reused' => 'the same as ${tierName(r.of ?? 'smart')}',
-  'only' => 'the only suitable model',
-  'override' => 'your choice',
-  'across' when r.across != null =>
-    '${reasonText(r.across!)}, the best of your providers for this role',
+  'newest' when r.preview == true => tr('reason.newestPreview', {'family': r.family}),
+  'newest' => tr('reason.newest', {'family': r.family}),
+  'cheapest' => tr('reason.cheapest'),
+  'priciest' => tr('reason.priciest'),
+  'middle' => tr('reason.middle'),
+  'nearest' => tr('reason.nearest'),
+  'reused' => tr('reason.reused', {'tier': tierName(r.of ?? 'smart')}),
+  'only' => tr('reason.only'),
+  'override' => tr('reason.override'),
+  'across' when r.across != null => tr('reason.across', {'reason': reasonText(r.across!)}),
   _ => '',
 };
 
@@ -66,6 +58,7 @@ String reasonText(PickReason r) => switch (r.code) {
 /// A count of tokens as the app says it (`formatTokens`: `Intl.NumberFormat`'s compact notation,
 /// one decimal at most): 1,048,576 → "1M", 131,072 → "131.1K", 900 → "900".
 String compactTokens(int n) {
+  if (trCompact(n) case final s?) return s;
   String one(double v) {
     final s = v.toStringAsFixed(1);
     return s.endsWith('.0') ? s.substring(0, s.length - 2) : s;
@@ -77,26 +70,9 @@ String compactTokens(int n) {
   return '${one(n / 1e9)}B';
 }
 
-const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/// A listing's date (`tiers.updated`'s `{date}`: the day, the month, the year).
-String listingDate(int ms) {
-  final d = DateTime.fromMillisecondsSinceEpoch(ms);
-  return '${_months[d.month - 1]} ${d.day}, ${d.year}';
-}
+/// A listing's date (`tiers.updated`'s `{date}`: the day, the month, the year), as the app's
+/// language writes a date (`trDate`).
+String listingDate(int ms) => trDate(DateTime.fromMillisecondsSinceEpoch(ms));
 
 /// A run's error in the app's words (`toRunError`, `err.run*`): the core's own failures
 /// (`runErrorOf`: the prompt did not fit, no plan, a plan cut off, no answer) each its sentence
@@ -113,47 +89,34 @@ String listingDate(int ms) {
   final raw = content.startsWith('Error: ') ? content.substring(7) : content;
   final info = runErrorOf(raw);
   final name = model ?? info?.model ?? '—';
-  const general =
-      'The answer could not be finished. Try again; if it keeps happening, check the provider '
-      'and its models in Settings.';
+  final general = tr('err.run');
   if (info == null) return (text: general, tune: false);
   switch (info.kind) {
     case 'context-window':
       if (firstTurn) {
         return (
-          text:
-              "The agent's instructions and tools alone need about "
-              '${info.promptTokens == null ? '—' : compactTokens(info.promptTokens!)} tokens, more '
-              'than the window of $name holds. Pick a model with a larger window, or turn off some '
-              'MCP servers and skills.',
+          text: tr('err.runOverhead', {
+            'tokens': info.promptTokens == null ? '—' : compactTokens(info.promptTokens!),
+            'model': name,
+          }),
           tune: true,
         );
       }
       final w = info.windowTokens ?? (windowAssumed ? null : window);
       return (
         text: w == null
-            ? 'This conversation is too long for the window of $name, even with the earlier part '
-                  'summarised. Start a new chat, or pick a model with a larger window.'
-            : 'This conversation is too long for $name (its window is ~${compactTokens(w)} '
-                  'tokens), even with the earlier part summarised. Start a new chat, or pick a '
-                  'model with a larger window.',
+            ? tr('err.runContextNoSize', {'model': name})
+            : tr('err.runContext', {'model': name, 'window': compactTokens(w)}),
         tune: true,
       );
     case 'no-answer':
-      return (text: '$name wrote no answer. Try again, or pick a stronger model.', tune: false);
+      return (text: tr('err.runNoAnswer', {'model': name}), tune: false);
   }
   if (info.cut != true) {
-    return (
-      text:
-          "$name did not follow the agent's format: it wrote no plan the agent could read. Try "
-          'again, or pick a stronger model.',
-      tune: false,
-    );
+    return (text: tr('err.runNoPlan', {'model': name}), tune: false);
   }
   return (
-    text:
-        '$name was cut off at ${info.capTokens ?? '—'} tokens before it finished its plan. Pick a '
-        'stronger model, or one with a larger window.',
+    text: tr('err.runCutOff', {'model': name, 'tokens': '${info.capTokens ?? '—'}'}),
     tune: true,
   );
 }

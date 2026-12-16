@@ -9,35 +9,29 @@ import 'dart:async';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app/i18n.dart';
 import 'device_models.dart';
 
 /// The demo's own words of the picker (the catalogs' `dm.*` say the rest).
 abstract final class DeviceModelWords {
-  static const intro =
-      'An open model that runs on this device with llama.cpp. An agent needs about 4B parameters '
-      'to call tools: this is the one our tests have seen do it. A 2.5 GB download, slow on a '
-      'phone.';
-  static const load = 'Load';
-  static const unload = 'Unload';
-  static const start = 'Start the chat';
-  static const loaded = 'The model is loaded.';
-  static String loadedWindow(int tokens) => 'The model is loaded: $tokens tokens.';
-  static const ownFile = 'A file on this device';
-  static const ownFileHint = 'Your own model in the GGUF format. Nothing is downloaded.';
-  static const chooseFile = 'Choose a GGUF file';
-  static const notGguf = 'That is not a .gguf file.';
-  static const licences = 'Licences of the engine';
-  static const unsupported = 'This device cannot run this model.';
-  static const starting = 'Starting the model';
+  static String get intro => tr('fl.dmw.intro');
+  static String get load => tr('fl.dmw.load');
+  static String get unload => tr('fl.dev.unload');
+  static String get start => tr('fl.dmw.start');
+  static String get loaded => tr('fl.dmw.loaded');
+  static String loadedWindow(int tokens) => tr('fl.dmw.loadedWindow', {'tokens': '$tokens'});
+  static String get ownFile => tr('fl.dmw.ownFile');
+  static String get ownFileHint => tr('fl.dmw.ownFileHint');
+  static String get chooseFile => tr('fl.dmw.chooseFile');
+  static String get notGguf => tr('fl.dmw.notGguf');
+  static String get licences => tr('fl.dmw.licences');
+  static String get unsupported => tr('fl.dmw.unsupported');
+  static String get starting => tr('fl.dmw.starting');
 
   /// The consent: what is fetched, from where, where it is kept, how it goes away.
   static String consent(String size, String host) =>
-      '$size will be downloaded from $host and kept in this app\'s own storage on this device. '
-      'Nothing else is sent. On a mobile or metered connection it costs data: this app does not '
-      'check which connection you are on. You can stop the download, and delete the model here '
-      'at any time.';
-  static const consentChecked =
-      'The file is checked against its recorded size and SHA-256 before it is used.';
+      tr('fl.dmw.consent', {'size': size, 'host': host});
+  static String get consentChecked => tr('fl.dmw.checked');
 }
 
 class DeviceModelsPanel extends StatefulWidget {
@@ -169,11 +163,11 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
                 if (ownFile != null)
                   FilledButton.tonal(
                     onPressed: _m.device.loading ? null : () => _m.load(ownFile),
-                    child: const Text(DeviceModelWords.load),
+                    child: Text(DeviceModelWords.load),
                   ),
                 OutlinedButton(
                   onPressed: _m.device.loading ? null : _m.chooseFile,
-                  child: const Text(DeviceModelWords.chooseFile),
+                  child: Text(DeviceModelWords.chooseFile),
                 ),
               ],
             ),
@@ -193,7 +187,7 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
               ),
             TextButton(
               onPressed: widget.onLicences ?? () => showLicensePage(context: context),
-              child: const Text(DeviceModelWords.licences),
+              child: Text(DeviceModelWords.licences),
             ),
           ],
         ),
@@ -253,8 +247,8 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
       Wrap(
         spacing: 8,
         children: [
-          FilledButton(onPressed: widget.onStart, child: const Text(DeviceModelWords.start)),
-          TextButton(onPressed: _m.unload, child: const Text(DeviceModelWords.unload)),
+          FilledButton(onPressed: widget.onStart, child: Text(DeviceModelWords.start)),
+          TextButton(onPressed: _m.unload, child: Text(DeviceModelWords.unload)),
         ],
       ),
     ];
@@ -286,7 +280,7 @@ class _DeviceModelsPanelState extends State<DeviceModelsPanel> {
             switch (disk.presence) {
               DeviceModelPresence.ready => FilledButton.tonal(
                 onPressed: busy ? null : () => _m.load(spec.id),
-                child: const Text(DeviceModelWords.load),
+                child: Text(DeviceModelWords.load),
               ),
               DeviceModelPresence.partial => FilledButton.tonal(
                 onPressed: busy ? null : () => _download(spec),
@@ -336,7 +330,7 @@ class DeviceModelConsent extends StatelessWidget {
             const SizedBox(height: 8),
             Text(labels.t('dm.consentFrom', {'hosts': deviceModelHost})),
             const SizedBox(height: 8),
-            const Text(DeviceModelWords.consentChecked),
+            Text(DeviceModelWords.consentChecked),
             const SizedBox(height: 8),
             Text('${labels.t('dm.consentLicence')} ${spec.licence}'),
             if (open != null)

@@ -13,73 +13,54 @@ import '../../settings/look.dart';
 import 'catalog.dart';
 import 'download.dart';
 import 'model.dart';
+import '../../app/i18n.dart';
 
 // ── the app's words ──
 
-const odTitle = 'On this device';
-const pickChoose = 'Choose a model…';
-const pickChecking = 'Checking…';
-const pickDownloaded = 'Downloaded';
-String pickDownload(String size) => 'Download · $size';
-String pickDownloading(int percent) => 'Downloading $percent%';
-String pickNeedsDownload(String size) => 'Needs download · $size';
-String pickRedownload(String size) => 'Download again · $size';
-String pickNeedsNote(String model) =>
-    '$model is no longer on this device (deleted, or cleared by the browser). Nothing else is used '
-    'instead: download it again, or choose another.';
-const pickManage = 'Manage downloads';
-const pickKeep = 'Keep the current choice';
-const pickDeviceLead =
-    'Models on this device are free, and what they work on stays here. A model that is not '
-    'downloaded yet shows its size, licence and source first, and is chosen once the download is '
-    'done.';
-String odDownloading(String loaded, String total) => 'Downloading: $loaded of $total';
-const odStop = 'Stop';
-String odReady(String size) => 'Downloaded: $size on this device.';
-const odDelete = 'Delete the downloaded model';
-const odStopped =
-    'Stopped. The files that arrived whole are kept: downloading again goes on from there.';
-const odFailed = 'The download did not finish. Nothing broken is kept - try again.';
-String odConsentAsk(String model) => 'Download $model to this device?';
+String get odTitle => tr('od.title');
+String get pickChoose => tr('tiers.chooseHere');
+String get pickChecking => tr('key.checking');
+String get pickDownloaded => tr('pick.downloaded');
+String pickDownload(String size) => tr('pick.download', {'size': size});
+String pickDownloading(int percent) => tr('pick.downloading', {'percent': percent});
+String pickNeedsDownload(String size) => tr('pick.needsDownload', {'size': size});
+String pickRedownload(String size) => tr('pick.redownload', {'size': size});
+String pickNeedsNote(String model) => tr('pick.needsNote', {'model': model});
+String get pickManage => tr('pick.manage');
+String get pickKeep => tr('pick.keep');
+String get pickDeviceLead => tr('pick.deviceLead');
+String odDownloading(String loaded, String total) =>
+    tr('od.downloading', {'loaded': loaded, 'total': total});
+String get odStop => tr('pdf.scanStop');
+String odReady(String size) => tr('od.ready', {'size': size});
+String get odDelete => tr('od.delete');
+String get odStopped => tr('od.stopped');
+String get odFailed => tr('od.failed');
+String odConsentAsk(String model) => tr('od.consentAsk', {'model': model});
 
 /// The app's `od.consentWhat`, with where the files are kept and where the runtime comes from as
 /// this platform has them.
 String odConsentWhat(String size, {required String keptWhere, required String runtime}) =>
-    '$size from Hugging Face (huggingface.co), $keptWhere. It runs here: your recordings and the '
-    'text of your files and chats are not sent anywhere for it. What it makes goes on like '
-    'anything you write: a transcript into your message, the passages a search finds to the '
-    'chat’s model. $runtime';
+    tr('fl.od.consentWhat', {'size': size, 'kept': keptWhere, 'runtime': runtime});
 
 /// Before the licence's name (the app's `dm.licence`).
-const odLicenceLead = 'Licence:';
+String get odLicenceLead => tr('fl.od.licenceLead');
 
 /// The app's `od.consentReader` (a voice model that reads aloud), as [odConsentWhat] is built.
 String odConsentReader(String size, {required String keptWhere, required String runtime}) =>
-    '$size from Hugging Face (huggingface.co), $keptWhere. It runs here: the text it reads is not '
-    'sent anywhere for it, and it is free. $runtime';
+    tr('fl.od.consentReader', {'size': size, 'kept': keptWhere, 'runtime': runtime});
 
 /// The consent's word on the licence (every model): it comes with it.
-String odLicenceTaken(String license) =>
-    'The model comes under its own licence ($license), from its authors: by downloading it you '
-    'take it under that licence.';
-String odDownload(String size) => 'Download ($size)';
-String odStart(String size) => 'Download the model ($size)…';
-const odResume = 'Continue the download';
-String odSemNote(String model) =>
-    'The text of the indexed files and chats is turned into vectors by $model on this device: '
-    'nothing is sent to make them, and it is free. What a search finds still goes to the chat’s '
-    'model, as with any provider. The first time it takes a while.';
-String odSemSwitchAsk(String model) =>
-    'Switch to $model on this device? Your whole index is turned into vectors again by it - '
-    'nothing is sent, but it takes a while - and the vectors made so far are deleted.';
-const odSemSwitch = 'Switch and make again';
+String odLicenceTaken(String license) => tr('fl.od.licenceTaken', {'license': license});
+String odDownload(String size) => tr('od.download', {'size': size});
+String odStart(String size) => tr('od.start', {'size': size});
+String get odResume => tr('device.resume');
+String odSemNote(String model) => tr('od.semNote', {'model': model});
+String odSemSwitchAsk(String model) => tr('od.semSwitchAsk', {'model': model});
+String get odSemSwitch => tr('od.semSwitch');
 String odDeleteAskSearch(String model, String size) =>
-    'Delete $model ($size) from this device? Search by meaning turns off and its vectors are '
-    'deleted. You can download it again and turn it back on.';
-const semOffDevice =
-    'Search by meaning turned itself off: its model is not on this device - deleted, cleared by '
-    'the browser, or this is another device (a backup does not carry it). Nothing was sent to a '
-    'provider, and the vectors were deleted. Download the model again to turn it back on.';
+    tr('od.deleteAskSearch', {'model': model, 'size': size});
+String get semOffDevice => tr('ks.semOffDevice');
 
 /// "On this device" as search by meaning's picker sees it.
 class DeviceChoice {
@@ -204,7 +185,7 @@ class _DeviceDownloadCardState extends State<DeviceDownloadCard> {
                   Padding(padding: const EdgeInsets.only(top: 6), child: _consent(look, d, size)),
                 if (phase == 'downloading') ..._progress(look, d, status),
                 if (phase == 'stopped' && !_asking)
-                  const AppNote(odStopped, key: ValueKey('device-stopped')),
+                  AppNote(odStopped, key: ValueKey('device-stopped')),
                 if (phase == 'failed' && !_asking)
                   Text(
                     odFailed,
@@ -272,7 +253,7 @@ class _DeviceDownloadCardState extends State<DeviceDownloadCard> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            AppButton(label: 'Cancel', onPressed: widget.onCancel),
+            AppButton(label: tr('common.cancel'), onPressed: widget.onCancel),
             AppButton(
               key: const ValueKey('device-consent-ok'),
               label: odDownload(size),
@@ -400,7 +381,10 @@ class _DeviceManageState extends State<DeviceManage> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      AppButton(label: 'Cancel', onPressed: () => setState(() => _deleting = null)),
+                      AppButton(
+                        label: tr('common.cancel'),
+                        onPressed: () => setState(() => _deleting = null),
+                      ),
                       AppButton(
                         key: ValueKey(key('device-delete-confirm')),
                         label: odDelete,

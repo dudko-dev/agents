@@ -17,6 +17,8 @@ import 'controls.dart';
 import 'demo_settings.dart';
 import 'look.dart';
 import 'models.dart';
+import '../app/i18n.dart';
+import '../app/providers.g.dart' show AppRegionWords;
 
 class ModelPanel extends StatefulWidget {
   const ModelPanel({
@@ -121,9 +123,9 @@ class _ModelPanelState extends State<ModelPanel> {
   String get _status {
     final ready = widget.ready;
     return switch (widget.selected.runtime) {
-      ModelRuntime.device => ready ? 'loaded' : 'not loaded',
-      ModelRuntime.server => ready ? 'connected' : 'add an address',
-      ModelRuntime.cloud => ready ? 'key stored ✓' : 'add a key',
+      ModelRuntime.device => tr(ready ? 'fl.st.loaded' : 'fl.st.notLoaded'),
+      ModelRuntime.server => tr(ready ? 'fl.st.connected' : 'fl.st.addAddress'),
+      ModelRuntime.cloud => tr(ready ? 'fl.st.keyStored' : 'fl.st.addKey'),
     };
   }
 
@@ -140,7 +142,7 @@ class _ModelPanelState extends State<ModelPanel> {
       },
       if (widget.problem != null) Note(widget.problem!, tone: NoteTone.warn),
       if (widget.stillOn case final on?)
-        Note('Until then the chat stays on ${on.short}.', key: const ValueKey('still-on')),
+        Note(tr('fl.stillOn', {'model': on.short}), key: const ValueKey('still-on')),
     ];
     if (widget.bare) return Gapped(gap: 12, children: forms);
     return DetailsCard(
@@ -151,7 +153,7 @@ class _ModelPanelState extends State<ModelPanel> {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Text('Model', style: look.text(weight: FontWeight.w600)),
+          Text(tr('pick.model'), style: look.text(weight: FontWeight.w600)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -174,10 +176,10 @@ class _ModelPanelState extends State<ModelPanel> {
       ),
       children: [
         Field(
-          label: 'Model',
+          label: tr('pick.model'),
           child: SelectBox<String>(
             key: const ValueKey('model-select'),
-            semanticLabel: 'Model',
+            semanticLabel: tr('pick.model'),
             value: selected.id,
             options: [for (final m in widget.models) SelectOption(m.id, m.label, group: m.group)],
             onChanged: widget.onSelect,
@@ -197,10 +199,10 @@ class _ModelPanelState extends State<ModelPanel> {
     return [
       if (selected.customModel)
         Field(
-          label: 'Model id',
+          label: tr('fl.modelId'),
           child: TextBox(
             key: const ValueKey('model-id'),
-            semanticLabel: 'Model id',
+            semanticLabel: tr('fl.modelId'),
             value: choice.customModelIds[selected.id] ?? '',
             placeholder: selected.model,
             onChanged: (v) => widget.onChoice(
@@ -210,10 +212,10 @@ class _ModelPanelState extends State<ModelPanel> {
         ),
       if (selected.customEndpoint)
         Field(
-          label: 'Server address',
+          label: tr('key.baseUrl'),
           child: TextBox(
             key: const ValueKey('own-server'),
-            semanticLabel: 'Server address',
+            semanticLabel: tr('key.baseUrl'),
             value: choice.ownServerUrl,
             placeholder: 'http://127.0.0.1:11434/v1',
             keyboardType: TextInputType.url,
@@ -222,11 +224,11 @@ class _ModelPanelState extends State<ModelPanel> {
         ),
       if (regionProviders.contains(selected.providerType))
         Field(
-          label: 'Region',
-          below: const Note('A key works only in the region where it was made.'),
+          label: tr('key.region'),
+          below: Note(tr('key.regionHint')),
           child: SelectBox<String>(
             key: ValueKey('region-${selected.providerType}'),
-            semanticLabel: 'Region',
+            semanticLabel: tr('key.region'),
             value: choice.regions[selected.providerType] ?? 'intl',
             options: [
               for (final r in regionChoicesOf(selected.providerType!))
@@ -244,7 +246,7 @@ class _ModelPanelState extends State<ModelPanel> {
         credentialRef: selected.credentialRef!,
         providerType: selected.providerType!,
         baseURL: spec?.baseURL ?? (selected.customEndpoint ? choice.ownServerUrl : null),
-        label: selected.keyLabel ?? 'API key',
+        label: selected.keyLabel ?? tr('key.apiKey'),
         placeholder: selected.keyPlaceholder ?? 'sk-…',
         present: widget.savedKeys?.contains(selected.credentialRef) ?? false,
         onChange: (_) => widget.onKeyChange(),
@@ -258,7 +260,7 @@ class _ModelPanelState extends State<ModelPanel> {
               alignment: AlignmentDirectional.centerStart,
               heightFactor: 1,
               child: LinkLine(
-                'Get a ${selected.keyLabel} →',
+                tr('fl.getA', {'what': selected.keyLabel}),
                 onTap: () => widget.onOpenLink?.call(keyUrl),
               ),
             ),
@@ -288,12 +290,7 @@ class _ModelPanelState extends State<ModelPanel> {
         gap: 8,
         children: [
           if (!loader.supported)
-            Note(
-              loader.engine.unsupportedMessage ??
-                  'This browser has no built-in model — it’s Chrome’s Prompt API (Chrome 148+ on '
-                      'desktop).',
-              tone: NoteTone.warn,
-            ),
+            Note(loader.engine.unsupportedMessage ?? tr('fl.dev.noBuiltIn'), tone: NoteTone.warn),
           if (loader.error != null) Note(loader.error!, tone: NoteTone.warn),
           if (loader.loading)
             ModelLoadBar(progress: loader.progress, text: loader.text)
@@ -302,14 +299,15 @@ class _ModelPanelState extends State<ModelPanel> {
               children: [
                 Expanded(
                   child: Note(
-                    'Model loaded — chat away, fully offline'
-                    '${window == null ? '' : ' (${(window / 1024).round()}k window)'}.',
+                    window == null
+                        ? tr('fl.dev.loaded')
+                        : tr('fl.dev.loadedWindow', {'window': '${(window / 1024).round()}k'}),
                     tone: NoteTone.ok,
                   ),
                 ),
                 const SizedBox(width: 8),
                 PanelButton(
-                  label: 'Unload',
+                  label: tr('fl.dev.unload'),
                   ghost: true,
                   onPressed: () => unawaited(loader.unload()),
                 ),
@@ -317,7 +315,7 @@ class _ModelPanelState extends State<ModelPanel> {
             )
           else
             PanelButton(
-              label: 'Start the built-in model',
+              label: tr('fl.dev.start'),
               onPressed: loader.supported ? () => unawaited(loader.load()) : null,
             ),
         ],
@@ -329,13 +327,13 @@ class _ModelPanelState extends State<ModelPanel> {
     final choice = widget.choice;
     return [
       Field(
-        label: 'Server address',
+        label: tr('key.baseUrl'),
         child: Row(
           children: [
             Expanded(
               child: TextBox(
                 key: const ValueKey('backend'),
-                semanticLabel: 'Server address',
+                semanticLabel: tr('key.baseUrl'),
                 value: choice.backend,
                 placeholder: 'https://agent.example.com',
                 keyboardType: TextInputType.url,
@@ -345,10 +343,14 @@ class _ModelPanelState extends State<ModelPanel> {
             ),
             const SizedBox(width: 8),
             if (widget.serverConnected)
-              PanelButton(label: 'Disconnect', ghost: true, onPressed: widget.onDisconnectServer)
+              PanelButton(
+                label: tr('fl.disconnect'),
+                ghost: true,
+                onPressed: widget.onDisconnectServer,
+              )
             else
               PanelButton(
-                label: 'Connect',
+                label: tr('key.connect'),
                 onPressed: choice.backend.trim().isEmpty
                     ? null
                     : () => widget.onConnectServer?.call(choice.backend),
@@ -356,10 +358,7 @@ class _ModelPanelState extends State<ModelPanel> {
           ],
         ),
       ),
-      const Note(
-        'https, or http on this computer. The chat, its tools and its models run there; this '
-        'page only shows them.',
-      ),
+      Note(tr('fl.srv.note')),
       // The server's access token, when it asks for one: in the vault, bound to this address,
       // sent as `Authorization: Bearer` to it and to nothing else.
       if (serverOriginOf(choice.backend) != null)
@@ -369,7 +368,7 @@ class _ModelPanelState extends State<ModelPanel> {
           credentialRef: serverCredentialRef,
           providerType: serverCredentialType,
           baseURL: choice.backend,
-          label: 'Access token (when the server asks for one)',
+          label: tr('fl.srv.token'),
           placeholder: 'token',
           present: widget.savedKeys?.contains(serverCredentialRef) ?? false,
           onChange: (_) => widget.onKeyChange(),

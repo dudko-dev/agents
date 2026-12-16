@@ -13,6 +13,9 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.13.0
+  # Dates in the app's language (lib/app/i18n.dart's trDate; BSD-3-Clause, already in the graph
+  # through material_ui's localizations, which also load its date data).
+  intl: ^0.20.2
   # NFC for a backup's passphrase, as the web app normalises it (MIT).
   unorm_dart: ^0.3.4
   dudko_agent:
@@ -112,3 +115,6 @@ flutter:
     - assets/licences/misaki-js/
     # Reading aloud's phonemes: misaki-js' tokenizer rules and tagger (tool/gen_tts.mjs).
     - assets/g2p/
+    # The app's words in every language but English, one file each, read when the language is
+    # picked (tool/gen_i18n.mjs).
+    - assets/i18n/

@@ -20,6 +20,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show AttachmentCompanion, ConvertRefused, ConvertedFile, PickedFile, attachmentFileName;
 
+import '../app/i18n.dart';
 import '../engines/pdf_engine.dart';
 
 /// The app's `FILE_LIMITS` that a PDF meets, and the demo's own page bound.
@@ -49,15 +50,10 @@ typedef PdfReader = String;
 PdfReader pdfReaderOf({required bool workspace, required bool runJs}) =>
     !workspace ? 'none' : (runJs ? 'run_js' : 'fs_read');
 
-const pdfFailed =
-    'This PDF could not be read. It may be damaged, protected with a password, or too large.';
-const pdfProtected =
-    'This PDF is password-protected, so its text cannot be read here. A copy saved without '
-    'protection (for example, printed to PDF) can be.';
-const pdfScan =
-    'This PDF is a scan: its pages are pictures with no text, and this app does not read pages '
-    'as pictures. A copy with text (for example, after OCR) can be read.';
-String pdfTooLarge(int mb) => 'This PDF is larger than $mb MB, too large to read here.';
+String get pdfFailed => tr('pdf.failed');
+String get pdfProtected => tr('fl.pdf.protected');
+String get pdfScan => tr('fl.pdf.scan');
+String pdfTooLarge(int mb) => tr('fl.pdf.tooLarge', {'mb': mb});
 
 /// A PDF's text as read: its pages (the first [PdfLimits.maxPages]) and how many it has.
 class PdfText {
@@ -181,7 +177,7 @@ Future<PdfText> readPdfText(
   if (bytes.length > maxSourceBytes) {
     throw ConvertRefused(pdfTooLarge(maxSourceBytes ~/ (1024 * 1024)));
   }
-  if (!looksLikePdf(bytes)) throw const ConvertRefused(pdfFailed);
+  if (!looksLikePdf(bytes)) throw ConvertRefused(pdfFailed);
   final PdfPages read;
   try {
     // The engine may take the buffer over: it reads a copy.
@@ -190,12 +186,12 @@ Future<PdfText> readPdfText(
     throw ConvertRefused(e.kind == 'protected' ? pdfProtected : pdfFailed);
   } catch (_) {
     // Too long (the timeout), or anything the engine did not expect.
-    throw const ConvertRefused(pdfFailed);
+    throw ConvertRefused(pdfFailed);
   }
   final pages = read.pages.length > maxPages ? read.pages.sublist(0, maxPages) : read.pages;
-  if (read.pageCount <= 0) throw const ConvertRefused(pdfFailed);
+  if (read.pageCount <= 0) throw ConvertRefused(pdfFailed);
   final text = PdfText(pageCount: read.pageCount, pages: pages);
-  if (text.isScan) throw const ConvertRefused(pdfScan);
+  if (text.isScan) throw ConvertRefused(pdfScan);
   return text;
 }
 

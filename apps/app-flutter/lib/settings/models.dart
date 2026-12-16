@@ -5,6 +5,7 @@
 // agent on a server.
 
 import '../app/providers.g.dart';
+import '../app/i18n.dart';
 
 /// Where a model runs.
 enum ModelRuntime {
@@ -79,20 +80,18 @@ class ModelOption {
 }
 
 /// Your own OpenAI-compatible server: the one entry whose id and address the person types.
-const ownServerModelOption = ModelOption(
+ModelOption get ownServerModelOption => ModelOption(
   id: ownServerModelOptionId,
-  group: 'Your server (OpenAI-compatible)',
-  label: 'Any model — type its id and address',
+  group: tr('prov.localName'),
+  label: tr('fl.own.label'),
   providerType: 'openai-compatible',
   model: 'llama3.2',
   customModel: true,
   customEndpoint: true,
   credentialRef: 'openai-compatible',
-  keyLabel: 'API key (if your server asks for one)',
-  keyPlaceholder: 'your server’s key',
-  note:
-      'Ollama, LM Studio, llama.cpp, vLLM: any server that speaks the OpenAI chat API - '
-      'http on this device, https elsewhere.',
+  keyLabel: tr('fl.own.keyLabel'),
+  keyPlaceholder: tr('fl.own.keyPlaceholder'),
+  note: tr('fl.own.note'),
 );
 
 /// The id of your own server's entry.
@@ -130,42 +129,35 @@ const serverModelOptionId = 'server';
 
 /// A model that runs ON the device, for a build with an engine for one.
 ModelOption deviceModelOption({required bool builtIn}) => builtIn
-    ? const ModelOption(
+    ? ModelOption(
         id: deviceModelOptionId,
-        group: 'Local · built into the browser',
-        label: 'The browser’s own model — no key',
+        group: tr('fl.dm.webGroup'),
+        label: tr('fl.dm.webLabel'),
         runtime: ModelRuntime.device,
         model: 'built-in',
-        note:
-            'The browser’s built-in model (Chrome’s and Edge’s Prompt API on a desktop): no key, '
-            'and nothing you write leaves the device. The browser downloads it once, when you ask.',
+        note: tr('fl.dm.webNote'),
       )
-    : const ModelOption(
+    : ModelOption(
         id: deviceModelOptionId,
-        group: 'Local · llama.cpp (on this device, no key)',
-        label: 'A model on this device — pick it below',
+        group: tr('fl.dm.group'),
+        label: tr('fl.dm.label'),
         runtime: ModelRuntime.device,
         model: 'gguf',
-        note:
-            'A small model that runs on this device: no key, and nothing you write leaves it. '
-            'It is downloaded once, when you ask.',
+        note: tr('fl.dm.note'),
       );
 
-const serverModelOption = ModelOption(
+ModelOption get serverModelOption => ModelOption(
   id: serverModelOptionId,
-  group: 'A server (agent-protocol)',
-  label: 'An agent on a server — type its address',
+  group: tr('fl.sm.group'),
+  label: tr('fl.sm.label'),
   runtime: ModelRuntime.server,
   model: 'https://agent.example.com',
-  note:
-      'An agent on a server that speaks agent-protocol (the swarm gateway, the reference '
-      'backend, your own). No key in the app: the models, the tools and the limits are the '
-      'server’s.',
+  note: tr('fl.sm.note'),
 );
 
 /// The cloud entries: one per provider of the app (`providers.g.dart`, generated from
 /// `apps/app/src/providers`), then your own server.
-final List<ModelOption> cloudModels = [
+List<ModelOption> get cloudModels => [
   for (final p in appProviders) _providerOption(p),
   ownServerModelOption,
 ];
