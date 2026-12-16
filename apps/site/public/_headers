@@ -64,6 +64,12 @@
   Content-Type: application/json
   Cache-Control: public, max-age=300
 
+# The Chrome extension's CIMD (apps/chrome, src/oauth-client.ts): the store's name of the
+# extension, and the published id's chromiumapp.org address as its one redirect address.
+/oauth/chrome.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=300
+
 # The app (/app/, apps/app): everything it loads is its own (scripts, styles, the workers, the
 # WebAssembly of SQLite and QuickJS - compiled, hence 'wasm-unsafe-eval'). It may connect to any
 # https host (and http on this machine): besides the model providers it talks to the MCP servers a

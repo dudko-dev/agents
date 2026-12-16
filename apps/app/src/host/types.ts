@@ -122,6 +122,12 @@ export interface HostRunTools {
 export interface HostOAuth {
   /** The redirect URI registered with the authorization server and sent with the request. */
   redirectUrl: () => string
+  /**
+   * The host's own client ID metadata document (CIMD) for that redirect URI, or none: the app then
+   * registers itself (DCR) with a server that offers it. The app's own document is never sent
+   * with a host's redirect - it lists the app's page, not the host's address.
+   */
+  clientMetadataUrl?: () => string | undefined
   /** Opens the authorization page (from the person's click); resolves with the address it was sent back to. */
   launch: (authorizationUrl: string) => Promise<string | undefined>
 }

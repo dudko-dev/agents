@@ -1,0 +1,11 @@
+{
+  "client_id": "https://agent.dudko.dev/oauth/chrome.json",
+  "client_name": "Agent by dudko.dev",
+  "client_uri": "https://agent.dudko.dev/docs/chrome/",
+  "logo_uri": "https://agent.dudko.dev/apple-touch-icon.png",
+  "redirect_uris": ["https://jkkejkcocnbfmijgepkmophoamgkngll.chromiumapp.org/mcp"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "application_type": "web"
+}

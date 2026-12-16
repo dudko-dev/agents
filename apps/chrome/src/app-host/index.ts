@@ -1,6 +1,7 @@
 import '../zod-config.ts'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { AppHost, HostRunContext, HostRunTools } from '../../../app/src/host/types.ts'
+import { OAUTH_REDIRECT_PATH, clientMetadataUrlFor } from '../oauth-client.ts'
 import { createPageTools } from '../page-tools.ts'
 import { preparePicture, zoomPicture } from '../pictures.ts'
 import { createSiteTools, withSiteTools } from '../site-tools.ts'
@@ -98,9 +99,6 @@ export const CHAT_LABELS = {
     'Chrome has not let the extension use the microphone. Open Settings → Browser → Microphone and press “Allow the microphone…”: a tab opens where Chrome asks. Then try again here.',
 } as const
 
-/** The path of the MCP sign-in's redirect URI: `https://<id>.chromiumapp.org/mcp`. */
-export const OAUTH_REDIRECT_PATH = 'mcp'
-
 export const host: AppHost = {
   name: 'chrome',
   features: {
@@ -129,9 +127,12 @@ export const host: AppHost = {
       ),
   },
   // The MCP sign-in: Chrome's own flow (`identity`), back to this extension's chromiumapp.org
-  // address - an extension page cannot be an authorization server's redirect target.
+  // address - an extension page cannot be an authorization server's redirect target. The
+  // published id signs in as its own client document (`oauth-client.ts`); any other id registers.
   oauth: {
     redirectUrl: () => chrome.identity.getRedirectURL(OAUTH_REDIRECT_PATH),
+    clientMetadataUrl: () =>
+      clientMetadataUrlFor(chrome.identity.getRedirectURL(OAUTH_REDIRECT_PATH)),
     launch: (url) => chrome.identity.launchWebAuthFlow({ url, interactive: true }),
   },
   useRunTools,

@@ -2,6 +2,14 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
+## Unreleased
+
+- **Signing in to MCP servers that do not register clients** (only client ID metadata documents,
+  such as `auth.dudko.dev` behind `vectorize.dudko.dev/mcp`): the extension from the store now
+  introduces itself with its own description, `agent.dudko.dev/oauth/chrome.json`, whose one
+  redirect is its `chromiumapp.org` address. Other servers are unchanged; an unpacked build still
+  registers itself. No new permission.
+
 ## 1.4.0 / 2026-12-10
 
 - **How hard it thinks**: a chip in the composer - Default, Off, Low, Medium, High, and Extra high /

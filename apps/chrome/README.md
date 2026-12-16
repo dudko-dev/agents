@@ -66,7 +66,12 @@ Two of the app's features work differently here:
   (`chrome.identity.launchWebAuthFlow`, the `identity` permission): the authorization server
   sends you back to `https://<extension id>.chromiumapp.org/mcp`, an address only this extension
   receives. The answer is taken only from that address and only with the `state` of the request
-  the extension opened; the tokens are kept in the extension's vault.
+  the extension opened; the tokens are kept in the extension's vault. The extension from the
+  Chrome Web Store introduces itself with its own public description,
+  `https://agent.dudko.dev/oauth/chrome.json` (a client ID metadata document: its name and that
+  one address), so it signs in to servers that accept only such documents - none register
+  clients (e.g. `auth.dudko.dev`, behind `vectorize.dudko.dev/mcp`). A build you load unpacked
+  has another id, so another address: it registers itself with the servers that allow that.
 
 Chrome's side panel names the extension above the page, so the bars show the mark without the
 word "Agent". The extension is about 6.3 MB.
