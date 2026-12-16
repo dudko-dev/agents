@@ -122,8 +122,8 @@ class DemoDeps {
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
 
-  /// Which build this is (`distribution.dart`): a store build has no agent on a server, and no
-  /// MCP Apps on iOS / macOS.
+  /// Which build this is (`distribution.dart`): a store build has no agent on a server, and starts
+  /// with MCP Apps off.
   final Distribution distribution;
 
   /// The demo's database: saved chats, the core's memory, the notebook, the workspace - and
@@ -3386,9 +3386,9 @@ class DemoAppState extends State<DemoApp> {
         keepAttachments: s.workspace,
         // Their questions come here; an agent on a server has its own servers.
         mcp: _source == null && s.mcp ? _deps.mcp : null,
-        // MCP Apps: none at all in a store build on iOS / macOS (`distribution.dart`); a server's
-        // apps on an origin of their own (`mcp_apps.dart`) - in the chat, or in a window of their
-        // own on Linux / Windows.
+        // MCP Apps: where the build draws them (`distribution.dart`: every build), a server's apps
+        // on an origin of their own (`mcp_apps.dart`) - in the chat, or in a window of their own
+        // on Linux / Windows.
         showApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
         mcpApps: _source == null && s.mcp && s.mcpApps ? _appsFor(c) : null,
         onOpenElicitationLink: openElicitationLink,

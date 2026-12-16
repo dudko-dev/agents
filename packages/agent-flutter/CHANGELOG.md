@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- macOS: the WebView of an MCP App and of the sandboxed preview no longer sets a background
+  colour there. webview_flutter does not implement it on macOS and threw, so the frame never
+  loaded; the view keeps WebKit's own background on a Mac.
 - MCP sign-in through an https app link: `McpServers`' default browser is now
   `flutterWebAuthBrowserFor(redirectUrl)`, which hands `flutter_web_auth_2` an https redirect's
   exact host and path (`mcpWebAuthOptionsFor`) and refuses an https callback where the system

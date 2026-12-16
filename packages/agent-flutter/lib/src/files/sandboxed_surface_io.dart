@@ -28,7 +28,9 @@ class _WebViewFrame implements SandboxedFrameSurface {
     // The page itself runs nothing (its policy); scripts, when asked for, run only inside the
     // sandboxed frames - and a WebView with JavaScript off runs none anywhere.
     await c.setJavaScriptMode(scripts ? JavaScriptMode.unrestricted : JavaScriptMode.disabled);
-    await c.setBackgroundColor(const Color(0x00000000));
+    // No background colour on macOS: webview_flutter throws there (UnimplementedError), and the
+    // load would fail. The view keeps WebKit's own background on a Mac.
+    if (!Platform.isMacOS) await c.setBackgroundColor(const Color(0x00000000));
     await c.setNavigationDelegate(
       NavigationDelegate(
         // The page never goes anywhere after it loaded: not a link, not a refresh.

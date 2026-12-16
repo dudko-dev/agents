@@ -73,7 +73,7 @@ class AgentSettingsPanel extends StatefulWidget {
   /// decision switch while it is on (null: only Google's is offered).
   final Widget? decisions;
 
-  /// The MCP apps switch (none in a store build on iOS / macOS: `distribution.dart`).
+  /// The MCP apps switch (where the build draws them: `distribution.dart`).
   final bool showMcpApps;
 
   /// Which group this is.
