@@ -129,6 +129,7 @@ test('the public parts are all there: the landing page, the docs, the app, the d
     '/support/',
     '/terms/',
     '/privacy/',
+    '/contact/',
   ])
     assert.ok(
       indexable.some((p) => p.path === path),

@@ -3,7 +3,7 @@
 // short: what the project is (free, open source, as is), what it does not promise, and what is
 // whose (keys, providers, data, the model's output). The date is TERMS_UPDATED in data/site.ts.
 import Base from '../layouts/Base.astro'
-import { DONATE, REPO, TERMS_UPDATED } from '../data/site'
+import { DONATE, REPO, SUPPORT_EMAIL, TERMS_UPDATED } from '../data/site'
 
 const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB', {
   day: 'numeric',
@@ -380,7 +380,9 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
       <h2>Changes and contact</h2>
       <p>
         These terms may change; the date at the top says when they last did. Using the site after a
-        change means you accept the new terms. Questions and reports: <a href={`${REPO}/issues`}
+        change means you accept the new terms. Questions and reports: the <a href="/contact/"
+          >contact form</a
+        >, <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> or <a href={`${REPO}/issues`}
           >the project's issues on GitHub</a
         >.
       </p>

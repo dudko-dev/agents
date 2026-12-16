@@ -1,0 +1,356 @@
+---
+// Contact: the apps' support page (the App Store's and the other stores' "Support URL"), a form
+// that reaches us by e-mail through the site's own Worker (apps/worker, POST /api/contact:
+// Turnstile, then Email Routing). /support/ is the donations page, not this one.
+//
+// Without JavaScript the page is the address (mailto); with it, the form (src/scripts/contact-
+// form.ts). The products and kinds are the Worker's own lists (worker/contact), so the form offers
+// exactly what the endpoint accepts. `?product=<slug>` preselects one: a store, the app or an
+// extension can link straight to it.
+import Base from '../layouts/Base.astro'
+import {
+  CONTACT_HONEYPOT,
+  CONTACT_KINDS,
+  CONTACT_LIMITS,
+  CONTACT_PATH,
+  CONTACT_PRODUCTS,
+} from 'worker/contact'
+import {
+  CONTACT_TURNSTILE_SITE_KEY,
+  REPO,
+  SITE,
+  SUPPORT_EMAIL,
+  TURNSTILE_TEST_SITE_KEY,
+} from '../data/site'
+---
+
+<Base
+  title="Contact · dudko.dev agents"
+  description="Contact the makers of AI Agent by dudko.dev: questions about the apps, the web app, the extensions or the packages, bug reports and privacy requests."
+  path="/contact/"
+>
+  <section class="section">
+    <div
+      class="wrap wrap--narrow contact"
+      data-contact
+      data-endpoint={CONTACT_PATH}
+      data-host={new URL(SITE).hostname}
+      data-sitekey={CONTACT_TURNSTILE_SITE_KEY}
+      data-testkey={TURNSTILE_TEST_SITE_KEY}
+      data-address={SUPPORT_EMAIL}
+    >
+      <h1>Contact</h1>
+      <p class="contact__lead">
+        A question about <strong>AI Agent by dudko.dev</strong> on iPhone, iPad, Mac, Android or
+        desktop, the <a href="/app/" data-astro-reload>web app</a>, the extensions for Chrome and VS
+        Code or the packages, or a privacy request: write to us here and we answer by e-mail.
+      </p>
+      <p class="contact__aside">
+        Found a bug? You can also <a href={`${REPO}/issues`}>open an issue on GitHub</a> - it is public,
+        so leave personal data out of it.
+      </p>
+      <p class="contact__direct">
+        Or write directly: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+      </p>
+      <p class="contact__fallback" data-contact-fallback>
+        The form needs JavaScript. Without it, write to <a href={`mailto:${SUPPORT_EMAIL}`}
+          >{SUPPORT_EMAIL}</a
+        >.
+      </p>
+
+      <form class="card contact__form" hidden aria-labelledby="contact-form-title">
+        <h2 id="contact-form-title" class="contact__title">Send a message</h2>
+
+        <div class="contact__row">
+          <div class="contact__field">
+            <label for="contact-product">Product <span class="contact__req">(required)</span></label>
+            <select id="contact-product" name="product" required>
+              <option value="" disabled selected>Choose…</option>
+              {
+                Object.entries(CONTACT_PRODUCTS).map(([slug, label]) => (
+                  <option value={slug}>{label}</option>
+                ))
+              }
+            </select>
+          </div>
+          <div class="contact__field">
+            <label for="contact-kind">Kind <span class="contact__opt">(optional)</span></label>
+            <select id="contact-kind" name="kind">
+              <option value="" selected>Not specified</option>
+              {
+                Object.entries(CONTACT_KINDS).map(([slug, label]) => (
+                  <option value={slug}>{label}</option>
+                ))
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="contact__row">
+          <div class="contact__field">
+            <label for="contact-name">Name <span class="contact__opt">(optional)</span></label>
+            <input
+              id="contact-name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              maxlength={CONTACT_LIMITS.name}
+            />
+          </div>
+          <div class="contact__field">
+            <label for="contact-email">E-mail <span class="contact__req">(required)</span></label>
+            <input
+              id="contact-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              inputmode="email"
+              required
+              maxlength={CONTACT_LIMITS.email}
+              aria-describedby="contact-email-hint"
+            />
+            <p id="contact-email-hint" class="contact__hint">Only to answer you.</p>
+          </div>
+        </div>
+
+        <div class="contact__field">
+          <label for="contact-message">Message <span class="contact__req">(required)</span></label>
+          <textarea
+            id="contact-message"
+            name="message"
+            rows="8"
+            required
+            maxlength={CONTACT_LIMITS.message}
+            aria-describedby="contact-counter"></textarea>
+          <p id="contact-counter" class="contact__counter" data-contact-counter>
+            0 / {CONTACT_LIMITS.message.toLocaleString('en')}
+          </p>
+        </div>
+
+        <!-- A field no person sees: a bot that fills it is told "sent", and nothing is. -->
+        <div class="contact__trap" aria-hidden="true">
+          <label for="contact-website">Website</label>
+          <input
+            id="contact-website"
+            name={CONTACT_HONEYPOT}
+            type="text"
+            tabindex="-1"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="contact__check" data-contact-check></div>
+
+        <div class="contact__actions">
+          <button class="btn btn--primary contact__send" type="submit">Send</button>
+        </div>
+      </form>
+
+      <p class="contact__status" data-contact-status role="status" aria-live="polite"></p>
+
+      <div class="card contact__done" data-contact-done hidden>
+        <h2 tabindex="-1">Thank you - your message is on its way</h2>
+        <p>
+          We answer at <strong data-contact-reply></strong>, usually within a few days. If it does
+          not arrive, look in your spam folder or write to <a href={`mailto:${SUPPORT_EMAIL}`}
+            >{SUPPORT_EMAIL}</a
+          >.
+        </p>
+      </div>
+
+      <p class="contact__note">
+        What you send here goes to us by e-mail through Cloudflare, and Cloudflare Turnstile checks
+        that you are a person. We keep it only to answer you: the <a href="/privacy/#contact-form"
+          >privacy policy</a
+        > says how.
+      </p>
+    </div>
+  </section>
+</Base>
+
+<script>
+  import { mountContactForm } from '../scripts/contact-form'
+
+  const root = document.querySelector<HTMLElement>('[data-contact]')
+  if (root) mountContactForm(root)
+</script>
+
+<style>
+  .contact h1 {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-4xl);
+    line-height: var(--leading-tight);
+  }
+  .contact__lead {
+    margin: 0 0 var(--space-4);
+    color: var(--c-text-muted);
+    font-size: var(--text-lg);
+    line-height: var(--leading-normal);
+    text-wrap: pretty;
+  }
+  .contact__aside,
+  .contact__direct,
+  .contact__fallback {
+    margin: 0 0 var(--space-3);
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .contact__direct a,
+  .contact__fallback a {
+    overflow-wrap: anywhere;
+  }
+  .contact__form {
+    display: grid;
+    gap: var(--space-6);
+    margin-top: var(--space-8);
+  }
+  /* A phone: the card's padding gives the fields (and the check) more room. */
+  @media (max-width: 30rem) {
+    .contact__form {
+      padding: var(--space-4);
+    }
+  }
+  .contact__form[hidden],
+  .contact__done[hidden],
+  .contact__fallback[hidden] {
+    display: none;
+  }
+  .contact__form:hover {
+    border-color: var(--c-border);
+  }
+  .contact__title {
+    margin: 0;
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+  }
+  .contact__row {
+    display: grid;
+    gap: var(--space-6);
+  }
+  @media (min-width: 40rem) {
+    .contact__row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .contact__field {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .contact__field label {
+    font-weight: 600;
+  }
+  .contact__req,
+  .contact__opt {
+    color: var(--c-text-faint);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+  .contact__field input,
+  .contact__field select,
+  .contact__field textarea {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--c-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--c-bg);
+    color: var(--c-text);
+    font: inherit;
+    line-height: var(--leading-normal);
+  }
+  .contact__field select {
+    appearance: auto;
+  }
+  .contact__field textarea {
+    min-height: 10rem;
+    resize: vertical;
+  }
+  .contact__field input:focus-visible,
+  .contact__field select:focus-visible,
+  .contact__field textarea:focus-visible {
+    border-color: var(--c-focus);
+  }
+  .contact__hint,
+  .contact__counter {
+    margin: 0;
+    color: var(--c-text-faint);
+    font-size: var(--text-sm);
+  }
+  .contact__counter {
+    justify-self: end;
+    font-variant-numeric: tabular-nums;
+  }
+  .contact__counter--near {
+    color: var(--c-warn);
+  }
+  /* Off screen, out of the tab order and of the accessibility tree. */
+  .contact__trap {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .contact__check {
+    min-height: 65px;
+    max-width: 100%;
+  }
+  .contact__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    align-items: center;
+  }
+  .contact__send:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .contact__send:disabled:active {
+    transform: none;
+  }
+  .contact__status {
+    margin: var(--space-4) 0 0;
+    line-height: var(--leading-normal);
+  }
+  .contact__status:empty {
+    margin: 0;
+  }
+  .contact__status[data-kind='error'] {
+    color: var(--c-danger);
+  }
+  .contact__status[data-kind='busy'],
+  .contact__status[data-kind='info'] {
+    color: var(--c-text-muted);
+  }
+  .contact__status a {
+    overflow-wrap: anywhere;
+  }
+  .contact__done {
+    margin-top: var(--space-8);
+  }
+  .contact__done h2 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--text-xl);
+    line-height: var(--leading-tight);
+  }
+  .contact__done p {
+    margin: 0;
+    color: var(--c-text-muted);
+    line-height: var(--leading-normal);
+  }
+  .contact__done strong {
+    color: var(--c-text);
+    overflow-wrap: anywhere;
+  }
+  .contact__note {
+    margin: var(--space-8) 0 0;
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--c-border);
+    color: var(--c-text-faint);
+    font-size: var(--text-sm);
+    line-height: var(--leading-normal);
+  }
+</style>
