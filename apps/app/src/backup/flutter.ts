@@ -1,0 +1,593 @@
+import { checkLocalUrl } from '../providers/local-url.ts'
+import { KIMI_REGIONS } from '../providers/kimi.ts'
+import { QWEN_REGIONS } from '../providers/qwen.ts'
+import type { Region } from '../providers/def.ts'
+import { MCP_LIMITS, serverNameOf, type McpServerRecord } from '../mcp/servers.ts'
+import { APPEARANCES, type Appearance } from '../state/settings.ts'
+import { MAX_SERVER_NAME } from '../providers/servers.ts'
+import { BACKUP_FORMAT, BACKUP_LIMITS, type Manifest } from './format.ts'
+import { checkKeys, type CheckedKeys } from './read.ts'
+import { KeysError, type KeysPlain } from './keys.ts'
+
+/**
+ * A backup of the FLUTTER app (`apps/app-flutter`, "AI Agent by dudko.dev"), restored here. Its
+ * format is its own (`agent.dudko.dev/flutter-demo-backup`, version 1: `lib/backup/format.dart`
+ * there) with the same entries as this app's; what it holds is the Flutter app's shapes. Each part
+ * is MAPPED here to this app's shape and then checked whole by this app's own checks in `read.ts`
+ * (`checkChats`, `checkSettings`, `checkModels`, `checkSkills`, `checkMcp`, `checkFacts`,
+ * `checkLessons`, `checkFiles`, `checkKeys`) - a part that fails is left out whole, as a part of
+ * this app's own backup is. Its keys are the Flutter app's scheme, which is this app's (PBKDF2-
+ * SHA-256, AES-GCM), bound to ITS format and the backup's id (`keys.ts`, `keysFormatOf`).
+ *
+ * The mapping is the reverse of the Flutter app's restore of this app's backups
+ * (`apps/app-flutter/lib/backup/web.dart`): a field mapped one way maps back the other way. What
+ * this app does not have is left out and counted (`FlutterNotes.leftOut`), and the restore's
+ * preview says it in words.
+ */
+export const FLUTTER_BACKUP_FORMAT = 'agent.dudko.dev/flutter-demo-backup'
+/** The Flutter app's backup version this app reads (a newer one is refused in words). */
+export const FLUTTER_BACKUP_VERSION = 1
+/** The Flutter app's settings record versions (`settingsVersion` there). */
+const FLUTTER_SETTINGS_VERSIONS = [1, 2]
+
+/** The id the Flutter app's one "Your server" gets here (`local:flutter`). */
+export const FLUTTER_SERVER_ID = 'flutter'
+
+/** What of a Flutter backup does not come back here, by kind (each said in the preview). */
+export type FlutterLeftOut =
+  | 'chatSource'
+  | 'skillBuiltin'
+  | 'sse'
+  | 'deviceChat'
+  | 'backend'
+  | 'look'
+  | 'server'
+  | 'serverInsecure'
+  | 'serverInvalid'
+  | 'settings'
+
+export interface FlutterNotes {
+  leftOut: Partial<Record<FlutterLeftOut, number>>
+  /** The Flutter app's "Your server" address (its model choice): with its key it is a server here. */
+  ownServerUrl?: string
+  /** The Flutter app's server names, as this app's record ids. */
+  serverIds: Record<string, string>
+}
+
+export const flutterNotes = (): FlutterNotes => ({ leftOut: {}, serverIds: {} })
+
+const note = (notes: FlutterNotes, kind: FlutterLeftOut, n = 1) => {
+  if (n > 0) notes.leftOut[kind] = (notes.leftOut[kind] ?? 0) + n
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** Exactly these fields (and some of `optional`), no other. */
+const exactly = (
+  v: Record<string, unknown>,
+  required: readonly string[],
+  optional: readonly string[] = [],
+): boolean =>
+  required.every((k) => Object.hasOwn(v, k)) &&
+  Object.keys(v).every((k) => required.includes(k) || optional.includes(k))
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const COUNTED = ['chats', 'models', 'skills', 'mcp', 'facts', 'lessons', 'files'] as const
+const isCount = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= BACKUP_LIMITS.maxEntries
+
+export type FlutterCounts = Record<(typeof COUNTED)[number], number>
+
+/**
+ * The Flutter manifest, checked as the Flutter app checks it (`checkManifest`): exactly its
+ * fields, each of its kind, at most one model choice - as this app's manifest, with the Flutter
+ * counts (the entries are held to them), or undefined.
+ */
+export const checkFlutterManifest = (
+  value: unknown,
+): { manifest: Manifest; counts: FlutterCounts } | undefined => {
+  if (!isRecord(value) || !exactly(value, ['format', 'version', 'id', 'created', 'contents']))
+    return undefined
+  const { id, created, contents } = value
+  if (value.format !== FLUTTER_BACKUP_FORMAT || value.version !== FLUTTER_BACKUP_VERSION)
+    return undefined
+  if (typeof id !== 'string' || !UUID.test(id)) return undefined
+  if (typeof created !== 'string' || created.length > 40 || Number.isNaN(Date.parse(created)))
+    return undefined
+  if (!isRecord(contents) || !exactly(contents, [...COUNTED, 'settings', 'keys'])) return undefined
+  if (!COUNTED.every((k) => isCount(contents[k]))) return undefined
+  if (typeof contents.settings !== 'boolean' || typeof contents.keys !== 'boolean') return undefined
+  if ((contents.models as number) > 1) return undefined
+  const counts = Object.fromEntries(COUNTED.map((k) => [k, contents[k] as number])) as FlutterCounts
+  const manifest: Manifest = {
+    format: BACKUP_FORMAT,
+    version: 3,
+    id,
+    created: new Date(created).toISOString(),
+    app: { version: 'flutter', settings: 5 },
+    contents: {
+      chats: contents.chats as number,
+      settings: contents.settings,
+      // The Flutter model choice is this app's chat provider (in the settings), and its image
+      // model a choice here: counted when the settings make one (`flutterModels`).
+      models: 0,
+      skills: contents.skills as number,
+      mcp: contents.mcp as number,
+      facts: contents.facts as number,
+      lessons: contents.lessons as number,
+      files: contents.files as number,
+      keys: contents.keys,
+    },
+  }
+  return { manifest, counts }
+}
+
+// ── chats ─────────────────────────────────────────────────────────────────────────────────────
+
+/** The fields of a message this app's chat keeps (`format.ts`' `Message`): the rest dropped. */
+const MESSAGE_FIELDS = [
+  'id',
+  'role',
+  'content',
+  'pending',
+  'startedAt',
+  'attachments',
+  'steps',
+  'approvals',
+  'subagents',
+  'notes',
+  'reasoning',
+  'usage',
+  'durationMs',
+  'skills',
+  'learned',
+  'fetches',
+  'media',
+  'transcripts',
+  'writtenFiles',
+  'apps',
+  'error',
+]
+
+/**
+ * A Flutter chat record as this app's (`ChatSchema`): the fields this app keeps, the rest
+ * dropped - the Flutter app's agent server's session (`source`: such a chat comes back as a plain
+ * chat, counted). Anything else is left as it is, for `checkChats` to refuse.
+ */
+export const flutterChat = (value: unknown, notes: FlutterNotes): unknown => {
+  if (!isRecord(value) || !Array.isArray(value.messages)) return value
+  if (value.source !== undefined) note(notes, 'chatSource')
+  return {
+    ...Object.fromEntries(
+      ['id', 'title', 'createdAt', 'updatedAt', 'totalUsage']
+        .filter((k) => Object.hasOwn(value, k))
+        .map((k) => [k, value[k]]),
+    ),
+    messages: value.messages.map((m) =>
+      isRecord(m)
+        ? Object.fromEntries(Object.entries(m).filter(([k]) => MESSAGE_FIELDS.includes(k)))
+        : m,
+    ),
+  }
+}
+
+// ── settings and models ───────────────────────────────────────────────────────────────────────
+
+/** The Flutter app's looks (`app/look.dart`): the same four as this app's. */
+const LOOKS: Record<Appearance, { preset: string; skin: string; theme: string }> = {
+  standard: { preset: 'default', skin: 'default', theme: 'dark' },
+  glass: { preset: 'default', skin: 'glass', theme: 'dark' },
+  paper: { preset: 'paper', skin: 'default', theme: 'light' },
+  contrast: { preset: 'contrast', skin: 'default', theme: 'light' },
+}
+
+/** The Flutter app's defaults of what decides a mapping (`baseSettings` there). */
+const FLUTTER_DEFAULTS: Record<string, unknown> = {
+  thinking: 'off',
+  skin: 'glass',
+  preset: 'default',
+  theme: 'dark',
+}
+
+/** The cloud providers both apps have, by the same id. */
+const CLOUD = ['google', 'anthropic', 'openai', 'openrouter', 'deepseek', 'qwen', 'kimi']
+
+/** The kinds of the Flutter settings this mapping reads: another kind fails the part whole. */
+const KINDS: Record<string, 'string' | 'boolean' | 'int' | 'strings'> = {
+  approvalMode: 'string',
+  thinking: 'string',
+  lang: 'string',
+  helpers: 'boolean',
+  learning: 'boolean',
+  imageGeneration: 'boolean',
+  webSearch: 'boolean',
+  dictation: 'boolean',
+  voiceMessages: 'boolean',
+  readAloud: 'boolean',
+  localSearch: 'boolean',
+  runJs: 'boolean',
+  runSql: 'boolean',
+  workspace: 'boolean',
+  semanticSearch: 'boolean',
+  pictures: 'string',
+  searchProvider: 'string',
+  searchModel: 'string',
+  sttProvider: 'string',
+  sttModel: 'string',
+  ttsProvider: 'string',
+  ttsModel: 'string',
+  ttsVoice: 'string',
+  imageProvider: 'string',
+  imageModel: 'string',
+  dictationEngine: 'string',
+  sttEngine: 'string',
+  deviceSttModel: 'string',
+  readAloudEngine: 'string',
+  readModel: 'string',
+  readModelVoice: 'string',
+  semanticProvider: 'string',
+  semanticModel: 'string',
+  maxIterations: 'int',
+  maxToolCalls: 'int',
+  maxTotalTokens: 'int',
+  skin: 'string',
+  preset: 'string',
+  theme: 'string',
+  enabledSkills: 'strings',
+}
+
+const ofKind = (kind: (typeof KINDS)[string], v: unknown): boolean => {
+  switch (kind) {
+    case 'string':
+      return typeof v === 'string' && v.length <= 300
+    case 'boolean':
+      return typeof v === 'boolean'
+    case 'int':
+      return typeof v === 'number' && Number.isInteger(v)
+    case 'strings':
+      return Array.isArray(v) && v.length <= 200 && v.every((s) => typeof s === 'string')
+  }
+}
+
+/** The Flutter model choice (`ModelChoice.toStored()`), read for what this mapping needs. */
+interface FlutterModel {
+  id: string
+  ownServerUrl: string
+  backend: string
+}
+
+/** The one model choice, or null when there is one that is not of its shape (the part fails). */
+const flutterModel = (models: readonly unknown[]): FlutterModel | undefined | null => {
+  if (models.length === 0) return undefined
+  const m = models[0]
+  if (!isRecord(m) || typeof m.id !== 'string' || m.id.length > 64) return null
+  for (const k of ['ownServerUrl', 'backend'])
+    if (m[k] !== undefined && (typeof m[k] !== 'string' || (m[k] as string).length > 2048))
+      return null
+  return {
+    id: m.id,
+    ownServerUrl: typeof m.ownServerUrl === 'string' ? m.ownServerUrl : '',
+    backend: typeof m.backend === 'string' ? m.backend : '',
+  }
+}
+
+/** The host of an address, for a server's name here (the Flutter app gives it none). */
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).host.slice(0, MAX_SERVER_NAME)
+  } catch {
+    return 'Flutter'
+  }
+}
+
+/**
+ * The Flutter settings record (`{ v, set }`) and its model choice (`models.json`) as this app's
+ * settings (version 5), for `checkSettings`. `skillNames`: the person's skills of the backup.
+ * Undefined: not the Flutter app's settings (another shape, a newer version, a field of another
+ * kind) - the part fails.
+ */
+export const flutterSettings = (
+  raw: unknown,
+  models: readonly unknown[],
+  skillNames: readonly string[],
+  notes: FlutterNotes,
+): Record<string, unknown> | undefined => {
+  if (!isRecord(raw) || !exactly(raw, ['v', 'set']) || !isRecord(raw.set)) return undefined
+  if (!FLUTTER_SETTINGS_VERSIONS.includes(raw.v as number)) return undefined
+  const s = raw.set
+  for (const [key, kind] of Object.entries(KINDS))
+    if (Object.hasOwn(s, key) && !ofKind(kind, s[key])) return undefined
+  const text = (k: string): string | undefined =>
+    typeof s[k] === 'string' && s[k] !== '' ? (s[k] as string) : undefined
+  const flag = (k: string): boolean | undefined =>
+    typeof s[k] === 'boolean' ? (s[k] as boolean) : undefined
+  const out: Record<string, unknown> = { v: 5 }
+  const roles: Record<string, string> = {}
+
+  // The chat's provider: the Flutter model choice.
+  const model = flutterModel(models)
+  if (model === null) return undefined
+  const servers: { id: string; name: string }[] = []
+  if (model) {
+    // "Your server": only an address this app may call (`checkLocalUrl`, exactly as written) is a
+    // server here - its key comes back with it (`checkFlutterKeys`); another is left out, said.
+    let server = false
+    if (model.ownServerUrl) {
+      const checked = checkLocalUrl(model.ownServerUrl)
+      if (checked.ok && checked.url === model.ownServerUrl) {
+        server = true
+        notes.ownServerUrl = model.ownServerUrl
+        servers.push({ id: FLUTTER_SERVER_ID, name: hostOf(model.ownServerUrl) })
+        note(notes, 'server')
+      } else
+        note(
+          notes,
+          !checked.ok && checked.problem === 'insecure-host' ? 'serverInsecure' : 'serverInvalid',
+        )
+    }
+    if (CLOUD.includes(model.id)) roles.chat = model.id
+    else if (model.id === 'own-server' && server) roles.chat = `local:${FLUTTER_SERVER_ID}`
+    else if (model.id === 'device') note(notes, 'deviceChat')
+    else if (model.id === 'backend') note(notes, 'backend')
+    if (model.backend && model.id !== 'backend') note(notes, 'backend')
+  }
+  if (servers.length) out.servers = servers
+
+  if (text('approvalMode')) out.approvalMode = text('approvalMode')
+  // The chat's thinking: the Flutter `off` is the provider's default (absent here), its `none` no
+  // thinking (`off` here).
+  const thinking = text('thinking') ?? (FLUTTER_DEFAULTS.thinking as string)
+  if (thinking === 'none') out.thinking = 'off'
+  else if (thinking !== 'off') out.thinking = thinking
+  out.language = text('lang') ?? 'auto'
+  for (const k of [
+    'imageGeneration',
+    'webSearch',
+    'dictation',
+    'voiceMessages',
+    'readAloud',
+    'localSearch',
+    'runJs',
+    'runSql',
+    'workspace',
+  ]) {
+    const v = flag(k)
+    if (v !== undefined) out[k] = v
+  }
+  if (flag('helpers') !== undefined) out.subagents = flag('helpers')
+  if (flag('learning') !== undefined) out.memory = flag('learning')
+  if (text('pictures')) out.pictures = text('pictures')
+
+  // A capability's provider and model: this app's role and its `{ provider, id }`.
+  const capability = (providerKey: string, modelKey: string, role: string, modelOut: string) => {
+    const provider = text(providerKey)
+    if (!provider) return
+    roles[role] = provider
+    const id = text(modelKey)
+    if (id) out[modelOut] = { provider, id }
+  }
+  capability('searchProvider', 'searchModel', 'search', 'searchModel')
+  capability('sttProvider', 'sttModel', 'transcription', 'transcriptionModel')
+  capability('ttsProvider', 'ttsModel', 'speech', 'speechModel')
+  if (text('ttsVoice')) out.speechVoice = text('ttsVoice')
+  if (text('imageProvider')) roles.image = text('imageProvider') as string
+
+  const dictation = text('dictationEngine')
+  if (dictation) out.dictationEngine = dictation === 'platform' ? 'browser' : dictation
+  for (const k of ['sttEngine', 'deviceSttModel', 'readAloudEngine', 'readModel', 'readModelVoice'])
+    if (text(k)) out[k] = text(k)
+
+  // Search by meaning: on with its provider (or the device).
+  if (flag('semanticSearch') === true) {
+    const provider = text('semanticProvider')
+    if (provider === 'device') {
+      out.semanticSearch = true
+      out.semanticEngine = 'device'
+    } else if (provider) {
+      out.semanticSearch = true
+      roles.embeddings = provider
+      const id = text('semanticModel')
+      if (id) out.embeddingModel = { provider, id }
+    }
+  }
+  // The fine settings of a run this app has (`agentPrefs`); 0 is "no cap" there, none here.
+  const prefs: Record<string, number> = {}
+  for (const k of ['maxIterations', 'maxToolCalls', 'maxTotalTokens'])
+    if (typeof s[k] === 'number' && (s[k] as number) > 0) prefs[k] = s[k] as number
+  if (Object.keys(prefs).length) out.agentPrefs = prefs
+  // The look: one of the Flutter app's four is one of this app's four; any other stays standard.
+  const look = Object.fromEntries(
+    (['preset', 'skin', 'theme'] as const).map((k) => [k, text(k) ?? FLUTTER_DEFAULTS[k]]),
+  )
+  const appearance = APPEARANCES.find((a) =>
+    (['preset', 'skin', 'theme'] as const).every((k) => LOOKS[a][k] === look[k]),
+  )
+  if (appearance) out.appearance = appearance
+  else note(notes, 'look')
+  // The person's own skills that are switched off there are off here.
+  const enabled = Array.isArray(s.enabledSkills) ? (s.enabledSkills as string[]) : undefined
+  out.skillsOff = enabled ? skillNames.filter((n) => !enabled.includes(n)) : []
+  out.roles = roles
+  note(notes, 'settings')
+  return out
+}
+
+/**
+ * The model choices this app keeps from a Flutter backup: the image model of the image provider
+ * (the Flutter app keeps it in its settings), for `checkModels`.
+ */
+export const flutterModels = (settings: unknown): unknown[] => {
+  if (!isRecord(settings) || !isRecord(settings.set)) return []
+  const { imageProvider, imageModel } = settings.set
+  if (typeof imageProvider !== 'string' || !imageProvider) return []
+  if (typeof imageModel !== 'string' || !imageModel) return []
+  return [{ provider: imageProvider, overrides: {}, imageModel }]
+}
+
+// ── skills, MCP servers ───────────────────────────────────────────────────────────────────────
+
+/** The Flutter skills (this app's shape): one named as a built-in skill here is left out. */
+export const flutterSkills = (
+  value: readonly unknown[],
+  builtin: readonly string[],
+  notes: FlutterNotes,
+): unknown[] => {
+  return value.filter((v) => {
+    if (isRecord(v) && builtin.includes(v.name as string)) {
+      note(notes, 'skillBuiltin')
+      return false
+    }
+    return true
+  })
+}
+
+const FLUTTER_SERVER_FIELDS = ['name', 'url', 'protocol', 'auth', 'enabled', 'toolPermissions']
+const FLUTTER_SERVER_OPTIONAL = ['transport', 'skills', 'skillsDynamic', 'apps', 'headerNames']
+
+/**
+ * The Flutter MCP list as this app's records, for `checkMcp`: exactly the Flutter record's
+ * fields; a tool's rule under the server's name there (`<server>__<tool>`) is the tool's here
+ * (a rule for another server's tool, or a tool name with `__` in it: the part fails); a server
+ * over the older HTTP+SSE transport (this app has none) left out, counted. Undefined: the part
+ * fails. Sets `notes.serverIds`.
+ */
+export const flutterMcp = (value: unknown, notes: FlutterNotes): unknown[] | undefined => {
+  if (!Array.isArray(value) || value.length > MCP_LIMITS.maxServers + 8) return undefined
+  const out: McpServerRecord[] = []
+  for (const [i, v] of value.entries()) {
+    if (!isRecord(v) || !exactly(v, FLUTTER_SERVER_FIELDS, FLUTTER_SERVER_OPTIONAL))
+      return undefined
+    const { name, url, auth, enabled, toolPermissions } = v
+    if (typeof name !== 'string' || typeof url !== 'string' || typeof enabled !== 'boolean')
+      return undefined
+    if (auth !== 'none' && auth !== 'headers' && auth !== 'oauth') return undefined
+    if (v.transport !== undefined && v.transport !== 'sse' && v.transport !== 'streamable-http')
+      return undefined
+    for (const k of ['skills', 'skillsDynamic', 'apps'])
+      if (v[k] !== undefined && typeof v[k] !== 'boolean') return undefined
+    if (!isRecord(toolPermissions)) return undefined
+    const rules: Record<string, unknown> = {}
+    for (const [key, permission] of Object.entries(toolPermissions)) {
+      const prefix = `${name}__`
+      const tool = key.startsWith(prefix) ? key.slice(prefix.length) : ''
+      if (!tool || tool.includes('__')) return undefined
+      // Its value: `checkMcp` (this app's `parseRecords`) refuses anything but allow / ask / deny.
+      rules[tool] = permission as string
+    }
+    const headerNames = v.headerNames ?? []
+    if (!Array.isArray(headerNames)) return undefined
+    if (v.transport === 'sse') {
+      note(notes, 'sse')
+      continue
+    }
+    const id = `flutter-mcp-${i + 1}`
+    const record = {
+      id,
+      name: serverNameOf(
+        name,
+        url,
+        out.map((r) => r.name),
+      ),
+      url,
+      auth,
+      headerNames,
+      enabled,
+      skills: v.skills === true,
+      apps: v.apps === true,
+      toolPermissions: rules,
+    } as McpServerRecord
+    notes.serverIds[name] = id
+    out.push(record)
+  }
+  return out
+}
+
+// ── keys ──────────────────────────────────────────────────────────────────────────────────────
+
+/** Where the Flutter app binds each cloud key (`providerOrigins`, the OpenRouter base there). */
+const ORIGINS: Record<string, string> = {
+  google: 'https://generativelanguage.googleapis.com',
+  anthropic: 'https://api.anthropic.com',
+  openai: 'https://api.openai.com',
+  deepseek: 'https://api.deepseek.com',
+}
+const OPENROUTER_ORIGIN = 'https://openrouter.ai'
+const REGIONS: Record<string, readonly Region[]> = { qwen: QWEN_REGIONS, kimi: KIMI_REGIONS }
+const originOf = (url: string): string | undefined => {
+  try {
+    return new URL(url).origin
+  } catch {
+    return undefined
+  }
+}
+/** A vault ref of the Flutter app's (`checkKeys` there). */
+const REF = /^[A-Za-z0-9._-]{1,64}$/
+
+/**
+ * What the passphrase opened in a Flutter backup, mapped to this app's keys and checked by
+ * `checkKeys` (exactly a provider's fields, a region one of the provider's, header values only for
+ * a server of the backup that sends headers, under exactly its names). Each key must be bound to
+ * where this app sends it: a cloud key to its provider's address, Qwen's and Kimi's to one of
+ * their regions' (that region here), "Your server"'s to the address of the backup's model choice.
+ * A key this app has no provider for (the agent server's) is left out and counted. Anything that
+ * does not fit: `KeysError('damaged')`, and nothing of the keys is restored.
+ */
+export const checkFlutterKeys = (
+  plain: KeysPlain,
+  servers: readonly McpServerRecord[],
+  notes: FlutterNotes,
+): { keys: CheckedKeys; leftOut: number } => {
+  const damaged = () => new KeysError('damaged', 'the keys do not fit this backup')
+  const providers: KeysPlain['providers'] = {}
+  let leftOut = 0
+  for (const [ref, fields] of Object.entries(plain.providers)) {
+    const names = Object.keys(fields)
+    const { provider, origin, key } = fields
+    if (!REF.test(ref) || names.length !== 3 || !provider || !origin || !key) throw damaged()
+    if (ORIGINS[provider] !== undefined) {
+      if (ref !== provider || origin !== ORIGINS[provider]) throw damaged()
+      providers[provider] = { apiKey: key }
+    } else if (REGIONS[provider]) {
+      const region = REGIONS[provider].find((r) => originOf(r.baseUrl) === origin)
+      if (ref !== provider || !region) throw damaged()
+      providers[provider] = { apiKey: key, region: region.value }
+    } else if (provider === 'openai-compatible' && ref === 'openrouter') {
+      if (origin !== OPENROUTER_ORIGIN) throw damaged()
+      providers.openrouter = { apiKey: key }
+    } else if (provider === 'openai-compatible' && ref === 'openai-compatible') {
+      // "Your server": its address is the model choice's, and the key is bound to it.
+      const url = notes.ownServerUrl
+      if (!url) {
+        leftOut += 1
+        continue
+      }
+      if (originOf(url) !== origin) throw damaged()
+      providers[`local:${FLUTTER_SERVER_ID}`] = { apiKey: key }
+    } else {
+      leftOut += 1
+    }
+  }
+  // "Your server" comes back with the keys even without a key of its own (a server on this
+  // computer often has none): its address, and this app's defaults for the rest of its form.
+  const url = notes.ownServerUrl
+  if (url) {
+    // Set only for an address `checkLocalUrl` gives back as it is (`flutterSettings`); held again.
+    const checked = checkLocalUrl(url)
+    if (!checked.ok || checked.url !== url) throw damaged()
+    providers[`local:${FLUTTER_SERVER_ID}`] = {
+      baseUrl: url,
+      ...providers[`local:${FLUTTER_SERVER_ID}`],
+      tools: 'prompted',
+      images: 'no',
+      imageEdits: 'no',
+    }
+  }
+  const mcpHeaders: KeysPlain['mcpHeaders'] = {}
+  for (const [name, headers] of Object.entries(plain.mcpHeaders)) {
+    const id = notes.serverIds[name]
+    if (!id) throw damaged()
+    mcpHeaders[id] = headers
+  }
+  return { keys: checkKeys({ providers, mcpHeaders }, servers), leftOut }
+}

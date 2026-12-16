@@ -161,7 +161,9 @@ has (the app's Voice is not here yet):
   replaces one (a free name beside it, `notes-2.md`; the very same bytes are skipped), a skill of
   your own is replaced only when you tick it, an MCP server already here (by its address) is
   kept, a key this device has is kept; the settings and the model choice are replaced. Then
-  "Restart the app" reads every store again. Its own format (`agent.dudko.dev/flutter-demo-backup`).
+  "Restart the app" reads every store again. Its own format (`agent.dudko.dev/flutter-demo-backup`),
+  which the web app (agent.dudko.dev/app) restores too - its parts mapped and checked by the web
+  app's own rules (its README's "Backup and restore").
   A backup of the WEB app (agent.dudko.dev/app, `agent.dudko.dev/app-backup` versions 1 to 3) is
   restored here too: its chats, settings (read through the web's own migrations), model choice
   and role choices, skills, MCP servers (a tool's rule under this app's `<server>__<tool>`), notes,
@@ -173,8 +175,9 @@ has (the app's Voice is not here yet):
   of your servers, role choices on a server or the device, the web's "Chat on this device",
   cloned voices, a search-by-meaning provider it does not embed with, the web's fine settings -
   is left out and said in the restore's preview. A web backup from a newer version is refused in
-  words. What differs: the passphrase is not NFC-normalised, and on the web the key derivation
-  runs on the page's thread (the dialog says "Working…" for a second or two).
+  words. The passphrase is NFC-normalised in both apps (one typed with accents composed
+  differently opens the same keys); on the web the key derivation runs on the page's thread
+  (the dialog says "Working…" for a second or two).
 
 The settings and the chosen model are kept in the app's database on the device (sembast) and
 come back at the next start (the record is versioned: an older one is read with the new switches

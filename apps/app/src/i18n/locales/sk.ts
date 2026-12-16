@@ -545,6 +545,17 @@ const sk: Catalog = {
   'bk.part.lessons': 'Lekcie: {count}',
   'bk.part.bad': 'Táto časť neprešla kontrolou a vynecháva sa.',
   'bk.replaceSkills': 'Nahradiť moje zručnosti s rovnakým názvom: {names}',
+  'bk.fl.lead': 'Vytvorila ju aplikácia vo Flutteri. Čo táto aplikácia nemá, zostane bokom:',
+  'bk.fl.chatSource': 'Chaty s agentom na serveri, vrátia sa ako bežné chaty: {count}',
+  'bk.fl.skillBuiltin': 'Zručnosti s menom vstavanej zručnosti tu: {count}',
+  'bk.fl.sse': 'MCP servery cez starší protokol HTTP+SSE: {count}',
+  'bk.fl.deviceChat': 'Model chatu na tom zariadení: stiahnite si model tu.',
+  'bk.fl.backend': 'Server agenta: tu nie je poskytovateľom.',
+  'bk.fl.look': 'Vzhľad: táto aplikácia si ponechá svoj.',
+  'bk.fl.server': 'Adresa vášho servera sa vráti len spolu s kľúčmi.',
+  'bk.fl.settings':
+    'Vlastné prepínače aplikácie vo Flutteri, povolené webové hostiteľa a ručne zadané modely.',
+  'bk.fl.keysLeft': 'Kľúče bez poskytovateľa tu, vynechané: {count}',
   'bk.merge':
     'Chaty a súbory sa pridajú vedľa vašich a nič vaše sa neprepíše. Chat, ktorý je na oboch miestach, zostane v novšej verzii.',
   'bk.keysInside': 'Kľúče sú v tejto zálohe, chránené heslovou frázou.',

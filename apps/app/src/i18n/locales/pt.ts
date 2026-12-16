@@ -550,6 +550,18 @@ const pt: Catalog = {
   'bk.part.lessons': 'Lições: {count}',
   'bk.part.bad': 'Esta parte não passou nas verificações e fica de fora.',
   'bk.replaceSkills': 'Substituir as minhas competências com o mesmo nome: {names}',
+  'bk.fl.lead': 'Feita pela app Flutter. O que esta app não tem fica de fora:',
+  'bk.fl.chatSource':
+    'Conversas com um agente num servidor, voltam como conversas normais: {count}',
+  'bk.fl.skillBuiltin': 'Competências com o nome de uma competência integrada aqui: {count}',
+  'bk.fl.sse': 'Servidores MCP com o protocolo antigo HTTP+SSE: {count}',
+  'bk.fl.deviceChat': 'O modelo de conversa daquele dispositivo: transfira um aqui.',
+  'bk.fl.backend': 'O servidor do agente: aqui não é um fornecedor.',
+  'bk.fl.look': 'O seu aspeto: esta app mantém o seu.',
+  'bk.fl.server': 'O endereço do seu servidor só volta com as chaves.',
+  'bk.fl.settings':
+    'Os interruptores próprios da app Flutter, os anfitriões web permitidos e os modelos escritos à mão.',
+  'bk.fl.keysLeft': 'Chaves sem fornecedor aqui, deixadas de fora: {count}',
   'bk.merge':
     'As conversas e os ficheiros são acrescentados aos seus, e nada seu é substituído. Uma conversa que esteja nos dois lados fica na versão mais recente.',
   'bk.keysInside': 'As chaves estão nesta cópia, protegidas por uma frase-passe.',

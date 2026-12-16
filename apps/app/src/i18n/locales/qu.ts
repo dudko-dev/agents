@@ -552,6 +552,18 @@ const qu: Catalog = {
   'bk.part.lessons': 'Yachachikuykuna: {count}',
   'bk.part.bad': 'Kay partenqa mana qhawarisqakunata atiparqanchu, hawapi qhepan.',
   'bk.replaceSkills': 'Kaq sutiyuq yachayniykunata rantiy: {names}',
+  'bk.fl.lead': 'Flutter aplicacionmi ruwarqa. Kay aplicacionpa mana kapuqninqa hawapi qhepan:',
+  'bk.fl.chatSource':
+    'Servidorpi agentewan rimanakuykuna, sapalla rimanakuy hina kutimunku: {count}',
+  'bk.fl.skillBuiltin': 'Kaypi ukhupi kaq yachaypa sutinwan yachaykuna: {count}',
+  'bk.fl.sse': "MCP servidorkuna mawk'a HTTP+SSE protocolowan: {count}",
+  'bk.fl.deviceChat': 'Chay aparatopi rimanakuy modelo: kaypi huqta uraykachiy.',
+  'bk.fl.backend': 'Agentepa servidornin: kaypiqa mana quqchu.',
+  'bk.fl.look': 'Rikchaynin: kay aplicacionqa kikinpa rikchayninta waqaychan.',
+  'bk.fl.server': 'Servidorniykipa direccionninqa llavekunallawan kutimun.',
+  'bk.fl.settings':
+    'Flutter aplicacionpa kikin interruptorninkuna, saqisqa web hostkuna, makiwan qillqasqa modelokuna.',
+  'bk.fl.keysLeft': 'Kaypi mana quqniyuq llavekuna, hawapi qhepan: {count}',
   'bk.merge':
     'Chatkunapas archivokunapas qampaqkuna ladonpi yapakunku, qampaqmanta manam imapas hawanpi qillqakunchu. Iskayninpi kaq chatqa aswan musuq versionninpi qhepan.',
   'bk.keysInside': 'Clavekunaqa kay copiapi kanku, pakasqa rimaywan amachasqa.',

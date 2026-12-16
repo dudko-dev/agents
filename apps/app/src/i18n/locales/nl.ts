@@ -545,6 +545,17 @@ const nl: Catalog = {
   'bk.part.lessons': 'Lessen: {count}',
   'bk.part.bad': 'Dit deel kwam niet door de controles en blijft erbuiten.',
   'bk.replaceSkills': 'Mijn vaardigheden met dezelfde naam vervangen: {names}',
+  'bk.fl.lead': 'Gemaakt door de Flutter-app. Wat deze app niet heeft, blijft buiten:',
+  'bk.fl.chatSource': 'Chats met een agent op een server, terug als gewone chats: {count}',
+  'bk.fl.skillBuiltin': 'Vaardigheden met de naam van een ingebouwde vaardigheid hier: {count}',
+  'bk.fl.sse': 'MCP-servers via het oudere HTTP+SSE-protocol: {count}',
+  'bk.fl.deviceChat': 'Het chatmodel op dat apparaat: download er hier een.',
+  'bk.fl.backend': 'De agentserver: die is hier geen aanbieder.',
+  'bk.fl.look': 'De weergave: deze app houdt de eigen weergave.',
+  'bk.fl.server': 'Het adres van je server komt alleen met de sleutels terug.',
+  'bk.fl.settings':
+    'De eigen schakelaars van de Flutter-app, toegestane webhosts en met de hand getypte modellen.',
+  'bk.fl.keysLeft': 'Sleutels zonder aanbieder hier, weggelaten: {count}',
   'bk.merge':
     'Chats en bestanden komen naast de jouwe en niets van jou wordt overschreven. Een chat die aan beide kanten staat, blijft in zijn nieuwste versie.',
   'bk.keysInside': 'De sleutels zitten in deze back-up, beschermd met een wachtwoordzin.',

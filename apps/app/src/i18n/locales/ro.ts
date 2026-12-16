@@ -549,6 +549,17 @@ const ro: Catalog = {
   'bk.part.lessons': 'Lecții: {count}',
   'bk.part.bad': 'Această parte nu a trecut verificările și este lăsată deoparte.',
   'bk.replaceSkills': 'Înlocuiți abilitățile mele cu același nume: {names}',
+  'bk.fl.lead': 'Făcută de aplicația Flutter. Ce nu are această aplicație rămâne pe dinafară:',
+  'bk.fl.chatSource': 'Conversații cu un agent pe un server, revin ca conversații simple: {count}',
+  'bk.fl.skillBuiltin': 'Abilități cu numele unei abilități integrate aici: {count}',
+  'bk.fl.sse': 'Servere MCP pe vechiul protocol HTTP+SSE: {count}',
+  'bk.fl.deviceChat': 'Modelul de chat de pe acel dispozitiv: descărcați unul aici.',
+  'bk.fl.backend': 'Serverul agentului: aici nu este un furnizor.',
+  'bk.fl.look': 'Aspectul: această aplicație îl păstrează pe al ei.',
+  'bk.fl.server': 'Adresa serverului dvs. revine doar împreună cu cheile.',
+  'bk.fl.settings':
+    'Comutatoarele proprii ale aplicației Flutter, gazdele web permise și modelele tastate de mână.',
+  'bk.fl.keysLeft': 'Chei fără furnizor aici, omise: {count}',
   'bk.merge':
     'Conversațiile și fișierele se adaugă lângă ale dvs. și nimic de-al dvs. nu este suprascris. O conversație care există în ambele rămâne în versiunea mai nouă.',
   'bk.keysInside': 'Cheile sunt în această copie, protejate de o frază de acces.',

@@ -534,6 +534,17 @@ const tr: Catalog = {
   'bk.part.lessons': 'Dersler: {count}',
   'bk.part.bad': 'Bu bölüm denetimlerden geçemedi ve dışarıda bırakıldı.',
   'bk.replaceSkills': 'Aynı adlı becerilerimi değiştir: {names}',
+  'bk.fl.lead': 'Flutter uygulaması tarafından yapıldı. Bu uygulamada olmayanlar dışarıda kalır:',
+  'bk.fl.chatSource': 'Bir sunucudaki ajanla sohbetler, normal sohbet olarak döner: {count}',
+  'bk.fl.skillBuiltin': 'Burada yerleşik bir becerinin adını taşıyan beceriler: {count}',
+  'bk.fl.sse': 'Eski HTTP+SSE protokolüyle çalışan MCP sunucuları: {count}',
+  'bk.fl.deviceChat': 'O cihazdaki sohbet modeli: burada bir model indirin.',
+  'bk.fl.backend': 'Ajan sunucusu: burada bir sağlayıcı değil.',
+  'bk.fl.look': 'Görünüm: bu uygulama kendi görünümünü korur.',
+  'bk.fl.server': 'Sunucunuzun adresi yalnızca anahtarlarla birlikte geri gelir.',
+  'bk.fl.settings':
+    'Flutter uygulamasının kendi anahtarları, izin verilen web sunucuları ve elle yazılan modeller.',
+  'bk.fl.keysLeft': 'Burada sağlayıcısı olmayan anahtarlar, dışarıda bırakıldı: {count}',
   'bk.merge':
     'Sohbetler ve dosyalar sizinkilerin yanına eklenir, sizin hiçbir şeyinizin üzerine yazılmaz. İki tarafta da olan bir sohbet daha yeni sürümüyle kalır.',
   'bk.keysInside': 'Anahtarlar bu yedekte, bir parola cümlesiyle korunuyor.',

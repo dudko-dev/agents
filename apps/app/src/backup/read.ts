@@ -51,6 +51,18 @@ import {
   type ModelChoices,
 } from './format.ts'
 import { KeysError, parseKeysEnvelope, type KeysEnvelope, type KeysPlain } from './keys.ts'
+import {
+  FLUTTER_BACKUP_FORMAT,
+  FLUTTER_BACKUP_VERSION,
+  checkFlutterManifest,
+  flutterChat,
+  flutterMcp,
+  flutterModels,
+  flutterNotes,
+  flutterSettings,
+  flutterSkills,
+  type FlutterNotes,
+} from './flutter.ts'
 import { BackupError } from './write.ts'
 
 /**
@@ -97,6 +109,12 @@ export interface OpenedBackup {
   lessons?: Part<BackupLesson[]>
   files?: Part<BackupFileInfo[]>
   keys?: Part<KeysEnvelope>
+  /**
+   * A backup of the Flutter app (`flutter.ts`): its parts mapped to this app's and checked by
+   * the same checks; what does not come back here, counted, for the preview to say. Its keys
+   * are bound to ITS format (`decryptKeys(…, FLUTTER_BACKUP_FORMAT)`, then `checkFlutterKeys`).
+   */
+  flutter?: FlutterNotes
 }
 
 const fail = { ok: false } as const
@@ -354,6 +372,33 @@ export const checkBackupSize = (size: number): void => {
     throw new BackupError('too-large', `more than ${BACKUP_UNZIP_LIMITS.maxArchiveBytes} bytes`)
 }
 
+/** Each file of the workspace unpacked once (the reader's caps, its CRC), its size and text checked. */
+const checkFileEntries = async (
+  archive: Uint8Array,
+  part: Part<BackupFileInfo[]>,
+): Promise<Part<BackupFileInfo[]>> => {
+  if (!part.ok || part.value.length === 0) return part
+  const byEntry = new Map(part.value.map((f) => [fileEntry(f.n), f]))
+  try {
+    for await (const file of unzipEach(archive, {
+      limits: BACKUP_UNZIP_LIMITS,
+      accept: (name) => entryKind(name)?.kind === 'file',
+    })) {
+      const info = byEntry.get(file.name)
+      if (
+        !info ||
+        file.bytes.length !== info.size ||
+        file.bytes.length > FILE_LIMITS.maxFileBytes ||
+        (info.text && textOf(file.bytes) === undefined)
+      )
+        return fail
+    }
+  } catch (err) {
+    throw unzipProblem(err)
+  }
+  return part
+}
+
 /**
  * Read a backup: the directory, the manifest (another format, or a newer version, refused in
  * words), the parts. Every file of the workspace is unpacked once here and checked (its size,
@@ -385,6 +430,13 @@ export const openBackup = async (
     throw unzipProblem(err)
   }
   const head = jsonOf(manifestBytes)
+  if (
+    head.ok &&
+    typeof head.value === 'object' &&
+    head.value !== null &&
+    (head.value as Record<string, unknown>).format === FLUTTER_BACKUP_FORMAT
+  )
+    return openFlutterBackup(archive, names, head.value as Record<string, unknown>, options)
   const headParsed = head.ok ? ManifestHeadSchema.safeParse(head.value) : undefined
   if (!headParsed?.success) throw new BackupError('not-backup', 'no manifest of a backup')
   if (headParsed.data.version > BACKUP_VERSION)
@@ -476,36 +528,151 @@ export const openBackup = async (
   }
   if (names.includes(ENTRY.files)) {
     const read = jsonOf(json.get(ENTRY.files))
-    let files = counted(read.ok ? checkFiles(read.value, fileNumbers) : fail, contents.files)
-    if (files.ok && files.value.length > 0) {
-      // Each file unpacked once (the reader's caps, its CRC), its size and its text checked.
-      const byEntry = new Map(files.value.map((f) => [fileEntry(f.n), f]))
-      try {
-        for await (const file of unzipEach(archive, {
-          limits,
-          accept: (name) => entryKind(name)?.kind === 'file',
-        })) {
-          const info = byEntry.get(file.name)
-          if (
-            !info ||
-            file.bytes.length !== info.size ||
-            file.bytes.length > FILE_LIMITS.maxFileBytes ||
-            (info.text && textOf(file.bytes) === undefined)
-          ) {
-            files = fail
-            break
-          }
-        }
-      } catch (err) {
-        throw unzipProblem(err)
-      }
-    }
-    opened.files = files
+    opened.files = await checkFileEntries(
+      archive,
+      counted(read.ok ? checkFiles(read.value, fileNumbers) : fail, contents.files),
+    )
   }
   if (contents.keys) {
     const read = jsonOf(json.get(ENTRY.keys))
     try {
       opened.keys = read.ok ? { ok: true, value: parseKeysEnvelope(read.value) } : fail
+    } catch {
+      opened.keys = fail
+    }
+  }
+  return opened
+}
+
+/**
+ * A backup of the Flutter app: the same entries as this app's, its manifest and its parts the
+ * Flutter app's shapes (`flutter.ts`). The manifest is checked as the Flutter app checks it, its
+ * counts against the entries both ways; each part is mapped to this app's shape and then checked
+ * by this app's own check, as a part of this app's backup is - a part that fails is left out whole.
+ */
+const openFlutterBackup = async (
+  archive: Uint8Array,
+  names: string[],
+  head: Record<string, unknown>,
+  options: { builtinSkills: readonly string[] },
+): Promise<OpenedBackup> => {
+  const { version } = head
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1)
+    throw new BackupError('not-backup', 'no manifest of a backup')
+  if (version > FLUTTER_BACKUP_VERSION) throw new BackupError('newer', `version ${version}`)
+  const kinds = names.map(entryKind)
+  if (kinds.some((k) => !k)) throw new BackupError('not-backup', 'not a backup of this app')
+  const checked = checkFlutterManifest(head)
+  if (!checked) throw new BackupError('damaged', 'the manifest does not fit')
+  const { manifest, counts } = checked
+  const json = new Map<string, Uint8Array>()
+  try {
+    for await (const file of unzipEach(archive, {
+      limits: BACKUP_UNZIP_LIMITS,
+      accept: (name) => entryKind(name)?.kind !== 'file' && name !== ENTRY.manifest,
+    }))
+      json.set(file.name, file.bytes)
+  } catch (err) {
+    throw unzipProblem(err)
+  }
+  // What the manifest says is what the archive has - both ways, as the Flutter app reads it.
+  const chatNumbers = kinds.flatMap((k) => (k?.kind === 'chat' ? [k.n] : []))
+  const fileNumbers = new Set(kinds.flatMap((k) => (k?.kind === 'file' ? [k.n] : [])))
+  const hasAll = (count: number, entry: (n: number) => string) =>
+    Array.from({ length: count }, (_, i) => entry(i + 1)).every((name) => names.includes(name))
+  const both = (count: number, entry: string) => count > 0 === names.includes(entry)
+  if (
+    chatNumbers.length !== counts.chats ||
+    !hasAll(counts.chats, chatEntry) ||
+    fileNumbers.size !== counts.files ||
+    !hasAll(counts.files, fileEntry) ||
+    names.includes(ENTRY.settings) !== manifest.contents.settings ||
+    names.includes(ENTRY.keys) !== manifest.contents.keys ||
+    !both(counts.files, ENTRY.files) ||
+    !both(counts.models, ENTRY.models) ||
+    !both(counts.skills, ENTRY.skills) ||
+    !both(counts.mcp, ENTRY.mcp) ||
+    !both(counts.facts, ENTRY.facts) ||
+    !both(counts.lessons, ENTRY.lessons)
+  )
+    throw new BackupError('damaged', 'the manifest does not say what is in the archive')
+
+  const notes = flutterNotes()
+  const opened: OpenedBackup = { manifest, archive, flutter: notes }
+  const read = (entry: string) => jsonOf(json.get(entry))
+  /** A list part as read: an array of exactly the manifest's count, or undefined. */
+  const list = (entry: string, count: number): unknown[] | undefined => {
+    const r = read(entry)
+    return r.ok && Array.isArray(r.value) && r.value.length === count ? r.value : undefined
+  }
+  const counted = <T>(part: Part<T[]>, count: number): Part<T[]> =>
+    part.ok && part.value.length !== count ? fail : part
+
+  if (counts.chats > 0) {
+    const values: unknown[] = []
+    let ok = true
+    for (let n = 1; n <= counts.chats && ok; n++) {
+      const r = read(chatEntry(n))
+      if (r.ok) values.push(flutterChat(r.value, notes))
+      else ok = false
+    }
+    opened.chats = ok ? checkChats(values) : fail
+  }
+  const skills = counts.skills > 0 ? list(ENTRY.skills, counts.skills) : []
+  const keptSkills = skills ? flutterSkills(skills, options.builtinSkills, notes) : undefined
+  if (counts.skills > 0) {
+    opened.skills = keptSkills ? checkSkills(keptSkills, options.builtinSkills) : fail
+    if (keptSkills) manifest.contents.skills = keptSkills.length
+  }
+  // The model choice is read with the settings (this app's chat provider, its image model): a
+  // list that does not fit fails the settings whole.
+  const models = counts.models > 0 ? list(ENTRY.models, counts.models) : []
+  if (manifest.contents.settings) {
+    const r = read(ENTRY.settings)
+    // The person's skills of the backup that come back (never a name of a built-in skill here:
+    // "off" there must not switch this app's built-in off).
+    const skillNames = (keptSkills ?? []).flatMap((v) =>
+      typeof v === 'object' && v !== null && typeof (v as { name?: unknown }).name === 'string'
+        ? [(v as { name: string }).name]
+        : [],
+    )
+    const mapped = r.ok && models ? flutterSettings(r.value, models, skillNames, notes) : undefined
+    opened.settings = mapped ? checkSettings(mapped) : fail
+    if (opened.settings.ok && r.ok) {
+      const choices = flutterModels(r.value)
+      if (choices.length > 0) {
+        opened.models = checkModels(choices)
+        manifest.contents.models = choices.length
+      }
+    }
+  }
+  if (counts.mcp > 0) {
+    const raw = list(ENTRY.mcp, counts.mcp)
+    const mapped = raw ? flutterMcp(raw, notes) : undefined
+    opened.mcp = mapped ? checkMcp(mapped) : fail
+    manifest.contents.mcp = mapped?.length ?? counts.mcp
+  }
+  if (counts.facts > 0) {
+    const r = read(ENTRY.facts)
+    opened.facts = counted(r.ok ? checkFacts(r.value) : fail, counts.facts)
+  }
+  if (counts.lessons > 0) {
+    const r = read(ENTRY.lessons)
+    opened.lessons = counted(r.ok ? checkLessons(r.value) : fail, counts.lessons)
+  }
+  if (counts.files > 0) {
+    const r = read(ENTRY.files)
+    opened.files = await checkFileEntries(
+      archive,
+      counted(r.ok ? checkFiles(r.value, fileNumbers) : fail, counts.files),
+    )
+  }
+  if (manifest.contents.keys) {
+    const r = read(ENTRY.keys)
+    try {
+      opened.keys = r.ok
+        ? { ok: true, value: parseKeysEnvelope(r.value, FLUTTER_BACKUP_FORMAT) }
+        : fail
     } catch {
       opened.keys = fail
     }

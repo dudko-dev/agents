@@ -1720,7 +1720,20 @@ its own.
   replaced only when asked, a server already listed (its URL) kept, a connected provider's key
   kept; all or nothing per part, a failed write undone), `app-io` (the app's stores as source and target: credentials through
   `saveCredential`, header values to the vault by `mcpHeadersRef` - never Web Storage, React
-  state or a log; `last-backup` in `localStorage`, a time only). OAuth sign-ins are NOT backed up
+  state or a log; `last-backup` in `localStorage`, a time only), `flutter` (a backup of the
+  FLUTTER app, `agent.dudko.dev/flutter-demo-backup` v1: `openBackup` branches on its manifest's
+  format; `checkFlutterManifest` as the Flutter app checks it (exactly its fields, at most one
+  model choice) and the counts against the entries both ways; each part MAPPED to this app's shape -
+  the reverse of `apps/app-flutter/lib/backup/web.dart`'s mapping, keep the two symmetric - then
+  checked by the same `check*` as this app's own (`flutterChat`, `flutterSettings` with the model
+  choice - its kinds checked first, "Your server" only at a `checkLocalUrl` address -,
+  `flutterModels`, `flutterSkills`, `flutterMcp` - a rule only `<server>__<tool>` of that server);
+  its keys open with `decryptKeys(…, FLUTTER_BACKUP_FORMAT)` (the format is in the additional data:
+  `keysFormatOf`) and `checkFlutterKeys` holds each key to the address the Flutter app bound it to,
+  then `checkKeys`; what does not come back is counted in `OpenedBackup.flutter` and said in the
+  preview (`bk.fl.*`). Fixtures: `tests/fixtures/flutter-backup/`, written by the Flutter app's own
+  writer (`apps/app-flutter/test/flutter_backup_fixtures_test.dart`, `FLUTTER_BACKUP_FIXTURES=write`;
+  it fails while they are stale); guards in `tests/backup-flutter.test.ts`). OAuth sign-ins are NOT backed up
   (a refresh token of a third party in a travelling file; signing in again is one click). UI:
   `ui/settings/BackupSection.tsx` (lazy, precached; the passphrase fields are uncontrolled and
   read at submit; the opened backup is a ref, not state; after a restore the app reloads, and

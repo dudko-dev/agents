@@ -553,6 +553,17 @@ const de: Catalog = {
   'bk.part.lessons': 'Lektionen: {count}',
   'bk.part.bad': 'Dieser Teil hat die Prüfung nicht bestanden und wird ausgelassen.',
   'bk.replaceSkills': 'Meine Skills gleichen Namens ersetzen: {names}',
+  'bk.fl.lead': 'Von der Flutter-App erstellt. Was diese App nicht hat, bleibt draußen:',
+  'bk.fl.chatSource': 'Chats mit einem Agenten auf einem Server, als normale Chats: {count}',
+  'bk.fl.skillBuiltin': 'Skills mit dem Namen eines eingebauten Skills hier: {count}',
+  'bk.fl.sse': 'MCP-Server über das ältere HTTP+SSE-Protokoll: {count}',
+  'bk.fl.deviceChat': 'Das Chatmodell auf jenem Gerät: Laden Sie hier eines herunter.',
+  'bk.fl.backend': 'Der Agentenserver: Er ist hier kein Anbieter.',
+  'bk.fl.look': 'Das Aussehen: Diese App behält ihr eigenes.',
+  'bk.fl.server': 'Die Adresse Ihres Servers kommt nur mit den Schlüsseln zurück.',
+  'bk.fl.settings':
+    'Eigene Schalter der Flutter-App, erlaubte Webhosts und von Hand eingegebene Modelle.',
+  'bk.fl.keysLeft': 'Schlüssel ohne Anbieter hier, ausgelassen: {count}',
   'bk.merge':
     'Chats und Dateien kommen neben Ihre, nichts von Ihnen wird überschrieben. Ein Chat, der in beiden ist, bleibt in seiner neueren Fassung.',
   'bk.keysInside': 'Die Schlüssel sind in dieser Sicherung, geschützt durch eine Passphrase.',

@@ -536,6 +536,18 @@ const da: Catalog = {
   'bk.part.lessons': 'Lektioner: {count}',
   'bk.part.bad': 'Denne del bestod ikke kontrollen og udelades.',
   'bk.replaceSkills': 'Erstat mine færdigheder med samme navn: {names}',
+  'bk.fl.lead': 'Lavet af Flutter-appen. Det, denne app ikke har, bliver udenfor:',
+  'bk.fl.chatSource':
+    'Chats med en agent på en server, kommer tilbage som almindelige chats: {count}',
+  'bk.fl.skillBuiltin': 'Færdigheder med navnet på en indbygget færdighed her: {count}',
+  'bk.fl.sse': 'MCP-servere over den ældre HTTP+SSE-protokol: {count}',
+  'bk.fl.deviceChat': 'Chatmodellen på den enhed: download en her.',
+  'bk.fl.backend': 'Agentserveren: den er ikke en udbyder her.',
+  'bk.fl.look': 'Udseendet: denne app beholder sit eget.',
+  'bk.fl.server': 'Din servers adresse kommer kun tilbage sammen med nøglerne.',
+  'bk.fl.settings':
+    'Flutter-appens egne kontakter, tilladte webværter og modeller skrevet i hånden.',
+  'bk.fl.keysLeft': 'Nøgler uden udbyder her, udeladt: {count}',
   'bk.merge':
     'Chats og filer lægges ved siden af dine, og intet af dit overskrives. En chat, der findes begge steder, beholdes i sin nyeste udgave.',
   'bk.keysInside': 'Nøglerne er i denne sikkerhedskopi, beskyttet af en adgangssætning.',

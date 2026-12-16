@@ -549,6 +549,17 @@ const it: Catalog = {
   'bk.part.lessons': 'Lezioni: {count}',
   'bk.part.bad': 'Questa parte non ha superato i controlli e viene lasciata fuori.',
   'bk.replaceSkills': 'Sostituisci le mie skill con lo stesso nome: {names}',
+  'bk.fl.lead': "Creato dall'app Flutter. Ciò che questa app non ha resta fuori:",
+  'bk.fl.chatSource': 'Chat con un agente su un server, tornano come chat normali: {count}',
+  'bk.fl.skillBuiltin': 'Skill con il nome di una skill integrata qui: {count}',
+  'bk.fl.sse': 'Server MCP sul vecchio protocollo HTTP+SSE: {count}',
+  'bk.fl.deviceChat': 'Il modello di chat di quel dispositivo: scaricane uno qui.',
+  'bk.fl.backend': "Il server dell'agente: qui non è un fornitore.",
+  'bk.fl.look': 'Il suo aspetto: questa app mantiene il proprio.',
+  'bk.fl.server': "L'indirizzo del tuo server torna solo con le chiavi.",
+  'bk.fl.settings':
+    "Gli interruttori propri dell'app Flutter, gli host web consentiti e i modelli digitati a mano.",
+  'bk.fl.keysLeft': 'Chiavi senza fornitore qui, escluse: {count}',
   'bk.merge':
     'Chat e file si aggiungono ai tuoi, e nulla di tuo viene sovrascritto. Una chat presente in entrambi resta nella versione più recente.',
   'bk.keysInside': 'Le chiavi sono in questo backup, protette da una passphrase.',
