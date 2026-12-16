@@ -180,9 +180,12 @@ a:hover {
   justify-content: center;
   min-height: 2.75rem;
   padding: 0 var(--space-6);
+  border: 0;
   border-radius: var(--radius-pill);
+  font: inherit;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
   transition:
     transform var(--dur-fast) var(--ease-settle),
     background-color var(--dur-fast) var(--ease-settle);
