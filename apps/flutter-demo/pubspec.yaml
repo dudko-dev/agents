@@ -57,6 +57,11 @@ dependencies:
   archive: ^4.7.1
   # A backup's keys under a passphrase: PBKDF2-SHA-256 and AES-GCM (MIT; already in the graph).
   pointycastle: ^4.0.0
+  # A PDF's text (lib/engines/pdf_engine.dart, lib/files/pdf.dart): pdfrx (MIT) on PDFium - off the
+  # web pdfium_dart's build hook downloads PDFium (bblanchon/pdfium-binaries, hash-checked) and
+  # pdfium_flutter's pod PDFium's XCFramework on iOS / macOS; on the web pdfium.wasm ships with the
+  # package. Every notice in the app's licences (lib/engines/pdf_licences.dart).
+  pdfrx: ^3.7.0
 
 dev_dependencies:
   flutter_secure_storage: ^11.2.0
@@ -87,3 +92,6 @@ hooks:
 
 flutter:
   uses-material-design: true
+  # PDFium's notices and those of the libraries in it (`lib/engines/pdf_licences.dart`).
+  assets:
+    - assets/licences/pdfium/

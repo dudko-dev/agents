@@ -365,6 +365,168 @@ void main() {
     });
   });
 
+  group('a file the host converts (convertFile)', () {
+    testWidgets('convert "always": every PDF through the host, even for a model that reads PDFs', (
+      tester,
+    ) async {
+      final c = FakeController()..caps = (images: true, pdf: true, files: null);
+      final converted = <String>[];
+      final files = VirtualFileSystem(store: MemoryVfsStore(), namespace: 't');
+      final original = Uint8List.fromList(utf8.encode('%PDF-1.4 the original'));
+      await pumpChat(
+        tester,
+        AgentChat(
+          controller: c,
+          files: files,
+          convert: 'always',
+          convertFile: (f) async {
+            converted.add(f.name);
+            return ConvertedFile(
+              text: 'the beginning',
+              name: 'r.excerpt.md',
+              companions: [
+                (name: 'r.pdf', content: f.bytes, mediaType: 'application/pdf'),
+                (name: 'r.md', content: 'the whole text', mediaType: 'text/markdown'),
+              ],
+            );
+          },
+          attachmentOptions: ComposerAttachmentOptions(
+            pick: () async => [
+              PickedFile(name: 'r.pdf', mediaType: 'application/pdf', bytes: original),
+            ],
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Attach files'));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      });
+      await tester.pump();
+      expect(converted, ['r.pdf']);
+      expect(find.textContaining('r.excerpt.md'), findsOneWidget);
+      // Nothing is kept before the message is sent.
+      expect(await tester.runAsync(files.list), isEmpty);
+      await type(tester, 'Read it');
+      await enter(tester);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await tester.pump();
+      final kept = await tester.runAsync(files.list);
+      expect(kept!.map((f) => f.path).toSet(), {
+        '/attachments/r.excerpt.md',
+        '/attachments/r.pdf',
+        '/attachments/r.md',
+      });
+      expect(
+        (await tester.runAsync(() => files.read('/attachments/r.md')))!.content,
+        'the whole text',
+      );
+      expect(c.calls.firstWhere((x) => x.startsWith('run:')), contains('the beginning'));
+    });
+
+    testWidgets('"when-needed" (the default): a model that reads PDFs gets the PDF itself', (
+      tester,
+    ) async {
+      final c = FakeController()..caps = (images: true, pdf: true, files: null);
+      var calls = 0;
+      await pumpChat(
+        tester,
+        AgentChat(
+          controller: c,
+          convertFile: (f) async {
+            calls++;
+            return const ConvertedFile(text: 'x');
+          },
+          attachmentOptions: ComposerAttachmentOptions(
+            pick: () async => [
+              PickedFile(name: 'r.pdf', mediaType: 'application/pdf', bytes: Uint8List(10)),
+            ],
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Attach files'));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      });
+      await tester.pump();
+      expect(calls, 0);
+      expect(find.textContaining('r.pdf'), findsOneWidget);
+    });
+
+    testWidgets('a refusal from the host is said as it is, and nothing is attached', (
+      tester,
+    ) async {
+      final c = FakeController()..caps = (images: true, pdf: false, files: null);
+      await pumpChat(
+        tester,
+        AgentChat(
+          controller: c,
+          convertFile: (f) async => throw const ConvertRefused('This PDF could not be read.'),
+          attachmentOptions: ComposerAttachmentOptions(
+            pick: () async => [
+              PickedFile(name: 'r.pdf', mediaType: 'application/pdf', bytes: Uint8List(10)),
+            ],
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Attach files'));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      });
+      await tester.pump();
+      expect(find.text('This PDF could not be read.'), findsOneWidget);
+      expect(find.textContaining('r.pdf'), findsNothing);
+    });
+  });
+
+  group('saveAttachments: what a converted attachment keeps with it', () {
+    ComposerAttachment item() => ComposerAttachment(
+      name: 'r.excerpt.md',
+      mediaType: 'text/markdown',
+      kind: 'text',
+      text: 'The whole text is in the workspace file /attachments/r.md - read it.',
+      converted: true,
+      companions: [
+        (name: 'r.pdf', content: Uint8List.fromList([1, 2, 3]), mediaType: 'application/pdf'),
+        (name: 'r.md', content: 'the whole text', mediaType: 'text/markdown'),
+      ],
+    );
+
+    test('each companion written beside it, the bytes as bytes', () async {
+      final vfs = VirtualFileSystem(store: MemoryVfsStore(), namespace: 't');
+      final a = item();
+      expect((await saveAttachments(vfs, [a])).failed, isEmpty);
+      expect(a.path, '/attachments/r.excerpt.md');
+      expect((await vfs.read('/attachments/r.md'))!.content, 'the whole text');
+      expect((await vfs.read('/attachments/r.pdf'))!.encoding, 'base64');
+      expect(a.text, contains('/attachments/r.md '));
+    });
+
+    test('guard: a companion\'s path taken - the text names the free path it went to', () async {
+      final vfs = VirtualFileSystem(store: MemoryVfsStore(), namespace: 't');
+      await vfs.write('/attachments/r.md', 'another message\'s file');
+      final a = item();
+      expect((await saveAttachments(vfs, [a])).failed, isEmpty);
+      expect((await vfs.read('/attachments/r.md'))!.content, "another message's file");
+      expect((await vfs.read('/attachments/r-2.md'))!.content, 'the whole text');
+      expect(a.text, contains('/attachments/r-2.md '));
+      expect(a.text, isNot(contains('/attachments/r.md ')));
+      expect((await vfs.read('/attachments/r.excerpt.md'))!.content, a.text);
+    });
+
+    test('guard: a write that fails takes the whole message back, its text as it was', () async {
+      final store = _FailingStore('r.excerpt.md');
+      final vfs = VirtualFileSystem(store: store, namespace: 't');
+      await vfs.write('/attachments/r.md', 'taken');
+      store.armed = true;
+      final a = item();
+      final before = a.text;
+      expect((await saveAttachments(vfs, [a])).failed, ['r.excerpt.md']);
+      expect((await vfs.list()).map((f) => f.path), ['/attachments/r.md']);
+      expect(a.path, isNull);
+      expect(a.text, before);
+    });
+  });
+
   group('the long-text rule', () {
     testWidgets('a paste over the limit is attached whole; the counter shows near it', (
       tester,
@@ -723,5 +885,18 @@ void main() {
         await a11y(tester);
       });
     }
+  }
+}
+
+/// A store whose writes of a path ending in [suffix] fail once [armed] (a full disk, say).
+class _FailingStore extends MemoryVfsStore {
+  _FailingStore(this.suffix);
+  final String suffix;
+  bool armed = false;
+
+  @override
+  Future<void> put(String key, VirtualFile file) async {
+    if (armed && key.endsWith(suffix)) throw StateError('no room');
+    return super.put(key, file);
   }
 }

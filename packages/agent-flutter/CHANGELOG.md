@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `AgentChat.convert` / `AgentComposer.convert` (the React composer's `convert`): `'always'`
+  sends EVERY PDF through `convertFile`, even to a model that reads PDFs (`'when-needed'`, the
+  default, as before). `ConvertedFile.companions`: files written beside the attachment in the
+  workspace when the message is sent (the original, a long document's whole text), all or none.
+  `convertFile` may throw `ConvertRefused(message)`: the message is said and nothing attached.
+  `attachmentFileName`, `attachmentKindOf` and `AttachmentCompanion` are exported.
 - `AgentChat`'s header never overflows at a phone's width: where its parts do not fit, the
   conversation's total drops out first, then the title and a host's `headerStart` are cut with an
   ellipsis (the web's `.awr-chat__header`); with room for everything nothing moves.

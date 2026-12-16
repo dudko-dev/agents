@@ -322,7 +322,8 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   and SVG as they are), a text file is inlined into the message, a PDF or another file goes to the
   model as a file part when the model takes it (`controller.capabilities`; a refusal says why) -
   the Dart core's `RunOptions.images` / `files`; `convertFile` turns a file the model cannot read
-  into text. The web's bounds: 20 MB sent per file, 50 MB / 200 MP for an original the composer
+  into text (`convert: 'always'`: every PDF; its `companions` are written to the workspace with
+  the message; `ConvertRefused` says why one could not be read). The web's bounds: 20 MB sent per file, 50 MB / 200 MP for an original the composer
   shrinks or converts (the pixels read from the file's header, nothing decoded), 20 pictures and
   20 MB in one message - what does not fit is said, never dropped in silence. An agent on a server
   takes text only (no "+").

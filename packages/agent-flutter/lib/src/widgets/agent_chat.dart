@@ -314,6 +314,7 @@ class AgentChat extends StatefulWidget {
     this.showCommands = true,
     this.attachmentOptions = const ComposerAttachmentOptions(),
     this.convertFile,
+    this.convert = 'when-needed',
     this.longText,
     this.beforeSend,
     this.files,
@@ -466,8 +467,12 @@ class AgentChat extends StatefulWidget {
   /// host's [onAttach] alone). An agent on a server takes text only.
   final ComposerAttachmentOptions? attachmentOptions;
 
-  /// Turn a file the model cannot read into text (a PDF to Markdown, say).
+  /// Turn a file the model cannot read into text (a PDF to Markdown, say). It may throw
+  /// [ConvertRefused] with the sentence to say.
   final Future<ConvertedFile?> Function(PickedFile file)? convertFile;
+
+  /// 'when-needed' (default) or 'always': every PDF through [convertFile] ([Composer.convert]).
+  final String convert;
 
   /// The message box's limit: over it a paste is attached whole, never cut.
   final ComposerLongText? longText;
@@ -1033,6 +1038,7 @@ class _AgentChatState extends State<AgentChat> {
       attachmentOptions: textOnly ? null : widget.attachmentOptions,
       capabilities: c.capabilities,
       convertFile: widget.convertFile,
+      convert: widget.convert,
       onSteer: c.send,
       onStop: c.stop,
       onSendUndelivered: c.sendUndelivered,
