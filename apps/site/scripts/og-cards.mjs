@@ -277,16 +277,17 @@ const shootApp = shootPage('/app/', (page) =>
 )
 
 /**
- * /app-flutter/: the Flutter app's first screen, in the dark (its `theme` start-up option) like
- * the other cards. Flutter draws a canvas: the page's own words go at its first frame, and its
- * semantics tree (turned on as a screen reader does) says when the screen is laid out.
+ * /app-flutter/: the Flutter app's first screen - its start screen, a card per provider (nothing
+ * is connected here) - in the dark (its `theme` start-up option) like the other cards. Flutter
+ * draws a canvas: the page's own words go at its first frame, and its semantics tree (turned on as
+ * a screen reader does) says when the screen is laid out.
  */
 const shootFlutterApp = shootPage('/app-flutter/?theme=dark', async (page) => {
   await page.waitForFunction(() => !document.getElementById('intro'), null, {
     timeout: RUN_TIMEOUT,
   })
   await page.locator('flt-semantics-placeholder').evaluate((el) => el.click())
-  await page.getByRole('button', { name: /^Model: / }).waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Google AI' }).waitFor({ state: 'attached' })
 })
 
 // ---------- the cards ----------
@@ -308,8 +309,8 @@ const CARDS = [
   },
   {
     file: 'og/app-flutter.png',
-    title: 'AI Agent',
-    line: 'The agent chat as a Flutter app, on your key or a server.',
+    title: 'AI Agent by dudko.dev',
+    line: 'The agent as an app for Android, iOS, macOS, Linux, Windows and the web. Your own key, no server of ours.',
     url: 'agent.dudko.dev/app-flutter',
     shoot: shootFlutterApp,
   },
