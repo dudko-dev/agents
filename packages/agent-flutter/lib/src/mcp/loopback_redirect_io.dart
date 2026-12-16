@@ -16,6 +16,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 /// The path the authorization server sends the person back to.
 const mcpLoopbackCallbackPath = '/callback';
 
@@ -31,10 +33,11 @@ const _donePage =
 
 /// One loopback listener for one sign-in (see the file's header).
 class McpLoopbackRedirect {
-  McpLoopbackRedirect._(this._server, this._timeout) : port = _server.port;
+  McpLoopbackRedirect._(this._server, this._timeout, this._onTaken) : port = _server.port;
 
   final HttpServer _server;
   final Duration _timeout;
+  final Future<void> Function()? _onTaken;
   final _answer = Completer<Uri>();
   String? _state;
   Timer? _timer;
@@ -44,16 +47,20 @@ class McpLoopbackRedirect {
 
   /// Open a listener on 127.0.0.1 and an ephemeral port. [address] is for tests of the guard: a
   /// non-loopback address is refused before anything is bound.
+  ///
+  /// [onTaken] is for tests of the one-answer guard: awaited right after an answer is taken and
+  /// before it is answered, so a second request provably arrives while the first is in flight.
   static Future<McpLoopbackRedirect> bind({
     Duration timeout = const Duration(minutes: 5),
     InternetAddress? address,
+    @visibleForTesting Future<void> Function()? onTaken,
   }) async {
     final at = address ?? InternetAddress.loopbackIPv4;
     if (!at.isLoopback || at.type != InternetAddressType.IPv4 || at.address != '127.0.0.1') {
       throw ArgumentError('the sign-in listener binds to 127.0.0.1 only');
     }
     final server = await HttpServer.bind(at, 0);
-    final redirect = McpLoopbackRedirect._(server, timeout);
+    final redirect = McpLoopbackRedirect._(server, timeout, onTaken);
     server.listen(redirect._handle, onError: (Object _) {});
     return redirect;
   }
@@ -99,6 +106,7 @@ class McpLoopbackRedirect {
       return;
     }
     _taken = true;
+    await _onTaken?.call();
     res.statusCode = HttpStatus.ok;
     res.headers.contentType = ContentType.html;
     res.headers.set('cache-control', 'no-store');
