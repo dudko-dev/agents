@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Glass: the history and Files panels blur what is behind them (the web's `backdrop-filter`) -
+  over a narrow chat the transcript read through the Files panel.
 - `AgentChat.columnMaxWidth`: a readable column on a wide chat (a host's CSS on the web, the
   app's 52rem) - the transcript and the composer keep to it, centred; null (default) as before.
 - `AgentChat.convert` / `AgentComposer.convert` (the React composer's `convert`): `'always'`
