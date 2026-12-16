@@ -1123,6 +1123,24 @@ impl JournalScope {
         }
     }
 
+    /// The place in this run's journal of one visit of a graph node (the Orchestrator mode):
+    /// `g/<node>#<visit>`, the same on every attempt, so the run started for the visit
+    /// ([`JournalScope::nested`] under it) records its calls there and a resume replays an
+    /// interrupted visit from them instead of making its calls again.
+    pub(crate) fn visit_call(self: &Arc<Self>, node: &str, visit: u32) -> JournalCall {
+        let position = format!("{}g/{node}#{visit}", self.prefix);
+        let inside = format!("{position}/");
+        let replay = self
+            .session
+            .by_position
+            .keys()
+            .any(|k| k.starts_with(&inside));
+        JournalCall {
+            scope: self.clone(),
+            call: CallRef::new(position, String::new(), replay),
+        }
+    }
+
     /// A scope inside a tool call of another run.
     pub(crate) fn is_nested(&self) -> bool {
         self.parent.is_some()

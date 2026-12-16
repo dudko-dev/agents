@@ -167,7 +167,8 @@ pub(crate) fn check_pipeline(p: &GatewayPipeline, base: &AgentConfig) -> Result<
 /// - `instructions`: under the worker's system prompt
 /// - `tools`: those tools (MCP or native); `mcpServers`: every tool of those servers; nothing
 ///   named: no tool at all (a node that only reasons), never "every tool"
-/// - no subagents, no conversation of its own, no persistence; it asks nobody
+/// - no subagents, no conversation of its own, no persistence (the gateway gives it its runs, so a
+///   visit a restart cut short resumes from its journal); it asks nobody
 pub(crate) fn pipeline_node_config(base: &AgentConfig, node: &Value) -> AgentConfig {
     let mut config = base.clone();
     let names: Vec<String> = strings(node, "tools")

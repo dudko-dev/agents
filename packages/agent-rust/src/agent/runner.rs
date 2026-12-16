@@ -124,6 +124,10 @@ pub struct RunResult {
     /// (`(page: <title or path>)`), when it had one with a title or a path.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub page_note: Option<String>,
+    /// The run failed with what another attempt cannot fix ([`Error::is_final`]): a refused
+    /// call or refused credentials. A host that retries a failed run does not retry this one.
+    #[serde(skip)]
+    pub failed_final: bool,
 }
 
 /// The options of one run.
@@ -1342,6 +1346,7 @@ impl Agent {
             action_record: None,
             parked: None,
             page_note: None,
+            failed_final: false,
         };
         if goal.is_empty() {
             return Ok(result);
@@ -1923,6 +1928,7 @@ impl Agent {
                     code: None,
                 });
                 result.final_text = err.to_string();
+                result.failed_final = err.is_final();
                 failure = Some(err.to_string());
             }
         }
@@ -2414,6 +2420,7 @@ impl Run<'_> {
                     reasoning: self.ctx.reasoning.clone(),
                 },
                 outer: shared.outer.clone(),
+                journal: self.journal.clone(),
             });
             // The visits the resumed run already has: answered from its record, not run again.
             let recorded: Vec<serde_json::Value> = state.lock().unwrap()["visits"]

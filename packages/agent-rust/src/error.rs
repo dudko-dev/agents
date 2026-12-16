@@ -122,6 +122,25 @@ impl Error {
         }
     }
 
+    /// Refused credentials (`isAuthError`): a provider answered 401 or 403.
+    pub fn is_auth_error(&self) -> bool {
+        match self {
+            Error::Api { status, .. } => matches!(status, Some(401 | 403)),
+            Error::Spent { error, .. } => error.is_auth_error(),
+            _ => false,
+        }
+    }
+
+    /// A failure that another attempt of the same work cannot fix: `shared_limits` refused a
+    /// call, or the credentials were refused (the swarm's `TURN_REFUSED`: never retried).
+    pub fn is_final(&self) -> bool {
+        match self {
+            Error::ModelCallRefused(_) => true,
+            Error::Spent { error, .. } => error.is_final(),
+            other => other.is_auth_error(),
+        }
+    }
+
     /// What a failure says it spent, when it says anything but zeros (`usageOfError`).
     pub fn usage(&self) -> Option<Usage> {
         match self {

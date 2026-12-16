@@ -232,6 +232,17 @@ pub struct GatewayOptions {
     /// What a static subagent's questions (an approval to ask, `ask_user`) do (swarm's
     /// `CHILD_ASK`, default [`ChildAsk::Park`]).
     pub child_ask: ChildAsk,
+    /// A session ends after this long without a message, an answer or a turn that ends - not
+    /// while a turn or a child runs (swarm's `SESSION_IDLE_TIMEOUT_MS`). A turn that waits for
+    /// a person when it runs out ends as stopped. 0 (the default, the reference gateway's):
+    /// never.
+    pub idle_timeout_ms: u64,
+    /// The attempts of one turn before it counts as failed (swarm's `TURN_MAX_ATTEMPTS`, 1 to
+    /// 100). A turn whose run fails is tried again after 1 s, doubled to at most 30 s: its run
+    /// resumed from its snapshot, or started again under the turn's next run id when nothing of
+    /// it can be resumed. A refused model call or refused credentials are never tried again,
+    /// nor is a stopped turn. Default 1 (the reference gateway's): no retry.
+    pub max_turn_attempts: u32,
 }
 
 /// What a child's questions do (swarm's `CHILD_ASK`).
@@ -273,6 +284,8 @@ impl Default for GatewayOptions {
             pipelines_per_round: 2,
             pipelines_per_session: 20,
             child_ask: ChildAsk::Park,
+            idle_timeout_ms: 0,
+            max_turn_attempts: 1,
         }
     }
 }
@@ -432,6 +445,7 @@ impl GatewayBuilder {
         }
         for session in restored {
             session.recover();
+            session.watch_idle();
         }
         Ok(gateway)
     }
@@ -447,6 +461,12 @@ impl GatewayBuilder {
             admit,
             check_context,
         } = self;
+        if !(1..=100).contains(&options.max_turn_attempts) {
+            return Err(Error::Config(format!(
+                "max_turn_attempts must be 1 to 100, not {}",
+                options.max_turn_attempts
+            )));
+        }
         for h in &options.cors_allow_headers {
             if !cors_header_name_ok(h) {
                 return Err(Error::Config(format!(
@@ -576,10 +596,10 @@ impl GatewayBuilder {
             let plan = pipelines::check_pipeline(&p, &base)?;
             for node in plan.definition["nodes"].as_array().into_iter().flatten() {
                 let id = node["id"].as_str().unwrap_or_default().to_string();
-                nodes.insert(
-                    (p.name.clone(), id),
-                    pipelines::pipeline_node_config(&base, node),
-                );
+                // The visit's run on the gateway's runs: a restart resumes it from its journal.
+                let mut node_config = pipelines::pipeline_node_config(&base, node);
+                node_config.persistence = Some(runs.clone());
+                nodes.insert((p.name.clone(), id), node_config);
             }
             let (name, budgets) = (p.name.clone(), budgets.clone());
             let dispatch: RemoteSubagentDispatch = Arc::new(move |task, _ctx| {
@@ -634,6 +654,8 @@ impl GatewayBuilder {
                 child_ask_park: options.child_ask == ChildAsk::Park,
                 pipelines_per_round: options.pipelines_per_round,
                 pipelines_per_session: options.pipelines_per_session,
+                idle_timeout_ms: options.idle_timeout_ms,
+                max_turn_attempts: options.max_turn_attempts,
             },
         });
         Ok(Gateway(Arc::new(Inner {
@@ -866,6 +888,7 @@ impl Gateway {
             }
         }
         let session = Session::new(id.unwrap_or_else(random_uuid), self.0.env.clone(), owner);
+        session.watch_idle();
         sessions.insert(session.id.clone(), session.clone());
         Ok(session)
     }
