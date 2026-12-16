@@ -6,7 +6,7 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi' show Pointer, Void;
+import 'dart:ffi' show Abi, DynamicLibrary, Pointer, Void;
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -21,23 +21,37 @@ import 'store_native.dart';
 import 'tokenizer.dart';
 
 /// Where the app keeps ONNX Runtime's library: next to the executable on Windows, in the bundle's
-/// `lib/` on Linux, the APK's native libraries on Android (by name). Null: not offered here (iOS
-/// and macOS are not yet - no official binary of it could be pinned for them).
+/// `lib/` on Linux, the APK's native libraries on Android (by name), the app's `Frameworks/` on
+/// macOS (`tool/ort_apple.sh`), linked into the app itself on iOS ([ortInProcess]). Null: not
+/// offered here.
 String? ortLibraryPath() {
   final override = Platform.environment['DUDKO_ORT_LIBRARY'];
   if (override != null && override.isNotEmpty) return override;
-  final exe = File(Platform.resolvedExecutable).parent.path;
-  if (Platform.isLinux) return p.join(exe, 'lib', 'libonnxruntime.so');
-  if (Platform.isWindows) return p.join(exe, 'onnxruntime.dll');
-  if (Platform.isAndroid) return 'libonnxruntime.so';
-  return null;
+  return ortLibraryPathFor(os: Platform.operatingSystem, executable: Platform.resolvedExecutable);
 }
 
-/// Whether this build can run the model: the runtime is offered on this platform and present.
+/// [ortLibraryPath] for the system [os] and the running [executable].
+String? ortLibraryPathFor({required String os, required String executable}) {
+  final exe = File(executable).parent.path;
+  return switch (os) {
+    'linux' => p.join(exe, 'lib', 'libonnxruntime.so'),
+    'windows' => p.join(exe, 'onnxruntime.dll'),
+    'android' => 'libonnxruntime.so',
+    'macos' => p.normalize(p.join(exe, '..', 'Frameworks', 'libonnxruntime.dylib')),
+    'ios' => ortInProcess,
+    _ => null,
+  };
+}
+
+/// Whether this build can run the model: the runtime is offered on this platform and present -
+/// on macOS on Apple silicon only (Microsoft ships no x86_64 macOS library of this version). Never
+/// loads it (the library is opened only by the engine, telemetry off first).
 bool deviceRuntimeHere() {
   final path = ortLibraryPath();
   if (path == null) return false;
   if (Platform.isAndroid) return true;
+  if (path == ortInProcess) return DynamicLibrary.process().providesSymbol('OrtGetApiBase');
+  if (Platform.isMacOS && Abi.current() != Abi.macosArm64) return false;
   return File(path).existsSync();
 }
 

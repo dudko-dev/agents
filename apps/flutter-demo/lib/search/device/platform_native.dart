@@ -20,7 +20,7 @@ E5Engine deviceEngine(DeviceEmbeddingModel model, ModelFileStore store) =>
     nativeEngine(model, store as FileModelStore);
 
 /// Whether this build runs the model here: ONNX Runtime's library is offered on this platform
-/// (Android, Linux, Windows) and present.
+/// (Android, iOS, Linux, macOS on Apple silicon, Windows) and present.
 bool deviceRuntimeOffered() => deviceRuntimeHere();
 
 /// The runtime's part of the consent: it comes with the app.

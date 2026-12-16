@@ -1,9 +1,10 @@
 // A thin `dart:ffi` binding over ONNX Runtime's C API (MIT, Microsoft) - only what an embedding
 // model needs: an environment, a session from a model file on the CPU, int64 tensors in, float
 // tensors out. ORT's native library is Microsoft's own build, from Microsoft's channels only
-// (Linux / Windows: the NuGet package `Microsoft.ML.OnnxRuntime`, pinned by version and SHA-256 in
+// (Linux / Windows: Microsoft's GitHub release archives, pinned by version and SHA-256 in
 // `linux/` / `windows/`'s CMake; Android: Maven's `com.microsoft.onnxruntime:onnxruntime-android`,
-// pinned in `android/app/build.gradle.kts`). Used only inside the engine's isolate
+// pinned in `android/app/build.gradle.kts`; iOS / macOS: the NuGet package
+// `Microsoft.ML.OnnxRuntime`, pinned in `tool/ort_apple.sh`). Used only inside the engine's isolate
 // (`engine_native.dart`), never on the UI isolate.
 //
 // The C API is a table of function pointers (`OrtApi`) reached through `OrtGetApiBase()->GetApi`;
@@ -74,6 +75,9 @@ class OrtError implements Exception {
   String toString() => 'OrtError($message)';
 }
 
+/// The library's place when it is linked into the app itself (iOS: a static library).
+const ortInProcess = '<process>';
+
 /// The variable that turns ONNX Runtime's telemetry off for the whole process.
 const ortTelemetryVariable = 'ORT_DISABLE_TELEMETRY';
 
@@ -116,7 +120,7 @@ class OrtLibrary {
   /// ([disableOrtTelemetry]).
   factory OrtLibrary.open(String path) {
     disableOrtTelemetry();
-    final lib = DynamicLibrary.open(path);
+    final lib = path == ortInProcess ? DynamicLibrary.process() : DynamicLibrary.open(path);
     final base = lib
         .lookupFunction<Pointer<_OrtApiBase> Function(), Pointer<_OrtApiBase> Function()>(
           'OrtGetApiBase',
