@@ -146,11 +146,67 @@ jobs:
       # iOS and macOS: every plugin of the app is a Swift package built from pub's cache above -
       # no pods are downloaded, so there is nothing of CocoaPods to cache.
 
+      # ONNX Runtime for iOS / macOS (search by meaning on this device): Microsoft's NuGet package,
+      # which Runner's "ONNX Runtime" build phase (tool/ort_apple.sh) downloads and checks against
+      # its pinned SHA-256 - kept here so a run downloads it once. The script checks it again.
+      - if: matrix.platform == 'ios' || matrix.platform == 'macos'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/dudko-agents/onnxruntime
+          key: onnxruntime-apple-${{ hashFiles('apps/flutter-demo/tool/ort_apple.sh') }}
+
       - run: flutter --disable-analytics
       - run: flutter --version
       - run: flutter pub get
       - name: Build (${{ matrix.build }})
         run: ${{ matrix.build }}
+
+      # ONNX Runtime in the build. iOS: linked into Runner, OrtGetApiBase exported (the engine finds
+      # it with DynamicLibrary.process()). macOS: the dylib in the app's Frameworks, signed, arm64.
+      - name: ONNX Runtime in the iOS app
+        if: matrix.platform == 'ios'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=build/ios/iphoneos/Runner.app/Runner
+          nm -gU "$app" | grep -E ' _OrtGetApiBase$'
+          if command -v dyld_info >/dev/null; then dyld_info -exports "$app" | grep -E '_OrtGetApiBase$'; fi
+      - name: ONNX Runtime in the macOS app
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          lib="$(ls -d build/macos/Build/Products/Release/*.app)/Contents/Frameworks/libonnxruntime.dylib"
+          ls -l "$lib"
+          lipo -archs "$lib"
+          otool -L "$lib"
+          codesign --verify --verbose "$lib"
+          codesign --verify --deep --verbose "$(dirname "$(dirname "$(dirname "$lib")")")"
+
+      # The macOS library run for real: the e5 model (its pinned files from huggingface.co, checked)
+      # through the engine (test/e5_engine_test.dart), telemetry off (test/ort_telemetry_test.dart),
+      # and tool/ort_apple.sh's guards with the real package (test/ort_apple_test.dart).
+      - name: The model on the macOS library
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/e5"
+          base="huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78"
+          while read -r sum file; do
+            mkdir -p "$(dirname "$root/$base/$file")"
+            curl -sSfL --proto '=https' --retry 3 -o "$root/$base/$file" "https://$base/$file"
+            echo "$sum  $root/$base/$file" | shasum -a 256 -c -
+          done <<'EOF'
+          cb99455288675345e1a4f411438d5d0adbba5fbd3a67ea4fb03c015433b996c1 config.json
+          a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b tokenizer_config.json
+          0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39 tokenizer.json
+          f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193 onnx/model_quantized.onnx
+          EOF
+          lib="$(ls -d build/macos/Build/Products/Release/*.app)/Contents/Frameworks/libonnxruntime.dylib"
+          DUDKO_ORT_LIBRARY="$lib" DUDKO_E5_ROOT="$root" DUDKO_E5_MIN_COSINE=0.995 \
+            DUDKO_ORT_NUPKG="$HOME/.cache/dudko-agents/onnxruntime/microsoft.ml.onnxruntime.1.31.1.nupkg" \
+            flutter test test/e5_engine_test.dart test/ort_telemetry_test.dart test/ort_apple_test.dart
 
       # What the native model engine put into the build: the evidence that llama.cpp is in it.
       - name: The llama.cpp libraries in the build

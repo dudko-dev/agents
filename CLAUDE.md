@@ -207,7 +207,9 @@ package, six private apps and private examples (with their shared package):
   the app's by fixtures (`tool/gen_e5.mjs`, its `--check` in `flutter:gen-check`), run by ONNX
   Runtime (MIT) off the UI isolate - the demo's own `dart:ffi` binding over the C API with
   Microsoft's binaries ONLY, pinned by SHA-256 (GitHub releases for Linux / Windows in
-  `linux|windows/onnxruntime.cmake`, the Maven AAR for Android; not offered on iOS / macOS yet),
+  `linux|windows/onnxruntime.cmake`, the Maven AAR for Android, the NuGet package for iOS (a
+  static library linked into Runner) and macOS (Apple silicon) through `tool/ort_apple.sh`, a build
+  phase of each Runner; its telemetry off - `ORT_DISABLE_TELEMETRY=1` - before the library opens),
   onnxruntime-web's WebAssembly in a worker on the web (`tool/ort_worker.mjs` copies the app's
   pinned copy into git-ignored `web/ort/`, loaded only when the model first runs). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds

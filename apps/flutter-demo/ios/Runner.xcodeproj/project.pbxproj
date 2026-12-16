@@ -156,6 +156,7 @@
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
 			buildPhases = (
 				9740EEB61CF901F6004384FC /* Run Script */,
+				D0D0A1E5000000000000A001 /* ONNX Runtime */,
 				97C146EA1CF9000F007C117D /* Sources */,
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
@@ -269,6 +270,22 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "/bin/sh \"$FLUTTER_ROOT/packages/flutter_tools/bin/xcode_backend.sh\" build";
+		};
+		D0D0A1E5000000000000A001 /* ONNX Runtime */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "ONNX Runtime";
+			outputPaths = (
+				"$(OBJROOT)/dudko-onnxruntime/$(PLATFORM_NAME)/libonnxruntime.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/bash \"$PROJECT_DIR/../tool/ort_apple.sh\" ios \"$PLATFORM_NAME\" \"$OBJROOT/dudko-onnxruntime/$PLATFORM_NAME/libonnxruntime.a\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

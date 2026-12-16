@@ -1,0 +1,10 @@
+// ONNX Runtime (MIT, Microsoft) for search by meaning's model on this device: the static library
+// of Microsoft's NuGet package Microsoft.ML.OnnxRuntime 1.31.1 (onnxruntime.xcframework, the slice
+// of this platform), put here - pinned by SHA-256 - by Runner's build phase "ONNX Runtime"
+// (tool/ort_apple.sh), linked into the app. The engine reaches it with DynamicLibrary.process()
+// (lib/search/device/engine_native.dart): -u keeps OrtGetApiBase (everything else is reached
+// through its API table), a non-global strip keeps it findable. The libraries and frameworks are
+// those of Microsoft's own onnxruntime-c pod.
+DUDKO_ORT_LIBRARY = $(OBJROOT)/dudko-onnxruntime/$(PLATFORM_NAME)/libonnxruntime.a
+OTHER_LDFLAGS = $(inherited) "$(DUDKO_ORT_LIBRARY)" -Wl,-u,_OrtGetApiBase -lc++ -lz -lsqlite3 -framework Network -framework Security -framework SystemConfiguration -weak_framework CoreML
+STRIP_STYLE = non-global

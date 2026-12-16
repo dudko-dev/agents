@@ -32,6 +32,10 @@ void main() {
   final skip = lib == null || root == null
       ? 'needs DUDKO_ORT_LIBRARY and DUDKO_E5_ROOT (a real model and runtime)'
       : null;
+  // The fixtures were made on x64 (Node's onnxruntime): x64 matches them to 0.9999. Another
+  // processor's kernels round the 8-bit model a little differently (onnxruntime-web: 0.997-0.999),
+  // so a run on one names its own floor (CI's macOS job, on Apple silicon).
+  final floor = double.parse(Platform.environment['DUDKO_E5_MIN_COSINE'] ?? '0.9999');
 
   test(
     'the vectors of the app\'s pipeline, a batch of different lengths',
@@ -45,18 +49,25 @@ void main() {
       try {
         final got = await engine.embed(texts);
         expect(got.length, texts.length);
+        var lowest = 1.0;
         for (var i = 0; i < texts.length; i++) {
           expect(got[i].length, 384);
-          expect(_cosine(got[i], want[i].cast<num>()), greaterThan(0.9999));
+          final c = _cosine(got[i], want[i].cast<num>());
+          lowest = math.min(lowest, c);
+          expect(c, greaterThan(floor));
         }
         // Each alone, as the app's pipeline makes it alone (the 8-bit model quantizes its
         // activations per batch, padding included: a batch changes a vector a little).
         final singles = (f['singles'] as List).cast<List<Object?>>();
         for (var i = 0; i < texts.length; i++) {
           final one = await engine.embed([texts[i]]);
-          expect(_cosine(one.first, singles[i].cast<num>()), greaterThan(0.9999));
+          final c = _cosine(one.first, singles[i].cast<num>());
+          lowest = math.min(lowest, c);
+          expect(c, greaterThan(floor));
           expect(_cosine(one.first, want[i].cast<num>()), greaterThan(0.99));
         }
+        // ignore: avoid_print
+        print('e5 on this runtime: the lowest cosine to the fixtures is $lowest');
       } finally {
         engine.close();
       }
