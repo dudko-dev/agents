@@ -67,14 +67,20 @@ const WEB_FIT = 0.68
 const WEB_SHIFT = 0.04
 // Apple's macOS plate is 824 of 1024: the same proportions inside it.
 const MAC_PLATE = 824 / 1024
+// The part of Android's 108 dp adaptive foreground a launcher shows.
+const ADAPTIVE_SHOWN = 72 / 108
 
 const STYLES = {
   ios: { shape: 'square', fit: WEB_FIT, shift: WEB_SHIFT, opaque: true },
   mac: { shape: 'mac', fit: WEB_FIT * MAC_PLATE, shift: WEB_SHIFT * MAC_PLATE },
-  legacy: { shape: 'rounded', scale: 0.74 },
-  foreground: { shape: 'none', scale: 0.7 },
-  web: { shape: 'square', scale: 1, opaque: true },
-  maskable: { shape: 'square', scale: 0.74, opaque: true },
+  legacy: { shape: 'rounded', fit: WEB_FIT, shift: WEB_SHIFT },
+  // Android's adaptive foreground is 108 dp of which the launcher shows the middle 72: the web
+  // icon's proportions in those 72 (the farthest point at 0.86 of the half side, inside the
+  // 66 dp safe zone).
+  foreground: { shape: 'none', fit: WEB_FIT * ADAPTIVE_SHOWN, shift: WEB_SHIFT * ADAPTIVE_SHOWN },
+  web: { shape: 'square', fit: WEB_FIT, shift: WEB_SHIFT, opaque: true },
+  // The web app's maskable icons (MARK_MASKABLE in apps/app/scripts/icons.mjs).
+  maskable: { shape: 'square', fit: 0.6, shift: WEB_SHIFT, opaque: true },
   favicon: { shape: 'none', scale: 1.2 },
 }
 
@@ -303,7 +309,7 @@ async function main() {
       const adaptive = ['50%', '22%', '0']
         .map(
           (r) =>
-            `<figure><div class="tile"><div style="width:160px;height:160px;border-radius:${r};overflow:hidden;background:${BACKGROUND};display:grid;place-items:center"><img src="${fg(fgFile)}" style="width:235px;height:235px"></div></div><figcaption>Android adaptive, mask ${r}</figcaption></figure>`,
+            `<figure><div class="tile"><div style="width:160px;height:160px;border-radius:${r};overflow:hidden;background:${BACKGROUND};position:relative"><img src="${fg(fgFile)}" style="position:absolute;left:50%;top:50%;width:235px;height:235px;max-width:none;max-height:none;transform:translate(-50%,-50%)"></div></div><figcaption>Android adaptive, mask ${r}</figcaption></figure>`,
         )
         .join('')
       await page.setViewportSize({ width: 1200, height: 900 })
