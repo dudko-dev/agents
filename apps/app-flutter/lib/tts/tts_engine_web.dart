@@ -64,7 +64,7 @@ class _WebTtsEngine implements TtsEngine {
     try {
       await sessions.load(store.name, {
         for (final MapEntry(:key, :value) in parts.entries)
-          key: (url: fileUrl(model, value), sha256: value.sha256),
+          key: (url: fileUrl(model, value), sha256: value.sha256, data: null),
       });
     } on SttEngineError catch (e) {
       if (e.kind == 'missing') {

@@ -1,5 +1,5 @@
 // "Search by meaning" ON THIS DEVICE (the app's `device-models/models.ts`): the one embedding model
-// the demo offers - multilingual-e5-small, the app's pinned files at the app's pinned commit, each
+// this app offers - multilingual-e5-small, the app's pinned files at the app's pinned commit, each
 // with its size and SHA-256 - and how its input and output are shaped as the app's are (the
 // `query: ` / `passage: ` prefixes, a text in pieces that fit the model's 512 tokens whole, mean
 // pooling of the last hidden state over the attention mask, unit length).
@@ -60,7 +60,21 @@ class DeviceModel {
   int get bytes => files.fold(0, (n, f) => n + f.bytes);
 
   DeviceModelFile file(String path) => files.firstWhere((f) => f.path == path);
+
+  /// The licence's own text (its row and consent link the licence's name here), else its card.
+  String get licenseTextUrl => licenceTexts[license] ?? licenseUrl;
 }
+
+/// Where each licence a downloadable model is under is written out: a model downloaded on request
+/// is no part of the build (no notice of it in the app's licences), so its row and its consent
+/// name the licence and link its text. A model of a licence not here links its card instead -
+/// `test/device_licence_test.dart` holds every offered model to one of these.
+const licenceTexts = {
+  'MIT': 'https://opensource.org/license/mit',
+  'Apache-2.0': 'https://www.apache.org/licenses/LICENSE-2.0',
+  'CC-BY-4.0': 'https://creativecommons.org/licenses/by/4.0/',
+  'OpenMDW-1.1': 'https://openmdw.ai/license/1-1/',
+};
 
 /// An embedding model of search by meaning.
 class DeviceEmbeddingModel extends DeviceModel {

@@ -12,7 +12,7 @@
 //   Moonshine's byte fallback), and, with `--audio <16 kHz mono 16-bit WAV>` too,
 //   test/fixtures/stt_runs.json - the app's pipelines' tokens and text for that recording and for
 //   it three times over (Whisper's 30-second windows with their 5-second strides), which the
-//   real-model test holds the demo's to.
+//   real-model test holds this app's to.
 //
 // `--check` fails when a file is stale. The model's fixtures are checked only with `--model`.
 //
@@ -120,7 +120,7 @@ write('stt_mel.json', { filters: filterPoints, signals })
 
 // ── the tokenizers and the runs (with the model) ──
 
-// The two models, at the app's pinned revisions (their files and hashes: the demo's catalogue,
+// The two models, at the app's pinned revisions (their files and hashes: this app's catalogue,
 // lib/speech/stt_catalog.dart, which every file read here must match).
 const MODELS = {
   whisper: { repo: 'onnx-community/whisper-base', revision: '27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c' },
@@ -129,7 +129,7 @@ const MODELS = {
 
 if (MODEL_DIR) {
   const root = join(MODEL_DIR, 'huggingface.co')
-  // Every file as the demo's catalogue pins it: the path and the SHA-256 on one entry.
+  // Every file as this app's catalogue pins it: the path and the SHA-256 on one entry.
   const catalog = readFileSync(here('../lib/speech/stt_catalog.dart'), 'utf8').replace(/\s+/g, ' ')
   for (const m of Object.values(MODELS)) {
     const dir = join(root, m.repo, 'resolve', m.revision)

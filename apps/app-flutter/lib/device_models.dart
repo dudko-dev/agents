@@ -1,4 +1,4 @@
-// Models ON this device, as the demo offers them where it has a native engine (Android, iOS,
+// Models ON this device, as this app offers them where it has a native engine (Android, iOS,
 // macOS, Linux, Windows): a short list of GGUF models, each pinned by its repository
 // revision, its SHA-256 and its size, and "a file on this device". This file is pure Dart - no
 // engine, no `dart:io` - so the picker (`device_models_panel.dart`) is tested with a scripted
@@ -10,7 +10,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 
-/// A model the demo offers to download.
+/// A model this app offers to download.
 class DeviceModelSpec {
   const DeviceModelSpec({
     required this.id,
@@ -52,7 +52,7 @@ const deviceModelHost = 'huggingface.co';
 /// redirects to (a subdomain of hf.co that differs by region).
 const deviceModelHosts = <String>{deviceModelHost, '*.hf.co'};
 
-/// What the demo offers: models of about 4B parameters and up, since a smaller one did not call
+/// What this app offers: models of about 4B parameters and up, since a smaller one did not call
 /// a tool through the agent's loop when it was measured (`flutter-on-device.yml`; a model is added
 /// here after that check has seen it call one). Each licence was read on the model's card; each
 /// hash and size is the hub's own record of that file at that revision (the README has the table).

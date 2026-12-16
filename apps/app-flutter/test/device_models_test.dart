@@ -20,7 +20,7 @@ import 'helpers/fake_device.dart';
 
 final phi = curatedDeviceModels.single;
 
-/// A second row for what needs two (one load at a time, a row of its own): the demo offers one
+/// A second row for what needs two (one load at a time, a row of its own): this app offers one
 /// model, and this one is the tests' alone - it is never loaded.
 const second = DeviceModelSpec(
   id: 'second-model-q4',

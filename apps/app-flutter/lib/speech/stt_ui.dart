@@ -42,6 +42,10 @@ String odSttNoteGiven(String model, String language) =>
     'is free; the text then goes to the chat’s model like anything you type. $model is told the '
     'app’s language ($language) and does not detect another: to dictate in another language, '
     'switch the app’s language ($_where) or choose a provider.';
+String odSttNoteAuto(String model) =>
+    'Your voice is turned into text by $model on this device: the recording is not sent, and it '
+    'is free; the text then goes to the chat’s model like anything you type. $model finds the '
+    'language by itself, among those its row lists.';
 const odMessagesNote =
     'A voice message is kept as a file of your workspace and transcribed on this device before '
     'the assistant plans its answer: the recording stays here, its text goes to the chat’s model.';
@@ -55,27 +59,38 @@ String odLanguagesOf(DeviceSpeechModel m) {
   final l = m.languages;
   if (l == null) return 'About 100 languages';
   if (m.englishOnly) return 'English only';
-  return 'Languages: ${l.map(languageName).join(', ')}';
+  return 'Languages: ${listOf(l.map(languageName).toList())}';
 }
 
+/// A list as the app's English writes it (`Intl.ListFormat('en', {type: 'conjunction'})`):
+/// "A", "A and B", "A, B, and C".
+String listOf(List<String> items) => switch (items) {
+  [] => '',
+  [final a] => a,
+  [final a, final b] => '$a and $b',
+  _ => '${items.sublist(0, items.length - 1).join(', ')}, and ${items.last}',
+};
+
 /// A language's name as the app's English shows it (`Intl.DisplayNames('en')`), for the languages
-/// the demo's interface has; its code otherwise.
+/// this app's interface has and those the models' rows list; its code otherwise.
 const _languageNames = {
   'en': 'English', 'ru': 'Russian', 'uk': 'Ukrainian', 'be': 'Belarusian', 'pl': 'Polish', //
   'cs': 'Czech', 'sk': 'Slovak', 'hr': 'Croatian', 'sr': 'Serbian', 'bg': 'Bulgarian',
   'ro': 'Romanian', 'hu': 'Hungarian', 'de': 'German', 'fr': 'French', 'it': 'Italian',
   'es': 'Spanish', 'pt': 'Portuguese', 'nl': 'Dutch', 'da': 'Danish', 'sv': 'Swedish',
   'no': 'Norwegian', 'fi': 'Finnish', 'el': 'Greek', 'sq': 'Albanian', 'ca': 'Catalan',
-  'tr': 'Turkish', 'ht': 'Haitian Creole', 'ko': 'Korean', 'ja': 'Japanese', 'ar': 'Arabic',
-  'et': 'Estonian', 'hi': 'Hindi', 'id': 'Indonesian', 'lt': 'Lithuanian', 'lv': 'Latvian',
-  'sl': 'Slovenian', 'vi': 'Vietnamese',
+  'tr': 'Turkish', 'ht': 'Haitian Creole', 'et': 'Estonian', 'lv': 'Latvian',
+  'lt': 'Lithuanian', 'mt': 'Maltese', 'sl': 'Slovenian', 'ar': 'Arabic', 'ja': 'Japanese',
+  'ko': 'Korean', 'hi': 'Hindi', 'zh': 'Chinese', 'vi': 'Vietnamese', 'he': 'Hebrew', 'th': 'Thai',
+  'id': 'Indonesian',
 };
 String languageName(String code) => _languageNames[code] ?? code;
 
 /// What Settings says happens to the voice with [m] on this device, in [locale].
 String deviceSttNote(DeviceSpeechModel m, String locale) {
   final hears = sttHears(m, locale);
-  if (hears.english) return odSttNoteEnglish(m.label);
+  if (hears.kind == 'english') return odSttNoteEnglish(m.label);
+  if (hears.kind == 'auto') return odSttNoteAuto(m.label);
   final language = languageName(hears.language);
   return m.arch == SttArch.whisper ? odSttNote(language) : odSttNoteGiven(m.label, language);
 }

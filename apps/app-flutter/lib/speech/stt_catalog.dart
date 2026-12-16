@@ -1,16 +1,21 @@
 // Speech to text ON THIS DEVICE (the app's `device-models/models.ts`, its speech-to-text rows): the
-// models the demo offers - Whisper base (the default) and small, and Moonshine base - each the
-// app's files at the app's pinned commit with their sizes and SHA-256, and what the app says and
-// tells each about the language. Whisper large v3 turbo is the app's on the graphics chip only
-// (WebGPU, never on WebAssembly): the demo has no runtime on a graphics chip, so it is not offered
-// here, as the app does not offer it without one. The app's other models (Moonshine Streaming,
-// NVIDIA's Parakeet and Canary - CC-BY-4.0 -, Nemotron, Cohere, Granite, Voxtral, Qwen3-ASR) run on
-// code of their own there and are not here yet.
+// models this app offers - Whisper base (the default) and small, Moonshine base, and NVIDIA's
+// models the app runs on WebAssembly (Parakeet CTC 0.6B, Parakeet TDT 0.6B v3, Canary 1B v2 -
+// CC-BY-4.0 - and Nemotron 3.5 ASR - OpenMDW-1.1) - each the app's files at the app's pinned commit
+// with their sizes and SHA-256, the ONNX parts the runtime opens, and what the app says and tells
+// each about the language. Whisper large v3 turbo, Cohere Transcribe, Granite Speech and Voxtral
+// are the app's on the graphics chip only (WebGPU, never on WebAssembly): this app has no runtime
+// on a graphics chip, so they are not offered here, as the app does not offer them without one.
+// The app's other models on WebAssembly (Moonshine Streaming, Qwen3-ASR) are not here yet.
 
 import '../search/device/catalog.dart';
 
 /// How a model of speech to text is run (the app's `SttArch`).
-enum SttArch { whisper, moonshine }
+enum SttArch { whisper, moonshine, parakeetCtc, parakeetTdt, canary, nemotron }
+
+/// The ONNX parts of Whisper and Moonshine, and the small files their loop reads.
+const _seq2seqParts = {'encoder': sttEncoderPath, 'decoder': sttDecoderPath};
+const _seq2seqTexts = [sttConfigPath, sttGenerationPath, sttTokenizerPath];
 
 class DeviceSpeechModel extends DeviceModel {
   const DeviceSpeechModel({
@@ -24,8 +29,22 @@ class DeviceSpeechModel extends DeviceModel {
     required super.files,
     required this.arch,
     this.languages,
+    this.parts = _seq2seqParts,
+    this.texts = _seq2seqTexts,
+    this.externalData = const {},
   });
   final SttArch arch;
+
+  /// The ONNX parts the runtime opens, by the name the model's loop runs them under (the app's
+  /// `nemoParts`; Whisper's and Moonshine's `encoder` / `decoder`).
+  final Map<String, String> parts;
+
+  /// The small files the loop reads (its config, tokenizer, vocabulary), checked like every file.
+  final List<String> texts;
+
+  /// A part whose weights are a file apart: its path → that file's (the name the graph names it by
+  /// is the file's last segment).
+  final Map<String, String> externalData;
 
   /// The languages it understands (ISO 639-1; `['en']`: English only). Null: Whisper's (about 100).
   final List<String>? languages;
@@ -185,9 +204,237 @@ const moonshineBase = DeviceSpeechModel(
   ],
 );
 
-/// The models "On this device" lists for speech to text, the default first (the app's
-/// `DEVICE_STT_MODELS`, as far as the demo has them).
-const deviceSpeechModels = [whisperBase, whisperSmall, moonshineBase];
+/// NVIDIA's Parakeet CTC 0.6B (FastConformer, CTC: one pass, no decoding loop), ENGLISH only -
+/// onnx-community's ONNX, its 8-bit weights in a file apart (584.3 MB). CC-BY-4.0. Its features are
+/// transformers.js's `ParakeetFeatureExtractor`'s (`nemo_mel.dart`), its text the most likely token
+/// of each frame through its tokenizer, as the app's pipeline does it, in 30-second pieces.
+const parakeetCtc = DeviceSpeechModel(
+  id: 'parakeet-ctc-0.6b',
+  label: 'Parakeet CTC 0.6B',
+  repo: 'onnx-community/parakeet-ctc-0.6b-ONNX',
+  revision: '7df2cab7aed886b8b7f80d68a8214007e4847601',
+  license: 'CC-BY-4.0',
+  licenseUrl: 'https://huggingface.co/nvidia/parakeet-ctc-0.6b',
+  licenseHolder: 'nvidia/parakeet-ctc-0.6b',
+  arch: SttArch.parakeetCtc,
+  parts: {'model': 'onnx/model_quantized.onnx'},
+  texts: ['preprocessor_config.json', 'tokenizer.json'],
+  externalData: {'onnx/model_quantized.onnx': 'onnx/model_quantized.onnx_data'},
+  files: [
+    DeviceModelFile(
+      'config.json',
+      1033,
+      'ca081bf2d5eb6c769dccf3c9594ac7cb35f0457a7d836cf63bb49cd36851e399',
+    ),
+    DeviceModelFile(
+      'preprocessor_config.json',
+      314,
+      '7f26808482a58d8dd187c4b87364810292b91ed7721e099bdbb05ca50da37a98',
+    ),
+    DeviceModelFile(
+      'special_tokens_map.json',
+      279,
+      'af8c98917af6cb493513e5f1f8a35efdc28fa82cac15b2bb5f065d64f8bc904d',
+    ),
+    DeviceModelFile(
+      'tokenizer.json',
+      412363,
+      'f3f1dd45c3889ed2b5bf67180caf05f51d7d7e4948c20e5f24d8c24df9cc47aa',
+    ),
+    DeviceModelFile(
+      'tokenizer_config.json',
+      634,
+      '47bf2c494c913e35cad22b0fc1474721219b643a45a5f61c1456646f94699037',
+    ),
+    DeviceModelFile(
+      'onnx/model_quantized.onnx',
+      1307464,
+      'd307e112e6f34cf61f585cb88600599e07d680471fd8c760e1f59b682fe4bd75',
+    ),
+    DeviceModelFile(
+      'onnx/model_quantized.onnx_data',
+      610974468,
+      '6d58ef59467e9a97768d1bf642a4f9db7d78e487cff67f52bf55058892adc5ff',
+    ),
+  ],
+  languages: ['en'],
+);
+
+/// NVIDIA's Parakeet TDT 0.6B v3 (FastConformer with a Token-and-Duration Transducer; punctuation
+/// and capitals), 25 European languages, found by itself - istupakov's ONNX for onnx-asr: its own
+/// log-mel features (`nemo128.onnx`), the 8-bit encoder and the joint network (639.6 MB).
+/// CC-BY-4.0. Greedy TDT as the app's `nemo.ts` (`nemo_asr.dart`), in 30-second pieces.
+const parakeetTdt = DeviceSpeechModel(
+  id: 'parakeet-tdt-0.6b-v3',
+  label: 'Parakeet TDT 0.6B v3',
+  repo: 'istupakov/parakeet-tdt-0.6b-v3-onnx',
+  revision: '8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce',
+  license: 'CC-BY-4.0',
+  licenseUrl: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3',
+  licenseHolder: 'nvidia/parakeet-tdt-0.6b-v3',
+  arch: SttArch.parakeetTdt,
+  parts: {
+    'preprocessor': 'nemo128.onnx',
+    'encoder': 'encoder-model.int8.onnx',
+    'decoder_joint': 'decoder_joint-model.int8.onnx',
+  },
+  texts: ['vocab.txt'],
+  files: [
+    DeviceModelFile(
+      'config.json',
+      97,
+      '666903c76b9798caf2c210afd4f6cd60b08a8dbf9800ec8d7a3bc0d2148ac466',
+    ),
+    DeviceModelFile(
+      'vocab.txt',
+      93939,
+      'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d',
+    ),
+    DeviceModelFile(
+      'nemo128.onnx',
+      139764,
+      'a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f',
+    ),
+    DeviceModelFile(
+      'encoder-model.int8.onnx',
+      652183999,
+      '6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09',
+    ),
+    DeviceModelFile(
+      'decoder_joint-model.int8.onnx',
+      18202004,
+      'eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70',
+    ),
+  ],
+  languages: [
+    'bg', 'hr', 'cs', 'da', 'nl', 'en', 'et', 'fi', 'fr', 'de', 'el', 'hu', 'it', 'lv', 'lt', //
+    'mt', 'pl', 'pt', 'ro', 'sk', 'sl', 'es', 'sv', 'ru', 'uk',
+  ],
+);
+
+/// NVIDIA's Canary 1B v2 (FastConformer encoder, Transformer decoder; punctuation and capitals),
+/// 25 European languages, TOLD the app's language when it is one of them (else English) -
+/// istupakov's ONNX, the 8-bit encoder and decoder (981.6 MB). CC-BY-4.0. Its repository ships no
+/// preprocessor: the features are NeMo's, made here (`nemo_mel.dart`, the app's `nemoFeatures`).
+const canary = DeviceSpeechModel(
+  id: 'canary-1b-v2',
+  label: 'Canary 1B v2',
+  repo: 'istupakov/canary-1b-v2-onnx',
+  revision: '5ebc1520cef7b6b318b3526ad17adbfe00bc1bfc',
+  license: 'CC-BY-4.0',
+  licenseUrl: 'https://huggingface.co/nvidia/canary-1b-v2',
+  licenseHolder: 'nvidia/canary-1b-v2',
+  arch: SttArch.canary,
+  parts: {'encoder': 'encoder-model.int8.onnx', 'decoder': 'decoder-model.int8.onnx'},
+  texts: ['vocab.txt'],
+  files: [
+    DeviceModelFile(
+      'config.json',
+      68,
+      'f90ace8e35326dcd47c7330b230644fa0835083ed1e89e2f59aa08ba10d74f54',
+    ),
+    DeviceModelFile(
+      'vocab.txt',
+      208022,
+      '2c9efe6104fd29522ea27ce0e3aef5d37c690af4e5a4232e643e23ca403ffea3',
+    ),
+    DeviceModelFile(
+      'encoder-model.int8.onnx',
+      859078138,
+      '6d96e9945898e5ace48f4efecd459ca1df81859730be27b8af6b197639403ee1',
+    ),
+    DeviceModelFile(
+      'decoder-model.int8.onnx',
+      170040374,
+      '52d83aa7aad41fbbe4f9dfcd341d784735a6eb4c6eb0d3290fc27a0d8ac39abf',
+    ),
+  ],
+  languages: [
+    'bg', 'hr', 'cs', 'da', 'nl', 'en', 'et', 'fi', 'fr', 'de', 'el', 'hu', 'it', 'lv', 'lt', //
+    'mt', 'pl', 'pt', 'ro', 'sk', 'sl', 'es', 'sv', 'ru', 'uk',
+  ],
+);
+
+/// NVIDIA's Nemotron 3.5 ASR streaming 0.6B (cache-aware FastConformer, RNN-T), 35 languages,
+/// found by itself - jeffpeng3's ONNX: the 4-bit encoder with a dynamic chunk, the prediction
+/// network and the joint, each with its weights apart (823.7 MB). OpenMDW-1.1 (NVIDIA's card).
+/// Fed chunk by chunk with its caches, as the app's `loadNemotron`.
+const nemotron = DeviceSpeechModel(
+  id: 'nemotron-3.5-asr',
+  label: 'Nemotron 3.5 ASR',
+  repo: 'jeffpeng3/nemotron-3.5-asr-streaming-0.6b-onnx-int4-dynamic',
+  revision: '7382e961eed43484294a5479e6e341d6ae8ce386',
+  license: 'OpenMDW-1.1',
+  licenseUrl: 'https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b',
+  licenseHolder: 'nvidia/nemotron-3.5-asr-streaming-0.6b',
+  arch: SttArch.nemotron,
+  parts: {'encoder': 'encoder.onnx', 'decoder': 'decoder.onnx', 'joint': 'joint.onnx'},
+  texts: ['vocab.txt'],
+  externalData: {
+    'encoder.onnx': 'encoder.onnx.data',
+    'decoder.onnx': 'decoder.onnx.data',
+    'joint.onnx': 'joint.onnx.data',
+  },
+  files: [
+    DeviceModelFile(
+      'genai_config.json',
+      1745,
+      'c0446b05504381b3284e71eaeafe2aefdd7392018e2c24a8441b9e74a917394e',
+    ),
+    DeviceModelFile(
+      'vocab.txt',
+      64024,
+      'ca88922ac5a92c911b79985b69634d7a4c2ef604d61b71bbe2982210dd77cd43',
+    ),
+    DeviceModelFile(
+      'encoder.onnx',
+      459975,
+      'b41f0ac425656bc9510d0e61af0bbe0587b402cb9c8ccb7a3bbb879e66657bcf',
+    ),
+    DeviceModelFile(
+      'encoder.onnx.data',
+      765621248,
+      '4ef0a6a1b4143058f5139390cb5b31e93e512bb0111a10520894e614998bcfb3',
+    ),
+    DeviceModelFile(
+      'decoder.onnx',
+      4398,
+      '656353e1ace4b2bea6ba0eca70b8c91bd6a93349346c2dc96b0a73a0a5475b8c',
+    ),
+    DeviceModelFile(
+      'decoder.onnx.data',
+      59760640,
+      '4f2ced2289e1a62f7576ae9b42a97b972bdbc001eca8b41c4cc4c2421c0982eb',
+    ),
+    DeviceModelFile(
+      'joint.onnx',
+      1893,
+      '841c642d80036ba9ac22253b401d750f63478919930cb4e24d028834a08ced17',
+    ),
+    DeviceModelFile(
+      'joint.onnx.data',
+      37822592,
+      '5e96c9d54ee68a924f58fd734cd64ddf6fa0dd0f81c981ceb1a5bac5e860d74c',
+    ),
+  ],
+  languages: [
+    'en', 'es', 'de', 'fr', 'it', 'ar', 'ja', 'ko', 'pt', 'ru', 'hi', 'zh', 'vi', 'he', 'nl', //
+    'cs', 'da', 'pl', 'no', 'sv', 'th', 'tr', 'bg', 'el', 'et', 'fi', 'hr', 'hu', 'lt', 'lv', 'ro',
+    'sk', 'uk', 'mt', 'sl',
+  ],
+);
+
+/// The models "On this device" lists for speech to text, the default first, in the app's order
+/// (`DEVICE_STT_MODELS`, as far as this app has them).
+const deviceSpeechModels = [
+  whisperBase,
+  whisperSmall,
+  moonshineBase,
+  parakeetCtc,
+  parakeetTdt,
+  canary,
+  nemotron,
+];
 const defaultDeviceSpeechModel = whisperBase;
 
 /// The device's speech model a setting names - one of the list, else the default.
@@ -221,25 +468,47 @@ String? whisperLanguage(String locale) {
 }
 
 /// What the model is told the recording's language is, if it is told one at all (the app's
-/// `sttLanguage`): Whisper the app's language, Moonshine nothing (English only).
-String? sttLanguage(DeviceSpeechModel m, String locale) =>
-    m.arch == SttArch.whisper ? whisperLanguage(locale) : null;
+/// `sttLanguage`): Whisper the app's language, Canary the app's when it is one of its own (else
+/// English), the others nothing (English only, or found by the model).
+String? sttLanguage(DeviceSpeechModel m, String locale) {
+  if (m.arch == SttArch.whisper) return whisperLanguage(locale);
+  // Canary is given the language and has no detection: the app's, when it is one of its own.
+  if (m.arch == SttArch.canary) {
+    final code = locale.toLowerCase().split(RegExp('[-_]')).first;
+    return m.languages?.contains(code) ?? false ? code : 'en';
+  }
+  return null;
+}
 
-/// What Settings says the model listens for (the app's `sttHears`): English only, or the
-/// language it is given.
-({bool english, String language}) sttHears(DeviceSpeechModel m, String locale) => m.englishOnly
-    ? (english: true, language: 'en')
-    : (english: false, language: sttLanguage(m, locale) ?? 'en');
+/// What Settings says the model listens for (the app's `sttHears`): English only (`english`), the
+/// language it is given (`given`, with [language]), or one it finds by itself among its own
+/// (`auto`).
+({String kind, String language}) sttHears(DeviceSpeechModel m, String locale) {
+  if (m.englishOnly) return (kind: 'english', language: 'en');
+  if (m.arch == SttArch.parakeetTdt || m.arch == SttArch.nemotron) {
+    return (kind: 'auto', language: '');
+  }
+  return (kind: 'given', language: sttLanguage(m, locale) ?? 'en');
+}
 
 /// The longest a transcription may run before its runtime is stopped (the app's
 /// `transcribeBoundMs`): a bound against a run that never ends, not a measurement of speed - a
-/// minute, plus three times the recording for base, eight for small, two for Moonshine.
+/// minute, plus three times the recording for base, eight for small, two for Moonshine; NVIDIA's
+/// 0.6B and 1B models on one CPU thread more (the app's `TRANSCRIBE_BOUNDS`).
 Duration transcribeBound(DeviceSpeechModel m, double seconds) {
   final s = seconds < 0 ? 0 : seconds;
-  final perSecond = switch (m.id) {
-    'whisper-small' => 8000,
-    'moonshine-base' => 2000,
-    _ => 3000,
+  final (base, perSecond) = switch (m.id) {
+    'whisper-small' => (60000, 8000),
+    'moonshine-base' => (60000, 2000),
+    // 0.6B on one CPU thread: one pass, but a big one.
+    'parakeet-ctc-0.6b' => (90000, 10000),
+    // The same size of encoder, then a loop of small steps.
+    'parakeet-tdt-0.6b-v3' => (90000, 10000),
+    // A bigger encoder, then the decoder token by token.
+    'canary-1b-v2' => (120000, 15000),
+    // The encoder chunk by chunk, then a loop of small steps.
+    'nemotron-3.5-asr' => (120000, 12000),
+    _ => (60000, 3000),
   };
-  return Duration(milliseconds: 60000 + (s * perSecond).round());
+  return Duration(milliseconds: base + (s * perSecond).round());
 }

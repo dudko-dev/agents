@@ -1,5 +1,5 @@
 // Reading aloud ON THIS DEVICE (the app's `device-models/models.ts`, its text-to-speech rows): the
-// voice models the demo offers - Supertonic 3 (31 languages), Kokoro-82M (English), Kitten TTS 2
+// voice models this app offers - Supertonic 3 (31 languages), Kokoro-82M (English), Kitten TTS 2
 // Mini (English) and Phonon 31M (English), each the app's files at the app's pinned commit with
 // their sizes and SHA-256, its voices in the app's order and how the app names them. Kokoro,
 // Kitten and Phonon are Apache-2.0, their voices too (each checked on its own card: Kokoro's

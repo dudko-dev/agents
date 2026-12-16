@@ -158,7 +158,7 @@ const MODELS = {
   phonon: { repo: 'onnx-community/phonon-31m-en-ONNX', revision: '4f0cda7c60dddb4862d0e68ff9ff60c32ffdc9f4' },
   supertonic: { repo: 'open-world-group/Supertonic-3-ONNX', revision: '0642207fc25f1a390cde0d7a4536de477d372b4a' },
 }
-// The files used here, as the demo's catalogue pins them (lib/tts/tts_catalog.dart).
+// The files used here, as this app's catalogue pins them (lib/tts/tts_catalog.dart).
 const PINS = {
   'kokoro/tokenizer.json': '77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34',
   'kitten/vocab.json': 'b007200ac2a7973ac25c509f8346815076b9d9f33758cb0bfe4de99e2f58f851',

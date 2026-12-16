@@ -19,6 +19,7 @@ import 'package:dudko_agent_app/search/embed.dart';
 import 'package:dudko_agent_app/settings/controls.dart' show SelectBox, LinkLine;
 import 'package:dudko_agent_app/settings/demo_settings.dart';
 import 'package:dudko_agent_app/speech/stt_catalog.dart' show deviceSpeechModels;
+import 'package:dudko_agent_app/tts/tts_catalog.dart' show deviceTtsModels;
 import 'package:flutter/foundation.dart' show LicenseRegistry;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,7 +102,8 @@ void main() {
     final what = tester.widget<Text>(find.byKey(const ValueKey('device-consent-text'))).data!;
     expect(what, contains(formatModelSize(model.bytes)));
     expect(what, contains('huggingface.co'));
-    expect(find.text(odLicense('MIT')), findsWidgets);
+    expect(find.text(odLicenceLead), findsWidgets);
+    expect(find.widgetWithText(LinkLine, 'MIT'), findsWidgets);
     expect(hub.asked, isEmpty);
     // Cancel: nothing fetched, nothing chosen.
     await tap(tester, find.text('Cancel').last);
@@ -274,25 +276,30 @@ void main() {
     expect(r.tokens, 0);
   });
 
-  testWidgets('ONNX Runtime\'s notices and the model\'s licence on the licence page', (
-    tester,
-  ) async {
-    final files = {
-      for (final f in Directory('assets/licences/onnxruntime').listSync()) f.uri.pathSegments.last,
-    };
-    expect({for (final (_, f) in onnxRuntimeNotices) f}, files);
-    registerDeviceModelLicences();
-    final entries = await tester.runAsync(() => LicenseRegistry.licenses.toList());
-    final names = {for (final e in entries!) ...e.packages};
-    expect(names, containsAll(['ONNX Runtime', 'onnxruntime-web']));
-    expect(names, contains('${e5Small.label} (downloaded on request)'));
-    for (final m in deviceSpeechModels) {
-      final e = entries.firstWhere(
-        (e) => e.packages.contains('${m.label} (downloaded on request)'),
-      );
-      expect(e.paragraphs.single.text, contains('${m.license} License (${m.licenseHolder}'));
-    }
-    final ort = entries.firstWhere((e) => e.packages.contains('ONNX Runtime'));
-    expect(ort.paragraphs.map((p) => p.text).join('\n'), contains('Microsoft Corporation'));
-  });
+  testWidgets(
+    'ONNX Runtime\'s and misaki-js\' notices on the licence page, no model downloaded on request',
+    (tester) async {
+      final files = {
+        for (final f in Directory('assets/licences/onnxruntime').listSync())
+          f.uri.pathSegments.last,
+      };
+      expect({for (final (_, f) in onnxRuntimeNotices) f}, files);
+      registerDeviceModelLicences();
+      final entries = await tester.runAsync(() => LicenseRegistry.licenses.toList());
+      final names = {for (final e in entries!) ...e.packages};
+      expect(names, containsAll(['ONNX Runtime', 'onnxruntime-web']));
+      expect(names, containsAll({for (final (p, _) in misakiNotices) ...p}));
+      // guard: a model is not part of the build - its licence is on its row and its consent, not
+      // here (the owner's decision).
+      for (final DeviceModel m in [
+        ...deviceEmbeddingModels,
+        ...deviceSpeechModels,
+        ...deviceTtsModels,
+      ]) {
+        expect(names.where((n) => n.contains(m.label)), isEmpty, reason: m.id);
+      }
+      final ort = entries.firstWhere((e) => e.packages.contains('ONNX Runtime'));
+      expect(ort.paragraphs.map((p) => p.text).join('\n'), contains('Microsoft Corporation'));
+    },
+  );
 }

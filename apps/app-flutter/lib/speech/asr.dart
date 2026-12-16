@@ -24,15 +24,21 @@ import 'mel.dart';
 import 'stt_tokens.dart';
 
 /// A tensor handed to or read from the runtime: `float32` (Float32List), `int64` (held as an
-/// Int32List: token ids fit, and the web's JavaScript has no Int64List) or `bool` (Uint8List of 0 /
-/// 1).
+/// Int32List: token ids and lengths fit, and the web's JavaScript has no Int64List), `int32`
+/// (Int32List) or `bool` (Uint8List of 0 / 1).
 class SttTensor {
   const SttTensor(this.type, this.shape, this.data);
   final String type;
   final List<int> shape;
   final TypedData data;
 
-  Float32List get floats => data as Float32List;
+  /// The values as float32 (an int64 output's - lengths, durations - widened, exact).
+  Float32List get floats => switch (data) {
+    Float32List f => f,
+    Int32List i => Float32List.fromList([for (final v in i) v.toDouble()]),
+    _ => throw StateError('not a number tensor'),
+  };
+  Int32List get ints => data as Int32List;
 }
 
 /// What an input is fed: a tensor, or an output the runtime kept from an earlier run (by the name
@@ -51,10 +57,12 @@ class FeedKept extends SttFeed {
   final String name;
 }
 
-/// The runtime of one model: its `encoder` and `decoder` sessions, and the tensors it keeps.
+/// The runtime of one model: its sessions (by part: Whisper's `encoder` and `decoder`, the NVIDIA
+/// models' own - `DeviceSpeechModel.parts`), and the tensors it keeps.
 abstract class SttSessions {
-  /// Run [part] on [feeds]; return the outputs named in [fetch], and keep those in [keep] (output
-  /// name → the name it is kept under, replacing - and letting go of - what was kept there).
+  /// Run [part] on [feeds]; return the outputs named in [fetch] (float32, or int64 as Int32List),
+  /// and keep those in [keep] (output name → the name it is kept under, replacing - and letting go
+  /// of - what was kept there).
   Future<Map<String, SttTensor>> run(
     String part,
     Map<String, SttFeed> feeds, {

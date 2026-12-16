@@ -50,11 +50,13 @@ String odConsentWhat(String size, {required String keptWhere, required String ru
     'anything you write: a transcript into your message, the passages a search finds to the '
     'chat’s model. $runtime';
 
+/// Before the licence's name (the app's `dm.licence`).
+const odLicenceLead = 'Licence:';
+
 /// The app's `od.consentReader` (a voice model that reads aloud), as [odConsentWhat] is built.
 String odConsentReader(String size, {required String keptWhere, required String runtime}) =>
     '$size from Hugging Face (huggingface.co), $keptWhere. It runs here: the text it reads is not '
     'sent anywhere for it, and it is free. $runtime';
-String odLicense(String license) => 'Licence: $license.';
 
 /// The consent's word on the licence (every model): it comes with it.
 String odLicenceTaken(String license) =>
@@ -132,7 +134,8 @@ String deviceRowText(DeviceModel model, DeviceModelStatus status, {required bool
   return '${model.label} · $state';
 }
 
-/// The licence's line: "Licence: MIT." and its holder, a link to the model card.
+/// The licence's line: "Licence: MIT", the licence's name a link to its text
+/// ([DeviceModel.licenseTextUrl]), and its holder, a link to the model card.
 class LicenceLine extends StatelessWidget {
   const LicenceLine({super.key, required this.model, required this.onOpenLink});
   final DeviceModel model;
@@ -144,7 +147,13 @@ class LicenceLine extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 4,
       children: [
-        Text(odLicense(model.license), style: look.text(size: 13, color: look.muted)),
+        Text(odLicenceLead, style: look.text(size: 13, color: look.muted)),
+        LinkLine(
+          model.license,
+          key: const ValueKey('device-licence'),
+          onTap: () => onOpenLink(model.licenseTextUrl),
+        ),
+        Text('·', style: look.text(size: 13, color: look.muted)),
         LinkLine(model.licenseHolder, onTap: () => onOpenLink(model.licenseUrl)),
       ],
     );
