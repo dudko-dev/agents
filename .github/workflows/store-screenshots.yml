@@ -30,13 +30,17 @@ env:
 
 jobs:
   shots:
-    name: Shots (${{ matrix.device }})
+    name: Shots (${{ matrix.job }})
     runs-on: macos-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
-        device: [iphone, ipad, mac]
+        include:
+          - job: ios
+            devices: iphone ipad
+          - job: mac
+            devices: mac
     defaults:
       run:
         working-directory: apps/app-flutter
@@ -74,70 +78,70 @@ jobs:
       - run: flutter --disable-analytics && flutter --version
       - run: flutter pub get
 
-      - name: Boot the simulator
-        if: matrix.device != 'mac'
-        run: |
-          set -euo pipefail
-          xcrun simctl list devicetypes | grep -E 'iPhone|iPad' || true
-          # The largest of each: an iPhone of 6.9" (1320 x 2868) and an iPad of 13" (2064 x 2752).
-          if [ "${{ matrix.device }}" = iphone ]; then
-            want='iPhone 17 Pro Max|iPhone 16 Pro Max'
-          else
-            want='iPad Pro 13-inch (M5)|iPad Pro 13-inch (M4)'
-          fi
-          type="$(xcrun simctl list devicetypes -j | python3 -c "
-          import json, sys
-          have = {d['name']: d['identifier'] for d in json.load(sys.stdin)['devicetypes']}
-          print(next((have[n] for n in sys.argv[1].split('|') if n in have), ''))" "$want")"
-          [ -n "$type" ] || { echo "no device type of: $want" >&2; exit 1; }
-          echo "device type: $type"
-          runtime="$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS']; r.sort(key=lambda x: [int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")"
-          echo "runtime: $runtime"
-          udid="$(xcrun simctl create store-shots "$type" "$runtime")"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl ui "$udid" appearance dark
-          xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active \
-            --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
-          echo "UDID=$udid" >> "$GITHUB_ENV"
-
+      # One job for both simulators, one after the other: a third macOS runner at once is often
+      # not to be had ("not acquired by a hosted runner ... capacity").
       - name: Run the scenes
         run: |
           set -euo pipefail
-          out="$RUNNER_TEMP/raw/${{ matrix.device }}"
-          mkdir -p "$out"
-          if [ "${{ matrix.device }}" = mac ]; then
-            capture=""
-            device=macos
-            defines="--dart-define=SHOT_RATIO=2 --dart-define=SHOT_SIZE=1440x900"
-            shots="$out/flutter"
-          else
-            capture="xcrun simctl io $UDID screenshot --type=png {out}"
-            device="$UDID"
-            defines=""
-            shots="$out"
-          fi
-          python3 store/capture_server.py --port 8765 --out "$out" --capture "$capture" > "$RUNNER_TEMP/capture.log" 2>&1 &
-          sleep 1
-          flutter drive --driver=test_driver/integration_test.dart \
-            --target=integration_test/store_screenshots_test.dart -d "$device" \
-            --dart-define=STORE=true --dart-define=SHOT_URL=http://127.0.0.1:8765/shot \
-            $defines 2>&1 | tee "$RUNNER_TEMP/drive.log"
-          cat "$RUNNER_TEMP/capture.log"
-          ls -la "$out" "$out/flutter"
-          for n in 01-chat-plan 02-files-picture 03-settings-models 04-on-device-model 05-consent; do
-            test -s "$shots/$n.png" || { echo "missing $n" >&2; exit 1; }
+          sim() {
+            # The largest of each: an iPhone of 6.9" (1320 x 2868) and an iPad of 13" (2064 x 2752).
+            case "$1" in
+              iphone) want='iPhone 17 Pro Max|iPhone 16 Pro Max' ;;
+              ipad) want='iPad Pro 13-inch (M5)|iPad Pro 13-inch (M4)' ;;
+            esac
+            type="$(xcrun simctl list devicetypes -j | python3 -c "
+          import json, sys
+          have = {d['name']: d['identifier'] for d in json.load(sys.stdin)['devicetypes']}
+          print(next((have[n] for n in sys.argv[1].split('|') if n in have), ''))" "$want")"
+            [ -n "$type" ] || { echo "no device type of: $want" >&2; return 1; }
+            runtime="$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS']; r.sort(key=lambda x: [int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")"
+            echo "device type: $type, runtime: $runtime" >&2
+            udid="$(xcrun simctl create "store-$1" "$type" "$runtime")"
+            xcrun simctl boot "$udid" >&2
+            xcrun simctl bootstatus "$udid" -b >&2
+            xcrun simctl ui "$udid" appearance dark >&2
+            xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active \
+              --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 >&2
+            echo "$udid"
+          }
+          for name in ${{ matrix.devices }}; do
+            echo "::group::$name"
+            out="$RUNNER_TEMP/raw/$name"
+            mkdir -p "$out"
+            if [ "$name" = mac ]; then
+              capture=""
+              device=macos
+              defines="--dart-define=SHOT_RATIO=2 --dart-define=SHOT_SIZE=1440x900"
+              shots="$out/flutter"
+            else
+              udid="$(sim "$name")"
+              capture="xcrun simctl io $udid screenshot --type=png {out}"
+              device="$udid"
+              defines=""
+              shots="$out"
+            fi
+            python3 store/capture_server.py --port 8765 --out "$out" --capture "$capture" \
+              > "$RUNNER_TEMP/capture-$name.log" 2>&1 &
+            server=$!
+            sleep 1
+            flutter drive --driver=test_driver/integration_test.dart \
+              --target=integration_test/store_screenshots_test.dart -d "$device" \
+              --dart-define=STORE=true --dart-define=SHOT_URL=http://127.0.0.1:8765/shot \
+              $defines 2>&1 | tee "$RUNNER_TEMP/drive-$name.log"
+            kill "$server" || true
+            cat "$RUNNER_TEMP/capture-$name.log"
+            if [ "$name" != mac ]; then xcrun simctl shutdown "$udid" || true; fi
+            for n in 01-chat-plan 02-files-picture 03-settings-models 04-on-device-model 05-consent; do
+              test -s "$shots/$n.png" || { echo "missing $name $n" >&2; exit 1; }
+            done
+            echo "::endgroup::"
           done
-
-      - name: The capture log
-        if: always()
-        run: cat "$RUNNER_TEMP/capture.log" || true
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: raw-${{ matrix.device }}
-          path: ${{ runner.temp }}/raw/${{ matrix.device }}
+          name: raw-${{ matrix.job }}
+          path: ${{ runner.temp }}/raw
           if-no-files-found: ignore
 
   compose:
@@ -150,6 +154,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: raw-*
+          merge-multiple: true
           path: ${{ runner.temp }}/raw
       - name: Inter 4.1 (SIL Open Font License), checked
         run: |
@@ -163,7 +168,6 @@ jobs:
       - name: Compose
         run: |
           set -euo pipefail
-          for d in iphone ipad mac; do mv "$RUNNER_TEMP/raw/raw-$d" "$RUNNER_TEMP/raw/$d"; done
           python3 apps/app-flutter/store/compose.py --raw "$RUNNER_TEMP/raw" \
             --fonts "$RUNNER_TEMP/fonts" --captions apps/app-flutter/store/captions.json \
             --out "$RUNNER_TEMP/store/final"
