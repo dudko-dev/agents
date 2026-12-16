@@ -240,7 +240,7 @@ test('the MCP sign-in comes back: auth.html hands the REGISTERED address to the 
     .toEqual([{ 'flutter-web-auth-2': `${origin}${BASE}auth.html?code=abc&state=xyz` }])
 })
 
-test('only the home page links the Flutter app, and no page loads anything of Flutter', async ({
+test('the home page and the footer link the Flutter app, and no page loads anything of Flutter', async ({
   page,
 }) => {
   await refuseOtherHosts(page)
@@ -257,9 +257,11 @@ test('only the home page links the Flutter app, and no page loads anything of Fl
   expect(flutter).toEqual([])
   await page.goto('/')
   await expect(page.getByRole('link', { name: 'a Flutter app' })).toHaveAttribute('href', BASE)
-  await expect(page.locator(`footer a[href="${BASE}"]`)).toHaveCount(0)
-  for (const path of ['/docs/', '/support/', '/nothing-here/']) {
-    await page.goto(path)
-    await expect(page.locator(`a[href="${BASE}"]`), path).toHaveCount(0)
-  }
+  await expect(page.locator(`footer a[href="${BASE}"]`)).toHaveText('Flutter app')
+  await page.goto('/support/')
+  await expect(page.locator(`a[href="${BASE}"]`)).toHaveCount(1)
+  await expect(page.locator(`footer a[href="${BASE}"]`)).toHaveCount(1)
+  // The docs have their own footer: no link there.
+  await page.goto('/docs/')
+  await expect(page.locator(`a[href="${BASE}"]`)).toHaveCount(0)
 })

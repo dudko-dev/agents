@@ -310,9 +310,9 @@ package, six private apps and private examples (with their shared package):
   `auth.html` (the MCP sign-in's redirect, served at `/app-flutter/auth` after Cloudflare's 307)
   is the one page besides the 404 that is `noindex` and out of the sitemap; an unknown path under
   it is the site's 404 (no rewrite). It draws its own Flutter header, not the service bar. It is
-  a separate app with no cross-links: on the site ONLY the home page links it (no footer, docs
-  sidebar, 404 or header entry; the app and the demo do not link it, and it links neither them
-  nor the web demo); `llms.txt` and the sitemap still list it (files for machines). The old
+  a separate app with no cross-links: on the site the home page (in its text) and the site's
+  footer link it (the owner's call) - no docs sidebar or docs footer, no header entry; the app and
+  the demo do not link it, and it links neither them nor the web demo); `llms.txt` and the sitemap still list it (files for machines). The old
   address `/demo-flutter/` is gone with no redirect: the site's 404. `tests/app-flutter.test.ts` and `e2e/app-flutter.spec.ts` hold all of it. Every public page - the landing page,
   the docs, the app, the demo, the Studio - is indexable, in `sitemap.xml` (robots.txt names it),
   with its own title (≤ 60), description (120-160, unique), canonical, Open Graph with its part's
