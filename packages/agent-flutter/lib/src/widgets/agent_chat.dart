@@ -283,6 +283,7 @@ class AgentChat extends StatefulWidget {
     this.transcript = const TranscriptOptions(),
     this.allowRemember,
     this.narrowWidth = 760,
+    this.columnMaxWidth,
     this.headerBuilder,
     this.headerStart,
     this.headerEnd,
@@ -391,6 +392,11 @@ class AgentChat extends StatefulWidget {
   /// "Always allow" on consent cards (default: not for an agent on a server).
   final bool? allowRemember;
   final double narrowWidth;
+
+  /// A readable column on a wide chat (the app's `52rem`, 832): the transcript and the composer
+  /// keep to this width, centred, the scroll and the panels still the whole width. Null (the
+  /// default): the whole width, as the React package's chat without a host's CSS.
+  final double? columnMaxWidth;
 
   final Widget Function(BuildContext context, AgentSnapshot s, Widget fallback)? headerBuilder;
 
@@ -1086,9 +1092,10 @@ class _AgentChatState extends State<AgentChat> {
             ),
           )
         : null;
-    final transcript = s.restoring || (binding?.opening ?? false)
+    Widget transcriptOf(double inset) => s.restoring || (binding?.opening ?? false)
         ? Semantics(liveRegion: true, label: l.t('restoring'), child: const RestoringPlaceholder())
         : MessageList(
+            inset: inset,
             state: s,
             narrow: narrow,
             trailing: waiting,
@@ -1168,50 +1175,62 @@ class _AgentChatState extends State<AgentChat> {
     final footer = phone
         ? const EdgeInsets.fromLTRB(8, 6, 8, 8)
         : EdgeInsets.fromLTRB(t.gap(12), t.gap(8), t.gap(12), t.gap(12));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // A host that draws the header's own box ([ChatHeaderStyle.decoration], the app's pill)
-        // gets the glass on that box (`_header`), not a full-width pane behind it.
-        if (header != null) widget.headerStyle?.decoration != null ? header : pane(header),
-        ?notHere,
-        Expanded(child: transcript),
-        if (composer != null || widget.showContext != null)
-          // The footer is no pane of its own on glass: only the header and the message box are
-          // (`:is(.awr-chat__header, .awr-composer2)`).
-          Padding(
-            padding: footer,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (widget.showContext != null)
-                  Padding(
-                    padding: EdgeInsets.only(bottom: composer == null ? 0 : t.gap(8)),
-                    child: ContextMeter(
-                      usage: s.usage,
-                      usedTokens: s.usage.inputTokens,
-                      budgetTokens: widget.showContext! > 0 ? widget.showContext! : null,
-                      budget: s.budget,
-                      compactions: s.compactions,
-                      compacting: _compacting,
-                      onCompact: s.isRunning || remote
-                          ? null
-                          : () {
-                              setState(() => _compacting = true);
-                              unawaited(
-                                widget.controller.compact().whenComplete(() {
-                                  if (mounted) setState(() => _compacting = false);
-                                }),
-                              );
-                            },
+    // A host's readable column ([columnMaxWidth], the app's `.app .awr-chat__body` /
+    // `.awr-chat__footer`): on a wide chat the transcript and the composer keep to it, centred.
+    double insetFor(double width, double base) {
+      final column = widget.columnMaxWidth;
+      if (column == null) return 0;
+      return math.max(0, (width - column) / 2 - base);
+    }
+
+    final bodyBase = phone ? t.gap(10) : t.gap(16);
+    return LayoutBuilder(
+      builder: (context, box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A host that draws the header's own box ([ChatHeaderStyle.decoration], the app's pill)
+          // gets the glass on that box (`_header`), not a full-width pane behind it.
+          if (header != null) widget.headerStyle?.decoration != null ? header : pane(header),
+          ?notHere,
+          Expanded(child: transcriptOf(insetFor(box.maxWidth, bodyBase))),
+          if (composer != null || widget.showContext != null)
+            // The footer is no pane of its own on glass: only the header and the message box are
+            // (`:is(.awr-chat__header, .awr-composer2)`).
+            Padding(
+              padding:
+                  footer + EdgeInsets.symmetric(horizontal: insetFor(box.maxWidth, footer.left)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.showContext != null)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: composer == null ? 0 : t.gap(8)),
+                      child: ContextMeter(
+                        usage: s.usage,
+                        usedTokens: s.usage.inputTokens,
+                        budgetTokens: widget.showContext! > 0 ? widget.showContext! : null,
+                        budget: s.budget,
+                        compactions: s.compactions,
+                        compacting: _compacting,
+                        onCompact: s.isRunning || remote
+                            ? null
+                            : () {
+                                setState(() => _compacting = true);
+                                unawaited(
+                                  widget.controller.compact().whenComplete(() {
+                                    if (mounted) setState(() => _compacting = false);
+                                  }),
+                                );
+                              },
+                      ),
                     ),
-                  ),
-                ?composer,
-              ],
+                  ?composer,
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
