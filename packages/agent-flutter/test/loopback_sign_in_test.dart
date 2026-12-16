@@ -101,6 +101,34 @@ void main() {
       expect((await l.answer).queryParameters['code'], 'c');
     });
 
+    test('guard: a second answer while the first is still being answered is refused', () async {
+      // The first answer is taken and then held (`onTaken`), so the second provably arrives
+      // while the listener is still open and the first is in flight.
+      final held = Completer<void>();
+      final taken = Completer<void>();
+      var calls = 0;
+      final l = await McpLoopbackRedirect.bind(
+        onTaken: () async {
+          calls += 1;
+          if (calls == 1) {
+            taken.complete();
+            await held.future;
+          }
+        },
+      );
+      addTearDown(l.close);
+      l.expect('s');
+      final url = l.redirectUri.replace(queryParameters: {'code': 'c', 'state': 's'});
+      final first = _get(url);
+      await taken.future;
+      final forged = l.redirectUri.replace(queryParameters: {'code': 'evil', 'state': 's'});
+      expect(await _get(forged), 400);
+      expect(calls, 1);
+      held.complete();
+      expect(await first, 200);
+      expect((await l.answer).queryParameters['code'], 'c');
+    });
+
     test('guard: a timeout gives the sign-in up and closes the listener', () async {
       final l = await McpLoopbackRedirect.bind(timeout: const Duration(milliseconds: 100));
       l.expect('s');

@@ -93,6 +93,8 @@ test('guard: nothing else is redirected or rewritten - an unknown path stays a 4
     '/app-flutter/x',
     '/app-flutter/chat/x',
     '/app-flutter/auth.html',
+    '/app-flutter/oauth-native',
+    '/app-flutter/oauth-native.html',
     '/app-flutter/assets/missing.js',
     // The Flutter app's old address: moved to /app-flutter/ with no redirect (the owner's call).
     '/demo-flutter/',

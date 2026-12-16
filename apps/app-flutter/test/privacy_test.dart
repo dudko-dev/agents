@@ -196,7 +196,10 @@ void main() {
     testWidgets('an MCP server is asked about too, by its address', (tester) async {
       final h = await harness(tester);
       final rec = RecordingModel();
-      final mcp = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth');
+      final mcp = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
+      );
       await pumpApp(tester, h, servers: mcp, alter: recordInto(rec));
       await tester.runAsync(
         () => mcp

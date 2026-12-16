@@ -251,7 +251,9 @@ unscoped store answering nothing, a ref two providers share, the record's shape)
 parser (links only http(s) / mailto never decoded, workspace paths decoded before the check, a
 link's words hold no link, raw HTML as text), and MCP's (headers and tokens in the vault bound to
 the server's address, https only for credentials, an enterprise provider only for its own address
-and its token forgotten with the server, only the app's own redirect read back, secrets
+and its token forgotten with the server, only the app's own redirect read back (scheme, host, port
+and path; an https app link's exact host and path handed to the system sheet, an https callback
+refused below iOS 17.4 / macOS 14.4 - `test/app_link_sign_in_test.dart`), secrets
 deleted with the server, the host's rules over the servers'; the question card: the server's text
 plain, the form checked before it is sent and sent once, an unsafe link never offered, a new
 question from an empty form, the queue cancelled on a stop and on dispose; the skill consent card:

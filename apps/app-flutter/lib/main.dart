@@ -48,19 +48,6 @@ import 'oauth_client.dart';
 import 'backup/pick.dart';
 import 'skills/pick.dart';
 
-/// Where the MCP OAuth sign-in comes back: the web build's `auth.html` on this origin, an app
-/// scheme elsewhere (registered by the platform's flutter_web_auth_2 set-up).
-String _mcpRedirect() {
-  if (!kIsWeb) return 'dudkoagent://oauth';
-  final u = Uri.base.resolve('auth.html');
-  return Uri(
-    scheme: u.scheme,
-    host: u.host,
-    port: u.hasPort ? u.port : null,
-    path: u.path,
-  ).toString();
-}
-
 String? _option(String name) {
   final fromUrl = Uri.base.queryParameters[name];
   if (fromUrl != null && fromUrl.isNotEmpty) return fromUrl;
@@ -105,7 +92,9 @@ Future<void> runAgentApp({
   final words = loadAppLanguage(options['lang'] ?? _option('lang') ?? deviceLanguage());
   final db = await openAgentDatabase(name: databaseName);
   await words;
-  final redirect = _mcpRedirect();
+  // Where the MCP sign-in comes back (oauth_client.dart): the page's auth.html on the web, the
+  // app link on a phone, the loopback listener on a desktop - never a custom scheme.
+  final signIn = appMcpSignInFor(web: kIsWeb, platform: defaultTargetPlatform);
   final host = nativeDeviceHost();
   final runtime = deviceRuntime();
   runApp(
@@ -117,12 +106,13 @@ Future<void> runAgentApp({
         pdf: PdfrxTextEngine(),
         mcp: McpServers(
           vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
-          redirectUrl: redirect,
+          redirectUrl: signIn.redirect,
+          loopbackSignIn: signIn.loopback,
           // Its own name to MCP servers (oauth_client.dart): its own client document on the
           // site and in the native builds; elsewhere it registers under that name.
           clientName: appClientName,
           clientMetadata: appClientMetadata,
-          clientMetadataUrl: appClientMetadataUrlFor(redirect),
+          clientMetadataUrl: appClientMetadataUrlFor(signIn.redirect),
           appsSupported: appMcpAppsSupported(Distribution.current),
         ),
         // A model ON this device. Off the web: llama.cpp with the picker of small models (a

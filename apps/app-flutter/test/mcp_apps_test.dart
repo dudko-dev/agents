@@ -73,7 +73,10 @@ void main() {
     });
 
     test('the host: that page, that origin, the agent\'s consent gate and model', () {
-      final servers = McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth');
+      final servers = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
+      );
       addTearDown(servers.dispose);
       final c = LocalAgentController(AgentConfig(model: _Model()), autoStart: false);
       addTearDown(c.dispose);

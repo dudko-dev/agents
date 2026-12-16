@@ -472,7 +472,14 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         its own (<code>/oauth/app-flutter.json</code> on the web,
         <code>/oauth/app-flutter-native.json</code> on Android, iOS and desktops), and the Chrome
         extension its own (<code>/oauth/chrome.json</code>), that the server's
-        sign-in service reads; they carry nothing about you.
+        sign-in service reads; they carry nothing about you. When the app signs in to an MCP server,
+        the sign-in comes back to the app: on a computer through an address on that computer only
+        (<code>127.0.0.1</code>), on a phone through an address on this site
+        (<code>/app-flutter/oauth-native</code>) that your phone hands straight to the app - the
+        page there is opened only when the app is not installed, loads nothing and keeps nothing.
+        Your phone's system checks that the app may take that address by reading two public files
+        of this site (<code>/.well-known/apple-app-site-association</code>,
+        <code>/.well-known/assetlinks.json</code>), which name the app and nothing about you.
       </p>
 
       <h2 id="support-chat">The support chat on this site</h2>

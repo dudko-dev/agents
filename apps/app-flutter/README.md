@@ -140,11 +140,16 @@ has (the app's Voice is not here yet):
   Agent by dudko.dev": the name it registers under (and tells the server it connects to), and at
   https://agent.dudko.dev/app-flutter/ its own client document,
   `https://agent.dudko.dev/oauth/app-flutter.json`, which a server that reads such documents
-  takes as its client ID (`lib/oauth_client.dart`). On Android, iOS, macOS, Linux and Windows the
-  sign-in comes back to the app's own scheme, `dudkoagent://oauth`, the one redirect of a native
-  document of its own, `https://agent.dudko.dev/oauth/app-flutter-native.json` - so a server whose
-  sign-in service takes only such documents (no registration) works there too. A server that reads
-  no such documents gets a registration, on every platform.
+  takes as its client ID (`lib/oauth_client.dart`). The other builds have a document of their own,
+  `https://agent.dudko.dev/oauth/app-flutter-native.json` - so a server whose sign-in service takes
+  only such documents (no registration) works there too - with two ways back and no custom scheme
+  (any app could claim one): on Linux, Windows and macOS the sign-in page opens in the system
+  browser and comes back to the app on `http://127.0.0.1:<port>/callback` (RFC 8252's loopback
+  redirect); on Android and iOS it opens in the system's sign-in sheet and comes back through the
+  app link `https://agent.dudko.dev/app-flutter/oauth-native` (an Android App Link, an iOS
+  Universal Link). On iOS that needs iOS 17.4 or newer: below it the app says so instead of
+  opening a sheet that could not come back. A server that reads no such documents gets a
+  registration, on every platform.
   A server's apps (MCP Apps: "Its apps" in the add form, off until turned on, where the build
   has them - `lib/mcp_apps.dart`) are drawn in the answer: on the web in a frame, on Android, iOS and
   macOS in a web view (none in the iOS / macOS store builds), on Linux and Windows in a window of its own (the frame says so; closing
@@ -910,11 +915,15 @@ own needs yours).
 What the platform folders set for the plugins:
 
 - **Android** (`android/app/src/main/AndroidManifest.xml`): `flutter_web_auth_2`'s
-  `CallbackActivity` for the MCP sign-in's redirect scheme (`dudkoagent`, the same as
-  `lib/main.dart`'s), and `android:allowBackup="false"` (`flutter_secure_storage`: the vault's keys
+  `CallbackActivity` for the MCP sign-in's App Link - exactly
+  `https://agent.dudko.dev/app-flutter/oauth-native`, `autoVerify` (verified against the site's
+  `/.well-known/assetlinks.json`) -, and `android:allowBackup="false"` (`flutter_secure_storage`: the vault's keys
   never leave the device, so a restored backup could not be read).
+- **iOS** (`ios/Runner/Runner.entitlements`): Associated Domains, `applinks:agent.dudko.dev`
+  and `webcredentials:agent.dudko.dev` - the MCP sign-in's Universal Link (the site's
+  `/.well-known/apple-app-site-association`).
 - **macOS** (`macos/Runner/*.entitlements`): the sandbox with `network.client` (the provider, the
-  server, the web views) and `files.user-selected.read-write` (`file_picker`: attach a file, save
+  server, the web views), `network.server` (the MCP sign-in's loopback listener, 127.0.0.1 only) and `files.user-selected.read-write` (`file_picker`: attach a file, save
   one).
 - **iOS**: nothing beyond the template (a custom scheme needs no entry for
   `ASWebAuthenticationSession`).
@@ -1058,6 +1067,16 @@ only the Runner's Release xcconfig includes - git-ignored). The App Store Connec
 (Users and Access → Integrations → App Store Connect API, the App Manager role; the `.p8` downloads
 once) is used for the upload only (`xcrun altool --upload-app`); without it the signed `.ipa` /
 `.pkg` stays in the run's artifacts. Nothing is ever submitted for review.
+
+**The MCP sign-in's app link** (`https://agent.dudko.dev/app-flutter/oauth-native`): the iOS app
+claims Associated Domains (`ios/Runner/Runner.entitlements`), so the App ID `dev.dudko.agent` has
+the Associated Domains capability and `IOS_PROFILE` is a profile made after it was turned on - the
+iOS job stops with an error naming it when the profile lacks it. The site vouches for the app from
+`app-links.json` here: `appleTeamId` (the Team ID) publishes
+`/.well-known/apple-app-site-association`, `androidSha256CertFingerprints` (Play Console → App
+integrity → App signing: the app signing key's SHA-256 AND the upload key's, as `AA:BB:...`)
+publishes `/.well-known/assetlinks.json`. While one is empty its file is not published (the site's
+build says so) and that platform's sign-in cannot come back to the app.
 
 Before a submission the store listings need what only the owner can give: the privacy answers
 (Play's Data safety, Apple's App Privacy - "no data collected" matches the manifests), the content

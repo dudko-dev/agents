@@ -191,7 +191,11 @@ Future<DemoAppState> pumpApp(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final mcp =
-      servers ?? McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth');
+      servers ??
+      McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
+      );
   final print = debugPrint;
   debugPrint = (String? message, {int? wrapWidth}) => h.logs.add('$message');
   addTearDown(() => debugPrint = print);
@@ -1974,7 +1978,7 @@ void main() {
     // consent gate while MCP is on.
     final servers = McpServers(
       vault: MemoryVaultForTests(),
-      redirectUrl: 'dudkoagent://oauth',
+      redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
       httpClient: MockClient((_) async => http.Response('', 500)),
     );
     await tester.runAsync(() async {

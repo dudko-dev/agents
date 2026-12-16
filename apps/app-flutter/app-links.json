@@ -1,0 +1,9 @@
+{
+  "_readme": "The app's identities that the site's /.well-known files vouch for (apps/site/scripts/app-links.mjs). Fill in only values you can prove: appleTeamId from the Apple developer account (Membership: Team ID, the APPLE_TEAM_ID release secret); androidSha256CertFingerprints from Play Console -> App integrity -> App signing (the app signing key's SHA-256, AND the upload key's), as AA:BB:... While a value is empty its file is not published and the site's build says so.",
+  "host": "agent.dudko.dev",
+  "path": "/app-flutter/oauth-native",
+  "appleTeamId": "AXPDBHC8GK",
+  "appleBundleId": "dev.dudko.agent",
+  "androidPackage": "dev.dudko.agent",
+  "androidSha256CertFingerprints": []
+}
