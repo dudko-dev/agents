@@ -1468,8 +1468,8 @@ A part that fails a check is left out whole and said so; the rest can still be r
   and counted.
 - **Settings** and **model choices** are the backup's.
 
-**A backup of the Flutter app** (AI Agent by dudko.dev on Android, iOS, the desktop and
-https://agent.dudko.dev/app-flutter/; its format `agent.dudko.dev/flutter-demo-backup`, version 1)
+**A backup of the Flutter app** (AI Agent by dudko.dev on Android, iOS, the desktop and the
+web; its format `agent.dudko.dev/flutter-demo-backup`, version 1)
 is restored here too, with the same dialog: its keys open with ITS passphrase (the same scheme,
 bound to its format and the backup's id). Each part is mapped to this app's shape and then
 checked by the same checks as a part of this app's own backup - a part that fails is left out
