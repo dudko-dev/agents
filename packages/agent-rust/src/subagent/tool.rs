@@ -145,6 +145,15 @@ pub enum SubagentIsolation {
     },
     /// Somewhere else (`'remote'`): nothing of a config, and no host tool, crosses.
     Remote { dispatch: RemoteSubagentDispatch },
+    /// In a worker (the Node core's `'worker'`, its default): an agent built from `config` on a
+    /// thread and a tokio runtime of its own, talking to the calling run only by messages
+    /// (`subagent/worker.rs`). `config` must carry no host hook - no tools, no model object, no
+    /// function ([`crate::subagent::worker::assert_worker_safe_config`]); `tools` are host tools
+    /// the child calls through the channel, run here in the calling run.
+    Worker {
+        config: Box<AgentConfig>,
+        tools: Option<ToolSet>,
+    },
 }
 
 /// `ISubagentToolOptions`.
@@ -181,6 +190,23 @@ impl SubagentToolOptions {
             name,
             description,
             SubagentIsolation::InProcess {
+                config: Box::new(config),
+                tools: None,
+            },
+        )
+    }
+
+    /// A child in a worker (its own thread and runtime), built from `config`. The Node core's
+    /// default isolation; Rust has no default, so the constructor names it.
+    pub fn worker(
+        name: impl Into<String>,
+        description: impl Into<String>,
+        config: AgentConfig,
+    ) -> Self {
+        Self::with(
+            name,
+            description,
+            SubagentIsolation::Worker {
                 config: Box::new(config),
                 tools: None,
             },
@@ -320,6 +346,14 @@ fn pick_profile<'a>(
 }
 
 fn validate(opts: &SubagentToolOptions) -> Result<()> {
+    // A worker's config crosses into its thread: no host hook in it (the Node core checks it
+    // when the tool is made, and a profile's config at the call).
+    if let SubagentIsolation::Worker { config, .. } = &opts.isolation {
+        crate::subagent::worker::assert_worker_safe_config(
+            config,
+            &format!("subagent \"{}\": config", opts.name),
+        )?;
+    }
     if opts.name.is_empty() {
         return Err(config_error(
             "createSubagentTool: name is required".to_string(),
@@ -391,6 +425,7 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
         .map(|(n, p)| (n.clone(), p.description.clone()))
         .collect();
     let remote = matches!(opts.isolation, SubagentIsolation::Remote { .. });
+    let in_process = matches!(opts.isolation, SubagentIsolation::InProcess { .. });
     // The profiles are described in the tool's DESCRIPTION, not only on the schema property: a
     // prompted-mode model reads the catalogue and a one-line shape.
     let description = if names.is_empty() {
@@ -509,7 +544,8 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                     name.clone(),
                     spent.clone(),
                 );
-                let charge = matches!(opts.isolation, SubagentIsolation::InProcess { .. });
+                // An in-process or worker child's usage events are its spending as it happens.
+                let charge = !matches!(opts.isolation, SubagentIsolation::Remote { .. });
                 Arc::new(move |e: &EventEnvelope| {
                     waits.see(&e.event);
                     // A remote child's usage is charged once, from what dispatch returns: a
@@ -568,6 +604,45 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                                 + 1,
                         };
                         run_remote(&opts, dispatch, task, &cancel, forward.clone(), &emit).await
+                    }
+                    SubagentIsolation::Worker { config, tools } => {
+                        let base = (**config).clone();
+                        let child = match profile.as_ref().and_then(|(_, p)| p.apply.clone()) {
+                            Some(apply) => apply(base),
+                            None => base,
+                        };
+                        // What a profile laid over the config is checked again: it crosses too.
+                        if let Some((pname, _)) = &profile {
+                            crate::subagent::worker::assert_worker_safe_config(
+                                &child,
+                                &format!("subagent \"{name}\": profile \"{pname}\" config"),
+                            )?;
+                        }
+                        // The calling run's hooks in force, asked for the child's calls under
+                        // the root run's id.
+                        let limits = run.as_ref().and_then(|r| {
+                            r.shared
+                                .outer
+                                .shared_limits
+                                .clone()
+                                .map(|h| (h, r.shared.outer.root_run_id.clone()))
+                        });
+                        crate::subagent::worker::run_in_worker(
+                            &name,
+                            child,
+                            tools.as_ref(),
+                            &task,
+                            run.clone(),
+                            limits,
+                            &cancel,
+                            forward.clone(),
+                        )
+                        .await
+                        .map(|text| Outcome {
+                            text,
+                            charge: None,
+                            usage: *spent.lock().unwrap(),
+                        })
                     }
                 }
             };
@@ -628,7 +703,9 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
                             .usage()
                             .map(|u| remote_subagent_usage_of(Some(&u)))
                             .filter(|u| !usage_is_zero(u)),
-                        SubagentIsolation::InProcess { .. } => None,
+                        SubagentIsolation::InProcess { .. } | SubagentIsolation::Worker { .. } => {
+                            None
+                        }
                     };
                     if let (Some(spent), Some(run)) = (&spent, &run) {
                         run.add_usage(spent);
@@ -657,8 +734,9 @@ pub fn create_subagent_tool(opts: SubagentToolOptions) -> Result<AgentTool> {
         profiles: worker_profiles,
         remote,
     });
-    // In-process: the child's run replays from the journal, so the call runs again.
-    tool.journal_rerun = !remote;
+    // In-process: the child's run replays from the journal, so the call runs again. A remote
+    // or worker child keeps no journal of the calling run: its result is recorded.
+    tool.journal_rerun = in_process;
     Ok(tool)
 }
 

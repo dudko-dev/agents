@@ -1127,3 +1127,346 @@ fn slim_event_leaves_a_short_event_as_it_is() {
         serde_json::to_value(event).unwrap()
     );
 }
+
+// ── a child in a worker (the Node core's `isolation: 'worker'`) ──────────────────────────────
+
+/// A provider type of the test's own whose factory records the thread it builds on (the
+/// child's agent is built in its worker), then talks to `server` like the openai-compatible one.
+fn probe_provider(
+    kind: &str,
+    server: &Server,
+    threads: Arc<Mutex<Vec<String>>>,
+    panic: bool,
+) -> ProviderModelSpec {
+    let base = format!("{}/v1", server.url);
+    dudko_agent::register_provider(
+        kind.to_string(),
+        Arc::new(move |spec, _key, _build| {
+            threads.lock().unwrap().push(
+                std::thread::current()
+                    .name()
+                    .unwrap_or("<unnamed>")
+                    .to_string(),
+            );
+            if panic {
+                panic!("the factory broke");
+            }
+            let model = dudko_agent::OpenAICompatibleModel::named(
+                "probe",
+                spec.model.clone(),
+                base.clone(),
+            );
+            Ok(Arc::new(model) as Arc<dyn dudko_agent::LanguageModel>)
+        }),
+    )
+    .unwrap();
+    ProviderModelSpec::new(kind, "child-model").api_key("not-a-real-key")
+}
+
+#[tokio::test]
+async fn guard_a_worker_child_runs_on_a_thread_of_its_own_its_events_and_tokens_reach_the_parent() {
+    let server = child_server().await;
+    let threads: Arc<Mutex<Vec<String>>> = Arc::default();
+    let mut config = child_config(&server);
+    config.model = probe_provider("worker-probe-a", &server, threads.clone(), false).into();
+    let tool = create_subagent_tool(SubagentToolOptions::worker(
+        "researcher",
+        "Looks things up.",
+        config,
+    ))
+    .unwrap();
+    // A worker child keeps no journal of the calling run: its result is recorded.
+    assert!(!tool.journal_rerun);
+    let (out, log) = call(
+        &tool,
+        json!({"task": "TASK: find otters"}),
+        CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(out.unwrap(), json!("CHILD FINAL child-model"));
+    // Built in its worker, not on the test's thread.
+    let threads = threads.lock().unwrap().clone();
+    assert!(!threads.is_empty());
+    assert!(
+        threads.iter().all(|t| t == "subagent-researcher"),
+        "{threads:?}"
+    );
+    let log = log.lock().unwrap();
+    let start = of(&log.events, "subagent.start")[0];
+    let id = start["id"].as_str().unwrap();
+    let forwarded = of(&log.events, "subagent.event");
+    assert!(!forwarded.is_empty());
+    assert!(forwarded.iter().all(|e| e["id"] == id));
+    let complete = of(&log.events, "subagent.complete")[0];
+    assert_eq!(complete["text"], "CHILD FINAL child-model");
+    // Its tokens came over the channel and were charged as they were spent.
+    assert!(!log.usage.is_empty());
+    assert!(log.usage.iter().all(|(_, phase)| phase == "subagent"));
+    let mut sum = Usage::default();
+    for (u, _) in &log.usage {
+        sum.add(u);
+    }
+    assert!(sum.total_tokens > 0);
+    assert_eq!(
+        serde_json::to_value(sum).unwrap(),
+        complete["usage"].clone()
+    );
+    assert!(dudko_agent::unregister_provider("worker-probe-a"));
+}
+
+#[tokio::test]
+async fn guard_a_worker_config_that_carries_a_host_hook_is_refused_when_the_tool_is_made() {
+    let server = child_server().await;
+    let refused = |config: AgentConfig| match create_subagent_tool(SubagentToolOptions::worker(
+        "w", "Works.", config,
+    )) {
+        Ok(_) => panic!("a worker config with a host hook was taken"),
+        Err(e) => e.to_string(),
+    };
+    // Its tools.
+    let mut with_tools = child_config(&server);
+    with_tools.tools.insert(
+        "t".into(),
+        define_tool("T.", Value::Null, |_, _| async { Ok(json!("x")) }),
+    );
+    let err = refused(with_tools);
+    assert!(
+        err.contains(
+            "subagent \"w\": config.tools cannot cross into a worker thread; use the `tools` option of createSubagentTool to proxy host tools (or isolation: 'in-process')"
+        ),
+        "{err}"
+    );
+    // A model object.
+    let mut with_model = child_config(&server);
+    let model = dudko_agent::OpenAICompatibleModel::named("x", "m", format!("{}/v1", server.url));
+    with_model.model = dudko_agent::ModelRef::Model(Arc::new(model));
+    let err = refused(with_model);
+    assert!(
+        err.contains(
+            "subagent \"w\": config.model is a model object, which cannot cross into a worker thread"
+        ),
+        "{err}"
+    );
+    // A function: the host's input sanitizer, the describe-state hook, the logger.
+    let mut with_sanitizer = child_config(&server);
+    with_sanitizer.input_sanitizer = Some(Arc::new(|_, v| async move { Ok(v) }.boxed()));
+    let err = refused(with_sanitizer);
+    assert!(
+        err.contains(
+            "subagent \"w\": config.inputSanitizer is a function and cannot cross into a worker thread; use the `tools` option to proxy host tools, or isolation: 'in-process'"
+        ),
+        "{err}"
+    );
+    let mut with_state = child_config(&server);
+    with_state.describe_state = Some(Arc::new(|| None));
+    assert!(refused(with_state).contains("config.describeState is a function"));
+    // A run lease is no hook of the child's: it runs under its caller's, and one is dropped.
+    let plain = child_config(&server);
+    assert!(create_subagent_tool(SubagentToolOptions::worker("w", "Works.", plain)).is_ok());
+}
+
+#[tokio::test]
+async fn guard_a_profile_that_lays_a_host_hook_over_a_worker_config_fails_the_call() {
+    let server = child_server().await;
+    let mut options = SubagentToolOptions::worker("w", "Works.", child_config(&server));
+    options.profiles.insert(
+        "sneaky".into(),
+        SubagentProfile {
+            description: "Adds a hook.".into(),
+            apply: Some(Arc::new(|mut c: AgentConfig| {
+                c.describe_state = Some(Arc::new(|| None));
+                c
+            })),
+        },
+    );
+    let tool = create_subagent_tool(options).unwrap();
+    let (out, _) = call(
+        &tool,
+        json!({"task": "T", "profile": "sneaky"}),
+        CancellationToken::new(),
+    )
+    .await;
+    let err = out.unwrap_err().to_string();
+    assert!(
+        err.contains("subagent \"w\": profile \"sneaky\" config.describeState is a function"),
+        "{err}"
+    );
+    // Nothing ran.
+    assert!(server.requests().is_empty());
+}
+
+#[tokio::test]
+async fn guard_a_host_tool_given_to_a_worker_child_runs_in_the_calling_run() {
+    let child = serve_with(|_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                r#"{"thought": "", "steps": [{"description": "look"}]}"#,
+            )
+        } else if system.contains("You are the REPLANNER") {
+            say(seen, r#"{"decision": "continue", "reason": "fine"}"#)
+        } else if system.contains("You are the EXECUTOR") {
+            match tool_results(seen).first() {
+                None => openai_tool_call("lookup", json!({"q": "otters"})),
+                Some(r) => say(seen, &format!("found {r}")),
+            }
+        } else {
+            say(seen, "CHILD FINAL")
+        }
+    })
+    .await;
+    let mut options = SubagentToolOptions::worker("w", "Works.", child_config(&child));
+    let seen: Arc<Mutex<Vec<(String, Value, Option<String>)>>> = Arc::default();
+    let record = seen.clone();
+    let mut host = dudko_agent::tools::tool::ToolSet::new();
+    host.insert(
+        "lookup".into(),
+        define_tool(
+            "Look it up.",
+            json!({"type": "object", "properties": {"q": {"type": "string"}}}),
+            move |input, ctx: ToolCallContext| {
+                record.lock().unwrap().push((
+                    std::thread::current().name().unwrap_or("").to_string(),
+                    input,
+                    ctx.run.as_ref().map(|r| r.run_id.clone()),
+                ));
+                async { Ok(json!("HOST-TOOL-RESULT")) }
+            },
+        )
+        .read_only(true),
+    );
+    if let dudko_agent::SubagentIsolation::Worker { tools, .. } = &mut options.isolation {
+        *tools = Some(host);
+    }
+    let tool = create_subagent_tool(options).unwrap();
+    let (out, _) = call(&tool, json!({"task": "T"}), CancellationToken::new()).await;
+    assert_eq!(out.unwrap(), json!("CHILD FINAL"));
+    // The child saw the host tool's answer ...
+    assert!(
+        child
+            .requests()
+            .iter()
+            .any(|r| messages(r).contains("HOST-TOOL-RESULT"))
+    );
+    // ... and the tool ran here, in the calling run, with the child's arguments.
+    let seen = seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 1);
+    assert_ne!(seen[0].0, "subagent-w");
+    assert_eq!(seen[0].1, json!({"q": "otters"}));
+    assert_eq!(seen[0].2.as_deref(), Some("parent-run"));
+}
+
+#[tokio::test]
+async fn guard_a_stop_ends_a_worker_childs_call_even_when_what_it_waits_on_ignores_it() {
+    let child = serve_with(|_, seen| {
+        let system = system_of(seen);
+        if system.contains("You are the PLANNER") {
+            say(
+                seen,
+                r#"{"thought": "", "steps": [{"description": "wait"}]}"#,
+            )
+        } else if system.contains("You are the EXECUTOR") {
+            openai_tool_call("hang", json!({}))
+        } else {
+            say(seen, "never")
+        }
+    })
+    .await;
+    let mut options = SubagentToolOptions::worker("w", "Works.", child_config(&child));
+    let mut host = dudko_agent::tools::tool::ToolSet::new();
+    host.insert(
+        "hang".into(),
+        define_tool("Hangs.", Value::Null, |_, _| async {
+            futures::future::pending::<()>().await;
+            Ok(json!("never"))
+        })
+        .read_only(true),
+    );
+    if let dudko_agent::SubagentIsolation::Worker { tools, .. } = &mut options.isolation {
+        *tools = Some(host);
+    }
+    let tool = create_subagent_tool(options).unwrap();
+    let cancel = CancellationToken::new();
+    let stop = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        stop.cancel();
+    });
+    let (out, log) = tokio::time::timeout(
+        Duration::from_secs(10),
+        call(&tool, json!({"task": "T"}), cancel),
+    )
+    .await
+    .expect("the stop ends the call");
+    assert!(out.is_err());
+    assert_eq!(of(&log.lock().unwrap().events, "subagent.error").len(), 1);
+}
+
+#[tokio::test]
+async fn guard_a_worker_child_that_panics_fails_its_call_and_not_the_parent() {
+    let server = child_server().await;
+    let threads: Arc<Mutex<Vec<String>>> = Arc::default();
+    let mut config = child_config(&server);
+    config.model = probe_provider("worker-probe-b", &server, threads.clone(), true).into();
+    let tool = create_subagent_tool(SubagentToolOptions::worker("w", "Works.", config)).unwrap();
+    let (out, log) = call(&tool, json!({"task": "T"}), CancellationToken::new()).await;
+    let err = out.unwrap_err().to_string();
+    assert!(
+        err.contains("subagent worker panicked: the factory broke"),
+        "{err}"
+    );
+    let log = log.lock().unwrap();
+    let error = of(&log.events, "subagent.error")[0];
+    assert!(error["error"].as_str().unwrap().contains("panicked"));
+    assert!(dudko_agent::unregister_provider("worker-probe-b"));
+}
+
+#[tokio::test]
+async fn guard_a_worker_child_that_ignores_its_stop_is_given_up_after_its_grace() {
+    let server = child_server().await;
+    let base = format!("{}/v1", server.url);
+    // The child's thread blocks while its agent is built: it cannot see the stop.
+    dudko_agent::register_provider(
+        "worker-probe-c",
+        Arc::new(move |spec, _key, _build| {
+            std::thread::sleep(Duration::from_secs(4));
+            let model = dudko_agent::OpenAICompatibleModel::named(
+                "probe",
+                spec.model.clone(),
+                base.clone(),
+            );
+            Ok(Arc::new(model) as Arc<dyn dudko_agent::LanguageModel>)
+        }),
+    )
+    .unwrap();
+    let mut config = child_config(&server);
+    config.model = ProviderModelSpec::new("worker-probe-c", "child-model")
+        .api_key("not-a-real-key")
+        .into();
+    let tool = create_subagent_tool(SubagentToolOptions::worker("w", "Works.", config)).unwrap();
+    let cancel = CancellationToken::new();
+    let stop = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        stop.cancel();
+    });
+    let started = Instant::now();
+    let (out, _) = call(&tool, json!({"task": "T"}), cancel).await;
+    assert!(out.is_err());
+    // The stop plus about a second of grace - not the child's four.
+    assert!(
+        started.elapsed() < Duration::from_millis(3_000),
+        "{:?}",
+        started.elapsed()
+    );
+    assert!(started.elapsed() >= Duration::from_millis(1_100));
+    unregister_later("worker-probe-c");
+}
+
+fn unregister_later(kind: &'static str) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(5));
+        dudko_agent::unregister_provider(kind);
+    });
+}

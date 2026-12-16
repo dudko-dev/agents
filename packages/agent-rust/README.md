@@ -486,6 +486,23 @@ parent.tools.insert("research".into(), create_subagent_tool(researcher)?);
   config at each call; `SubagentIsolation::InProcess { tools }` are host tools merged into the
   child's own. A child whose config has `ask_user` asks through the CALLING run's channel (its
   handler, count and cap), the question marked with the child (`subagent`).
+- **In a worker** (`SubagentToolOptions::worker`; the Node core's `isolation: 'worker'`, its
+  default - Rust has no default, the constructor names it): the child is an agent built from its
+  config on a thread of its own (`subagent-<name>`) with a tokio runtime of its own, at each
+  call; nothing is shared with the calling run but messages. Its events come back over a channel
+  (and its tokens are charged as they are spent, as in process); its calls of the host's tools
+  (`SubagentIsolation::Worker { tools }`) cross the channel and run HERE, in the calling run;
+  each of its model calls asks the calling run's `shared_limits` over the channel, under the root
+  run's id (the Node core's `model-call` / `model-call-end`). A stop is the shared cancel token,
+  after which the child has a second to unwind before the call gives up on it; a child that
+  panics fails its call, never the parent. The config must carry no host hook - no `tools`, no
+  model object (`ModelRef::Model`, a stage's or a tier's, a media model), no function
+  (`describe_state`, `input_sanitizer`, `logger`, `persistence`, ...): it is refused when the
+  tool is made, and a profile's config at the call, in the Node core's words
+  (`assert_worker_safe_config`; a `run_lease` is dropped, as in process). The child sends its
+  requests with a fresh `reqwest::Client` (a client's pooled connections belong to the runtime
+  that opened them): the host's `http.client` settings do not cross. Its result is recorded in
+  the calling run's journal (not `journal_rerun`), as a remote child's is.
 - **Remote** (`SubagentToolOptions::remote(name, description, dispatch)`): `dispatch` gets the
   task (`RemoteSubagentTask`: id, name, profile, input, the parent run, the depth) and a context
   (`cancel`, `emit`) and resolves with `{ text, usage }`. Nothing of a config or a host tool
@@ -825,14 +842,15 @@ resume record (`Error::RunLease`, `lost: true`, after one `lease.lost` event wit
 worker may hold it. Every snapshot written under a lease names its owner (`leaseOwner`), so a
 store can refuse a write of anyone else. `ttl_ms` defaults to 30 000 (1 000 to 2 147 483 647);
 `owner` to a random id per agent (`Agent::lease_owner`); a lease that cannot work is refused by
-`create_agent`. A helper, a graph node and an in-process subagent run under their caller's
-lease: one in their config is dropped.
+`create_agent`. A helper, a graph node and an in-process or worker subagent run under their
+caller's lease: one in their config is dropped.
 
 `config.shared_limits` (`SharedLimits`: `before_model_call`, `after_model_call`): every
 language-model call asks first - the planner, the replanner, the executor and its tiers, the
 synthesizer, the compaction summaries, a graph's route call, a helper's, a node's and an
 in-process subagent's calls (those carry the root run's id, and ask the calling run's hooks when
-their own agent has none). `before_model_call` gets a `ModelCall` (`run_id`, `stage`,
+their own agent has none), and a worker subagent's (asked over its channel, under the root
+run's id). `before_model_call` gets a `ModelCall` (`run_id`, `stage`,
 `provider`, `model_id`, `estimated_input_tokens`, `max_output_tokens`) and may wait, or refuse:
 the call is never sent and fails with `Error::ModelCallRefused`, which nothing retries or
 escalates. `after_model_call` is told, once per call let through, what it used and whether it
@@ -1056,8 +1074,6 @@ it does not do, or does otherwise:
   is `failed`.
 - The body's deadline is 10 s from the head (the reference has one 30 s deadline for the whole
   request).
-- **Not ported from the Node core** that the gateway would carry: a subagent child in a worker
-  thread (in process or remote here).
 
 ## Not yet (later stages)
 
@@ -1077,11 +1093,10 @@ Nothing of these is in the public API, half-made or as a stub:
   person to hand a node to - as in the Node core).
 - **Of the gateway**: an orchestrated turn's graph as child workflows with a stream per visit,
   and a store several processes share (see "What still differs from the Node gateway").
-  Of the shared limits: a subagent child's calls in a worker thread (the Node core asks the calling run's hooks over the worker's port; there is
-  no worker isolation here, and a remote dispatch is the host's - the Node core asks no hooks
-  for it either).
-- Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):
-  a child here runs in process or remote.
+- Of host-defined subagents in a worker: the Node core's `tool-wait` message (while a host
+  tool the child called runs in the calling run, the child's clock follows the calling run's,
+  so a step's time limit stands still while that run waits for a person): the child's clock
+  here runs on.
 - Of the media stack: xAI's and an OpenAI-compatible server's speech and transcription (the
   Node core has none either), and a reference picture or a generated one made to fit by the
   crate itself (`media.fit_reference` is the host's function, as in the Node core: without

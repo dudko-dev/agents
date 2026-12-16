@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::Semaphore;
 
 pub mod tool;
+pub mod worker;
 
 pub use tool::{
     REMOTE_SUBAGENT_LIMITS, RemoteSubagentContext, RemoteSubagentDispatch, RemoteSubagentLimits,
@@ -30,6 +31,7 @@ pub use tool::{
     clip_subagent_text, create_subagent_tool, remote_subagent_event_of, remote_subagent_usage_of,
     slim_event,
 };
+pub use worker::assert_worker_safe_config;
 
 pub const SPAWN_SUBAGENT_TOOL: &str = "spawn_subagent";
 pub const SUBAGENT_MAX_DEPTH_LIMIT: u32 = 4;
