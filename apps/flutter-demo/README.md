@@ -97,8 +97,24 @@ has (the app's Voice is not here yet):
   app's own results by `test/local_search_test.dart`; `tool/gen_search_text.mjs` writes the fold
   table and the cases from the app). Every result is marked as data, its lines cleaned; the chat
   the run is in is left out. Unlike the app's, the index lives in memory and is brought up to date
-  when a search asks, words come from the app's fallback rule (no word segmentation in Dart), and
-  "Search by meaning" is not here.
+  when a search asks, and words come from the app's fallback rule (no word segmentation in Dart).
+  - **Search by meaning** (under it, off until you turn it on), as the app's: each part of the
+    index (cut at 2,000 characters) made into a vector by a connected provider's embedding model
+    with its own key - Google (`gemini-embedding-*`, 768 numbers), OpenAI (`text-embedding-3-*`
+    at 768, or `ada-002`), OpenRouter (a paid multilingual model by default, any of its embedding
+    models by choice) or Qwen (`text-embedding-v3` / `v4`) - and a search ranked by words and by
+    meaning together (reciprocal rank fusion); a hit found only by meaning is marked
+    `"match": "meaning"` for the model. Settings says who would receive the text and what the
+    index would cost before it is on, and turning it on first asks you to allow that provider
+    (Settings → App and data → Your data): nothing is sent before, and the embedder asks again
+    before every request. The provider and model saved then are the only ones used: if either is
+    gone it turns itself off and says why, never picking another. The work runs in the
+    background within the app's bounds (20 requests and 30,000 tokens a minute, 8,000 vectors, a
+    quota answer waited out three times), with its progress, Stop / Resume and Try again; a
+    search's own embedding is counted in the run's usage. The vectors stay on the device, kept
+    by the text they were made from (so a part whose text is the same is never sent again);
+    another model deletes them and starts again, and turning it off deletes them all. Unlike the
+    app's, there is no model on the device for it.
 - **Skills**: the app's section - your skills and the built-in ones, each a switch, View (its text
   and files) and Delete. "Add a skill" takes a `.md`, a `.zip` or Anthropic's `.skill` file: read
   by the demo's own ZIP reader (`lib/skills/unzip.dart`: no links, no absolute or `..` names, no

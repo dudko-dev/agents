@@ -98,7 +98,11 @@ class AgentSettingsPanel extends StatefulWidget {
     this.pickSkillFile,
     this.onOpenLink,
     this.showMcpApps = true,
+    this.semantic,
   });
+
+  /// "Search by meaning", under the index's switch while the index is on (null: not offered).
+  final Widget? semantic;
 
   /// The MCP apps switch (none in a store build on iOS / macOS: `distribution.dart`).
   final bool showMcpApps;
@@ -426,7 +430,8 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   /// The memory's index (the app's `LocalSearch`, under the notes and lessons): what is searched,
   /// that the index is on this device only and free, and the switch (on by default). Off: no
-  /// search tools, and the index holds nothing. ("Search by meaning" is not in the demo.)
+  /// search tools, and the index holds nothing. Under it, with the index on, "Search by
+  /// meaning" ([AgentSettingsPanel.semantic]).
   Widget _localSearch() {
     final on = _s.localSearch;
     return AppSection(
@@ -447,6 +452,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             'Off: the assistant cannot search your files and chats, and the index is deleted from '
             'this device. Turn it on to build it again.',
           ),
+        if (on && widget.semantic != null) widget.semantic!,
       ],
     );
   }
