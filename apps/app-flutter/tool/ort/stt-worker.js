@@ -50,9 +50,21 @@ const runtime = async () => {
   return bytes
 }
 
-// The parts a model of the catalogue has (lib/speech/stt_catalog.dart; test/stt_worker_test.dart
-// holds the two lists equal): anything else is refused before a byte is read.
-const PARTS = ['encoder', 'decoder', 'model', 'preprocessor', 'decoder_joint', 'joint']
+// The parts a model of the catalogues has (lib/speech/stt_catalog.dart, and the models whose loop
+// the page runs over this worker: the Decisions role's classifier, lib/decisions/decision_catalog.dart,
+// and pictures, lib/pictures/picture_catalog.dart; test/stt_nemo_test.dart holds the lists equal):
+// anything else is refused before a byte is read.
+const PARTS = [
+  'encoder',
+  'decoder',
+  'model',
+  'preprocessor',
+  'decoder_joint',
+  'joint',
+  'text',
+  'unet',
+  'vae',
+]
 
 const sessions = {}
 const kept = new Map()

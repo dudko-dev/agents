@@ -233,8 +233,14 @@ class DemoSettings {
   /// The model may ask ONE closed question with buttons (`ask_user`).
   bool get askUser => _v('askUser');
 
-  /// The decision model answers the replanner's continue / finish. Needs a Google key.
+  /// The decision model answers the replanner's continue / finish. Needs a Google key - or, with
+  /// [decisionBy] 'device', the classifier on this device (nothing sent; it also answers the
+  /// triage, `planning: 'auto'`).
   bool get decision => _v('decision');
+
+  /// Who answers the decisions: 'google' (Google's small decision model, with its key) or
+  /// 'device' (the classifier downloaded to this device).
+  String get decisionBy => _v('decisionBy');
 
   bool get showToolCalls => _v('showToolCalls');
   bool get showUsage => _v('showUsage');
@@ -314,6 +320,7 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'helpers': true,
   'askUser': true,
   'decision': true,
+  'decisionBy': 'google',
   'showToolCalls': true,
   'showUsage': true,
   'history': true,
@@ -414,7 +421,9 @@ bool _valid(String key, Object? value) => switch (key) {
   'searchProvider' => value == '' || _oneOf(value, searchProviderIds),
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
-  'imageProvider' => value == '' || _oneOf(value, imageProviderIds),
+  // A provider of pictures, or 'device': the model of pictures on this device.
+  'imageProvider' => value == '' || value == 'device' || _oneOf(value, imageProviderIds),
+  'decisionBy' => _oneOf(value, const ['google', 'device']),
   'semanticProvider' =>
     value == '' || _oneOf(value, const ['google', 'openai', 'openrouter', 'qwen', 'device']),
   'semanticModel' => value is String && value.length <= 200 && findSecret(value) == null,

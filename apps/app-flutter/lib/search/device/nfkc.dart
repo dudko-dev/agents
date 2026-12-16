@@ -4,6 +4,7 @@
 // algorithm over them - full compatibility decomposition (Hangul by its formula), the canonical
 // order of the combining marks, then canonical composition.
 
+import 'nfd.g.dart';
 import 'nfkc.g.dart';
 
 const _sBase = 0xac00, _lBase = 0x1100, _vBase = 0x1161, _tBase = 0x11a7;
@@ -13,18 +14,25 @@ const _nCount = _vCount * _tCount, _sCount = _lCount * _nCount;
 int _rank(int cp) => combiningRank[cp] ?? 0;
 
 /// [text] in Unicode Normalization Form KC.
-String nfkc(String text) {
+String nfkc(String text) => _composed(text, nfkdTable);
+
+/// [text] in Unicode Normalization Form C (what the CLIP tokenizer of pictures on this device
+/// applies first: `String.prototype.normalize('NFC')`) - the canonical decompositions of
+/// `nfd.g.dart` (`tool/gen_device_extras.mjs`), then the same composition.
+String nfc(String text) => _composed(text, nfdTable);
+
+String _composed(String text, Map<int, String> table) {
   // Nothing below U+0300 composes, and what decomposes there is in the table.
   var plain = true;
   for (final c in text.codeUnits) {
-    if (c >= 0x300 || nfkdTable.containsKey(c)) {
+    if (c >= 0x300 || table.containsKey(c)) {
       plain = false;
       break;
     }
   }
   if (plain) return text;
 
-  final d = _decomposed(text);
+  final d = _decomposed(text, table);
 
   // Compose.
   if (d.isEmpty) return '';
@@ -50,13 +58,16 @@ String nfkc(String text) {
 /// [text] in Unicode Normalization Form KD (what a `tokenizer.json`'s NFKD step applies).
 String nfkd(String text) {
   for (final c in text.codeUnits) {
-    if (c >= 0x300 || nfkdTable.containsKey(c)) return String.fromCharCodes(_decomposed(text));
+    if (c >= 0x300 || nfkdTable.containsKey(c)) {
+      return String.fromCharCodes(_decomposed(text, nfkdTable));
+    }
   }
   return text;
 }
 
-/// The full compatibility decomposition of [text], its marks in the canonical order.
-List<int> _decomposed(String text) {
+/// The full decomposition of [text] by [table] (compatibility or canonical), its marks in the
+/// canonical order.
+List<int> _decomposed(String text, Map<int, String> table) {
   final d = <int>[];
   for (final cp in text.runes) {
     final s = cp - _sBase;
@@ -67,7 +78,7 @@ List<int> _decomposed(String text) {
       if (t != 0) d.add(_tBase + t);
       continue;
     }
-    final m = nfkdTable[cp];
+    final m = table[cp];
     if (m == null) {
       d.add(cp);
     } else {
