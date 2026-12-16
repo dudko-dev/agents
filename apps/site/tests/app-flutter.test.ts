@@ -153,12 +153,23 @@ test('guard: headers - Flutter’s unhashed files are revalidated, never immutab
   assert.doesNotMatch(rules.join('\n'), /Cross-Origin-(Opener|Embedder)-Policy/i)
 })
 
-test('guard: the OAuth redirect - the client document lists the page the app comes back to', () => {
+test('guard: the OAuth redirect - the app’s own client document lists the page it comes back to', () => {
   const redirect = `${SITE}/app-flutter/auth.html`
-  const cimd = JSON.parse(readFileSync(join(dist, 'oauth/client.json'), 'utf8'))
-  assert.ok(cimd.redirect_uris.includes(redirect))
+  const own = `${SITE}/oauth/app-flutter.json`
+  const cimd = JSON.parse(readFileSync(join(dist, 'oauth/app-flutter.json'), 'utf8'))
+  assert.equal(cimd.client_id, own)
+  assert.equal(cimd.client_name, 'AI Agent by dudko.dev')
+  assert.equal(cimd.client_uri, `${SITE}/app-flutter/`)
+  assert.deepEqual(cimd.redirect_uris, [redirect])
+  assert.equal(cimd.token_endpoint_auth_method, 'none')
+  // The web demo's document is the demo's and Studio's only: never the app's page or name.
+  const demo = JSON.parse(readFileSync(join(dist, 'oauth/client.json'), 'utf8'))
+  assert.ok(!demo.redirect_uris.some((uri: string) => uri.includes('/app-flutter/')))
+  assert.notEqual(demo.client_name, cimd.client_name)
   const dart = read('apps/app-flutter/lib/oauth_client.dart')
-  assert.ok(dart.includes(`'${redirect}'`) && dart.includes(`'${SITE}/oauth/client.json'`))
+  assert.ok(dart.includes(`'${redirect}'`) && dart.includes(`'${own}'`))
+  assert.ok(!dart.includes(`'${SITE}/oauth/client.json'`))
+  assert.match(block('/oauth/app-flutter.json'), /Content-Type: application\/json/)
   // The page is there, hands the address back to this origin only, and is not for search.
   const auth = readFileSync(join(here, 'auth.html'), 'utf8')
   assert.match(auth, /name="robots" content="noindex"/)

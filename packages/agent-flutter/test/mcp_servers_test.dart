@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 import 'helpers/mcp_servers.dart';
 
@@ -267,6 +268,56 @@ void main() {
       },
     );
 
+    test('who the app is: its name in the registration and in initialize, its extra metadata; '
+        'the defaults without them', () async {
+      Future<(Map<String, Object?>, String?)> register({
+        String? clientName,
+        Map<String, Object?>? clientMetadata,
+      }) async {
+        final rec = _Recording();
+        addTearDown(rec.close);
+        final m = McpServers(
+          vault: MemoryVaultForTests(),
+          redirectUrl: _redirect,
+          loopbackSignIn: false,
+          httpClient: rec,
+          clientName: clientName ?? 'dudko-agent-flutter',
+          clientMetadata: clientMetadata,
+          browser: (url, _) async => '$_redirect?code=c-2&state=${url.queryParameters['state']}',
+        );
+        addTearDown(m.dispose);
+        await m.add(McpServerSpec(name: 'crm', url: mcp.url, auth: McpAuthKind.oauth));
+        await m.signIn('crm');
+        expect(m.server('crm')!.status, McpServerStatus.connected, reason: m.server('crm')!.error);
+        final reg = rec.bodies.where((b) => b.$1.path.endsWith('/register')).single.$2;
+        final init = rec.bodies
+            .map((b) => b.$2)
+            .firstWhere((b) => b['method'] == 'initialize', orElse: () => const {});
+        final info = (init['params'] as Map?)?['clientInfo'] as Map?;
+        return (reg, info?['name'] as String?);
+      }
+
+      final (own, ownName) = await register(
+        clientName: 'AI Agent by dudko.dev',
+        clientMetadata: {
+          'client_uri': 'https://agent.example/app/',
+          'logo_uri': 'https://agent.example/icon.png',
+        },
+      );
+      expect(own['client_name'], 'AI Agent by dudko.dev');
+      expect(own['client_uri'], 'https://agent.example/app/');
+      expect(own['logo_uri'], 'https://agent.example/icon.png');
+      expect(own['redirect_uris'], [_redirect]);
+      expect(own['token_endpoint_auth_method'], 'none');
+      expect(ownName, 'AI Agent by dudko.dev');
+
+      final (plain, plainName) = await register();
+      expect(plain['client_name'], 'dudko-agent-flutter');
+      expect(plain.containsKey('client_uri'), isFalse);
+      expect(plain.containsKey('logo_uri'), isFalse);
+      expect(plainName, 'dudko-agent-flutter');
+    });
+
     test('a callback to another address, or with a forged state, is never exchanged', () async {
       final before = ((await mcp.state())['grants'] as List).length;
       final foreign = McpServers(
@@ -413,4 +464,26 @@ void main() {
     q.dispose();
     expect((await q.handler(request, AbortController().signal)).action, 'cancel');
   });
+}
+
+/// An HTTP client that remembers the JSON bodies it sends (a registration, `initialize`).
+class _Recording extends http.BaseClient {
+  final _inner = http.Client();
+  final bodies = <(Uri, Map<String, Object?>)>[];
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    if (request is http.Request && request.body.isNotEmpty) {
+      try {
+        final body = jsonDecode(request.body);
+        if (body is Map<String, Object?>) bodies.add((request.url, body));
+      } on FormatException {
+        // Not JSON: a token request.
+      }
+    }
+    return _inner.send(request);
+  }
+
+  @override
+  void close() => _inner.close();
 }

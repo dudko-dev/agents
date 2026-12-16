@@ -532,7 +532,10 @@ connects what is on.
   another server on the same host, or one without headers at the same address is never sent them;
   `remove` deletes them.
 - **OAuth** is the Dart core's (PKCE, the client by metadata document or dynamic registration, the
-  state and the issuer checked, refresh): `signIn(name)` opens the authorization page in the
+  state and the issuer checked, refresh). Who the app is: `clientMetadataUrl` (its client ID
+  metadata document, where it hosts one), else a dynamic registration named `clientName` (default
+  `dudko-agent-flutter`; also the `clientInfo.name` the MCP server is told) with `clientMetadata`'s
+  extra fields (`client_uri`, `logo_uri`, ...). `signIn(name)` opens the authorization page in the
   platform's browser through `flutter_web_auth_2` (a system sheet on Android / iOS, a popup on the
   web) and reads only an address on the app's own `redirectUrl` when it comes back - a custom
   scheme (`dudkoagent://oauth`) on a device; on the web a page of the app's own origin

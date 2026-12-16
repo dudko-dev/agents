@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `McpServers(clientMetadata:)`: more of the app's client metadata for a dynamic registration
+  (`client_uri`, `logo_uri`, ...), added to what the Dart core's OAuth provider sends; null
+  (default) as before.
 - Glass: the history and Files panels blur what is behind them (the web's `backdrop-filter`) -
   over a narrow chat the transcript read through the Files panel. Beside a wide chat both panels
   open together, each with a key of its own (one key for both failed the chat's row).

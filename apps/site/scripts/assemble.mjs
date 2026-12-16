@@ -221,15 +221,14 @@ writeFileSync(resolve(dist, 'sitemap.xml'), xml)
 // The demo's OAuth client ID metadata document (CIMD, public/oauth/client.json): an authorization
 // server takes its address as the client's ID and sends the user back only to the addresses it
 // lists. It must name itself, and the pages that sign in to MCP servers with it - the demo and
-// Pipeline Studio, exactly the redirect address the React hooks compute there (origin + path), and
-// the Flutter app, whose sign-in comes back to its own auth.html (apps/app-flutter/lib/main.dart:
-// the page's base + `auth.html`; lib/oauth_client.dart names the document for that address only).
+// Pipeline Studio, exactly the redirect address the React hooks compute there (origin + path).
+// Nothing else: the Flutter app has a document of its own (below).
 const cimdUrl = `${SITE}/oauth/client.json`
 const cimdPath = resolve(dist, 'oauth/client.json')
 if (!existsSync(cimdPath))
   throw new Error('oauth/client.json (the demo’s CIMD) is missing from the build')
 const cimd = JSON.parse(readFileSync(cimdPath, 'utf8'))
-const redirects = ['/demo/', '/studio/', `${FLUTTER_BASE}auth.html`].map((path) => `${SITE}${path}`)
+const redirects = ['/demo/', '/studio/'].map((path) => `${SITE}${path}`)
 if (cimd.client_id !== cimdUrl) {
   throw new Error(`oauth/client.json: client_id must be its own address, ${cimdUrl}`)
 }
@@ -246,14 +245,37 @@ for (const client of ['demo', 'studio']) {
   }
 }
 
+// The Flutter app's CIMD (public/oauth/app-flutter.json): its own name ("AI Agent by dudko.dev"),
+// and its web build's sign-in page as its one redirect - the page's base + `auth.html`
+// (apps/app-flutter/lib/main.dart); lib/oauth_client.dart names the document for that address only.
+const flutterCimdUrl = `${SITE}/oauth/app-flutter.json`
+const flutterCimdPath = resolve(dist, 'oauth/app-flutter.json')
+if (!existsSync(flutterCimdPath))
+  throw new Error('oauth/app-flutter.json is missing from the build')
+const flutterCimd = JSON.parse(readFileSync(flutterCimdPath, 'utf8'))
+const flutterRedirects = [`${SITE}${FLUTTER_BASE}auth.html`]
+if (flutterCimd.client_id !== flutterCimdUrl) {
+  throw new Error(`oauth/app-flutter.json: client_id must be its own address, ${flutterCimdUrl}`)
+}
+if (flutterCimd.client_name !== 'AI Agent by dudko.dev') {
+  throw new Error('oauth/app-flutter.json: client_name must be the app’s, "AI Agent by dudko.dev"')
+}
+if (JSON.stringify(flutterCimd.redirect_uris) !== JSON.stringify(flutterRedirects)) {
+  throw new Error(`oauth/app-flutter.json: redirect_uris must be ${flutterRedirects.join(', ')}`)
+}
+if (flutterCimd.token_endpoint_auth_method !== 'none') {
+  throw new Error(
+    'oauth/app-flutter.json: a page holds no secret - token_endpoint_auth_method "none"',
+  )
+}
 const flutterOAuth = readFileSync(resolve(here, '../../app-flutter/lib/oauth_client.dart'), 'utf8')
-for (const address of [cimdUrl, `${SITE}${FLUTTER_BASE}auth.html`]) {
+for (const address of [flutterCimdUrl, ...flutterRedirects]) {
   if (!flutterOAuth.includes(`'${address}'`)) {
     throw new Error(`apps/app-flutter/lib/oauth_client.dart does not name ${address}`)
   }
 }
 if (!existsSync(resolve(dist, `.${FLUTTER_BASE}auth.html`))) {
-  throw new Error(`oauth/client.json lists ${FLUTTER_BASE}auth.html, which is not in the site`)
+  throw new Error(`oauth/app-flutter.json lists ${FLUTTER_BASE}auth.html, which is not in the site`)
 }
 
 // The VS Code extension's CIMD (public/oauth/vscode.json): names itself, the extension's two

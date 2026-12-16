@@ -134,7 +134,11 @@ has (the app's Voice is not here yet):
   only on this device), the protocol, no authorization, a header kept in the vault, or OAuth
   (Sign in opens the server's page in the browser; on the web it comes back through
   `web/auth.html`) - switch them off, connect again, set a rule per tool. Their tools go to an
-  agent on this device; their questions show as a card in the chat.
+  agent on this device; their questions show as a card in the chat. To a server the app is "AI
+  Agent by dudko.dev": the name it registers under (and tells the server it connects to), and at
+  https://agent.dudko.dev/app-flutter/ its own client document,
+  `https://agent.dudko.dev/oauth/app-flutter.json`, which a server that reads such documents
+  takes as its client ID (`lib/oauth_client.dart`).
 - **App and data**: the language (the chat's 33), the appearance - the app's four looks,
   Standard, Glass (the default), Paper and High contrast, each a combination of the package's
   presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who
@@ -188,7 +192,8 @@ on, a newer one is not guessed at); a key never is - keys are only in the vault.
 The web build is published at **https://agent.dudko.dev/app-flutter/**. `web/index.html` says
 what the page is before the app's first frame and to a reader that runs no script;
 `web/flutter_bootstrap.js` starts the app (no service worker); `web/auth.html` is where an MCP
-server's OAuth sign-in comes back. Served under another path, build it with that path:
+server's OAuth sign-in comes back - the one redirect address of the app's client document
+(`/oauth/app-flutter.json` on the site); anywhere else the app registers itself. Served under another path, build it with that path:
 `flutter build web --wasm --base-href /your/path/`.
 
 ## SQL tables
