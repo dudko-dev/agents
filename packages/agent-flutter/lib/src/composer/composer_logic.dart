@@ -176,6 +176,13 @@ List<T> filterCommands<T>(
   return [...starts, ...contains];
 }
 
+/// A file kept with a converted attachment when the message is sent (the React app's
+/// `keepSentAttachments`): a PDF's original, a long document's whole text. [name] is a file name
+/// under `/attachments/`; [content] a String (text) or a `Uint8List`. Where the attachment's text
+/// names `/attachments/<name>` and that path is taken, the text is made to name the free path the
+/// companion went to.
+typedef AttachmentCompanion = ({String name, Object content, String mediaType});
+
 /// Something attached to the next message (`ComposerAttachment`):
 /// - `text` - its content is inlined into the goal (works with every model);
 /// - `image` / `pdf` / `file` - sent to the model as a file part (a model that takes that kind).
@@ -191,6 +198,7 @@ class ComposerAttachment {
     this.path,
     this.note,
     this.converted = false,
+    this.companions = const [],
   }) : kind = kind ?? attachmentKindOf(mediaType, name),
        size = size ?? data?.length ?? (text != null ? _utf8Length(text) : null),
        id = id ?? '$name-${_ids++}';
@@ -206,8 +214,9 @@ class ComposerAttachment {
   /// Its size in bytes (`bytes`).
   final int? size;
 
-  /// Text content (kind 'text').
-  final String? text;
+  /// Text content (kind 'text'). Changed only where a companion went to another path than the
+  /// one it names (`saveAttachments`).
+  String? text;
 
   /// The bytes (kinds image / pdf / file).
   final Uint8List? data;
@@ -220,6 +229,10 @@ class ComposerAttachment {
 
   /// A text the host made (`convertFile`): it goes to the model as it is, never cut.
   final bool converted;
+
+  /// Files the host keeps with it when the message is SENT (`ConvertedFile.companions`): written
+  /// into the workspace right after it, all or nothing with the message's attachments.
+  final List<AttachmentCompanion> companions;
 
   /// What a message's chip keeps (the transcript's attachment).
   Json toJson() => {'name': name, 'mediaType': mediaType, 'size': ?size, 'path': ?path};

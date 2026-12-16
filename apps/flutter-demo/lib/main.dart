@@ -22,6 +22,8 @@ import 'device_models.dart';
 import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
 import 'engines/js.dart';
+import 'engines/pdf_engine.dart';
+import 'engines/pdf_licences.dart';
 import 'engines/sql.dart';
 import 'engines/speech_out.dart';
 import 'engines/recorder.dart';
@@ -68,6 +70,8 @@ Future<void> main() async {
   registerEngineLicences();
   registerSqlEngineLicences();
   registerJsEngineLicences();
+  // PDFium's notices (its libraries' too): the PDF engine, on every platform.
+  registerPdfLicences();
   final db = await openAgentDatabase(name: 'dudko-agent-demo.db');
   final redirect = _mcpRedirect();
   final host = nativeDeviceHost();
@@ -77,6 +81,8 @@ Future<void> main() async {
       deps: DemoDeps(
         db: db,
         vault: defaultVault(namespace: 'dudko-agent-demo'),
+        // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
+        pdf: PdfrxTextEngine(),
         mcp: McpServers(
           vault: defaultVault(namespace: 'dudko-agent-demo-mcp'),
           redirectUrl: redirect,

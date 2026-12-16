@@ -48,6 +48,8 @@ import 'chat_commands.dart';
 import 'device_models.dart';
 import 'distribution.dart';
 import 'engines/js.dart';
+import 'engines/pdf_engine.dart';
+import 'files/pdf.dart';
 import 'engines/sql.dart';
 import 'mcp_screen.dart';
 import 'search/embed.dart';
@@ -95,6 +97,7 @@ class DemoDeps {
     this.listingClient,
     this.modelClient,
     this.listOnOpen = true,
+    this.pdf,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
 
@@ -108,6 +111,10 @@ class DemoDeps {
 
   /// Where the keys are kept.
   final SecretVault vault;
+
+  /// What reads an attached PDF's text (pdfrx, `engines/pdf_engine.dart`); none, no PDF is read
+  /// (the composer then refuses one for a model that does not read PDFs).
+  final PdfTextEngine? pdf;
 
   /// The person's MCP servers: their tools go to an agent on this device.
   final McpServers mcp;
@@ -1449,6 +1456,15 @@ class DemoAppState extends State<DemoApp> {
         '${_nameOf(p)}: ${{for (final t in tiers)
           if (picks[t].provider == p) picks[t].model.label}.join(', ')}',
     ].join(' · ');
+  }
+
+  /// An attached file as text (the composer's `convertFile`): a PDF through `files/pdf.dart`,
+  /// the rest of the document read further as the settings let the model (Files off: nothing
+  /// kept, `run_js` off: `fs_read`). Anything else is not converted (the composer's refusal).
+  Future<ConvertedFile?> _convertFile(PickedFile f, DemoSettings s) async {
+    final engine = _deps.pdf;
+    if (engine == null || attachmentKindOf(f.mediaType, f.name) != 'pdf') return null;
+    return convertPdf(f, engine, reader: !s.workspace ? 'none' : (s.runJs ? 'run_js' : 'fs_read'));
   }
 
   /// The model chip (the app's `ChatScreen` model chip and `modelOptions`): Auto, Auto across
@@ -3024,6 +3040,13 @@ class DemoAppState extends State<DemoApp> {
             ? ComposerVoiceMessageOptions(capture: capture)
             : null,
         files: c is LocalAgentController ? _files : null,
+        // Every PDF read as text, as the app's (`convert: 'always'`): short whole in the message,
+        // long kept whole in the workspace with its beginning in the message (`files/pdf.dart`).
+        // An agent on a server gets the file itself.
+        convertFile: c is LocalAgentController && _deps.pdf != null
+            ? (f) => _convertFile(f, s)
+            : null,
+        convert: 'always',
         // Files off (Settings → App and data → Tools): no Files panel nor its button, and an
         // attachment goes with its message only; the pictures an answer made still show.
         showFiles: s.filesPanel && s.workspace,

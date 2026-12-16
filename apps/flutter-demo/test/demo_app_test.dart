@@ -31,6 +31,7 @@ import 'package:dudko_agent_demo/settings/agent_config.dart';
 import 'package:dudko_agent_demo/settings/controls.dart';
 import 'package:dudko_agent_demo/settings/models.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_demo/engines/pdf_engine.dart';
 import 'package:dudko_agent_demo/settings/demo_settings.dart';
 import 'package:dudko_agent_demo/skills/skills_section.dart';
 import 'package:flutter/services.dart';
@@ -171,6 +172,7 @@ Future<DemoAppState> pumpApp(
   SpeechAudioPlayer Function()? audioPlayer,
   DeviceVoiceWords? voiceWords,
   CreateAudioCapture? capture,
+  PdfTextEngine? pdf,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -205,6 +207,7 @@ Future<DemoAppState> pumpApp(
         capture: capture,
         voiceWords: voiceWords,
         listOnOpen: listOnOpen,
+        pdf: pdf,
         createAgentWith: (config) {
           h.built.add(config);
           return createAgent(alter?.call(config) ?? config);
@@ -988,6 +991,45 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('runsql-switch')));
     expect(h.config.sandbox, isA<SandboxConfig>());
     expect(h.config.systemPrompt, contains(computeAllInstruction));
+  });
+
+  testWidgets('PDFs: every one read as text, the rest read as the settings let the model', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h, pdf: _PdfPages());
+    final pdf = PickedFile(
+      name: 'big.pdf',
+      mediaType: 'application/pdf',
+      bytes: Uint8List.fromList(utf8.encode('%PDF-1.7')),
+    );
+    Future<String> converted() async =>
+        (await tester.runAsync(() => chatOf(tester).convertFile!(pdf)))!.text;
+    expect(chatOf(tester).convert, 'always');
+    expect(await converted(), contains("with run_js (await fs.readFile('/attachments/big.md')"));
+    // run_js off: fs_read.
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('runjs-switch')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(await converted(), contains("with fs_read ('/attachments/big.md', a range of lines)"));
+    // Files off: nothing kept.
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('workspace-switch')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(await converted(), contains('The rest is not kept: files are off'));
+    // Anything but a PDF is not the converter's.
+    final other = PickedFile(
+      name: 'a.bin',
+      mediaType: 'application/octet-stream',
+      bytes: Uint8List(3),
+    );
+    expect(await tester.runAsync(() => chatOf(tester).convertFile!(other)), isNull);
+  });
+
+  testWidgets('PDFs: no engine, no converter', (tester) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    expect(chatOf(tester).convertFile, isNull);
   });
 
   testWidgets('Files: on by default, the app\'s words; off means absent, and deletes nothing', (
@@ -2182,4 +2224,11 @@ const _toneMd = '---\nname: tone\ndescription: Be brief.\n---\nShort answers.';
 PickSkillFile _pick(String name, String text) {
   final bytes = Uint8List.fromList(utf8.encode(text));
   return () async => PickedSkillFile(name: name, length: bytes.length, read: () async => bytes);
+}
+
+/// A PDF engine that reads a long document (over the 40,000 characters a message takes).
+class _PdfPages implements PdfTextEngine {
+  @override
+  Future<PdfPages> read(Uint8List bytes, {required int maxPages}) async =>
+      (pageCount: 1, pages: ['w' * 45000]);
 }

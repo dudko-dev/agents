@@ -207,6 +207,47 @@ go to `/media` and show under the answer. Turning it off deletes nothing: the fi
 it is on again. Tested in this app's tests (`test/tools_test.dart`, the switch in
 `test/demo_app_test.dart`).
 
+## PDFs
+
+As the app has it: EVERY attached PDF is read as text on the device (the composer's
+`convert: 'always'`), so the model reads text whatever it is. Up to 40,000 characters it goes into
+the message whole (`report.md`); a longer one goes as its beginning (`report.excerpt.md`), which
+names where the whole text is - `/attachments/report.md`, read further with `run_js` or, with that
+off, `fs_read`. Pages with no text (a scan's) are named at the top of the text; a PDF that is all
+scan is refused in words (the app reads such pages as pictures for a model that reads pictures -
+not here yet). When the message is SENT, the original (up to 10 MB) and a long document's whole
+text are kept in the workspace beside it, all or nothing, and "Search my files" finds the words of
+the whole text. Files off: the text goes with the message only, and a long one says that the rest
+is not kept. An agent on a server gets the PDF itself.
+
+The bounds (`lib/files/pdf.dart`, a `guard:` test each in `test/pdf_test.dart`, mutation-checked):
+50 MB for the original before anything is read, a file that does not start like a PDF refused
+without being opened, 2,000 pages read (the text says when there were more), one minute for the
+whole reading, the kept text cut to what one file of the workspace holds. A damaged or
+password-protected PDF is one sentence - never a crash.
+
+The engine is [pdfrx](https://pub.dev/packages/pdfrx) (MIT) on PDFium, ONE code path on every
+platform, off the UI isolate: pdfrx's background isolate on Android, iOS, macOS, Linux and Windows,
+a Web Worker on the web (`lib/engines/pdf_engine.dart`). What is downloaded to build it - nothing
+at run time:
+
+| What | Where from | When | Licence |
+| --- | --- | --- | --- |
+| PDFium chromium/8125 (Android, Linux, Windows) | github.com/bblanchon/pdfium-binaries, checked against the hashes `pdfium_dart` pins | `pdfium_dart`'s build hook, on every build and `flutter test` | PDFium BSD-3-Clause / Apache-2.0; the build MIT; the libraries in it below |
+| PDFium's XCFramework chromium/8125 (iOS, macOS) | github.com/espresso3389/pdfium-xcframework | `pdfium_flutter`'s pod, at `pod install` | the same |
+| `pdfium.wasm`, `pdfium_worker.js`, `pdfium_client.js` (web, 5.2 MB) | inside the pdfrx package from pub.dev, served from the app's own origin | with the packages | PDFium's (as above, plus Emscripten's runtime, MIT); the scripts pdfrx's MIT |
+| pdfrx, pdfrx_engine, pdfium_dart, pdfium_flutter | pub.dev | with the packages | MIT |
+
+The libraries built into PDFium, each notice on the app's licence page (copied from the pinned
+archive into `assets/licences/pdfium/`, registered by `lib/engines/pdf_licences.dart`): Abseil
+(Apache-2.0), Anti-Grain Geometry (its permissive licence), Dragonbox (Apache-2.0 with the LLVM
+exception, or Boost), fast_float (MIT), FreeType (the FreeType Project Licence), HarfBuzz (MIT),
+Highway (Apache-2.0), ICU (Unicode), Little CMS (MIT), libjpeg-turbo (IJG, BSD-3-Clause), OpenJPEG
+(BSD-2-Clause), libpng (libpng), LLVM libc (Apache-2.0 with the LLVM exception), simdutf (MIT),
+zlib (zlib). The pdfrx packages' MIT notices are there as every package's are. Tested: the guards
+with a fake engine, the real engine on PDFs the test writes (a page with no text, the page bound,
+damaged files) on Linux, the search finding the kept text, and the notices on the licence page.
+
 ## Run JavaScript
 
 `run_js`, as the app has it: the core's sandbox, a small JavaScript program for an exact result

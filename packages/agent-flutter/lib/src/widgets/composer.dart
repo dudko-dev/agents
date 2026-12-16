@@ -36,6 +36,9 @@ import 'subagents.dart';
 export '../composer/composer_logic.dart'
     show
         ComposerAttachment,
+        AttachmentCompanion,
+        attachmentFileName,
+        attachmentKindOf,
         SlashCommand,
         AttachmentBounds,
         withAttachments,
@@ -72,7 +75,7 @@ class ComposerVoiceMessageOptions {
 
 /// A file turned into text by the host (a PDF converted to Markdown, say).
 class ConvertedFile {
-  const ConvertedFile({required this.text, this.name, this.note});
+  const ConvertedFile({required this.text, this.name, this.note, this.companions = const []});
   final String text;
 
   /// The text attachment's name (default: the file's name + ".md").
@@ -80,6 +83,19 @@ class ConvertedFile {
 
   /// Its note (default: `convertedFrom`).
   final String? note;
+
+  /// Files kept with it in the workspace when the message is sent, never before (a draft keeps
+  /// nothing): the original, a long document's whole text.
+  final List<AttachmentCompanion> companions;
+}
+
+/// Thrown by `convertFile` when a file cannot be turned into text: [message] is said to the person
+/// as it is (one sentence they can act on), and nothing is attached.
+class ConvertRefused implements Exception {
+  const ConvertRefused(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }
 
 /// How the composer takes attachments (`attachments` of the React composer); these are defaults.
@@ -241,6 +257,7 @@ class AgentComposer extends StatefulWidget {
     this.attachmentOptions,
     this.capabilities,
     this.convertFile,
+    this.convert = 'when-needed',
     this.commands = const [],
     this.showCommands = true,
     this.model,
@@ -305,8 +322,14 @@ class AgentComposer extends StatefulWidget {
   final ComposerAttachmentOptions? attachmentOptions;
   final ({bool? images, bool? pdf, bool? files})? capabilities;
 
-  /// Turn a file into text (a PDF the model cannot read, say); null to skip.
+  /// Turn a file into text (a PDF the model cannot read, say); null to skip. It may throw
+  /// [ConvertRefused] with the sentence to say.
   final Future<ConvertedFile?> Function(PickedFile file)? convertFile;
+
+  /// When [convertFile] is used for a PDF (`convert` of the React composer): 'when-needed' - a
+  /// model that cannot read PDFs - or 'always' - every PDF, so the model reads (and pays for)
+  /// text whatever it is.
+  final String convert;
 
   /// The "/" commands (`agentCommands` + the host's, e.g. `/orchestrate`).
   final List<SlashCommand> commands;
@@ -865,7 +888,8 @@ class AgentComposerState extends State<AgentComposer> {
         final caps = widget.capabilities;
         final converts =
             widget.convertFile != null &&
-            ((kind == 'pdf' && caps?.pdf == false) || (kind == 'file' && caps?.files == false));
+            ((kind == 'pdf' && (caps?.pdf == false || widget.convert == 'always')) ||
+                (kind == 'file' && caps?.files == false));
         final refusal = attachmentRefusal(kind, caps, widget.convertFile != null);
         if (refusal != null) {
           _say(_Notice(refusal, tone: 'warn'));
@@ -898,7 +922,13 @@ class AgentComposerState extends State<AgentComposer> {
         }
         ComposerAttachment? item;
         if (transform == 'convert') {
-          final converted = await widget.convertFile!(f);
+          final ConvertedFile? converted;
+          try {
+            converted = await widget.convertFile!(f);
+          } on ConvertRefused catch (e) {
+            _say(_Notice(e.message, tone: 'warn'));
+            continue;
+          }
           if (converted == null) {
             final r = attachmentRefusal(kind, caps);
             if (r != null) _say(_Notice(r, tone: 'warn'));
@@ -911,6 +941,7 @@ class AgentComposerState extends State<AgentComposer> {
             text: converted.text,
             note: converted.note ?? l.t('convertedFrom', {'name': f.name}),
             converted: true,
+            companions: converted.companions,
           );
         } else if (kind == 'text') {
           String text;

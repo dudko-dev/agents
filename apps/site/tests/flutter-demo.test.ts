@@ -105,9 +105,10 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   const sizes = files.map((f) => [relative(here, f), statSync(f).size] as const)
   for (const [name] of sizes) assert.doesNotMatch(name, /\.symbols$|\.js\.map$/, name)
   const total = sizes.reduce((n, [, size]) => n + size, 0)
-  // Measured: 38 MB in all (three renderers' engines; a visitor loads one). Cloudflare's limit is
-  // 25 MiB a file; the app's own code is ~5 MB of wasm.
-  assert.ok(total < 48 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
+  // Measured: 38 MB in all (three renderers' engines; a visitor loads one), and 5.2 MB more for
+  // the PDF engine (pdfrx's pdfium.wasm, loaded only when a PDF is attached). Cloudflare's limit
+  // is 25 MiB a file; the app's own code is ~5 MB of wasm.
+  assert.ok(total < 56 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)
     assert.ok(size < 12 * 2 ** 20, `${name} is ${(size / 2 ** 20).toFixed(1)} MB`)
   const wasm = statSync(join(here, 'main.dart.wasm')).size
