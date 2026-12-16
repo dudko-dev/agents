@@ -1,0 +1,2570 @@
+{
+ "source": "misaki-js 0.2.0",
+ "cases": [
+  {
+   "text": "Hello, world!",
+   "normalized": "Hello, world!",
+   "tokens": [
+    [
+     "Hello",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "world",
+     ""
+    ],
+    [
+     "!",
+     ""
+    ]
+   ],
+   "tags": [
+    "UH",
+    ",",
+    "NN",
+    "."
+   ],
+   "us": "həlˈO, wˈɜɹld!",
+   "gb": "həlˈQ, wˈɜːld!"
+  },
+  {
+   "text": "The quick brown fox jumps over the lazy dog.",
+   "normalized": "The quick brown fox jumps over the lazy dog.",
+   "tokens": [
+    [
+     "The",
+     " "
+    ],
+    [
+     "quick",
+     " "
+    ],
+    [
+     "brown",
+     " "
+    ],
+    [
+     "fox",
+     " "
+    ],
+    [
+     "jumps",
+     " "
+    ],
+    [
+     "over",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "lazy",
+     " "
+    ],
+    [
+     "dog",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "JJ",
+    "JJ",
+    "NN",
+    "NNS",
+    "IN",
+    "DT",
+    "JJ",
+    "NN",
+    "."
+   ],
+   "us": "ðə kwˈɪk bɹˈWn fˈɑks ʤˈʌmps ˈOvəɹ ðə lˈAzi dˈɔɡ.",
+   "gb": "ðə kwˈɪk bɹˈWn fˈɒks ʤˈʌmps ˈQvə ðə lˈAzi dˈɒɡ."
+  },
+  {
+   "text": "I can't believe it's already 3:45 pm - we're late.",
+   "normalized": "I can't believe it's already 3 45 pm - we're late.",
+   "tokens": [
+    [
+     "I",
+     " "
+    ],
+    [
+     "ca",
+     ""
+    ],
+    [
+     "n't",
+     " "
+    ],
+    [
+     "believe",
+     " "
+    ],
+    [
+     "it",
+     ""
+    ],
+    [
+     "'s",
+     " "
+    ],
+    [
+     "already",
+     " "
+    ],
+    [
+     "3",
+     " "
+    ],
+    [
+     "45",
+     " "
+    ],
+    [
+     "pm",
+     " "
+    ],
+    [
+     "-",
+     " "
+    ],
+    [
+     "we",
+     ""
+    ],
+    [
+     "'re",
+     " "
+    ],
+    [
+     "late",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP",
+    "MD",
+    "RB",
+    "VB",
+    "PRP",
+    "VBZ",
+    "RB",
+    "CD",
+    "CD",
+    "NN",
+    "HYPH",
+    "PRP",
+    "VBP",
+    "RB",
+    "."
+   ],
+   "us": "ˌI kˈænt bəlˈiv ɪts ˌɔlɹˈɛdi θɹˈi fˈɔɹTi fˈIv pˌiˈɛm dˈi wɪɹ lˈAt.",
+   "gb": "ˌI kˈɑːnt bɪlˈiːv ɪts ɔːlɹˈɛdi θɹˈiː fˈɔːti fˈIv pˌiːˈɛm ˈiː wɪə lˈAt."
+  },
+  {
+   "text": "She read the book yesterday, and now I read it too.",
+   "normalized": "She read the book yesterday, and now I read it too.",
+   "tokens": [
+    [
+     "She",
+     " "
+    ],
+    [
+     "read",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "book",
+     " "
+    ],
+    [
+     "yesterday",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "and",
+     " "
+    ],
+    [
+     "now",
+     " "
+    ],
+    [
+     "I",
+     " "
+    ],
+    [
+     "read",
+     " "
+    ],
+    [
+     "it",
+     " "
+    ],
+    [
+     "too",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP",
+    "VBD",
+    "DT",
+    "NN",
+    "NN",
+    ",",
+    "CC",
+    "RB",
+    "PRP",
+    "VBP",
+    "PRP",
+    "RB",
+    "."
+   ],
+   "us": "ʃˌi ɹˈɛd ðə bˈʊk jˈɛstəɹdˌA, ænd nˈW ˌI ɹˈɛd ɪt tˈu.",
+   "gb": "ʃˌiː ɹˈɛd ðə bˈʊk jˈɛstədA, and nˈW ˌI ɹˈɛd ɪt tˈuː."
+  },
+  {
+   "text": "It costs $12.50, or about £10 in 2024.",
+   "normalized": "It costs $12.50, or about £10 in 2024.",
+   "tokens": [
+    [
+     "It",
+     " "
+    ],
+    [
+     "costs",
+     " "
+    ],
+    [
+     "$",
+     ""
+    ],
+    [
+     "12.50",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "or",
+     " "
+    ],
+    [
+     "about",
+     " "
+    ],
+    [
+     "£",
+     ""
+    ],
+    [
+     "10",
+     " "
+    ],
+    [
+     "in",
+     " "
+    ],
+    [
+     "2024",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP",
+    "VBZ",
+    "$",
+    "CD",
+    ",",
+    "CC",
+    "IN",
+    "$",
+    "CD",
+    "IN",
+    "CD",
+    "."
+   ],
+   "us": "ˌɪt kˈɔsts twˈɛlv dˈɑləɹz ænd fˈɪfti sˈɛnts, ɔɹ əbˈWt tˈɛn pˈWndz ɪn twˈɛnti twˈɛnti fˈɔɹ.",
+   "gb": "ˌɪt kˈɒsts twˈɛlv dˈɒləz and fˈɪfti sˈɛnts, ɔː əbˈWt tˈɛn pˈWndz ɪn twˈɛnti twˈɛnti fˈɔː."
+  },
+  {
+   "text": "On March 3rd, 1999, 1,234 people arrived at 10 Downing St.",
+   "normalized": "On March 3rd, 1999, 1,234 people arrived at 10 Downing Street.",
+   "tokens": [
+    [
+     "On",
+     " "
+    ],
+    [
+     "March",
+     " "
+    ],
+    [
+     "3rd",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "1999",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "1,234",
+     " "
+    ],
+    [
+     "people",
+     " "
+    ],
+    [
+     "arrived",
+     " "
+    ],
+    [
+     "at",
+     " "
+    ],
+    [
+     "10",
+     " "
+    ],
+    [
+     "Downing",
+     " "
+    ],
+    [
+     "Street",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "IN",
+    "NNP",
+    "NN",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    "NNS",
+    "VBD",
+    "IN",
+    "CD",
+    "NNP",
+    "NNP",
+    "."
+   ],
+   "us": "ˌɔn mˈɑɹʧ θˈɜɹd, nˌIntˈin nˈIndi nˈIn, wˈʌn θˈWzᵊnd tˈu hˈʌndɹəd θˈɜɹTi fˈɔɹ pˈipᵊl əɹˈIvd æt tˈɛn dˈWnɪŋ stɹˈit.",
+   "gb": "ˌɒn mˈɑːʧ θˈɜːd, nˌIntˈiːn nˈInti nˈIn, wˈʌn θˈWzᵊnd tˈuː hˈʌndɹəd θˈɜːti fˈɔː pˈiːpᵊl əɹˈIvd at tˈɛn dˈWnɪŋ stɹˈiːt."
+  },
+  {
+   "text": "Dr. Smith lives at 221B Baker Street.",
+   "normalized": "Dr. Smith lives at 221B Baker Street.",
+   "tokens": [
+    [
+     "Dr.",
+     " "
+    ],
+    [
+     "Smith",
+     " "
+    ],
+    [
+     "lives",
+     " "
+    ],
+    [
+     "at",
+     " "
+    ],
+    [
+     "221B",
+     " "
+    ],
+    [
+     "Baker",
+     " "
+    ],
+    [
+     "Street",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NNP",
+    "NNP",
+    "VBZ",
+    "IN",
+    "NNP",
+    "NNP",
+    "NNP",
+    "."
+   ],
+   "us": "dˈɑktəɹ smˈɪθ lˈɪvz æt tˈu hˈʌndɹəd twˈɛnti wˈʌn bˈi bˈAkəɹ stɹˈit.",
+   "gb": "dˈɒktə smˈɪθ lˈɪvz at tˈuː hˈʌndɹəd twˈɛnti wˈʌn bˈiː bˈAkə stɹˈiːt."
+  },
+  {
+   "text": "He scored 98.6% on the test; the ratio was 3:2.",
+   "normalized": "He scored 98.6% on the test; the ratio was 3 to 2.",
+   "tokens": [
+    [
+     "He",
+     " "
+    ],
+    [
+     "scored",
+     " "
+    ],
+    [
+     "98.6",
+     ""
+    ],
+    [
+     "%",
+     " "
+    ],
+    [
+     "on",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "test",
+     ""
+    ],
+    [
+     ";",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "ratio",
+     " "
+    ],
+    [
+     "was",
+     " "
+    ],
+    [
+     "3",
+     " "
+    ],
+    [
+     "to",
+     " "
+    ],
+    [
+     "2",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP",
+    "VBD",
+    "CD",
+    "NN",
+    "IN",
+    "DT",
+    "NN",
+    ":",
+    "DT",
+    "NN",
+    "VBD",
+    "CD",
+    "IN",
+    "CD",
+    "."
+   ],
+   "us": "hˌi skˈɔɹd nˈIndi ˈAt pYnt sˈɪks pəɹsˈɛnt ˌɔn ðə tˈɛst; ðə ɹˈAʃiO wʌz θɹˈi tə tˈu.",
+   "gb": "hˌiː skˈɔːd nˈInti ˈAt pYnt sˈɪks pəsˈɛnt ˌɒn ðə tˈɛst; ðə ɹˈAʃɪQ wɒz θɹˈiː tə tˈuː."
+  },
+  {
+   "text": "The 21st century began in 2001, not 2000.",
+   "normalized": "The 21st century began in 2001, not 2000.",
+   "tokens": [
+    [
+     "The",
+     " "
+    ],
+    [
+     "21st",
+     " "
+    ],
+    [
+     "century",
+     " "
+    ],
+    [
+     "began",
+     " "
+    ],
+    [
+     "in",
+     " "
+    ],
+    [
+     "2001",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "not",
+     " "
+    ],
+    [
+     "2000",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "JJ",
+    "NN",
+    "VBD",
+    "IN",
+    "CD",
+    ",",
+    "RB",
+    "CD",
+    "."
+   ],
+   "us": "ðə twˈɛnti fˈɜɹst sˈɛnʧəɹi bəɡˈæn ɪn tˈu θˈWzᵊnd wˈʌn, nˌɑt tˈu θˈWzᵊnd.",
+   "gb": "ðə twˈɛnti fˈɜːst sˈɛnʧʊɹi bɪɡˈan ɪn tˈuː θˈWzᵊnd wˈʌn, nˌɒt tˈuː θˈWzᵊnd."
+  },
+  {
+   "text": "Don't worry, you'll be fine - it's only a small cut.",
+   "normalized": "Don't worry, you'll be fine - it's only a small cut.",
+   "tokens": [
+    [
+     "Do",
+     ""
+    ],
+    [
+     "n't",
+     " "
+    ],
+    [
+     "worry",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "you",
+     ""
+    ],
+    [
+     "'ll",
+     " "
+    ],
+    [
+     "be",
+     " "
+    ],
+    [
+     "fine",
+     " "
+    ],
+    [
+     "-",
+     " "
+    ],
+    [
+     "it",
+     ""
+    ],
+    [
+     "'s",
+     " "
+    ],
+    [
+     "only",
+     " "
+    ],
+    [
+     "a",
+     " "
+    ],
+    [
+     "small",
+     " "
+    ],
+    [
+     "cut",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "VB",
+    "RB",
+    "VB",
+    ",",
+    "PRP",
+    "MD",
+    "VB",
+    "JJ",
+    "HYPH",
+    "PRP",
+    "VBZ",
+    "RB",
+    "DT",
+    "JJ",
+    "NN",
+    "."
+   ],
+   "us": "dˈOnt wˈɜɹi, jul bi fˈIn dˈi ɪts ˈOnli ɐ smˈɔl kˈʌt.",
+   "gb": "dˈQnt wˈʌɹi, juːl biː fˈIn ˈiː ɪts ˈQnli ɐ smˈɔːl kˈʌt."
+  },
+  {
+   "text": "NASA and the FBI work with the U.S. government.",
+   "normalized": "NASA and the FBI work with the U.S. government.",
+   "tokens": [
+    [
+     "NASA",
+     " "
+    ],
+    [
+     "and",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "FBI",
+     " "
+    ],
+    [
+     "work",
+     " "
+    ],
+    [
+     "with",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "U.S.",
+     " "
+    ],
+    [
+     "government",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NNP",
+    "CC",
+    "DT",
+    "NNP",
+    "NN",
+    "IN",
+    "DT",
+    "NNP",
+    "NN",
+    "."
+   ],
+   "us": "nˈæsə ænd ði ˌɛfbˌiˈI wˈɜɹk wɪð ðə jˌuˈɛs ɡˈʌvəɹnmənt.",
+   "gb": "nˈasə and ði ˌɛfbˌiːˈI wˈɜːk wɪð ðə jˌuːˈɛs ɡˈʌvnmᵊnt."
+  },
+  {
+   "text": "Supercalifragilisticexpialidocious is a long word.",
+   "normalized": "Supercalifragilisticexpialidocious is a long word.",
+   "tokens": [
+    [
+     "Supercalifragilisticexpialidocious",
+     " "
+    ],
+    [
+     "is",
+     " "
+    ],
+    [
+     "a",
+     " "
+    ],
+    [
+     "long",
+     " "
+    ],
+    [
+     "word",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "JJ",
+    "VBZ",
+    "DT",
+    "JJ",
+    "NN",
+    "."
+   ],
+   "us": "sˌupəɹkˌæləfɹˌæʤəlˌɪstɪkˌɛkspiˌælədˈOʃəs ɪz ɐ lˈɔŋ wˈɜɹd.",
+   "gb": "sˌuːpəkalɪfɹˌaʤɪlɪstɪkˌɛkspɪalɪdˈQʃəs ɪz ɐ lˈɒŋ wˈɜːd."
+  },
+  {
+   "text": "Zxqvbn florbination glimmerstrand.",
+   "normalized": "Zxqvbn florbination glimmerstrand.",
+   "tokens": [
+    [
+     "Zxqvbn",
+     " "
+    ],
+    [
+     "florbination",
+     " "
+    ],
+    [
+     "glimmerstrand",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NNP",
+    "NN",
+    "NN",
+    "."
+   ],
+   "us": "zˈikən flˌɔɹbənˈAʃən ɡlˈɪməɹstɹˌænd.",
+   "gb": "zˈiːkAn flˌɔːbɪnˈAʃᵊn ɡlˈɪməstɹˌand."
+  },
+  {
+   "text": "She sells sea-shells by the sea-shore.",
+   "normalized": "She sells sea-shells by the sea-shore.",
+   "tokens": [
+    [
+     "She",
+     " "
+    ],
+    [
+     "sells",
+     " "
+    ],
+    [
+     "sea",
+     ""
+    ],
+    [
+     "-",
+     ""
+    ],
+    [
+     "shells",
+     " "
+    ],
+    [
+     "by",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "sea",
+     ""
+    ],
+    [
+     "-",
+     ""
+    ],
+    [
+     "shore",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP",
+    "VBZ",
+    "NN",
+    "HYPH",
+    "NNS",
+    "IN",
+    "DT",
+    "NN",
+    "HYPH",
+    "NN",
+    "."
+   ],
+   "us": "ʃˌi sˈɛlz sˌiʃˈɛlz bI ðə sˌiʃˈɔɹ.",
+   "gb": "ʃˌiː sˈɛlz sˌiːʃˈɛlz bI ðə sˌiːʃˈɔː."
+  },
+  {
+   "text": "Running, jumped, cats, wanted, fixes, loving.",
+   "normalized": "Running, jumped, cats, wanted, fixes, loving.",
+   "tokens": [
+    [
+     "Running",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "jumped",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "cats",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "wanted",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "fixes",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "loving",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "VBG",
+    ",",
+    "VBD",
+    ",",
+    "NNS",
+    ",",
+    "VBD",
+    ",",
+    "NNS",
+    ",",
+    "VBG",
+    "."
+   ],
+   "us": "ɹˈʌnɪŋ, ʤˈʌmpt, kˈæts, wˈɑntᵻd, fˈɪksᵻz, lˈʌvɪŋ.",
+   "gb": "ɹˈʌnɪŋ, ʤˈʌmpt, kˈats, wˈɒntɪd, fˈɪksɪz, lˈʌvɪŋ."
+  },
+  {
+   "text": "Is this the real life? Is this just fantasy?",
+   "normalized": "Is this the real life? Is this just fantasy?",
+   "tokens": [
+    [
+     "Is",
+     " "
+    ],
+    [
+     "this",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "real",
+     " "
+    ],
+    [
+     "life",
+     ""
+    ],
+    [
+     "?",
+     " "
+    ],
+    [
+     "Is",
+     " "
+    ],
+    [
+     "this",
+     " "
+    ],
+    [
+     "just",
+     " "
+    ],
+    [
+     "fantasy",
+     ""
+    ],
+    [
+     "?",
+     ""
+    ]
+   ],
+   "tags": [
+    "VBZ",
+    "DT",
+    "DT",
+    "JJ",
+    "NN",
+    ".",
+    "VBZ",
+    "DT",
+    "RB",
+    "NN",
+    "."
+   ],
+   "us": "ˌɪz ðɪs ðə ɹˈiᵊl lˈIf? ˌɪz ðɪs ʤˈʌst fˈæntəsi?",
+   "gb": "ˌɪz ðɪs ðə ɹˈɪəl lˈIf? ˌɪz ðɪs ʤˈʌst fˈantəsi?"
+  },
+  {
+   "text": "Wow... that was \"amazing\" (really).",
+   "normalized": "Wow... that was \"amazing\" (really).",
+   "tokens": [
+    [
+     "Wow",
+     ""
+    ],
+    [
+     "...",
+     " "
+    ],
+    [
+     "that",
+     " "
+    ],
+    [
+     "was",
+     " "
+    ],
+    [
+     "\"",
+     ""
+    ],
+    [
+     "amazing",
+     ""
+    ],
+    [
+     "\"",
+     " "
+    ],
+    [
+     "(",
+     ""
+    ],
+    [
+     "really",
+     ""
+    ],
+    [
+     ")",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "UH",
+    ":",
+    "DT",
+    "VBD",
+    "``",
+    "JJ",
+    "''",
+    "-LRB-",
+    "RB",
+    "-RRB-",
+    "."
+   ],
+   "us": "wˈW... ðˈæt wʌz “əmˈAzɪŋ” (ɹˈiᵊli).",
+   "gb": "wˈW... ðˈat wɒz “əmˈAzɪŋ” (ɹˈɪəli)."
+  },
+  {
+   "text": "I have 2 cats, 3 dogs and 1,000,000 ideas.",
+   "normalized": "I have 2 cats, 3 dogs and 1,000,000 ideas.",
+   "tokens": [
+    [
+     "I",
+     " "
+    ],
+    [
+     "have",
+     " "
+    ],
+    [
+     "2",
+     " "
+    ],
+    [
+     "cats",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "3",
+     " "
+    ],
+    [
+     "dogs",
+     " "
+    ],
+    [
+     "and",
+     " "
+    ],
+    [
+     "1,000,000",
+     " "
+    ],
+    [
+     "ideas",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP",
+    "VBP",
+    "CD",
+    "NNS",
+    ",",
+    "CD",
+    "NNS",
+    "CC",
+    "CD",
+    "NNS",
+    "."
+   ],
+   "us": "ˌI hæv tˈu kˈæts, θɹˈi dˈɔɡz ænd wˈʌn mˈɪljᵊn Idˈiəz.",
+   "gb": "ˌI hav tˈuː kˈats, θɹˈiː dˈɒɡz and wˈʌn mˈɪljən Idˈɪəz."
+  },
+  {
+   "text": "The meeting is at 9am on 12/25.",
+   "normalized": "The meeting is at 9am on 12/25.",
+   "tokens": [
+    [
+     "The",
+     " "
+    ],
+    [
+     "meeting",
+     " "
+    ],
+    [
+     "is",
+     " "
+    ],
+    [
+     "at",
+     " "
+    ],
+    [
+     "9",
+     ""
+    ],
+    [
+     "am",
+     " "
+    ],
+    [
+     "on",
+     " "
+    ],
+    [
+     "12/25",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "NN",
+    "VBZ",
+    "IN",
+    "CD",
+    "VBP",
+    "IN",
+    "CD",
+    "."
+   ],
+   "us": "ðə mˈiTɪŋ ɪz æt nˈIn ɐm ˌɔn twˈɛlv twˈɛnti fˈIv.",
+   "gb": "ðə mˈiːtɪŋ ɪz at nˈIn ɐm ˌɒn twˈɛlv twˈɛnti fˈIv."
+  },
+  {
+   "text": "Mr. and Mrs. Jones bought 1/2 a cake for $3.",
+   "normalized": "Mr. and Mrs. Jones bought 1 half a cake for $3.",
+   "tokens": [
+    [
+     "Mr.",
+     " "
+    ],
+    [
+     "and",
+     " "
+    ],
+    [
+     "Mrs.",
+     " "
+    ],
+    [
+     "Jones",
+     " "
+    ],
+    [
+     "bought",
+     " "
+    ],
+    [
+     "1",
+     " "
+    ],
+    [
+     "half",
+     " "
+    ],
+    [
+     "a",
+     " "
+    ],
+    [
+     "cake",
+     " "
+    ],
+    [
+     "for",
+     " "
+    ],
+    [
+     "$",
+     ""
+    ],
+    [
+     "3",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NNP",
+    "CC",
+    "NNP",
+    "NNP",
+    "VBD",
+    "CD",
+    "PDT",
+    "DT",
+    "NN",
+    "IN",
+    "$",
+    "CD",
+    "."
+   ],
+   "us": "mˈɪstəɹ ænd mˈɪsɪz ʤˈOnz bˈɔt wˈʌn hˈæf ɐ kˈAk fɔɹ θɹˈi dˈɑləɹz.",
+   "gb": "mˈɪstə and mˈɪsɪz ʤˈQnz bˈɔːt wˈʌn hˈɑːf ɐ kˈAk fɔː θɹˈiː dˈɒləz."
+  },
+  {
+   "text": "The children's toys were in the teachers' room.",
+   "normalized": "The children's toys were in the teachers' room.",
+   "tokens": [
+    [
+     "The",
+     " "
+    ],
+    [
+     "children",
+     ""
+    ],
+    [
+     "'s",
+     " "
+    ],
+    [
+     "toys",
+     " "
+    ],
+    [
+     "were",
+     " "
+    ],
+    [
+     "in",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "teachers",
+     ""
+    ],
+    [
+     "'",
+     " "
+    ],
+    [
+     "room",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "NNS",
+    "POS",
+    "NNS",
+    "VBD",
+    "IN",
+    "DT",
+    "NNS",
+    "POS",
+    "NN",
+    "."
+   ],
+   "us": "ðə ʧˈɪldɹᵊnz tˈYz wɜɹ ɪn ðə tˈiʧəɹz ɹˈum.",
+   "gb": "ðə ʧˈɪldɹᵊnz tˈYz wɜː ɪn ðə tˈiːʧəz ɹˈuːm."
+  },
+  {
+   "text": "Our record shows we record every call.",
+   "normalized": "Our record shows we record every call.",
+   "tokens": [
+    [
+     "Our",
+     " "
+    ],
+    [
+     "record",
+     " "
+    ],
+    [
+     "shows",
+     " "
+    ],
+    [
+     "we",
+     " "
+    ],
+    [
+     "record",
+     " "
+    ],
+    [
+     "every",
+     " "
+    ],
+    [
+     "call",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP$",
+    "NN",
+    "VBZ",
+    "PRP",
+    "VBP",
+    "DT",
+    "NN",
+    "."
+   ],
+   "us": "ˌWəɹ ɹˈɛkəɹd ʃˈOz wi ɹəkˈɔɹd ˈɛvəɹi kˈɔl.",
+   "gb": "ˌWə ɹˈɛkɔːd ʃˈQz wiː ɹɪkˈɔːd ˈɛvəɹi kˈɔːl."
+  },
+  {
+   "text": "A minute ago she said the part was minute.",
+   "normalized": "A minute ago she said the part was minute.",
+   "tokens": [
+    [
+     "A",
+     " "
+    ],
+    [
+     "minute",
+     " "
+    ],
+    [
+     "ago",
+     " "
+    ],
+    [
+     "she",
+     " "
+    ],
+    [
+     "said",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "part",
+     " "
+    ],
+    [
+     "was",
+     " "
+    ],
+    [
+     "minute",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "NN",
+    "RB",
+    "PRP",
+    "VBD",
+    "DT",
+    "NN",
+    "VBD",
+    "NN",
+    "."
+   ],
+   "us": "ɐ mˈɪnət əɡˈO ʃi sˈɛd ðə pˈɑɹt wʌz mˈɪnət.",
+   "gb": "ɐ mˈɪnɪt əɡˈQ ʃiː sˈɛd ðə pˈɑːt wɒz mˈɪnɪt."
+  },
+  {
+   "text": "Use your API key with care: never share it.",
+   "normalized": "Use your API key with care: never share it.",
+   "tokens": [
+    [
+     "Use",
+     " "
+    ],
+    [
+     "your",
+     " "
+    ],
+    [
+     "API",
+     " "
+    ],
+    [
+     "key",
+     " "
+    ],
+    [
+     "with",
+     " "
+    ],
+    [
+     "care",
+     ""
+    ],
+    [
+     ":",
+     " "
+    ],
+    [
+     "never",
+     " "
+    ],
+    [
+     "share",
+     " "
+    ],
+    [
+     "it",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "VB",
+    "PRP$",
+    "NNP",
+    "NN",
+    "IN",
+    "NN",
+    ":",
+    "RB",
+    "VB",
+    "PRP",
+    "."
+   ],
+   "us": "jˈuz jʊɹ ˌApˌiˈI kˈi wɪð kˈɛɹ: nˈɛvəɹ ʃˈɛɹ ɪt.",
+   "gb": "jˈuːz jɔː ˌApˌiːˈI kˈiː wɪð kˈɛː: nˈɛvə ʃˈɛː ɪt."
+  },
+  {
+   "text": "Kokoro reads English in American and British voices.",
+   "normalized": "Kokoro reads English in American and British voices.",
+   "tokens": [
+    [
+     "Kokoro",
+     " "
+    ],
+    [
+     "reads",
+     " "
+    ],
+    [
+     "English",
+     " "
+    ],
+    [
+     "in",
+     " "
+    ],
+    [
+     "American",
+     " "
+    ],
+    [
+     "and",
+     " "
+    ],
+    [
+     "British",
+     " "
+    ],
+    [
+     "voices",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NNP",
+    "VBZ",
+    "NNP",
+    "IN",
+    "JJ",
+    "CC",
+    "JJ",
+    "NNS",
+    "."
+   ],
+   "us": "kəkˈɔɹO ɹˈidz ˈɪŋɡlɪʃ ɪn əmˈɛɹəkᵊn ænd bɹˈɪTɪʃ vˈYsᵻz.",
+   "gb": "kˈQkəɹQ ɹˈiːdz ˈɪŋɡlɪʃ ɪn əmˈɛɹɪkᵊn and bɹˈɪtɪʃ vˈYsɪz."
+  },
+  {
+   "text": "Lead pipes can lead to trouble.",
+   "normalized": "Lead pipes can lead to trouble.",
+   "tokens": [
+    [
+     "Lead",
+     " "
+    ],
+    [
+     "pipes",
+     " "
+    ],
+    [
+     "can",
+     " "
+    ],
+    [
+     "lead",
+     " "
+    ],
+    [
+     "to",
+     " "
+    ],
+    [
+     "trouble",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NN",
+    "NNS",
+    "MD",
+    "VB",
+    "IN",
+    "NN",
+    "."
+   ],
+   "us": "lˈid pˈIps kæn lˈid tə tɹˈʌbᵊl.",
+   "gb": "lˈiːd pˈIps kan lˈiːd tə tɹˈʌbᵊl."
+  },
+  {
+   "text": "They live near the live music venue.",
+   "normalized": "They live near the live music venue.",
+   "tokens": [
+    [
+     "They",
+     " "
+    ],
+    [
+     "live",
+     " "
+    ],
+    [
+     "near",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "live",
+     " "
+    ],
+    [
+     "music",
+     " "
+    ],
+    [
+     "venue",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP",
+    "VBP",
+    "IN",
+    "DT",
+    "JJ",
+    "NN",
+    "NN",
+    "."
+   ],
+   "us": "ðˌA lˈɪv nˌɪɹ ðə lˈIv mjˈuzɪk vˈɛnjˌu.",
+   "gb": "ðˌA lˈɪv nˌɪə ðə lˈIv mjˈuːzɪk vˈɛnjuː."
+  },
+  {
+   "text": "The year 1066 and the year 2025 are far apart.",
+   "normalized": "The year 1066 and the year 2025 are far apart.",
+   "tokens": [
+    [
+     "The",
+     " "
+    ],
+    [
+     "year",
+     " "
+    ],
+    [
+     "1066",
+     " "
+    ],
+    [
+     "and",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "year",
+     " "
+    ],
+    [
+     "2025",
+     " "
+    ],
+    [
+     "are",
+     " "
+    ],
+    [
+     "far",
+     " "
+    ],
+    [
+     "apart",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "NN",
+    "CD",
+    "CC",
+    "DT",
+    "NN",
+    "CD",
+    "VBP",
+    "RB",
+    "RB",
+    "."
+   ],
+   "us": "ðə jˈɪɹ tˈɛn sˈɪksti sˈɪks ænd ðə jˈɪɹ twˈɛnti twˈɛnti fˈIv ɑɹ fˈɑɹ əpˈɑɹt.",
+   "gb": "ðə jˈɪə tˈɛn sˈɪksti sˈɪks and ðə jˈɪə twˈɛnti twˈɛnti fˈIv ɑː fˈɑː əpˈɑːt."
+  },
+  {
+   "text": "Version 2.0.1 was released on the 4th of July.",
+   "normalized": "Version 2.0.1 was released on the 4th of July.",
+   "tokens": [
+    [
+     "Version",
+     " "
+    ],
+    [
+     "2.0.1",
+     " "
+    ],
+    [
+     "was",
+     " "
+    ],
+    [
+     "released",
+     " "
+    ],
+    [
+     "on",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "4th",
+     " "
+    ],
+    [
+     "of",
+     " "
+    ],
+    [
+     "July",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NNP",
+    "CD",
+    "VBD",
+    "VBN",
+    "IN",
+    "DT",
+    "NN",
+    "IN",
+    "NNP",
+    "."
+   ],
+   "us": "vˈɜɹʒən tˈu zˈɪɹO wˈʌn wʌz ɹəlˈist ˌɔn ðə fˈɔɹθ ʌv ʤəlˈI.",
+   "gb": "vˈɜːʃᵊn tˈuː zˈɪəɹQ wˈʌn wɒz ɹɪlˈiːst ˌɒn ðə fˈɔːθ ɒv ʤʊlˈI."
+  },
+  {
+   "text": "Call me at five past six; or at half past seven.",
+   "normalized": "Call me at five past six; or at half past seven.",
+   "tokens": [
+    [
+     "Call",
+     " "
+    ],
+    [
+     "me",
+     " "
+    ],
+    [
+     "at",
+     " "
+    ],
+    [
+     "five",
+     " "
+    ],
+    [
+     "past",
+     " "
+    ],
+    [
+     "six",
+     ""
+    ],
+    [
+     ";",
+     " "
+    ],
+    [
+     "or",
+     " "
+    ],
+    [
+     "at",
+     " "
+    ],
+    [
+     "half",
+     " "
+    ],
+    [
+     "past",
+     " "
+    ],
+    [
+     "seven",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "VB",
+    "PRP",
+    "IN",
+    "CD",
+    "NN",
+    "CD",
+    ":",
+    "CC",
+    "IN",
+    "PDT",
+    "IN",
+    "CD",
+    "."
+   ],
+   "us": "kˈɔl mˌi æt fˈIv pˈæst sˈɪks; ɔɹ æt hˈæf pˈæst sˈɛvən.",
+   "gb": "kˈɔːl mˌiː at fˈIv pˈɑːst sˈɪks; ɔː at hˈɑːf pˈɑːst sˈɛvᵊn."
+  },
+  {
+   "text": "An honest hour, a unique user, an X-ray.",
+   "normalized": "An honest hour, a unique user, an X-ray.",
+   "tokens": [
+    [
+     "An",
+     " "
+    ],
+    [
+     "honest",
+     " "
+    ],
+    [
+     "hour",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "a",
+     " "
+    ],
+    [
+     "unique",
+     " "
+    ],
+    [
+     "user",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "an",
+     " "
+    ],
+    [
+     "X",
+     ""
+    ],
+    [
+     "-",
+     ""
+    ],
+    [
+     "ray",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "JJ",
+    "NN",
+    ",",
+    "DT",
+    "JJ",
+    "NN",
+    ",",
+    "DT",
+    "NN",
+    "HYPH",
+    "NN",
+    "."
+   ],
+   "us": "ɐn ˈɑnəst ˈWəɹ, ɐ jˌunˈik jˈuzəɹ, ɐn ˈɛksɹˌA.",
+   "gb": "ɐn ˈɒnɪst ˈWə, ɐ juːnˈiːk jˈuːzə, ɐn ˈɛksɹA."
+  },
+  {
+   "text": "Colour, favourite, centre, theatre and organise.",
+   "normalized": "Colour, favourite, centre, theatre and organise.",
+   "tokens": [
+    [
+     "Colour",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "favourite",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "centre",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "theatre",
+     " "
+    ],
+    [
+     "and",
+     " "
+    ],
+    [
+     "organise",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NNP",
+    ",",
+    "JJ",
+    ",",
+    "NN",
+    ",",
+    "NN",
+    "CC",
+    "NN",
+    "."
+   ],
+   "us": "kˈʌləɹ, fˈAvəɹət, sˈɛntəɹ, θˈiəTəɹ ænd ˈɔɹɡənˌIz.",
+   "gb": "kˈʌlə, fˈAvəɹɪt, sˈɛntə, θˈɪətə and ˈɔːɡənIz."
+  },
+  {
+   "text": "The temperature was -5 degrees, then 0, then +3.",
+   "normalized": "The temperature was -5 degrees, then 0, then +3.",
+   "tokens": [
+    [
+     "The",
+     " "
+    ],
+    [
+     "temperature",
+     " "
+    ],
+    [
+     "was",
+     " "
+    ],
+    [
+     "-5",
+     " "
+    ],
+    [
+     "degrees",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "then",
+     " "
+    ],
+    [
+     "0",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "then",
+     " "
+    ],
+    [
+     "+3",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "NN",
+    "VBD",
+    "JJ",
+    "NNS",
+    ",",
+    "RB",
+    "CD",
+    ",",
+    "RB",
+    "NNP",
+    "."
+   ],
+   "us": "ðə tˈɛmpɹəʧəɹ wʌz mˈInəs fˈIv dəɡɹˈiz, ðˈɛn zˈɪɹO, ðˈɛn plˈʌs θɹˈi.",
+   "gb": "ðə tˈɛmpɹɪʧə wɒz mˈInəs fˈIv dɪɡɹˈiːz, ðˈɛn zˈɪəɹQ, ðˈɛn plˈʌs θɹˈiː."
+  },
+  {
+   "text": "Email me at hello@example.com tomorrow.",
+   "normalized": "Email me at hello at example dot com tomorrow.",
+   "tokens": [
+    [
+     "Email",
+     " "
+    ],
+    [
+     "me",
+     " "
+    ],
+    [
+     "at",
+     " "
+    ],
+    [
+     "hello",
+     " "
+    ],
+    [
+     "at",
+     " "
+    ],
+    [
+     "example",
+     " "
+    ],
+    [
+     "dot",
+     " "
+    ],
+    [
+     "com",
+     " "
+    ],
+    [
+     "tomorrow",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "VB",
+    "PRP",
+    "IN",
+    "UH",
+    "IN",
+    "NN",
+    "NN",
+    "NN",
+    "NN",
+    "."
+   ],
+   "us": "ˈimˌAl mˌi æt həlˈO æt ɪɡzˈæmpəl dˈɑt kˈɑm təmˈɑɹO.",
+   "gb": "ˈiːmAl mˌiː at həlˈQ at ɪɡzˈɑːmpᵊl dˈɒt kˈɒm tʊmˈɒɹQ."
+  },
+  {
+   "text": "It's the 1990s' best song - the 80s were good too.",
+   "normalized": "It's the 1990s' best song - the 80s were good too.",
+   "tokens": [
+    [
+     "It",
+     ""
+    ],
+    [
+     "'s",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "1990s",
+     ""
+    ],
+    [
+     "'",
+     " "
+    ],
+    [
+     "best",
+     " "
+    ],
+    [
+     "song",
+     " "
+    ],
+    [
+     "-",
+     " "
+    ],
+    [
+     "the",
+     " "
+    ],
+    [
+     "80s",
+     " "
+    ],
+    [
+     "were",
+     " "
+    ],
+    [
+     "good",
+     " "
+    ],
+    [
+     "too",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "PRP",
+    "VBZ",
+    "DT",
+    "NNS",
+    "POS",
+    "JJS",
+    "NN",
+    "HYPH",
+    "DT",
+    "NNPS",
+    "VBD",
+    "JJ",
+    "RB",
+    "."
+   ],
+   "us": "ˌɪts ðə nˌIntˈin nˈIndi s bˈɛst sˈɔŋ dˈi ði ˈATiz wɜɹ ɡˈʊd tˈu.",
+   "gb": "ˌɪts ðə nˌIntˈiːn nˈInti s bˈɛst sˈɒŋ ˈiː ði ˈAtiz wɜː ɡˈʊd tˈuː."
+  },
+  {
+   "text": "Wait — what? Really… okay.",
+   "normalized": "Wait — what? Really… okay.",
+   "tokens": [
+    [
+     "Wait",
+     " "
+    ],
+    [
+     "—",
+     " "
+    ],
+    [
+     "what",
+     ""
+    ],
+    [
+     "?",
+     " "
+    ],
+    [
+     "Really",
+     ""
+    ],
+    [
+     "…",
+     " "
+    ],
+    [
+     "okay",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "VB",
+    ":",
+    "WP",
+    ".",
+    "RB",
+    "NFP",
+    "NN",
+    "."
+   ],
+   "us": "wˈAt — wˌʌt? ɹˈiᵊli… ˌOkˈA.",
+   "gb": "wˈAt — wˌɒt? ɹˈɪəli… ˌQkˈA."
+  },
+  {
+   "text": "One, two, three, four, five, six, seven, eight, nine, ten.",
+   "normalized": "One, two, three, four, five, six, seven, eight, nine, ten.",
+   "tokens": [
+    [
+     "One",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "two",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "three",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "four",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "five",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "six",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "seven",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "eight",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "nine",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "ten",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "CD",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    ",",
+    "CD",
+    "."
+   ],
+   "us": "wˈʌn, tˈu, θɹˈi, fˈɔɹ, fˈIv, sˈɪks, sˈɛvən, ˈAt, nˈIn, tˈɛn.",
+   "gb": "wˈʌn, tˈuː, θɹˈiː, fˈɔː, fˈIv, sˈɪks, sˈɛvᵊn, ˈAt, nˈIn, tˈɛn."
+  },
+  {
+   "text": "The co-op opened its doors at 7:30.",
+   "normalized": "The co-op opened its doors at 7 30.",
+   "tokens": [
+    [
+     "The",
+     " "
+    ],
+    [
+     "co",
+     ""
+    ],
+    [
+     "-",
+     ""
+    ],
+    [
+     "op",
+     " "
+    ],
+    [
+     "opened",
+     " "
+    ],
+    [
+     "its",
+     " "
+    ],
+    [
+     "doors",
+     " "
+    ],
+    [
+     "at",
+     " "
+    ],
+    [
+     "7",
+     " "
+    ],
+    [
+     "30",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "DT",
+    "NN",
+    "NN",
+    "NN",
+    "VBD",
+    "PRP$",
+    "NNS",
+    "IN",
+    "CD",
+    "CD",
+    "."
+   ],
+   "us": "ðə kˈOˌɑp ˈOpᵊnd ɪts dˈɔɹz æt sˈɛvən θˈɜɹTi.",
+   "gb": "ðə kˈQɒp ˈQpᵊnd ɪts dˈɔːz at sˈɛvᵊn θˈɜːti."
+  },
+  {
+   "text": "Please, read aloud: \"To be or not to be.\"",
+   "normalized": "Please, read aloud: \"To be or not to be.\"",
+   "tokens": [
+    [
+     "Please",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "read",
+     " "
+    ],
+    [
+     "aloud",
+     ""
+    ],
+    [
+     ":",
+     " "
+    ],
+    [
+     "\"",
+     ""
+    ],
+    [
+     "To",
+     " "
+    ],
+    [
+     "be",
+     " "
+    ],
+    [
+     "or",
+     " "
+    ],
+    [
+     "not",
+     " "
+    ],
+    [
+     "to",
+     " "
+    ],
+    [
+     "be",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ],
+    [
+     "\"",
+     ""
+    ]
+   ],
+   "tags": [
+    "UH",
+    ",",
+    "VB",
+    "RB",
+    ":",
+    "``",
+    "TO",
+    "VB",
+    "CC",
+    "RB",
+    "TO",
+    "VB",
+    ".",
+    "''"
+   ],
+   "us": "plˈiz, ɹˈid əlˈWd: “tə bi ɔɹ nˌɑt tə bˈi.”",
+   "gb": "plˈiːz, ɹˈiːd əlˈWd: “tə biː ɔː nˌɒt tə bˈiː.”"
+  },
+  {
+   "text": "Café, naïve, résumé and façade.",
+   "normalized": "Café, naïve, résumé and façade.",
+   "tokens": [
+    [
+     "Café",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "naïve",
+     ""
+    ],
+    [
+     ",",
+     " "
+    ],
+    [
+     "résumé",
+     " "
+    ],
+    [
+     "and",
+     " "
+    ],
+    [
+     "façade",
+     ""
+    ],
+    [
+     ".",
+     ""
+    ]
+   ],
+   "tags": [
+    "NNP",
+    ",",
+    "NN",
+    ",",
+    "NN",
+    "CC",
+    "NN",
+    "."
+   ],
+   "us": "kˈæf, nˈAv, ɹᵻsˈum ænd fˈɑɹˌAd.",
+   "gb": "kˈafh, nˈAv, ɹˈuːsʌmjuː and fəjˈɑːd."
+  }
+ ]
+}

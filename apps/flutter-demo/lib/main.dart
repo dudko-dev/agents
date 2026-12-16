@@ -24,6 +24,9 @@ import 'search/device/model.dart';
 import 'search/device/platform.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_platform.dart';
+import 'tts/tts_assets.dart';
+import 'tts/tts_model.dart';
+import 'tts/tts_platform.dart';
 import 'device_models.dart';
 import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
@@ -144,6 +147,18 @@ Future<void> main() async {
                 store: openDeviceModelStore,
                 fetch: deviceModelFetch(),
                 engineOf: deviceSttEngine,
+              )
+            : null,
+        // Reading aloud on this device: Kokoro-82M, Kitten TTS 2 Mini and Phonon 31M (English),
+        // downloaded only on the person's yes, run by the same ONNX Runtime off the UI isolate (a
+        // worker on the web), played by the same player as a provider's voice. None where this
+        // build has no runtime for it.
+        voiceModels: deviceRuntimeOffered()
+            ? DeviceTts.of(
+                store: openDeviceModelStore,
+                fetch: deviceModelFetch(),
+                engineOf: deviceTtsEngine,
+                assets: loadG2pAssets,
               )
             : null,
       ),

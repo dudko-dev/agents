@@ -51,22 +51,31 @@ class DownloadStopped implements Exception {
 bool consentHolds(DeviceModel model, DownloadConsent? consent) =>
     consent != null && consent.model == model.id && consent.bytes == model.bytes;
 
-final _repo = RegExp(r'^[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*$');
+// `<owner>/<name>`, or a dataset's `datasets/<owner>/<name>`; never an owner that is one of Hugging
+// Face's own path prefixes (`datasets/<name>` would name no dataset).
+final _repo = RegExp(
+  r'^(?:datasets/)?(?!(?:datasets|models|spaces|api)/)[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*$',
+);
 final _commit = RegExp(r'^[0-9a-f]{40}$');
 final _segment = RegExp(r'^[\w-][\w.-]*$');
 
 /// Whether an address is one of the model's files, exactly as the catalogue makes it AND of the
 /// one shape a pinned Hugging Face file has: https, huggingface.co, no user, port, query or
-/// fragment, `/<owner>/<name>/resolve/<40-digit commit>/<path>`, every segment of the path plain.
+/// fragment, `/<owner>/<name>/resolve/<40-digit commit>/<path>` (a dataset's
+/// `/datasets/<owner>/<name>/…`), every segment of the path plain - the file's own repository
+/// and commit where it names them, the model's otherwise.
 bool isModelFileUrl(DeviceModel model, String url) {
-  final file = model.files.where((f) => modelFileUrl(model, f.path) == url).firstOrNull;
+  final file = model.files.where((f) => fileUrl(model, f) == url).firstOrNull;
   if (file == null ||
       !file.path.split('/').every((s) => _segment.hasMatch(s) && s != '.' && s != '..')) {
     return false;
   }
-  if (!_repo.hasMatch(model.repo) ||
-      model.repo.contains('..') ||
-      !_commit.hasMatch(model.revision)) {
+  final repo = file.repo ?? model.repo;
+  final revision = file.revision ?? model.revision;
+  if ((file.repo == null) != (file.revision == null) ||
+      !_repo.hasMatch(repo) ||
+      repo.contains('..') ||
+      !_commit.hasMatch(revision)) {
     return false;
   }
   final Uri u;
@@ -82,7 +91,7 @@ bool isModelFileUrl(DeviceModel model, String url) {
       !u.hasQuery &&
       !u.hasFragment &&
       u.toString() == url &&
-      u.path == '/${model.repo}/resolve/${model.revision}/${file.path}';
+      u.path == '/$repo/resolve/$revision/${file.path}';
 }
 
 /// Whether an address is Hugging Face itself or its CDN (`*.hf.co`), over https.
@@ -139,12 +148,18 @@ abstract class ModelFileSink {
   Future<void> discard();
 }
 
-/// Delete what the store keeps of the model's repository at any revision but the pinned one.
+/// Delete what the store keeps of each repository the model's files come from at any revision but
+/// the pinned one.
 Future<void> clearOtherRevisions(DeviceModel model, ModelFileStore store) async {
-  final prefix = '$modelHost/${model.repo}/resolve/';
-  final own = '$prefix${model.revision}/';
+  final sources = sourcesOf(model);
   for (final key in await store.keys()) {
-    if (key.startsWith(prefix) && !key.startsWith(own)) await store.delete(key);
+    for (final s in sources) {
+      final prefix = '$modelHost/${s.repo}/resolve/';
+      if (key.startsWith(prefix) && !key.startsWith('$prefix${s.revision}/')) {
+        await store.delete(key);
+        break;
+      }
+    }
   }
 }
 
@@ -152,16 +167,31 @@ Future<void> clearOtherRevisions(DeviceModel model, ModelFileStore store) async 
 /// when it loads them).
 Future<bool> modelKept(DeviceModel model, ModelFileStore store) async {
   for (final f in model.files) {
-    if (await store.sizeOf(modelFileUrl(model, f.path)) != f.bytes) return false;
+    if (await store.sizeOf(fileUrl(model, f)) != f.bytes) return false;
   }
   return true;
 }
 
-/// Delete every file of the model, whatever its revision.
-Future<void> deleteModel(DeviceModel model, ModelFileStore store) async {
-  final prefix = '$modelHost/${model.repo}/resolve/';
+/// Delete every file of the model, whatever its revision: all its own repository keeps, and what
+/// is kept of the other repositories its files come from - except a file one of [others] (the
+/// other offered models) lists too, which that model still reads.
+Future<void> deleteModel(
+  DeviceModel model,
+  ModelFileStore store, {
+  Iterable<DeviceModel> others = const [],
+}) async {
+  final prefixes = [for (final s in sourcesOf(model)) '$modelHost/${s.repo}/resolve/'];
+  final shared = {
+    for (final o in others)
+      if (o.id != model.id)
+        for (final f in o.files) fileUrl(o, f),
+  };
   for (final key in await store.keys()) {
-    if (key.startsWith(prefix)) await store.delete(key);
+    if (key.startsWith(prefixes.first)) {
+      await store.delete(key);
+    } else if (prefixes.skip(1).any(key.startsWith) && !shared.contains(key)) {
+      await store.delete(key);
+    }
   }
 }
 
@@ -177,7 +207,7 @@ Future<void> downloadDeviceModel(
 }) async {
   // The gate: the person's yes to this model at this size, before any request.
   if (!consentHolds(model, consent)) throw const DownloadRefused('consent');
-  final files = [for (final f in model.files) (file: f, url: modelFileUrl(model, f.path))];
+  final files = [for (final f in model.files) (file: f, url: fileUrl(model, f))];
   // Every address before the first request: one that is not a model file stops it all.
   if (!files.every((f) => isModelFileUrl(model, f.url))) throw const DownloadRefused('address');
   await clearOtherRevisions(model, store);

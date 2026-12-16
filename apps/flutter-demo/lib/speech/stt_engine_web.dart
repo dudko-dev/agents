@@ -33,7 +33,7 @@ class _WebSttEngine implements SttEngine {
   _WebSttEngine(this.model, this.store);
   final DeviceSpeechModel model;
   final CacheModelStore store;
-  _WorkerSessions? _sessions;
+  WorkerSessions? _sessions;
   Transcribe? _transcribe;
   Future<void>? _starting;
 
@@ -52,7 +52,7 @@ class _WebSttEngine implements SttEngine {
 
   Future<void> _start() async {
     final texts = {for (final path in model.texts) path: await _small(path)};
-    final sessions = _WorkerSessions();
+    final sessions = WorkerSessions();
     _sessions = sessions;
     try {
       await sessions.load(store.name, workerParts(model));
@@ -131,15 +131,18 @@ class _WebSttEngine implements SttEngine {
   void close() => _end();
 }
 
-/// [SttSessions] in the worker: each run a message, each answer its outputs.
-class _WorkerSessions implements SttSessions {
-  final _worker = web.Worker(sttWorkerUrl.toJS, web.WorkerOptions(type: 'module'));
+/// [SttSessions] in a worker of the demo's (at [url], relative to the page): each run a message,
+/// each answer its outputs. The reading-aloud models' worker is the same protocol
+/// (`tts_engine_web.dart`).
+class WorkerSessions implements SttSessions {
+  final web.Worker _worker;
   final _waiting = <int, Completer<Map<String, SttTensor>>>{};
   final _ready = Completer<void>();
   var _next = 0;
   var _dead = false;
 
-  _WorkerSessions() {
+  WorkerSessions([String url = sttWorkerUrl])
+    : _worker = web.Worker(url.toJS, web.WorkerOptions(type: 'module')) {
     _worker.onmessage = ((web.MessageEvent event) {
       final m = event.data;
       if (m == null || !m.isA<JSObject>()) return;

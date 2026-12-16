@@ -11,6 +11,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_demo/tts/tts_model.dart' show DeviceTts;
 import 'package:dudko_agent_demo/search/device/model.dart' show DeviceModelController;
 import 'package:dudko_agent_demo/app/images.dart';
 import 'package:dudko_agent_demo/app/images_ui.dart';
@@ -177,6 +178,7 @@ Future<DemoAppState> pumpApp(
   PdfTextEngine? pdf,
   DeviceModelController? embeddingModel,
   DeviceSpeech? speechModels,
+  DeviceTts? voiceModels,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -214,6 +216,7 @@ Future<DemoAppState> pumpApp(
         pdf: pdf,
         embeddingModel: embeddingModel,
         speechModels: speechModels,
+        voiceModels: voiceModels,
         createAgentWith: (config) {
           h.built.add(config);
           return createAgent(alter?.call(config) ?? config);

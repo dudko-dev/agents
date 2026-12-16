@@ -524,13 +524,6 @@ class OrtLibrary {
     return [for (var k = 0; k < outputs.length; k++) outValues[k]];
   });
 
-  /// A float32 tensor's shape and values, copied out of ORT.
-  ({List<int> shape, Float32List values}) readFloats(Pointer<Void> value) {
-    final t = readTensor(value);
-    if (t.values is! Float32List) throw OrtError('the output is not float');
-    return (shape: t.shape, values: t.values as Float32List);
-  }
-
   /// A float32 or int64 tensor's shape and values, copied out of ORT: the int64 as an Int32List
   /// (lengths and counts; one past 32 bits is refused, never cut).
   ({List<int> shape, TypedData values}) readTensor(Pointer<Void> value) => using((arena) {

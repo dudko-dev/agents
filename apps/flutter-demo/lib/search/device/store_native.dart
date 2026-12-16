@@ -74,7 +74,7 @@ class FileModelStore implements ModelFileStore {
   Future<int> bytesKept(DeviceModel model) async {
     var n = 0;
     for (final f in model.files) {
-      n += await sizeOf(modelFileUrl(model, f.path)) ?? 0;
+      n += await sizeOf(fileUrl(model, f)) ?? 0;
     }
     return n;
   }

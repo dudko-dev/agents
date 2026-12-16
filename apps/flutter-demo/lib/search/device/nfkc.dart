@@ -24,7 +24,39 @@ String nfkc(String text) {
   }
   if (plain) return text;
 
-  // Decompose.
+  final d = _decomposed(text);
+
+  // Compose.
+  if (d.isEmpty) return '';
+  final out = <int>[d.first];
+  var starter = 0;
+  var lastRank = _rank(d.first);
+  if (lastRank != 0) lastRank = 256; // a string that starts with a mark: nothing composes into it
+  for (var i = 1; i < d.length; i++) {
+    final c = d[i];
+    final r = _rank(c);
+    final composite = _compose(out[starter], c);
+    if (composite != null && (lastRank < r || lastRank == 0)) {
+      out[starter] = composite;
+      continue;
+    }
+    if (r == 0) starter = out.length;
+    lastRank = r;
+    out.add(c);
+  }
+  return String.fromCharCodes(out);
+}
+
+/// [text] in Unicode Normalization Form KD (what a `tokenizer.json`'s NFKD step applies).
+String nfkd(String text) {
+  for (final c in text.codeUnits) {
+    if (c >= 0x300 || nfkdTable.containsKey(c)) return String.fromCharCodes(_decomposed(text));
+  }
+  return text;
+}
+
+/// The full compatibility decomposition of [text], its marks in the canonical order.
+List<int> _decomposed(String text) {
   final d = <int>[];
   for (final cp in text.runes) {
     final s = cp - _sBase;
@@ -58,25 +90,7 @@ String nfkc(String text) {
     }
   }
 
-  // Compose.
-  if (d.isEmpty) return '';
-  final out = <int>[d.first];
-  var starter = 0;
-  var lastRank = _rank(d.first);
-  if (lastRank != 0) lastRank = 256; // a string that starts with a mark: nothing composes into it
-  for (var i = 1; i < d.length; i++) {
-    final c = d[i];
-    final r = _rank(c);
-    final composite = _compose(out[starter], c);
-    if (composite != null && (lastRank < r || lastRank == 0)) {
-      out[starter] = composite;
-      continue;
-    }
-    if (r == 0) starter = out.length;
-    lastRank = r;
-    out.add(c);
-  }
-  return String.fromCharCodes(out);
+  return d;
 }
 
 int? _compose(int a, int b) {

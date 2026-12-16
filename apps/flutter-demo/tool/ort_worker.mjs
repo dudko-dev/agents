@@ -2,9 +2,10 @@
 // Microsoft), the npm package `onnxruntime-web` the app already depends on (apps/app/package.json:
 // the same pinned version - nothing new is downloaded), copied into web/ort/ (git-ignored: built
 // output is never committed) with the workers of tool/ort/ (e5-worker.js for search by meaning,
-// stt-worker.js for speech to text). `flutter build web` copies web/ into the build; the page
-// starts a worker only when its model first runs (lib/search/device/engine_web.dart,
-// lib/speech/stt_engine_web.dart), so none of it is loaded with the page.
+// stt-worker.js for speech to text, tts-worker.js for reading aloud). `flutter build web` copies
+// web/ into the build; the page starts a worker only when its model first runs
+// (lib/search/device/engine_web.dart, lib/speech/stt_engine_web.dart,
+// lib/tts/tts_engine_web.dart), so none of it is loaded with the page.
 //
 // Every file is PINNED: the package's version and each file's SHA-256 below - a different copy
 // in node_modules fails this script instead of reaching the site. The WebAssembly (14 MB) is kept
@@ -43,8 +44,9 @@ export const ORT_WEB = {
     sha256: '06ba057753da3847e4c24f02d91ab133455b0817c69a44993a9a53a2146df9e3',
   },
 }
-// The embedding model's worker and the speech models' (tool/ort/<name>), on the same runtime.
-const WORKERS = ['e5-worker.js', 'stt-worker.js']
+// The embedding model's worker, the speech models' and the voice models' (tool/ort/<name>), on
+// the same runtime.
+const WORKERS = ['e5-worker.js', 'stt-worker.js', 'tts-worker.js']
 const GZ = `${ORT_WEB.wasm.file}.gz`
 const LICENCE = 'onnxruntime-web-LICENSE.txt'
 

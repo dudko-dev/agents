@@ -101,3 +101,6 @@ flutter:
   assets:
     - assets/licences/pdfium/
     - assets/licences/onnxruntime/
+    - assets/licences/misaki-js/
+    # Reading aloud's phonemes: misaki-js' tokenizer rules and tagger (tool/gen_tts.mjs).
+    - assets/g2p/

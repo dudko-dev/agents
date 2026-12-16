@@ -32,7 +32,12 @@ class SttTensor {
   final List<int> shape;
   final TypedData data;
 
-  Float32List get floats => data as Float32List;
+  /// The values as float32 (an int64 output's - lengths, durations - widened, exact).
+  Float32List get floats => switch (data) {
+    Float32List f => f,
+    Int32List i => Float32List.fromList([for (final v in i) v.toDouble()]),
+    _ => throw StateError('not a number tensor'),
+  };
   Int32List get ints => data as Int32List;
 }
 

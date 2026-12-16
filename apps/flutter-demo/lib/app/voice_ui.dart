@@ -1,10 +1,11 @@
 // Settings → Voice as the app draws it (`ui/settings/VoiceSection.tsx` over `CapabilityPicker`):
 // speech to text - the provider that recognises, its model attached under it, what is sent and
 // what it costs -, the Dictation switch and who recognises it, Voice messages, and Read aloud -
-// the Listen switch and who reads (this device's voices, or a provider's voice with its model and
-// voice). English as the app's `en.ts` (`voice.*`). "Recognised by" is `speech/stt_ui.dart`'s
-// picker: the providers and the speech models on this device. What the demo does not have is not
-// drawn: the voice models on this device, the person's own servers' and cloned voices.
+// the Listen switch and who reads (this device's voices, a provider's voice with its model and
+// voice, or a voice model on this device). English as the app's `en.ts` (`voice.*`). "Recognised
+// by" is `speech/stt_ui.dart`'s picker: the providers and the speech models on this device; "Read
+// by" is `tts/tts_ui.dart`'s: the device's voices, the providers' and the voice models on this
+// device. What the demo does not have is not drawn: the person's own servers' and cloned voices.
 //
 // Keys mirror the app's test ids: `stt`, `stt-model`, `stt-sends`, `stt-none`,
 // `dictation-engine`, `browser-note`, `tts`, `tts-model`, `tts-voice`, `tts-sends`,
@@ -18,6 +19,7 @@ import '../search/device/device_ui.dart' show odTitle;
 import '../settings/controls.dart';
 import '../settings/look.dart';
 import '../speech/stt_ui.dart';
+import '../tts/tts_ui.dart';
 import 'controls.dart';
 import 'voice.dart';
 
@@ -158,6 +160,7 @@ class VoiceSection extends StatelessWidget {
     required this.locale,
     this.canProvide = true,
     this.deviceStt,
+    this.deviceTts,
   });
   final List<String> connected;
   final String Function(String provider) nameOf;
@@ -214,6 +217,10 @@ class VoiceSection extends StatelessWidget {
 
   /// Speech to text on this device: absent where this build runs no model on the device.
   final DeviceSttOptions? deviceStt;
+
+  /// Reading aloud on this device: absent where this build runs no model on the device (or has
+  /// no player for its audio).
+  final DeviceTtsOptions? deviceTts;
 
   @override
   Widget build(BuildContext context) {
@@ -444,59 +451,56 @@ class VoiceSection extends StatelessWidget {
                 Gapped(
                   gap: 8,
                   children: [
-                    if (voices != null || ttsAble.isNotEmpty)
-                      field(
-                        readByLabel,
-                        SelectBox<String>(
-                          key: const ValueKey('tts-provider'),
-                          app: true,
-                          value: readValue,
-                          semanticLabel: readByLabel,
-                          options: [
-                            if (readValue == '') const SelectOption('', '—'),
-                            if (voices != null) const SelectOption('device', readDeviceLabel),
-                            for (final id in ttsAble)
-                              SelectOption(id, readProviderLabel(nameOf(id))),
+                    if (voices != null || ttsAble.isNotEmpty || deviceTts != null)
+                      ReadByPicker(
+                        label: readByLabel,
+                        options: [
+                          if (voices != null) const SelectOption('device', readDeviceLabel),
+                          for (final id in ttsAble) SelectOption(id, readProviderLabel(nameOf(id))),
+                        ],
+                        value: readValue,
+                        onChoose: (v) {
+                          if (v == 'device') {
+                            onReadEngine('device');
+                          } else {
+                            onTtsProvider(v);
+                            onReadEngine('provider');
+                          }
+                        },
+                        partsOf: (_) => [
+                          if (!usesProvider && voices != null) ...deviceParts(voices),
+                          if (usesProvider) ...[
+                            ?modelSelect(
+                              'speech',
+                              tts,
+                              ttsListing,
+                              ttsModel,
+                              'Text-to-speech model',
+                              onTtsModel,
+                              'tts-model',
+                            ),
+                            field(
+                              'Voice',
+                              SelectBox<String>(
+                                key: const ValueKey('tts-voice'),
+                                app: true,
+                                value: providerVoice(tts, ttsVoice.isEmpty ? null : ttsVoice),
+                                semanticLabel: 'Voice',
+                                options: [
+                                  for (final v in ttsDef?.voices ?? const <String>[])
+                                    SelectOption(v, v),
+                                ],
+                                onChanged: onTtsVoice,
+                              ),
+                            ),
+                            AppNote(readSends(ttsName), key: const ValueKey('tts-sends')),
+                            if (ttsDef != null) Text(ttsDef.cost, style: small),
                           ],
-                          onChanged: (v) {
-                            if (v == 'device') {
-                              onReadEngine('device');
-                            } else if (v.isNotEmpty) {
-                              onTtsProvider(v);
-                              onReadEngine('provider');
-                            }
-                          },
-                        ),
+                        ],
+                        device: deviceTts,
                       ),
                     if (voices == null)
                       AppNote(deviceWords.cannotRead, key: const ValueKey('cannot-read')),
-                    if (!usesProvider && voices != null) ...deviceParts(voices),
-                    if (usesProvider) ...[
-                      ?modelSelect(
-                        'speech',
-                        tts,
-                        ttsListing,
-                        ttsModel,
-                        'Text-to-speech model',
-                        onTtsModel,
-                        'tts-model',
-                      ),
-                      field(
-                        'Voice',
-                        SelectBox<String>(
-                          key: const ValueKey('tts-voice'),
-                          app: true,
-                          value: providerVoice(tts, ttsVoice.isEmpty ? null : ttsVoice),
-                          semanticLabel: 'Voice',
-                          options: [
-                            for (final v in ttsDef?.voices ?? const <String>[]) SelectOption(v, v),
-                          ],
-                          onChanged: onTtsVoice,
-                        ),
-                      ),
-                      AppNote(readSends(ttsName), key: const ValueKey('tts-sends')),
-                      if (ttsDef != null) Text(ttsDef.cost, style: small),
-                    ],
                   ],
                 ),
             ],

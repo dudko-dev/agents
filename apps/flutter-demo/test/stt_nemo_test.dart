@@ -467,6 +467,13 @@ void main() {
       expect(nemotron.license, 'OpenMDW-1.1');
     });
 
+    test('an int64 output (lengths, a voice model\'s durations) reads as floats too, exactly', () {
+      final t = SttTensor('int64', const [3], Int32List.fromList([0, 7, -2]));
+      expect(t.ints, [0, 7, -2]);
+      expect(t.floats, [0.0, 7.0, -2.0]);
+      expect(SttTensor('float32', const [1], Float32List.fromList([0.5])).floats, [0.5]);
+    });
+
     test('a model\'s languages are listed as the app lists them (Intl.ListFormat)', () {
       expect(listOf(['English']), 'English');
       expect(listOf(['English', 'German']), 'English and German');

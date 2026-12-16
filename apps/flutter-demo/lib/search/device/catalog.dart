@@ -13,7 +13,7 @@ import '../embed.dart' show embeddingTokens;
 const modelHost = 'https://huggingface.co';
 
 class DeviceModelFile {
-  const DeviceModelFile(this.path, this.bytes, this.sha256);
+  const DeviceModelFile(this.path, this.bytes, this.sha256, {this.repo, this.revision});
 
   /// The file's path in the repository at the revision.
   final String path;
@@ -21,6 +21,11 @@ class DeviceModelFile {
 
   /// Its SHA-256, lower-case hex.
   final String sha256;
+
+  /// Another Hugging Face repository the file is read from, at its own pinned commit (a voice
+  /// model's phoneme data: `datasets/hexgrad/misaki`, the G2P models) - null: the model's own.
+  final String? repo;
+  final String? revision;
 }
 
 /// A model the demo downloads to the device: its pinned files and its licence (search by meaning's
@@ -135,9 +140,23 @@ const e5TokenizerPath = 'tokenizer.json';
 const e5OnnxPath = 'onnx/model_quantized.onnx';
 
 /// A file's address: `https://huggingface.co/<repo>/resolve/<commit>/<path>` (the app's
-/// `modelFileUrl`).
+/// `modelFileUrl`) - a file of the model's own repository.
 String modelFileUrl(DeviceModel model, String path) =>
     '$modelHost/${model.repo}/resolve/${model.revision}/$path';
+
+/// [file]'s address: in its own repository at its own commit when it names one, else the model's.
+String fileUrl(DeviceModel model, DeviceModelFile file) =>
+    '$modelHost/${file.repo ?? model.repo}/resolve/${file.revision ?? model.revision}/${file.path}';
+
+/// The repositories a model's files come from, each at its pinned commit (its own first).
+List<({String repo, String revision})> sourcesOf(DeviceModel model) {
+  final out = <({String repo, String revision})>[(repo: model.repo, revision: model.revision)];
+  for (final f in model.files) {
+    final s = (repo: f.repo ?? model.repo, revision: f.revision ?? model.revision);
+    if (!out.contains(s)) out.add(s);
+  }
+  return out;
+}
 
 /// What the vectors of a model on this device are stored under (the app's `DEVICE_EMBEDDING_KEY`):
 /// another revision is another key, so its vectors are made again.

@@ -1,0 +1,2145 @@
+{
+ "normalizer": {
+  "type": "Sequence",
+  "normalizers": [
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[»«‹›“”„‟″‶⹂❝❞❠〝〞〟＂]"
+    },
+    "content": "\""
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[‘’‚‛′‵❛❜❟＇ʼʻʹ´`]"
+    },
+    "content": "'"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[‐‑‒―]"
+    },
+    "content": "-"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ÌĨĪĬĮİǏȈȊḬḮỈỊ]"
+    },
+    "content": "I"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ÒŌŎŐƠǑǪǬȌȎȪȬȮȰṌṎṐṒỌỎỐỒỔỖỘỚỜỞỠỢ]"
+    },
+    "content": "O"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ÝŶŸȲẎỲỴỶỸ]"
+    },
+    "content": "Y"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ìĩīĭįǐȉȋḭḯỉị]"
+    },
+    "content": "i"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[òōŏőơǒǫǭȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợ]"
+    },
+    "content": "o"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ýÿŷȳẏẙỳỵỷỹ]"
+    },
+    "content": "y"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĀĂĄǍǞǠǺȀȂȦḀẠẢẤẦẨẪẬẮẰẲẴẶ]"
+    },
+    "content": "A"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[āăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ]"
+    },
+    "content": "a"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĆĈĊČḈ]"
+    },
+    "content": "C"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ćĉċčḉ]"
+    },
+    "content": "c"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĎḊḌḎḐḒ]"
+    },
+    "content": "D"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ďḋḍḏḑḓ]"
+    },
+    "content": "d"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĒĔĖĘĚȄȆȨḔḖḘḚḜẸẺẼẾỀỂỄỆ]"
+    },
+    "content": "E"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ]"
+    },
+    "content": "e"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĜĞĠĢǦǴḠ]"
+    },
+    "content": "G"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĝğġģǧǵḡ]"
+    },
+    "content": "g"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĤȞḢḤḦḨḪ]"
+    },
+    "content": "H"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĥȟḣḥḧḩḫẖ]"
+    },
+    "content": "h"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[Ĵ]"
+    },
+    "content": "J"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĵǰ]"
+    },
+    "content": "j"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĶǨḰḲḴ]"
+    },
+    "content": "K"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ķǩḱḳḵ]"
+    },
+    "content": "k"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĹĻĽḶḸḺḼ]"
+    },
+    "content": "L"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ĺļľḷḹḻḽ]"
+    },
+    "content": "l"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŃŅŇǸṄṆṈṊ]"
+    },
+    "content": "N"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ńņňǹṅṇṉṋ]"
+    },
+    "content": "n"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŔŖŘȐȒṘṚṜṞ]"
+    },
+    "content": "R"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŕŗřȑȓṙṛṝṟ]"
+    },
+    "content": "r"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŚŜŞŠȘṠṢṤṦṨ]"
+    },
+    "content": "S"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[śŝşšșṡṣṥṧṩ]"
+    },
+    "content": "s"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŢŤȚṪṬṮṰ]"
+    },
+    "content": "T"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ţťțṫṭṯṱẗ]"
+    },
+    "content": "t"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŨŪŬŮŰŲƯǓǕǗǙǛȔȖṲṴṶṸṺỤỦỨỪỬỮỰ]"
+    },
+    "content": "U"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự]"
+    },
+    "content": "u"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŴẀẂẄẆẈ]"
+    },
+    "content": "W"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŵẁẃẅẇẉẘ]"
+    },
+    "content": "w"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ŹŻŽẐẒẔ]"
+    },
+    "content": "Z"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[źżžẑẓẕ]"
+    },
+    "content": "z"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ḂḄḆ]"
+    },
+    "content": "B"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ḃḅḇ]"
+    },
+    "content": "b"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[Ḟ]"
+    },
+    "content": "F"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ḟ]"
+    },
+    "content": "f"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ḾṀṂ]"
+    },
+    "content": "M"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ḿṁṃ]"
+    },
+    "content": "m"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ṔṖ]"
+    },
+    "content": "P"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ṕṗ]"
+    },
+    "content": "p"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ṼṾ]"
+    },
+    "content": "V"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ṽṿ]"
+    },
+    "content": "v"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ẊẌ]"
+    },
+    "content": "X"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[ẋẍ]"
+    },
+    "content": "x"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₀"
+    },
+    "content": "0"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₁"
+    },
+    "content": "1"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₂"
+    },
+    "content": "2"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₃"
+    },
+    "content": "3"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₄"
+    },
+    "content": "4"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₅"
+    },
+    "content": "5"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₆"
+    },
+    "content": "6"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₇"
+    },
+    "content": "7"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₈"
+    },
+    "content": "8"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₉"
+    },
+    "content": "9"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₊"
+    },
+    "content": "+"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "₋"
+    },
+    "content": "-"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₐ"
+    },
+    "content": "a"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₑ"
+    },
+    "content": "e"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₒ"
+    },
+    "content": "o"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₓ"
+    },
+    "content": "x"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₕ"
+    },
+    "content": "h"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₖ"
+    },
+    "content": "k"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₗ"
+    },
+    "content": "l"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₘ"
+    },
+    "content": "m"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₙ"
+    },
+    "content": "n"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₚ"
+    },
+    "content": "p"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₛ"
+    },
+    "content": "s"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ₜ"
+    },
+    "content": "t"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ᵢ"
+    },
+    "content": "i"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "ⱼ"
+    },
+    "content": "j"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "[–*—\\[\\]{}•‣◦·→←↑↓➡➜🀀-🫿☀-➿⬀-⯿️‍\\p{Cc}\\s]+"
+    },
+    "content": " "
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "String": "…"
+    },
+    "content": "."
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "(?<!\\S):|:(?!\\S)|[;()]"
+    },
+    "content": ", "
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "(?:\\s|[!()*,\\-./:;<=>?\\[\\\\\\]^_`{|}~]|(?<![0-9])\\$)+(?=[.,])"
+    },
+    "content": ""
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "\\s+"
+    },
+    "content": " "
+   },
+   {
+    "type": "Strip",
+    "strip_left": true,
+    "strip_right": true
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "\"+$"
+    },
+    "content": ""
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "(?<=[.!?,;])'$"
+    },
+    "content": ""
+   },
+   {
+    "type": "Strip",
+    "strip_left": true,
+    "strip_right": true
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^a"
+    },
+    "content": "A"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^b"
+    },
+    "content": "B"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^c"
+    },
+    "content": "C"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^d"
+    },
+    "content": "D"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^e"
+    },
+    "content": "E"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^f"
+    },
+    "content": "F"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^g"
+    },
+    "content": "G"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^h"
+    },
+    "content": "H"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^i"
+    },
+    "content": "I"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^j"
+    },
+    "content": "J"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^k"
+    },
+    "content": "K"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^l"
+    },
+    "content": "L"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^m"
+    },
+    "content": "M"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^n"
+    },
+    "content": "N"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^o"
+    },
+    "content": "O"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^p"
+    },
+    "content": "P"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^q"
+    },
+    "content": "Q"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^r"
+    },
+    "content": "R"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^s"
+    },
+    "content": "S"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^t"
+    },
+    "content": "T"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^u"
+    },
+    "content": "U"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^v"
+    },
+    "content": "V"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^w"
+    },
+    "content": "W"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^x"
+    },
+    "content": "X"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^y"
+    },
+    "content": "Y"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^z"
+    },
+    "content": "Z"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^à"
+    },
+    "content": "À"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^á"
+    },
+    "content": "Á"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^â"
+    },
+    "content": "Â"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ã"
+    },
+    "content": "Ã"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ä"
+    },
+    "content": "Ä"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^å"
+    },
+    "content": "Å"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ç"
+    },
+    "content": "Ç"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^è"
+    },
+    "content": "È"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^é"
+    },
+    "content": "É"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ê"
+    },
+    "content": "Ê"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^í"
+    },
+    "content": "Í"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ñ"
+    },
+    "content": "Ñ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ó"
+    },
+    "content": "Ó"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ô"
+    },
+    "content": "Ô"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ö"
+    },
+    "content": "Ö"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ø"
+    },
+    "content": "Ø"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ú"
+    },
+    "content": "Ú"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ü"
+    },
+    "content": "Ü"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ă"
+    },
+    "content": "Ă"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^đ"
+    },
+    "content": "Đ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ı"
+    },
+    "content": "I"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ł"
+    },
+    "content": "Ł"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ş"
+    },
+    "content": "Ş"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^š"
+    },
+    "content": "Š"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ž"
+    },
+    "content": "Ž"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ư"
+    },
+    "content": "Ư"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ά"
+    },
+    "content": "Ά"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^έ"
+    },
+    "content": "Έ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ί"
+    },
+    "content": "Ί"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^α"
+    },
+    "content": "Α"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^γ"
+    },
+    "content": "Γ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^δ"
+    },
+    "content": "Δ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ε"
+    },
+    "content": "Ε"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^η"
+    },
+    "content": "Η"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ι"
+    },
+    "content": "Ι"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^κ"
+    },
+    "content": "Κ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^λ"
+    },
+    "content": "Λ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^μ"
+    },
+    "content": "Μ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ν"
+    },
+    "content": "Ν"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ο"
+    },
+    "content": "Ο"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^π"
+    },
+    "content": "Π"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ρ"
+    },
+    "content": "Ρ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ς"
+    },
+    "content": "Σ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^σ"
+    },
+    "content": "Σ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^τ"
+    },
+    "content": "Τ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^υ"
+    },
+    "content": "Υ"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ό"
+    },
+    "content": "Ό"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^а"
+    },
+    "content": "А"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^б"
+    },
+    "content": "Б"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^в"
+    },
+    "content": "В"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^г"
+    },
+    "content": "Г"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^д"
+    },
+    "content": "Д"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^е"
+    },
+    "content": "Е"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ж"
+    },
+    "content": "Ж"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^з"
+    },
+    "content": "З"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^и"
+    },
+    "content": "И"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^й"
+    },
+    "content": "Й"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^к"
+    },
+    "content": "К"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^л"
+    },
+    "content": "Л"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^м"
+    },
+    "content": "М"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^н"
+    },
+    "content": "Н"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^о"
+    },
+    "content": "О"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^п"
+    },
+    "content": "П"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^р"
+    },
+    "content": "Р"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^с"
+    },
+    "content": "С"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^т"
+    },
+    "content": "Т"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^у"
+    },
+    "content": "У"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^х"
+    },
+    "content": "Х"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ч"
+    },
+    "content": "Ч"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ш"
+    },
+    "content": "Ш"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ы"
+    },
+    "content": "Ы"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ь"
+    },
+    "content": "Ь"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^ю"
+    },
+    "content": "Ю"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^я"
+    },
+    "content": "Я"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "^і"
+    },
+    "content": "І"
+   },
+   {
+    "type": "Replace",
+    "pattern": {
+     "Regex": "(?<=[\\p{Alphabetic}\\p{N}])$"
+    },
+    "content": "."
+   },
+   {
+    "type": "Prepend",
+    "prepend": "▁"
+   }
+  ]
+ },
+ "patterns": [
+  [
+   "[»«‹›“”„‟″‶⹂❝❞❠〝〞〟＂]",
+   "[»«‹›“”„‟″‶⹂❝❞❠〝〞〟＂]"
+  ],
+  [
+   "[‘’‚‛′‵❛❜❟＇ʼʻʹ´`]",
+   "[‘’‚‛′‵❛❜❟＇ʼʻʹ´`]"
+  ],
+  [
+   "[‐‑‒―]",
+   "[‐‑‒―]"
+  ],
+  [
+   "[ÌĨĪĬĮİǏȈȊḬḮỈỊ]",
+   "[ÌĨĪĬĮİǏȈȊḬḮỈỊ]"
+  ],
+  [
+   "[ÒŌŎŐƠǑǪǬȌȎȪȬȮȰṌṎṐṒỌỎỐỒỔỖỘỚỜỞỠỢ]",
+   "[ÒŌŎŐƠǑǪǬȌȎȪȬȮȰṌṎṐṒỌỎỐỒỔỖỘỚỜỞỠỢ]"
+  ],
+  [
+   "[ÝŶŸȲẎỲỴỶỸ]",
+   "[ÝŶŸȲẎỲỴỶỸ]"
+  ],
+  [
+   "[ìĩīĭįǐȉȋḭḯỉị]",
+   "[ìĩīĭįǐȉȋḭḯỉị]"
+  ],
+  [
+   "[òōŏőơǒǫǭȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợ]",
+   "[òōŏőơǒǫǭȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợ]"
+  ],
+  [
+   "[ýÿŷȳẏẙỳỵỷỹ]",
+   "[ýÿŷȳẏẙỳỵỷỹ]"
+  ],
+  [
+   "[ĀĂĄǍǞǠǺȀȂȦḀẠẢẤẦẨẪẬẮẰẲẴẶ]",
+   "[ĀĂĄǍǞǠǺȀȂȦḀẠẢẤẦẨẪẬẮẰẲẴẶ]"
+  ],
+  [
+   "[āăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ]",
+   "[āăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ]"
+  ],
+  [
+   "[ĆĈĊČḈ]",
+   "[ĆĈĊČḈ]"
+  ],
+  [
+   "[ćĉċčḉ]",
+   "[ćĉċčḉ]"
+  ],
+  [
+   "[ĎḊḌḎḐḒ]",
+   "[ĎḊḌḎḐḒ]"
+  ],
+  [
+   "[ďḋḍḏḑḓ]",
+   "[ďḋḍḏḑḓ]"
+  ],
+  [
+   "[ĒĔĖĘĚȄȆȨḔḖḘḚḜẸẺẼẾỀỂỄỆ]",
+   "[ĒĔĖĘĚȄȆȨḔḖḘḚḜẸẺẼẾỀỂỄỆ]"
+  ],
+  [
+   "[ēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ]",
+   "[ēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ]"
+  ],
+  [
+   "[ĜĞĠĢǦǴḠ]",
+   "[ĜĞĠĢǦǴḠ]"
+  ],
+  [
+   "[ĝğġģǧǵḡ]",
+   "[ĝğġģǧǵḡ]"
+  ],
+  [
+   "[ĤȞḢḤḦḨḪ]",
+   "[ĤȞḢḤḦḨḪ]"
+  ],
+  [
+   "[ĥȟḣḥḧḩḫẖ]",
+   "[ĥȟḣḥḧḩḫẖ]"
+  ],
+  [
+   "[Ĵ]",
+   "[Ĵ]"
+  ],
+  [
+   "[ĵǰ]",
+   "[ĵǰ]"
+  ],
+  [
+   "[ĶǨḰḲḴ]",
+   "[ĶǨḰḲḴ]"
+  ],
+  [
+   "[ķǩḱḳḵ]",
+   "[ķǩḱḳḵ]"
+  ],
+  [
+   "[ĹĻĽḶḸḺḼ]",
+   "[ĹĻĽḶḸḺḼ]"
+  ],
+  [
+   "[ĺļľḷḹḻḽ]",
+   "[ĺļľḷḹḻḽ]"
+  ],
+  [
+   "[ŃŅŇǸṄṆṈṊ]",
+   "[ŃŅŇǸṄṆṈṊ]"
+  ],
+  [
+   "[ńņňǹṅṇṉṋ]",
+   "[ńņňǹṅṇṉṋ]"
+  ],
+  [
+   "[ŔŖŘȐȒṘṚṜṞ]",
+   "[ŔŖŘȐȒṘṚṜṞ]"
+  ],
+  [
+   "[ŕŗřȑȓṙṛṝṟ]",
+   "[ŕŗřȑȓṙṛṝṟ]"
+  ],
+  [
+   "[ŚŜŞŠȘṠṢṤṦṨ]",
+   "[ŚŜŞŠȘṠṢṤṦṨ]"
+  ],
+  [
+   "[śŝşšșṡṣṥṧṩ]",
+   "[śŝşšșṡṣṥṧṩ]"
+  ],
+  [
+   "[ŢŤȚṪṬṮṰ]",
+   "[ŢŤȚṪṬṮṰ]"
+  ],
+  [
+   "[ţťțṫṭṯṱẗ]",
+   "[ţťțṫṭṯṱẗ]"
+  ],
+  [
+   "[ŨŪŬŮŰŲƯǓǕǗǙǛȔȖṲṴṶṸṺỤỦỨỪỬỮỰ]",
+   "[ŨŪŬŮŰŲƯǓǕǗǙǛȔȖṲṴṶṸṺỤỦỨỪỬỮỰ]"
+  ],
+  [
+   "[ũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự]",
+   "[ũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự]"
+  ],
+  [
+   "[ŴẀẂẄẆẈ]",
+   "[ŴẀẂẄẆẈ]"
+  ],
+  [
+   "[ŵẁẃẅẇẉẘ]",
+   "[ŵẁẃẅẇẉẘ]"
+  ],
+  [
+   "[ŹŻŽẐẒẔ]",
+   "[ŹŻŽẐẒẔ]"
+  ],
+  [
+   "[źżžẑẓẕ]",
+   "[źżžẑẓẕ]"
+  ],
+  [
+   "[ḂḄḆ]",
+   "[ḂḄḆ]"
+  ],
+  [
+   "[ḃḅḇ]",
+   "[ḃḅḇ]"
+  ],
+  [
+   "[Ḟ]",
+   "[Ḟ]"
+  ],
+  [
+   "[ḟ]",
+   "[ḟ]"
+  ],
+  [
+   "[ḾṀṂ]",
+   "[ḾṀṂ]"
+  ],
+  [
+   "[ḿṁṃ]",
+   "[ḿṁṃ]"
+  ],
+  [
+   "[ṔṖ]",
+   "[ṔṖ]"
+  ],
+  [
+   "[ṕṗ]",
+   "[ṕṗ]"
+  ],
+  [
+   "[ṼṾ]",
+   "[ṼṾ]"
+  ],
+  [
+   "[ṽṿ]",
+   "[ṽṿ]"
+  ],
+  [
+   "[ẊẌ]",
+   "[ẊẌ]"
+  ],
+  [
+   "[ẋẍ]",
+   "[ẋẍ]"
+  ],
+  [
+   "[–*—\\[\\]{}•‣◦·→←↑↓➡➜🀀-🫿☀-➿⬀-⯿️‍\\p{Cc}\\s]+",
+   "[–*—\\[\\]{}•‣◦·→←↑↓➡➜🀀-🫿☀-➿⬀-⯿️‍\\p{Cc}\\p{White_Space}]+"
+  ],
+  [
+   "(?<!\\S):|:(?!\\S)|[;()]",
+   "(?<!\\P{White_Space}):|:(?!\\P{White_Space})|[;()]"
+  ],
+  [
+   "(?:\\s|[!()*,\\-./:;<=>?\\[\\\\\\]^_`{|}~]|(?<![0-9])\\$)+(?=[.,])",
+   "(?:\\p{White_Space}|[!()*,\\-./:;<=>?\\[\\\\\\]^_`{|}~]|(?<![0-9])\\$)+(?=[.,])"
+  ],
+  [
+   "\\s+",
+   "\\p{White_Space}+"
+  ],
+  [
+   "\"+$",
+   "\"+(?:(?=\\n)|(?![\\s\\S]))"
+  ],
+  [
+   "(?<=[.!?,;])'$",
+   "(?<=[.!?,;])'(?:(?=\\n)|(?![\\s\\S]))"
+  ],
+  [
+   "^a",
+   "(?:(?<![\\s\\S])|(?<=\\n))a"
+  ],
+  [
+   "^b",
+   "(?:(?<![\\s\\S])|(?<=\\n))b"
+  ],
+  [
+   "^c",
+   "(?:(?<![\\s\\S])|(?<=\\n))c"
+  ],
+  [
+   "^d",
+   "(?:(?<![\\s\\S])|(?<=\\n))d"
+  ],
+  [
+   "^e",
+   "(?:(?<![\\s\\S])|(?<=\\n))e"
+  ],
+  [
+   "^f",
+   "(?:(?<![\\s\\S])|(?<=\\n))f"
+  ],
+  [
+   "^g",
+   "(?:(?<![\\s\\S])|(?<=\\n))g"
+  ],
+  [
+   "^h",
+   "(?:(?<![\\s\\S])|(?<=\\n))h"
+  ],
+  [
+   "^i",
+   "(?:(?<![\\s\\S])|(?<=\\n))i"
+  ],
+  [
+   "^j",
+   "(?:(?<![\\s\\S])|(?<=\\n))j"
+  ],
+  [
+   "^k",
+   "(?:(?<![\\s\\S])|(?<=\\n))k"
+  ],
+  [
+   "^l",
+   "(?:(?<![\\s\\S])|(?<=\\n))l"
+  ],
+  [
+   "^m",
+   "(?:(?<![\\s\\S])|(?<=\\n))m"
+  ],
+  [
+   "^n",
+   "(?:(?<![\\s\\S])|(?<=\\n))n"
+  ],
+  [
+   "^o",
+   "(?:(?<![\\s\\S])|(?<=\\n))o"
+  ],
+  [
+   "^p",
+   "(?:(?<![\\s\\S])|(?<=\\n))p"
+  ],
+  [
+   "^q",
+   "(?:(?<![\\s\\S])|(?<=\\n))q"
+  ],
+  [
+   "^r",
+   "(?:(?<![\\s\\S])|(?<=\\n))r"
+  ],
+  [
+   "^s",
+   "(?:(?<![\\s\\S])|(?<=\\n))s"
+  ],
+  [
+   "^t",
+   "(?:(?<![\\s\\S])|(?<=\\n))t"
+  ],
+  [
+   "^u",
+   "(?:(?<![\\s\\S])|(?<=\\n))u"
+  ],
+  [
+   "^v",
+   "(?:(?<![\\s\\S])|(?<=\\n))v"
+  ],
+  [
+   "^w",
+   "(?:(?<![\\s\\S])|(?<=\\n))w"
+  ],
+  [
+   "^x",
+   "(?:(?<![\\s\\S])|(?<=\\n))x"
+  ],
+  [
+   "^y",
+   "(?:(?<![\\s\\S])|(?<=\\n))y"
+  ],
+  [
+   "^z",
+   "(?:(?<![\\s\\S])|(?<=\\n))z"
+  ],
+  [
+   "^à",
+   "(?:(?<![\\s\\S])|(?<=\\n))à"
+  ],
+  [
+   "^á",
+   "(?:(?<![\\s\\S])|(?<=\\n))á"
+  ],
+  [
+   "^â",
+   "(?:(?<![\\s\\S])|(?<=\\n))â"
+  ],
+  [
+   "^ã",
+   "(?:(?<![\\s\\S])|(?<=\\n))ã"
+  ],
+  [
+   "^ä",
+   "(?:(?<![\\s\\S])|(?<=\\n))ä"
+  ],
+  [
+   "^å",
+   "(?:(?<![\\s\\S])|(?<=\\n))å"
+  ],
+  [
+   "^ç",
+   "(?:(?<![\\s\\S])|(?<=\\n))ç"
+  ],
+  [
+   "^è",
+   "(?:(?<![\\s\\S])|(?<=\\n))è"
+  ],
+  [
+   "^é",
+   "(?:(?<![\\s\\S])|(?<=\\n))é"
+  ],
+  [
+   "^ê",
+   "(?:(?<![\\s\\S])|(?<=\\n))ê"
+  ],
+  [
+   "^í",
+   "(?:(?<![\\s\\S])|(?<=\\n))í"
+  ],
+  [
+   "^ñ",
+   "(?:(?<![\\s\\S])|(?<=\\n))ñ"
+  ],
+  [
+   "^ó",
+   "(?:(?<![\\s\\S])|(?<=\\n))ó"
+  ],
+  [
+   "^ô",
+   "(?:(?<![\\s\\S])|(?<=\\n))ô"
+  ],
+  [
+   "^ö",
+   "(?:(?<![\\s\\S])|(?<=\\n))ö"
+  ],
+  [
+   "^ø",
+   "(?:(?<![\\s\\S])|(?<=\\n))ø"
+  ],
+  [
+   "^ú",
+   "(?:(?<![\\s\\S])|(?<=\\n))ú"
+  ],
+  [
+   "^ü",
+   "(?:(?<![\\s\\S])|(?<=\\n))ü"
+  ],
+  [
+   "^ă",
+   "(?:(?<![\\s\\S])|(?<=\\n))ă"
+  ],
+  [
+   "^đ",
+   "(?:(?<![\\s\\S])|(?<=\\n))đ"
+  ],
+  [
+   "^ı",
+   "(?:(?<![\\s\\S])|(?<=\\n))ı"
+  ],
+  [
+   "^ł",
+   "(?:(?<![\\s\\S])|(?<=\\n))ł"
+  ],
+  [
+   "^ş",
+   "(?:(?<![\\s\\S])|(?<=\\n))ş"
+  ],
+  [
+   "^š",
+   "(?:(?<![\\s\\S])|(?<=\\n))š"
+  ],
+  [
+   "^ž",
+   "(?:(?<![\\s\\S])|(?<=\\n))ž"
+  ],
+  [
+   "^ư",
+   "(?:(?<![\\s\\S])|(?<=\\n))ư"
+  ],
+  [
+   "^ά",
+   "(?:(?<![\\s\\S])|(?<=\\n))ά"
+  ],
+  [
+   "^έ",
+   "(?:(?<![\\s\\S])|(?<=\\n))έ"
+  ],
+  [
+   "^ί",
+   "(?:(?<![\\s\\S])|(?<=\\n))ί"
+  ],
+  [
+   "^α",
+   "(?:(?<![\\s\\S])|(?<=\\n))α"
+  ],
+  [
+   "^γ",
+   "(?:(?<![\\s\\S])|(?<=\\n))γ"
+  ],
+  [
+   "^δ",
+   "(?:(?<![\\s\\S])|(?<=\\n))δ"
+  ],
+  [
+   "^ε",
+   "(?:(?<![\\s\\S])|(?<=\\n))ε"
+  ],
+  [
+   "^η",
+   "(?:(?<![\\s\\S])|(?<=\\n))η"
+  ],
+  [
+   "^ι",
+   "(?:(?<![\\s\\S])|(?<=\\n))ι"
+  ],
+  [
+   "^κ",
+   "(?:(?<![\\s\\S])|(?<=\\n))κ"
+  ],
+  [
+   "^λ",
+   "(?:(?<![\\s\\S])|(?<=\\n))λ"
+  ],
+  [
+   "^μ",
+   "(?:(?<![\\s\\S])|(?<=\\n))μ"
+  ],
+  [
+   "^ν",
+   "(?:(?<![\\s\\S])|(?<=\\n))ν"
+  ],
+  [
+   "^ο",
+   "(?:(?<![\\s\\S])|(?<=\\n))ο"
+  ],
+  [
+   "^π",
+   "(?:(?<![\\s\\S])|(?<=\\n))π"
+  ],
+  [
+   "^ρ",
+   "(?:(?<![\\s\\S])|(?<=\\n))ρ"
+  ],
+  [
+   "^ς",
+   "(?:(?<![\\s\\S])|(?<=\\n))ς"
+  ],
+  [
+   "^σ",
+   "(?:(?<![\\s\\S])|(?<=\\n))σ"
+  ],
+  [
+   "^τ",
+   "(?:(?<![\\s\\S])|(?<=\\n))τ"
+  ],
+  [
+   "^υ",
+   "(?:(?<![\\s\\S])|(?<=\\n))υ"
+  ],
+  [
+   "^ό",
+   "(?:(?<![\\s\\S])|(?<=\\n))ό"
+  ],
+  [
+   "^а",
+   "(?:(?<![\\s\\S])|(?<=\\n))а"
+  ],
+  [
+   "^б",
+   "(?:(?<![\\s\\S])|(?<=\\n))б"
+  ],
+  [
+   "^в",
+   "(?:(?<![\\s\\S])|(?<=\\n))в"
+  ],
+  [
+   "^г",
+   "(?:(?<![\\s\\S])|(?<=\\n))г"
+  ],
+  [
+   "^д",
+   "(?:(?<![\\s\\S])|(?<=\\n))д"
+  ],
+  [
+   "^е",
+   "(?:(?<![\\s\\S])|(?<=\\n))е"
+  ],
+  [
+   "^ж",
+   "(?:(?<![\\s\\S])|(?<=\\n))ж"
+  ],
+  [
+   "^з",
+   "(?:(?<![\\s\\S])|(?<=\\n))з"
+  ],
+  [
+   "^и",
+   "(?:(?<![\\s\\S])|(?<=\\n))и"
+  ],
+  [
+   "^й",
+   "(?:(?<![\\s\\S])|(?<=\\n))й"
+  ],
+  [
+   "^к",
+   "(?:(?<![\\s\\S])|(?<=\\n))к"
+  ],
+  [
+   "^л",
+   "(?:(?<![\\s\\S])|(?<=\\n))л"
+  ],
+  [
+   "^м",
+   "(?:(?<![\\s\\S])|(?<=\\n))м"
+  ],
+  [
+   "^н",
+   "(?:(?<![\\s\\S])|(?<=\\n))н"
+  ],
+  [
+   "^о",
+   "(?:(?<![\\s\\S])|(?<=\\n))о"
+  ],
+  [
+   "^п",
+   "(?:(?<![\\s\\S])|(?<=\\n))п"
+  ],
+  [
+   "^р",
+   "(?:(?<![\\s\\S])|(?<=\\n))р"
+  ],
+  [
+   "^с",
+   "(?:(?<![\\s\\S])|(?<=\\n))с"
+  ],
+  [
+   "^т",
+   "(?:(?<![\\s\\S])|(?<=\\n))т"
+  ],
+  [
+   "^у",
+   "(?:(?<![\\s\\S])|(?<=\\n))у"
+  ],
+  [
+   "^х",
+   "(?:(?<![\\s\\S])|(?<=\\n))х"
+  ],
+  [
+   "^ч",
+   "(?:(?<![\\s\\S])|(?<=\\n))ч"
+  ],
+  [
+   "^ш",
+   "(?:(?<![\\s\\S])|(?<=\\n))ш"
+  ],
+  [
+   "^ы",
+   "(?:(?<![\\s\\S])|(?<=\\n))ы"
+  ],
+  [
+   "^ь",
+   "(?:(?<![\\s\\S])|(?<=\\n))ь"
+  ],
+  [
+   "^ю",
+   "(?:(?<![\\s\\S])|(?<=\\n))ю"
+  ],
+  [
+   "^я",
+   "(?:(?<![\\s\\S])|(?<=\\n))я"
+  ],
+  [
+   "^і",
+   "(?:(?<![\\s\\S])|(?<=\\n))і"
+  ],
+  [
+   "(?<=[\\p{Alphabetic}\\p{N}])$",
+   "(?<=[\\p{Alphabetic}\\p{N}])(?:(?=\\n)|(?![\\s\\S]))"
+  ]
+ ],
+ "cases": [
+  [
+   "Hello, world!",
+   "▁Hello, world!"
+  ],
+  [
+   "The quick brown fox jumps over the lazy dog.",
+   "▁The quick brown fox jumps over the lazy dog."
+  ],
+  [
+   "I can't believe it's already 3:45 pm - we're late.",
+   "▁I can't believe it's already 3:45 pm - we're late."
+  ],
+  [
+   "She read the book yesterday, and now I read it too.",
+   "▁She read the book yesterday, and now I read it too."
+  ],
+  [
+   "It costs $12.50, or about £10 in 2024.",
+   "▁It costs $12.50, or about £10 in 2024."
+  ],
+  [
+   "On March 3rd, 1999, 1,234 people arrived at 10 Downing St.",
+   "▁On March 3rd, 1999, 1,234 people arrived at 10 Downing St."
+  ],
+  [
+   "Dr. Smith lives at 221B Baker Street.",
+   "▁Dr. Smith lives at 221B Baker Street."
+  ],
+  [
+   "He scored 98.6% on the test; the ratio was 3:2.",
+   "▁He scored 98.6% on the test, the ratio was 3:2."
+  ],
+  [
+   "The 21st century began in 2001, not 2000.",
+   "▁The 21st century began in 2001, not 2000."
+  ],
+  [
+   "Don't worry, you'll be fine - it's only a small cut.",
+   "▁Don't worry, you'll be fine - it's only a small cut."
+  ],
+  [
+   "NASA and the FBI work with the U.S. government.",
+   "▁NASA and the FBI work with the U.S. government."
+  ],
+  [
+   "Supercalifragilisticexpialidocious is a long word.",
+   "▁Supercalifragilisticexpialidocious is a long word."
+  ],
+  [
+   "Zxqvbn florbination glimmerstrand.",
+   "▁Zxqvbn florbination glimmerstrand."
+  ],
+  [
+   "She sells sea-shells by the sea-shore.",
+   "▁She sells sea-shells by the sea-shore."
+  ],
+  [
+   "Running, jumped, cats, wanted, fixes, loving.",
+   "▁Running, jumped, cats, wanted, fixes, loving."
+  ],
+  [
+   "Is this the real life? Is this just fantasy?",
+   "▁Is this the real life? Is this just fantasy?"
+  ],
+  [
+   "Wow... that was \"amazing\" (really).",
+   "▁Wow. that was \"amazing\", really."
+  ],
+  [
+   "I have 2 cats, 3 dogs and 1,000,000 ideas.",
+   "▁I have 2 cats, 3 dogs and 1,000,000 ideas."
+  ],
+  [
+   "The meeting is at 9am on 12/25.",
+   "▁The meeting is at 9am on 12/25."
+  ],
+  [
+   "Mr. and Mrs. Jones bought 1/2 a cake for $3.",
+   "▁Mr. and Mrs. Jones bought 1/2 a cake for $3."
+  ],
+  [
+   "The children's toys were in the teachers' room.",
+   "▁The children's toys were in the teachers' room."
+  ],
+  [
+   "Our record shows we record every call.",
+   "▁Our record shows we record every call."
+  ],
+  [
+   "A minute ago she said the part was minute.",
+   "▁A minute ago she said the part was minute."
+  ],
+  [
+   "Use your API key with care: never share it.",
+   "▁Use your API key with care, never share it."
+  ],
+  [
+   "Kokoro reads English in American and British voices.",
+   "▁Kokoro reads English in American and British voices."
+  ],
+  [
+   "Lead pipes can lead to trouble.",
+   "▁Lead pipes can lead to trouble."
+  ],
+  [
+   "They live near the live music venue.",
+   "▁They live near the live music venue."
+  ],
+  [
+   "The year 1066 and the year 2025 are far apart.",
+   "▁The year 1066 and the year 2025 are far apart."
+  ],
+  [
+   "Version 2.0.1 was released on the 4th of July.",
+   "▁Version 2.0.1 was released on the 4th of July."
+  ],
+  [
+   "Call me at five past six; or at half past seven.",
+   "▁Call me at five past six, or at half past seven."
+  ],
+  [
+   "An honest hour, a unique user, an X-ray.",
+   "▁An honest hour, a unique user, an X-ray."
+  ],
+  [
+   "Colour, favourite, centre, theatre and organise.",
+   "▁Colour, favourite, centre, theatre and organise."
+  ],
+  [
+   "The temperature was -5 degrees, then 0, then +3.",
+   "▁The temperature was -5 degrees, then 0, then +3."
+  ],
+  [
+   "Email me at hello@example.com tomorrow.",
+   "▁Email me at hello@example.com tomorrow."
+  ],
+  [
+   "It's the 1990s' best song - the 80s were good too.",
+   "▁It's the 1990s' best song - the 80s were good too."
+  ],
+  [
+   "Wait — what? Really… okay.",
+   "▁Wait what? Really. okay."
+  ],
+  [
+   "One, two, three, four, five, six, seven, eight, nine, ten.",
+   "▁One, two, three, four, five, six, seven, eight, nine, ten."
+  ],
+  [
+   "The co-op opened its doors at 7:30.",
+   "▁The co-op opened its doors at 7:30."
+  ],
+  [
+   "Please, read aloud: \"To be or not to be.\"",
+   "▁Please, read aloud, \"To be or not to be."
+  ],
+  [
+   "Café, naïve, résumé and façade.",
+   "▁Café, naïve, résumé and façade."
+  ]
+ ]
+}

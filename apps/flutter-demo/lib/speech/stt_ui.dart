@@ -82,6 +82,7 @@ const _languageNames = {
   'tr': 'Turkish', 'ht': 'Haitian Creole', 'et': 'Estonian', 'lv': 'Latvian',
   'lt': 'Lithuanian', 'mt': 'Maltese', 'sl': 'Slovenian', 'ar': 'Arabic', 'ja': 'Japanese',
   'ko': 'Korean', 'hi': 'Hindi', 'zh': 'Chinese', 'vi': 'Vietnamese', 'he': 'Hebrew', 'th': 'Thai',
+  'id': 'Indonesian',
 };
 String languageName(String code) => _languageNames[code] ?? code;
 
