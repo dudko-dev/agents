@@ -294,7 +294,19 @@ sign-in) only trusted, switched on and allowed; the modal shows header and env v
 literals masked, and every variable read; an `${input:id}` value kept per server (never sent to
 another server of the same file); the setting's servers expand a header's `${env:NAME}` only;
 every call of their tools asked (a rule
-`<server>__*: ask` outranks a server's `readOnlyHint`). The messages (`protocol.test.ts`): server
+`<server>__*: ask` outranks a server's `readOnlyHint`). The MCP sign-in's loopback redirect (`mcp-loopback.test.ts`, over
+real sockets and against the test servers' authorization server): the listener binds 127.0.0.1
+only (another host refused; another interface finds nothing); it takes exactly a `GET` of
+`/callback` - the raw path, not normalized - with exactly one `state`, the expected one, and
+nothing before the request was opened; one answer, then closed; the timeout fails it and closes
+it; a new sign-in to the same server gives the old one up; its page and its refusals are fixed
+text (no query value in them), `no-store`, a CSP; an answer carrying `error` is refused even with
+a code; the client is registered with the port-less `http://127.0.0.1/callback` and sent back to
+this sign-in's port, PKCE S256 and the state as the core does them; a dynamic registration made
+for another redirect (an older `vscode://`) is registered again; a forwarded address (a remote) is
+used only when it is http on loopback, said as 127.0.0.1 - else the URI handler with a dynamic
+registration. The site's build (`assemble.mjs`) holds `oauth/vscode.json` to that one redirect and
+refuses a custom scheme in it. The messages (`protocol.test.ts`): server
 names and the view's commands from a closed set. Chats (`chat-history.test.ts`): bounded, a bad id
 or stored record dropped; a restored chat replayed and its turns the next turn's history. Your
 skills (`web-search.test.ts`): an absolute folder read, a relative one skipped. Web search: the

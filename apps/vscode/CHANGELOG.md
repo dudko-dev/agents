@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **MCP sign-in through a loopback redirect** (RFC 8252): the sign-in page opens in your browser and
+  comes back to a one-time listener on `http://127.0.0.1:<port>/callback` (127.0.0.1 only, one
+  answer, its state checked, five minutes at most), instead of a `vscode://` link. The client
+  document (`https://agent.dudko.dev/oauth/vscode.json`) lists only that redirect, so authorization
+  servers that refuse custom schemes - auth.dudko.dev among them - accept it. On Remote - SSH, WSL
+  and containers the port is forwarded; VS Code in a browser keeps the `vscode://` way back with a
+  dynamic registration, and a server that takes only a client document cannot be signed in to there.
+  A dynamic registration made for the old `vscode://` address is registered again at the next sign-in.
+
 ## 1.3.1 / 2026-12-10
 
 - The chat is no longer rebuilt when the provider changes: an unsent message stays, the thinking chip shows the new provider's levels (#437).

@@ -827,6 +827,7 @@
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
+    "@dudko.dev/test-servers": "workspace:*",
     "@huggingface/tokenizers": "0.2.0",
     "@playwright/test": "^1.66.0",
     "@types/node": "^22.9.0",
