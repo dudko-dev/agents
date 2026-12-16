@@ -55,10 +55,12 @@ has (the app's Voice is not here yet):
   can do: read the web (`web_fetch`, from the hosts you list: the core's egress policy), start
   helper agents (`spawn_subagent`), ask you a question with buttons (`ask_user`), and Google's
   small decision model for the replanner's continue / finish (in use when a Google key is saved
-  and the chat is on Google); and Advanced: thinking, tokens / run, tool calls
+  and the chat is on Google) - or, "Answered by: On this device", a classifier downloaded to the
+  device (see [Decisions on this device](#decisions-on-this-device)); and Advanced: thinking, tokens / run, tool calls
   / run, steps / run, rounds / step, the context window, auto-compact, and "skip the replanner
   and the final answer".
-- **Images**: which connected provider makes pictures (Off, or one that can), its image model
+- **Images**: which connected provider makes pictures (Off, one that can, or a model on this
+  device - see [Pictures on this device](#pictures-on-this-device)), its image model
   ("Automatic" names the app's pick) and what the assistant does when you ask for a picture (Ask
   me, Always generate, Always draw) - see [Images](#images).
 - **Fine settings** of a model ("Fine-tune <model>" under each role): its context window, its
@@ -396,9 +398,72 @@ none or it failed for good - and, with an image model, the rule of your choice (
 chat, always generate, always draw) and the one about your own pictures. Off: no
 `generate_image`, and the assistant draws.
 
-Not here, unlike the app: OpenRouter's image models, a server's own and pictures made on this
-device (the Dart core builds Google's and OpenAI's), and the router behind the app's
-`generate_image` (its list of every image model available now, and a model named in the chat).
+Not here, unlike the app: OpenRouter's image models, a server's own, the app's pictures made on
+the graphics chip (Janus-Pro, FLUX.2 klein, SANA-Sprint: WebGPU only, and this app has no WebGPU
+runtime on any platform), and the router behind the app's `generate_image` (its list of every
+image model available now, and a model named in the chat). Pictures made on the processor are
+here (below).
+
+### Pictures on this device
+
+"On this device · LCM-Dreamshaper v7" in Images' Provider (`lib/app/images_ui.dart` over
+`lib/ondevice/device_option_picker.dart`, the app's device row): not here yet, it downloads first -
+its consent attached under the picker (1.4 GB, Hugging Face as the source, where the files are kept,
+its licence named with a link, and what CreativeML OpenRAIL-M's Attachment A forbids), only its
+confirm downloads -, chosen once it is whole, Delete asked first under "Manage downloads". Chosen and
+gone, no picture is made - never a provider in its place - and Settings says so with one click to
+download it again. In use, `generate_image`'s model is the device's (`lib/pictures/pictures.dart`,
+provider `device`): nothing is sent and it costs nothing; the instruction carries the app's line
+about it (one 512 × 512 picture, a few minutes, an English prompt, no reference pictures). Each
+picture starts the runtime and lets it go after; the chat's Stop, or its own bound of 15 minutes
+(the core's media timeout is 16 for it), closes the runtime at once.
+
+**The model** (`lib/pictures/picture_catalog.dart`): the app's entry exactly -
+`davidb727/lcm-dreamshaper-v7-int8` @ `d3bc0838…`, the text encoder, the UNet (with its external
+data) and the VAE decoder at int8, the CLIP vocabulary and merges; sizes and SHA-256 pinned, from
+`https://huggingface.co` only, through the same guarded download as search by meaning. Licence:
+CreativeML OpenRAIL-M (SimianLuo/LCM_Dreamshaper_v7).
+
+**The pipeline**, ported from the app's `lcm.ts` (`lib/pictures/lcm.dart`): CLIP's byte-level BPE
+tokenizer (NFC - a generated canonical table, `lib/search/device/nfd.g.dart` -, the JS whitespace,
+lowercase), the four LCM steps (999, 759, 499, 259) on the scaled-linear schedule with the guidance
+embedding at 8, seeded Gaussian noise, the VAE (latents / 0.18215), RGB and a PNG
+(`lib/pictures/png.dart`). The same ONNX Runtime as the other models: an isolate off the web
+(`lib/ondevice/parts_native.dart`, every file's SHA-256 checked again before the sessions), the web
+worker (`tool/ort/stt-worker.js`, its parts now `text`, `unet`, `vae` too) on the web. Held to the
+TypeScript: `tool/gen_device_extras.mjs` runs the app's `lcm.ts` and writes `test/fixtures/lcm_*.json`
+(the maths, the tokenizer on every piece reachable; with `--model <root> --lcm` a whole picture from
+the app's pipeline on onnxruntime-node, seed 42). **Run for real** on this machine's CPU (Linux x64,
+native ONNX Runtime 1.31.1, through the app's isolate): a picture in 73 s (about 30 s to check and
+load 1.55 GB, 10.5 s a step, 11 s to decode); the app's own pipeline made the same picture in 31 s
+on onnxruntime-node, and the two thumbnails matched to 0/255. Not run in a browser yet (a single
+WebAssembly thread will take many minutes), nor on a phone.
+
+## Decisions on this device
+
+"Use a decision model" → "Answered by": Google's small decision model (with its key, as before) or
+"On this device · mDeBERTa-v3 XNLI" (`lib/decisions/decision_ui.dart`, the same picker and consent
+as pictures: 338.6 MB, MIT, MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7). On the
+device it is the app's Decisions role: the core's `decisionModel` is the classifier
+(`lib/decisions/classifier.dart`), `planning` is `auto` (the triage - does a message need a plan -
+is asked of it, as the app does) and its answer is used at a probability of **0.7** or more - the
+threshold the app measured - else the chat's model decides. The hypotheses, the premise and the
+distribution over the options are the app's `nli.ts` (`lib/decisions/nli.dart`); the DeBERTa
+Unigram tokenizer (`lib/search/device/tokenizer.dart`, beside e5's) and the batch are held to
+transformers.js by fixtures from the same generator. Never used for consent. Chosen and gone, there
+is no decision model - never Google's in its place. 2 to 12 options; a question outside that, or a
+model not here, never reaches the runtime (the core falls back to the chat's model). The first
+question loads the model (5.6 s on this machine with the hash check), so the app loads it as soon
+as the agent is built with it; then a question takes about 80 ms. **Run for real** on this
+machine's CPU (native ONNX Runtime): the logits match the app's to 1e-6.
+
+The downloads of both models are the same security boundary as search by meaning's (only an
+offered model, only after its consent and once, only `huggingface.co` / `*.hf.co`, the exact size,
+the SHA-256): a `guard:` test per line in `test/device_decision_test.dart` and
+`test/device_pictures_test.dart`, mutation-checked, and the settings in
+`test/device_ondevice_settings_test.dart`. The real runs are opt-in tests
+(`test/decision_real_test.dart`, `test/pictures_real_test.dart`: `DUDKO_ORT_LIBRARY`,
+`DUDKO_MODEL_ROOT`).
 
 ## A model on this device
 

@@ -5,6 +5,7 @@
 
 import 'package:dudko_agent/dudko_agent.dart';
 
+import '../decisions/nli.dart' show deviceDecisionThreshold;
 import 'demo_settings.dart';
 import 'models.dart';
 
@@ -17,11 +18,16 @@ class SettingsEffect {
   const SettingsEffect({
     this.decision = false,
     this.decisionNeedsGoogleModel = false,
+    this.decisionOnDevice = false,
     this.window = demoWindow,
   });
 
-  /// The decision model is in the agent's config.
+  /// Google's decision model is in the agent's config.
   final bool decision;
+
+  /// The classifier on this device answers the decisions (the app's Decisions role "On this
+  /// device"): chosen, the chat's model not on the device, and the classifier here and ready.
+  final bool decisionOnDevice;
 
   /// A Google key is saved, but no model of this agent is Google's: the vault hands a key only
   /// to the provider it was saved for AND a stage of the agent that names it.
@@ -61,16 +67,21 @@ SettingsEffect effectOf(
   ModelOption model,
   Set<String> savedKeys, {
   int? modelWindow,
+  bool deviceDecisions = false,
 }) {
   final googleStage =
       model.isCloud &&
       model.credentialRef == decisionCredentialRef &&
       model.providerType == 'google';
-  final wantsDecision = s.decision && !s.fastAnswers && model.isCloud;
+  final byDevice = s.decisionBy == 'device';
+  final wantsDecision = s.decision && !byDevice && !s.fastAnswers && model.isCloud;
   final hasGoogleKey = savedKeys.contains(decisionCredentialRef);
   return SettingsEffect(
     decision: wantsDecision && hasGoogleKey && googleStage,
     decisionNeedsGoogleModel: wantsDecision && hasGoogleKey && !googleStage,
+    // [deviceDecisions]: the classifier is on this device and ready - else the triage would
+    // cost an ordinary model call each message, with nothing to answer it.
+    decisionOnDevice: s.decision && byDevice && deviceDecisions && model.isCloud,
     window: s.contextWindowTokens > 0
         ? s.contextWindowTokens
         : (modelWindow ?? model.contextWindow ?? demoWindow),
@@ -87,8 +98,12 @@ AgentConfig configOf({
   SkillStore? notebook,
   bool onDevice = false,
   List<Skill> userSkills = const [],
+  DecisionModel? deviceDecisionModel,
 }) {
   final s = settings;
+  // The classifier on this device (the app's `decisionConfig` for `device`): its model, the
+  // threshold the app measured for it, and the triage it answers (`planning: 'auto'`).
+  final deviceDecides = effect.decisionOnDevice && deviceDecisionModel != null && !onDevice;
   final skills = s.activeSkillsWith(userSkills);
   return AgentConfig(
     model: base.model,
@@ -110,7 +125,11 @@ AgentConfig configOf({
     ),
     // "Skip the replanner and the final answer": the step's own reply is the answer. A model on
     // the device always runs one direct step - a small model does not manage a plan.
-    planning: onDevice ? false : null,
+    planning: onDevice
+        ? false
+        : deviceDecides
+        ? 'auto'
+        : null,
     synthesize: s.fastAnswers || onDevice ? false : null,
     replan: s.fastAnswers || onDevice ? false : null,
     // The web: one tool, `web_fetch`, under the core's egress policy - the hosts listed, or any
@@ -124,12 +143,17 @@ AgentConfig configOf({
     // The notebook, kept on the device: its lessons, each written with consent.
     learning: s.learning ? LearningConfig(store: notebook) : null,
     skills: skills.isEmpty ? null : skills,
-    decisionModel: effect.decision
+    decisionModel: deviceDecides
+        ? deviceDecisionModel
+        : effect.decision
         ? const DecisionModelSpec(
             providerType: 'google',
             model: decisionModelId,
             credentialRef: decisionCredentialRef,
           )
+        : null,
+    decision: deviceDecides
+        ? const DecisionConfig(confidenceThreshold: deviceDecisionThreshold)
         : null,
   );
 }
@@ -161,6 +185,7 @@ String rebuildKeyOf(
   s.helpers,
   s.askUser,
   e.decision,
+  e.decisionOnDevice,
   for (final k in s.activeSkillsWith(userSkills))
     '${k.name}:${k.content.length}:${k.description.length}:${k.files?.length ?? 0}',
 ].join('|');

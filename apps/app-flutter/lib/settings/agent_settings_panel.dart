@@ -99,10 +99,15 @@ class AgentSettingsPanel extends StatefulWidget {
     this.onOpenLink,
     this.showMcpApps = true,
     this.semantic,
+    this.decisions,
   });
 
   /// "Search by meaning", under the index's switch while the index is on (null: not offered).
   final Widget? semantic;
+
+  /// Who answers the decisions - Google's model or the classifier on this device - under the
+  /// decision switch while it is on (null: only Google's is offered).
+  final Widget? decisions;
 
   /// The MCP apps switch (none in a store build on iOS / macOS: `distribution.dart`).
   final bool showMcpApps;
@@ -272,7 +277,8 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Widget _capabilities(BuildContext context) {
     final s = _s;
     final e = widget.effect;
-    final needsGoogleKey = !_checking && !_has(decisionCredentialRef) && s.decision;
+    final byDevice = s.decisionBy == 'device' && widget.decisions != null;
+    final needsGoogleKey = !_checking && !_has(decisionCredentialRef) && s.decision && !byDevice;
     final googleKeyHere = needsGoogleKey && widget.model.credentialRef != decisionCredentialRef;
     return AppSection(
       title: 'What the agent can do',
@@ -352,25 +358,31 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                 ),
               _switch(
                 'decision',
-                'Use a decision model ($decisionModelId)',
+                byDevice ? 'Use a decision model' : 'Use a decision model ($decisionModelId)',
                 s.decision,
-                lead:
-                    'When a step fails or reports a blocker, the question "carry on, finish or '
-                    'revise?" goes first to Google’s small decision model; its answer is used only '
-                    'at a probability of 0.8 or more. Never used for consent.',
+                lead: byDevice
+                    ? 'A small, fast model answers the agent’s closed questions - does a message '
+                          'need a plan, is the work done - and leaves them to the chat’s model when '
+                          'it is not sure. Never used for consent.'
+                    : 'When a step fails or reports a blocker, the question "carry on, finish or '
+                          'revise?" goes first to Google’s small decision model; its answer is used '
+                          'only at a probability of 0.8 or more. Never used for consent.',
                 state: !s.decision
                     ? null
-                    : e.decision
-                    ? 'on: Google'
                     : widget.onDevice
                     ? 'off on a device model'
+                    : byDevice
+                    ? (e.decisionOnDevice ? 'on: on this device' : 'off: the model is not here')
+                    : e.decision
+                    ? 'on: Google'
                     : s.fastAnswers
                     ? 'off: no replanner to ask'
                     : e.decisionNeedsGoogleModel
                     ? 'off: needs a Google model in use'
                     : _missing('a Google key'),
-                stateOn: e.decision,
+                stateOn: e.decision || e.decisionOnDevice,
               ),
+              if (s.decision && !widget.onDevice && widget.decisions != null) widget.decisions!,
               if (needsGoogleKey && !widget.onDevice)
                 googleKeyHere
                     ? Gapped(

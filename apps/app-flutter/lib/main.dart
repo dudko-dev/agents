@@ -17,7 +17,10 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import 'decisions/classifier.dart';
 import 'demo_app.dart';
+import 'ondevice/parts_platform.dart';
+import 'pictures/pictures.dart';
 import 'search/device/catalog.dart';
 import 'search/device/licences.dart';
 import 'search/device/model.dart';
@@ -172,6 +175,25 @@ Future<void> runAgentApp({
                 fetch: deviceModelFetch(),
                 engineOf: deviceTtsEngine,
                 assets: loadG2pAssets,
+              )
+            : null,
+        // The Decisions role on this device: a classifier downloaded only on the person's yes,
+        // run by the same ONNX Runtime off the UI isolate (a worker on the web).
+        decisionModel: deviceRuntimeOffered()
+            ? DeviceDecisionController(
+                store: openDeviceModelStore,
+                fetch: deviceModelFetch(),
+                runtimeOf: devicePartsRuntime,
+              )
+            : null,
+        // Pictures on this device: the app's model that runs on the processor, downloaded only on
+        // the person's yes (its licence's restrictions said first), run by the same ONNX Runtime
+        // off the UI isolate (a worker on the web).
+        pictureModel: deviceRuntimeOffered()
+            ? DevicePicturesController(
+                store: openDeviceModelStore,
+                fetch: deviceModelFetch(),
+                runtimeOf: devicePartsRuntime,
               )
             : null,
       ),

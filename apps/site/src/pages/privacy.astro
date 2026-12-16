@@ -314,6 +314,24 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         hear are turned into speech on the device by ONNX Runtime and played there: the text is
         sent nowhere and no provider is asked. Only the model's download leaves the device.
       </p>
+      <p>
+        <strong>Decisions on this device</strong> (Settings → Models → "Use a decision model" →
+        Answered by: "On this device", chosen only by you): mDeBERTa-v3 XNLI (338.6 MB), downloaded
+        from Hugging Face (<code>huggingface.co</code>) only after you allow it, checked by size and
+        SHA-256 and kept in the app's folder (in the Flutter web build, in the browser's storage),
+        deleted under "Manage downloads". With it the agent's closed questions - does a message
+        need a plan, is the work done - are answered on the device by ONNX Runtime: what it reads
+        for them is sent nowhere and Google's decision model is not asked.
+      </p>
+      <p>
+        <strong>Pictures on this device</strong> (Settings → Images → Provider: "On this device",
+        chosen only by you): LCM-Dreamshaper v7 (1.4 GB), downloaded from Hugging Face
+        (<code>huggingface.co</code>) only after you allow it, checked by size and SHA-256 and kept in
+        the app's folder (in the Flutter web build, in the browser's storage), deleted under "Manage
+        downloads". With it the pictures the assistant makes are made on the device by ONNX Runtime:
+        their descriptions are sent nowhere and no provider is asked. A picture made goes into your
+        workspace on the device and, like any picture, to the chat's model when it reads pictures.
+      </p>
 
       <h3 id="chrome">The Chrome extension</h3>
       <p>

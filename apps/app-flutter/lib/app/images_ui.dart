@@ -1,12 +1,15 @@
 // Settings → Images as the app draws it (`ui/Settings.tsx`' `ImagesSection` over
 // `CapabilityPicker`): one picker - Off, or a connected provider that makes pictures -, that
 // provider's image model attached under it, what leaves with a picture of the person, and what
-// the assistant does when asked for a picture. English as the app's `en.ts` (`img.*`); the words
-// about pictures on the person's own server or on this device are not here: the demo has neither.
+// the assistant does when asked for a picture - and "On this device · <model>" (the app's device
+// row: its consent, download, Stop, Delete; `../ondevice/device_option_picker.dart`). English as
+// the app's `en.ts` (`img.*`); the words about pictures on the person's own server are not here:
+// the demo has none.
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ondevice/device_option_picker.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
@@ -34,6 +37,22 @@ String imagesReferences(String provider) =>
     'it.';
 String imagesNoModel(String provider) => 'This $provider key lists no image model.';
 
+/// The app's `img.leadDevice`.
+String imagesLeadDevice(String model) =>
+    'The assistant makes pictures with $model on this device. It runs here: free, and offline once '
+    'the model is downloaded.';
+
+/// The app's `img.deviceNoteCpu`, as this app shows the picture's progress (its Stop is the
+/// chat's).
+String imagesDeviceNote(String model) =>
+    'Pictures are made by $model on this device: the description is not sent anywhere, and it is '
+    'free. A picture is 512 × 512 pixels and takes a few minutes; the chat’s Stop stops it.';
+
+/// The app's `img.picturesNoteDevice`.
+const imagesPicturesNoteDevice =
+    'Ask me: once per chat, the assistant asks whether to generate an image (made on this device, '
+    'free) or to draw it as SVG.';
+
 const _pictureLabel = {'ask': 'Ask me', 'generate': 'Always generate', 'draw': 'Always draw'};
 
 /// Settings → Images.
@@ -49,8 +68,12 @@ class ImagesSection extends StatelessWidget {
     required this.pictures,
     required this.onPictures,
     required this.nameOf,
+    this.device,
   });
   final List<String> connected;
+
+  /// "On this device" (null: not offered here); chosen while [provider] is `device`.
+  final DeviceOption? device;
 
   /// The provider in use (the person's choice, or the app's pick), or none (Off).
   final String? provider;
@@ -72,7 +95,9 @@ class ImagesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
     final able = connected.where(canMakeImages).toList();
-    final p = provider;
+    final onDevice = device != null && provider == deviceImageProvider;
+    final deviceReady = onDevice && device!.choice.status.ready;
+    final p = onDevice ? null : provider;
     final listed = listing ?? const <ModelInfo>[];
     final pick = p == null ? null : pickImageModel(p, listed, model.isEmpty ? null : model);
     final auto = p == null ? null : pickImageModel(p, listed);
@@ -95,8 +120,16 @@ class ImagesSection extends StatelessWidget {
       child: AppSection(
         title: imagesTitle,
         children: [
-          Lead(p == null ? imagesLeadOff : imagesLead, key: const ValueKey('image-lead'), size: 16),
-          if (able.isEmpty)
+          Lead(
+            onDevice
+                ? imagesLeadDevice(device!.choice.model.label)
+                : p == null
+                ? imagesLeadOff
+                : imagesLead,
+            key: const ValueKey('image-lead'),
+            size: 16,
+          ),
+          if (able.isEmpty && device == null)
             const AppNote(imagesNone, key: ValueKey('image-none'))
           else
             Gapped(
@@ -105,23 +138,19 @@ class ImagesSection extends StatelessWidget {
                 Gapped(
                   gap: 8,
                   children: [
-                    Gapped(
-                      gap: 6,
-                      children: [
-                        label('Provider'),
-                        SelectBox<String>(
-                          key: const ValueKey('image-provider'),
-                          app: true,
-                          value: p ?? '',
-                          semanticLabel: 'Provider',
-                          options: [
-                            const SelectOption('', 'Off'),
-                            for (final id in able) SelectOption(id, nameOf(id)),
-                          ],
-                          onChanged: onProvider,
-                        ),
+                    DeviceOptionPicker(
+                      id: 'image',
+                      label: 'Provider',
+                      value: onDevice ? '' : p ?? '',
+                      options: [
+                        const SelectOption('', 'Off'),
+                        for (final id in able) SelectOption(id, nameOf(id)),
                       ],
+                      onChanged: onProvider,
+                      device: device,
                     ),
+                    if (able.isEmpty && !onDevice)
+                      const AppNote(imagesNone, key: ValueKey('image-none')),
                     if (p != null && pick != null && auto != null)
                       attached([
                         Gapped(
@@ -148,6 +177,12 @@ class ImagesSection extends StatelessWidget {
                       ]),
                     if (p != null && listing != null && pick == null) AppNote(imagesNoModel(name)),
                     // What leaves with a picture of the person: their own picture, to this provider.
+                    if (deviceReady)
+                      Text(
+                        imagesNoReferences,
+                        key: const ValueKey('image-references'),
+                        style: small,
+                      ),
                     if (p != null && pick != null)
                       Text(
                         imagesTakeReferences(p, pick.model)
@@ -159,7 +194,7 @@ class ImagesSection extends StatelessWidget {
                   ],
                 ),
                 // Only with an image model: without one the assistant always draws.
-                if (p != null && pick != null)
+                if ((p != null && pick != null) || deviceReady)
                   Semantics(
                     key: const ValueKey('image-pictures'),
                     container: true,
@@ -181,7 +216,7 @@ class ImagesSection extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          imagesPicturesNote,
+                          deviceReady ? imagesPicturesNoteDevice : imagesPicturesNote,
                           key: const ValueKey('image-ask-note'),
                           style: small,
                         ),

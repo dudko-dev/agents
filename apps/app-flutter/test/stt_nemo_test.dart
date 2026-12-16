@@ -9,6 +9,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortController, AbortSignal;
+import 'package:dudko_agent_app/decisions/decision_catalog.dart';
+import 'package:dudko_agent_app/pictures/picture_catalog.dart';
 import 'package:dudko_agent_app/search/device/catalog.dart';
 import 'package:dudko_agent_app/speech/asr.dart';
 import 'package:dudko_agent_app/speech/nemo_asr.dart';
@@ -416,7 +418,11 @@ void main() {
       final worker = File('tool/ort/stt-worker.js').readAsStringSync();
       final listed = RegExp(r'const PARTS = \[([^\]]*)\]').firstMatch(worker)!.group(1)!;
       final allowed = {for (final m in RegExp(r"'([a-z_]+)'").allMatches(listed)) m.group(1)!};
-      expect(allowed, {for (final m in deviceSpeechModels) ...m.parts.keys});
+      expect(allowed, {
+        for (final m in deviceSpeechModels) ...m.parts.keys,
+        for (final m in deviceDecisionModels) ...m.parts.keys,
+        for (final m in deviceImageModels) ...m.parts.keys,
+      });
       expect(worker, contains("if (!PARTS.includes(part)) throw new Dead('failed')"));
     });
 

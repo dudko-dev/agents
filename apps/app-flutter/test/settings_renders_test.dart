@@ -10,7 +10,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/decisions/classifier.dart';
 import 'package:dudko_agent_app/demo_app.dart';
+import 'package:dudko_agent_app/pictures/pictures.dart';
 import 'package:dudko_agent_app/search/device/download.dart';
 import 'package:dudko_agent_app/settings/controls.dart' show SelectBox;
 import 'package:dudko_agent_app/settings/demo_settings.dart';
@@ -137,6 +139,8 @@ void main() {
     String model = defaultModelId,
     LocalModelController<OnDeviceLanguageModel>? device,
     DeviceSpeech? speechModels,
+    DeviceDecisionController? decisionModel,
+    DevicePicturesController? pictureModel,
   }) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
@@ -166,6 +170,8 @@ void main() {
             mcp: McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth'),
             device: device,
             speechModels: speechModels,
+            decisionModel: decisionModel,
+            pictureModel: pictureModel,
             openLink: (_) async {},
           ),
         ),
@@ -235,6 +241,56 @@ void main() {
         await save(tester, 'voice-consent-$w$suffix');
         expect(tester.takeException(), isNull);
       });
+
+      testWidgets(
+        'render: decisions and pictures "On this device", $w px $look',
+        skip: skip != null,
+        (tester) async {
+          Future<FetchAnswer> noFetch(Uri url, AbortSignal signal) =>
+              throw StateError('no download in a picture');
+          final decisions = DeviceDecisionController(
+            store: () async => _NoFiles(),
+            fetch: noFetch,
+            runtimeOf: (_, _) => throw StateError('no runtime in a picture'),
+          );
+          final pictures = DevicePicturesController(
+            store: () async => _NoFiles(),
+            fetch: noFetch,
+            runtimeOf: (_, _) => throw StateError('no runtime in a picture'),
+          );
+          addTearDown(decisions.dispose);
+          addTearDown(pictures.dispose);
+          await page(
+            tester,
+            tall,
+            key: true,
+            settings: settings,
+            decisionModel: decisions,
+            pictureModel: pictures,
+          );
+          await tap(tester, find.byKey(const ValueKey('open-settings')));
+          await tap(tester, find.byKey(const ValueKey('tab-models')));
+          tester
+              .widget<SelectBox<String>>(find.byKey(const ValueKey('decision-provider')))
+              .onChanged!('device');
+          await settle(tester);
+          await tester.ensureVisible(find.byKey(const ValueKey('decision-picker')));
+          await settle(tester);
+          await save(
+            tester,
+            'decisions-consent-$w$suffix',
+            part: find.byKey(const ValueKey('decision-picker')),
+          );
+          await tap(tester, find.byKey(const ValueKey('tab-images')));
+          await save(tester, 'images-device-$w$suffix');
+          tester.widget<SelectBox<String>>(find.byKey(const ValueKey('image-provider'))).onChanged!(
+            'device',
+          );
+          await settle(tester);
+          await save(tester, 'images-consent-$w$suffix');
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   }
 }
