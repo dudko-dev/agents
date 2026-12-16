@@ -6,7 +6,7 @@
 //! [`Error::ModelCallRefused`], which nothing in this crate retries or escalates);
 //! `after_model_call` is told what the call used, and its errors are only logged.
 //!
-//! The seam is one wrapper ([`LimitedModel`]) around a stage's model, applied where the run
+//! The seam is one wrapper (`LimitedModel`) around a stage's model, applied where the run
 //! builds its stages: the planner, the replanner, the executor (and its tiers), the synthesizer,
 //! the compaction summaries and a graph's route call. Without the hook the model is passed on
 //! untouched - not even wrapped. The journal's wrapper goes OUTSIDE it: a replayed call never

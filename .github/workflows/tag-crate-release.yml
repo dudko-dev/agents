@@ -1,0 +1,89 @@
+name: Tag a crates.io release
+
+# Tags the Rust crate's new version on main and starts its publish, so a release needs no tag
+# pushed by hand:
+#
+#   packages/agent-rust  dudko-agent-v<version>
+#
+# A push to main that changes packages/agent-rust/Cargo.toml (a release pull request, merged) is
+# looked at: a version that has a changelog entry and no tag yet is tagged on that commit. A tag
+# made with the workflow token starts no workflow, so publish-crate.yml is started here, on the
+# tag (`workflow_dispatch`). A version that is on crates.io already (the first one, published by
+# the owner by hand) is tagged only.
+#
+# This workflow publishes nothing and holds no publishing permission: publish-crate.yml does every
+# check again and publishes in the `release` environment, whose protection rules (the owner's
+# approval) still apply.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/agent-rust/Cargo.toml'
+  # By hand (on main): tags the version if it is not tagged yet, e.g. one published by hand.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tag-crate-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag a new version
+    if: github.repository == 'dudko-dev/agents' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # The tag (a ref) and the start of publish-crate.yml. Nothing here can publish.
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CRATE=dudko-agent
+          DIR=packages/agent-rust
+          read -r NAME VERSION PUBLISH < <(python3 -c '
+          import sys, tomllib
+          p = tomllib.load(open(sys.argv[1], "rb"))["package"]
+          print(p["name"], p["version"], str(p.get("publish", True)).lower())
+          ' "$DIR/Cargo.toml")
+          if [ "$NAME" != "$CRATE" ]; then
+            echo "::error::$DIR/Cargo.toml is the crate $NAME, not $CRATE."; exit 1
+          fi
+          if [ "$PUBLISH" = false ]; then
+            echo "$CRATE: publish = false, not a crates.io release."; exit 0
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$DIR/Cargo.toml: $VERSION is not a version."; exit 1
+          fi
+          if ! grep -qxF "## $VERSION" "$DIR/CHANGELOG.md"; then
+            echo "::error::$DIR/CHANGELOG.md has no \"## $VERSION\" entry: $CRATE $VERSION is not tagged."; exit 1
+          fi
+          TAG="$CRATE-v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "$CRATE: the tag $TAG exists."; exit 0
+          fi
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" >/dev/null
+          echo "::notice::Tagged $CRATE $VERSION: $TAG on $GITHUB_SHA."
+
+          # crates.io's sparse index: 404 = no such crate yet, otherwise a JSON line per version.
+          INDEX=$(mktemp)
+          STATUS=$(curl -sS -o "$INDEX" -w '%{http_code}' "https://index.crates.io/du/dk/$CRATE")
+          case "$STATUS" in
+            200) ON_CRATES=$(jq -r --arg v "$VERSION" 'select(.vers == $v) | .vers' "$INDEX") ;;
+            404) ON_CRATES="" ;;
+            *) echo "::error::The crates.io index answered $STATUS for $CRATE."; exit 1 ;;
+          esac
+          if [ -n "$ON_CRATES" ]; then
+            echo "$CRATE $VERSION is on crates.io already: tagged only."
+          else
+            gh workflow run publish-crate.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+            echo "::notice::Started the publish of $CRATE $VERSION."
+          fi

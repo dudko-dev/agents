@@ -3,15 +3,26 @@
 A **plan → execute → replan → synthesize** LLM agent as a Rust crate (`dudko-agent`, the library
 `dudko_agent`): async on tokio, no `unsafe`. It is the port of the agents' core - the same
 configuration fields, the same event names and shapes (an event serialized with serde is exactly
-the JSON object of [`agent-protocol`'s `events.schema.json`](../agent-protocol/spec/events.schema.json)),
-the same prompts word for word and the same decisions as [`@dudko.dev/agent-web`](../agent-web)
-and its Dart port [`dudko_agent`](../agent-dart). Names are snake_case in Rust and the TypeScript
+the JSON object of [`agent-protocol`'s `events.schema.json`](https://github.com/dudko-dev/agents/blob/main/packages/agent-protocol/spec/events.schema.json)),
+the same prompts word for word and the same decisions as [`@dudko.dev/agent-web`](https://github.com/dudko-dev/agents/tree/main/packages/agent-web)
+and its Dart port [`dudko_agent`](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart). Names are snake_case in Rust and the TypeScript
 names on the wire. Bring your own key: every call goes from your process straight to the provider.
 
 Stage 1 is the core loop, stage 2 the MCP client, the pipeline engine and the Orchestrator mode,
 stages 3 and 4 MCP's elicitation, persistence, the call journal and the gateway, stage 5 their
 hardening.
-Not on crates.io yet (`publish = false`).
+
+## Install
+
+```bash
+cargo add dudko-agent
+# with agent-protocol's HTTP + SSE gateway (axum):
+cargo add dudko-agent --features gateway
+```
+
+The crate needs Rust 1.97 or later (edition 2024) and tokio. TLS is rustls with the system's
+root certificates. API documentation: [docs.rs/dudko-agent](https://docs.rs/dudko-agent);
+changes: [CHANGELOG.md](https://github.com/dudko-dev/agents/blob/main/packages/agent-rust/CHANGELOG.md).
 
 ## Use
 
@@ -1131,7 +1142,7 @@ Nothing of these is in the public API, half-made or as a stub:
   `onStepStart`, signed thinking dropped) - this crate's planner and executor do not do those
   things - and the lifecycle's close warnings (the Node core logs them as the agent's, outside
   a run; this crate has no agent-level event sink: they go to `on_warning` and the logger). A tool that runs
-  code (the sandbox): none. On-device models, any UI, crates.io.
+  code (the sandbox): none. On-device models, any UI.
 
 ## Where the Rust port differs
 

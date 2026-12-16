@@ -2,8 +2,8 @@
 
 > `packages/agent-rust` — the Rust crate `dudko-agent` (the library `dudko_agent`): the port of the
 > agents' core. The root `CLAUDE.md` has the workspace rules; this file is about this package
-> only. Not an npm package: no `package.json`, nothing in `release-plan.mjs`; `publish = false`
-> until the owner sets up crates.io.
+> only. Not an npm package: no `package.json`, nothing in `release-plan.mjs`; on crates.io through
+> `publish-crate.yml` only, on a `dudko-agent-v<version>` tag (see "Release" below).
 
 ## The rule
 
@@ -228,6 +228,33 @@ these in `ci.yml`'s "Rust core" job (the toolchain pinned in `rust-toolchain.tom
 the runner's rustup). rustfmt with `max_width = 100`; clippy with `-D warnings`; `unsafe` is
 forbidden in `Cargo.toml`. `Cargo.lock` is committed and the targets build `--locked`. `target/` is
 git-ignored and large: one build at a time on a small machine.
+
+## Release
+
+A release is its own pull request: bump `version` in `Cargo.toml` (`Cargo.lock` follows with
+`cargo check`) and add a `## X.Y.Z` entry with a `_YYYY-MM-DD_` line on top of `CHANGELOG.md`.
+Once it is merged, `tag-crate-release.yml` (a push to `main` that changes `Cargo.toml`) tags
+`dudko-agent-vX.Y.Z` on the merge commit and starts `publish-crate.yml` on the tag; a version
+already on crates.io is tagged only. `publish-crate.yml` checks that the tag's version is
+`Cargo.toml`'s, has a changelog entry and is on `main`, skips a version crates.io's index lists
+already (not an error), runs the `rust:*` targets, both conformance targets, `cargo doc
+--all-features` with `-D warnings` (as docs.rs builds it: `[package.metadata.docs.rs]`
+`all-features`) and `cargo publish --dry-run`, then publishes in the `release` environment
+through crates.io Trusted Publishing (`rust-lang/crates-io-auth-action`, GitHub OIDC: no stored
+token). The crate's Trusted Publishing settings on crates.io name `dudko-dev/agents`,
+`publish-crate.yml` and `release` - rename none of them without changing them there. The first
+version (0.1.0) is published by the owner by hand.
+
+What the `.crate` carries is `Cargo.toml`'s `exclude`: the library's sources, the README (its
+examples are doc tests, so they must compile from the packaged crate alone), `LICENSE`,
+`CHANGELOG.md` and `Cargo.lock`. The tests (Node helpers, `packages/test-servers`), `tools/`,
+`project.json` and BOTH binaries stay out: `conformance_harness` and `gateway` are
+agent-protocol's conformance fixtures (a scripted model id, a placeholder key, toy tools), not
+programs for `cargo install`; cargo drops a target whose file is not packaged (the warnings
+"ignoring test / binary ... not included in the published package" are expected), and the
+gateway ships as the library's `gateway` feature. Check a change to it with `cargo package
+--list` and a build of the unpacked crate in `target/package/`. Every dependency resolves from
+crates.io: no `path` or `git` dependency.
 
 ## Dependencies
 

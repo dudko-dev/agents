@@ -1,0 +1,26 @@
+# Changelog
+
+## 0.1.0
+
+_2026-12-16_
+
+The first release on crates.io: the Rust port of the `@dudko.dev` agent core, 1:1 with the Dart
+port and held to agent-protocol's core conformance scenarios.
+
+- The planning loop (plan -> execute -> replan -> synthesize, triage, executor tiers and
+  escalation) with native and prompted tool calling, structured output, thinking, prompt
+  caching, context editing, compaction and the run-level limits; events serialize to exactly
+  agent-protocol's `events.schema.json` objects.
+- Providers over plain HTTP: OpenAI-compatible, Anthropic, Google Gemini and Amazon Bedrock
+  (SigV4); a provider registry with per-stage overrides and a credential store; decision models.
+- Tools: `define_tool`, the consent gate and approval modes, `ask_user`, tool search, the call
+  budget and output cap; `web_fetch` behind a safe fetch (`config.egress`) and `web_search`;
+  image, speech and transcription tools (`config.media`).
+- MCP client: Streamable HTTP (both revisions), HTTP+SSE with reconnect, stdio, OAuth 2.1 (DCR /
+  CIMD, PKCE), enterprise authorization (ID-JAG), MCP skills and elicitation.
+- Subagents (in process, in a worker, remote; host-defined profiles), skills and learned
+  lessons, the pipeline engine and the Orchestrator mode.
+- Run persistence (snapshots, resume, the call journal, parking), `RunControl`, the run lease
+  and shared limits for many workers.
+- Behind the `gateway` feature: agent-protocol's HTTP + SSE gateway (sessions, parked turns,
+  subagent children, visitor auth, a file store).

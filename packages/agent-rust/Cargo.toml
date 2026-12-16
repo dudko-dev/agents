@@ -1,14 +1,38 @@
 [package]
 name = "dudko-agent"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.97"
 description = "A tool-using planning agent (plan -> execute -> replan -> synthesize): the Rust port of the @dudko.dev agent core"
 license = "MIT"
 repository = "https://github.com/dudko-dev/agents"
+homepage = "https://agent.dudko.dev"
+documentation = "https://docs.rs/dudko-agent"
 authors = ["dudko.dev"]
-publish = false
 readme = "README.md"
+keywords = ["agent", "llm", "mcp", "ai", "planning"]
+categories = ["asynchronous", "api-bindings", "web-programming::http-client", "web-programming::http-server"]
+# What a user of the crate needs: the library's sources, the README (its example is a doc test),
+# the licence and the changelog. Left out: the tests (they start Node helpers and
+# packages/test-servers), the repository's tools, the nx project, and both binaries - they are
+# agent-protocol's conformance fixtures (a scripted model id, a placeholder key, toy tools), not
+# programs to `cargo install`; cargo drops a target whose file is not in the package. The gateway
+# itself ships as the library's `gateway` feature.
+exclude = [
+    "/src/bin/",
+    "/tests/",
+    "/tools/",
+    "/project.json",
+    "/CLAUDE.md",
+    "/rust-toolchain.toml",
+    "/rustfmt.toml",
+    "/.gitignore",
+]
+
+[package.metadata.docs.rs]
+# The gateway is documented too. No build script and no network at build time: docs.rs needs
+# nothing else.
+all-features = true
 
 [lib]
 name = "dudko_agent"

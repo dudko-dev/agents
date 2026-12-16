@@ -1,0 +1,179 @@
+name: Publish to crates.io
+
+# Publishes the Rust crate `dudko-agent` (packages/agent-rust) to crates.io, the version the
+# pushed tag names: `dudko-agent-v<version>`.
+#
+# It runs on a TAG only: a pushed tag, or a `workflow_dispatch` whose ref is such a tag (how
+# tag-crate-release.yml starts it: a tag made with the workflow token starts no workflow by
+# itself). Nothing else in this repository (a push to main, CI, release.yml) publishes the crate.
+# No token is stored: crates.io's Trusted Publishing takes this job's GitHub OIDC token
+# (rust-lang/crates-io-auth-action) and gives a token that lives for minutes. On crates.io the
+# crate's Settings -> Trusted Publishing names this repository (`dudko-dev/agents`), this
+# workflow's file name (`publish-crate.yml`) and the environment `release` - rename none of them
+# here without changing them there.
+#
+# The first version (0.1.0) is published by the owner by hand: Trusted Publishing is set up on a
+# crate that exists. A version that is on crates.io already is skipped, not an error.
+on:
+  push:
+    tags:
+      - 'dudko-agent-v[0-9]+.[0-9]+.[0-9]+'
+      - 'dudko-agent-v[0-9]+.[0-9]+.[0-9]+-*'
+  # Run it on a tag ("Use workflow from" a tag; `ref` = the tag over the API). Any other ref is
+  # refused by the plan job.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: 'publish-crate @ ${{ github.ref }}'
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  # Whether the tag may be published: the tag's version is Cargo.toml's, the changelog has it, the
+  # commit is on main, the version is not on crates.io yet.
+  plan:
+    name: What the tag names
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.repository == 'dudko-dev/agents'
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          CRATE=dudko-agent
+          DIR=packages/agent-rust
+          if [ "$GITHUB_REF_TYPE" != tag ]; then
+            echo "::error::Run this workflow on a tag ($CRATE-v<version>), not on $GITHUB_REF."; exit 1
+          fi
+          case "$TAG" in
+            "$CRATE"-v*) ;;
+            *) echo "::error::The tag $TAG does not name $CRATE."; exit 1 ;;
+          esac
+          VERSION="${TAG#"$CRATE-v"}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$VERSION (from the tag $TAG) is not a version."; exit 1
+          fi
+
+          read -r NAME CARGO_VERSION PUBLISH < <(python3 -c '
+          import sys, tomllib
+          p = tomllib.load(open(sys.argv[1], "rb"))["package"]
+          print(p["name"], p["version"], str(p.get("publish", True)).lower())
+          ' "$DIR/Cargo.toml")
+          if [ "$NAME" != "$CRATE" ]; then
+            echo "::error::$DIR/Cargo.toml is the crate $NAME, not $CRATE."; exit 1
+          fi
+          if [ "$CARGO_VERSION" != "$VERSION" ]; then
+            echo "::error::The tag says $VERSION, $DIR/Cargo.toml says $CARGO_VERSION. Bump the version in a release pull request first, then tag its merge commit."
+            exit 1
+          fi
+          if [ "$PUBLISH" = false ]; then
+            echo "::error::$DIR/Cargo.toml has publish = false."; exit 1
+          fi
+          if ! grep -qxF "## $VERSION" "$DIR/CHANGELOG.md"; then
+            echo "::error::$DIR/CHANGELOG.md has no \"## $VERSION\" entry."; exit 1
+          fi
+          # Only what was reviewed and merged is published: a tag on any other commit is refused.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::The tag $TAG is not on main."; exit 1
+          fi
+
+          # crates.io's sparse index: 404 = no such crate yet, otherwise a JSON line per version.
+          # A version that is there already (the first one, published by hand) is skipped.
+          INDEX=$(mktemp)
+          STATUS=$(curl -sS -o "$INDEX" -w '%{http_code}' "https://index.crates.io/du/dk/$CRATE")
+          case "$STATUS" in
+            200) ON_CRATES=$(jq -r --arg v "$VERSION" 'select(.vers == $v) | .vers' "$INDEX") ;;
+            404) ON_CRATES="" ;;
+            *) echo "::error::The crates.io index answered $STATUS for $CRATE."; exit 1 ;;
+          esac
+          if [ -n "$ON_CRATES" ]; then
+            PUBLISH=false
+            echo "::notice::$CRATE $VERSION is on crates.io already; nothing to publish."
+          else
+            PUBLISH=true
+          fi
+          {
+            echo "version=$VERSION"
+            echo "publish=$PUBLISH"
+          } >>"$GITHUB_OUTPUT"
+
+  # The crate's checks, as ci.yml's "Rust core" job runs them, on the tagged commit, and cargo's
+  # own validation of the package. No OIDC permission and no environment here: what builds and
+  # runs the tests never holds what can publish. No cache: what is published must not build from
+  # a cache a pull request wrote.
+  verify:
+    name: Check and test dudko-agent
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install the pinned toolchain
+        working-directory: packages/agent-rust
+        run: |
+          rustup toolchain install || rustup show
+          cargo --version && cargo clippy --version && cargo fmt --version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx run-many -t rust:format-check rust:licenses rust:check rust:test -p agent-rust --parallel=1 --skip-nx-cache
+      - run: pnpm nx run agent-rust:rust:conformance
+      - run: pnpm nx run agent-rust:rust:server-conformance
+      - name: Documentation (as docs.rs builds it)
+        working-directory: packages/agent-rust
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --all-features --no-deps
+      - name: Dry run
+        working-directory: packages/agent-rust
+        run: cargo publish --locked --dry-run
+
+  publish:
+    name: Publish dudko-agent ${{ needs.plan.outputs.version }}
+    needs: [plan, verify]
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # crates.io's Trusted Publishing configuration names this environment, so a workflow without
+    # it cannot publish; its protection rules (reviewers, the refs it accepts) are the owner's, in
+    # the repository's settings.
+    environment: release
+    permissions:
+      contents: read
+      # crates.io's exchange: the OIDC token names this repository, this workflow and the
+      # environment.
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/agent-rust
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned toolchain
+        run: |
+          rustup toolchain install || rustup show
+          cargo --version
+      # The token is asked for here and nowhere earlier: it lives for minutes, and no other step
+      # sees it (the action revokes it when the job ends).
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --locked
