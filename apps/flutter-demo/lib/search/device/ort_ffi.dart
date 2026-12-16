@@ -74,12 +74,48 @@ class OrtError implements Exception {
   String toString() => 'OrtError($message)';
 }
 
+/// The variable that turns ONNX Runtime's telemetry off for the whole process.
+const ortTelemetryVariable = 'ORT_DISABLE_TELEMETRY';
+
+/// Turn ONNX Runtime's telemetry off before anything of it runs. Microsoft's Linux, macOS and iOS
+/// libraries of 1.31.1 carry the 1DS telemetry client (to mobile.events.data.microsoft.com):
+/// creating an environment starts its uploader and queues a "ProcessInfo" event, before
+/// DisableTelemetryEvents can be called on that environment. ORT_DISABLE_TELEMETRY=1 in the
+/// process's environment is the one full opt-out (no uploader, no event, no device id:
+/// onnxruntime/core/platform/telemetry_1ds.cc, telemetry_environment.h). Set through the C
+/// library, since Dart's own view of the environment is read-only; refuses to go on when it did
+/// not take. Windows' library has no 1DS client (only ETW, which stays on the machine), and
+/// Android's needs a Java client the app never initializes; it is set there too all the same.
+void disableOrtTelemetry() {
+  if (Platform.isWindows) return;
+  final libc = DynamicLibrary.process();
+  final setenv = libc
+      .lookupFunction<
+        Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Int32),
+        int Function(Pointer<Utf8>, Pointer<Utf8>, int)
+      >('setenv');
+  final getenv = libc
+      .lookupFunction<Pointer<Utf8> Function(Pointer<Utf8>), Pointer<Utf8> Function(Pointer<Utf8>)>(
+        'getenv',
+      );
+  using((arena) {
+    final name = ortTelemetryVariable.toNativeUtf8(allocator: arena);
+    final rc = setenv(name, '1'.toNativeUtf8(allocator: arena), 1);
+    final now = getenv(name);
+    if (rc != 0 || now == nullptr || now.toDartString() != '1') {
+      throw OrtError('ONNX Runtime\'s telemetry could not be turned off');
+    }
+  });
+}
+
 /// A loaded ONNX Runtime library and its API table.
 class OrtLibrary {
   OrtLibrary._(this._api);
 
-  /// Open the library at [path] (absolute where the app bundles it).
+  /// Open the library at [path] (absolute where the app bundles it), its telemetry off first
+  /// ([disableOrtTelemetry]).
   factory OrtLibrary.open(String path) {
+    disableOrtTelemetry();
     final lib = DynamicLibrary.open(path);
     final base = lib
         .lookupFunction<Pointer<_OrtApiBase> Function(), Pointer<_OrtApiBase> Function()>(

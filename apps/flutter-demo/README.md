@@ -312,6 +312,25 @@ licence are on the app's licence page (`lib/search/device/licences.dart`,
 telemetry initializer for its Java API; the app removes the initializer in its manifest and opens
 the native library itself, telemetry off.
 
+**ONNX Runtime's telemetry is off before its library is loaded.** Microsoft's Linux, macOS and
+iOS libraries of 1.31.1 carry its 1DS telemetry client: creating the runtime's environment starts
+an uploader to `mobile.events.data.microsoft.com`, queues a "ProcessInfo" event (OS, CPU, memory,
+whether it runs in a container) and keeps a device id under `~/.cache/Microsoft/DeveloperTools/`
+- before `DisableTelemetryEvents` can be called on that environment. The one full opt-out is the
+process's environment variable `ORT_DISABLE_TELEMETRY=1` (`core/platform/telemetry_1ds.cc`,
+`telemetry_environment.h` at v1.31.1): `ort_ffi.dart`'s `disableOrtTelemetry` sets it through the
+C library inside `OrtLibrary.open`, the one place the library is opened (in the engine's isolate),
+before `DynamicLibrary.open`, and refuses to go on when it did not take; `DisableTelemetryEvents`
+is called as well. `test/ort_telemetry_test.dart` holds it (mutation-checked). Measured on Linux
+x64 with a real inference, every proxy pointed at a local sink and `strace -e connect`: without
+the opt-out the process connected to `mobile.events.data.microsoft.com:443` four times within a
+minute and wrote that device id; with it, no connection to Microsoft and no file. Android's
+library has the same client but needs a Java HTTP client that only the AAR's initializer (removed
+above) sets up; the variable is set there too. Windows' DLL has no 1DS client (no collector
+address, no WinHTTP / WinINet / socket imports: only ETW's TraceLogging provider, which stays on
+the machine). onnxruntime-web has no telemetry (its only `fetch` loads its own files, which the
+worker hands it instead).
+
 ## Run JavaScript
 
 `run_js`, as the app has it: the core's sandbox, a small JavaScript program for an exact result

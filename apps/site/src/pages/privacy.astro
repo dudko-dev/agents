@@ -288,7 +288,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         its size and SHA-256 and kept in the app's folder; Delete under "Manage downloads" removes
         it. It runs with ONNX Runtime, which comes with the app (in the Flutter web build, from this
         site): the text of your files and chats is turned into vectors on the device and sent
-        nowhere for it.
+        nowhere for it. ONNX Runtime's own usage telemetry to Microsoft is switched off before the
+        runtime starts.
       </p>
 
       <h3 id="chrome">The Chrome extension</h3>
