@@ -58,7 +58,6 @@ jobs:
           tar -xf flutter.tar.xz && rm flutter.tar.xz
           echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter --disable-analytics && flutter pub get
-
       # The upload key, written to the runner's temp directory and nowhere in the checkout.
       - name: The upload key
         if: env.HAS_UPLOAD_KEY == 'true'
@@ -153,7 +152,6 @@ jobs:
           unzip -q flutter.zip && rm flutter.zip
           echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
       - run: flutter --disable-analytics && flutter pub get
-
       # No App Store Connect key: the store build is compiled unsigned, and nothing is uploaded.
       - name: Build unsigned (no App Store Connect key)
         if: env.HAS_ASC != 'true'
@@ -250,7 +248,7 @@ jobs:
             echo "$PWD/flutter/bin" >> "$GITHUB_PATH"
           fi
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev
       - run: flutter --disable-analytics && flutter pub get
       # Not a store build: the GitHub Releases builds keep every mode.
       - run: flutter build ${{ matrix.platform }} --release --build-number="$BUILD_NUMBER"
