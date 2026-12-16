@@ -39,7 +39,7 @@ test('the page in its HTML: head, one h1, the description and links, a <noscript
   const html = await res.text()
   expect(html).toContain('<html lang="en">')
   expect(html).toContain('<base href="/app-flutter/">')
-  expect(html).toContain('<title>AI Agent by dudko.dev · the agent chat as a Flutter app</title>')
+  expect(html).toContain('<title>AI Agent by dudko.dev · the agent app on your own key</title>')
   expect(html).toContain('<link rel="canonical" href="https://agent.dudko.dev/app-flutter/">')
   expect(html).toContain('content="https://agent.dudko.dev/og/app-flutter.png"')
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
