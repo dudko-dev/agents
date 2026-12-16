@@ -19,6 +19,7 @@ import 'dart:ui' as ui;
 import 'package:dudko_agent_app/main.dart' show runAgentApp;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show MemoryVaultForTests;
 
+import 'package:material_ui/material_ui.dart' show PopupMenuItem;
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -32,6 +33,10 @@ import 'store_scripted.dart';
 const _shotUrl = String.fromEnvironment('SHOT_URL');
 const _shotDir = String.fromEnvironment('SHOT_DIR');
 const _shotRatio = String.fromEnvironment('SHOT_RATIO');
+
+/// The view's size in points, `WxH` (the macOS runner's display is too small for a 1440 x 900
+/// window: the app is laid out at this size through the test's view and drawn from its frames).
+const _shotSize = String.fromEnvironment('SHOT_SIZE');
 
 /// Where a local run writes its frames and its log.
 Directory get _localDir =>
@@ -60,6 +65,13 @@ void main() {
     HttpOverrides.global = LoopbackOverrides(models.port);
     addTearDown(models.close);
     final s = _Scenes(tester, models);
+    final size = _shotSize.split('x').map(double.tryParse).toList();
+    if (size.length == 2 && size[0] != null && size[1] != null) {
+      final ratio = double.tryParse(_shotRatio) ?? 2;
+      tester.view.devicePixelRatio = ratio;
+      tester.view.physicalSize = Size(size[0]! * ratio, size[1]! * ratio);
+      addTearDown(tester.view.reset);
+    }
     try {
       await runAgentApp(
         vault: MemoryVaultForTests(),
@@ -83,8 +95,16 @@ class _Scenes {
   final ScriptedModels models;
 
   Future<void> run() async {
+    // Disposed before the test ends (a tear-down runs after the test's own checks).
     final semantics = t.ensureSemantics();
-    addTearDown(semantics.dispose);
+    try {
+      await _scenes();
+    } finally {
+      semantics.dispose();
+    }
+  }
+
+  Future<void> _scenes() async {
     await waitFor(find.text('Google AI'));
     await tap(find.text('Google AI'));
     await typeInto(find.byType(EditableText).first, _googleKey);
@@ -132,13 +152,18 @@ class _Scenes {
     await shot('03-settings-models');
 
     await tap(find.text('Memory').first);
-    await reveal(find.bySemanticsLabel(RegExp(r'^Provider(?!s)')), 0.5);
-    await dump('memory');
-    await tap(find.bySemanticsLabel(RegExp(r'^Provider(?!s)')));
+    // By key: the label above the box carries the same words.
+    final provider = find.byKey(const ValueKey('semantic-provider'));
+    await reveal(provider, 0.3);
+    await tap(provider);
     await dump('memory-provider');
-    await tap(find.textContaining('On this device').last);
-    await reveal(find.bySemanticsLabel(RegExp('^Embedding model')), 0.4);
-    await tap(find.bySemanticsLabel(RegExp('^Embedding model')));
+    await tap(find.text('On this device').last);
+    final deviceModel = find.byKey(const ValueKey('semantic-device-model'));
+    await tap(deviceModel);
+    await dump('memory-device-model');
+    await tap(find.byType(PopupMenuItem<String>).last);
+    // The model picked: what it is, its size and licence, and the download only on a click.
+    await reveal(find.byKey(const ValueKey('semantic-pending')), 0.7);
     await pumpFor(const Duration(seconds: 1));
     await shot('04-on-device-model');
   }
@@ -272,7 +297,9 @@ class _Scenes {
     final ratio = double.tryParse(_shotRatio) ?? t.view.devicePixelRatio;
     final layer = view.debugLayer! as OffsetLayer;
     final size = view.size;
-    final image = await layer.toImage(Offset.zero & size, pixelRatio: ratio);
+    // The root layer is in physical pixels (it scales the logical tree by the view's ratio).
+    final dpr = t.view.devicePixelRatio;
+    final image = await layer.toImage(Offset.zero & (size * dpr), pixelRatio: ratio / dpr);
     final png = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
     image.dispose();
     if (_shotUrl.isNotEmpty) {

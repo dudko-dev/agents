@@ -173,6 +173,8 @@ def mac_window(raw_dir, scene):
         if img.width >= 2800:
             return img, 'native'
     frame = Image.open(os.path.join(raw_dir, 'flutter', scene + '.png')).convert('RGB')
+    if frame.size != (2880, 1800):
+        fail(f'the Mac frame of {scene} is {frame.size}, not 2880 x 1800')
     bar_h = 56  # 28 points at 2x
     win = Image.new('RGB', (frame.width, frame.height + bar_h), (38, 38, 42))
     d = ImageDraw.Draw(win)

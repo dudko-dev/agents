@@ -2,9 +2,11 @@ name: Store screenshots
 
 # The App Store screenshots of apps/app-flutter ("AI Agent by dudko.dev"), taken from the NATIVE
 # app: the iOS and iPadOS simulators (an iPhone 6.9" and an iPad 13", the status bar at 9:41) and
-# macOS (its window). integration_test/store_screenshots_test.dart drives the app through five
+# macOS (the app's own frames). integration_test/store_screenshots_test.dart drives the app through five
 # scenes against a scripted model on 127.0.0.1 inside the test (fake keys, nothing leaves the
-# runner); store/capture_server.py takes the system's screenshot at each scene; store/compose.py
+# runner); store/capture_server.py takes the simulator's screenshot at each scene (on macOS the
+# runner's display is 1024 x 768 at 1x, too small for a 1440 x 900 window at 2x: the test lays the
+# app out at 1440 x 900 points through its view and sends its 2x frames); store/compose.py
 # puts each on a store image with its caption (store/captions.json) - English and Russian.
 #
 # Output: the artifact `store-screenshots` - final/{en,ru}/{iphone,ipad,mac}/01..05.png,
@@ -99,42 +101,32 @@ jobs:
             --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           echo "UDID=$udid" >> "$GITHUB_ENV"
 
-      - name: The Mac's display and window size
-        if: matrix.device == 'mac'
-        run: |
-          set -euo pipefail
-          system_profiler SPDisplaysDataType || true
-          # The window's content: 1440 x 900 points (2880 x 1800 at 2x). For these pictures only.
-          sed -i '' 's/<rect key="contentRect" x="335" y="390" width="800" height="600"\/>/<rect key="contentRect" x="80" y="60" width="1440" height="900"\/>/' macos/Runner/Base.lproj/MainMenu.xib
-          grep -n 'contentRect' macos/Runner/Base.lproj/MainMenu.xib
-          # A dark title bar, as the app's dark look.
-          defaults write -g AppleInterfaceStyle Dark
-          swiftc -O -o "$RUNNER_TEMP/window_id" store/window_id.swift
-
       - name: Run the scenes
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/raw/${{ matrix.device }}"
           mkdir -p "$out"
           if [ "${{ matrix.device }}" = mac ]; then
-            capture='id="$('"$RUNNER_TEMP"'/window_id "AI Agent")" && screencapture -x -o -l"$id" {out}'
+            capture=""
             device=macos
-            ratio=2
+            defines="--dart-define=SHOT_RATIO=2 --dart-define=SHOT_SIZE=1440x900"
+            shots="$out/flutter"
           else
             capture="xcrun simctl io $UDID screenshot --type=png {out}"
             device="$UDID"
-            ratio=""
+            defines=""
+            shots="$out"
           fi
           python3 store/capture_server.py --port 8765 --out "$out" --capture "$capture" > "$RUNNER_TEMP/capture.log" 2>&1 &
           sleep 1
           flutter drive --driver=test_driver/integration_test.dart \
             --target=integration_test/store_screenshots_test.dart -d "$device" \
             --dart-define=STORE=true --dart-define=SHOT_URL=http://127.0.0.1:8765/shot \
-            ${ratio:+--dart-define=SHOT_RATIO=$ratio} 2>&1 | tee "$RUNNER_TEMP/drive.log"
+            $defines 2>&1 | tee "$RUNNER_TEMP/drive.log"
           cat "$RUNNER_TEMP/capture.log"
           ls -la "$out" "$out/flutter"
           for n in 01-chat-plan 02-files-picture 03-settings-models 04-on-device-model 05-consent; do
-            test -s "$out/$n.png" || { echo "missing $n" >&2; exit 1; }
+            test -s "$shots/$n.png" || { echo "missing $n" >&2; exit 1; }
           done
 
       - name: The capture log
