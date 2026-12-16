@@ -216,6 +216,19 @@ test('guard: the native builds’ client document lists the app link and the loo
     existsSync(join(dist, '.well-known/apple-app-site-association')),
     config.appleTeamId !== '',
   )
+  if (config.appleTeamId) {
+    const aasa = JSON.parse(
+      readFileSync(join(dist, '.well-known/apple-app-site-association'), 'utf8'),
+    )
+    const appID = `${config.appleTeamId}.dev.dudko.agent`
+    assert.deepEqual(aasa.applinks.details, [
+      {
+        appIDs: [appID],
+        components: [{ '/': '/app-flutter/oauth-native', comment: 'the MCP sign-in' }],
+      },
+    ])
+    assert.deepEqual(aasa.webcredentials, { apps: [appID] })
+  }
   assert.equal(
     existsSync(join(dist, '.well-known/assetlinks.json')),
     config.androidSha256CertFingerprints.length > 0,
