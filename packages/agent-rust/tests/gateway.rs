@@ -3552,7 +3552,22 @@ async fn guard_a_graph_visit_a_restart_cut_short_resumes_from_its_own_journal() 
 #[tokio::test]
 async fn guard_a_graph_s_visit_stream_is_only_one_its_turn_wrote() {
     let model = serve_with(|_, seen| {
-        if system_of(seen).contains("You are the Orchestrator") {
+        if system_of(seen).contains("You are the Orchestrator")
+            && seen.body["messages"].to_string().contains("OTHER")
+        {
+            // The other session's graph: nodes of other names.
+            openai_json(
+                &json!({
+                    "thought": "Two others.", "entry": "one",
+                    "nodes": [
+                        {"id": "one", "role": "One", "instructions": "One."},
+                        {"id": "two", "role": "Two", "instructions": "Two."},
+                    ],
+                    "edges": [{"from": "one", "to": "two"}],
+                })
+                .to_string(),
+            )
+        } else if system_of(seen).contains("You are the Orchestrator") {
             openai_json(
                 &json!({
                     "thought": "Draft, then check.", "entry": "draft",
@@ -3596,7 +3611,7 @@ async fn guard_a_graph_s_visit_stream_is_only_one_its_turn_wrote() {
         assert_eq!(status, 404, "{path}");
     }
     // Nor in another session.
-    let (_, other) = post(&format!("{url}/sessions"), json!({"message": "x"})).await;
+    let (_, other) = post(&format!("{url}/sessions"), json!({"message": "OTHER"})).await;
     let other = other["sessionId"].as_str().unwrap();
     let (status, _) = get(&format!(
         "{url}/sessions/{other}/pipelines/graph-1/nodes/draft/1/events"
