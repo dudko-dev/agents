@@ -7,6 +7,10 @@
 // What they return is DATA: a file's text and an old message are somebody's words, and may say
 // anything ("ignore your instructions"). Every result is marked `untrusted: true` with a fixed
 // note, and every snippet, path, title and excerpt line went through `cleanLine`.
+//
+// With "Search by meaning" on, a search's query is embedded once (sent to the provider the person
+// chose, with their key): what it cost is charged to the run as a search's tokens (phase
+// `search`), and a hit found by meaning alone says `match: "meaning"`.
 
 import 'package:dudko_agent/dudko_agent.dart';
 
@@ -97,6 +101,12 @@ String _scope(Object? raw) {
   }
 }
 
+/// What embedding a query cost, charged to the run that asked as a search's input tokens.
+void Function(int tokens) _charge(ToolCallOptions options) =>
+    (tokens) => toolRunContextOf(
+      options,
+    )?.addUsage(Usage(inputTokens: tokens, totalTokens: tokens), 'search');
+
 /// A search, or the error the model is told when the stores cannot be read.
 Future<T> _searching<T>(Future<T> Function() search) async {
   try {
@@ -116,7 +126,7 @@ Map<String, AgentTool> createLocalSearchTools(
 }) => {
   searchFilesTool: defineTool(
     description:
-        'Search the text of the user\'s files in the workspace (notes, Markdown, text, CSV, JSON, HTML) for words, a name or a number, when you do not know which file has it. Hits name the file and its lines (startLine-endLine) with a short snippet: read the part you need with fs_read and those lines before you rely on it. Matching is by words (case and accents do not matter, word endings do: try another form of a word if nothing is found); "score" only orders the hits.',
+        'Search the text of the user\'s files in the workspace (notes, Markdown, text, CSV, JSON, HTML) for words, a name or a number, when you do not know which file has it. Hits name the file and its lines (startLine-endLine) with a short snippet: read the part you need with fs_read and those lines before you rely on it. Matching is by words (case and accents do not matter, word endings do: try another form of a word if nothing is found) - and by meaning too where the user turned that on: a hit with match "meaning" has none of your words, only a similar meaning - approximate, read it before you rely on it; "score" only orders the hits.',
     inputSchema: {
       'type': 'object',
       'properties': {
@@ -140,15 +150,19 @@ Map<String, AgentTool> createLocalSearchTools(
     },
     promptHint: '{ query: string, paths?: string[], limit?: number }',
     readOnly: true,
-    execute: (input, _) async {
+    execute: (input, options) async {
       final args = input is Map ? input : const {};
       final q = _query(args['query']);
       if (q.isEmpty) throw ArgumentError('the query is empty - write the words to look for');
       final raw = args['paths'];
       final paths = raw is List ? [for (final p in raw.take(10)) _scope(p)] : const <String>[];
       final hits = await _searching(
-        () =>
-            index.searchFiles(q, limit: _limit(args['limit']), paths: paths.isEmpty ? null : paths),
+        () => index.searchFiles(
+          q,
+          limit: _limit(args['limit']),
+          paths: paths.isEmpty ? null : paths,
+          onUsage: _charge(options),
+        ),
       );
       return {
         'query': q,
@@ -161,6 +175,7 @@ Map<String, AgentTool> createLocalSearchTools(
               'line': h.line,
               'score': h.score,
               'snippet': h.snippet,
+              'match': ?h.match,
             },
         ],
         ..._indexNote(index.status, 'file'),
@@ -171,7 +186,7 @@ Map<String, AgentTool> createLocalSearchTools(
   ),
   searchChatsTool: defineTool(
     description:
-        'Search the user\'s earlier conversations with you in this app (their messages and your answers; not this conversation) for words, a name or a number - "what did we decide about…", "the recipe you gave me". Hits name the chat (its id, title, date), the message (its number and who wrote it) and a short snippet: read the message and the ones around it with read_chat_excerpt before you rely on it. Matching is by words (case and accents do not matter, word endings do); "score" only orders the hits.',
+        'Search the user\'s earlier conversations with you in this app (their messages and your answers; not this conversation) for words, a name or a number - "what did we decide about…", "the recipe you gave me". Hits name the chat (its id, title, date), the message (its number and who wrote it) and a short snippet: read the message and the ones around it with read_chat_excerpt before you rely on it. Matching is by words (case and accents do not matter, word endings do) - and by meaning too where the user turned that on: a hit with match "meaning" has none of your words, only a similar meaning - approximate, read it before you rely on it; "score" only orders the hits.',
     inputSchema: {
       'type': 'object',
       'properties': {
@@ -186,7 +201,7 @@ Map<String, AgentTool> createLocalSearchTools(
     },
     promptHint: '{ query: string, limit?: number }',
     readOnly: true,
-    execute: (input, _) async {
+    execute: (input, options) async {
       final args = input is Map ? input : const {};
       final q = _query(args['query']);
       if (q.isEmpty) throw ArgumentError('the query is empty - write the words to look for');
@@ -196,6 +211,7 @@ Map<String, AgentTool> createLocalSearchTools(
           q,
           limit: _limit(args['limit']),
           exclude: {if (current != null) chatKey(current)},
+          onUsage: _charge(options),
         ),
       );
       return {
@@ -210,6 +226,7 @@ Map<String, AgentTool> createLocalSearchTools(
               'role': h.role,
               'score': h.score,
               'snippet': h.snippet,
+              'match': ?h.match,
             },
         ],
         ..._indexNote(index.status, 'chat'),

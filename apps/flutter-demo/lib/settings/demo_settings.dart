@@ -113,6 +113,19 @@ class DemoSettings {
   /// turned off - it is local and free; off, no tool and the index holds nothing.
   bool get localSearch => _v('localSearch');
 
+  /// "Search by meaning" (Settings → Memory, under the index): OFF unless turned on - it sends the
+  /// text of the indexed files and chats to a connected provider's embedding model, with the
+  /// person's key. Only with [localSearch].
+  bool get semanticSearch => _v('semanticSearch') && localSearch;
+
+  /// The provider and model that embed: SAVED when it was turned on (and only changed by the
+  /// person's switch); while off, Settings' suggestion ('' : the app's pick).
+  String get semanticProvider => _v('semanticProvider');
+  String get semanticModel => _v('semanticModel');
+
+  /// Why it turned itself off (`SemanticOff.encode`; '' : it did not), until it is on again.
+  String get semanticOff => _v('semanticOff');
+
   /// The composer's thinking chip.
   bool get thinkingChip => _v('thinkingChip');
 
@@ -275,6 +288,11 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'customSkills': const <Object?>[],
   'learning': true,
   'localSearch': true,
+  // Search by meaning: off until turned on (it sends the index's text to a provider and costs).
+  'semanticSearch': false,
+  'semanticProvider': '',
+  'semanticModel': '',
+  'semanticOff': '',
   'egress': true,
   'egressAllow': 'en.wikipedia.org, api.github.com',
   'helpers': true,
@@ -373,6 +391,10 @@ bool _valid(String key, Object? value) => switch (key) {
   // A model id: short, and never a credential pasted into the wrong box.
   'searchModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'imageProvider' => value == '' || _oneOf(value, imageProviderIds),
+  'semanticProvider' =>
+    value == '' || _oneOf(value, const ['google', 'openai', 'openrouter', 'qwen']),
+  'semanticModel' => value is String && value.length <= 200 && findSecret(value) == null,
+  'semanticOff' => value is String && value.length <= 300 && findSecret(value) == null,
   'imageModel' => value is String && value.length <= 200 && findSecret(value) == null,
   'pictures' => _oneOf(value, pictureChoices),
   'sttProvider' => value == '' || _oneOf(value, sttProviderIds),

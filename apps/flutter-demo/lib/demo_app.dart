@@ -50,7 +50,10 @@ import 'distribution.dart';
 import 'engines/js.dart';
 import 'engines/sql.dart';
 import 'mcp_screen.dart';
+import 'search/embed.dart';
 import 'search/index.dart';
+import 'search/semantic.dart';
+import 'search/semantic_ui.dart';
 import 'search/tools.dart';
 import 'backup/backup_section.dart';
 import 'backup/io.dart';
@@ -204,6 +207,8 @@ class DemoAppState extends State<DemoApp> {
         return c == null ? null : _searchChat(c);
       },
     ),
+    // Search by meaning's vectors: in the demo's database, never in a backup.
+    vectorStore: SembastVectorStore(_deps.db),
   );
 
   static SearchChatRecord _searchChat(ChatRecord c) =>
@@ -544,6 +549,8 @@ class DemoAppState extends State<DemoApp> {
     }
     if (_searchChoice case final search?) providers.add(search.provider);
     if (stt != null) providers.add(stt.provider);
+    // Search by meaning: a search's query goes to the provider that makes the vectors.
+    if (_semantic case SemanticOn(:final provider)) providers.add(provider);
     return [
       for (final p in providers) Recipient.provider(p, _nameOf(p)),
       if (m.customEndpoint) ?Recipient.server(_choice.ownServerUrl),
@@ -1180,8 +1187,98 @@ class DemoAppState extends State<DemoApp> {
   /// Bring the agent in line with the settings: build it again when something baked in at its
   /// creation changed (never in the middle of a run - then once the run ends), and hand the
   /// consent mode and the thinking level to the controller as they are.
+  // ── Search by meaning (Settings → Memory) ─────────────────────────────────────────────────
+
+  /// What search by meaning is now (the app's `resolveSemantic`): the provider and model SAVED
+  /// when it was turned on - never another by itself.
+  SemanticResolution get _semantic {
+    final provider = _settings.semanticProvider;
+    final listing = provider.isEmpty ? null : _listings.of(provider);
+    return resolveSemantic(
+      on: _settings.semanticSearch,
+      provider: provider,
+      model: _settings.semanticModel,
+      connectionsKnown: _savedKeys != null,
+      connected: _cloudConnected,
+      listing: listing == null
+          ? null
+          : (
+              models: listing.models,
+              fetchedAt: listing.fetchedAt,
+              embeddingsUnread: listing.embeddingsUnread,
+            ),
+      refreshing: provider.isNotEmpty && _listings.isReading(provider),
+    );
+  }
+
+  /// The embedder the index was last given ('off', 'unknown' or its vectors' key).
+  String? _semanticGiven;
+
+  /// The index follows the resolution: off deletes the vectors, not known sends nothing and
+  /// clears nothing, on embeds with the saved model; a model to save is saved, and one that is
+  /// gone turns it OFF with the reason Settings says.
+  void _settleSemantic() {
+    switch (_semantic) {
+      case SemanticOffNow():
+        if (_semanticGiven != 'off') {
+          _semanticGiven = 'off';
+          unawaited(_searchIndex.setSemantic(null));
+        }
+      case SemanticUnknown():
+        if (_semanticGiven != 'unknown') {
+          _semanticGiven = 'unknown';
+          unawaited(_searchIndex.setSemantic(null, known: false));
+        }
+      case SemanticSave(:final modelId):
+        scheduleMicrotask(() {
+          if (mounted) _update({'semanticModel': modelId});
+        });
+      case SemanticGone(:final off):
+        scheduleMicrotask(() {
+          if (mounted) _update({'semanticSearch': false, 'semanticOff': off.encode()});
+        });
+      case SemanticOn(:final provider, :final modelId):
+        final key = embeddingKey(provider, modelId);
+        if (_semanticGiven == key) return;
+        final embedder = _embedderOf(provider, modelId);
+        if (embedder == null) return;
+        _semanticGiven = key;
+        unawaited(_searchIndex.setSemantic(embedder));
+    }
+  }
+
+  /// [provider]'s embedding model: its key read from the vault bound to it at each call, and
+  /// nothing sent while the person has not allowed that provider to receive their text.
+  Embedder? _embedderOf(String provider, String modelId) {
+    final spec = _specOn(provider, modelId);
+    final ref = spec?.credentialRef;
+    if (spec == null || ref == null) return null;
+    return httpEmbedder(
+      provider: provider,
+      modelId: modelId,
+      baseURL: spec.baseURL,
+      keyOf: () => _keys.keyFor(ref, providerType: spec.providerType, baseURL: spec.baseURL),
+      allowed: () => _consent.has(Recipient.provider(provider, _nameOf(provider))),
+      client: _imageClient,
+    );
+  }
+
+  /// Turn search by meaning on with [provider]'s [modelId] (or switch to it): the person allows
+  /// that provider to receive their text first - a no changes nothing.
+  Future<void> _semanticTo(String provider, String modelId) async {
+    if (!await _consentTo(Recipient.provider(provider, _nameOf(provider)))) return;
+    if (!mounted) return;
+    _update({
+      'semanticSearch': true,
+      'semanticProvider': provider,
+      'semanticModel': modelId,
+      'semanticOff': '',
+    });
+  }
+
   void _apply() {
     if (!_loaded) return;
+    _settleSemantic();
     final model = _model;
     if (model.runtime == ModelRuntime.server) {
       _live();
@@ -1278,11 +1375,15 @@ class DemoAppState extends State<DemoApp> {
     if (_wasRunning && !c.value.isRunning) {
       _sql.closeAll();
       _unavailableAfterRun(c);
+      // A chat saved, a file written: search by meaning makes the vectors of what changed.
+      _searchIndex.kick();
     }
     _wasRunning = c.value.isRunning;
   }
 
   void _update(Map<String, Object?> patch, {bool apply = true}) {
+    // The index off turns search by meaning off too (the app's rule).
+    if (patch['localSearch'] == false) patch = {...patch, 'semanticSearch': false};
     setState(() => _settings = _settings.update(patch));
     unawaited(_store.save(_settings));
     if (apply) _apply();
@@ -1574,6 +1675,7 @@ class DemoAppState extends State<DemoApp> {
 
   @override
   void dispose() {
+    _searchIndex.dispose();
     _deps.mcp.removeListener(_changed);
     _deps.device?.removeListener(_changed);
     _deps.models?.removeListener(_changed);
@@ -2392,6 +2494,41 @@ class DemoAppState extends State<DemoApp> {
       userSkills: remote ? null : _skills,
       pickSkillFile: _deps.pickSkillFile,
       onOpenLink: _openLink,
+      semantic: remote || group != SettingsGroup.memory ? null : _semanticSection(),
+    );
+  }
+
+  /// Settings → Memory's "Search by meaning" (`search/semantic_ui.dart`). Shown, it reads the
+  /// index (local, free) so the estimate is of what it holds now.
+  Widget _semanticSection() {
+    final on = _settings.semanticSearch;
+    final connected = _cloudConnected;
+    final saved = _settings.semanticProvider.isEmpty ? null : _settings.semanticProvider;
+    final provider = on
+        ? saved
+        : resolveEmbeddingProvider(chosen: saved, operator: _inUse?.id, connected: connected);
+    if (_settings.localSearch) unawaited(_searchIndex.refresh().catchError((Object _) {}));
+    return SemanticSearch(
+      on: on,
+      connected: connected,
+      provider: provider,
+      // The model saved belongs to the provider saved: another provider shown starts at its own.
+      model: provider == saved ? _settings.semanticModel : '',
+      stopped: SemanticOff.decode(_settings.semanticOff),
+      listingOf: (id) {
+        final l = _listings.of(id);
+        return l == null ? null : (models: l.models, unread: l.embeddingsUnread);
+      },
+      settled: (id) => _listings.of(id) != null && !_listings.isReading(id),
+      nameOf: _nameOf,
+      progress: _searchIndex.progress,
+      onSuggest: (id, model) => _update({'semanticProvider': id, 'semanticModel': model}),
+      onTurnOn: (id, model) => unawaited(_semanticTo(id, model)),
+      onOff: () => _update({'semanticSearch': false, 'semanticOff': ''}),
+      onRefresh: (id) => unawaited(_refresh(id).catchError((Object _) {})),
+      onStop: _searchIndex.pause,
+      onResume: _searchIndex.resume,
+      onRetry: _searchIndex.retry,
     );
   }
 
