@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast_memory.dart';
 
 import 'helpers/web_targets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -359,6 +360,29 @@ void main() {
     final panel = find.byType(FilesPanel);
     expect(panel, findsOneWidget);
     expect(find.ancestor(of: panel, matching: find.byType(BackdropFilter)), findsOneWidget);
+  });
+
+  testWidgets('glass beside a wide chat: the saved chats and the Files panel open together', (
+    tester,
+  ) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final db = await tester.runAsync(() => databaseFactoryMemory.openDatabase(newChatId()));
+    final c = FakeController()..events(run('Done.'));
+    await pumpChat(
+      tester,
+      AgentChat(controller: c, files: vfs, history: ChatStore(db!), title: 'A', skin: 'glass'),
+      size: const Size(1280, 800),
+    );
+    await settle(tester);
+    tester.widget<MessageList>(find.byType(MessageList)).onOpenFile!('/r.csv');
+    await tester.pumpAndSettle();
+    await settle(tester);
+    // Two glass panes side by side, each blurred, with keys of their own (one key for both was a
+    // "Duplicate keys" failure in the chat's row).
+    expect(tester.takeException(), isNull);
+    expect(find.byType(FilesPanel), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-aside-glass')), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-aside-glass-end')), findsOneWidget);
   });
 
   testWidgets('the default skin: the Files panel is opaque, nothing blurred', (tester) async {
