@@ -528,7 +528,7 @@ package, six private apps and private examples (with their shared package):
   facts); the editor's context (the core's page context: active file, selection, cursor,
   diagnostics, open editors, workspace name - each a switch, off by default; the chat's "Sharing"
   chip); the person's MCP servers and the PROJECT's (`.mcp.json`, `.vscode/mcp.json`: stdio,
-  Streamable HTTP or HTTP+SSE, OAuth with CIMD or a header token, `${env:}` / `${input:}`) - a
+  Streamable HTTP or HTTP+SSE, OAuth with CIMD (`oauth/vscode.json`, its one redirect the port-less loopback `http://127.0.0.1/callback`: an RFC 8252 one-answer listener in the extension host, the system browser; the URI handler + DCR only in VS Code in a browser) or a header token, `${env:}` / `${input:}`) - a
   project's are only READ as config, listed off, and started only after the person switches each
   on in a trusted workspace (a modal showing what it runs and sends); a status bar entry and a
   walkthrough (`onStartupFinished`); three stages' models from the settings (`dudkoAgent.*`), the

@@ -271,14 +271,22 @@ change it with the code.
   trusted, switched on and allowed (`mayReachMcpServer`); the modals (`consentQuestion`, naming a
   project server's file) show header / env values as written, literals masked (`maskMcpValue`),
   and every variable read (`variablesOf`); a stdio server in its folder, OAuth if it has no
-  Authorization header (CIMD `https://agent.dudko.dev/oauth/vscode.json` for the desktop's
-  redirect - the site's build checks it - else DCR); each
+  Authorization header (CIMD `https://agent.dudko.dev/oauth/vscode.json` - its ONE redirect the
+  port-less loopback `http://127.0.0.1/callback`, never a custom scheme: an authorization server may
+  refuse the whole document for one; the site's build checks it - else DCR); each
   server asked about in a modal before it starts / is connected to, the answer kept by
   `fingerprintOf` (command, args, env names AND values, cwd - or the URL: any change is asked
   again; "Never" kept, "Not now" for the window); mounted only trusted + `ask-writes`, never in a
   `/review`; `rules['<server>__*'] = 'ask'` so every call is asked (a server's `readOnlyHint` is its
-  claim) unless a rule denies; OAuth through VS Code's URI handler (`/mcp-oauth`, the flow started
-  only by "Sign in" after a modal), the tokens in SecretStorage (`dudkoAgent.mcpOAuth.*`). A new
+  claim) unless a rule denies; OAuth through an RFC 8252 loopback redirect
+  (`src/mcp-loopback.ts`, no `vscode` import: a one-answer listener on 127.0.0.1 and an ephemeral
+  port, exact `/callback`, the state checked, a timeout, a fixed page; the system browser through
+  `openExternal`; on a remote the port forwarded by `asExternalUri`, used only when it comes back
+  http on loopback) - and only in VS Code in a browser (`UIKind.Web`, or a forward that is not
+  loopback) through VS Code's URI handler (`/mcp-oauth`, DCR only: CIMD-only servers cannot be
+  signed in to there, and the error says so); the flow started only by "Sign in" after a modal; the
+  tokens in SecretStorage (`dudkoAgent.mcpOAuth.*`). Each listener guard has a test and a mutation
+  check (`tests/mcp-loopback.test.ts`). A new
   MCP surface gets its guard test and a mutation check.
 - **Chats** (`src/chat-history.ts`, `gateway.ts`'s `restore` / `onTurnEnded`): kept in the
   workspace state (never the workspace's files), bounded; a restored chat is replayed as

@@ -321,30 +321,49 @@ if (!flutterMain.includes(`if (!kIsWeb) return '${nativeRedirects[0]}';`)) {
   throw new Error(`apps/app-flutter/lib/main.dart does not send ${nativeRedirects[0]} off the web`)
 }
 
-// The VS Code extension's CIMD (public/oauth/vscode.json): names itself, the extension's two
-// desktop redirect URIs, no secret; and the extension names exactly this address.
+// The VS Code extension's CIMD (public/oauth/vscode.json): names itself, the extension's ONE
+// redirect - the loopback literal without a port, `http://127.0.0.1/callback` (RFC 8252: the
+// extension listens on whatever port it got, and the authorization server takes any port there) -,
+// no secret, a native client; and the extension names exactly this address and this redirect.
+// No custom scheme (vscode://): it can be claimed by any app, and an authorization server may
+// refuse the WHOLE document for one such entry (auth.dudko.dev does).
 const vscodeCimdUrl = `${SITE}/oauth/vscode.json`
 const vscodeCimdPath = resolve(dist, 'oauth/vscode.json')
 if (!existsSync(vscodeCimdPath)) throw new Error('oauth/vscode.json is missing from the build')
 const vscodeCimd = JSON.parse(readFileSync(vscodeCimdPath, 'utf8'))
-const vscodeRedirects = ['vscode', 'vscode-insiders'].map(
-  (scheme) => `${scheme}://dudko-dev.dudko-agent/mcp-oauth`,
-)
+const vscodeRedirects = ['http://127.0.0.1/callback']
 if (vscodeCimd.client_id !== vscodeCimdUrl) {
   throw new Error(`oauth/vscode.json: client_id must be its own address, ${vscodeCimdUrl}`)
 }
 if (JSON.stringify(vscodeCimd.redirect_uris) !== JSON.stringify(vscodeRedirects)) {
   throw new Error(`oauth/vscode.json: redirect_uris must be ${vscodeRedirects.join(', ')}`)
 }
+for (const uri of vscodeCimd.redirect_uris) {
+  const u = new URL(uri)
+  if (!(u.protocol === 'https:' || (u.protocol === 'http:' && u.hostname === '127.0.0.1'))) {
+    throw new Error(
+      `oauth/vscode.json: ${uri} is neither https nor http on 127.0.0.1 - an authorization server may refuse the whole document`,
+    )
+  }
+}
 if (vscodeCimd.token_endpoint_auth_method !== 'none') {
   throw new Error('oauth/vscode.json: token_endpoint_auth_method must be "none"')
 }
+if (vscodeCimd.application_type !== 'native') {
+  throw new Error('oauth/vscode.json: application_type must be "native"')
+}
+const vscodeLoopback = readFileSync(resolve(here, '../../vscode/src/mcp-loopback.ts'), 'utf8')
+if (!vscodeLoopback.includes(`'${vscodeCimdUrl}'`)) {
+  throw new Error(`apps/vscode/src/mcp-loopback.ts does not name ${vscodeCimdUrl}`)
+}
 if (
-  !readFileSync(resolve(here, '../../vscode/src/vscode-mcp.ts'), 'utf8').includes(
-    `'${vscodeCimdUrl}'`,
+  !vscodeLoopback.includes("export const LOOPBACK_CALLBACK_PATH = '/callback'") ||
+  !vscodeLoopback.includes("export const LOOPBACK_HOST = '127.0.0.1'") ||
+  !vscodeLoopback.includes(
+    'export const LOOPBACK_REDIRECT_URL = `http://${LOOPBACK_HOST}${LOOPBACK_CALLBACK_PATH}`',
   )
 ) {
-  throw new Error(`apps/vscode/src/vscode-mcp.ts does not name ${vscodeCimdUrl}`)
+  throw new Error(`apps/vscode/src/mcp-loopback.ts does not register ${vscodeRedirects[0]}`)
 }
 
 // The Chrome extension's CIMD (public/oauth/chrome.json): names itself, the store's name of the

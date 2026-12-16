@@ -3,10 +3,7 @@
   "client_name": "Agent by dudko.dev (VS Code)",
   "client_uri": "https://agent.dudko.dev/docs/",
   "logo_uri": "https://agent.dudko.dev/apple-touch-icon.png",
-  "redirect_uris": [
-    "vscode://dudko-dev.dudko-agent/mcp-oauth",
-    "vscode-insiders://dudko-dev.dudko-agent/mcp-oauth"
-  ],
+  "redirect_uris": ["http://127.0.0.1/callback"],
   "grant_types": ["authorization_code", "refresh_token"],
   "response_types": ["code"],
   "token_endpoint_auth_method": "none",

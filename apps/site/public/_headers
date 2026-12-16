@@ -58,8 +58,8 @@
   Content-Type: application/json
   Cache-Control: public, max-age=300
 
-# The VS Code extension's CIMD (apps/vscode, vscode-mcp.ts): its redirect addresses are the
-# desktop's vscode:// and vscode-insiders:// URIs of the extension.
+# The VS Code extension's CIMD (apps/vscode, mcp-loopback.ts): its one redirect address is the
+# loopback literal without a port (http://127.0.0.1/callback, RFC 8252) - no custom scheme.
 /oauth/vscode.json
   Content-Type: application/json
   Cache-Control: public, max-age=300

@@ -1,7 +1,9 @@
 // The person's MCP servers in VS Code: the setting read (`dudkoAgent.mcp.servers` - its USER
 // value only, whatever a workspace says), each new server asked about in a modal before it starts
 // or is connected to (`mcp-config.ts`'s fingerprint: a changed definition is asked again), OAuth
-// through VS Code's own URI handler (`vscode://dudko-dev.dudko-agent/mcp-oauth`), the tokens in
+// through a loopback redirect (`mcp-loopback.ts`: a one-answer listener on 127.0.0.1, the page in
+// the system browser) - or, in VS Code in a browser, VS Code's own URI handler
+// (`<uriScheme>://dudko-dev.dudko-agent/mcp-oauth`, dynamic registration only) -, the tokens in
 // SecretStorage. The runner asks for the servers only in a trusted workspace (`agent-runner.ts`).
 //
 // The PROJECT's servers (`.mcp.json`, `.vscode/mcp.json` of each local workspace folder): read as
@@ -40,6 +42,13 @@ import {
   type McpProjectFile,
   type McpServer,
 } from './mcp-config.ts'
+import {
+  LOOPBACK_REDIRECT_URL,
+  MCP_CLIENT_METADATA_URL,
+  signInWithLoopback,
+  isStaleClient,
+  authorizationErrorOf,
+} from './mcp-loopback.ts'
 import type { McpItem } from './protocol.ts'
 
 const CONSENT = 'dudkoAgent.mcpConsent'
@@ -47,13 +56,10 @@ const SECRET_PREFIX = 'dudkoAgent.mcpOAuth.'
 /** The project servers switched on in this workspace, by fingerprint (workspace state). */
 const PROJECT_ON = 'dudkoAgent.mcpProjectOn'
 export const MCP_OAUTH_PATH = '/mcp-oauth'
-/**
- * The extension's OAuth client ID metadata document (CIMD), on the site: an authorization server
- * that supports CIMD reads who the client is from it instead of a registration. It lists the
- * desktop redirect URIs only, so it is used only when the redirect is one of them.
- */
-export const MCP_CLIENT_METADATA_URL = 'https://agent.dudko.dev/oauth/vscode.json'
-const CIMD_SCHEMES = new Set(['vscode:', 'vscode-insiders:'])
+export { MCP_CLIENT_METADATA_URL }
+/** Said when a sign-in that cannot use the loopback redirect fails (VS Code in a browser). */
+export const NO_LOOPBACK_NOTE =
+  'In VS Code in a browser the sign-in cannot come back to a loopback address, so only a server that takes a dynamic registration can be signed in to here; a server that accepts only a client document (CIMD) needs VS Code on the desktop.'
 
 /** A project's MCP files in a folder: VS Code's own first, then Claude Code's. */
 const PROJECT_FILES: { rel: string; kind: McpProjectFile['kind'] }[] = [
@@ -139,39 +145,65 @@ export const createVscodeMcp = (
     set: async (key, value) => context.secrets.store(`${SECRET_PREFIX}${key}`, value),
     delete: async (key) => context.secrets.delete(`${SECRET_PREFIX}${key}`),
   }
-  let redirect: string | undefined
-  const redirectUrl = async (): Promise<string> => {
-    if (!redirect) {
+  /**
+   * VS Code in a browser (vscode.dev, a codespace in the browser): the browser cannot reach a
+   * loopback address of the extension host, so the sign-in comes back through VS Code's own URI
+   * handler, with a dynamic registration (the client document lists no such address).
+   */
+  const inBrowser = () => vscode.env.uiKind === vscode.UIKind.Web
+  let handlerRedirect: string | undefined
+  const handlerRedirectUrl = async (): Promise<string> => {
+    if (!handlerRedirect) {
       const uri = vscode.Uri.parse(
         `${vscode.env.uriScheme}://dudko-dev.dudko-agent${MCP_OAUTH_PATH}`,
       )
-      redirect = (await vscode.env.asExternalUri(uri)).toString(true)
+      handlerRedirect = (await vscode.env.asExternalUri(uri)).toString(true)
     }
-    return redirect
+    return handlerRedirect
   }
+  /**
+   * A provider for one server. `redirectUrl` is where the browser comes back (with the port of
+   * this sign-in's listener); `registered` is what the client is registered with (the loopback
+   * literal without a port, or the URI handler's address). The client document only with the
+   * loopback redirect.
+   */
+  const makeProvider = (
+    s: McpHttpServer,
+    redirectUrl: string,
+    registered: string,
+  ): NodeOAuthProvider =>
+    createNodeOAuthProvider({
+      serverUrl: s.url,
+      redirectUrl,
+      clientName: 'Agent by dudko.dev (VS Code)',
+      clientMetadata: { redirect_uris: [registered] },
+      ...(registered === LOOPBACK_REDIRECT_URL
+        ? { clientMetadataUrl: MCP_CLIENT_METADATA_URL }
+        : {}),
+      store,
+      // The agent never opens a page on its own: "Sign in" in the panel does, after asking.
+      onAuthorizationUrl: () => {},
+    })
   /** "Not now" for this window: not asked again until VS Code restarts or it is switched on. */
   const notNow = new Set<string>()
+  /** The connection's provider (refreshes the tokens; never opens a page). */
   const providers = new Map<string, NodeOAuthProvider>()
   const providerFor = async (s: McpHttpServer): Promise<NodeOAuthProvider> => {
     const key = `${s.name}\0${s.url}`
     let p = providers.get(key)
     if (!p) {
-      p = createNodeOAuthProvider({
-        serverUrl: s.url,
-        redirectUrl: await redirectUrl(),
-        clientName: 'Agent by dudko.dev (VS Code)',
-        // CIMD where the authorization server supports it and the redirect is the desktop's;
-        // else dynamic registration, as before.
-        ...(CIMD_SCHEMES.has(new URL(await redirectUrl()).protocol)
-          ? { clientMetadataUrl: MCP_CLIENT_METADATA_URL }
-          : {}),
-        store,
-        // The agent never opens a page on its own: "Sign in" in the panel does, after asking.
-        onAuthorizationUrl: () => {},
-      })
+      const registered = inBrowser() ? await handlerRedirectUrl() : LOOPBACK_REDIRECT_URL
+      p = makeProvider(s, registered, registered)
       providers.set(key, p)
     }
     return p
+  }
+  /** A stored dynamic registration made for another redirect (an older version's vscode:// URI). */
+  const staleClient = async (p: NodeOAuthProvider, registered: string): Promise<boolean> =>
+    (await p.registrationKind()) === 'dcr' && isStaleClient(await p.clientInformation(), registered)
+  const forgetClient = async (p: NodeOAuthProvider): Promise<void> => {
+    await p.invalidateCredentials('client')
+    await p.invalidateCredentials('tokens')
   }
 
   /** The modal: a new server (or a changed one) is started / connected to only on a yes. */
@@ -272,7 +304,10 @@ export const createVscodeMcp = (
     return out
   }
 
+  /** The sign-in waiting for VS Code's URI handler (in a browser), if any. */
   let pending: { name: string; provider: NodeOAuthProvider } | undefined
+  /** The loopback sign-ins waiting for the browser, by server name. */
+  const loopbacks = new Map<string, AbortController>()
   const signIn = async (name: string): Promise<void> => {
     const listed = (await read()).servers.find((x) => x.name === name)
     if (!listed || listed.kind !== 'http' || !listed.oauth) return
@@ -291,23 +326,76 @@ export const createVscodeMcp = (
       void vscode.window.showWarningMessage(`Agent: "${name}" cannot sign in yet: ${s}`)
       return
     }
-    const provider = await providerFor(s)
-    const result = await beginMcpOAuth(provider)
-    if (result === 'AUTHORIZED') {
+    const failed = (err: unknown, note?: string) =>
+      void vscode.window.showErrorMessage(
+        `Agent: the sign-in to "${name}" failed: ${err instanceof Error ? err.message : String(err)}${note ? ` ${note}` : ''}`,
+      )
+    const signedIn = () => {
       void vscode.window.showInformationMessage(`Agent: signed in to "${name}".`)
       changed()
-      return
     }
-    const url = provider.authorizationUrl
-    if (!url) return
-    const open = await vscode.window.showInformationMessage(
-      `Agent: sign in to the MCP server "${name}"?`,
-      { modal: true, detail: `Its sign-in page opens in your browser:\n\n${url.origin}` },
-      'Open the sign-in page',
-    )
-    if (!open) return
-    pending = { name, provider }
-    await vscode.env.openExternal(vscode.Uri.parse(url.toString()))
+    /** Ask, then open the sign-in page in the system browser. */
+    const askToOpen = async (url: URL): Promise<boolean> => {
+      const open = await vscode.window.showInformationMessage(
+        `Agent: sign in to the MCP server "${name}"?`,
+        { modal: true, detail: `Its sign-in page opens in your browser:\n\n${url.origin}` },
+        'Open the sign-in page',
+      )
+      if (!open) return false
+      await vscode.env.openExternal(vscode.Uri.parse(url.toString()))
+      return true
+    }
+    if (!inBrowser()) {
+      // The loopback redirect (RFC 8252): a listener of this sign-in on 127.0.0.1. On a remote
+      // (SSH, WSL, a container) VS Code forwards its port to this computer.
+      // A sign-in to this server still waiting is given up: its listener closes.
+      loopbacks.get(name)?.abort()
+      const ctl = new AbortController()
+      loopbacks.set(name, ctl)
+      try {
+        const result = await signInWithLoopback<NodeOAuthProvider>({
+          provider: (redirectUrl) => makeProvider(s, redirectUrl, LOOPBACK_REDIRECT_URL),
+          begin: (p) => beginMcpOAuth(p),
+          finish: (p, callback) => finishMcpOAuth(p, callback),
+          stale: (p) => staleClient(p, LOOPBACK_REDIRECT_URL),
+          forget: forgetClient,
+          ...(vscode.env.remoteName
+            ? {
+                externalize: async (url: string) =>
+                  (await vscode.env.asExternalUri(vscode.Uri.parse(url))).toString(true),
+              }
+            : {}),
+          open: askToOpen,
+          signal: ctl.signal,
+        })
+        if (result === 'authorized') signedIn()
+        if (result !== 'unreachable') return
+      } catch (err) {
+        if (!ctl.signal.aborted) failed(err)
+        return
+      } finally {
+        if (loopbacks.get(name) === ctl) loopbacks.delete(name)
+      }
+      // The browser cannot reach the forwarded port: VS Code's URI handler, as in a browser.
+    }
+    const registered = await handlerRedirectUrl()
+    try {
+      let provider = makeProvider(s, registered, registered)
+      let result = await beginMcpOAuth(provider)
+      if (result === 'REDIRECT' && (await staleClient(provider, registered))) {
+        await forgetClient(provider)
+        provider = makeProvider(s, registered, registered)
+        result = await beginMcpOAuth(provider)
+      }
+      if (result === 'AUTHORIZED') return signedIn()
+      const url = provider.authorizationUrl
+      if (!url) return
+      const flow = { name, provider }
+      pending = flow
+      if (!(await askToOpen(url)) && pending === flow) pending = undefined
+    } catch (err) {
+      failed(err, NO_LOOPBACK_NOTE)
+    }
   }
 
   const handler = vscode.window.registerUriHandler({
@@ -318,8 +406,9 @@ export const createVscodeMcp = (
       const flow = pending
       pending = undefined
       if (!code) {
+        const error = authorizationErrorOf(q)
         void vscode.window.showErrorMessage(
-          `Agent: the sign-in to "${flow.name}" was not completed${q.get('error') ? `: ${q.get('error')}` : ''}.`,
+          `Agent: the sign-in to "${flow.name}" was not completed${error ? `: ${error}` : ''}.`,
         )
         return
       }
@@ -333,7 +422,7 @@ export const createVscodeMcp = (
         changed()
       } catch (err) {
         void vscode.window.showErrorMessage(
-          `Agent: the sign-in to "${flow.name}" failed: ${err instanceof Error ? err.message : String(err)}`,
+          `Agent: the sign-in to "${flow.name}" failed: ${err instanceof Error ? err.message : String(err)} ${NO_LOOPBACK_NOTE}`,
         )
       }
     },
@@ -432,6 +521,7 @@ export const createVscodeMcp = (
       changed()
     },
     dispose: () => {
+      for (const ctl of loopbacks.values()) ctl.abort()
       handler.dispose()
       watcher.dispose()
       trust.dispose()
