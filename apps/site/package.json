@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "agent.dudko.dev: the landing page and the documentation, with the demo mounted under /demo/, the Flutter demo under /app-flutter/, the app under /app/ and Pipeline Studio under /studio/.",
+  "description": "agent.dudko.dev: the landing page and the documentation, with the demo mounted under /demo/, the Flutter app under /app-flutter/, the app under /app/ and Pipeline Studio under /studio/.",
   "scripts": {
     "sync": "node scripts/sync-docs.mjs",
     "dev": "node scripts/sync-docs.mjs && astro dev",
@@ -39,18 +39,18 @@
   },
   "nx": {
     "implicitDependencies": [
-      "flutter-demo"
+      "app-flutter"
     ],
     "targets": {
-      "flutter-demo": {
-        "command": "node scripts/flutter-demo.mjs",
+      "flutter-app": {
+        "command": "node scripts/flutter-app.mjs",
         "options": {
           "cwd": "{projectRoot}"
         },
         "inputs": [
-          "{projectRoot}/scripts/flutter-demo.mjs",
+          "{projectRoot}/scripts/flutter-app.mjs",
           "{projectRoot}/scripts/flutter-sdk.mjs",
-          "{workspaceRoot}/apps/flutter-demo/**/*",
+          "{workspaceRoot}/apps/app-flutter/**/*",
           "{workspaceRoot}/packages/agent-flutter/**/*",
           "{workspaceRoot}/packages/agent-dart/**/*",
           "{workspaceRoot}/packages/agent-dart-sqlite/**/*",
@@ -59,12 +59,12 @@
           "{workspaceRoot}/apps/app/src/sandbox.worker.ts",
           "{workspaceRoot}/packages/agent-web/src/sandbox/**/*",
           "{workspaceRoot}/apps/app/package.json",
-          "!{workspaceRoot}/apps/flutter-demo/**/*.md",
+          "!{workspaceRoot}/apps/app-flutter/**/*.md",
           "!{workspaceRoot}/packages/agent-flutter/**/*.md",
           "!{workspaceRoot}/packages/agent-dart/**/*.md"
         ],
         "outputs": [
-          "{workspaceRoot}/apps/flutter-demo/build/site"
+          "{workspaceRoot}/apps/app-flutter/build/site"
         ],
         "cache": true
       },
@@ -84,7 +84,7 @@
         ],
         "dependsOn": [
           "^build",
-          "flutter-demo"
+          "flutter-app"
         ]
       },
       "typecheck": {

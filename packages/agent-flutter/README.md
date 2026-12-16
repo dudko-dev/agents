@@ -295,7 +295,7 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   conversation now), `/new`, `/stop`, `/autopilot`, `/ask`, `/ask-all`, `/read-only` and `/think`
   (only with a thinking chip: `showThinking`, or your own) - `builtinCommands: false` leaves them out; the agent's skills as
   "/skill-name …" (`skillCommands`); and the host's (`commands: [SlashCommand(...)]`). A command
-  with `args: 'required'` (the demo's `/orchestrate`, which runs one message as a graph of agents:
+  with `args: 'required'` (the Flutter app's `/orchestrate`, which runs one message as a graph of agents:
   `LocalAgentController.run(task, mode: 'orchestrator')`) puts "/name " in the box when picked and
   says what to type (`argsHint`) - Enter with nothing after the name keeps the box, never runs it
   empty; `examples` are buttons that put a ready text in the box (editable, not sent).
@@ -345,7 +345,7 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   (the Web Speech API's shape: `start` / `stop` / `abort`, `onresult` / `onerror` / `onend`) over
   the platform's speech recognition or a model. **This package depends on no speech plugin and
   asks for no microphone permission**: nothing is built or asked before the person taps the
-  button (the demo's `engines/speech_plugin.dart` is a recognizer over `speech_to_text`, with the
+  button (the Flutter app's `engines/speech_plugin.dart` is a recognizer over `speech_to_text`, with the
   manifest entries it needs). While it listens: the button is Stop with a clock, the words heard
   so far show above the box, and each finished phrase is added to the text - or, over the
   long-text limit, attached whole as a dictation file. Sending stops it; leaving the chat aborts
@@ -365,8 +365,8 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   while it records, the recording attached as `voice-<date>-<time>.<ext>` within the attachment
   bounds, cut and attached at its longest (`maxMs`, five minutes). Only with attachments.
   The microphone is a SEAM: `capture` makes an `AudioCaptureLike` (`start` asks the permission,
-  `stop` hands back the bytes, `cancel` drops them) - this package links no recording plugin (the
-  demo's `engines/recorder.dart` is one over `record`). `startRecording` / `Recording` and
+  `stop` hands back the bytes, `cancel` drops them) - this package links no recording plugin (the Flutter
+  app's `engines/recorder.dart` is one over `record`). `startRecording` / `Recording` and
   `AudioRecorderController` (`useAudioRecorder`) are the logic without the composer: nothing is
   asked before `start`, the microphone is let go on stop, cancel, the limit, a failure (also of
   the start) and dispose.
@@ -382,7 +382,7 @@ The React composer's behaviour, on agent-web-ui's `composer.ts` ported to Dart
   `browserSpeechEngine()` is the browser's `speechSynthesis` (no package), elsewhere the host's -
   and `createAudioSpeaker(synthesize: ..., player: ...)` - a provider's voice: each piece made by
   the host (`SynthesizeSpeech`, aborted on Stop) while the one before plays through the host's
-  `SpeechAudioPlayer`. **No speech or audio plugin here either** (the demo's `lib/engines/`).
+  `SpeechAudioPlayer`. **No speech or audio plugin here either** (the Flutter app's `lib/engines/`).
   `ReadAloudController` is the same logic without the chat (`useReadAloud`); `ReadAloudControl`
   the buttons alone.
 
@@ -617,7 +617,7 @@ connects what is on.
   as text, read-only / may change things) with a rule each, Sign in / Sign out, Connect again,
   Remove, and the form that adds one (a header's value straight to the vault).
 
-The web build needs `web/auth.html` (the demo has one) and the server's CORS to allow the app's
+The web build needs `web/auth.html` (the Flutter app has one) and the server's CORS to allow the app's
 origin (with `Mcp-Method`, `Mcp-Name` and `MCP-Protocol-Version` for 2026-07-28). A desktop signs
 in through `flutter_web_auth_2`'s desktop web view (`desktop_webview_window`, Apache-2.0) like
 every other platform - `libwebkit2gtk-4.1-dev` is needed to build for Linux - unless the app opts
@@ -708,17 +708,17 @@ asked. `LocalModelEngine` (`create`, `warmUp`, `unload`, `supported`, `unsupport
 `ModelLoadBar` is the progress bar with the runtime's text.
 
 **Which engine.** None is a dependency of this package: a person who installs it for a cloud agent
-pulls no native LLM runtime. The demo app has both kinds, each behind a conditional import: on the
+pulls no native LLM runtime. The Flutter app has both kinds, each behind a conditional import: on the
 web the browser's built-in model (Chrome's and Edge's Prompt API,
-`apps/flutter-demo/lib/engines/prompt_api_web.dart`, no package), and on Android, iOS, macOS,
+`apps/app-flutter/lib/engines/prompt_api_web.dart`, no package), and on Android, iOS, macOS,
 Linux and Windows llama.cpp through a package of its own,
 [`dudko_agent_flutter_llamadart`](../agent-flutter-llamadart): an `OnDeviceRuntime` over
 [`llamadart`](https://pub.dev/packages/llamadart) (MIT; llama.cpp, MIT) - GGUF models from a file
-or a guarded https download, run for real in CI on Linux (CPU). The demo's README ("A model on
+or a guarded https download, run for real in CI on Linux (CPU). The Flutter app's README ("A model on
 this device") is the worked example: a picker of pinned models, the consent, the download policy,
 what each platform needs. Adding it is the app owner's decision: its build hook downloads prebuilt
-native libraries at build time and it raises the app's Apple minimums (iOS 16.4, macOS 14); the
-demo is built with it for every platform and was not run on a device.
+native libraries at build time and it raises the app's Apple minimums (iOS 16.4, macOS 14); the Flutter
+app is built with it for every platform and was not run on a device.
 
 ## Skills and the agent's notebook
 

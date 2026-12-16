@@ -1,6 +1,6 @@
 // The chat on an agent on this device, with the person's own provider key kept in the platform's
-// secure storage. The whole demo app (a server's agent, saved chats, MCP servers, presets and
-// languages) is in the repository: apps/flutter-demo.
+// secure storage. The whole Flutter app (a server's agent, saved chats, MCP servers, presets and
+// languages) is in the repository: apps/app-flutter.
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';

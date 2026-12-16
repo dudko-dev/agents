@@ -1,6 +1,6 @@
 name: Flutter platform builds
 
-# apps/flutter-demo built for the platforms ci.yml's "Flutter" job does not build: Android, iOS,
+# apps/app-flutter built for the platforms ci.yml's "Flutter" job does not build: Android, iOS,
 # macOS and Windows (web and Linux stay there). It proves that `dudko_agent_flutter`, its plugins,
 # the native model engine (`dudko_agent_flutter_llamadart`: llamadart's build hook downloads the
 # llama.cpp libraries for Android and Windows into pub's cache, Swift Package Manager the
@@ -18,7 +18,7 @@ on:
       - 'packages/agent-flutter-llamadart/**'
       - 'packages/agent-dart-sqlite/**'
       - 'packages/agent-dart-quickjs/**'
-      - 'apps/flutter-demo/**'
+      - 'apps/app-flutter/**'
       - '.github/workflows/flutter-platforms.yml'
   push:
     branches: [main]
@@ -28,7 +28,7 @@ on:
       - 'packages/agent-flutter-llamadart/**'
       - 'packages/agent-dart-sqlite/**'
       - 'packages/agent-dart-quickjs/**'
-      - 'apps/flutter-demo/**'
+      - 'apps/app-flutter/**'
       - '.github/workflows/flutter-platforms.yml'
   workflow_dispatch:
 
@@ -40,8 +40,8 @@ permissions:
   contents: read
 
 env:
-  # The pin is apps/flutter-demo/flutter-sdk.json (CI's Linux jobs and the site's build read it):
-  # bump this with it - apps/site/tests/flutter-demo.test.ts fails while they differ.
+  # The pin is apps/app-flutter/flutter-sdk.json (CI's Linux jobs and the site's build read it):
+  # bump this with it - apps/site/tests/app-flutter.test.ts fails while they differ.
   FLUTTER_VERSION: 3.50.2
 
 jobs:
@@ -53,7 +53,7 @@ jobs:
       fail-fast: false
       matrix:
         # `build` is the command of the app's nx target `flutter:build-<platform>`
-        # (apps/flutter-demo/project.json): run directly, so that the macOS and Windows runners
+        # (apps/app-flutter/project.json): run directly, so that the macOS and Windows runners
         # need no Node and no pnpm install. Keep the two the same.
         include:
           - platform: android
@@ -78,7 +78,7 @@ jobs:
             build: flutter build windows
     defaults:
       run:
-        working-directory: apps/flutter-demo
+        working-directory: apps/app-flutter
     steps:
       - uses: actions/checkout@v7
 
@@ -128,7 +128,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/pub-cache
-          key: flutter-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/flutter-demo/pubspec.lock', 'packages/agent-flutter/pubspec.yaml', 'packages/agent-dart/pubspec.yaml') }}
+          key: flutter-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/app-flutter/pubspec.lock', 'packages/agent-flutter/pubspec.yaml', 'packages/agent-dart/pubspec.yaml') }}
           restore-keys: |
             flutter-pub-${{ runner.os }}-${{ env.FLUTTER_VERSION }}-
 
@@ -139,7 +139,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: flutter-gradle-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/flutter-demo/android/**/*.kts', 'apps/flutter-demo/android/gradle.properties', 'apps/flutter-demo/android/gradle/wrapper/gradle-wrapper.properties', 'apps/flutter-demo/pubspec.lock') }}
+          key: flutter-gradle-${{ env.FLUTTER_VERSION }}-${{ hashFiles('apps/app-flutter/android/**/*.kts', 'apps/app-flutter/android/gradle.properties', 'apps/app-flutter/android/gradle/wrapper/gradle-wrapper.properties', 'apps/app-flutter/pubspec.lock') }}
           restore-keys: |
             flutter-gradle-${{ env.FLUTTER_VERSION }}-
 
@@ -153,7 +153,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/dudko-agents/onnxruntime
-          key: onnxruntime-apple-${{ hashFiles('apps/flutter-demo/tool/ort_apple.sh') }}
+          key: onnxruntime-apple-${{ hashFiles('apps/app-flutter/tool/ort_apple.sh') }}
 
       - run: flutter --disable-analytics
       - run: flutter --version

@@ -1,6 +1,6 @@
 // What a crawler, a link preview and an assistant find in the BUILT site (apps/site/dist: nx builds
 // it before `test`): every public page - the landing page, the docs, the app, the demo, the
-// Flutter demo and Pipeline Studio - is indexable under one address, carries its head (title, description,
+// Flutter app and Pipeline Studio - is indexable under one address, carries its head (title, description,
 // canonical, Open Graph with a card of its own part, Twitter, JSON-LD that parses, one h1, lang)
 // and is in the sitemap; robots.txt names the sitemap; llms.txt's links resolve; the 404 page is
 // the one page kept out. A public page that gets `noindex` or loses its canonical fails here.
@@ -88,7 +88,7 @@ const pages = walk(dist)
   .filter((f) => f.endsWith('.html'))
   .map(parse)
 const notFound = pages.find((p) => p.path === '/404.html')
-// Not a page to find: the Flutter demo's OAuth redirect (the MCP sign-in comes back to it).
+// Not a page to find: the Flutter app's OAuth redirect (the MCP sign-in comes back to it).
 const OAUTH_REDIRECT = '/app-flutter/auth.html'
 const oauthRedirect = pages.find((p) => p.path === OAUTH_REDIRECT)
 const indexable = pages.filter((p) => p !== notFound && p !== oauthRedirect)
@@ -245,7 +245,7 @@ test('the 404 page stays out of search: noindex, no canonical', () => {
   assert.ok(!locs.some((l) => l.includes('404')))
 })
 
-test('guard: the one other page kept out is the Flutter demo’s OAuth redirect: noindex, unlisted', () => {
+test('guard: the one other page kept out is the Flutter app’s OAuth redirect: noindex, unlisted', () => {
   assert.ok(oauthRedirect, `${OAUTH_REDIRECT} is not built`)
   assert.equal(oauthRedirect.noindex, true)
   assert.equal(oauthRedirect.canonical, undefined)

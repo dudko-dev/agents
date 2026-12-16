@@ -1,6 +1,6 @@
 name: Flutter release builds
 
-# apps/flutter-demo ("AI Agent by dudko.dev") built for release, by hand only:
+# apps/app-flutter ("AI Agent by dudko.dev") built for release, by hand only:
 # - Android: a release App Bundle with `--dart-define=STORE=true` (the store build: no agent on a
 #   server, MCP Apps off by default - lib/distribution.dart), signed with the UPLOAD key from the
 #   secrets, kept as an artifact; uploaded to Google Play's internal track only when
@@ -12,7 +12,7 @@ name: Flutter release builds
 # - Windows and Linux: release bundles WITHOUT the store flag (the GitHub Releases builds keep the
 #   agent-on-a-server mode), as artifacts.
 # It publishes no GitHub release and creates no tag. Every secret is optional; the README's
-# "Releasing" (apps/flutter-demo/README.md) names each and how the owner makes it.
+# "Releasing" (apps/app-flutter/README.md) names each and how the owner makes it.
 on:
   workflow_dispatch:
     inputs:
@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The pin is apps/flutter-demo/flutter-sdk.json: bump this with it (and flutter-platforms.yml's).
+  # The pin is apps/app-flutter/flutter-sdk.json: bump this with it (and flutter-platforms.yml's).
   FLUTTER_VERSION: 3.50.2
   BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
 
@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 45
     defaults:
       run:
-        working-directory: apps/flutter-demo
+        working-directory: apps/app-flutter
     env:
       HAS_UPLOAD_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: android-appbundle
-          path: apps/flutter-demo/build/app/outputs/bundle/release/app-release.aab
+          path: apps/app-flutter/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
 
       # Google Play's internal track, through the Android Publisher API (an edit: the bundle, the
@@ -136,7 +136,7 @@ jobs:
             name: macOS (Mac App Store, store)
     defaults:
       run:
-        working-directory: apps/flutter-demo
+        working-directory: apps/app-flutter
     env:
       HAS_ASC: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 != '' && secrets.APP_STORE_CONNECT_KEY_ID != '' && secrets.APP_STORE_CONNECT_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
       PLATFORM: ${{ matrix.platform }}
@@ -227,7 +227,7 @@ jobs:
             bundle: build/windows/x64/runner/Release
     defaults:
       run:
-        working-directory: apps/flutter-demo
+        working-directory: apps/app-flutter
         shell: bash
     steps:
       - uses: actions/checkout@v7
@@ -255,5 +255,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}-release
-          path: apps/flutter-demo/${{ matrix.bundle }}
+          path: apps/app-flutter/${{ matrix.bundle }}
           if-no-files-found: error
