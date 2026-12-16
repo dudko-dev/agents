@@ -150,7 +150,7 @@ const supertonic3 = DeviceTtsModel(
   revision: '0642207fc25f1a390cde0d7a4536de477d372b4a',
   license: 'OpenRAIL-M',
   licenseUrl: 'https://huggingface.co/supertone-oss-archive/supertonic-3/blob/main/LICENSE',
-  licenseHolder: 'Supertone',
+  licenseHolder: 'supertone-oss-archive/supertonic-3',
   arch: TtsArch.supertonic,
   useRestrictions: true,
   languages: [
