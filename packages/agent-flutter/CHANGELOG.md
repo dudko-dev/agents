@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `AgentChat.columnMaxWidth`: a readable column on a wide chat (a host's CSS on the web, the
+  app's 52rem) - the transcript and the composer keep to it, centred; null (default) as before.
 - `AgentChat.convert` / `AgentComposer.convert` (the React composer's `convert`): `'always'`
   sends EVERY PDF through `convertFile`, even to a model that reads PDFs (`'when-needed'`, the
   default, as before). `ConvertedFile.companions`: files written beside the attachment in the

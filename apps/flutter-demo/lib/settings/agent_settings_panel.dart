@@ -438,12 +438,20 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       key: const ValueKey('local-search'),
       title: "The memory's index of your files and chats",
       children: [
+        // The app's `p.muted`: body size, muted (`ks.lead`, `ks.scans`).
         const Lead(
           "The assistant can find things in your workspace's text files (notes, Markdown, CSV, "
-          'JSON, HTML) and in your past chats, without being told where they are. The index it '
-          'searches lives on this device only and costs nothing: only what a search finds goes to '
-          'the model that answers, like the rest of the chat. Files over '
-          '${SearchLimits.maxFileBytes ~/ 1024 ~/ 1024} MB are left out.',
+          'JSON, HTML), in the text of PDFs you attached and in your past chats, without being '
+          'told where they are. The index it searches lives on this device only and costs '
+          'nothing: only what a search finds goes to the model that answers, like the rest of the '
+          'chat. Files over ${SearchLimits.maxFileBytes ~/ 1024 ~/ 1024} MB are left out.',
+          size: 16,
+        ),
+        // The app's words but its last clause: pages are not read as pictures here (yet).
+        const Lead(
+          'A scanned PDF has no text, so it is not in this search.',
+          key: ValueKey('local-search-scans'),
+          size: 16,
         ),
         _switch('localSearch', 'Search my files and chats', on),
         if (!on)

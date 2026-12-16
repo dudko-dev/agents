@@ -478,6 +478,31 @@ void main() {
     });
   });
 
+  group('columnMaxWidth: a host\'s readable column', () {
+    Future<Rect> composerAt(WidgetTester tester, double? column, double width) async {
+      await pumpChat(
+        tester,
+        AgentChat(controller: FakeController(), columnMaxWidth: column, showHistory: false),
+        size: Size(width, 900),
+      );
+      return tester.getRect(find.byType(AgentComposer));
+    }
+
+    testWidgets('a wide chat keeps the composer to the column, centred', (tester) async {
+      final r = await composerAt(tester, 832, 1280);
+      expect(r.width, moreOrLessEquals(832, epsilon: 1));
+      expect(r.center.dx, moreOrLessEquals(640, epsilon: 1));
+    });
+
+    testWidgets('narrower than the column, or none: the whole width as before', (tester) async {
+      final none = await composerAt(tester, null, 1280);
+      expect(none.width, greaterThan(1200));
+      final narrow = await composerAt(tester, 832, 390);
+      final plain = await composerAt(tester, null, 390);
+      expect(narrow, plain);
+    });
+  });
+
   group('saveAttachments: what a converted attachment keeps with it', () {
     ComposerAttachment item() => ComposerAttachment(
       name: 'r.excerpt.md',

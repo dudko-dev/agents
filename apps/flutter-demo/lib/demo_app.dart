@@ -2940,6 +2940,8 @@ class DemoAppState extends State<DemoApp> {
     return Builder(
       builder: (context) => AgentChat(
         key: ValueKey(c),
+        // The app's readable column on a wide screen (`.app .awr-chat__body`: 52rem).
+        columnMaxWidth: 832,
         // The consent asked before the box lets the message go: Cancel keeps it there. The send
         // path asks again (`ConsentedAgentController`), answered at once once it is given.
         beforeSend: c is ConsentedAgentController ? (_) => _gate.ensure() : null,

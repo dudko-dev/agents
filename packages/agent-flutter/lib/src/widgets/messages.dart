@@ -119,6 +119,7 @@ class MessageList extends StatefulWidget {
   const MessageList({
     super.key,
     required this.state,
+    this.inset = 0,
     this.options = const TranscriptOptions(),
     this.messageBuilder,
     this.toolCallBuilder,
@@ -137,6 +138,9 @@ class MessageList extends StatefulWidget {
     this.readAloud,
   });
   final AgentUiState state;
+
+  /// More room on each side (a host's readable column, [AgentChat.columnMaxWidth]).
+  final double inset;
 
   /// A Listen button under each finished answer's text (none without it).
   final ReadAloudOptions? readAloud;
@@ -256,9 +260,11 @@ class _MessageListState extends State<MessageList> {
     final after = [?widget.footer, ...widget.trailing];
     // `.awr-chat__body`: 16 px around the transcript; 12 / 10 / 12 on a phone (`max-width: 480px`).
     final phone = MediaQuery.sizeOf(context).width <= 480;
-    final padding = phone
-        ? EdgeInsets.fromLTRB(t.gap(10), t.gap(12), t.gap(10), t.gap(12))
-        : EdgeInsets.all(t.gap(16));
+    final padding =
+        (phone
+            ? EdgeInsets.fromLTRB(t.gap(10), t.gap(12), t.gap(10), t.gap(12))
+            : EdgeInsets.all(t.gap(16))) +
+        EdgeInsets.symmetric(horizontal: widget.inset);
     if (messages.isEmpty && widget.footer == null) {
       // `.awr-messages__empty`: at the top of the body, centred, muted. A prompt waiting below it
       // (the MCP questions' card is there whenever servers are, empty until one asks) does not
