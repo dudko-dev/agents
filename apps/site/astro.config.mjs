@@ -28,7 +28,7 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 - [Browser agent](${SITE}/docs/browser/): @dudko.dev/agent-web, the same loop in a browser tab.
 - [React bindings](${SITE}/docs/react/): @dudko.dev/agent-web-react.
 - [Deploy](${SITE}/docs/deploy/): one process, or a swarm on Temporal, Cloudflare, Google Cloud or AWS.
-- [Terms of use](${SITE}/terms/) · [License](${SITE}/license/) · [Support the project](${SITE}/support/)`
+- [Terms of use](${SITE}/terms/) · [Privacy policy](${SITE}/privacy/) · [License](${SITE}/license/) · [Contact](${SITE}/contact/) · [Support the project](${SITE}/support/)`
 
 // One site: the landing page (src/pages/index.astro), the documentation (Starlight, generated
 // from the packages' and the examples' own Markdown by scripts/sync-docs.mjs) and the demo, which is built by

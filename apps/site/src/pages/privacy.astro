@@ -84,8 +84,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         <li>Your keys are stored on your device, encrypted.</li>
         <li>No accounts, no ads, no analytics and no tracking.</li>
         <li>
-          One exception, on this site only: the <a href="#support-chat">support chat</a> (the round
-          button at the bottom of the site's pages) is answered by our server, if you write to it.
+          Two exceptions, on this site only: the <a href="#support-chat">support chat</a> (the round
+          button at the bottom of the site's pages) is answered by our server, if you write to it,
+          and the <a href="#contact-form">contact form</a> sends us what you type in it by e-mail.
         </li>
       </ul>
 
@@ -108,8 +109,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         request (such as your IP address) to deliver and protect it.
       </p>
       <p>
-        <strong>What you send us yourself:</strong> what you write in the site's support chat (below)
-        and any e-mail you send us. We use it only to answer you. We do not sell or rent data and
+        <strong>What you send us yourself:</strong> what you write in the site's support chat and
+        its contact form (below), and any e-mail you send us. We use it only to answer you. We do not sell or rent data and
         share it with no one but the services named on this page.
       </p>
 
@@ -267,7 +268,8 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         </li>
         <li>
           There is nothing of yours on our side to delete, except a support chat conversation
-          (deleted automatically, below) or an e-mail you sent us - ask and we delete it.
+          (deleted automatically, below) or an e-mail you sent us, through the contact form or
+          directly - ask and we delete it.
         </li>
       </ul>
 
@@ -450,6 +452,17 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         share.
       </p>
 
+      <h2 id="contact-form">The contact form on this site</h2>
+      <p>
+        The <a href="/contact/">contact form</a> sends what you type in it - your name (if you give
+        it), your e-mail address, the product and kind of message you pick, and your message - to
+        us by e-mail through Cloudflare (Email Routing), with your browser's user agent so that we
+        can reproduce a problem. Before it is sent, Cloudflare Turnstile checks that you are a
+        person, and Cloudflare processes your IP address for that check and to limit how many
+        messages one network can send. The site's server keeps nothing of it and logs none of it.
+        We keep the e-mail only to answer you, in our mailbox, and you can ask us to delete it.
+      </p>
+
       <h2 id="changes">Changes</h2>
       <p>
         If what the apps do with data changes, this page changes with it, and the effective date at
@@ -459,9 +472,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
 
       <h2 id="contact">Contact</h2>
       <p>
-        Questions about privacy, or a request to delete something we hold: <a
-          href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a
-        >. You can also open an issue in <a href={`${REPO}/issues`}>the project on GitHub</a> (it is
+        Questions about privacy, or a request to delete something we hold: the <a href="/contact/"
+          >contact form</a
+        > (pick "Privacy request") or <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. You can also open an issue in <a href={`${REPO}/issues`}>the project on GitHub</a> (it is
         public: do not put personal data there).
       </p>
     </article>

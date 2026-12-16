@@ -91,11 +91,25 @@ export const APPS = [
   { path: '/studio/', html: 'apps/studio/index.html' },
 ] as const
 
-export const TERMS_UPDATED = '2026-12-07'
+export const TERMS_UPDATED = '2026-12-16'
 /** The date of the privacy policy (`/privacy/`, its effective date): change it with the text. */
 export const PRIVACY_UPDATED = '2026-12-16'
-/** Where to write about privacy (`/privacy/`, "Contact"). */
+/** Where to write about privacy (`/privacy/`, "Contact"), and the contact form's fallback. */
 export const SUPPORT_EMAIL = 'support@dudko.dev'
+
+/**
+ * The contact form (`/contact/`, src/pages/contact.astro): the public site key of ITS Cloudflare
+ * Turnstile widget (action "contact"), whose secret is the root Worker's `TURNSTILE_SECRET`
+ * (apps/worker, `/api/contact`).
+ *
+ * TODO(owner): create a Turnstile widget for agent.dudko.dev and put its site key here (the
+ * secret goes to the Worker: `wrangler secret put TURNSTILE_SECRET`, or the dashboard). While
+ * this is the placeholder, the form on agent.dudko.dev says it is not available and shows the
+ * address instead; on any other host (localhost, the e2e) the page uses Cloudflare's test key.
+ */
+export const CONTACT_TURNSTILE_SITE_KEY = 'TODO-contact-turnstile-site-key'
+/** Cloudflare's documented always-passes TEST site key: every host but the site's own. */
+export const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =
   'Open-source TypeScript agents that plan, call MCP tools and answer. One loop for Node and the browser, with a chat for React, Vue, Angular, Svelte or any page.'

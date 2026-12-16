@@ -78,6 +78,13 @@ test('it holds the key statements', () => {
     'support chat',
     'under our account and our key',
     'deleted 7 days after it ends',
+    // The contact form: what it sends, through whom, and how long it is kept.
+    'The contact form sends what you type in it',
+    'to us by e-mail through Cloudflare',
+    'Cloudflare Turnstile checks that you are a person',
+    'Cloudflare processes your IP address',
+    'We keep the e-mail only to answer you',
+    'you can ask us to delete it',
     // Where data goes besides the provider.
     'MCP servers you add',
     'Web search',

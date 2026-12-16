@@ -1,6 +1,7 @@
 ---
 // Starlight's own footer, then the site's legal links (the terms and the privacy policy, as the
-// footer of the site's other pages has them: a policy link is expected on every page), then the
+// footer of the site's other pages has them: a policy link is expected on every page) and the
+// contact page, then the
 // site's support chat: the docs get the same button as the other pages (SupportChat.astro), and
 // the chat configurator's loader (ChatConfigurator.astro: it acts only on a page whose README
 // placed the block). Nothing else of the footer changes.
@@ -14,6 +15,7 @@ import SupportChat from './SupportChat.astro'
   <a href="/terms/">Terms</a>
   <a href="/privacy/">Privacy</a>
   <a href="/license/">License</a>
+  <a href="/contact/">Contact</a>
 </nav>
 <SupportChat />
 <ChatConfigurator />
