@@ -23,7 +23,7 @@ pub enum Error {
     #[error("{message}")]
     NoObjectGenerated {
         message: String,
-        usage: Usage,
+        usage: Box<Usage>,
         finish_reason: Option<String>,
     },
     /// The model called a tool that is not offered.
@@ -73,7 +73,10 @@ pub enum Error {
     /// `usage`"): a remote subagent's `dispatch` returns it to be charged that. Its message and
     /// name are the failure's own.
     #[error("{error}")]
-    Spent { error: Box<Error>, usage: Usage },
+    Spent {
+        error: Box<Error>,
+        usage: Box<Usage>,
+    },
     /// `config.shared_limits`: `before_model_call` refused the call. Never retried, never
     /// escalated to a stronger tier.
     #[error("{0}")]
@@ -98,6 +101,10 @@ pub enum Error {
     /// A tool failed, or anything else: the message is the whole story.
     #[error("{0}")]
     Other(String),
+    /// A refusal of a media tool (`MediaError`; `budget`: `MediaBudgetError`, the run's media
+    /// calls are spent): the message is what the model reads.
+    #[error("{message}")]
+    Media { budget: bool, message: String },
 }
 
 impl Error {
@@ -111,7 +118,7 @@ impl Error {
     pub fn with_usage(error: Error, usage: Usage) -> Self {
         Error::Spent {
             error: Box::new(error),
-            usage,
+            usage: Box::new(usage),
         }
     }
 
@@ -121,7 +128,7 @@ impl Error {
             Error::Spent { usage, .. }
                 if usage.input_tokens > 0 || usage.output_tokens > 0 || usage.total_tokens > 0 =>
             {
-                Some(*usage)
+                Some(**usage)
             }
             _ => None,
         }
@@ -165,6 +172,8 @@ impl Error {
             Error::DeferRefused(_) => "DeferRefusedError",
             Error::ToolResult(_) => "ToolResultError",
             Error::Other(_) => "Error",
+            Error::Media { budget: true, .. } => "MediaBudgetError",
+            Error::Media { .. } => "MediaError",
         }
     }
 

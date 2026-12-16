@@ -32,8 +32,9 @@ pub struct Plan {
     pub steps: Vec<PlanStep>,
 }
 
-/// Token counts. All six are always written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+/// Token counts. All six are always written; the media units (`config.media`) only once a media
+/// model was called - they are not tokens, and not added to the token counts.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
     #[serde(default)]
@@ -50,7 +51,22 @@ pub struct Usage {
     pub cache_write_tokens: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decision_calls: Option<u64>,
+    /// Calls sent to a media model, failed ones included (a failed call may still be billed).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_calls: Option<u64>,
+    /// Images written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub images_generated: Option<u64>,
+    /// Characters of text sent to the speech model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speech_characters: Option<u64>,
+    /// Seconds of audio the transcription model reported (0 when it reports none).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transcription_seconds: Option<f64>,
 }
+
+// Never NaN: the seconds are a provider's finite, positive number or nothing.
+impl Eq for Usage {}
 
 impl Usage {
     /// `self` plus `other`, field by field.
@@ -64,6 +80,27 @@ impl Usage {
         if let Some(n) = other.decision_calls {
             self.decision_calls = Some(self.decision_calls.unwrap_or(0) + n);
         }
+        // The media units: absent on both sides stays absent (a run without media looks as it
+        // always did); once either side has one, all four are written.
+        if other.has_media() {
+            self.media_calls = Some(self.media_calls.unwrap_or(0) + other.media_calls.unwrap_or(0));
+            self.images_generated =
+                Some(self.images_generated.unwrap_or(0) + other.images_generated.unwrap_or(0));
+            self.speech_characters =
+                Some(self.speech_characters.unwrap_or(0) + other.speech_characters.unwrap_or(0));
+            self.transcription_seconds = Some(
+                self.transcription_seconds.unwrap_or(0.0)
+                    + other.transcription_seconds.unwrap_or(0.0),
+            );
+        }
+    }
+
+    /// Whether any media unit is set (non-zero).
+    pub fn has_media(&self) -> bool {
+        self.media_calls.unwrap_or(0) > 0
+            || self.images_generated.unwrap_or(0) > 0
+            || self.speech_characters.unwrap_or(0) > 0
+            || self.transcription_seconds.unwrap_or(0.0) > 0.0
     }
 }
 

@@ -29,6 +29,7 @@ pub mod limits;
 pub mod llm;
 pub mod loop_types;
 pub mod mcp;
+pub mod media;
 pub mod memory;
 pub mod orchestrator;
 pub mod page_context;

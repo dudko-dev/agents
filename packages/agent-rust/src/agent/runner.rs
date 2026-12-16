@@ -77,7 +77,7 @@ use crate::tools::search::{
 };
 use crate::tools::tool::{ToolSet, render_catalog};
 use crate::tools::wait_clock::WaitClock;
-use crate::tools::wrap::{CallCounter, Emit, RunShared, wrap_tools_for_run};
+use crate::tools::wrap::{CallCounter, Emit, RunShared, ToolRun, wrap_tools_for_run};
 use crate::util::{clip, clip_for_log, len16, now_ms, random_uuid};
 use regex::Regex;
 use serde::Serialize;
@@ -204,6 +204,8 @@ pub(crate) struct Core {
     lease: Option<ResolvedRunLease>,
     /// `config.page_context`, checked.
     page_context_config: PageContextConfig,
+    /// What `config.media` switched on (its tools are among `tools`).
+    pub(crate) media: Option<Arc<crate::media::Media>>,
 }
 
 impl Core {
@@ -533,6 +535,22 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
     {
         host.extend(tools);
     }
+    // What `media` switches on (generate_image, generate_speech, transcribe_audio): only the
+    // tools whose model is set. A helper and a graph node take their caller's tool objects by
+    // name, as with web_fetch, and never build models of their own.
+    let media = if seed.is_none() {
+        crate::media::create_media(
+            config.media.as_ref(),
+            &config.model,
+            config.credentials.clone(),
+        )?
+        .map(Arc::new)
+    } else {
+        None
+    };
+    if let Some(m) = &media {
+        host.extend(m.tools.clone());
+    }
     // What `search` switches on (web_search): its own request is pinned to the search API.
     if seed.is_none()
         && let Some(tools) = crate::tools::web_search::create_search_tools(
@@ -704,6 +722,7 @@ pub(crate) async fn build_core(mut config: AgentConfig, carry: Option<&Carry>) -
         node_deps,
         lease,
         page_context_config,
+        media,
     })
 }
 
@@ -1255,12 +1274,20 @@ impl Agent {
         };
         // The attachments, checked before anything is emitted or spent: a bad one is the
         // caller's error.
-        let files: Vec<RunFile> = options
-            .images
+        // Audio among the files is transcribed (`media.transcription_model`) and travels as text
+        // from then on; without that model it is refused here, before anything is spent.
+        let (audio, other_files): (Vec<RunFile>, Vec<RunFile>) = options
+            .files
             .iter()
-            .chain(&options.files)
             .cloned()
-            .collect();
+            .partition(crate::media::looks_like_audio);
+        if !audio.is_empty() {
+            if core.media.as_ref().is_none_or(|m| !m.transcribes()) {
+                return Err(crate::media::no_transcription_error());
+            }
+            crate::media::check_attached_audio(&audio)?;
+        }
+        let files: Vec<RunFile> = options.images.iter().chain(&other_files).cloned().collect();
         let attachments = Arc::new(attachment_parts(&files)?);
         let attachment_kinds: Arc<Vec<AttachmentKind>> =
             Arc::new(files.iter().map(attachment_kind).collect());
@@ -1503,7 +1530,21 @@ impl Agent {
         let control = port
             .clone()
             .or_else(|| seed.as_ref().and_then(|s| s.control.clone()));
+        // The run's own directory: made by the first tool that writes there, removed at the end.
+        let sandbox_dir = config
+            .sandbox_root
+            .clone()
+            .filter(|r| !r.as_os_str().is_empty())
+            .unwrap_or_else(|| std::env::temp_dir().join("agent-sandbox"))
+            .join(&run_id);
+        let usage_now: Arc<dyn Fn() -> Usage + Send + Sync> = {
+            let usage = usage.clone();
+            Arc::new(move || *usage.lock().unwrap())
+        };
         let shared = Arc::new(RunShared {
+            sandbox_dir: Some(sandbox_dir.clone()),
+            media: Arc::default(),
+            usage_now,
             emit: emit.clone(),
             step: Mutex::new(None),
             cancel: cancel.clone(),
@@ -1635,6 +1676,7 @@ impl Agent {
             })
         };
         let skills_state = shared.skills.clone();
+        let run_shared = shared.clone();
         let active_skills: Arc<dyn Fn() -> Option<String> + Send + Sync> = {
             let (state, book) = (skills_state.clone(), core.book.clone());
             Arc::new(move || match (&state, &book) {
@@ -1800,17 +1842,48 @@ impl Agent {
                 text_only,
             ) == Some(false)
         });
-        let outcome = match refused {
-            Some(kind) => Err(unsupported_attachment(
+        // The audio the user attached, transcribed once, here (a resumed run's saved goal
+        // already carries it).
+        let attached = match (&core.media, audio.is_empty() || run.resumed.is_some()) {
+            (Some(media), false) if refused.is_none() => {
+                let tool_run = ToolRun {
+                    run_id: result.run_id.clone(),
+                    step: None,
+                    subagent: None,
+                    shared: run_shared.clone(),
+                    journal: None,
+                    item_id: None,
+                };
+                Some(media.attach(goal, &audio, Some(&tool_run), &cancel).await)
+            }
+            _ => None,
+        };
+        let goal_with_audio;
+        let outcome = match (refused, attached) {
+            (Some(kind), _) => Err(unsupported_attachment(
                 &model_label(executor),
                 kind,
                 text_only.then_some("it runs in the text-only prompted tool mode"),
             )),
-            None => {
+            (None, Some(Err(err))) => Err(err),
+            (None, attached) => {
+                let goal = match attached {
+                    Some(Ok(g)) => {
+                        goal_with_audio = g;
+                        run.goal = goal_with_audio.clone();
+                        result.goal = goal_with_audio.clone();
+                        goal_with_audio.as_str()
+                    }
+                    _ => goal,
+                };
                 run.run_core(goal, planning, &mut result, &mut progress)
                     .await
             }
         };
+        // The run's directory goes with the run, unless the host keeps it.
+        if !config.keep_sandbox {
+            let _ = tokio::fs::remove_dir_all(&sandbox_dir).await;
+        }
         result.usage = *usage.lock().unwrap();
         if let Some(state) = &skills_state {
             result.skills = state.active_names();

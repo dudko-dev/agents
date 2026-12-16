@@ -171,6 +171,13 @@ pub struct RunShared {
     /// The run the host started and the shared limits in force: what a helper, a graph node or
     /// an in-process subagent started from this run is spent for.
     pub(crate) outer: crate::shared_limits::OuterRun,
+    /// The run's own directory (`<sandbox_root>/<run_id>/`): where its media tools write, and
+    /// the only files they read. Made on first use, removed with the run unless `keep_sandbox`.
+    pub(crate) sandbox_dir: Option<std::path::PathBuf>,
+    /// The run's media budget and the pictures waiting for its model (`config.media`).
+    pub(crate) media: Arc<crate::media::MediaRunState>,
+    /// The run's usage so far (a resumed run's earlier spend included).
+    pub(crate) usage_now: Arc<dyn Fn() -> Usage + Send + Sync>,
 }
 
 impl RunShared {
@@ -259,8 +266,22 @@ impl ToolRun {
                     shared_limits: None,
                     journal: None,
                 },
+                sandbox_dir: None,
+                media: Arc::default(),
+                usage_now: Arc::new(Usage::default),
             }),
         })
+    }
+
+    /// The run's own directory (`<sandbox_root>/<run_id>/`), where the media tools write and the
+    /// only place they read; `None` outside an agent's run. It may not exist yet.
+    pub fn sandbox_dir(&self) -> Option<&std::path::Path> {
+        self.shared.sandbox_dir.as_deref()
+    }
+
+    /// The run's usage so far.
+    pub fn usage(&self) -> Usage {
+        (self.shared.usage_now)()
     }
 
     /// Emit an event into the run's stream.

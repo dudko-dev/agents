@@ -150,7 +150,8 @@ pub enum AgentEvent {
     FinalReasoningDelta { delta: String },
     #[serde(rename = "final")]
     Final { text: String },
-    /// `phase`: `plan` | `execute` | `replan` | `synthesize` | `compact` | `subagent` | `search`
+    /// `phase`: `plan` | `execute` | `replan` | `synthesize` | `compact` | `subagent` | `search` |
+    /// `media`
     #[serde(rename = "usage")]
     Usage { phase: String, usage: Usage },
     /// A call that is being made again. The retry's own number is not on the wire (the
@@ -170,6 +171,33 @@ pub enum AgentEvent {
         scope: String,
         before_tokens: u64,
         after_tokens: u64,
+    },
+    /// A media tool wrote a file (`config.media`): its path, what its bytes are, its size, the
+    /// model; for `generate_image` with `images`, what became of them (paths and a count only).
+    #[serde(rename = "media.generated", rename_all = "camelCase")]
+    MediaGenerated {
+        /// `image` | `speech`
+        kind: String,
+        path: String,
+        media_type: String,
+        bytes: u64,
+        model: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        references: Option<Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        step: Option<PlanStep>,
+    },
+    /// An audio file was transcribed (`source`: `attachment` | `tool`).
+    #[serde(rename = "media.transcribed", rename_all = "camelCase")]
+    MediaTranscribed {
+        source: String,
+        name: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        duration_in_seconds: Option<f64>,
+        model: String,
     },
     #[serde(rename = "tools.discovered")]
     ToolsDiscovered {

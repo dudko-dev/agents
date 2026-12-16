@@ -68,6 +68,9 @@ pub struct ToolLoopOptions<'a> {
     /// Roll a cache breakpoint to the newest message of every round (with `cache_system`: the
     /// rounds before it are read from the provider's cache).
     pub cache_messages: bool,
+    /// `media.view_generated`: the run's pictures that `generate_image` made in this step, each
+    /// shown ONCE to the model, in the request right after its call (native mode only).
+    pub pictures: Option<std::sync::Arc<crate::media::MediaRunState>>,
 }
 
 impl<'a> ToolLoopOptions<'a> {
@@ -92,6 +95,7 @@ impl<'a> ToolLoopOptions<'a> {
             attachments: vec![],
             clear_tool_results: None,
             cache_messages: false,
+            pictures: None,
         }
     }
 }
@@ -145,6 +149,8 @@ async fn run_native(
 ) -> Result<ToolLoopResult> {
     let mut messages = vec![first_message(&o)];
     let mut clearer = o.clear_tool_results.map(ToolResultClearer::new);
+    // The pictures to show in the next request: (message, part, picture, the output's text).
+    let mut show_next: Vec<(usize, usize, crate::media::GeneratedPicture, String)> = vec![];
     let mut out = ToolLoopResult {
         text: String::new(),
         tool_calls: vec![],
@@ -183,6 +189,7 @@ async fn run_native(
             }
             None => messages.clone(),
         };
+        let sent = show_pictures(sent, &mut messages, std::mem::take(&mut show_next));
         let call = CallOptions {
             system: o.system.clone(),
             cache_system: o.cache_system,
@@ -358,6 +365,29 @@ async fn run_native(
             role: Role::Assistant,
             content,
         });
+        // A picture generate_image made waits for the request after its call: taken from the
+        // run's pictures once, shown when the step's model sees pictures, dropped when not.
+        if let Some(state) = &o.pictures {
+            let mut desk = state.pictures.lock().unwrap();
+            for (j, part) in result_parts.iter().enumerate() {
+                if let ContentPart::ToolResult {
+                    tool_call_id,
+                    tool_name,
+                    output,
+                } = part
+                    && tool_name == crate::media::GENERATE_IMAGE_TOOL
+                    && let Some(picture) = desk.waiting.remove(tool_call_id)
+                    && desk.open
+                    && matches!(output.kind, OutputKind::Text | OutputKind::Json)
+                {
+                    let text = match output.kind {
+                        OutputKind::Text => output.value.as_str().unwrap_or("").to_string(),
+                        _ => output.value.to_string(),
+                    };
+                    show_next.push((messages.len(), j, picture, text));
+                }
+            }
+        }
         messages.push(ModelMessage {
             role: Role::Tool,
             content: result_parts,
@@ -369,6 +399,43 @@ async fn run_native(
     }
     out.text = out.text.trim().to_string();
     Ok(out)
+}
+
+/// The request with each waiting picture in its call's result (text, the note, the picture);
+/// the stored conversation gets the text and a line that says the picture was shown, so no later
+/// request carries it again.
+fn show_pictures(
+    mut sent: Vec<ModelMessage>,
+    stored: &mut [ModelMessage],
+    pictures: Vec<(usize, usize, crate::media::GeneratedPicture, String)>,
+) -> Vec<ModelMessage> {
+    use crate::llm::model::ToolContentPart;
+    use base64::Engine;
+    for (i, j, picture, text) in pictures {
+        let shown = ToolResultOutput::content(vec![
+            ToolContentPart::Text(text.clone()),
+            ToolContentPart::Text(crate::media::GENERATED_PICTURE_NOTE.to_string()),
+            ToolContentPart::image(
+                base64::engine::general_purpose::STANDARD.encode(&picture.bytes),
+                picture.media_type.clone(),
+            ),
+        ]);
+        let after = ToolResultOutput::content(vec![
+            ToolContentPart::Text(text),
+            ToolContentPart::Text(crate::media::GENERATED_PICTURE_SHOWN.to_string()),
+        ]);
+        if let Some(ContentPart::ToolResult { output, .. }) =
+            sent.get_mut(i).and_then(|m| m.content.get_mut(j))
+        {
+            *output = shown;
+        }
+        if let Some(ContentPart::ToolResult { output, .. }) =
+            stored.get_mut(i).and_then(|m| m.content.get_mut(j))
+        {
+            *output = after;
+        }
+    }
+    sent
 }
 
 fn tool_results_prompt(results: &[ToolCall], new_tools: &str, said: &[String]) -> String {

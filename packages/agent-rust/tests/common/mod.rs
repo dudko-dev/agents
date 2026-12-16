@@ -69,6 +69,8 @@ pub struct Seen {
     pub path: String,
     pub headers: Vec<(String, String)>,
     pub body: Value,
+    /// The body as it came (a multipart form is no JSON).
+    pub raw: Vec<u8>,
 }
 
 impl Seen {
@@ -162,6 +164,7 @@ pub async fn serve_with(pick: impl Fn(usize, &Seen) -> Reply + Send + Sync + 'st
                     path,
                     headers,
                     body,
+                    raw: buf[head_end..head_end + length].to_vec(),
                 };
                 let (index, reply) = {
                     let mut log = log.lock().unwrap();

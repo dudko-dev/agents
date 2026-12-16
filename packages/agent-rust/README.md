@@ -565,6 +565,52 @@ one. `create_web_search_tool(&WebSearchOptions { .. })` builds the tool for a ho
 `SafeResponse`: `status`, `headers`, `url` after redirects, the body by `chunk()` / `bytes()` /
 `text()` under the same limits).
 
+## Media
+
+`config.media` (the Node core's `media`) switches on three tools by the models it names:
+`generate_image` (`image_model`), `generate_speech` (`speech_model`) and `transcribe_audio`
+(`transcription_model`). A model is a ready object (`MediaModelRef::Model`), a full spec
+(`MediaModelRef::Spec`) or a stage override inheriting `config.model`'s provider, key and endpoint
+(`MediaModelRef::Override`). Over plain HTTP: OpenAI's images (`/images/generations`, and
+`/images/edits` with reference pictures), speech (`/audio/speech`) and transcription
+(`/audio/transcriptions`); Gemini's images and speech (`:generateContent`, raw PCM wrapped as WAV)
+and transcription (the Interactions API); xAI's and an OpenAI-compatible server's images. The key
+goes in a header only (`authorization` / `x-goog-api-key`), never in a URL; a provider's error is
+its status only (its text can echo what was sent); no redirect is followed; an answer is capped at
+48 MiB.
+
+```rust,ignore
+config.media = Some(MediaConfig {
+    image_model: Some(MediaModelRef::Spec(ProviderModelSpec::new("openai", "gpt-image-1"))),
+    transcription_model: Some(MediaModelRef::Override(StageOverride {
+        model: Some("whisper-1".into()),
+        ..Default::default()
+    })),
+    max_calls: Some(10), // per run; 0 = no cap
+    ..Default::default()
+});
+```
+
+The files go to the RUN'S OWN DIRECTORY, `<sandbox_root>/<run id>/media/` (`sandbox_root`
+defaults to `<temp dir>/agent-sandbox`), removed when the run ends unless `keep_sandbox` - or to
+`media.dir` when the host names one. A name is the tool's (`image-<id>.png`), never the model's;
+a file is created new, never replaced; what is written is checked by its bytes (PNG / JPEG / GIF /
+WebP, MP3 / WAV / OGG / FLAC / AAC / M4A / WebM; never SVG) and its size. A file a tool reads
+(`transcribe_audio`'s `path`, `generate_image`'s reference `images`) must be a file of that
+directory once symlinks are resolved on both sides; its size is checked before a byte is read.
+Every call counts against `media.max_calls` for the run (`MediaBudgetError` past it), is bounded
+by `media.timeout_ms` and the run's stop, and reports its usage in a `usage` event of phase
+`media` (`mediaCalls`, `imagesGenerated`, `speechCharacters`, `transcriptionSeconds`). Events:
+`media.generated` (kind, path, type, size, model, the references used - paths, never pictures)
+and `media.transcribed`.
+
+Audio among `RunOptions.files` is transcribed with `media.transcription_model` before the first
+stage and joins the goal as fenced, untrusted transcripts; without that model such a run is
+refused before any event. `media.view_generated`: a picture `generate_image` made is shown to the
+executor's model ONCE, in the request after its call, when that model's adapter carries pictures
+and the model reads them (or the host says `true`); later requests and the call journal carry the
+path only.
+
 ## Persistence and RunControl
 
 ```rust,no_run
@@ -1009,11 +1055,10 @@ Nothing of these is in the public API, half-made or as a stub:
   `decisionModelFromAiSdk` (a decision model from a model object).
 - Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):
   a child here runs in process or remote.
-- Of attachments: audio (the Node core's `run({ files })` takes audio and transcribes it with
-  `media.transcriptionModel`; the media stack - transcription, generated images, speech - is
-  not ported: the Node core's `generate_image` / `generate_speech` / `transcribe_audio` tools
-  write and read files in the run's directory, and this crate has no file area), and
-  `media.viewGenerated`. Of tiers: a
+- Of the media stack: xAI's and an OpenAI-compatible server's speech and transcription (the
+  Node core has none either), and a reference picture or a generated one made to fit by the
+  crate itself (`media.fit_reference` is the host's function, as in the Node core: without
+  one a picture over the bounds is refused or not shown, saying so). Of tiers: a
   tier's own output cap and context window (the browser core's: a model that knows its own
   window - the Node core has none). Of providers: Amazon Bedrock (and so its cache points; the
   Node core's caching sets none either). Of the logger: the Node core's warnings as `log`
@@ -1056,6 +1101,11 @@ Nothing of these is in the public API, half-made or as a stub:
   pass what they are given to the AI SDK. A bad attachment is an `Err` of `run` before any
   event. On a resume the attachments are the ones passed to that call; a snapshot stores their
   count.
+- **`media.view_generated` shows a picture only through Anthropic's and Gemini's adapters**:
+  the Node core also names the AI SDK's Responses adapters (OpenAI, Azure, xAI) and DeepSeek's,
+  which put a picture into a tool result; this crate's OpenAI-compatible wire sends a tool
+  result as text, where a picture would be base64 text, so those models are not shown one.
+  `media.fit_reference` gets a `CancellationToken` where the Node core passes an AbortSignal.
 - **A file part of a tool's picture without a full media type** (`image/*`, `audio`) gets its
   subtype from its bytes, as the AI SDK's `resolveFullMediaType` does on Anthropic and Gemini
   (the same signature tables, an ID3 tag skipped up to 128 KiB, only the front of the base64
