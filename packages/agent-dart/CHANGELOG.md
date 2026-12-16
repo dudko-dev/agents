@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+_2026-12-16_
 
 - Anthropic structured output and tool choice as `@ai-sdk/anthropic` sends them
   (`anthropic_structured.dart`): native `output_config.format` where the model and the schema
@@ -33,6 +35,42 @@
 - The model choice of the app (`lib/src/models/`): the family tables, fitness, a provider's three
   roles, Auto across providers (opt-in: `ModelChoiceConfig.autoAcross`), the roles with the
   person's choices, the model menu's rows - its dated data generated from the app.
+- `web_fetch` behind `config.egress` (off by default): a page fetched as text through a guarded
+  fetch - on the Dart VM the Node core's boundary (its own DNS lookup, the connection pinned to the
+  address that was judged, private and metadata ranges refused, allow / deny lists, every redirect
+  judged again, size and time bounds); on the web the browser's `fetch`. `createGuardedFetch`,
+  `checkEgressUrl`, `classifyAddress` and `createWebFetchTool` are public for a host's own tools.
+- `web_search` behind `config.search`: a search engine of the host's or Google Search through
+  Gemini grounding, the key read from the `CredentialStore` at each call; results cleaned, capped
+  and de-duplicated.
+- `promptCaching` as an object (`ttl`, `key`): Anthropic's system and rolling message breakpoints,
+  OpenAI's `prompt_cache_key`.
+- The action record: what a turn did (`[done: ...]`) kept in the session memory and after a
+  compaction's summary; `RunResult.actionRecord`.
+- `agent.chooseMode(...)` for a host that runs the stages itself, the `gateway` provider type,
+  `MemoryCredentialStore`, `MemoryRunStore` and `VfsSkillStore`.
+- Media tools: `generate_image`, `generate_speech` and `transcribe_audio`, each mounted only when
+  its model is set (`imageModel`, `speechModel`, `transcriptionModel`: OpenAI, xAI, Gemini or an
+  OpenAI-compatible server over plain HTTP, or a model object of yours). Audio given to a run is
+  transcribed before planning; generated files go to the workspace. Events `media.generated`,
+  `media.transcribed`.
+- Page context (`pageContext`, `PageContextConfig`): what the user is looking at, cleaned, capped
+  and passed to the stages as data, never in the system prompt. Event `page.context`,
+  `RunResult.pageNote`.
+- `decisionModelFromLanguageModel(model)`: a decision model from a ready Gemini or
+  OpenAI-compatible model.
+- `run_js` (`SandboxConfig`): the model runs JavaScript it wrote in a sandbox worker, never in the
+  agent's isolate - the browser core's own worker on the web (`sandboxWebWorker`), an isolate per
+  run on the VM (`sandboxIsolateWorker` with an engine you supply), killed at its time limit; the
+  guest's file access goes through the consent gate.
+- A subagent in another isolate on the Dart VM (`createSubagentTool(worker:, workerConfig:)`,
+  `subagentIsolateWorker`, `serveSubagentWorker`): the browser core's worker protocol, the key read
+  from the parent's credentials at each call, host tools run in the parent behind its consent gate.
+- Anthropic from a Flutter web app: the browser opt-in header
+  (`anthropic-dangerous-direct-browser-access`) is sent, as the web core does, so the request is
+  no longer refused by CORS; a host's own headers still override it.
+- The model tables: Claude Haiku 5 and later read with a 1M window, GPT Terra in the Balanced
+  family.
 
 ## 0.1.0
 

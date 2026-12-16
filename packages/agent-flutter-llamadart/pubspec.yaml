@@ -28,7 +28,7 @@ environment:
 
 dependencies:
   # The monorepo resolves the local copy: pubspec_overrides.yaml (never in a published archive).
-  dudko_agent: ^0.1.0
+  dudko_agent: ^0.2.0
   # The engine: llama.cpp behind a Dart API. Its build hook downloads prebuilt native libraries
   # when an app that depends on this package is built, run or tested (README, "Native libraries").
   llamadart: ^0.29.0
