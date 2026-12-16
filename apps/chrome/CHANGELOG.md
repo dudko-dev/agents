@@ -2,13 +2,22 @@
 
 The extension's own versions (`manifest.json`), newest first. Not published on the site.
 
-## Unreleased
+## 1.5.0 / 2026-12-16
 
-- **Signing in to MCP servers that do not register clients** (only client ID metadata documents,
-  such as `auth.dudko.dev` behind `vectorize.dudko.dev/mcp`): the extension from the store now
-  introduces itself with its own description, `agent.dudko.dev/oauth/chrome.json`, whose one
-  redirect is its `chromiumapp.org` address. Other servers are unchanged; an unpacked build still
-  registers itself. No new permission.
+- **Signing in to MCP servers that only accept a client metadata document** now works - Vectorize
+  (`vectorize.dudko.dev/mcp`, signed in through `auth.dudko.dev`) among them: the extension from
+  the store introduces itself with its own description, `agent.dudko.dev/oauth/chrome.json`, whose
+  one redirect is its `chromiumapp.org` address. Other servers are unchanged; an unpacked build
+  still registers itself. No new permission (#562).
+- **Tools you can switch off**: Settings → App and data → Tools - "Run JavaScript", "SQL tables"
+  and "Files", each on by default. Off, the assistant does not get that tool at all; turning Files
+  off deletes none of your files (#470).
+- **A backup of the Flutter app** (AI Agent by dudko.dev on Android, iOS, the desktop and the web)
+  can be restored here too, with the same dialog; what does not come back is listed before you
+  restore (#552).
+- MCP servers see one name for the extension, "Agent (agent.dudko.dev)", when it connects and when
+  it signs in (#556).
+- On the cores 1.8.1.
 
 ## 1.4.0 / 2026-12-10
 

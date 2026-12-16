@@ -1,15 +1,18 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 / 2026-12-16
 
-- **MCP sign-in through a loopback redirect** (RFC 8252): the sign-in page opens in your browser and
-  comes back to a one-time listener on `http://127.0.0.1:<port>/callback` (127.0.0.1 only, one
-  answer, its state checked, five minutes at most), instead of a `vscode://` link. The client
-  document (`https://agent.dudko.dev/oauth/vscode.json`) lists only that redirect, so authorization
-  servers that refuse custom schemes - auth.dudko.dev among them - accept it. On Remote - SSH, WSL
-  and containers the port is forwarded; VS Code in a browser keeps the `vscode://` way back with a
-  dynamic registration, and a server that takes only a client document cannot be signed in to there.
-  A dynamic registration made for the old `vscode://` address is registered again at the next sign-in.
+- **Signing in to MCP servers that only accept a client metadata document** now works - Vectorize
+  (`vectorize.dudko.dev/mcp`, signed in through `auth.dudko.dev`) among them. The sign-in page
+  opens in your system browser and comes back to a one-time address on this computer,
+  `http://127.0.0.1:<port>/callback` (127.0.0.1 only, one answer, its state checked, five minutes
+  at most), instead of a `vscode://` link. The client document
+  (`https://agent.dudko.dev/oauth/vscode.json`) lists only that redirect. On Remote - SSH, WSL and
+  containers the port is forwarded. VS Code in the browser (vscode.dev) keeps the `vscode://` way
+  back with a dynamic registration, so it cannot sign in to a server that takes only a client
+  document. A dynamic registration made for the old `vscode://` address is registered again at the
+  next sign-in (#564).
+- On the cores 1.8.1.
 
 ## 1.3.1 / 2026-12-10
 
