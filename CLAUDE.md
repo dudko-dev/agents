@@ -212,7 +212,15 @@ package, six private apps and private examples (with their shared package):
   static library linked into Runner) and macOS (Apple silicon) through `tool/ort_apple.sh`, a build
   phase of each Runner; its telemetry off - `ORT_DISABLE_TELEMETRY=1` - before the library opens),
   onnxruntime-web's WebAssembly in a worker on the web (`tool/ort_worker.mjs` copies the app's
-  pinned copy into git-ignored `web/ort/`, loaded only when the model first runs). Its nx targets are `flutter:*`;
+  pinned copy into git-ignored `web/ort/`, loaded only when the model first runs). On the same runtime and
+  the same guarded download (`lib/ondevice/`: the parts runtime, the picker of ONE device model):
+  the Decisions role ON THIS DEVICE (`lib/decisions/`: mDeBERTa-v3 XNLI, MIT, the app's `nli.ts`
+  and its measured threshold 0.7, the DeBERTa tokenizer held to transformers.js) and pictures ON
+  THIS DEVICE (`lib/pictures/`: LCM-Dreamshaper v7, CreativeML OpenRAIL-M - its Attachment A said
+  in the consent -, the app's `lcm.ts` ported to Dart), both held to the app by fixtures
+  (`tool/gen_device_extras.mjs`, its `--check` in `flutter:gen-check`), their guards in
+  `test/device_decision_test.dart` / `test/device_pictures_test.dart`, mutation-checked; the
+  app's WebGPU-only picture models are not here. Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
   Android, iOS, macOS and Windows. Its web build is a page of the site, https://agent.dudko.dev/app-flutter/,
   compiled by the SITE's build (`apps/site/scripts/flutter-app.mjs`, below): `web/index.html` is

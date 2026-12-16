@@ -13,6 +13,8 @@ import 'dart:io';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/tts/tts_model.dart' show DeviceTts;
+import 'package:dudko_agent_app/decisions/classifier.dart' show DeviceDecisionController;
+import 'package:dudko_agent_app/pictures/pictures.dart' show DevicePicturesController;
 import 'package:dudko_agent_app/search/device/model.dart' show DeviceModelController;
 import 'package:dudko_agent_app/app/images.dart';
 import 'package:dudko_agent_app/app/images_ui.dart';
@@ -181,6 +183,8 @@ Future<DemoAppState> pumpApp(
   DeviceModelController? embeddingModel,
   DeviceSpeech? speechModels,
   DeviceTts? voiceModels,
+  DeviceDecisionController? decisionModel,
+  DevicePicturesController? pictureModel,
   DeriveKey? backupDerive,
 }) async {
   tester.view.physicalSize = size;
@@ -220,6 +224,8 @@ Future<DemoAppState> pumpApp(
         embeddingModel: embeddingModel,
         speechModels: speechModels,
         voiceModels: voiceModels,
+        decisionModel: decisionModel,
+        pictureModel: pictureModel,
         createAgentWith: (config) {
           h.built.add(config);
           return createAgent(alter?.call(config) ?? config);

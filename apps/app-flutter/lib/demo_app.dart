@@ -61,6 +61,11 @@ import 'search/device/catalog.dart';
 import 'search/device/device_ui.dart';
 import 'search/device/model.dart';
 import 'search/device/platform.dart';
+import 'decisions/classifier.dart';
+import 'decisions/decision_ui.dart';
+import 'ondevice/device_option_picker.dart';
+import 'pictures/pictures.dart';
+import 'pictures/pictures_ui.dart';
 import 'search/tools.dart';
 import 'backup/backup_section.dart';
 import 'backup/io.dart';
@@ -110,6 +115,8 @@ class DemoDeps {
     this.embeddingModel,
     this.speechModels,
     this.voiceModels,
+    this.decisionModel,
+    this.pictureModel,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
 
@@ -148,6 +155,14 @@ class DemoDeps {
   /// Reading aloud's voice models on this device (Kokoro-82M, Kitten TTS 2 Mini, Phonon 31M on
   /// ONNX Runtime, `tts/`): null where this build runs none - no "On this device" in Read by there.
   final DeviceTts? voiceModels;
+
+  /// The Decisions role's classifier on this device (mDeBERTa-v3 XNLI on ONNX Runtime,
+  /// `decisions/`): null where this build runs none - Google's decision model only.
+  final DeviceDecisionController? decisionModel;
+
+  /// The model of pictures on this device (LCM-Dreamshaper v7 on ONNX Runtime, `pictures/`): null
+  /// where this build runs none - no "On this device" in Images there.
+  final DevicePicturesController? pictureModel;
 
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
@@ -367,6 +382,12 @@ class DemoAppState extends State<DemoApp> {
     for (final c in _deps.voiceModels?.controllers.values ?? const <DeviceTtsController>[]) {
       c.addListener(_changed);
       unawaited(c.refresh());
+    }
+    // The Decisions role's classifier and the model of pictures on this device: their state read
+    // now, and followed - each answers only while it is whole on the device.
+    for (final c in <DeviceFilesController?>[_deps.decisionModel, _deps.pictureModel]) {
+      c?.addListener(_changed);
+      unawaited(c?.refresh());
     }
     _deps.models?.device.addListener(_changed);
     _listings.addListener(_listingsChanged);
@@ -750,6 +771,7 @@ class DemoAppState extends State<DemoApp> {
     _model,
     _savedKeys ?? const {},
     modelWindow: _model.runtime == ModelRuntime.device ? _loader?.contextWindow : null,
+    deviceDecisions: _deps.decisionModel?.status.ready ?? false,
   );
 
   /// The model as the core takes it - or null while there is nothing to talk to (no key yet, no
@@ -819,7 +841,10 @@ class DemoAppState extends State<DemoApp> {
       notebook: SembastSkillStore(_deps.db),
       onDevice: onDevice,
       userSkills: _skills.skills,
+      deviceDecisionModel: _deps.decisionModel?.decisionModel(),
     );
+    // The classifier asked from now on: loaded at once, so the first question finds it ready.
+    if (config.decision != null) _deps.decisionModel?.warm();
     if (!_settings.localSearch) _searchIndex.clear();
     final noted = _settings.learning ? _withMemory(config) : config;
     // The app's order: "How you compute" (only while the tools are there), the pictures (what
@@ -953,6 +978,18 @@ class DemoAppState extends State<DemoApp> {
   /// The image model in use (null: pictures are off, nothing connected makes them, or the key
   /// lists no image model yet).
   ImageChoice? get _imageChoice {
+    // Set to this device: its model while it is whole here - never a provider instead.
+    final device = _devicePictures;
+    if (device != null) {
+      return !device.status.ready
+          ? null
+          : (
+              provider: deviceImageProvider,
+              modelId: device.model.id,
+              label: device.model.label,
+              references: false,
+            );
+    }
     final provider = resolveImageProvider(
       enabled: _settings.imageGeneration,
       chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
@@ -971,6 +1008,16 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// The model of pictures on this device, while Images is set to it (whether or not it is here).
+  DevicePicturesController? get _devicePictures {
+    final device = _deps.pictureModel;
+    return device != null &&
+            _settings.imageGeneration &&
+            _settings.imageProvider == deviceImageProvider
+        ? device
+        : null;
+  }
+
   /// The image models' client: not the chat's watched one - a refused picture (a content policy's
   /// 400) is not a model the key cannot use.
   late final http.Client _imageClient = _deps.modelClient ?? http.Client();
@@ -981,9 +1028,12 @@ class DemoAppState extends State<DemoApp> {
   /// pictures a run, into the workspace's /media - with the rules of the setting.
   AgentConfig _withImages(AgentConfig config) {
     var image = _imageChoice;
-    final spec = image == null ? null : _specOn(image.provider, image.modelId);
+    final onDevice = image?.provider == deviceImageProvider;
+    final spec = image == null || onDevice ? null : _specOn(image.provider, image.modelId);
     Object? model;
-    if (spec != null && spec.credentialRef != null) {
+    if (onDevice) {
+      model = _devicePictures!.imageModel();
+    } else if (spec != null && spec.credentialRef != null) {
       try {
         model = buildMediaModelFromSpec(
           spec,
@@ -1023,6 +1073,8 @@ class DemoAppState extends State<DemoApp> {
               imageInputs: _settings.workspace ? image?.references : false,
               transcriptionModel: transcription,
               maxCalls: maxImagesPerRun,
+              // A picture on this device takes minutes: its own bound comes first.
+              timeoutMs: onDevice ? deviceImageTimeoutMs : null,
               files: _files,
             ),
     );
@@ -1831,6 +1883,8 @@ class DemoAppState extends State<DemoApp> {
     for (final c in _deps.voiceModels?.controllers.values ?? const <DeviceTtsController>[]) {
       c.removeListener(_changed);
     }
+    _deps.decisionModel?.removeListener(_changed);
+    _deps.pictureModel?.removeListener(_changed);
     _deps.models?.device.removeListener(_changed);
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
@@ -2685,6 +2739,16 @@ class DemoAppState extends State<DemoApp> {
       pickSkillFile: _deps.pickSkillFile,
       onOpenLink: _openLink,
       semantic: remote || group != SettingsGroup.memory ? null : _semanticSection(),
+      decisions: remote || group != SettingsGroup.abilities || _deps.decisionModel == null
+          ? null
+          : DecisionPicker(
+              device: _deps.decisionModel!,
+              by: _settings.decisionBy,
+              onBy: (by) => _update({'decisionBy': by}),
+              runtimeNote: deviceRuntimeNote,
+              keptWhere: deviceKeptWhere,
+              onOpenLink: _openLink,
+            ),
     );
   }
 
@@ -2887,16 +2951,36 @@ class DemoAppState extends State<DemoApp> {
           ),
         ];
       case 'images' when !remote:
-        final provider = resolveImageProvider(
-          enabled: _settings.imageGeneration,
-          chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
-          operator: _inUse?.id,
-          connected: _cloudConnected,
-        );
+        final pictures = _deps.pictureModel;
+        final provider = _devicePictures != null
+            ? deviceImageProvider
+            : resolveImageProvider(
+                enabled: _settings.imageGeneration,
+                chosen: _settings.imageProvider.isEmpty ? null : _settings.imageProvider,
+                operator: _inUse?.id,
+                connected: _cloudConnected,
+              );
         return [
           ImagesSection(
             connected: _cloudConnected,
             provider: provider,
+            device: pictures == null
+                ? null
+                : DeviceOption(
+                    choice: DeviceChoice(
+                      controller: pictures,
+                      runtimeNote: deviceRuntimeNote,
+                      keptWhere: deviceKeptWhere,
+                      onOpenLink: _openLink,
+                      deleteAsk: odDeleteAskImages,
+                      consentWhat: odConsentImagesCpu,
+                      useRestrictions: odImageLicenceRail(pictures.model.license),
+                    ),
+                    chosen: _devicePictures != null,
+                    onPick: () =>
+                        _update({'imageGeneration': true, 'imageProvider': deviceImageProvider}),
+                    note: imagesDeviceNote(pictures.model.label),
+                  ),
             // The app's `setImageProvider`: a provider turns pictures on with it; Off turns them
             // off and keeps the choice. The model chosen stays: another provider's listing does
             // not have it, so there the app's pick holds.

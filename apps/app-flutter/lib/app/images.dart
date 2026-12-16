@@ -5,8 +5,9 @@
 // assistant does when asked for a picture (ask, generate, draw) are the person's.
 //
 // The demo has Google AI's and OpenAI's image models - the ones the Dart core builds
-// (`media_models.dart`). The app's OpenRouter images, its own-server images and its pictures on
-// this device are not here.
+// (`media_models.dart`) - and pictures ON THIS DEVICE (`../pictures/`: the app's model of pictures
+// that runs on the processor, `device`). The app's OpenRouter images and its own-server images are
+// not here.
 //
 // The key: the image model reads the provider's key from the vault at each call, bound to that
 // provider and its endpoint ([ImageKeyStore]) - the chat's scoped credentials do not answer it.
@@ -136,8 +137,12 @@ String? resolveImageProvider({
   return able.firstOrNull;
 }
 
-/// The image model in use: its provider, its id, its name in the instruction, references.
+/// The image model in use: its provider (`device`: the model of pictures on this device), its id,
+/// its name in the instruction, references.
 typedef ImageChoice = ({String provider, String modelId, String label, bool references});
+
+/// The provider value of pictures on this device.
+const deviceImageProvider = 'device';
 
 /// The vault as the image model may use it: the ONE key of the image model's spec, bound to its
 /// provider type and endpoint (`keyFor`). Any other ref gets nothing.
@@ -216,12 +221,24 @@ String _modelName(String name) {
   return jsonEncode(one.length > 80 ? one.substring(0, 80) : one);
 }
 
+/// The model of pictures on THIS device: what it makes and how to ask it - one fixed sentence,
+/// only while it is the image model (the app's `DEVICE_PICTURE_LINE`).
+const devicePictureLine =
+    "- The image model of this device (generate_image's default) makes one small square picture "
+    '(384, 512 or 1024 pixels a side, by the model on this device) and takes a few minutes; it '
+    'takes no size, aspect ratio or reference picture - say so when the user wants another shape '
+    'or size. Write its prompt in English (the model understands English best), a short concrete '
+    'description of what is seen and its style, even when the user writes in another language.';
+
 /// What the assistant does when the person asks for a picture (`pictureRule`, a provider's image
-/// model): one fixed sentence per choice and model. Empty without an image model.
-String pictureRule(String choice, String? imageModel) {
+/// model or the one on this device - [device]): one fixed sentence per choice and model. Empty
+/// without an image model.
+String pictureRule(String choice, String? imageModel, {bool device = false}) {
   if (imageModel == null) return '';
   final model = _modelName(imageModel);
-  final made = "made by the image model $model with their key; it uses that key's image quota";
+  final made = device
+      ? 'made on this device by the image model $model; it takes a few minutes and costs nothing'
+      : "made by the image model $model with their key; it uses that key's image quota";
   return switch (choice) {
     'generate' =>
       '- When the user asks for a picture, make it with generate_image (the image model $model) '
@@ -277,9 +294,18 @@ String imagesInstruction({
   required bool runJs,
   bool files = true,
 }) {
+  final device = image?.provider == deviceImageProvider;
   final rules = files
-      ? [pictureRule(choice, image?.label), referenceRule(image?.label, image?.references ?? false)]
-      : [noFilesPictureRule(image?.label), if (image != null) noFilesReferenceLine];
+      ? [
+          pictureRule(choice, image?.label, device: device),
+          if (device) devicePictureLine,
+          referenceRule(image?.label, image?.references ?? false),
+        ]
+      : [
+          noFilesPictureRule(image?.label),
+          if (device) devicePictureLine,
+          if (image != null) noFilesReferenceLine,
+        ];
   final lines = files ? picturesLines(runJs: runJs) : noFilesLines;
   return '$lines${rules.where((r) => r.isNotEmpty).map((r) => '$r\n').join()}'.trimRight();
 }

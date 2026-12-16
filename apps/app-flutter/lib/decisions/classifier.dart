@@ -152,6 +152,13 @@ class DeviceDecisionController extends DeviceFilesController {
     }
   }
 
+  /// Load the model now (the agent was built to ask it): the first question then finds it ready
+  /// instead of waiting past the core's decision time. A failure is said at that question.
+  void warm() {
+    if (!status.ready) return;
+    unawaited(_load().then<void>((_) {}, onError: (Object _) {}));
+  }
+
   /// The core's decision model: the classifier, while it is on this device.
   DecisionModel decisionModel() => _DeviceDecisionModel(this);
 }
