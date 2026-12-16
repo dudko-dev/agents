@@ -19,28 +19,23 @@ import '../speech/stt_ui.dart' show languageName;
 import '../settings/look.dart';
 import 'tts_catalog.dart';
 import 'tts_model.dart';
+import '../app/i18n.dart';
 
 // ── the app's words ──
 
-const odReadModel = 'Model on this device';
-String voiceModelNote(String model) =>
-    '$model reads on this device in the voice chosen: nothing is sent, and it is free. A language '
-    'it does not have is read by the device’s voice below. The first piece takes a while.';
+String get odReadModel => tr('img.deviceModel');
+String voiceModelNote(String model) => tr('voice.modelNote', {'model': model});
 String odDeleteAskReader(String model, String size) =>
-    'Delete $model ($size) from this device? It stops reading aloud until you download it again; '
-    'the device’s voice reads instead.';
-const odEnglishOnly = 'English only';
+    tr('od.deleteAskReader', {'model': model, 'size': size});
+String get odEnglishOnly => tr('od.englishOnly');
 
 /// The app's `od.ttsLicence`: what a voice model's licence forbids (OpenRAIL-M's Attachment A).
-String odTtsLicence(String license) =>
-    '$license: any lawful use, commercial too, but not the uses its Attachment A forbids - among '
-    'them harming minors, disinformation, harassment, impersonating someone without their consent, '
-    'and passing its speech off as not machine-made.';
+String odTtsLicence(String license) => tr('od.ttsLicence', {'license': license});
 
 /// The languages a voice model reads, as its row says them (`od.englishOnly`, `od.languages`).
 String odTtsLanguagesOf(DeviceTtsModel m) => m.languages.length == 1 && m.languages.first == 'en'
     ? odEnglishOnly
-    : 'Languages: ${m.languages.map(languageName).join(', ')}';
+    : tr('od.languages', {'list': m.languages.map(languageName).join(', ')});
 
 /// "On this device" as the "Read by" picker sees it.
 class DeviceTtsOptions {
@@ -240,7 +235,7 @@ class _ReadByPickerState extends State<ReadByPicker> {
               options: [
                 if (shown == '') const SelectOption('', '—'),
                 ...w.options,
-                if (d != null) const SelectOption('model', odTitle),
+                if (d != null) SelectOption('model', odTitle),
               ],
               onChanged: (id) {
                 if (id.isNotEmpty) _choose(id);
@@ -258,7 +253,7 @@ class _ReadByPickerState extends State<ReadByPicker> {
                   value: _pending ?? chosen?.model.id ?? '',
                   semanticLabel: odReadModel,
                   options: [
-                    if (chosen == null && _pending == null) const SelectOption('', pickChoose),
+                    if (chosen == null && _pending == null) SelectOption('', pickChoose),
                     for (final c in _controllers)
                       SelectOption(
                         c.model.id,
@@ -319,12 +314,12 @@ class _ReadByPickerState extends State<ReadByPicker> {
               Text(pickDeviceLead, key: const ValueKey('read-device-lead'), style: small),
             if (reads != null)
               field(
-                'Voice',
+                tr('voice.title'),
                 SelectBox<String>(
                   key: const ValueKey('read-model-voice'),
                   app: true,
                   value: reads.model.voiceOf(d.voice),
-                  semanticLabel: 'Voice',
+                  semanticLabel: tr('voice.title'),
                   options: [
                     for (final v in reads.model.voices)
                       SelectOption(v, presetVoiceLabel(reads.model, v)),
@@ -376,7 +371,7 @@ class ReadOtherNotice extends StatelessWidget {
             Text(voiceModelOther(model), style: look.text(size: 14).copyWith(height: 1.5)),
             AppButton(
               key: const ValueKey('read-other-dismiss'),
-              label: 'Dismiss',
+              label: tr('common.dismiss'),
               onPressed: onDismiss,
             ),
           ],

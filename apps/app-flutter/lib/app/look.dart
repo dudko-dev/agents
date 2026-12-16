@@ -9,16 +9,22 @@ import 'package:flutter/widgets.dart';
 
 import '../settings/demo_settings.dart';
 import '../settings/look.dart';
+import 'i18n.dart';
 
 /// Settings → App and data → Appearance (`settings.appearance` of the app).
 enum Appearance {
-  standard('Standard'),
-  glass('Glass'),
-  paper('Paper'),
-  contrast('High contrast');
+  standard,
+  glass,
+  paper,
+  contrast;
 
-  const Appearance(this.label);
-  final String label;
+  /// Its name, in the app's language.
+  String get label => switch (this) {
+    Appearance.standard => tr('set.appearanceStandard'),
+    Appearance.glass => tr('set.appearanceGlass'),
+    Appearance.paper => tr('set.appearancePaper'),
+    Appearance.contrast => tr('set.appearanceContrast'),
+  };
 
   /// The settings this look is.
   Map<String, Object?> get patch => switch (this) {

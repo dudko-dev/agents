@@ -12,6 +12,7 @@ import 'package:dudko_agent/dudko_agent.dart' show AbortError, AbortSignal;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show ReadAloudState, SpeakText, SpeechAudio, SpeechFailure, SynthesizeSpeech, languageOfText;
 
+import '../app/i18n.dart' show tr;
 import '../search/device/catalog.dart';
 import '../search/device/download.dart';
 import '../search/device/model.dart';
@@ -22,11 +23,10 @@ import 'tts_catalog.dart';
 import 'tts_engine.dart';
 
 /// The app's `voice.readFailed`.
-String readFailed(String reason) => 'Reading aloud did not work: $reason';
+String readFailed(String reason) => tr('voice.readFailed', {'reason': reason});
 
 /// The app's `voice.modelOther`.
-String voiceModelOther(String model) =>
-    '$model does not speak this language: it was read by the device’s voice.';
+String voiceModelOther(String model) => tr('voice.modelOther', {'model': model});
 
 typedef TtsEngineOf =
     TtsEngine Function(

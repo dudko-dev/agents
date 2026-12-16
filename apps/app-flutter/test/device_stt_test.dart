@@ -230,7 +230,7 @@ void main() {
         c.transcribe(_wav(), locale: 'en', signal: AbortSignal.never()),
         throwsA(isA<DeviceSttError>().having((e) => e.reason, 'reason', odSttFailed)),
       );
-      expect('${const DeviceSttError(odSttFailed)}', 'Speech to text did not work: $odSttFailed');
+      expect('${DeviceSttError(odSttFailed)}', 'Speech to text did not work: $odSttFailed');
       final stop = AbortController()..abort();
       rig.engine.fail = const SttEngineError('failed');
       await expectLater(

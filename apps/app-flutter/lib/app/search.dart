@@ -11,6 +11,7 @@
 import 'dart:convert';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'i18n.dart';
 
 /// Why a web search did not run (`SearchFailureKind`).
 enum SearchFailureKind { quota, notOffered, refused, noBalance, disabled, failed, network }
@@ -816,41 +817,29 @@ class SearchKeyStore implements CredentialStore {
 }
 
 /// What a search costs, per provider (the app's `search.cost*`).
-const searchCost = {
-  'google':
-      'Each search is a short Gemini call with Google Search. Google’s free tier allows about 20 searches a day per model and key; some models, and newer accounts, have no free searches.',
-  'anthropic':
-      'Anthropic bills \$10 per 1,000 searches. An administrator of the account can switch web search off.',
-  'openai': 'OpenAI bills \$10 per 1,000 searches with a reasoning model, \$25 without one.',
-  'openrouter':
-      'OpenRouter bills each search to your credits (about \$0.007 with its Exa search), also with a free model.',
-  'kimi': 'Moonshot AI bills \$0.005 per search.',
-  'qwen':
-      'Model Studio bills each search: \$10 per 1,000 in Singapore, about \$0.57 per 1,000 in Beijing.',
+Map<String, String> get searchCost => {
+  'google': tr('search.costGoogle'),
+  'anthropic': tr('search.costAnthropic'),
+  'openai': tr('search.costOpenai'),
+  'openrouter': tr('search.costOpenrouter'),
+  'kimi': tr('search.costKimi'),
+  'qwen': tr('search.costQwen'),
 };
 
-const searchTokensNote =
-    'The search model’s tokens come on top; they are counted in the answer’s usage, the per-search fees are not.';
+String get searchTokensNote => tr('search.tokens');
 
 /// Why a search did not run, in the app's words (`searchReason` of `ChatScreen`).
 String searchReasonText(SearchFailure f) {
   final status = f.status?.toString() ?? '';
   return switch (f.kind) {
-    SearchFailureKind.quota =>
-      'The search quota of this model on this key is used up for now (${status.isEmpty ? '429' : status}), or the key’s plan has none.',
-    SearchFailureKind.notOffered =>
-      'This model is not available to this key (${status.isEmpty ? '404' : status}): choose another model for search.',
-    SearchFailureKind.disabled =>
-      'Web search is switched off for this account; its administrator can turn it on.',
-    SearchFailureKind.refused =>
-      f.status == 403
-          ? 'The key has no access to this (403). Check its permissions.'
-          : 'The provider did not accept the key (401). Check that it was copied whole.',
-    SearchFailureKind.noBalance =>
-      'The provider refused: the balance of the account is used up (${status.isEmpty ? '402' : status}). Top it up with the provider and try again.',
-    SearchFailureKind.network =>
-      'The provider could not be reached. Check the connection; a browser extension can also block the request.',
-    SearchFailureKind.failed =>
-      'The provider answered with an error (${status.isEmpty ? '—' : status}). Try again in a while.',
+    SearchFailureKind.quota => tr('search.quota', {'status': status.isEmpty ? '429' : status}),
+    SearchFailureKind.notOffered => tr('search.notOffered', {
+      'status': status.isEmpty ? '404' : status,
+    }),
+    SearchFailureKind.disabled => tr('search.disabled'),
+    SearchFailureKind.refused => f.status == 403 ? tr('err.forbidden') : tr('err.unauthorized'),
+    SearchFailureKind.noBalance => tr('err.noBalance', {'status': status.isEmpty ? '402' : status}),
+    SearchFailureKind.network => tr('err.network'),
+    SearchFailureKind.failed => tr('err.server', {'status': status.isEmpty ? '—' : status}),
   };
 }

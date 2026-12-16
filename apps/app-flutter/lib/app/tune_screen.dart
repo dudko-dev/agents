@@ -14,6 +14,7 @@ import '../settings/look.dart';
 import 'controls.dart';
 import 'tuning.dart';
 import 'words.dart';
+import 'i18n.dart';
 
 /// The screen's content (`ModelTuneScreen`).
 class TuneFields extends StatelessWidget {
@@ -38,14 +39,14 @@ class TuneFields extends StatelessWidget {
   final void Function(Map<String, Object?> patch) onTune;
   final VoidCallback onReset;
 
-  static const _thinkingWords = {
-    'off': 'Off',
-    'low': 'Low',
-    'medium': 'Medium',
-    'high': 'High',
-    'xhigh': 'Extra high',
-    'max': 'Max',
-    'budget': 'A token budget',
+  static Map<String, String> get _thinkingWords => {
+    'off': tr('img.off'),
+    'low': tr('tune.optLow'),
+    'medium': tr('tune.optMedium'),
+    'high': tr('tune.optHigh'),
+    'xhigh': tr('fl.tune.xhigh'),
+    'max': tr('fl.tune.max'),
+    'budget': tr('tune.optBudget'),
   };
 
   @override
@@ -57,14 +58,15 @@ class TuneFields extends StatelessWidget {
     final autoWindow = model.contextWindow ?? demoWindow;
     final window = tuned.contextWindow ?? demoWindow;
     final windowAuto = model.windowAssumed || model.contextWindow == null
-        ? 'Auto: ~${compactTokens(autoWindow)} (assumed: the server names none). Set the window '
-              'the server runs it with.'
-        : 'Auto: ~${compactTokens(autoWindow)} (from the provider).';
+        ? tr('tune.srcAssumed', {'tokens': compactTokens(autoWindow)})
+        : tr('tune.srcProvider', {'tokens': compactTokens(autoWindow)});
     final caps = autoCaps(model.id, t, window);
     final capAuto = caps == null
-        ? "Auto: no cap while the model thinks - the provider's own limit applies."
-        : 'Auto: about ${compactTokens(caps.answer)} for an answer and '
-              '${compactTokens(caps.step)} for a step (a share of the window).';
+        ? tr('tune.capAutoThinks')
+        : tr('tune.capAuto', {
+            'answer': compactTokens(caps.answer),
+            'step': compactTokens(caps.step),
+          });
     final above = levelsAbove(provider, model.id);
     return Gapped(
       key: const ValueKey('tune-screen'),
@@ -80,36 +82,25 @@ class TuneFields extends StatelessWidget {
             _TitleBadge(providerName, key: const ValueKey('tune-provider')),
           ],
         ),
-        Text(
-          'Advanced. The app sets all of this by itself: change a field only when this model '
-          'does not run well. Each field says what Auto gives.',
-          style: _appText(look, color: look.muted),
-        ),
+        Text(tr('tune.lead'), style: _appText(look, color: look.muted)),
         TuneNumber(
           key: const ValueKey('tune-window'),
           field: 'window',
-          label: 'Context window (tokens)',
-          note:
-              'How much the model reads at once. The conversation is fitted to it and compacted '
-              'before it is full.',
+          label: tr('key.window'),
+          note: tr('tune.windowNote'),
           auto: windowAuto,
           value: t.window,
           onSave: (v) => onTune({'window': v}),
           clamped: source == 'clamped'
-              ? 'The provider lists ~${compactTokens(window)}: a larger window would be refused, '
-                    'so ~${compactTokens(window)} is used.'
+              ? tr('tune.windowClamped', {'tokens': compactTokens(window)})
               : null,
         ),
         TuneSelect(
           key: const ValueKey('tune-thinking'),
           id: 'thinking',
-          label: 'Thinking',
-          note:
-              'Thinking tokens are paid for as output: a higher level helps on hard tasks, costs '
-              'more and takes longer.',
-          auto: reasonsByDefault(model.id)
-              ? 'Auto: this model thinks by its own default.'
-              : 'Auto: nothing is asked; the provider decides.',
+          label: tr('tune.thinking'),
+          note: tr('tune.thinkingNote'),
+          auto: reasonsByDefault(model.id) ? tr('tune.thinkAutoOn') : tr('tune.thinkAutoOff'),
           value: t.thinking ?? '',
           options: [
             for (final l in ['off', 'low', 'medium', 'high']) (l, _thinkingWords[l]!),
@@ -129,8 +120,8 @@ class TuneFields extends StatelessWidget {
           TuneNumber(
             key: const ValueKey('tune-budget'),
             field: 'budget',
-            label: 'Thinking budget (tokens)',
-            auto: 'Anthropic and Gemini take an exact budget; other providers think at High.',
+            label: tr('tune.budget'),
+            auto: tr('tune.budgetNote'),
             value: t.budget,
             onSave: (v) => onTune({
               'thinking': v == null ? 'high' : {'budget': v},
@@ -139,29 +130,25 @@ class TuneFields extends StatelessWidget {
         TuneNumber(
           key: const ValueKey('tune-cap'),
           field: 'outputCap',
-          label: 'Output cap of one call (tokens)',
-          note: 'The most one call may write. A long answer or file needs more.',
+          label: tr('tune.cap'),
+          note: tr('tune.capNote'),
           auto: capAuto,
           value: t.outputCap,
           onSave: (v) => onTune({'outputCap': v}),
           clamped: t.outputCap != null && t.outputCap! > window
-              ? 'Above the window (~${compactTokens(window)}): ~${compactTokens(window)} is used.'
+              ? tr('tune.capClamped', {'tokens': compactTokens(window)})
               : null,
         ),
         TuneSelect(
           key: const ValueKey('tune-tools'),
           id: 'tools',
-          label: 'Tool calls',
-          note:
-              "Native: the model's own function calls. Through instructions: JSON in its text, "
-              'which any model can write.',
-          auto:
-              'Auto: ${model.tools ? 'Native function calling' : 'Through instructions (any model)'}.',
+          label: tr('key.tools'),
+          note: tr('tune.toolsNote'),
+          auto: tr('tune.toolsAuto', {
+            'way': model.tools ? tr('opt.toolsNative') : tr('opt.toolsPrompted'),
+          }),
           value: t.tools ?? '',
-          options: const [
-            ('native', 'Native function calling'),
-            ('prompted', 'Through instructions (any model)'),
-          ],
+          options: [('native', tr('opt.toolsNative')), ('prompted', tr('opt.toolsPrompted'))],
           onChanged: (v) => onTune({'tools': v}),
         ),
         if (!t.isEmpty)
@@ -169,7 +156,7 @@ class TuneFields extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: AppButton(
               key: const ValueKey('tune-reset-all'),
-              label: 'Reset all to Auto',
+              label: tr('tune.resetAll'),
               onPressed: onReset,
             ),
           ),
@@ -190,9 +177,8 @@ String groupedDigits(int n) {
 }
 
 /// The words of a refused number (`tune.errNumber` / `tune.errRange`).
-String tuneErrorText(({int? value, String? error, int min, int max}) r) => r.error == 'number'
-    ? 'Type a whole number.'
-    : 'Use a number from ${groupedDigits(r.min)} to ${groupedDigits(r.max)}.';
+String tuneErrorText(({int? value, String? error, int min, int max}) r) =>
+    r.error == 'number' ? tr('tune.errNumber') : tr('tune.errRange', {'min': r.min, 'max': r.max});
 
 /// The app's text: `body`'s line height, 1.55.
 TextStyle _appText(DemoLook look, {double size = 16, FontWeight? weight, Color? color}) =>
@@ -294,7 +280,7 @@ class _TuneNumberState extends State<TuneNumber> {
                   key: ValueKey('${widget.field}-input'),
                   app: true,
                   value: _text,
-                  placeholder: 'Auto',
+                  placeholder: tr('chat.auto'),
                   number: true,
                   semanticLabel: widget.label,
                   invalid: _error != null,
@@ -305,14 +291,14 @@ class _TuneNumberState extends State<TuneNumber> {
             ),
             AppButton(
               key: ValueKey('${widget.field}-save'),
-              label: 'Save',
+              label: tr('tune.save'),
               small: true,
               onPressed: _save,
             ),
             if (widget.value != null)
               AppButton(
                 key: ValueKey('${widget.field}-reset'),
-                label: 'Reset to Auto',
+                label: tr('tune.reset'),
                 small: true,
                 ghost: true,
                 onPressed: () {
@@ -379,7 +365,7 @@ class TuneSelect extends StatelessWidget {
           semanticLabel: label,
           value: value,
           options: [
-            const SelectOption('', 'Auto'),
+            SelectOption('', tr('chat.auto')),
             for (final (v, l) in options) SelectOption(v, l),
           ],
           onChanged: (v) => onChanged(v.isEmpty ? null : v),

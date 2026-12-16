@@ -10,25 +10,16 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'consent.dart';
 import 'contact.dart';
+import '../app/i18n.dart';
 
 /// The dialog's title for [r].
-String consentTitle(Recipient r) => 'Send to ${r.name}?';
+String consentTitle(Recipient r) => tr('fl.priv.title', {'name': r.name});
 
 /// What goes to [r], and under whose terms.
 String consentText(Recipient r) => switch (r.kind) {
-  RecipientKind.provider =>
-    'To answer, the app sends your messages, their attachments and the results of the tools the '
-        'assistant uses (files it reads, notes it keeps, pages it fetches) to ${r.name}, under '
-        'your own key. ${r.name}’s privacy policy applies to them. This app has no server of its '
-        'own: nothing goes to us.',
-  RecipientKind.server =>
-    'To answer, the app sends your messages, their attachments and the results of the tools the '
-        'assistant uses to your server at ${r.host}. Whoever runs that server decides what '
-        'happens to them. This app has no server of its own: nothing goes to us.',
-  RecipientKind.mcp =>
-    'When the assistant uses a tool of ${r.name} (${r.host}), the tool’s arguments - which can '
-        'quote your messages and files - go to that server, and its answer comes back to the '
-        'assistant. That server’s own terms apply.',
+  RecipientKind.provider => tr('fl.priv.provider', {'name': r.name}),
+  RecipientKind.server => tr('fl.priv.server', {'host': r.host}),
+  RecipientKind.mcp => tr('fl.priv.mcp', {'name': r.name, 'host': r.host}),
 };
 
 /// Asks about [r] once: true = Continue. Cancel, Escape or a tap outside = false.
@@ -42,7 +33,7 @@ Future<bool> askConsent(
   final answer = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Cancel',
+    barrierLabel: tr('common.cancel'),
     barrierColor: const Color(0xb8020409),
     pageBuilder: (dialogContext, _, _) => DemoLookScope(
       look: look,
@@ -102,7 +93,7 @@ Future<bool> askConsent(
                                         children: [
                                           linkSpan(
                                             context,
-                                            '${r.name}’s privacy policy ↗',
+                                            tr('fl.priv.policyOf', {'name': r.name}),
                                             () => openLink(policy),
                                           ),
                                         ],
@@ -112,8 +103,7 @@ Future<bool> askConsent(
                                     ),
                                   ),
                                 Text(
-                                  'You are asked once for each. Settings → App and data → Your '
-                                  'data lists what you allowed, and can take it back.',
+                                  tr('fl.priv.once'),
                                   style: bodyText(look, size: 13, color: look.muted),
                                 ),
                               ],
@@ -128,13 +118,13 @@ Future<bool> askConsent(
                           children: [
                             AppButton(
                               key: const ValueKey('consent-cancel'),
-                              label: 'Cancel',
+                              label: tr('common.cancel'),
                               small: true,
                               onPressed: () => Navigator.of(dialogContext).pop(false),
                             ),
                             AppButton(
                               key: const ValueKey('consent-continue'),
-                              label: 'Continue',
+                              label: tr('device.continue'),
                               small: true,
                               primary: true,
                               onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -156,12 +146,7 @@ Future<bool> askConsent(
 }
 
 /// The "Your data" facts: no server of ours, what goes where.
-const yourDataText =
-    'This app has no server of its own. Everything runs on this device, and it is kept here: your '
-    'keys (encrypted), the settings, the chats, the files, the notes and lessons. What you write '
-    'goes only to the providers and servers you connect, with your own key, and only after you '
-    'allow each one. A model on this device sends nothing. Dictation uses your system’s speech '
-    'recognition, which may process the audio on Apple’s or Google’s servers.';
+String get yourDataText => tr('fl.priv.yourData');
 
 /// Settings → App and data → Your data: the facts, the privacy policy, the consents given.
 class PrivacyParts extends StatelessWidget {
@@ -177,20 +162,17 @@ class PrivacyParts extends StatelessWidget {
       builder: (context, _) => Gapped(
         gap: 12,
         children: [
-          const Lead(yourDataText, key: ValueKey('your-data')),
+          Lead(yourDataText, key: const ValueKey('your-data')),
           Text.rich(
             TextSpan(
-              children: [linkSpan(context, 'Privacy policy ↗', () => openLink(privacyPolicyUrl))],
+              children: [linkSpan(context, tr('fl.priv.policy'), () => openLink(privacyPolicyUrl))],
             ),
             key: const ValueKey('privacy-policy'),
             style: bodyText(look, size: 14),
           ),
-          Text(
-            'Allowed to receive your messages',
-            style: bodyText(look, size: 14, weight: FontWeight.w600),
-          ),
+          Text(tr('fl.priv.allowed'), style: bodyText(look, size: 14, weight: FontWeight.w600)),
           if (consent.given.isEmpty)
-            const Lead('Nobody yet: you are asked before the first message to each.')
+            Lead(tr('fl.priv.nobody'))
           else
             for (final g in consent.given)
               Row(
@@ -199,12 +181,12 @@ class PrivacyParts extends StatelessWidget {
                   Expanded(child: Text(g.name, style: bodyText(look, size: 14))),
                   const SizedBox(width: 8),
                   Semantics(
-                    label: 'Withdraw the consent for ${g.name}',
+                    label: tr('fl.priv.withdrawFor', {'name': g.name}),
                     excludeSemantics: true,
                     button: true,
                     child: AppButton(
                       key: ValueKey('withdraw-${g.key}'),
-                      label: 'Withdraw',
+                      label: tr('fl.priv.withdraw'),
                       small: true,
                       onPressed: () => consent.withdraw(g.key),
                     ),

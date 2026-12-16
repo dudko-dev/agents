@@ -25,6 +25,7 @@ import 'package:dudko_agent_flutter_llamadart/dudko_agent_flutter_llamadart.dart
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../app/i18n.dart' show tr;
 import '../device_models.dart';
 
 /// The folder of the models under the app's support directory.
@@ -56,7 +57,7 @@ class ModelNotOnDeviceError extends NamedError {
   @override
   String get name => 'ModelNotOnDeviceError';
   @override
-  String get message => 'This model is not on this device yet: download it first.';
+  String get message => tr('fl.llama.notHere');
 }
 
 /// The client of a load without consent: it never makes a request.
@@ -177,9 +178,7 @@ class _DemoLlamaRuntime extends OnDeviceRuntime {
   bool get supported => _host.supported;
 
   @override
-  String get unsupportedMessage =>
-      'This device has no llama.cpp engine: it runs on 64-bit Android, iOS, macOS, Linux and '
-      'Windows.';
+  String get unsupportedMessage => tr('fl.llama.unsupported');
 
   // A device without an engine is refused by the engine package's runtime (it is given
   // `supported` below), not a second time here.

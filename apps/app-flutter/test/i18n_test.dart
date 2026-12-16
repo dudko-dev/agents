@@ -1,0 +1,369 @@
+// The app's own words in 33 languages (`lib/app/i18n.dart`, the catalogs `tool/gen_i18n.mjs`
+// generates from apps/app/src/i18n and i18n/*.json): every key in every language with the same
+// placeholders and the language's plural forms, the device's language matched as the web app
+// matches it, the start-up option and the setting over it, the shell drawn at 320 px in every
+// language with nothing overflowing, the direction, and no English left in what a person reads.
+
+import 'dart:io';
+
+import 'package:dudko_agent_app/app/i18n.dart';
+import 'package:dudko_agent_app/app/i18n/all.g.dart' show appWordCatalogs;
+import 'package:dudko_agent_app/app/screens.dart' show LanguageSelect;
+import 'package:dudko_agent_app/demo_app.dart';
+import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sembast/sembast_memory.dart' hide Finder;
+
+/// `Intl.PluralRules(tag).resolvedOptions().pluralCategories` for whole numbers, as the generator
+/// checks them.
+Set<String> _categories(String tag) => switch (tag) {
+  'ru' || 'uk' || 'be' || 'pl' || 'cs' || 'sk' => {'one', 'few', 'many', 'other'},
+  'hr' || 'sr' || 'sr-Latn' || 'ro' => {'one', 'few', 'other'},
+  'fr' ||
+  'it' ||
+  'es' ||
+  'pt' ||
+  'ca' ||
+  'es-419' ||
+  'pt-BR' ||
+  'fr-CA' => {'one', 'many', 'other'},
+  _ => {'one', 'other'},
+};
+
+final _placeholder = RegExp(r'\{(\w+)\}');
+
+Set<String> _placeholders(Object value) => {
+  for (final text in value is Map ? value.values.cast<String>() : [value as String])
+    for (final m in _placeholder.allMatches(text)) m.group(1)!,
+};
+
+void main() {
+  group('catalogs', () {
+    test('the 33 languages are the chat\'s, in the web app\'s order', () {
+      expect(appLocales, agentLabelLocales);
+      expect(appLocales, hasLength(33));
+      expect(appLocaleNames.keys, appLocales);
+      expect(appLocalesUnreviewed, {'ht', 'qu', 'gn'});
+    });
+
+    test('every key in every language, with English\'s placeholders', () {
+      final en = appWordCatalogs['en']!;
+      expect(en.length, greaterThan(600));
+      for (final tag in appLocales) {
+        final words = appWordCatalogs[tag]!;
+        expect(words.keys.toSet(), en.keys.toSet(), reason: tag);
+        for (final key in en.keys) {
+          expect(_placeholders(words[key]!), _placeholders(en[key]!), reason: '$tag $key');
+        }
+      }
+    });
+
+    test('a plural key has exactly the language\'s forms', () {
+      final en = appWordCatalogs['en']!;
+      final plurals = [
+        for (final e in en.entries)
+          if (e.value is Map) e.key,
+      ];
+      expect(plurals, contains('fl.bk.byte'));
+      for (final tag in appLocales) {
+        for (final key in plurals) {
+          final forms = appWordCatalogs[tag]![key];
+          expect(forms, isA<Map<String, String>>(), reason: '$tag $key');
+          expect((forms! as Map).keys.toSet(), _categories(tag), reason: '$tag $key');
+        }
+      }
+    });
+
+    test('a translated language says its own words, not English\'s', () {
+      final en = appWordCatalogs['en']!;
+      for (final tag in appLocales.where((t) => t != 'en')) {
+        final words = appWordCatalogs[tag]!;
+        final own = [
+          for (final k in en.keys.where((k) => k.startsWith('fl.')))
+            if (words[k] is String && words[k] == en[k] && (en[k]! as String).contains(' ')) k,
+        ];
+        // A few lines are the same in every language (a model's name, "Ollama, LM Studio, ...").
+        expect(own.length, lessThan(6), reason: '$tag repeats English: $own');
+      }
+    });
+
+    tearDown(() => setAppLanguage('en'));
+
+    test('tr / trn fill placeholders and pick the language\'s plural form', () {
+      setAppLanguage('ru');
+      expect(trn('fl.bk.byte', 1), '1 байт');
+      expect(trn('fl.bk.byte', 3), '3 байта');
+      expect(trn('fl.bk.byte', 5), '5 байт');
+      expect(tr('fl.modelWaits', {'model': 'M', 'provider': 'P'}), contains('M'));
+      setAppLanguage('de');
+      expect(tr('set.language'), 'Sprache');
+      setAppLanguage('xx');
+      expect(appLanguage, 'en');
+      expect(tr('set.language'), 'Language');
+    });
+  });
+
+  group('the device\'s language', () {
+    test('matched as the web app matches it', () {
+      const cases = {
+        'en-US': 'en',
+        'en_GB': 'en',
+        'ru-RU': 'ru',
+        'de-AT': 'de',
+        'es-ES': 'es',
+        'es-MX': 'es-419',
+        'es-US': 'es-419',
+        'pt-PT': 'pt',
+        'pt-BR': 'pt-BR',
+        'fr-FR': 'fr',
+        'fr-CA': 'fr-CA',
+        'sr-Cyrl-RS': 'sr',
+        'sr-Latn-RS': 'sr-Latn',
+        'sr-ME': 'sr-Latn',
+        'sr': 'sr',
+        'sh': 'sr-Latn',
+        'no': 'nb',
+        'nn-NO': 'nb',
+        'nb-NO': 'nb',
+        'ht-HT': 'ht',
+        'qu-PE': 'qu',
+        'gn-PY': 'gn',
+      };
+      for (final e in cases.entries) {
+        expect(matchAppLocale(e.key), e.value, reason: e.key);
+      }
+      expect(matchAppLocale('ja-JP'), isNull);
+      expect(matchAppLocale('not a tag'), isNull);
+    });
+
+    test('the first one the app has, else the nearest, else English', () {
+      expect(detectAppLocale(['ja-JP', 'uk-UA', 'en-US']), 'uk');
+      expect(detectAppLocale(['ja-JP', 'bs-BA']), 'hr');
+      expect(detectAppLocale(['mk-MK']), 'bg');
+      expect(detectAppLocale(['eu-ES']), 'es');
+      expect(detectAppLocale(['ja-JP', 'zh-CN']), 'en');
+      expect(detectAppLocale(const []), 'en');
+    });
+
+    test('the setting until one is picked is the device\'s', () {
+      final device = deviceLanguage;
+      addTearDown(() => deviceLanguage = device);
+      deviceLanguage = () => 'el';
+      expect(DemoSettings(const {}).lang, 'el');
+      expect(DemoSettings(const {'lang': 'pl'}).lang, 'pl');
+    });
+  });
+
+  group('direction', () {
+    test('none of the 33 is written right to left; one that is would lay out from the right', () {
+      for (final tag in appLocales) {
+        expect(appTextDirection(tag), TextDirection.ltr, reason: tag);
+      }
+      for (final tag in ['ar', 'he', 'fa', 'ur', 'ar-EG']) {
+        expect(isRtlLanguage(tag), isTrue, reason: tag);
+        expect(appTextDirection(tag), TextDirection.rtl, reason: tag);
+      }
+    });
+
+    test('Material\'s words: the language\'s, English\'s where Material has none', () {
+      expect(materialLocaleOf('ru'), const Locale('ru'));
+      expect(materialLocaleOf('pt-BR'), const Locale('pt', 'BR'));
+      expect(materialLocaleOf('sr-Latn').scriptCode, 'Latn');
+      for (final tag in ['ht', 'qu', 'gn']) {
+        expect(materialLocaleOf(tag), const Locale('en'), reason: tag);
+      }
+    });
+  });
+
+  group('the shell in every language', () {
+    var dbs = 0;
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder.first);
+      await tester.pump();
+      await tester.tap(finder.first);
+      await settle(tester);
+    }
+
+    Future<void> page(
+      WidgetTester tester, {
+      Map<String, Object?> settings = const {},
+      Map<String, String> options = const {},
+      bool key = false,
+    }) async {
+      tester.view.physicalSize = const Size(320, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      addTearDown(() => setAppLanguage('en'));
+      final db = (await tester.runAsync(
+        () => databaseFactoryMemory.openDatabase('i18n-${dbs++}'),
+      ))!;
+      final vault = MemoryVaultForTests();
+      await tester.runAsync(() async {
+        if (key) {
+          await ProviderCredentialStore(
+            vault,
+          ).saveKey(ref: 'google', providerType: 'google', apiKey: 'a-test-key');
+        }
+        await SettingsStore(db).save(DemoSettings(settings));
+      });
+      await tester.pumpWidget(
+        DemoApp(
+          key: UniqueKey(),
+          deps: DemoDeps(
+            db: db,
+            vault: vault,
+            mcp: McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth'),
+            options: options,
+            openLink: (_) async {},
+          ),
+        ),
+      );
+      await settle(tester);
+    }
+
+    testWidgets('the `lang` start-up option and the setting pick the language', (tester) async {
+      await page(tester, options: const {'lang': 'de'});
+      expect(appLanguage, 'de');
+      expect(find.text(appWordCatalogs['de']!['fl.onbTitle']! as String), findsWidgets);
+
+      await page(tester, settings: const {'lang': 'ru'});
+      expect(appLanguage, 'ru');
+      expect(find.text(appWordCatalogs['ru']!['fl.onbTitle']! as String), findsWidgets);
+      final material = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      expect(material.locale, const Locale('ru'));
+    });
+
+    testWidgets('picked in Settings → App and data, the whole shell follows', (tester) async {
+      await page(tester, key: true);
+      await tap(tester, find.byKey(const ValueKey('open-settings')));
+      await tap(tester, find.byKey(const ValueKey('tab-app')));
+      expect(find.text('LANGUAGE'), findsWidgets);
+      final picker = find.byKey(const ValueKey('select-lang'));
+      expect(tester.widget<LanguageSelect>(picker).names.keys, appLocales);
+      tester.widget<LanguageSelect>(picker).onChanged('fr');
+      await settle(tester);
+      expect(appLanguage, 'fr');
+      expect(
+        find.text((appWordCatalogs['fr']!['set.language']! as String).toUpperCase()),
+        findsWidgets,
+      );
+      expect(find.text('LANGUAGE'), findsNothing);
+    });
+
+    for (final tag in appLocales) {
+      testWidgets('$tag at 320 px: start, Connect, every Settings tab - nothing overflows', (
+        tester,
+      ) async {
+        await page(tester, settings: {'lang': tag});
+        expect(appLanguage, tag);
+        expect(tester.takeException(), isNull, reason: '$tag start');
+        await tap(tester, find.byKey(const ValueKey('provider-google')));
+        expect(tester.takeException(), isNull, reason: '$tag connect');
+
+        await page(tester, settings: {'lang': tag}, key: true);
+        await tap(tester, find.byKey(const ValueKey('open-settings')));
+        for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'voice', 'app']) {
+          final found = find.byKey(ValueKey('tab-$tab'));
+          if (found.evaluate().isEmpty) continue;
+          await tap(tester, found);
+          expect(tester.takeException(), isNull, reason: '$tag $tab');
+        }
+      });
+    }
+  });
+
+  group('no English left', () {
+    // A string literal handed straight to something a person reads. A pragmatic scan: what it
+    // finds is either moved to the catalogs (`tr`) or named here, with why.
+    final sink = RegExp(
+      r'''(?:\bText\(\s*|\b(?:tooltip|labelText|hintText|helperText|semanticLabel|semanticsLabel|'''
+      r'''title|label|message|hint|subtitle|text|placeholder|description|errorText|confirm|'''
+      r'''cancel)\s*:\s*)(?:const\s+)?(['"])((?:\\.|(?!\1).)*)\1''',
+    );
+    final interpolation = RegExp(r'\$\{[^}]*\}|\$\w+');
+    final word = RegExp('[A-Za-z]{3,}');
+
+    /// file → the start of each literal allowed there.
+    const allowed = <String, List<String>>{
+      // Text the MODEL reads (tool descriptions, instructions), never shown: English on purpose,
+      // as the web app's.
+      'lib/app/helpers.dart': [
+        'The strongest model available',
+        'The cheapest capable model',
+        r'${on(o.provider',
+      ],
+      'lib/files/pdf.dart': [r'$begin The rest', r'$begin The whole text'],
+      'lib/memory/tools.dart': ['Keep a short note', 'Forget one of your notes'],
+      'lib/search/tools.dart': [
+        'Search the text of',
+        'Search the user',
+        'Read a message of an earlier',
+      ],
+      'lib/settings/demo_settings.dart': ['Answer from tool results', 'provider'],
+      // The brand, in every language.
+      'lib/demo_app.dart': ['AI Agent by dudko.dev'],
+      // Placeholders that are addresses, keys or code, the same in every language.
+      'lib/settings/agent_settings_panel.dart': ['en.wikipedia.org', 'AIza'],
+      'lib/settings/model_panel.dart': ['http://127.0.0.1', 'https://agent.example.com', 'token'],
+      // Models' own names.
+      'lib/search/device/catalog.dart': ['multilingual-e5-small'],
+      'lib/decisions/decision_catalog.dart': ['mDeBERTa-v3 XNLI'],
+      'lib/pictures/picture_catalog.dart': ['LCM-Dreamshaper v7'],
+      'lib/speech/stt_catalog.dart': [
+        'Whisper base',
+        'Whisper small',
+        'Moonshine base',
+        'Parakeet',
+        'Canary',
+        'Nemotron',
+      ],
+      'lib/tts/tts_catalog.dart': ['Supertonic', 'Kokoro', 'Kitten TTS', 'Phonon'],
+      // Interpolations whose words are `tr` / `labels.t` inside.
+      'lib/app/roles_screen.dart': [r'${named ? '],
+      'lib/app/search_ui.dart': [r' ${r.host}'],
+      'lib/device_models_panel.dart': [r'${labels.t('],
+    };
+
+    test('every literal a person reads goes through tr, or is named here', () {
+      final found = <String>[];
+      final used = <String>{};
+      final files = Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart'));
+      for (final file in files) {
+        final path = file.path.replaceAll(r'\', '/');
+        final src = file.readAsStringSync();
+        for (final m in sink.allMatches(src)) {
+          final text = m.group(2)!;
+          if (!word.hasMatch(text.replaceAll(interpolation, ''))) continue;
+          final allow = (allowed[path] ?? const []).where(text.startsWith);
+          if (allow.isNotEmpty) {
+            used.add('$path ${allow.first}');
+            continue;
+          }
+          final line = '\n'.allMatches(src.substring(0, m.start)).length + 1;
+          found.add('$path:$line: $text');
+        }
+      }
+      expect(found, isEmpty, reason: 'English a person reads, not through tr()');
+      // An entry nothing matches any more is taken out.
+      final stale = [
+        for (final e in allowed.entries)
+          for (final start in e.value)
+            if (!used.contains('${e.key} $start')) '${e.key} $start',
+      ];
+      expect(stale, isEmpty);
+    });
+  });
+}

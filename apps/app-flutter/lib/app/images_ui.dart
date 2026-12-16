@@ -14,46 +14,33 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
 import 'images.dart';
+import 'i18n.dart';
 
 /// The app's words (`img.*`), the demo's where the app names what is not here.
-const imagesTitle = 'Images';
-const imagesLead =
-    'The assistant can make pictures with an image model of a connected provider. Each picture is '
-    'paid for with your key.';
-const imagesLeadOff =
-    'The assistant can make pictures with an image model of a connected provider (each picture '
-    'paid for with your key).';
-const imagesNone =
-    'None of the connected providers can make images here. Google AI and OpenAI can.';
-const imagesPicturesNote =
-    'Ask me: once per chat, the assistant asks whether to generate an image (it uses this key’s '
-    'image quota) or to draw it as SVG.';
-const imagesNoReferences =
-    'This image model works from words alone: it cannot use a photo you attach, so a picture of '
-    'you will not look like you.';
-String imagesReferences(String provider) =>
-    'For a picture of you or of something you show (an attached photo, a picture in your files), '
-    'the assistant sends that picture to $provider with the prompt, so that the result looks like '
-    'it.';
-String imagesNoModel(String provider) => 'This $provider key lists no image model.';
+String get imagesTitle => tr('img.title');
+String get imagesLead => tr('img.lead');
+String get imagesLeadOff => tr('fl.img.leadOff');
+String get imagesNone => tr('fl.img.none');
+String get imagesPicturesNote => tr('img.picturesNote');
+String get imagesNoReferences => tr('img.noReferences');
+String imagesReferences(String provider) => tr('img.references', {'provider': provider});
+String imagesNoModel(String provider) => tr('img.noModel', {'provider': provider});
 
 /// The app's `img.leadDevice`.
-String imagesLeadDevice(String model) =>
-    'The assistant makes pictures with $model on this device. It runs here: free, and offline once '
-    'the model is downloaded.';
+String imagesLeadDevice(String model) => tr('img.leadDevice', {'model': model});
 
 /// The app's `img.deviceNoteCpu`, as this app shows the picture's progress (its Stop is the
 /// chat's).
-String imagesDeviceNote(String model) =>
-    'Pictures are made by $model on this device: the description is not sent anywhere, and it is '
-    'free. A picture is 512 × 512 pixels and takes a few minutes; the chat’s Stop stops it.';
+String imagesDeviceNote(String model) => tr('fl.img.deviceNote', {'model': model});
 
 /// The app's `img.picturesNoteDevice`.
-const imagesPicturesNoteDevice =
-    'Ask me: once per chat, the assistant asks whether to generate an image (made on this device, '
-    'free) or to draw it as SVG.';
+String get imagesPicturesNoteDevice => tr('img.picturesNoteDevice');
 
-const _pictureLabel = {'ask': 'Ask me', 'generate': 'Always generate', 'draw': 'Always draw'};
+Map<String, String> get _pictureLabel => {
+  'ask': tr('img.picturesAsk'),
+  'generate': tr('img.picturesGenerate'),
+  'draw': tr('img.picturesDraw'),
+};
 
 /// Settings → Images.
 class ImagesSection extends StatelessWidget {
@@ -130,7 +117,7 @@ class ImagesSection extends StatelessWidget {
             size: 16,
           ),
           if (able.isEmpty && device == null)
-            const AppNote(imagesNone, key: ValueKey('image-none'))
+            AppNote(imagesNone, key: const ValueKey('image-none'))
           else
             Gapped(
               gap: 12,
@@ -140,30 +127,30 @@ class ImagesSection extends StatelessWidget {
                   children: [
                     DeviceOptionPicker(
                       id: 'image',
-                      label: 'Provider',
+                      label: tr('chat.provider'),
                       value: onDevice ? '' : p ?? '',
                       options: [
-                        const SelectOption('', 'Off'),
+                        SelectOption('', tr('img.off')),
                         for (final id in able) SelectOption(id, nameOf(id)),
                       ],
                       onChanged: onProvider,
                       device: device,
                     ),
                     if (able.isEmpty && !onDevice)
-                      const AppNote(imagesNone, key: ValueKey('image-none')),
+                      AppNote(imagesNone, key: const ValueKey('image-none')),
                     if (p != null && pick != null && auto != null)
                       attached([
                         Gapped(
                           gap: 6,
                           children: [
-                            label('Image model'),
+                            label(tr('img.model')),
                             SelectBox<String>(
                               key: const ValueKey('image-model'),
                               app: true,
                               value: pick.chosen ? pick.model.id : '',
-                              semanticLabel: 'Image model',
+                              semanticLabel: tr('img.model'),
                               options: [
-                                SelectOption('', 'Automatic: ${auto.model.label}'),
+                                SelectOption('', tr('img.auto', {'model': auto.model.label})),
                                 for (final m in candidates)
                                   SelectOption(
                                     m.id,
@@ -198,11 +185,11 @@ class ImagesSection extends StatelessWidget {
                   Semantics(
                     key: const ValueKey('image-pictures'),
                     container: true,
-                    label: 'When I ask for a picture',
+                    label: tr('img.pictures'),
                     child: Gapped(
                       gap: 0,
                       children: [
-                        label('When I ask for a picture'),
+                        label(tr('img.pictures')),
                         Wrap(
                           spacing: 20,
                           children: [

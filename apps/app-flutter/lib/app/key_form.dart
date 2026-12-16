@@ -16,6 +16,7 @@ import 'controls.dart';
 import 'providers.dart';
 import 'providers.g.dart';
 import 'unsaved.dart';
+import 'i18n.dart';
 
 /// `.field`: the label (550) above its control, 6 px apart; a `.hint` under it.
 class AppField extends StatelessWidget {
@@ -45,7 +46,7 @@ class RevealButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    final label = shown ? 'Hide' : 'Show';
+    final label = shown ? tr('key.hide') : tr('key.show');
     return Tooltip(
       message: label,
       child: Semantics(
@@ -124,7 +125,7 @@ class _KeyFormState extends State<KeyForm> {
     if (_busy) return;
     final key = _key.trim();
     if (key.isEmpty) {
-      setState(() => _error = 'Fill in this field.');
+      setState(() => _error = tr('key.required'));
       return;
     }
     setState(() {
@@ -153,14 +154,14 @@ class _KeyFormState extends State<KeyForm> {
         gap: 14,
         children: [
           AppField(
-            label: page?.keyLabel ?? 'API key',
+            label: page?.keyLabel ?? tr('key.apiKey'),
             child: TextBox(
               key: const ValueKey('key-input'),
               app: true,
               value: _key,
               obscure: !_shown,
               placeholder: page?.keyPlaceholder,
-              semanticLabel: page?.keyLabel ?? 'API key',
+              semanticLabel: page?.keyLabel ?? tr('key.apiKey'),
               keyboardType: TextInputType.visiblePassword,
               enabled: !_busy,
               onChanged: (v) => setState(() {
@@ -176,24 +177,24 @@ class _KeyFormState extends State<KeyForm> {
           ),
           if (p.regions.isNotEmpty)
             AppField(
-              label: 'Region',
-              hint: 'A key works only in the region where it was made.',
+              label: tr('key.region'),
+              hint: tr('key.regionHint'),
               child: SelectBox<String>(
                 key: const ValueKey('key-region'),
                 app: true,
-                semanticLabel: 'Region',
+                semanticLabel: tr('key.region'),
                 value: _region ?? p.regions.first.value,
                 options: [for (final r in p.regions) SelectOption(r.value, r.label)],
                 onChanged: _busy ? null : (v) => setState(() => _region = v),
               ),
             ),
           if (page != null)
-            LinkLine('Where to get a key ↗', size: 15, onTap: () => widget.onOpenLink(page.keyUrl)),
-          Text(
-            'To check the key, the app asks the provider for its list of models. Then the key is '
-            'stored encrypted on this device.',
-            style: look.text(size: 14, color: look.muted),
-          ),
+            LinkLine(
+              '${tr('key.getKey')} ↗',
+              size: 15,
+              onTap: () => widget.onOpenLink(page.keyUrl),
+            ),
+          Text(tr('fl.keyNote'), style: look.text(size: 14, color: look.muted)),
           if (_error != null)
             Semantics(
               liveRegion: true,
@@ -207,7 +208,7 @@ class _KeyFormState extends State<KeyForm> {
             width: double.infinity,
             child: AppButton(
               key: const ValueKey('key-connect'),
-              label: _busy ? 'Checking…' : 'Connect',
+              label: _busy ? tr('key.checking') : tr('key.connect'),
               primary: true,
               onPressed: _busy ? null : () => unawaited(_connect()),
             ),

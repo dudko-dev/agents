@@ -16,6 +16,8 @@ import 'dart:js_interop_unsafe';
 
 import 'package:dudko_agent/dudko_agent.dart';
 
+import '../app/i18n.dart' show tr;
+
 /// The on-device runtime this build has, or null.
 OnDeviceRuntime? deviceRuntime() => PromptApiRuntime();
 
@@ -59,8 +61,7 @@ class PromptApiRuntime extends OnDeviceRuntime {
   bool get supported => _api != null;
 
   @override
-  String get unsupportedMessage =>
-      'This browser has no built-in model (the Prompt API of Chrome and Edge on a desktop).';
+  String get unsupportedMessage => tr('fl.prompt.unsupported');
 
   @override
   Future<OnDeviceSession> load(String modelId, OnDeviceLoadOptions options) async {
@@ -68,7 +69,7 @@ class PromptApiRuntime extends OnDeviceRuntime {
     if (api == null) throw UnsupportedError(unsupportedMessage);
     final state = await api.callMethod<JSPromise<JSAny?>>('availability'.toJS).toDart;
     if (state.isA<JSString>() && (state as JSString).toDart == 'unavailable') {
-      throw UnsupportedError('The browser says its built-in model cannot run on this device.');
+      throw UnsupportedError(tr('fl.prompt.cannotRun'));
     }
     final report = options.onProgress;
     final create = JSObject();
@@ -81,7 +82,7 @@ class PromptApiRuntime extends OnDeviceRuntime {
             final loaded = ev['loaded'];
             if (!loaded.isA<JSNumber>()) return;
             final share = (loaded as JSNumber).toDartDouble.clamp(0.0, 1.0);
-            report(OnDeviceLoadProgress(share, 'Downloading the browser model'));
+            report(OnDeviceLoadProgress(share, tr('fl.prompt.downloading')));
           }).toJS,
         );
       }).toJS;

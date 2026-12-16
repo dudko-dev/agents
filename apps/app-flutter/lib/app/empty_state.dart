@@ -7,13 +7,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../settings/look.dart';
 import 'controls.dart';
+import 'i18n.dart';
 
 /// The app's three things to try (`chat.try1`..`chat.try3`).
-const chatSuggestions = [
-  'How many days are left until the end of the year?',
-  'Sort this list and remove the duplicates: pear, apple, fig, apple, kiwi, pear',
-  'Help me write a polite reply that declines an invitation',
-];
+List<String> get chatSuggestions => [tr('chat.try1'), tr('chat.try2'), tr('chat.try3')];
 
 class ChatEmptyState extends StatelessWidget {
   const ChatEmptyState({super.key, required this.onPick, this.enabled = true});
@@ -43,15 +40,14 @@ class ChatEmptyState extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(
-                    'How can I help?',
+                    tr('chat.emptyTitle'),
                     textAlign: TextAlign.center,
                     style: look.text(size: 22, weight: FontWeight.w700).copyWith(height: 1.5),
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Ask in any language. For exact answers, like sums, dates or tidying a list, I can '
-                  'run a small program.',
+                  tr('chat.emptyLead'),
                   textAlign: TextAlign.center,
                   style: look.text(color: look.muted).copyWith(height: 1.5),
                 ),

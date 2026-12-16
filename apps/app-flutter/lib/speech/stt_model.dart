@@ -13,22 +13,23 @@ import '../search/device/model.dart';
 import 'stt_catalog.dart';
 import 'stt_engine.dart';
 import 'wav.dart';
+import '../app/i18n.dart';
 
 /// Why a transcription on this device failed, in the app's words (`od.stt*`).
-const odSttMissing = 'the model is not on this device (download it in Settings → Voice)';
-const odSttFailed = 'the model on this device could not run (the browser may be short of memory)';
-const odSttTimeout = 'the model on this device took too long and was stopped';
+String get odSttMissing => tr('fl.stt.missing');
+String get odSttFailed => tr('fl.stt.failed');
+String get odSttTimeout => tr('od.sttTimeout');
 
 /// The demo's own: a recording in a format the demo cannot decode (it has no decoder of
 /// compressed audio, the app has the browser's).
-const odSttFormat = 'the recording is not a WAV file, which the model on this device needs';
+String get odSttFormat => tr('fl.stt.format');
 
 /// A failure of a transcription on this device: [reason] in the app's words.
 class DeviceSttError implements Exception {
   const DeviceSttError(this.reason);
   final String reason;
   @override
-  String toString() => 'Speech to text did not work: $reason';
+  String toString() => tr('voice.failed', {'reason': reason});
 }
 
 /// One speech model on the device: its files and its runtime.
@@ -59,12 +60,12 @@ class DeviceSpeechController extends DeviceFilesController {
     required AbortSignal signal,
   }) async {
     // Chosen and gone: said at once, never a provider instead.
-    if (status.phase == 'missing') throw const DeviceSttError(odSttMissing);
+    if (status.phase == 'missing') throw DeviceSttError(odSttMissing);
     final Float32List samples;
     try {
       samples = decodeWav(audio);
     } on UnsupportedAudio {
-      throw const DeviceSttError(odSttFormat);
+      throw DeviceSttError(odSttFormat);
     }
     final engine = _engine ??= engineOf(model, await theStore());
     try {
@@ -78,7 +79,7 @@ class DeviceSpeechController extends DeviceFilesController {
       if (e.kind == 'missing') {
         _engine = null;
         lost();
-        throw const DeviceSttError(odSttMissing);
+        throw DeviceSttError(odSttMissing);
       }
       throw DeviceSttError(e.kind == 'timeout' ? odSttTimeout : odSttFailed);
     }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../app/i18n.dart';
 import 'catalog.dart';
 import 'download.dart';
 import 'engine.dart';
@@ -24,7 +25,7 @@ E5Engine deviceEngine(DeviceEmbeddingModel model, ModelFileStore store) =>
 bool deviceRuntimeOffered() => deviceRuntimeHere();
 
 /// The runtime's part of the consent: it comes with the app.
-const deviceRuntimeNote = 'Its runtime, ONNX Runtime, comes with the app.';
+String get deviceRuntimeNote => tr('fl.od.runtimeApp');
 
 /// Where the files are kept, as the consent says it.
-const deviceKeptWhere = 'kept in the app’s storage on this device';
+String get deviceKeptWhere => tr('fl.od.keptApp');

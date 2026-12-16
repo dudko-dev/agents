@@ -18,87 +18,60 @@ import 'device/device_ui.dart';
 import 'embed.dart';
 import 'semantic.dart';
 import 'vectors.dart';
+import '../app/i18n.dart';
 
 // ── the app's words (`ks.sem*`) ──
 
-const semLead =
-    'Also finds what you mean, not only the words you type: “the invoice from the plumber” can '
-    'find a note about “payment for the pipe repair”. It needs a connected provider that makes '
-    'embeddings, or a model downloaded to this device, and it is off until you turn it on.';
-const semOn = 'Search by meaning';
-const semNoProvider =
-    'None of your connected providers makes embeddings here (Google, OpenAI, OpenRouter and Qwen '
-    'do). Connect one of them to turn this on; search by words works as it is.';
-const semModel = 'Embedding model';
-String semNoModel(String provider) => '$provider lists no embedding model for this key.';
-String semNoAuto(String provider) =>
-    'No model of $provider is chosen automatically here (only a paid one made for many '
-    'languages, with room for a long part, would be): choose one to turn this on.';
-String semUnread(String provider) =>
-    'The embedding models of $provider could not be read just now: nothing is sent until they '
-    'are. Search by words works as it is.';
-String semOffProvider(String provider) =>
-    'Search by meaning turned itself off: $provider, which made the vectors, is no longer '
-    'connected or can no longer make them. Nothing was sent to another provider, and the vectors '
-    'were deleted. Turn it on again to choose who makes them.';
+String get semLead => tr('ks.semLead');
+String get semOn => tr('ks.semTitle');
+String get semNoProvider => tr('ks.semNoProvider');
+String get semModel => tr('ks.semModel');
+String semNoModel(String provider) => tr('ks.semNoModel', {'provider': provider});
+String semNoAuto(String provider) => tr('ks.semNoAuto', {'provider': provider});
+String semUnread(String provider) => tr('ks.semUnread', {'provider': provider});
+String semOffProvider(String provider) => tr('ks.semOffProvider', {'provider': provider});
 String semOffModel(String provider, String model) =>
-    'Search by meaning turned itself off: $model is no longer in the list of models of $provider. '
-    'Nothing was sent to another model, and the vectors were deleted. Turn it on again to choose '
-    'a model.';
-const semOffUnsaved =
-    'Search by meaning turned itself off: no provider was saved to make the vectors. Nothing was '
-    'sent to another provider, and the vectors were deleted. Turn it on again to choose who makes '
-    'them.';
+    tr('ks.semOffModel', {'provider': provider, 'model': model});
+String get semOffUnsaved => tr('ks.semOffUnsaved');
 String semSends(String provider, String model) =>
-    'On, the text of your indexed files and chats is sent to $provider ($model) with your key, a '
-    'few parts at a time, and turned into vectors - lists of numbers that stand for the meaning. '
-    'Each search sends its query too. The vectors stay on this device; a backup does not carry '
-    'them (they are made again from the text). Off deletes them.';
+    tr('ks.semSends', {'provider': provider, 'model': model});
 String semSwitchAsk(String provider, String model) =>
-    'Switch to $provider ($model)? The text of your whole index is sent to it again with your '
-    'key, and the vectors made so far are deleted.';
-const semSwitch = 'Switch and send again';
-String semCost(String tokens, String cost) =>
-    'To send for what the index holds now: about $tokens tokens, about $cost at the provider’s '
-    'list price.';
-String semCostUnknown(String tokens) =>
-    'To send for what the index holds now: about $tokens tokens.';
+    tr('ks.semSwitchAsk', {'provider': provider, 'model': model});
+String get semSwitch => tr('ks.semSwitch');
+String semCost(String tokens, String cost) => tr('ks.semCost', {'tokens': tokens, 'cost': cost});
+String semCostUnknown(String tokens) => tr('ks.semCostUnknown', {'tokens': tokens});
 String semProgress(int embedded, int chunks) =>
-    'Parts of the index with vectors: $embedded of $chunks.';
-const _stateText = {
-  'starting': 'Starts when a chat is open.',
-  'building': 'Making vectors, a few parts at a time…',
-  'waiting': 'The provider’s per-minute limit was reached: trying again in a minute.',
-  'done': 'Ready: the whole index is searched by meaning too.',
-  'paused': 'Stopped: nothing is sent until you resume (or open the app again).',
-  'full':
-      'The cap of ${EmbeddingLimits.maxVectors} vectors is reached: the rest of the index is '
-      'searched by words only.',
+    tr('ks.semProgress', {'embedded': embedded, 'chunks': chunks});
+Map<String, String> get _stateText => {
+  'starting': tr('ks.semStarting'),
+  'building': tr('ks.semBuilding'),
+  'waiting': tr('ks.semWaiting'),
+  'done': tr('ks.semDone'),
+  'paused': tr('ks.semPaused'),
+  'full': tr('ks.semFull', {'max': EmbeddingLimits.maxVectors}),
 };
-String semFailed(String reason) => 'Stopped: $reason Search by words works as before.';
-const semFailure = {
-  'refused': 'the provider refused the key.',
-  'quota': 'the provider’s quota was reached.',
-  'no-balance': 'the account has no balance left.',
-  'not-offered': 'this model is not available to this key.',
-  'network': 'the provider did not answer.',
-  'unusable':
-      'the model sent vectors that cannot be kept (another size than asked for, or than the ones '
-      'kept): choose another embedding model.',
-  'failed': 'the provider’s answer could not be used.',
-  'device-missing': 'the model is not on this device any more.',
-  'device-failed': 'the model on this device could not run (the browser may be short of memory).',
+String semFailed(String reason) => tr('ks.semFailed', {'reason': reason});
+Map<String, String> get semFailure => {
+  'refused': tr('ks.semFail.refused'),
+  'quota': tr('ks.semFail.quota'),
+  'no-balance': tr('ks.semFail.noBalance'),
+  'not-offered': tr('ks.semFail.notOffered'),
+  'network': tr('ks.semFail.network'),
+  'unusable': tr('ks.semFail.unusable'),
+  'failed': tr('ks.semFail.failed'),
+  'device-missing': tr('ks.semFail.deviceMissing'),
+  'device-failed': tr('ks.semFail.deviceFailed'),
   // The demo's own: the consent before anything goes to a provider (`privacy/`).
-  'consent':
-      'this provider is not allowed to receive your text (Settings → App and data → Your data).',
+  'consent': tr('fl.sem.consent'),
 };
-const semQueryFailed = 'The last search could not use meaning, so it searched by words only.';
+String get semQueryFailed => tr('ks.semQueryFailed');
 String semSent(String tokens, {required bool about}) =>
-    'Sent from this page so far: ${about ? 'about ' : ''}$tokens tokens.';
+    tr(about ? 'ks.semSentAbout' : 'ks.semSent', {'tokens': tokens});
 
 /// A count of tokens as the app writes it (`Intl.NumberFormat` compact, one decimal): 999,
 /// 1.2K, 12.3K, 1.5M.
 String compactTokens(int n) {
+  if (trCompact(n) case final s?) return s;
   String one(double v, String unit) {
     final r = (v * 10).round() / 10;
     return '${r == r.roundToDouble() ? r.round() : r}$unit';
@@ -356,7 +329,7 @@ class _SemanticSearchState extends State<SemanticSearch> {
                   _ => semOffProvider(w.nameOf(stopped.provider ?? '')),
                 }),
               // No provider that embeds: said - and the model on this device is still offered.
-              if (able.isEmpty) const AppNote(semNoProvider, key: ValueKey('semantic-unable')),
+              if (able.isEmpty) AppNote(semNoProvider, key: ValueKey('semantic-unable')),
               if (!unable)
                 Gapped(
                   gap: 8,
@@ -364,20 +337,20 @@ class _SemanticSearchState extends State<SemanticSearch> {
                     Gapped(
                       gap: 6,
                       children: [
-                        label('Provider'),
+                        label(tr('chat.provider')),
                         SelectBox<String>(
                           key: const ValueKey('semantic-provider'),
                           app: true,
                           value: shown ?? '',
-                          semanticLabel: 'Provider',
+                          semanticLabel: tr('chat.provider'),
                           options: [
-                            if (shown == null) const SelectOption('', 'Choose a provider…'),
+                            if (shown == null) SelectOption('', tr('fl.sem.chooseProvider')),
                             for (final id in [
                               if (provider != null && !able.contains(provider)) provider,
                               ...able,
                             ])
                               SelectOption(id, w.nameOf(id)),
-                            if (device != null) const SelectOption(deviceProvider, odTitle),
+                            if (device != null) SelectOption(deviceProvider, odTitle),
                           ],
                           onChanged: (id) {
                             if (id.isEmpty) return;
@@ -398,7 +371,7 @@ class _SemanticSearchState extends State<SemanticSearch> {
                               value: _pending || chosenDevice ? device.model.id : '',
                               semanticLabel: semModel,
                               options: [
-                                if (!chosenDevice && !_pending) const SelectOption('', pickChoose),
+                                if (!chosenDevice && !_pending) SelectOption('', pickChoose),
                                 SelectOption(
                                   device.model.id,
                                   deviceRowText(device.model, device.status, chosen: chosenDevice),
@@ -469,7 +442,9 @@ class _SemanticSearchState extends State<SemanticSearch> {
                                 if (!on || pick == null)
                                   SelectOption(
                                     '',
-                                    auto != null ? 'Automatic: ${auto.model.label}' : 'Choose here',
+                                    auto != null
+                                        ? tr('img.auto', {'model': auto.model.label})
+                                        : tr('tiers.chooseHere'),
                                   ),
                                 for (final m in candidates)
                                   SelectOption(
@@ -505,7 +480,7 @@ class _SemanticSearchState extends State<SemanticSearch> {
                           Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: AppButton(
-                              label: 'Refresh',
+                              label: tr('tiers.refresh'),
                               onPressed: () => w.onRefresh(provider),
                             ),
                           ),
@@ -566,7 +541,10 @@ class _SemanticSearchState extends State<SemanticSearch> {
                               w.onTurnOn(provider, pick.model.id);
                             },
                     ),
-                    AppButton(label: 'Cancel', onPressed: () => setState(() => _draft = null)),
+                    AppButton(
+                      label: tr('common.cancel'),
+                      onPressed: () => setState(() => _draft = null),
+                    ),
                   ],
                 ),
               if (on && !unable && draft == null)
@@ -593,7 +571,7 @@ class _SemanticSearchState extends State<SemanticSearch> {
                         ),
                         key: const ValueKey('semantic-state-failed'),
                       ),
-                    if (progress.queryFailed) const AppNote(semQueryFailed),
+                    if (progress.queryFailed) AppNote(semQueryFailed),
                     if (progress.sentTokens > 0)
                       Text(
                         semSent(compactTokens(progress.sentTokens), about: progress.estimated),
@@ -601,11 +579,11 @@ class _SemanticSearchState extends State<SemanticSearch> {
                         style: small,
                       ),
                     if (progress.state == 'building' || progress.state == 'waiting')
-                      _action('semantic-stop', 'Stop', w.onStop),
+                      _action('semantic-stop', tr('pdf.scanStop'), w.onStop),
                     if (progress.state == 'paused')
-                      _action('semantic-resume', 'Resume', w.onResume),
+                      _action('semantic-resume', tr('ks.semResume'), w.onResume),
                     if (progress.state == 'failed')
-                      _action('semantic-retry', 'Try again', w.onRetry),
+                      _action('semantic-retry', tr('ks.semRetry'), w.onRetry),
                   ],
                 ),
             ],

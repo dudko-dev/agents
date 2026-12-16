@@ -12,6 +12,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart'
     show agentLabelLocales, chatPresetIds, credentialOriginOf, thinkingChoices;
 import 'package:sembast/sembast.dart';
 
+import '../app/i18n.dart' show deviceLanguage;
 import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
 import '../distribution.dart';
@@ -251,7 +252,10 @@ class DemoSettings {
 
   /// The message box holds 4,000 characters; a longer text becomes a file.
   bool get messageLimit => _v('messageLimit');
-  String get lang => _v('lang');
+
+  /// The language of the app's words and the chat's labels: the one picked, else the device's
+  /// (`detectAppLocale` over its preferred languages), else English.
+  String get lang => (_set['lang'] as String?) ?? deviceLanguage();
   String get skin => _v('skin');
 
   /// A preset of the chat's look; 'default' = none.

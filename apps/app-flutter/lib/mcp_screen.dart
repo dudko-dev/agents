@@ -10,6 +10,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'app/i18n.dart';
 
 /// Opens a server's link (URL mode) in the browser, on the person's tap only.
 Future<void> openElicitationLink(Uri url) async {
@@ -28,11 +29,7 @@ class McpScreen extends StatelessWidget {
     final t = AgentChatTheme.of(context);
     return Scaffold(
       backgroundColor: t.bg,
-      appBar: AppBar(
-        backgroundColor: t.bg,
-        foregroundColor: t.fg,
-        title: const Text('MCP servers'),
-      ),
+      appBar: AppBar(backgroundColor: t.bg, foregroundColor: t.fg, title: Text(tr('mcp.title'))),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, box) {
@@ -101,7 +98,7 @@ class _TryToolState extends State<_TryTool> {
     try {
       args = jsonDecode(_args.text);
     } catch (_) {
-      setState(() => _result = 'The arguments are not JSON.');
+      setState(() => _result = tr('fl.try.notJson'));
       return;
     }
     setState(() {
@@ -112,7 +109,7 @@ class _TryToolState extends State<_TryTool> {
       final out = await tool.execute!(args, ToolCallOptions(toolCallId: 'try'));
       if (mounted) setState(() => _result = out is String ? out : jsonEncode(out));
     } catch (e) {
-      if (mounted) setState(() => _result = 'Failed: ${errorMessage(e)}');
+      if (mounted) setState(() => _result = tr('fl.try.failed', {'error': errorMessage(e)}));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -147,14 +144,14 @@ class _TryToolState extends State<_TryTool> {
               children: [
                 Semantics(
                   header: true,
-                  child: Text('Try a tool', style: t.text(weight: FontWeight.w700)),
+                  child: Text(tr('fl.try.title'), style: t.text(weight: FontWeight.w700)),
                 ),
                 SizedBox(height: t.gap(8)),
                 DropdownButtonFormField<String>(
                   initialValue: tool,
                   isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Tool',
+                  decoration: InputDecoration(
+                    labelText: tr('fl.try.tool'),
                     isDense: true,
                     border: OutlineInputBorder(),
                   ),
@@ -172,8 +169,8 @@ class _TryToolState extends State<_TryTool> {
                   controller: _args,
                   maxLines: 3,
                   style: t.text(mono: true),
-                  decoration: const InputDecoration(
-                    labelText: 'Arguments (JSON)',
+                  decoration: InputDecoration(
+                    labelText: tr('fl.try.args'),
                     isDense: true,
                     border: OutlineInputBorder(),
                   ),
@@ -182,7 +179,7 @@ class _TryToolState extends State<_TryTool> {
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: ChatButton(
-                    label: _busy ? 'Calling…' : 'Call',
+                    label: _busy ? tr('fl.try.calling') : tr('fl.try.call'),
                     filled: true,
                     onPressed: tool == null || _busy ? null : _call,
                   ),

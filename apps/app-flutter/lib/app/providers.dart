@@ -7,6 +7,7 @@
 import '../settings/demo_settings.dart';
 import '../settings/models.dart';
 import 'providers.g.dart';
+import 'i18n.dart';
 
 /// What kind of thing a provider is.
 enum ProviderKind { cloud, ownServer, device, backend }
@@ -14,18 +15,28 @@ enum ProviderKind { cloud, ownServer, device, backend }
 class DemoProvider {
   const DemoProvider({
     required this.id,
-    required this.name,
-    required this.blurb,
+    String name = '',
+    this.nameKey,
+    required this.blurbKey,
     required this.kind,
     required this.modelId,
     this.regions = const [],
-  });
+  }) : _name = name;
 
   final String id;
-  final String name;
+  final String _name;
 
-  /// The start screen's line under the name (`prov.*` of the app).
-  final String blurb;
+  /// The key of its name in the app's words (null: a brand's name, [name] as given).
+  final String? nameKey;
+
+  /// The key of the start screen's line under the name (`prov.*` of the app).
+  final String blurbKey;
+
+  /// Its name, in the app's language for one the app names.
+  String get name => nameKey == null ? _name : tr(nameKey!);
+
+  /// The start screen's line under the name, in the app's language.
+  String get blurb => tr(blurbKey);
   final ProviderKind kind;
 
   /// The entry a click on "Use for the chat" picks (a cloud provider's own: its id).
@@ -62,7 +73,7 @@ class DemoProvider {
   };
 
   /// The connect screen's title (`key.title`: "Connect {provider}").
-  String get connectTitle => 'Connect $name';
+  String get connectTitle => tr('key.title', {'provider': name});
 }
 
 ModelOption? modelOf(String id) {
@@ -84,31 +95,31 @@ List<DemoProvider> demoProviders({required bool device, bool server = true}) => 
     DemoProvider(
       id: p.id,
       name: p.label,
-      blurb: p.blurb,
+      blurbKey: p.blurbKey,
       kind: ProviderKind.cloud,
       modelId: p.id,
       regions: p.regions,
     ),
-  const DemoProvider(
+  DemoProvider(
     id: 'own-server',
-    name: 'Your server (OpenAI-compatible)',
-    blurb: 'Your own OpenAI-compatible server.',
+    nameKey: 'prov.localName',
+    blurbKey: 'srv.rowBlurb',
     kind: ProviderKind.ownServer,
     modelId: ownServerModelOptionId,
   ),
   if (device)
-    const DemoProvider(
+    DemoProvider(
       id: 'device',
-      name: 'Chat on this device',
-      blurb: 'A model that runs on this device. No key; it is downloaded once, when you ask.',
+      nameKey: 'prov.webllmName',
+      blurbKey: 'fl.prov.deviceBlurb',
       kind: ProviderKind.device,
       modelId: deviceModelOptionId,
     ),
   if (server)
     const DemoProvider(
       id: 'backend',
-      name: 'A server (agent backend)',
-      blurb: 'An agent on a server that speaks agent-protocol: its models, tools and limits.',
+      nameKey: 'fl.prov.backendName',
+      blurbKey: 'fl.prov.backendBlurb',
       kind: ProviderKind.backend,
       modelId: serverModelOptionId,
     ),

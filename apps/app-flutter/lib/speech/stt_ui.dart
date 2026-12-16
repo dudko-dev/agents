@@ -19,54 +19,38 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'stt_catalog.dart';
 import 'stt_model.dart';
+import '../app/i18n.dart';
 
 // ── the app's words ──
 
-const odSttModel = 'Model on this device';
-const _where = 'Settings → App and data';
+String get odSttModel => tr('img.deviceModel');
+String get _where => '${tr('set.title')} → ${tr('set.tabApp')}';
 
 /// The app's `od.sttNote` (Whisper, told the app's language).
-String odSttNote(String language) =>
-    'Your voice is turned into text by Whisper on this device: the recording is not sent, and it '
-    'is free; the text then goes to the chat’s model like anything you type. Whisper is told the '
-    'app’s language ($language) and does not detect another: to dictate in another language, '
-    'switch the app’s language ($_where) or choose a provider. Whisper base is quicker; Whisper '
-    'small makes fewer mistakes (in Russian about half as many) but is three times the download '
-    'and the work.';
-String odSttNoteEnglish(String model) =>
-    'Your voice is turned into text by $model on this device: the recording is not sent, and it '
-    'is free; the text then goes to the chat’s model like anything you type. $model understands '
-    'English only: for another language, choose another model or a provider.';
+String odSttNote(String language) => tr('od.sttNote', {'language': language, 'where': _where});
+String odSttNoteEnglish(String model) => tr('od.sttNoteEnglish', {'model': model});
 String odSttNoteGiven(String model, String language) =>
-    'Your voice is turned into text by $model on this device: the recording is not sent, and it '
-    'is free; the text then goes to the chat’s model like anything you type. $model is told the '
-    'app’s language ($language) and does not detect another: to dictate in another language, '
-    'switch the app’s language ($_where) or choose a provider.';
-String odSttNoteAuto(String model) =>
-    'Your voice is turned into text by $model on this device: the recording is not sent, and it '
-    'is free; the text then goes to the chat’s model like anything you type. $model finds the '
-    'language by itself, among those its row lists.';
-const odMessagesNote =
-    'A voice message is kept as a file of your workspace and transcribed on this device before '
-    'the assistant plans its answer: the recording stays here, its text goes to the chat’s model.';
+    tr('od.sttNoteGiven', {'model': model, 'language': language, 'where': _where});
+String odSttNoteAuto(String model) => tr('od.sttNoteAuto', {'model': model});
+String get odMessagesNote => tr('od.messagesNote');
 String odDeleteAskVoice(String model, String size) =>
-    'Delete $model ($size) from this device? Speech to text on this device stops until you '
-    'download it again - no provider takes over.';
+    tr('od.deleteAskVoice', {'model': model, 'size': size});
 
 /// The languages a model understands, as its card says them (`od.englishOnly`,
 /// `od.languagesMany`, `od.languages`).
 String odLanguagesOf(DeviceSpeechModel m) {
   final l = m.languages;
-  if (l == null) return 'About 100 languages';
-  if (m.englishOnly) return 'English only';
-  return 'Languages: ${listOf(l.map(languageName).toList())}';
+  if (l == null) return tr('od.languagesMany');
+  if (m.englishOnly) return tr('od.englishOnly');
+  return tr('od.languages', {'list': listOf(l.map(languageName).toList())});
 }
 
 /// A list as the app's English writes it (`Intl.ListFormat('en', {type: 'conjunction'})`):
-/// "A", "A and B", "A, B, and C".
+/// "A", "A and B", "A, B, and C"; in another language its items between commas.
 String listOf(List<String> items) => switch (items) {
   [] => '',
   [final a] => a,
+  _ when appLanguage != 'en' => items.join(', '),
   [final a, final b] => '$a and $b',
   _ => '${items.sublist(0, items.length - 1).join(', ')}, and ${items.last}',
 };
@@ -84,7 +68,19 @@ const _languageNames = {
   'ko': 'Korean', 'hi': 'Hindi', 'zh': 'Chinese', 'vi': 'Vietnamese', 'he': 'Hebrew', 'th': 'Thai',
   'id': 'Indonesian',
 };
-String languageName(String code) => _languageNames[code] ?? code;
+
+/// The languages' own names, for a language the app's interface does not have.
+const _ownNames = {
+  'no': 'Norsk', 'et': 'Eesti', 'lv': 'Latviešu', 'lt': 'Lietuvių', 'mt': 'Malti', //
+  'sl': 'Slovenščina', 'ar': 'العربية', 'ja': '日本語', 'ko': '한국어', 'hi': 'हिन्दी',
+  'zh': '中文', 'vi': 'Tiếng Việt', 'he': 'עברית', 'th': 'ไทย', 'id': 'Bahasa Indonesia',
+};
+
+/// A language's name: in English as the app's English says it; in another language as that
+/// language names itself (no `Intl.DisplayNames` in Dart).
+String languageName(String code) => appLanguage == 'en'
+    ? _languageNames[code] ?? code
+    : appLocaleNames[code] ?? _ownNames[code] ?? _languageNames[code] ?? code;
 
 /// What Settings says happens to the voice with [m] on this device, in [locale].
 String deviceSttNote(DeviceSpeechModel m, String locale) {
@@ -294,7 +290,7 @@ class _SttPickerState extends State<SttPicker> {
                   ...w.able,
                 ])
                   SelectOption(id, w.nameOf(id)),
-                if (d != null) const SelectOption('device', odTitle),
+                if (d != null) SelectOption('device', odTitle),
               ],
               onChanged: (id) {
                 if (id.isNotEmpty) _chooseProvider(id);
@@ -312,7 +308,7 @@ class _SttPickerState extends State<SttPicker> {
                   value: _pending ?? chosen?.model.id ?? '',
                   semanticLabel: odSttModel,
                   options: [
-                    if (chosen == null && _pending == null) const SelectOption('', pickChoose),
+                    if (chosen == null && _pending == null) SelectOption('', pickChoose),
                     for (final c in _controllers)
                       SelectOption(
                         c.model.id,

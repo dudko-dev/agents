@@ -7,6 +7,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../../app/i18n.dart' show appLanguage, trn;
 import '../embed.dart' show embeddingTokens;
 
 /// Where every model file comes from (the app's `MODEL_HOST`).
@@ -171,7 +172,11 @@ String formatModelSize(int bytes) {
     return s.replaceAllMapped(RegExp(r'^(\d+)(\d{3})'), (m) => '${m[1]},${m[2]}');
   }
 
-  if (bytes < 1024) return bytes == 1 ? '1 byte' : '$bytes bytes';
+  if (bytes < 1024) {
+    return appLanguage == 'en'
+        ? (bytes == 1 ? '1 byte' : '$bytes bytes')
+        : trn('fl.bk.byte', bytes);
+  }
   if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} kB';
   if (bytes < 1024 * 1024 * 1024) return '${one(bytes / (1024 * 1024))} MB';
   return '${one(bytes / (1024 * 1024 * 1024))} GB';

@@ -20,6 +20,7 @@ import 'package:http/http.dart' as http;
 
 import 'images.dart' show ImageKeyStore;
 import 'words.dart' show providerErrorText;
+import 'i18n.dart';
 
 /// 'transcription' (speech to text) | 'speech' (text to speech) - the app's `VoiceKind`.
 typedef VoiceKind = String;
@@ -71,17 +72,10 @@ const openaiVoices = [
   'alloy', 'ash', 'coral', 'echo', 'fable', 'nova', 'onyx', 'sage', 'shimmer', //
 ];
 
-const sttCostOpenai =
-    'OpenAI bills by the minute of audio: about \$0.003 (gpt-4o-mini-transcribe) to \$0.006 '
-    '(gpt-4o-transcribe, whisper-1).';
-const sttCostGoogle =
-    'Google bills the audio as input tokens of the model (about 25 a second); a free-tier key has '
-    'a daily limit.';
-const ttsCostOpenai =
-    'OpenAI bills by the text read: about \$0.015 a minute (gpt-4o-mini-tts), \$15 per million '
-    'characters (tts-1).';
-const ttsCostGoogle =
-    'Google bills the speech as output tokens of the model; a free-tier key has a daily limit.';
+String get sttCostOpenai => tr('voice.sttCostOpenai');
+String get sttCostGoogle => tr('voice.sttCostGoogle');
+String get ttsCostOpenai => tr('voice.ttsCostOpenai');
+String get ttsCostGoogle => tr('voice.ttsCostGoogle');
 
 final _googleTranscribes = RegExp(r'^gemini-[\w.-]*transcribe');
 final _googleSpeaks = RegExp(r'^gemini-[\w.-]*-tts\b');
@@ -235,23 +229,21 @@ typedef VoiceChoice = ({String provider, String modelId, String label, String vo
 
 /// "Reading aloud did not work: …" - the reason in the app's words (`voiceErrorText`), never the
 /// provider's text, which can quote the key. The core's media models say only the status.
-String readFailedText(Object error) => 'Reading aloud did not work: ${voiceReason(error)}';
+String readFailedText(Object error) => tr('voice.readFailed', {'reason': voiceReason(error)});
 
 /// A provider's voice the person did not allow to receive the answer's text: nothing was sent.
-String readNotAllowed(String provider) =>
-    'Reading aloud did not start: $provider was not allowed to receive the text.';
+String readNotAllowed(String provider) => tr('fl.voice.readNotAllowed', {'provider': provider});
 
 /// "Speech to text did not work: …" (`voice.failed`) - the reason in the app's words, never the
 /// provider's text.
-String dictationFailedText(Object error) => 'Speech to text did not work: ${voiceReason(error)}';
+String dictationFailedText(Object error) => tr('voice.failed', {'reason': voiceReason(error)});
 
 /// A provider the person did not allow to receive a dictation: the recording was not sent.
 String dictationNotAllowed(String provider) =>
-    'Dictation did not start: $provider was not allowed to receive the recording.';
+    tr('fl.voice.dictNotAllowed', {'provider': provider});
 
 /// Dictation through a provider with nothing connected that turns speech into text any more.
-const dictationNoProvider =
-    'Speech to text did not work: no provider that turns speech into text is connected.';
+String get dictationNoProvider => tr('fl.voice.noProvider');
 
 /// Dictation through the provider's speech-to-text (`transcribeWith`): the recording to text by
 /// THAT provider's model, its key read from the vault at the call and bound to it; one call,

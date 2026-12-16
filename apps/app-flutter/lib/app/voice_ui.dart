@@ -22,105 +22,86 @@ import '../speech/stt_ui.dart';
 import '../tts/tts_ui.dart';
 import 'controls.dart';
 import 'voice.dart';
+import 'i18n.dart';
 
-const voiceTitle = 'Voice';
-const voiceLead = 'Speak instead of typing, and listen to the answers.';
-const sttTitle = 'Speech to text';
-const sttNone = 'None of your providers turns speech into text here (Google and OpenAI do).';
-String sttSends(String provider) =>
-    'A recording goes to $provider with your key, only when you use the microphone. It is not '
-    'kept on this device unless you send it as a voice message.';
-const dictationLabel = 'Dictation: the microphone in the message box';
-const engineLabel = 'Recognised by';
-String engineProviderLabel(String provider) => '$provider, with your key';
+String get voiceTitle => tr('voice.title');
+String get voiceLead => tr('voice.lead');
+String get sttTitle => tr('voice.stt');
+String get sttNone => tr('fl.voice.sttNone');
+String sttSends(String provider) => tr('voice.sttSends', {'provider': provider});
+String get dictationLabel => tr('voice.dictation');
+String get engineLabel => tr('voice.engine');
+String engineProviderLabel(String provider) => tr('voice.engineProvider', {'provider': provider});
 
 /// No speech recognition of the platform here (Linux, a browser without one): dictation is
 /// recorded and sent to the speech-to-text provider, or there is none.
-const noRecognitionNote =
-    'There is no speech recognition of its own here that the app can use: dictation records your '
-    'voice and sends it to the speech-to-text provider above.';
-const noDictationNote =
-    'There is no speech recognition here that the app can use: connect a provider that turns '
-    'speech into text (Google or OpenAI) for dictation.';
-const messagesLabel = 'Voice messages';
-String messagesNote(String provider) =>
-    '$provider turns a voice message into text before the assistant reads it; the recording is '
-    'kept with your files.';
-const readTitle = 'Read aloud';
-const readLabel = 'A Listen button on each answer';
-const readByLabel = 'Read by';
-const readDeviceLabel = "This device's voices (free)";
-String readProviderLabel(String provider) => 'A voice of $provider';
-String readSends(String provider) =>
-    "The answer's text goes to $provider with your key each time you press Listen.";
+String get noRecognitionNote => tr('fl.voice.noRecognition');
+String get noDictationNote => tr('fl.voice.noDictation');
+String get messagesLabel => tr('voice.messages');
+String messagesNote(String provider) => tr('voice.messagesNote', {'provider': provider});
+String get readTitle => tr('voice.readTitle');
+String get readLabel => tr('voice.read');
+String get readByLabel => tr('voice.readBy');
+String get readDeviceLabel => tr('voice.readDevice');
+String readProviderLabel(String provider) => tr('voice.readProvider', {'provider': provider});
+String readSends(String provider) => tr('voice.readSends', {'provider': provider});
 
 /// Who recognises dictation on this platform, and where the voice goes - the app's
 /// "The browser's own speech service" on the web; the device's own elsewhere.
 typedef Recognition = ({String name, String note});
 
-const browserRecognition = (
-  name: "The browser's own speech service",
-  note:
-      "With the browser's service your voice goes to the browser's maker - Google in Chrome, "
-      'Apple in Safari - not to a provider you connected.',
-);
-const deviceRecognition = (
-  name: "This device's own speech service",
-  note:
-      "With the device's service your voice may go to the maker of its speech recognition - "
-      'Google on Android, Apple on an iPhone, iPad or Mac, Microsoft on Windows - not to a '
-      'provider you connected.',
-);
+Recognition get browserRecognition =>
+    (name: tr('voice.engineBrowser'), note: tr('voice.engineBrowserNote'));
+Recognition get deviceRecognition =>
+    (name: tr('fl.voice.deviceEngine'), note: tr('fl.voice.deviceEngineNote'));
 
-/// The words about the device's voices: the browser's (the app's) or a device's.
+/// The words about the device's voices: the browser's (the app's) or a device's - each the key of
+/// its text in the app's words, read in the app's language.
 class DeviceVoiceWords {
   const DeviceVoiceWords({
-    required this.defaultVoice,
-    required this.noVoice,
-    required this.note,
-    required this.cannotRead,
+    required this.defaultVoiceKey,
+    required this.noVoiceKey,
+    required this.noteKey,
+    required this.cannotReadKey,
   });
 
+  final String defaultVoiceKey;
+  final String noVoiceKey;
+  final String noteKey;
+  final String cannotReadKey;
+
   /// "Automatic: …" when no voice of the language is known.
-  final String defaultVoice;
+  String get defaultVoice => tr(defaultVoiceKey);
 
   /// The device has voices, none of the language.
-  final String noVoice;
+  String get noVoice => tr(noVoiceKey);
 
   /// Where the text goes with the device's voices.
-  final String note;
+  String get note => tr(noteKey);
 
   /// The device cannot read aloud at all: why, and what is left.
-  final String cannotRead;
+  String get cannotRead => tr(cannotReadKey);
 }
 
 const browserVoiceWords = DeviceVoiceWords(
-  defaultVoice: "the browser's default",
-  noVoice: 'This browser has no voice for this language: answers are read with its default voice.',
-  note:
-      "Most of the browser's voices are on this device and work offline; an online one (marked) "
-      "sends the text to the browser's maker.",
-  cannotRead: "This browser cannot read aloud. Choose a provider's voice, or another browser.",
+  defaultVoiceKey: 'voice.voiceDefault',
+  noVoiceKey: 'voice.noDeviceVoice',
+  noteKey: 'voice.readDeviceNote',
+  cannotReadKey: 'voice.cannotRead',
 );
 const deviceVoiceWords = DeviceVoiceWords(
-  defaultVoice: "the device's default",
-  noVoice: 'This device has no voice for this language: answers are read with its default voice.',
-  note:
-      "Most of this device's voices work offline; an online one (marked) sends the text to the "
-      "voice's maker.",
-  cannotRead: "This device cannot read aloud. Choose a provider's voice.",
+  defaultVoiceKey: 'fl.voice.deviceDefault',
+  noVoiceKey: 'fl.voice.deviceNoVoice',
+  noteKey: 'fl.voice.deviceNote',
+  cannotReadKey: 'fl.voice.deviceCannotRead',
 );
 
 /// Linux without speech-dispatcher's `spd-say`: no voice of the device the app can drive.
 const linuxVoiceWords = DeviceVoiceWords(
-  defaultVoice: "the device's default",
-  noVoice: 'This device has no voice for this language: answers are read with its default voice.',
-  note:
-      "The device's voices are speech-dispatcher's (spd-say): they read on this device, and "
-      'most work offline.',
-  cannotRead:
-      'This device has no voices the app can read with: install speech-dispatcher (spd-say) '
-      "for them. Until then a provider's voice reads the answers.",
+  defaultVoiceKey: 'fl.voice.deviceDefault',
+  noVoiceKey: 'fl.voice.deviceNoVoice',
+  noteKey: 'fl.voice.linuxNote',
+  cannotReadKey: 'fl.voice.linuxCannotRead',
 );
 
 /// Settings → Voice.
@@ -291,7 +272,7 @@ class VoiceSection extends StatelessWidget {
           value: pick.chosen ? pick.model.id : '',
           semanticLabel: text,
           options: [
-            SelectOption('', 'Automatic: ${auto.model.label}'),
+            SelectOption('', tr('img.auto', {'model': auto.model.label})),
             for (final m in voiceModels(kind, provider, listed))
               SelectOption(m.id, m.label == m.id ? m.id : '${m.label} · ${m.id}'),
           ],
@@ -310,7 +291,7 @@ class VoiceSection extends StatelessWidget {
             stt,
             sttListing,
             sttModel,
-            'Speech-to-text model',
+            tr('voice.sttModel'),
             onSttModel,
             'stt-model',
           );
@@ -340,16 +321,19 @@ class VoiceSection extends StatelessWidget {
       return [
         attached([
           field(
-            'Voice',
+            tr('voice.title'),
             SelectBox<String>(
               key: const ValueKey('device-voice'),
               app: true,
               value: chosen,
-              semanticLabel: 'Voice',
+              semanticLabel: tr('voice.title'),
               options: [
-                SelectOption('', 'Automatic: ${auto?.name ?? deviceWords.defaultVoice}'),
+                SelectOption('', tr('img.auto', {'model': auto?.name ?? deviceWords.defaultVoice})),
                 for (final v in ofLanguage)
-                  SelectOption(v.id, v.localService == false ? '${v.name} · online' : v.name),
+                  SelectOption(
+                    v.id,
+                    v.localService == false ? '${v.name} · ${tr('voice.online')}' : v.name,
+                  ),
               ],
               onChanged: onDeviceVoice,
             ),
@@ -365,13 +349,13 @@ class VoiceSection extends StatelessWidget {
       child: AppSection(
         title: voiceTitle,
         children: [
-          const Lead(voiceLead, size: 16),
+          Lead(voiceLead, size: 16),
           subtitle(sttTitle),
           Gapped(
             gap: 12,
             children: [
               if (sttAble.isEmpty && deviceStt == null)
-                const AppNote(sttNone, key: ValueKey('stt-none'))
+                AppNote(sttNone, key: const ValueKey('stt-none'))
               else
                 SttPicker(
                   label: engineLabel,
@@ -455,7 +439,7 @@ class VoiceSection extends StatelessWidget {
                       ReadByPicker(
                         label: readByLabel,
                         options: [
-                          if (voices != null) const SelectOption('device', readDeviceLabel),
+                          if (voices != null) SelectOption('device', readDeviceLabel),
                           for (final id in ttsAble) SelectOption(id, readProviderLabel(nameOf(id))),
                         ],
                         value: readValue,
@@ -475,17 +459,17 @@ class VoiceSection extends StatelessWidget {
                               tts,
                               ttsListing,
                               ttsModel,
-                              'Text-to-speech model',
+                              tr('voice.ttsModel'),
                               onTtsModel,
                               'tts-model',
                             ),
                             field(
-                              'Voice',
+                              tr('voice.title'),
                               SelectBox<String>(
                                 key: const ValueKey('tts-voice'),
                                 app: true,
                                 value: providerVoice(tts, ttsVoice.isEmpty ? null : ttsVoice),
-                                semanticLabel: 'Voice',
+                                semanticLabel: tr('voice.title'),
                                 options: [
                                   for (final v in ttsDef?.voices ?? const <String>[])
                                     SelectOption(v, v),

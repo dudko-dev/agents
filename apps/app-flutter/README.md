@@ -148,7 +148,7 @@ has (the app's Voice is not here yet):
   `https://agent-demo-apps.dudko.workers.dev/sandbox/v1/<policy>`, with the device's page on
   `https://agent.dudko.dev`. An app's tool calls and sampling requests wait for the same consent
   as a message. Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`), Windows the WebView2 runtime.
-- **App and data**: the language (the chat's 33), the appearance - the app's four looks,
+- **App and data**: the language (the 33 below), the appearance - the app's four looks,
   Standard, Glass (the default), Paper and High contrast, each a combination of the package's
   presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who
   never picked one, and Glass is drawn solid (as Standard) while the system asks for more contrast
@@ -195,6 +195,34 @@ has (the app's Voice is not here yet):
 The settings and the chosen model are kept in the app's database on the device (sembast) and
 come back at the next start (the record is versioned: an older one is read with the new switches
 on, a newer one is not guessed at); a key never is - keys are only in the vault.
+
+## Languages
+
+The whole app - the start screen, the Connect screens, Settings and its tabs, the consents, the
+dialogs and notices, a backup's preview, the models on this device - and the chat speak the web
+app's 33 languages: English, Russian, Ukrainian, Belarusian, Polish, Czech, Slovak, Croatian,
+Serbian (Cyrillic and Latin), Bulgarian, Romanian, Hungarian, German, French, Italian, Spanish,
+Portuguese, Dutch, Danish, Swedish, Norwegian Bokmål, Finnish, Greek, Albanian, Catalan, Turkish,
+Latin American Spanish, Brazilian Portuguese, Canadian French, Haitian Creole, Quechua and
+Guarani. The language is the device's (the first of its languages the app has, matched as the
+web app matches a browser's: `es-MX` is Latin American Spanish, `sr-ME` Serbian in Latin
+letters, `no` Bokmål; else the nearest - Bosnian → Croatian, Macedonian → Bulgarian -, else
+English) until you pick one in Settings → App and data, or the `lang` start-up option names one.
+Haitian Creole, Quechua and Guarani are not reviewed by a native speaker yet. None of the 33 is
+written right to left; the app lays a language that is out from the right (`appTextDirection`).
+Material's own few words (a text field's menu) are English in the three languages Flutter has
+none for.
+
+The words are the web app's (`apps/app/src/i18n`): `tool/gen_i18n.mjs` writes them into
+`lib/app/i18n/*.g.dart` - only the keys the app uses - with the words only this app has, from
+`i18n/<tag>.json` (`fl.*` keys; English in `i18n/en.json`). It refuses a key missing in a
+language, a placeholder that differs from English's, plural forms other than the language's
+(`Intl.PluralRules`) and an `fl.*` key nothing uses. Run it after a change to either (Dart on the
+PATH: it formats what it writes); its `--check` is part of `flutter:gen-check`. In code, `tr('key',
+{'name': value})` and `trn('key', count)` (`lib/app/i18n.dart`); `test/i18n_test.dart` holds every
+language to English's keys, placeholders and plurals, draws the shell in each at 320 px, and
+fails on a literal a person reads that does not go through `tr` (text the MODEL reads - tool
+descriptions, instructions - stays English, as in the web app, and is named there).
 
 ## On the web
 

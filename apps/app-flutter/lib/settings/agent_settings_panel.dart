@@ -22,6 +22,7 @@ import 'agent_config.dart';
 import 'controls.dart';
 import 'demo_settings.dart';
 import 'models.dart';
+import '../app/i18n.dart';
 
 const _tokenBudgets = [0, 20000, 50000, 100000, 250000];
 const _toolCallCaps = [0, 5, 10, 25, 50];
@@ -35,43 +36,6 @@ String shortTokens(int n) {
   }
   return '${n % 1024 == 0 ? n ~/ 1024 : (n / 1000).round()}k';
 }
-
-/// The languages' own names (the app's `LOCALE_META`).
-const languageNames = <String, String>{
-  'en': 'English',
-  'ru': 'Русский',
-  'uk': 'Українська',
-  'be': 'Беларуская',
-  'pl': 'Polski',
-  'cs': 'Čeština',
-  'sk': 'Slovenčina',
-  'hr': 'Hrvatski',
-  'sr': 'Српски',
-  'sr-Latn': 'Srpski (latinica)',
-  'bg': 'Български',
-  'ro': 'Română',
-  'hu': 'Magyar',
-  'de': 'Deutsch',
-  'fr': 'Français',
-  'it': 'Italiano',
-  'es': 'Español (España)',
-  'pt': 'Português (Portugal)',
-  'nl': 'Nederlands',
-  'da': 'Dansk',
-  'sv': 'Svenska',
-  'nb': 'Norsk bokmål',
-  'fi': 'Suomi',
-  'el': 'Ελληνικά',
-  'sq': 'Shqip',
-  'ca': 'Català',
-  'tr': 'Türkçe',
-  'es-419': 'Español (Latinoamérica)',
-  'pt-BR': 'Português (Brasil)',
-  'fr-CA': 'Français (Canada)',
-  'ht': 'Kreyòl ayisyen',
-  'qu': 'Runa Simi',
-  'gn': 'Avañe’ẽ',
-};
 
 /// The groups of the agent's settings, each drawn where its tab puts it.
 enum SettingsGroup { consent, abilities, advanced, memory, chatUi, mcp, skills }
@@ -165,7 +129,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   bool _has(String ref) => widget.savedKeys?.contains(ref) ?? false;
   bool get _checking => widget.savedKeys == null;
-  String _missing(String what) => _checking ? 'checking…' : 'off: needs $what';
+  String _missing(String what) => _checking ? tr('fl.checking') : tr('fl.offNeeds', {'what': what});
 
   void _toggleSkill(String name, bool on) => _set(
     'enabledSkills',
@@ -184,7 +148,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       ),
       SettingsGroup.abilities => KeyedSubtree(
         key: const ValueKey('group-caps'),
-        child: local ? _capabilities(context) : _byServer('What the agent can do'),
+        child: local ? _capabilities(context) : _byServer(tr('fl.caps.title')),
       ),
       SettingsGroup.advanced => KeyedSubtree(
         key: const ValueKey('group-loop'),
@@ -195,7 +159,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         child: local
             // Two sections, as far apart as a tab's sections are.
             ? Gapped(gap: 20, children: [_memory(context), _localSearch()])
-            : _byServer('Memory'),
+            : _byServer(tr('mem.title')),
       ),
       SettingsGroup.chatUi => KeyedSubtree(
         key: const ValueKey('group-chatui'),
@@ -204,15 +168,15 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       SettingsGroup.mcp => KeyedSubtree(key: const ValueKey('group-mcp'), child: _mcp(context)),
       SettingsGroup.skills => KeyedSubtree(
         key: const ValueKey('group-skills'),
-        child: local ? _skills(context) : _byServer('Skills'),
+        child: local ? _skills(context) : _byServer(tr('sk.title')),
       ),
     };
   }
 
   /// What an agent on a server decides itself: the section stays, saying so.
   Widget _byServer(String title, {bool bare = false}) => bare
-      ? const Lead('Set by the server.')
-      : AppSection(title: title, children: const [Lead('Set by the server.')]);
+      ? Lead(tr('fl.setByServer'))
+      : AppSection(title: title, children: [Lead(tr('fl.setByServer'))]);
 
   Widget _switch(
     String key,
@@ -244,29 +208,31 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     final can = widget.remote
         ? const <String>[]
         : [
-            if (s.learning) 'write lessons into its notebook',
+            if (s.learning) tr('fl.can.lessons'),
             if (s.egress)
-              'read the web (${hosts.isEmpty ? 'ANY public https host' : '${hosts.length} allowed host${hosts.length == 1 ? '' : 's'}'})',
-            if (s.helpers && !widget.onDevice) 'start helper agents',
-            if (s.askUser) 'ask you a question with buttons when only you can decide',
+              hosts.isEmpty ? tr('fl.can.webAny') : trn('fl.can.webHosts', hosts.length),
+            if (s.helpers && !widget.onDevice) tr('fl.can.helpers'),
+            if (s.askUser) tr('fl.can.ask'),
           ];
     return AppSection(
-      title: 'Tool consent',
+      title: tr('fl.consent.title'),
       children: [
         ModeSwitch(mode: mode, onChanged: (m) => _set('approvalMode', m)),
         Lead(
           '${switch (mode) {
-            'autopilot' => 'Autopilot: the agent runs every tool on its own. So does an MCP App in the chat: its writes and deletes run without asking (its links, messages and files still ask). A per-tool rule still applies.',
-            'ask-writes' => 'Read-only tools run freely; you approve anything that changes state (a file it writes, a write to your MCP server).',
-            'ask-all' => 'You approve every single tool call.',
-            _ => 'Read-only: changes are refused without asking — the agent can only look.',
-          }} Applied at once, even mid-run.',
+            'autopilot' => tr('fl.consent.autopilot'),
+            'ask-writes' => tr('fl.consent.askWrites'),
+            'ask-all' => tr('fl.consent.askAll'),
+            _ => tr('fl.consent.readOnly'),
+          }} ${tr('fl.consent.atOnce')}',
         ),
         if (!widget.remote)
           Lead(
             can.isEmpty
-                ? 'Beyond its files and your MCP servers’ tools the agent has nothing switched on.'
-                : '${mode == 'autopilot' ? 'Besides its files and your MCP servers’ tools, without asking it may' : 'Besides its files and your MCP servers’ tools it has, under this mode, the means to'}: ${can.join('; ')}. Each is a switch in its tab.',
+                ? tr('fl.consent.nothing')
+                : tr(mode == 'autopilot' ? 'fl.consent.canAuto' : 'fl.consent.canAsk', {
+                    'list': can.join('; '),
+                  }),
           ),
       ],
     );
@@ -281,7 +247,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     final needsGoogleKey = !_checking && !_has(decisionCredentialRef) && s.decision && !byDevice;
     final googleKeyHere = needsGoogleKey && widget.model.credentialRef != decisionCredentialRef;
     return AppSection(
-      title: 'What the agent can do',
+      title: tr('fl.caps.title'),
       children: [
         AppCard(
           child: Gapped(
@@ -289,68 +255,43 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             children: [
               _switch(
                 'helpers',
-                'Let it start helpers (spawn_subagent)',
+                tr('fl.caps.helpers'),
                 s.helpers,
                 widgetKey: const ValueKey('check-helpers'),
-                lead:
-                    'Helper agents: for an independent sub-task the agent starts a helper of its '
-                    'own, from its models and a part of its tools, under the same consent and '
-                    'inside this run’s budget. Each shows in the chat with a Stop button.',
-                state: s.helpers && widget.onDevice ? 'off on a device model' : null,
+                lead: tr('fl.caps.helpersLead'),
+                state: s.helpers && widget.onDevice ? tr('fl.caps.offDevice') : null,
               ),
-              _switch(
-                'askUser',
-                'Let it ask you (ask_user, buttons)',
-                s.askUser,
-                lead:
-                    'When only you can decide, it asks ONE short question with 2-6 options and '
-                    'waits (at most 3 a run, 5 minutes each). Off: it picks the most reasonable '
-                    'reading and says what it assumed.',
-              ),
+              _switch('askUser', tr('fl.caps.ask'), s.askUser, lead: tr('fl.caps.askLead')),
               _switch(
                 'egress',
-                'Let it read the web (web_fetch)',
+                tr('fl.caps.web'),
                 s.egress,
-                lead:
-                    'Off, the agent has no way to make a request of its own. On, it gets one tool, '
-                    'web_fetch, limited to the hosts below.',
+                lead: tr('fl.caps.webLead'),
                 state: !s.egress
                     ? null
                     : s.egressHosts.isEmpty
-                    ? 'on: any host'
-                    : 'on: ${s.egressHosts.length} host${s.egressHosts.length == 1 ? '' : 's'}',
+                    ? tr('fl.caps.webAny')
+                    : trn('fl.caps.webHosts', s.egressHosts.length),
                 stateOn: true,
               ),
               if (s.egress)
                 Field(
-                  label: 'Allowed hosts',
+                  label: tr('fl.caps.hosts'),
                   below: Builder(
                     builder: (context) => Note(
                       '',
-                      spans: [
-                        const TextSpan(text: 'Comma-separated; '),
-                        codeSpan(context, '*.host'),
-                        // A browser cannot pin DNS and reads only what CORS lets it; an app on a
-                        // device has neither limit.
-                        if (kIsWeb) ...[
-                          const TextSpan(
-                            text:
-                                ' covers subdomains. Empty = any public https host — risky in a '
-                                'browser, which cannot pin DNS; keep a list. Only sites that '
-                                'allow cross-origin reads (CORS) answer at all; for the rest hand ',
-                          ),
-                          codeSpan(context, 'egress.fetch'),
-                          const TextSpan(text: ' a gateway.'),
-                        ] else
-                          const TextSpan(
-                            text: ' covers subdomains. Empty = any public https host; keep a list.',
-                          ),
-                      ],
+                      // A browser cannot pin DNS and reads only what CORS lets it; an app on a
+                      // device has neither limit.
+                      spans: withCode(
+                        context,
+                        tr(kIsWeb ? 'fl.caps.hostsNoteWeb' : 'fl.caps.hostsNote'),
+                        const {'wildcard': '*.host', 'fetch': 'egress.fetch'},
+                      ),
                     ),
                   ),
                   child: TextBox(
                     key: const ValueKey('input-egressAllow'),
-                    semanticLabel: 'Allowed hosts',
+                    semanticLabel: tr('fl.caps.hosts'),
                     value: s.egressAllow,
                     placeholder: 'en.wikipedia.org, *.github.com',
                     onChanged: (v) => _set('egressAllow', v),
@@ -358,28 +299,26 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                 ),
               _switch(
                 'decision',
-                byDevice ? 'Use a decision model' : 'Use a decision model ($decisionModelId)',
+                byDevice
+                    ? tr('fl.caps.decisionAny')
+                    : tr('fl.caps.decision', {'model': decisionModelId}),
                 s.decision,
-                lead: byDevice
-                    ? 'A small, fast model answers the agent’s closed questions - does a message '
-                          'need a plan, is the work done - and leaves them to the chat’s model when '
-                          'it is not sure. Never used for consent.'
-                    : 'When a step fails or reports a blocker, the question "carry on, finish or '
-                          'revise?" goes first to Google’s small decision model; its answer is used '
-                          'only at a probability of 0.8 or more. Never used for consent.',
+                lead: byDevice ? tr('fl.caps.decisionLeadDevice') : tr('fl.caps.decisionLead'),
                 state: !s.decision
                     ? null
                     : widget.onDevice
-                    ? 'off on a device model'
+                    ? tr('fl.caps.offDevice')
                     : byDevice
-                    ? (e.decisionOnDevice ? 'on: on this device' : 'off: the model is not here')
+                    ? (e.decisionOnDevice
+                          ? tr('fl.caps.decisionOnDevice')
+                          : tr('fl.caps.decisionNotHere'))
                     : e.decision
-                    ? 'on: Google'
+                    ? tr('fl.caps.decisionOn')
                     : s.fastAnswers
-                    ? 'off: no replanner to ask'
+                    ? tr('fl.caps.noReplanner')
                     : e.decisionNeedsGoogleModel
-                    ? 'off: needs a Google model in use'
-                    : _missing('a Google key'),
+                    ? tr('fl.caps.needsGoogleModel')
+                    : _missing(tr('fl.caps.aGoogleKey')),
                 stateOn: e.decision || e.decisionOnDevice,
               ),
               if (s.decision && !widget.onDevice && widget.decisions != null) widget.decisions!,
@@ -393,26 +332,24 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
                             credentials: widget.credentials,
                             credentialRef: decisionCredentialRef,
                             providerType: 'google',
-                            label: 'Google AI Studio key (decision model)',
+                            label: tr('fl.caps.googleKey'),
                             placeholder: 'AIza…',
                             onChange: (_) => widget.onKeyChange?.call(),
                           ),
                           Note(
                             '',
                             spans: [
-                              const TextSpan(
-                                text: 'Kept in this device’s vault, sent only to Google. ',
-                              ),
+                              TextSpan(text: '${tr('fl.caps.googleKeyNote')} '),
                               linkSpan(
                                 context,
-                                'Get a key →',
+                                tr('fl.getKey'),
                                 () => widget.onOpenLink?.call('https://aistudio.google.com/apikey'),
                               ),
                             ],
                           ),
                         ],
                       )
-                    : const Lead('To switch it on, connect Google AI in Providers.'),
+                    : Lead(tr('fl.caps.connectGoogle')),
             ],
           ),
         ),
@@ -424,7 +361,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   Widget _memory(BuildContext context) {
     final facts = widget.facts;
-    if (facts == null) return _byServer('Memory');
+    if (facts == null) return _byServer(tr('mem.title'));
     // The app's Settings → Memory (`MemorySection`): one switch for the notes and the lessons.
     return ListenableBuilder(
       listenable: facts,
@@ -448,30 +385,14 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     final on = _s.localSearch;
     return AppSection(
       key: const ValueKey('local-search'),
-      title: "The memory's index of your files and chats",
+      title: tr('ks.title'),
       children: [
         // The app's `p.muted`: body size, muted (`ks.lead`, `ks.scans`).
-        const Lead(
-          "The assistant can find things in your workspace's text files (notes, Markdown, CSV, "
-          'JSON, HTML), in the text of PDFs you attached and in your past chats, without being '
-          'told where they are. The index it searches lives on this device only and costs '
-          'nothing: only what a search finds goes to the model that answers, like the rest of the '
-          'chat. Files over ${SearchLimits.maxFileBytes ~/ 1024 ~/ 1024} MB are left out.',
-          size: 16,
-        ),
+        Lead(tr('ks.lead', {'max': SearchLimits.maxFileBytes ~/ 1024 ~/ 1024}), size: 16),
         // The app's words but its last clause: pages are not read as pictures here (yet).
-        const Lead(
-          'A scanned PDF has no text, so it is not in this search.',
-          key: ValueKey('local-search-scans'),
-          size: 16,
-        ),
-        _switch('localSearch', 'Search my files and chats', on),
-        if (!on)
-          const AppNote(
-            key: ValueKey('local-search-off'),
-            'Off: the assistant cannot search your files and chats, and the index is deleted from '
-            'this device. Turn it on to build it again.',
-          ),
+        Lead(tr('fl.ks.scans'), key: const ValueKey('local-search-scans'), size: 16),
+        _switch('localSearch', tr('ks.on'), on),
+        if (!on) AppNote(key: ValueKey('local-search-off'), tr('ks.off')),
         if (on && widget.semantic != null) widget.semantic!,
       ],
     );
@@ -480,9 +401,9 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Future<void> _forgetAll(BuildContext context, FactsStore facts) async {
     final go = await confirmDialog(
       context,
-      title: 'Forget everything',
-      text: 'Forget every note and every lesson the assistant keeps? This cannot be undone.',
-      confirm: 'Forget everything',
+      title: tr('mem.forgetAll'),
+      text: tr('mem.forgetAllConfirm'),
+      confirm: tr('mem.forgetAll'),
       danger: true,
     );
     if (!go) return;
@@ -503,10 +424,10 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     final modelWindow = widget.model.contextWindow;
     final columns = MediaQuery.sizeOf(context).width < 480 ? 1 : 2;
     final thinking = Field(
-      label: 'Thinking',
+      label: tr('tune.thinking'),
       child: SelectBox<String>(
         key: const ValueKey('select-thinking'),
-        semanticLabel: 'Thinking',
+        semanticLabel: tr('tune.thinking'),
         value: s.thinking,
         options: [
           for (final c in settingsThinkingChoices) SelectOption(c, c == 'off' ? 'default' : c),
@@ -527,59 +448,60 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
     return Gapped(
       gap: 12,
       children: [
-        if (widget.remote)
-          const Lead(
-            'The budgets, the steps and the window: set by the server. The thinking level goes '
-            'with each message.',
-          ),
+        if (widget.remote) Lead(tr('fl.loop.remote')),
         FieldGrid(
           columns: columns,
           children: [
             thinking,
             if (!widget.remote) ...[
               Field(
-                label: 'Tokens / run',
+                label: tr('fl.loop.tokens'),
                 child: SelectBox<int>(
                   key: const ValueKey('select-maxTotalTokens'),
-                  semanticLabel: 'Tokens / run',
+                  semanticLabel: tr('fl.loop.tokens'),
                   value: s.maxTotalTokens,
                   options: [
                     for (final n in {..._tokenBudgets, s.maxTotalTokens})
-                      SelectOption(n, n > 0 ? shortTokens(n) : 'unlimited'),
+                      SelectOption(n, n > 0 ? shortTokens(n) : tr('fl.loop.unlimited')),
                   ],
                   onChanged: (v) => _set('maxTotalTokens', v),
                 ),
               ),
               Field(
-                label: 'Tool calls / run',
+                label: tr('fl.loop.toolCalls'),
                 child: SelectBox<int>(
                   key: const ValueKey('select-maxToolCalls'),
-                  semanticLabel: 'Tool calls / run',
+                  semanticLabel: tr('fl.loop.toolCalls'),
                   value: s.maxToolCalls,
                   options: [
                     for (final n in {..._toolCallCaps, s.maxToolCalls})
-                      SelectOption(n, n > 0 ? '$n' : 'unlimited'),
+                      SelectOption(n, n > 0 ? '$n' : tr('fl.loop.unlimited')),
                   ],
                   onChanged: (v) => _set('maxToolCalls', v),
                 ),
               ),
-              number('maxIterations', 'Steps / run', s.maxIterations, 20),
-              number('maxStepsPerTask', 'Rounds / step', s.maxStepsPerTask, 12),
+              number('maxIterations', tr('fl.loop.steps'), s.maxIterations, 20),
+              number('maxStepsPerTask', tr('fl.loop.rounds'), s.maxStepsPerTask, 12),
               Field(
-                label: 'Window',
+                label: tr('fl.loop.window'),
                 child: SelectBox<int>(
                   key: const ValueKey('select-contextWindowTokens'),
-                  semanticLabel: 'Window',
+                  semanticLabel: tr('fl.loop.window'),
                   value: s.contextWindowTokens,
                   options: [
-                    SelectOption(0, 'auto (${shortTokens(modelWindow ?? demoWindow)})'),
+                    SelectOption(
+                      0,
+                      tr('fl.loop.windowAuto', {'tokens': shortTokens(modelWindow ?? demoWindow)}),
+                    ),
                     for (final n in {
                       ..._windows,
                       if (s.contextWindowTokens > 0) s.contextWindowTokens,
                     })
                       SelectOption(
                         n,
-                        '${shortTokens(n)}${modelWindow != null && n > modelWindow ? ' (capped at the model’s)' : ''}',
+                        modelWindow != null && n > modelWindow
+                            ? tr('fl.loop.capped', {'tokens': shortTokens(n)})
+                            : shortTokens(n),
                       ),
                   ],
                   onChanged: (v) => _set('contextWindowTokens', v),
@@ -591,20 +513,15 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
         if (!widget.remote) ...[
           _switch(
             'autoCompact',
-            'Auto-compact the conversation',
+            tr('fl.loop.compact'),
             s.autoCompact,
-            lead:
-                'When the conversation nears the window (85% of it, with the prompt, the tools '
-                'and the skills), older turns are summarised so the run goes on.',
+            lead: tr('fl.loop.compactLead'),
           ),
           _switch(
             'fastAnswers',
-            'Skip the replanner and the final answer',
+            tr('fl.loop.fast'),
             s.fastAnswers,
-            lead:
-                'The plan and its steps only - no replanning after a failed step, no separate '
-                'final answer, no decision model: 2 model calls per turn instead of 3+. The '
-                'biggest speed-up on a local model, with Thinking “${labels.t('thinking.none')}”.',
+            lead: tr('fl.loop.fastLead', {'none': labels.t('thinking.none')}),
           ),
         ],
       ],
@@ -615,19 +532,19 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   Widget _chatUi(BuildContext context) {
     final s = _s;
-    const checks = [
-      ('showThoughts', 'Thoughts'),
-      ('showToolCalls', 'Tool calls'),
-      ('showUsage', 'Token usage'),
-      ('history', 'Saved chats (on this device)'),
-      ('filesPanel', 'Files panel'),
-      ('messageLimit', 'Message limit (4,000 characters)'),
-      ('thinkingChip', 'Thinking chip'),
-      ('attachments', 'Attachments'),
-      ('dictation', 'Dictation'),
-      ('commands', 'Slash commands'),
+    final checks = [
+      ('showThoughts', tr('fl.ui.thoughts')),
+      ('showToolCalls', tr('key.tools')),
+      ('showUsage', tr('fl.ui.usage')),
+      ('history', tr('fl.ui.history')),
+      ('filesPanel', tr('fl.ui.files')),
+      ('messageLimit', tr('fl.ui.limit', {'count': 4000})),
+      ('thinkingChip', tr('fl.ui.thinkingChip')),
+      ('attachments', tr('fl.ui.attachments')),
+      ('dictation', tr('fl.ui.dictation')),
+      ('commands', tr('fl.ui.commands')),
       ('orchestrate', '/orchestrate'),
-      ('contextMeter', 'Context meter'),
+      ('contextMeter', tr('fl.ui.meter')),
     ];
     // What an agent on a server decides itself: its files, its graph of agents.
     const serverOwned = {'filesPanel', 'orchestrate'};
@@ -646,9 +563,9 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
       _ => s.messageLimit,
     };
     return AppSection(
-      title: 'The chat',
+      title: tr('fl.ui.title'),
       children: [
-        const Lead('Every part of the chat is a switch: off, it is not there.'),
+        Lead(tr('fl.ui.lead')),
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Gapped(
@@ -659,11 +576,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
             ],
           ),
         ),
-        if (widget.remote)
-          const Lead(
-            'Files and /orchestrate: set by the server.',
-            key: ValueKey('chatui-by-server'),
-          ),
+        if (widget.remote) Lead(tr('fl.ui.byServer'), key: const ValueKey('chatui-by-server')),
       ],
     );
   }
@@ -673,19 +586,14 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
   Widget _mcp(BuildContext context) {
     final s = _s;
     if (widget.remote) {
-      return const Lead('Set by the server.', key: ValueKey('mcp-by-server'));
+      return Lead(tr('fl.setByServer'), key: const ValueKey('mcp-by-server'));
     }
     return Gapped(
       gap: 0,
       children: [
-        _switch(
-          'mcp',
-          'MCP servers',
-          s.mcp,
-          lead: 'Your servers’ tools go to the agent; their questions come to the chat.',
-        ),
+        _switch('mcp', tr('mcp.title'), s.mcp, lead: tr('fl.mcp.lead')),
         if (s.mcp && widget.showMcpApps)
-          _switch('mcpApps', 'MCP apps', s.mcpApps, lead: 'A server’s apps, drawn in the chat.'),
+          _switch('mcpApps', tr('fl.mcp.apps'), s.mcpApps, lead: tr('fl.mcp.appsLead')),
       ],
     );
   }
@@ -694,7 +602,7 @@ class _AgentSettingsPanelState extends State<AgentSettingsPanel> {
 
   Widget _skills(BuildContext context) {
     final store = widget.userSkills;
-    if (store == null) return _byServer('Skills');
+    if (store == null) return _byServer(tr('sk.title'));
     return SkillsSection(
       store: store,
       builtin: builtinSkills,

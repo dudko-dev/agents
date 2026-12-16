@@ -8,27 +8,18 @@ import 'package:material_ui/material_ui.dart';
 import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
+import 'i18n.dart';
 
 /// The app's words (`set.tools`, `set.toolsLead`, `set.runJs`, `set.runJsLead`, `set.runSql`,
 /// `set.runSqlLead`, `set.workspace`, `set.workspaceLead`).
-const toolsTitle = 'Tools';
-const toolsLead =
-    'What the assistant can use in this browser. All of them are free and run here. Switch one '
-    'off and the assistant does not get it at all.';
-const runJsName = 'Run JavaScript';
-const runJsLead =
-    'Small programs in a sandbox for exact results: arithmetic, dates, counting, parsing. A '
-    'program has no network access.';
-const runSqlName = 'SQL tables';
-const runSqlLead =
-    'A database in memory for data in rows and columns: totals, grouping, ranking. Its tables '
-    'last for one task.';
-const workspaceName = 'Files';
-const workspaceLead =
-    'What you attach is kept in this browser, the assistant can read your files and save new '
-    'ones, and the Files panel shows them. Off, an attachment still goes with your message but is '
-    'not kept, and the assistant cannot read or save files. Turning it off deletes nothing: your '
-    'files stay and are back when you turn it on.';
+String get toolsTitle => tr('set.tools');
+String get toolsLead => tr('set.toolsLead');
+String get runJsName => tr('set.runJs');
+String get runJsLead => tr('set.runJsLead');
+String get runSqlName => tr('set.runSql');
+String get runSqlLead => tr('set.runSqlLead');
+String get workspaceName => tr('set.workspace');
+String get workspaceLead => tr('set.workspaceLead');
 
 /// The tools that work on a file of the workspace besides the `fs_*` ones (the app's
 /// `WORKSPACE_TOOLS`): with Files off, none of them reaches the agent or a helper.
@@ -132,7 +123,7 @@ class ToolsSection extends StatelessWidget {
       child: AppSection(
         title: toolsTitle,
         children: [
-          const Lead(toolsLead),
+          Lead(toolsLead),
           _ToolRow(id: 'runjs', name: runJsName, lead: runJsLead, value: runJs, onChanged: onRunJs),
           _ToolRow(
             id: 'runsql',

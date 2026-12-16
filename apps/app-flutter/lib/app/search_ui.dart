@@ -12,6 +12,7 @@ import '../settings/controls.dart';
 import '../settings/look.dart';
 import 'controls.dart';
 import 'search.dart';
+import 'i18n.dart';
 
 /// One result as the chat shows it (`WebSearchResultView`).
 typedef WebSearchResult = ({String title, String url, String host, String snippet, String? date});
@@ -89,8 +90,8 @@ class SearchResultsView extends StatelessWidget {
     final look = DemoLook.read(context);
     final small = look.text(size: 13, color: look.muted);
     final notes = [
-      if (search.filtered > 0) '${search.filtered} left out by the web access policy',
-      if (search.truncated) 'list cut short',
+      if (search.filtered > 0) tr('fl.search.filtered', {'count': search.filtered}),
+      if (search.truncated) tr('fl.search.truncated'),
     ];
     return Padding(
       key: const ValueKey('search-results'),
@@ -105,13 +106,13 @@ class SearchResultsView extends StatelessWidget {
                   alignment: PlaceholderAlignment.middle,
                   child: Icon(Icons.public, size: 12, color: look.muted),
                 ),
-                TextSpan(text: ' Searched the web for “${search.query}”'),
+                TextSpan(text: ' ${tr('fl.search.query', {'query': search.query})}'),
               ],
             ),
             style: small,
           ),
           if (search.results.isEmpty)
-            Text('no results', style: small)
+            Text(tr('fl.search.none'), style: small)
           else
             for (final (i, r) in search.results.indexed)
               Gapped(
@@ -180,14 +181,16 @@ class SearchFailedNotice extends StatelessWidget {
         children: [
           for (final f in failures)
             AppNote(
-              'Web search did not run (${f.model} · ${nameOf(f.provider)}). '
-              '${searchReasonText(f)} The answer went on without it.',
+              tr('search.failed', {
+                'model': '${f.model} · ${nameOf(f.provider)}',
+                'reason': searchReasonText(f),
+              }),
             ),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: AppButton(
               key: const ValueKey('search-settings'),
-              label: 'Web search settings',
+              label: tr('search.action'),
               onPressed: onSettings,
             ),
           ),
@@ -245,14 +248,9 @@ class SearchSection extends StatelessWidget {
     return KeyedSubtree(
       key: const ValueKey('search'),
       child: AppSection(
-        title: 'Web search',
+        title: tr('search.title'),
         children: [
-          const Lead(
-            'The assistant can look things up on the web when a question needs current facts. '
-            'The results show under its step and the answer cites them; a result opens in a new '
-            'tab. The app itself fetches no page.',
-            size: 16,
-          ),
+          Lead(tr('search.lead'), size: 16),
           Gapped(
             gap: 12,
             children: [
@@ -261,17 +259,14 @@ class SearchSection extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        'Search the web',
-                        style: look.text(weight: const FontWeight(650)),
-                      ),
+                      child: Text(tr('search.on'), style: look.text(weight: const FontWeight(650))),
                     ),
                     const SizedBox(width: 12),
                     AppSwitch(
                       key: const ValueKey('search-on'),
                       value: enabled,
                       onChanged: onEnabled,
-                      semanticLabel: 'Search the web',
+                      semanticLabel: tr('search.on'),
                     ),
                   ],
                 ),
@@ -280,12 +275,12 @@ class SearchSection extends StatelessWidget {
                 Gapped(
                   gap: 6,
                   children: [
-                    label('Provider'),
+                    label(tr('chat.provider')),
                     SelectBox<String>(
                       key: const ValueKey('search-provider'),
                       app: true,
                       value: p ?? '',
-                      semanticLabel: 'Provider',
+                      semanticLabel: tr('chat.provider'),
                       options: [for (final id in able) SelectOption(id, nameOf(id))],
                       onChanged: (v) => onProvider(v),
                     ),
@@ -295,14 +290,14 @@ class SearchSection extends StatelessWidget {
                 Gapped(
                   gap: 6,
                   children: [
-                    label('Model that searches'),
+                    label(tr('search.model')),
                     SelectBox<String>(
                       key: const ValueKey('search-model'),
                       app: true,
                       value: pick.chosen ? pick.model.id : '',
-                      semanticLabel: 'Model that searches',
+                      semanticLabel: tr('search.model'),
                       options: [
-                        SelectOption('', 'Automatic: ${auto.model.label}'),
+                        SelectOption('', tr('img.auto', {'model': auto.model.label})),
                         for (final m in candidates)
                           SelectOption(m.id, m.label == m.id ? m.id : '${m.label} · ${m.id}'),
                       ],
@@ -311,12 +306,11 @@ class SearchSection extends StatelessWidget {
                   ],
                 ),
               if (enabled && p != null && listing != null && pick == null)
-                AppNote('This $name key lists no model that can search.'),
+                AppNote(tr('search.noModel', {'provider': name})),
               if (p != null)
                 AppNote(
                   key: const ValueKey('search-sends'),
-                  'A search sends $name only the query the assistant writes - never your '
-                  'conversation or your files - with your $name key.',
+                  tr('search.sends', {'provider': name}),
                 ),
               if (cost != null)
                 Text(

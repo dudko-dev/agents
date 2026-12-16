@@ -27,6 +27,7 @@ import 'controls.dart';
 import 'helpers.dart' show HelperProfile, helperTool;
 import 'search.dart' show FailedCall, failureWord, isModelUnavailable;
 import 'words.dart';
+import 'i18n.dart';
 
 /// The status the core is given for a model the key cannot use: one it does not retry.
 const unavailableStatus = 400;
@@ -176,11 +177,11 @@ String unavailableText(UnavailableModel m, {required bool named, required String
       : m.helpers.isNotEmpty
       ? m.helpers.map((h) => '$helperTool $h').join(', ')
       : '—';
-  return '$model ($tier) is not available with this key.';
+  return tr('unavail.message', {'model': model, 'tier': tier});
 }
 
 /// `unavail.action`.
-const unavailableAction = 'Choose another model';
+String get unavailableAction => tr('unavail.action');
 
 /// `Unavailable`: each model of the answer's run that the key could not use - which, in which
 /// role, on which provider - and the way to the roles to choose another. Never replaced silently.

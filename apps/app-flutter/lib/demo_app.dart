@@ -87,6 +87,7 @@ import 'speech/stt_model.dart';
 import 'speech/stt_ui.dart';
 import 'tts/tts_model.dart';
 import 'tts/tts_ui.dart';
+import 'app/i18n.dart';
 
 /// What the app is given by its platform (and a test by its fakes).
 class DemoDeps {
@@ -1580,13 +1581,29 @@ class DemoAppState extends State<DemoApp> {
   void _update(Map<String, Object?> patch, {bool apply = true}) {
     // The index off turns search by meaning off too (the app's rule).
     if (patch['localSearch'] == false) patch = {...patch, 'semanticSearch': false};
+    final lang = _settings.lang;
     setState(() => _settings = _settings.update(patch));
+    if (_settings.lang != lang) _rebuildAll();
     unawaited(_store.save(_settings));
     if (apply) _apply();
   }
 
+  /// Every widget built again, keeping its state: the app's words are read while a widget
+  /// builds (`tr`), and a const one would keep the language it was built in.
+  void _rebuildAll() {
+    setAppLanguage(_settings.lang);
+    void mark(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(mark);
+    }
+
+    if (mounted) (context as Element).visitChildren(mark);
+  }
+
   void _reset() {
+    final lang = _settings.lang;
     setState(() => _settings = DemoSettings());
+    if (_settings.lang != lang) _rebuildAll();
     unawaited(_store.save(_settings));
     _apply();
   }
@@ -1702,7 +1719,7 @@ class DemoAppState extends State<DemoApp> {
             options.add(
               ComposerModelOption(
                 id: row.id,
-                label: 'Auto',
+                label: tr('chat.auto'),
                 group: plain == null ? null : _rolesLine(plain, named: several),
               ),
             );
@@ -1711,7 +1728,7 @@ class DemoAppState extends State<DemoApp> {
               options.add(
                 ComposerModelOption(
                   id: row.id,
-                  label: 'Auto across providers',
+                  label: tr('chat.autoAcross'),
                   group: _rolesLine(wide, named: true),
                 ),
               );
@@ -1727,7 +1744,7 @@ class DemoAppState extends State<DemoApp> {
               ),
             );
           case 'all':
-            options.add(ComposerModelOption(id: row.id, label: 'All models…'));
+            options.add(ComposerModelOption(id: row.id, label: tr('chat.allModels')));
         }
       }
       if (model.listed && answering != null) {
@@ -1744,13 +1761,13 @@ class DemoAppState extends State<DemoApp> {
         label = one != null
             ? '${_nameOf(single!.provider)} · ${one.label}'
             : acrossInUse
-            ? 'Auto across providers'
-            : '${_nameOf(operator)} · Auto';
+            ? tr('chat.autoAcross')
+            : '${_nameOf(operator)} · ${tr('chat.auto')}';
         shortLabel = one != null
             ? one.label
             : acrossInUse
-            ? 'Auto · all'
-            : 'Auto';
+            ? tr('chat.autoAcrossShort')
+            : tr('chat.auto');
       }
     }
     for (final m in _options) {
@@ -1804,7 +1821,7 @@ class DemoAppState extends State<DemoApp> {
     final url = address.trim();
     // https; http only for this computer (a token would cross the network in the clear).
     if (serverOriginOf(url) == null) {
-      setState(() => _problem = 'The server is an https address (http only for this computer).');
+      setState(() => _problem = tr('fl.server.httpsOnly'));
       return;
     }
     setState(() => _problem = null);
@@ -1974,9 +1991,9 @@ class DemoAppState extends State<DemoApp> {
       if (context == null) return;
       final go = await confirmDialog(
         context,
-        title: 'Close without saving?',
-        text: 'Close without saving? What you typed in the form will be lost.',
-        confirm: 'Close',
+        title: tr('fl.closeTitle'),
+        text: tr('set.closeConfirm'),
+        confirm: tr('common.close'),
         danger: true,
       );
       if (!go || !mounted) return;
@@ -2021,9 +2038,9 @@ class DemoAppState extends State<DemoApp> {
   Future<void> _removeKey(DemoProvider p, BuildContext context) async {
     final go = await confirmDialog(
       context,
-      title: 'Remove the key',
-      text: 'The ${p.name} key is deleted from this device.',
-      confirm: 'Remove the key',
+      title: tr('set.remove'),
+      text: tr('fl.removeKeyText', {'provider': p.name}),
+      confirm: tr('set.remove'),
       danger: true,
     );
     if (!go || !mounted) return;
@@ -2061,16 +2078,14 @@ class DemoAppState extends State<DemoApp> {
   Future<void> _deleteEverything(BuildContext context) async {
     final go = await confirmDialog(
       context,
-      title: 'Delete everything on this device',
-      text:
-          'Your keys, settings, chats, files, notes, lessons and MCP servers are deleted from this '
-          'device. This cannot be undone.',
-      confirm: 'Delete everything',
+      title: tr('set.deleteAll'),
+      text: tr('fl.deleteAllText'),
+      confirm: tr('set.deleteAllGo'),
       danger: true,
       first: _deps.saveBackup == null
           ? null
           : (
-              label: 'Back up first',
+              label: tr('bk.backUpFirst'),
               onPressed: () => unawaited(showBackupDialog(context, _backup)),
             ),
     );
@@ -2137,22 +2152,33 @@ class DemoAppState extends State<DemoApp> {
       brightness: chat.brightness,
       surface: look.panel,
     );
+    // The app's own words in the language picked (the device's until one is picked).
+    setAppLanguage(s.lang);
     return MaterialApp(
       navigatorKey: _navigator,
       // The task switcher's name (Android), the page's title on the web.
       title: 'AI Agent by dudko.dev',
       debugShowCheckedModeBanner: false,
+      // Material's own words (a text field's menu, a tooltip) in the same language; one Material
+      // has no words for (ht, qu, gn) takes English's there. The direction is the language's own
+      // (`builder` below), whatever Material has.
+      locale: materialLocaleOf(appLanguage),
+      supportedLocales: [for (final tag in appLocales) appLocaleOf(tag)],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       // The chat's catalogs and the app's look for everything drawn outside the chat too (the
       // start screen, Settings, the dialogs), in the language picked.
-      builder: (context, child) => AgentLabelsScope(
-        labels: AgentLabels.forLocale(s.lang),
-        child: AgentChatThemeScope(
-          theme: chat,
-          child: DemoLookScope(
-            look: look,
-            child: AppNameScope(
-              name: _deps.distribution.name,
-              child: UnsavedInputScope(input: _unsaved, child: child!),
+      builder: (context, child) => Directionality(
+        textDirection: appTextDirection(appLanguage),
+        child: AgentLabelsScope(
+          labels: AgentLabels.forLocale(s.lang),
+          child: AgentChatThemeScope(
+            theme: chat,
+            child: DemoLookScope(
+              look: look,
+              child: AppNameScope(
+                name: _deps.distribution.name,
+                child: UnsavedInputScope(input: _unsaved, child: child!),
+              ),
             ),
           ),
         ),
@@ -2226,7 +2252,7 @@ class DemoAppState extends State<DemoApp> {
     child: LanguageSelect(
       key: ValueKey(compact ? 'bar-lang' : 'select-lang'),
       value: _settings.lang,
-      names: languageNames,
+      names: appLocaleNames,
       onChanged: (v) => _update({'lang': v}),
     ),
   );
@@ -2251,12 +2277,7 @@ class DemoAppState extends State<DemoApp> {
         onBack: () => unawaited(_leave()),
         onClose: close,
         children: [
-          if (connected)
-            const AppNote(
-              'A key is stored, encrypted, on this device. A new one replaces it once the provider '
-              'accepts it.',
-              key: ValueKey('key-stored'),
-            ),
+          if (connected) AppNote(tr('fl.keyStored'), key: const ValueKey('key-stored')),
           KeyForm(
             provider: p,
             region: _choice.regions[modelOf(p.modelId)?.providerType],
@@ -2304,7 +2325,7 @@ class DemoAppState extends State<DemoApp> {
             alignment: AlignmentDirectional.centerStart,
             child: AppButton(
               key: const ValueKey('connect-use'),
-              label: 'Use for the chat',
+              label: tr('set.useForChat'),
               primary: true,
               onPressed: connected ? () => _connectedFrom(p) : null,
             ),
@@ -2332,7 +2353,7 @@ class DemoAppState extends State<DemoApp> {
       return providerErrorText(e);
     }
     if (pickTiers(p.id, listing.models) == null) {
-      return 'The key works, but the provider lists no chat model that can use tools.';
+      return tr('err.noModels');
     }
     if (!mounted) return null;
     if (region != null && _choice.regions[type] != region) {
@@ -2379,8 +2400,8 @@ class DemoAppState extends State<DemoApp> {
   Widget _rolesScreen(BuildContext context, {String? provider}) {
     final input = _rolesInput;
     final title = provider == null || input == null || !input.several
-        ? 'Models'
-        : '${_nameOf(provider)} models';
+        ? tr('set.models')
+        : tr('tiers.providerTitle', {'provider': _nameOf(provider)});
     void done() => setState(() => _stack = []);
     return AppScreen(
       key: ValueKey('roles-${provider ?? 'all'}'),
@@ -2389,7 +2410,7 @@ class DemoAppState extends State<DemoApp> {
       onClose: () => unawaited(_leave(all: true)),
       children: [
         if (input == null)
-          const Lead('Connect a provider with its key to choose its models.')
+          Lead(tr('fl.rolesNoProvider'))
         // With one provider connected, its models ARE the roles (the app: no extra step).
         else if (provider == null || !input.several)
           ...rolesScreen(
@@ -2445,7 +2466,7 @@ class DemoAppState extends State<DemoApp> {
         ModelInfo(id: id, label: id, tools: true);
     return AppScreen(
       key: ValueKey('tune-$entry'),
-      title: 'Fine settings',
+      title: tr('tune.title'),
       onBack: () => unawaited(_leave()),
       onClose: () => unawaited(_leave(all: true)),
       children: [
@@ -2494,16 +2515,14 @@ class DemoAppState extends State<DemoApp> {
             ),
           for (final f in input.fallbacks)
             AppNote(
-              'Your choice, ${f.choice.id} (${_nameOf(f.choice.provider)}), is not available now, '
-              'so Auto is used for this role.',
+              tr('tiers.fallback', {'model': f.choice.id, 'provider': _nameOf(f.choice.provider)}),
             ),
           // The one model chosen in the chat's menu (`tiers.single`).
           if (_answering?.single case final single?)
             if (_listings.of(single.provider)?.models.where((m) => m.id == single.id).firstOrNull
                 case final one?)
               AppNote(
-                'The chat is set to ${one.label} for everything. These three apply again when '
-                'you choose Auto in the chat.',
+                tr('tiers.single', {'model': one.label}),
                 key: const ValueKey('single-model'),
               ),
           if (several)
@@ -2512,13 +2531,13 @@ class DemoAppState extends State<DemoApp> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('Auto across providers', style: look.text(weight: FontWeight.w700)),
+                    child: Text(tr('chat.autoAcross'), style: look.text(weight: FontWeight.w700)),
                   ),
                   AppSwitch(
                     key: const ValueKey('auto-across'),
                     value: input.across,
                     onChanged: (v) => unawaited(_listings.setAcross(v)),
-                    semanticLabel: 'Auto across providers',
+                    semanticLabel: tr('chat.autoAcross'),
                   ),
                 ],
               ),
@@ -2527,7 +2546,7 @@ class DemoAppState extends State<DemoApp> {
             alignment: AlignmentDirectional.centerStart,
             child: AppButton(
               key: const ValueKey('roles-open'),
-              label: 'Models',
+              label: tr('set.models'),
               small: true,
               onPressed: () => _open2(const (name: 'tiers', provider: null)),
             ),
@@ -2563,7 +2582,7 @@ class DemoAppState extends State<DemoApp> {
             alignment: AlignmentDirectional.centerStart,
             child: AppButton(
               key: ValueKey('models-$provider'),
-              label: 'Models',
+              label: tr('set.models'),
               small: true,
               onPressed: () => _open2((name: 'models', provider: provider)),
             ),
@@ -2576,9 +2595,9 @@ class DemoAppState extends State<DemoApp> {
   // ── Settings ──────────────────────────────────────────────────────────────
 
   /// Settings → MCP servers as the app has it: its lead (what a server gets, whose
-  /// responsibility, its questions), then the package's list and form - in English with the
-  /// app's own words for the form (`mcp.url`, `mcp.name`, `mcp.authHeaders`, `key.connect`,
-  /// `mcp.empty`); another language keeps the package's.
+  /// responsibility, its questions), then the package's list and form, with the app's own words
+  /// for the form (`mcp.url`, `mcp.name`, `mcp.authHeaders`, `key.connect`, `mcp.empty`) in the
+  /// app's language.
   Widget _mcpPanel(BuildContext context) {
     final look = DemoLook.read(context);
     final labels = AgentLabels.of(context);
@@ -2589,28 +2608,17 @@ class DemoAppState extends State<DemoApp> {
       // A server's apps switch (off until the person turns it on), where this build draws them.
       offerApps: s.mcp && s.mcpApps && _deps.distribution.mcpApps,
       lead: [
-        Text(
-          'Connect your own tool servers (Model Context Protocol, over HTTP). The assistant can '
-          'then call their tools, and what it sends goes to that server. A server you add is '
-          'your responsibility.',
-          key: const ValueKey('mcp-lead'),
-          style: look.text(size: 17),
-        ),
-        Text(
-          'During a tool call a server may ask you to fill in a form. Your answer goes to that '
-          'server only: never to the assistant, and it is not kept.',
-          style: look.text(size: 14, color: look.muted),
-        ),
+        Text(tr('mcp.lead'), key: const ValueKey('mcp-lead'), style: look.text(size: 17)),
+        Text(tr('mcp.questionsNote'), style: look.text(size: 14, color: look.muted)),
       ],
     );
-    if (!labels.locale.startsWith('en')) return panel;
     return AgentLabelsScope(
-      labels: labels.withOverrides(const {
-        'mcpUrl': 'Address',
-        'mcpName': 'Name (optional)',
-        'mcpAuth.headers': 'Headers',
-        'mcpSave': 'Connect',
-        'mcpEmpty': 'No servers yet.',
+      labels: labels.withOverrides({
+        'mcpUrl': tr('mcp.url'),
+        'mcpName': tr('mcp.name'),
+        'mcpAuth.headers': tr('mcp.authHeaders'),
+        'mcpSave': tr('key.connect'),
+        'mcpEmpty': tr('mcp.empty'),
       }),
       child: panel,
     );
@@ -2624,7 +2632,7 @@ class DemoAppState extends State<DemoApp> {
       key: const ValueKey('settings-screen'),
       // The app's Settings page is its wide column (`Page wide`: 44rem).
       wide: true,
-      title: 'Settings',
+      title: tr('chat.settings'),
       onBack: () => unawaited(_leave()),
       onClose: () => unawaited(_leave(all: true)),
       top: [
@@ -2829,7 +2837,7 @@ class DemoAppState extends State<DemoApp> {
       case 'providers':
         return [
           AppSection(
-            title: 'Providers',
+            title: tr('set.providers'),
             children: [
               for (final p in _providers)
                 ProviderRow(
@@ -2840,14 +2848,14 @@ class DemoAppState extends State<DemoApp> {
                     if (connected.contains(p.id) && !(inUse?.id == p.id && _ready))
                       AppButton(
                         key: ValueKey('use-${p.id}'),
-                        label: 'Use for the chat',
+                        label: tr('set.useForChat'),
                         small: true,
                         primary: true,
                         onPressed: () => _useProvider(p),
                       ),
                     AppButton(
                       key: ValueKey('connect-${p.id}'),
-                      label: connected.contains(p.id) ? 'Change' : 'Connect',
+                      label: connected.contains(p.id) ? tr('fl.change') : tr('key.connect'),
                       small: true,
                       onPressed: () => _openConnect(p),
                     ),
@@ -2856,7 +2864,9 @@ class DemoAppState extends State<DemoApp> {
                       Builder(
                         builder: (context) => AppButton(
                           key: ValueKey('remove-key-${p.id}'),
-                          label: p.kind == ProviderKind.backend ? 'Disconnect' : 'Remove the key',
+                          label: p.kind == ProviderKind.backend
+                              ? tr('fl.disconnect')
+                              : tr('set.remove'),
                           small: true,
                           danger: true,
                           onPressed: () => unawaited(_removeKey(p, context)),
@@ -2874,7 +2884,7 @@ class DemoAppState extends State<DemoApp> {
         if (roles != null) {
           return [
             AppSection(
-              title: 'In use',
+              title: tr('tiers.inUse'),
               children: [
                 _inUseCard(context, roles),
                 if (roles.several)
@@ -2887,9 +2897,9 @@ class DemoAppState extends State<DemoApp> {
                 key: const ValueKey('advanced'),
                 open: _advancedOpen,
                 onToggle: (v) => setLocal(() => _advancedOpen = v),
-                semanticLabel: 'Advanced',
+                semanticLabel: tr('adv.title'),
                 summary: Text(
-                  'Advanced',
+                  tr('adv.title'),
                   style: DemoLook.read(context).text(weight: FontWeight.w600),
                 ),
                 children: [_group(SettingsGroup.advanced, snapshot, remote)],
@@ -2899,21 +2909,21 @@ class DemoAppState extends State<DemoApp> {
         }
         return [
           AppSection(
-            title: 'In use',
+            title: tr('tiers.inUse'),
             children: [
               if (remote)
-                const Lead('Set by the server.', key: ValueKey('tiers-by-server'))
+                Lead(tr('fl.setByServer'), key: const ValueKey('tiers-by-server'))
               else
                 AppCard(
                   child: Gapped(
                     gap: 12,
                     children: [
                       Field(
-                        label: 'Balanced',
-                        below: const Lead('Most steps, and the answer.'),
+                        label: tr('tiers.medium'),
+                        below: Lead(tr('fl.mostSteps')),
                         child: SelectBox<String>(
                           key: const ValueKey('model-select'),
-                          semanticLabel: 'Balanced',
+                          semanticLabel: tr('tiers.medium'),
                           value: model.id,
                           options: [
                             for (final m in _options)
@@ -2925,12 +2935,12 @@ class DemoAppState extends State<DemoApp> {
                       ),
                       if (!_ready && provider != null)
                         Note(
-                          '${model.short} waits: connect ${provider.name} in Providers.',
+                          tr('fl.modelWaits', {'model': model.short, 'provider': provider.name}),
                           tone: NoteTone.warn,
                         ),
                       if (_stillOn case final on?)
                         Note(
-                          'Until then the chat stays on ${on.short}.',
+                          tr('fl.stillOn', {'model': on.short}),
                           key: const ValueKey('still-on'),
                         ),
                     ],
@@ -2944,9 +2954,9 @@ class DemoAppState extends State<DemoApp> {
               key: const ValueKey('advanced'),
               open: _advancedOpen,
               onToggle: (v) => setLocal(() => _advancedOpen = v),
-              semanticLabel: 'Advanced',
+              semanticLabel: tr('adv.title'),
               summary: Text(
-                'Advanced',
+                tr('adv.title'),
                 style: DemoLook.read(context).text(weight: FontWeight.w600),
               ),
               children: [_group(SettingsGroup.advanced, snapshot, remote)],
@@ -3033,9 +3043,9 @@ class DemoAppState extends State<DemoApp> {
         final current = appearanceOf(_settings);
         final platform = View.of(context).platformDispatcher.platformBrightness;
         return [
-          AppSection(title: 'Language', children: [_language()]),
+          AppSection(title: tr('set.language'), children: [_language()]),
           AppSection(
-            title: 'Appearance',
+            title: tr('set.appearance'),
             children: [
               LayoutBuilder(
                 builder: (context, box) {
@@ -3084,7 +3094,7 @@ class DemoAppState extends State<DemoApp> {
           _group(SettingsGroup.chatUi, snapshot, remote),
           BackupSection(deps: _backup),
           AppSection(
-            title: 'Your data',
+            title: tr('set.data'),
             children: [
               PrivacyParts(consent: _consent, openLink: _openLink),
               Wrap(
@@ -3093,14 +3103,14 @@ class DemoAppState extends State<DemoApp> {
                 children: [
                   AppButton(
                     key: const ValueKey('reset'),
-                    label: 'Reset the settings',
+                    label: tr('fl.resetSettings'),
                     small: true,
                     onPressed: _reset,
                   ),
                   Builder(
                     builder: (context) => AppButton(
                       key: const ValueKey('delete-all'),
-                      label: 'Delete everything on this device',
+                      label: tr('set.deleteAll'),
                       small: true,
                       danger: true,
                       onPressed: () => unawaited(_deleteEverything(context)),
@@ -3111,13 +3121,13 @@ class DemoAppState extends State<DemoApp> {
               Text.rich(
                 TextSpan(
                   children: [
-                    const TextSpan(text: 'Built with '),
+                    TextSpan(text: tr('fl.builtWith').split('{package}').first),
                     linkSpan(
                       context,
                       'dudko_agent_flutter',
                       () => _openLink('https://pub.dev/packages/dudko_agent_flutter'),
                     ),
-                    const TextSpan(text: '.'),
+                    TextSpan(text: tr('fl.builtWith').split('{package}').last),
                   ],
                 ),
                 style: DemoLook.read(context).text(size: 14, color: DemoLook.read(context).muted),
@@ -3158,7 +3168,7 @@ class DemoAppState extends State<DemoApp> {
           const SizedBox(height: 8),
           AppButton(
             key: const ValueKey('run-error-tune'),
-            label: 'Fine-tune ${smart.model.label}',
+            label: tr('tune.openFor', {'model': smart.model.label}),
             small: true,
             onPressed: () => _openTune(smart.provider, smart.model),
           ),
@@ -3178,7 +3188,7 @@ class DemoAppState extends State<DemoApp> {
     final gear = AppIconButton(
       key: const ValueKey('open-settings'),
       icon: AppIcons.gear,
-      label: 'Settings',
+      label: tr('chat.settings'),
       onPressed: () => openSettings(),
     );
     final brand = Padding(
@@ -3214,8 +3224,7 @@ class DemoAppState extends State<DemoApp> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Connect your agent-protocol server in Settings → Providers: its agent answers '
-                  'here.',
+                  tr('fl.serverEmpty'),
                   textAlign: TextAlign.center,
                   style: look.text(size: 14, color: look.muted),
                 ),

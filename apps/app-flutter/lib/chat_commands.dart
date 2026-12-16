@@ -2,6 +2,7 @@
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'app/i18n.dart';
 
 /// `/orchestrate` for an agent on this device - but not on a model that runs ON the device: a
 /// graph of agents asks for several answers at once, and an on-device engine writes one at a
@@ -10,10 +11,10 @@ List<SlashCommand> chatCommands(AgentController controller, {Object? onDevice}) 
   if (controller is LocalAgentController && onDevice is! OnDeviceLanguageModel)
     SlashCommand(
       name: 'orchestrate',
-      description: 'Run this message as a graph of agents',
+      description: tr('fl.cmd.orchestrate'),
       args: 'required',
-      argsHint: 'Describe the task for the graph of agents.',
-      examples: const ['Compare three laptops for a student:\nprice, weight, battery life'],
+      argsHint: tr('chat.orchestrateHint'),
+      examples: [tr('fl.cmd.example')],
       run: (task) async => controller.run(task, mode: 'orchestrator'),
     ),
 ];
