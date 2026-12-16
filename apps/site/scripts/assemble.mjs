@@ -278,6 +278,49 @@ if (!existsSync(resolve(dist, `.${FLUTTER_BASE}auth.html`))) {
   throw new Error(`oauth/app-flutter.json lists ${FLUTTER_BASE}auth.html, which is not in the site`)
 }
 
+// The Flutter app's NATIVE CIMD (public/oauth/app-flutter-native.json): the same name, a native
+// client with no secret, and the app's own scheme - what lib/main.dart sends off the web on
+// Android, iOS, macOS, Linux and Windows - as its one redirect; lib/oauth_client.dart names the
+// document for that address only.
+const nativeCimdUrl = `${SITE}/oauth/app-flutter-native.json`
+const nativeCimdPath = resolve(dist, 'oauth/app-flutter-native.json')
+if (!existsSync(nativeCimdPath))
+  throw new Error('oauth/app-flutter-native.json is missing from the build')
+const nativeCimd = JSON.parse(readFileSync(nativeCimdPath, 'utf8'))
+const nativeRedirects = ['dudkoagent://oauth']
+if (nativeCimd.client_id !== nativeCimdUrl) {
+  throw new Error(
+    `oauth/app-flutter-native.json: client_id must be its own address, ${nativeCimdUrl}`,
+  )
+}
+if (nativeCimd.client_name !== flutterCimd.client_name) {
+  throw new Error(
+    'oauth/app-flutter-native.json: client_name must be the app’s, as app-flutter.json',
+  )
+}
+if (JSON.stringify(nativeCimd.redirect_uris) !== JSON.stringify(nativeRedirects)) {
+  throw new Error(
+    `oauth/app-flutter-native.json: redirect_uris must be ${nativeRedirects.join(', ')}`,
+  )
+}
+if (nativeCimd.token_endpoint_auth_method !== 'none') {
+  throw new Error(
+    'oauth/app-flutter-native.json: an app holds no secret - token_endpoint_auth_method "none"',
+  )
+}
+if (nativeCimd.application_type !== 'native') {
+  throw new Error('oauth/app-flutter-native.json: application_type must be "native"')
+}
+for (const address of [nativeCimdUrl, ...nativeRedirects]) {
+  if (!flutterOAuth.includes(`'${address}'`)) {
+    throw new Error(`apps/app-flutter/lib/oauth_client.dart does not name ${address}`)
+  }
+}
+const flutterMain = readFileSync(resolve(here, '../../app-flutter/lib/main.dart'), 'utf8')
+if (!flutterMain.includes(`if (!kIsWeb) return '${nativeRedirects[0]}';`)) {
+  throw new Error(`apps/app-flutter/lib/main.dart does not send ${nativeRedirects[0]} off the web`)
+}
+
 // The VS Code extension's CIMD (public/oauth/vscode.json): names itself, the extension's two
 // desktop redirect URIs, no secret; and the extension names exactly this address.
 const vscodeCimdUrl = `${SITE}/oauth/vscode.json`
