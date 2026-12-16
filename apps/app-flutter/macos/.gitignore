@@ -5,3 +5,7 @@
 # Xcode-related
 **/dgph
 **/xcuserdata/
+
+# The release workflow's manual signing (.github/workflows/flutter-release.yml), written at
+# build time and deleted after it.
+Runner/Configs/Signing.xcconfig

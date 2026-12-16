@@ -1,2 +1,8 @@
 #include "Generated.xcconfig"
 #include "OnnxRuntime.xcconfig"
+
+// The store build only: .github/workflows/flutter-release.yml writes Signing.xcconfig (manual
+// signing: the team, "Apple Distribution", the App Store profile) and deletes it afterwards. Only
+// the Runner target's Release / Profile configurations read this file, never the Swift packages.
+// Git ignores it; without it nothing changes.
+#include? "Signing.xcconfig"

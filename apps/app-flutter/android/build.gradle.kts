@@ -18,6 +18,12 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+// The plugins' release lint (`lintVitalAnalyzeRelease`) off as well, whoever asks for it: lint
+// crashed on webview_flutter_android's sources (a lint bug), and the app module's
+// `checkReleaseBuilds = false` (app/build.gradle.kts) is what keeps it out of the release build.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
