@@ -29,28 +29,24 @@ class DeviceModelStatus {
   bool get ready => phase == 'ready';
 }
 
-/// One on-device model: its files, its download and its runtime.
-class DeviceModelController extends ChangeNotifier {
-  DeviceModelController({
-    required this.model,
-    required Future<ModelFileStore> Function() store,
-    required this.fetch,
-    required this.engineOf,
-  }) : _storeOf = store;
+/// One model on the device: its files' state, its download (only with the consent's yes), Stop and
+/// Delete. The runtime that uses the files is the subclass's ([DeviceModelController] for search by
+/// meaning, `DeviceSpeechController` for speech to text).
+abstract class DeviceFilesController extends ChangeNotifier {
+  DeviceFilesController({required Future<ModelFileStore> Function() store, required this.fetch})
+    : _storeOf = store;
 
-  final DeviceEmbeddingModel model;
+  DeviceModel get model;
   final Future<ModelFileStore> Function() _storeOf;
   final ModelFetch fetch;
-  final E5Engine Function(DeviceEmbeddingModel model, ModelFileStore store) engineOf;
 
   var _status = const DeviceModelStatus('unknown');
   DeviceModelStatus get status => _status;
   ModelFileStore? _store;
   AbortController? _download;
-  E5Engine? _engine;
   var _disposed = false;
 
-  Future<ModelFileStore> _theStore() async => _store ??= await _storeOf();
+  Future<ModelFileStore> theStore() async => _store ??= await _storeOf();
 
   void _set(DeviceModelStatus s) {
     if (_disposed) return;
@@ -58,11 +54,15 @@ class DeviceModelController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Let the runtime go: its files are about to be deleted (or the app is leaving).
+  @protected
+  void closeEngine();
+
   /// Read whether the files are here (no request: the store only).
   Future<void> refresh() async {
     if (_download != null) return;
     try {
-      final kept = await modelKept(model, await _theStore());
+      final kept = await modelKept(model, await theStore());
       if (_download != null) return;
       _set(DeviceModelStatus(kept ? 'ready' : 'missing', total: model.bytes));
     } catch (_) {
@@ -81,7 +81,7 @@ class DeviceModelController extends ChangeNotifier {
         model,
         consent: consent,
         fetch: fetch,
-        store: await _theStore(),
+        store: await theStore(),
         signal: controller.signal,
         onProgress: (loaded, total) {
           if (_download == controller) {
@@ -106,22 +106,18 @@ class DeviceModelController extends ChangeNotifier {
   /// Stop the download: the files that arrived whole are kept.
   void stop() => _download?.abort();
 
-  /// Delete the model from this device (search by meaning on it then turns itself off).
+  /// Delete the model from this device.
   Future<void> delete() async {
     _download?.abort();
     _download = null;
-    _engine?.close();
-    _engine = null;
-    await deleteModel(model, await _theStore());
+    closeEngine();
+    await deleteModel(model, await theStore());
     _set(DeviceModelStatus('missing', total: model.bytes));
   }
 
-  /// The runtime, started on first use.
-  E5Engine engine(ModelFileStore store) => _engine ??= engineOf(model, store);
-
   /// Bytes the model takes on the device (its files that are here).
   Future<int> bytesHere() async {
-    final store = await _theStore();
+    final store = await theStore();
     var n = 0;
     for (final f in model.files) {
       n += await store.sizeOf(modelFileUrl(model, f.path)) ?? 0;
@@ -130,32 +126,57 @@ class DeviceModelController extends ChangeNotifier {
   }
 
   /// A file the runtime found missing or broken: read the state again.
-  void _lost() => unawaited(refresh());
-
-  /// The embedder of search by meaning on this device.
-  Embedder embedder() => DeviceEmbedder(
-    key: deviceEmbeddingKey(model),
-    run: (inputs) async {
-      final engine = this.engine(await _theStore());
-      try {
-        return await engine.embed(inputs);
-      } on E5EngineError catch (e) {
-        if (e.kind == 'missing') {
-          _engine = null;
-          _lost();
-        }
-        rethrow;
-      }
-    },
-  );
+  @protected
+  void lost() => unawaited(refresh());
 
   @override
   void dispose() {
     _disposed = true;
     _download?.abort();
-    _engine?.close();
+    closeEngine();
     super.dispose();
   }
+}
+
+/// Search by meaning's model on the device: its files and its runtime.
+class DeviceModelController extends DeviceFilesController {
+  DeviceModelController({
+    required this.model,
+    required super.store,
+    required super.fetch,
+    required this.engineOf,
+  });
+
+  @override
+  final DeviceEmbeddingModel model;
+  final E5Engine Function(DeviceEmbeddingModel model, ModelFileStore store) engineOf;
+  E5Engine? _engine;
+
+  @override
+  void closeEngine() {
+    _engine?.close();
+    _engine = null;
+  }
+
+  /// The runtime, started on first use.
+  E5Engine engine(ModelFileStore store) => _engine ??= engineOf(model, store);
+
+  /// The embedder of search by meaning on this device.
+  Embedder embedder() => DeviceEmbedder(
+    key: deviceEmbeddingKey(model),
+    run: (inputs) async {
+      final engine = this.engine(await theStore());
+      try {
+        return await engine.embed(inputs);
+      } on E5EngineError catch (e) {
+        if (e.kind == 'missing') {
+          _engine = null;
+          lost();
+        }
+        rethrow;
+      }
+    },
+  );
 }
 
 /// The app's `deviceEmbedder`: each text in pieces that fit e5's window whole, the pieces in

@@ -18,6 +18,7 @@ import 'package:dudko_agent_demo/search/device/model.dart';
 import 'package:dudko_agent_demo/search/embed.dart';
 import 'package:dudko_agent_demo/settings/controls.dart' show SelectBox, LinkLine;
 import 'package:dudko_agent_demo/settings/demo_settings.dart';
+import 'package:dudko_agent_demo/speech/stt_catalog.dart' show deviceSpeechModels;
 import 'package:flutter/foundation.dart' show LicenseRegistry;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -285,6 +286,12 @@ void main() {
     final names = {for (final e in entries!) ...e.packages};
     expect(names, containsAll(['ONNX Runtime', 'onnxruntime-web']));
     expect(names, contains('${e5Small.label} (downloaded on request)'));
+    for (final m in deviceSpeechModels) {
+      final e = entries.firstWhere(
+        (e) => e.packages.contains('${m.label} (downloaded on request)'),
+      );
+      expect(e.paragraphs.single.text, contains('${m.license} License (${m.licenseHolder}'));
+    }
     final ort = entries.firstWhere((e) => e.packages.contains('ONNX Runtime'));
     expect(ort.paragraphs.map((p) => p.text).join('\n'), contains('Microsoft Corporation'));
   });

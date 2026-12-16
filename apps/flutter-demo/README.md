@@ -568,8 +568,8 @@ Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.d
   picked from its listing as the app picks it. That is the core's `media.transcriptionModel`,
   reading that provider's key from the vault at each call, bound to it (`ImageKeyStore`). It
   shares the four media calls a run with `generate_image`. Off: an audio file is sent as a file.
-- **Dictation**: the composer's microphone button (below). "Recognised by" names the platform's
-  own service; a provider's dictation and recording a voice message come in the next part.
+- **Dictation**: the composer's microphone button (below), recognised by the platform's own
+  service, a provider's speech to text, or a model on this device (below).
 - **Listen** (on by default): a button under each finished answer reads it aloud - by the
   device's voices (free; the default), or by a provider's voice you choose (Google's Gemini TTS
   models, OpenAI's GPT TTS and `tts-1`; the answer's text goes to that provider with your key at
@@ -579,6 +579,52 @@ Consent (Settings → App and data → Privacy): the speech-to-text provider is 
 the consent gate asks about before a run while voice messages are on - a model on this device
 too -, and a provider's voice asks before the first answer's text goes to it; a "no" sends
 nothing and Listen says so.
+
+### Speech to text on this device
+
+"On this device" in "Recognised by", as the app's picker draws it (`lib/speech/stt_ui.dart`): every
+speech model with its state (`Download · 76 MB`, `Downloading 42%`, `Downloaded`, `Needs download`),
+a model not here yet downloaded first - its consent (size, source, where it is kept, licence)
+attached under the picker, only its confirm downloads - and chosen once it is whole; the note of
+what happens to your voice (Whisper is told the app's language and detects no other; Moonshine
+understands English only); "Manage downloads" with Delete asked first. Chosen and gone, it says so
+with one click to download it again: there is no speech to text until then, never a provider
+instead. With it, dictation and voice messages go through the model: nothing is sent, no provider is
+asked (the consent gate has no recipient for it), the text goes into the message.
+
+**The models** (`lib/speech/stt_catalog.dart`), the app's entries exactly - files, sizes and SHA-256
+at a pinned revision, from `https://huggingface.co` only, never bundled, downloaded through the same
+guarded download as search by meaning's model:
+
+| Model | Repository @ revision | Size | Licence |
+| --- | --- | --- | --- |
+| Whisper base (the default) | `onnx-community/whisper-base` @ `27a07b4b…` | 76 MB | Apache-2.0 (OpenAI) |
+| Whisper small | `onnx-community/whisper-small` @ `36050c46…` | 240.2 MB | Apache-2.0 (OpenAI) |
+| Moonshine base (English) | `onnx-community/moonshine-base-ONNX` @ `b1e9b6aa…` | 63.8 MB | MIT (Useful Sensors) |
+
+Whisper large v3 turbo is the app's on the graphics chip only (WebGPU), which the demo has no runtime
+for; the app's other speech models (Moonshine Streaming, NVIDIA's Parakeet and Canary, Nemotron,
+Cohere, Granite, Voxtral, Qwen3-ASR) run on code of their own there and are not here yet.
+
+**The model running** - transformers.js 4.3.2's pipeline, ported (`lib/speech/`): Whisper's log-mel
+features (`mel.dart`: reflect padding, a periodic Hann window, a mixed-radix FFT of 400, Slaney
+filters), the 8-bit encoder and the merged decoder with its key / value cache, greedy decoding with
+the generation config's suppressed tokens, 30 s windows with 5 s of overlap merged by the longest
+common sequence, the byte-level tokenizer (`asr.dart`, `stt_tokens.dart`); Moonshine on the raw
+samples, six tokens a second at most. Each file's SHA-256 is checked again before the sessions are
+made (one that does not match is deleted: the model is then "not here"). The runtime is search by
+meaning's ONNX Runtime: an isolate off the web (`stt_engine_native.dart`), a module Web Worker on the
+web (`tool/ort/stt-worker.js`, the same pinned WebAssembly); a stop, or a run past its bound (a
+minute plus 3 / 8 / 2 times the recording), ends it. Recordings are 16 kHz mono WAV (`wav.dart` also
+takes any PCM / float WAV of your own, averaged and resampled); another format is refused - the demo
+has no decoder of compressed audio. Held to the app's own output: `tool/gen_stt.mjs` runs the app's
+transformers.js on the same inputs and writes `test/fixtures/stt_*.json` - the features, the
+decoding and merging, and the exact text of a public-domain recording once and three times over
+(`test/stt_engine_test.dart`, which runs when `DUDKO_ORT_LIBRARY`, `DUDKO_STT_ROOT` and
+`DUDKO_STT_AUDIO` are set: the native runtime gives the app's text exactly for both architectures).
+The web worker gives the same texts in Chrome, compiled by dart2js and by dart2wasm (the models put
+into the Cache API from a local mirror): Whisper base 5.0 s for the first run including loading, 8.6 s three times over;
+Moonshine base 2.6 s and 4.2 s - native ONNX Runtime 2.2 / 2.5 s and 1.9 / 1.2 s on the same machine.
 
 What reads and plays, per platform:
 

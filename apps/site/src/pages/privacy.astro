@@ -291,6 +291,16 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         nowhere for it. ONNX Runtime's own usage telemetry to Microsoft is switched off before the
         runtime starts.
       </p>
+      <p>
+        <strong>Speech to text on this device</strong> (Settings → Voice → Recognised by: "On this
+        device", chosen only by you): Whisper base (76 MB) or small (240.2 MB), or Moonshine base
+        (63.8 MB), downloaded from Hugging Face (<code>huggingface.co</code>) only after you allow
+        it, checked by size and SHA-256 and kept in the app's folder (in the Flutter web build, in
+        the browser's storage), deleted under "Manage downloads". With it your dictation and voice
+        messages are turned into text on the device by ONNX Runtime: the recording is sent nowhere
+        and no provider is asked; the text then goes to the chat's model like anything you type.
+        A voice message stays a file of your workspace on the device.
+      </p>
 
       <h3 id="chrome">The Chrome extension</h3>
       <p>

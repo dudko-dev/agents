@@ -5,11 +5,15 @@
 // `com.microsoft.onnxruntime:onnxruntime-android` (Android) and onnxruntime-web's WebAssembly (the
 // web, served by the site) - copied from that NuGet package (its LICENSE and ThirdPartyNotices.txt,
 // as UTF-8 with Unix line ends) into `assets/licences/onnxruntime/`; and the model itself,
-// multilingual-e5-small (MIT), which is downloaded only on the person's request, never bundled.
+// multilingual-e5-small (MIT), which is downloaded only on the person's request, never bundled -
+// and so are speech to text's models (`speech/stt_catalog.dart`: Whisper base and small,
+// Apache-2.0, OpenAI's weights in onnx-community's ONNX conversion; Moonshine base, MIT, Useful
+// Sensors).
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
+import '../../speech/stt_catalog.dart';
 import 'catalog.dart';
 
 /// Each notice: the names shown on the licence page, and its file under `assets/licences/onnxruntime/`.
@@ -31,7 +35,7 @@ void registerDeviceModelLicences({AssetBundle? bundle}) {
     for (final (packages, file) in onnxRuntimeNotices) {
       yield LicenseEntryWithLineBreaks(packages, await b.loadString('$onnxRuntimeNoticeDir$file'));
     }
-    for (final m in deviceEmbeddingModels) {
+    for (final DeviceModel m in [...deviceEmbeddingModels, ...deviceSpeechModels]) {
       yield LicenseEntryWithLineBreaks(
         ['${m.label} (downloaded on request)'],
         '${m.label}: ${m.license} License (${m.licenseHolder}, ${m.licenseUrl}). Its files are '

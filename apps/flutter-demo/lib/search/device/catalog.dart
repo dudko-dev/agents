@@ -23,8 +23,10 @@ class DeviceModelFile {
   final String sha256;
 }
 
-class DeviceEmbeddingModel {
-  const DeviceEmbeddingModel({
+/// A model the demo downloads to the device: its pinned files and its licence (search by meaning's
+/// e5, speech to text's Whisper and Moonshine - `../../speech/stt_catalog.dart`).
+class DeviceModel {
+  const DeviceModel({
     required this.id,
     required this.label,
     required this.repo,
@@ -33,7 +35,6 @@ class DeviceEmbeddingModel {
     required this.licenseUrl,
     required this.licenseHolder,
     required this.files,
-    required this.dimensions,
   });
 
   /// The app's model id (part of the vectors' key).
@@ -49,12 +50,27 @@ class DeviceEmbeddingModel {
   /// Whose model it is (the licence's holder, as its model card says).
   final String licenseHolder;
   final List<DeviceModelFile> files;
-  final int dimensions;
 
   /// Every file's bytes: what the consent says and what it must hold.
   int get bytes => files.fold(0, (n, f) => n + f.bytes);
 
   DeviceModelFile file(String path) => files.firstWhere((f) => f.path == path);
+}
+
+/// An embedding model of search by meaning.
+class DeviceEmbeddingModel extends DeviceModel {
+  const DeviceEmbeddingModel({
+    required super.id,
+    required super.label,
+    required super.repo,
+    required super.revision,
+    required super.license,
+    required super.licenseUrl,
+    required super.licenseHolder,
+    required super.files,
+    required this.dimensions,
+  });
+  final int dimensions;
 }
 
 /// multilingual-e5-small (MIT, by intfloat), the app's ONNX export of it (Xenova's), its 8-bit
@@ -106,7 +122,7 @@ const e5OnnxPath = 'onnx/model_quantized.onnx';
 
 /// A file's address: `https://huggingface.co/<repo>/resolve/<commit>/<path>` (the app's
 /// `modelFileUrl`).
-String modelFileUrl(DeviceEmbeddingModel model, String path) =>
+String modelFileUrl(DeviceModel model, String path) =>
     '$modelHost/${model.repo}/resolve/${model.revision}/$path';
 
 /// What the vectors of a model on this device are stored under (the app's `DEVICE_EMBEDDING_KEY`):
@@ -197,14 +213,15 @@ List<double> meanVector(List<List<double>> vectors) {
 }
 
 /// A batch of id lists as the model takes it: padded with [padId] to the longest, the attention
-/// mask 1 over the ids and 0 over the padding (the pipeline's `padding: true`).
-({Int64List ids, Int64List mask, int rows, int columns}) padBatch(
+/// mask 1 over the ids and 0 over the padding (the pipeline's `padding: true`). Int32 (the ids fit;
+/// the web's JavaScript has no Int64List): the native runtime widens them to the model's int64.
+({Int32List ids, Int32List mask, int rows, int columns}) padBatch(
   List<List<int>> batch, {
   required int padId,
 }) {
   final columns = batch.fold(0, (n, ids) => ids.length > n ? ids.length : n);
-  final ids = Int64List(batch.length * columns);
-  final mask = Int64List(batch.length * columns);
+  final ids = Int32List(batch.length * columns);
+  final mask = Int32List(batch.length * columns);
   for (var r = 0; r < batch.length; r++) {
     for (var c = 0; c < columns; c++) {
       final at = r * columns + c;
@@ -223,7 +240,7 @@ List<double> meanVector(List<List<double>> vectors) {
 /// length (the pipeline's `pooling: 'mean', normalize: true`).
 List<List<double>> meanPool(
   Float32List hidden,
-  Int64List mask, {
+  Int32List mask, {
   required int rows,
   required int columns,
   required int dims,

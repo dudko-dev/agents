@@ -49,6 +49,12 @@ DeviceEmbeddingModel testModel({String repo = 'Xenova/multilingual-e5-small', St
       ],
     );
 
+/// The test files' list (paths, sizes, SHA-256), for a test model of another kind.
+List<DeviceModelFile> testFiles() => [
+  for (final e in _contents.entries)
+    DeviceModelFile(e.key, e.value.length, sha256.convert(e.value).toString()),
+];
+
 DownloadConsent _yes(DeviceEmbeddingModel m) => DownloadConsent(m.id, m.bytes);
 
 /// Files kept in memory, by address.
@@ -80,7 +86,7 @@ class _Sink implements ModelFileSink {
 /// Hugging Face as a script: each address answers a redirect to its CDN, the CDN the file.
 class Hub {
   Hub(this.model);
-  final DeviceEmbeddingModel model;
+  final DeviceModel model;
   final asked = <Uri>[];
 
   /// Overrides per file path: what its CDN answer is.

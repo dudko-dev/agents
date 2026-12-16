@@ -76,6 +76,8 @@ import 'settings/models.dart';
 import 'skills/import.dart';
 import 'skills/skills_section.dart';
 import 'skills/store.dart';
+import 'speech/stt_model.dart';
+import 'speech/stt_ui.dart';
 
 /// What the app is given by its platform (and a test by its fakes).
 class DemoDeps {
@@ -103,6 +105,7 @@ class DemoDeps {
     this.listOnOpen = true,
     this.pdf,
     this.embeddingModel,
+    this.speechModels,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
 
@@ -133,6 +136,10 @@ class DemoDeps {
   /// Search by meaning's model on this device (multilingual-e5-small on ONNX Runtime,
   /// `search/device/`): null where this build runs none - no "On this device" there.
   final DeviceModelController? embeddingModel;
+
+  /// Speech to text's models on this device (Whisper base / small, Moonshine base on ONNX
+  /// Runtime, `speech/`): null where this build runs none - no "On this device" in Voice there.
+  final DeviceSpeech? speechModels;
 
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
@@ -597,7 +604,7 @@ class DemoAppState extends State<DemoApp> {
   /// dictation off). The setting where both are here; the one there is otherwise.
   String? get _dictationRoute {
     if (!_settings.dictation) return null;
-    final provider = _deps.capture != null && _sttChoice != null;
+    final provider = _deps.capture != null && (_sttChoice != null || _deviceStt != null);
     final platform = kIsWeb ? browserRecognizer() != null : _deps.recognizer != null;
     if (provider && (!platform || _settings.dictationEngine == 'provider')) return 'provider';
     return platform ? 'platform' : null;
@@ -617,6 +624,14 @@ class DemoAppState extends State<DemoApp> {
     required String lang,
     required AbortSignal signal,
   }) async {
+    // On this device: nothing is sent, nobody to ask.
+    if (_deviceStt case final device?) {
+      try {
+        return await device.transcribe(audio.bytes, locale: _settings.lang, signal: signal);
+      } on DeviceSttError catch (e) {
+        throw Exception('$e');
+      }
+    }
     final stt = _sttChoice;
     final spec = stt == null ? null : _specOn(stt.provider, stt.modelId);
     final model = spec == null ? null : transcriptionModelOf(spec, _keys, client: _imageClient);
@@ -962,7 +977,10 @@ class DemoAppState extends State<DemoApp> {
     // (`media.transcriptionModel`), its key read from the vault bound to its provider at each call.
     final stt = _settings.voiceMessages ? _sttChoice : null;
     final sttSpec = stt == null ? null : _specOn(stt.provider, stt.modelId);
-    final transcription = sttSpec == null
+    final deviceStt = _settings.voiceMessages ? _deviceStt : null;
+    final transcription = deviceStt != null
+        ? deviceStt.transcriptionModel(() => _settings.lang)
+        : sttSpec == null
         ? null
         : transcriptionModelOf(sttSpec, _keys, client: _imageClient);
     final lines = imagesInstruction(
@@ -995,6 +1013,8 @@ class DemoAppState extends State<DemoApp> {
   /// The speech-to-text model in use (null: nothing connected transcribes, or the key lists no
   /// such model yet).
   VoiceChoice? get _sttChoice {
+    // Set to this device: no provider, whatever is connected (never one instead).
+    if (_deviceStt != null) return null;
     final provider = resolveVoiceProvider(
       kind: 'transcription',
       chosen: _settings.sttProvider.isEmpty ? null : _settings.sttProvider,
@@ -1040,7 +1060,16 @@ class DemoAppState extends State<DemoApp> {
     );
   }
 
+  /// Speech to text's model on this device, while Voice is set to it (whether or not it is here:
+  /// chosen and gone, there is no speech to text until it is downloaded again).
+  DeviceSpeechController? get _deviceStt {
+    final models = _deps.speechModels;
+    if (models == null || _settings.sttEngine != 'device') return null;
+    return models.of(_settings.deviceSttModel);
+  }
+
   String _sttKey() {
+    if (_settings.voiceMessages && _deviceStt != null) return 'device/${_deviceStt!.model.id}';
     final t = _settings.voiceMessages ? _sttChoice : null;
     return t == null ? 'off' : '${t.provider}/${t.modelId}';
   }
@@ -2496,7 +2525,7 @@ class DemoAppState extends State<DemoApp> {
         sttProvider: stt,
         // A provider chosen keeps the model chosen: another provider's listing does not have it,
         // so there the app's pick holds (the app's `setSttProvider`).
-        onSttProvider: (id) => _update({'sttProvider': id}),
+        onSttProvider: (id) => _update({'sttProvider': id, 'sttEngine': 'provider'}),
         sttListing: stt == null ? null : _listings.of(stt)?.models,
         sttModel: s.sttModel,
         onSttModel: (id) => _update({'sttModel': id}),
@@ -2526,6 +2555,17 @@ class DemoAppState extends State<DemoApp> {
         onDeviceVoice: (id) => _update({'deviceVoice': id}),
         locale: s.lang,
         canProvide: _deps.audioPlayer != null,
+        deviceStt: _deps.speechModels == null
+            ? null
+            : DeviceSttOptions(
+                speech: _deps.speechModels!,
+                onDevice: s.sttEngine == 'device',
+                model: s.deviceSttModel,
+                onPick: (id) => _update({'sttEngine': 'device', 'deviceSttModel': id}),
+                runtimeNote: deviceRuntimeNote,
+                keptWhere: deviceKeptWhere,
+                onOpenLink: (href) => _openLink(href),
+              ),
       ),
     );
   }
@@ -3090,7 +3130,8 @@ class DemoAppState extends State<DemoApp> {
             : ComposerSpeechOptions(createRecognizer: recognizer),
         // A voice message (Settings → Voice): recorded here, attached, and turned into text by
         // the speech-to-text provider when the message is sent (asked first, as every provider).
-        voiceMessage: capture != null && s.voiceMessages && _sttChoice != null
+        voiceMessage:
+            capture != null && s.voiceMessages && (_sttChoice != null || _deviceStt != null)
             ? ComposerVoiceMessageOptions(capture: capture)
             : null,
         files: c is LocalAgentController ? _files : null,

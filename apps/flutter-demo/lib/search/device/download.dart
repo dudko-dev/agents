@@ -1,6 +1,6 @@
-// The ONE place the on-device embedding model's files are downloaded (the app's
-// `device-models/download.ts`), and its guards - a security boundary: each guard has a `guard:`
-// test in `test/device_embedding_test.dart` and a mutation check.
+// The ONE place the files of a model on the device are downloaded - search by meaning's and
+// speech to text's (the app's `device-models/download.ts`), and its guards - a security boundary:
+// each guard has a `guard:` test in `test/device_embedding_test.dart` and a mutation check.
 //
 // - Nothing without the person's yes. [downloadDeviceModel] needs a [DownloadConsent] naming the
 //   model AND the bytes the consent showed: without it - or for another size - it throws before
@@ -48,7 +48,7 @@ class DownloadStopped implements Exception {
 }
 
 /// Whether a consent is the person's yes to exactly this model at the size shown.
-bool consentHolds(DeviceEmbeddingModel model, DownloadConsent? consent) =>
+bool consentHolds(DeviceModel model, DownloadConsent? consent) =>
     consent != null && consent.model == model.id && consent.bytes == model.bytes;
 
 final _repo = RegExp(r'^[A-Za-z0-9][\w.-]*/[A-Za-z0-9][\w.-]*$');
@@ -58,7 +58,7 @@ final _segment = RegExp(r'^[\w-][\w.-]*$');
 /// Whether an address is one of the model's files, exactly as the catalogue makes it AND of the
 /// one shape a pinned Hugging Face file has: https, huggingface.co, no user, port, query or
 /// fragment, `/<owner>/<name>/resolve/<40-digit commit>/<path>`, every segment of the path plain.
-bool isModelFileUrl(DeviceEmbeddingModel model, String url) {
+bool isModelFileUrl(DeviceModel model, String url) {
   final file = model.files.where((f) => modelFileUrl(model, f.path) == url).firstOrNull;
   if (file == null ||
       !file.path.split('/').every((s) => _segment.hasMatch(s) && s != '.' && s != '..')) {
@@ -140,7 +140,7 @@ abstract class ModelFileSink {
 }
 
 /// Delete what the store keeps of the model's repository at any revision but the pinned one.
-Future<void> clearOtherRevisions(DeviceEmbeddingModel model, ModelFileStore store) async {
+Future<void> clearOtherRevisions(DeviceModel model, ModelFileStore store) async {
   final prefix = '$modelHost/${model.repo}/resolve/';
   final own = '$prefix${model.revision}/';
   for (final key in await store.keys()) {
@@ -150,7 +150,7 @@ Future<void> clearOtherRevisions(DeviceEmbeddingModel model, ModelFileStore stor
 
 /// Whether every file of the model is kept whole (its exact size; the runtime checks the hashes
 /// when it loads them).
-Future<bool> modelKept(DeviceEmbeddingModel model, ModelFileStore store) async {
+Future<bool> modelKept(DeviceModel model, ModelFileStore store) async {
   for (final f in model.files) {
     if (await store.sizeOf(modelFileUrl(model, f.path)) != f.bytes) return false;
   }
@@ -158,7 +158,7 @@ Future<bool> modelKept(DeviceEmbeddingModel model, ModelFileStore store) async {
 }
 
 /// Delete every file of the model, whatever its revision.
-Future<void> deleteModel(DeviceEmbeddingModel model, ModelFileStore store) async {
+Future<void> deleteModel(DeviceModel model, ModelFileStore store) async {
   final prefix = '$modelHost/${model.repo}/resolve/';
   for (final key in await store.keys()) {
     if (key.startsWith(prefix)) await store.delete(key);
@@ -168,7 +168,7 @@ Future<void> deleteModel(DeviceEmbeddingModel model, ModelFileStore store) async
 /// Download every file of the model not kept yet. Throws [DownloadRefused] on any refusal and
 /// [DownloadStopped] when [signal] stops it; either way only whole, checked files are kept.
 Future<void> downloadDeviceModel(
-  DeviceEmbeddingModel model, {
+  DeviceModel model, {
   required DownloadConsent? consent,
   required ModelFetch fetch,
   required ModelFileStore store,
