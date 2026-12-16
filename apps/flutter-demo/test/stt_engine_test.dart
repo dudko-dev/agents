@@ -2,7 +2,9 @@
 // Runtime's real native library through `ort_ffi.dart` in the engine's isolate, a real recording
 // (JFK's "ask not", public domain), the text held to the APP's pipeline's
 // (`test/fixtures/stt_runs.json`, transformers.js on the same files): once, and three times over
-// (Whisper's overlapping 30-second windows). Skipped unless DUDKO_ORT_LIBRARY names the library,
+// (Whisper's overlapping 30-second windows); NVIDIA's four held the same way to the app's
+// `nemo.ts` and transformers.js pipeline (`test/fixtures/stt_nemo_runs.json`,
+// `tool/gen_stt_nemo.mjs`), each skipped when its folder is not in DUDKO_STT_ROOT. Skipped unless DUDKO_ORT_LIBRARY names the library,
 // DUDKO_STT_ROOT a folder holding the models as the app keeps them
 // (`huggingface.co/<repo>/resolve/<commit>/...`) and DUDKO_STT_AUDIO the recording (16 kHz mono
 // 16-bit WAV, checked against the fixture's SHA-256): nothing is downloaded here.
@@ -29,6 +31,15 @@ void main() {
       ? 'needs DUDKO_ORT_LIBRARY, DUDKO_STT_ROOT and DUDKO_STT_AUDIO (a real model and runtime)'
       : null;
   final runs = jsonDecode(File('test/fixtures/stt_runs.json').readAsStringSync()) as Map;
+  final nemoRuns = jsonDecode(File('test/fixtures/stt_nemo_runs.json').readAsStringSync()) as Map;
+  // A model whose files are not under the root is skipped (they are big: one may be absent).
+  String? skipOf(DeviceSpeechModel m) =>
+      skip ??
+      (File(
+            FileModelStore(Directory(root!)).pathOf(modelFileUrl(m, m.files.first.path)),
+          ).existsSync()
+          ? null
+          : '${m.id} is not in DUDKO_STT_ROOT');
 
   late Float32List once;
   late Float32List thrice;
@@ -43,11 +54,11 @@ void main() {
     }
   });
 
-  for (final model in [whisperBase, moonshineBase]) {
+  for (final model in [whisperBase, moonshineBase, parakeetCtc, parakeetTdt, canary, nemotron]) {
     test(
       '${model.label}: the app\'s text, once and three times over',
       () async {
-        final want = runs[model.id] as Map;
+        final want = (runs[model.id] ?? nemoRuns[model.id]) as Map;
         final engine = nativeSttEngine(model, FileModelStore(Directory(root!)));
         try {
           final signal = AbortController().signal;
@@ -66,10 +77,46 @@ void main() {
           engine.close();
         }
       },
-      skip: skip,
-      timeout: const Timeout(Duration(minutes: 5)),
+      skip: skipOf(model),
+      timeout: const Timeout(Duration(minutes: 10)),
     );
   }
+
+  test(
+    'a graph\'s weights apart that are not their pinned self: missing, and deleted',
+    () async {
+      final tmp = Directory.systemTemp.createTempSync('stt-broken-');
+      try {
+        final store = FileModelStore(tmp);
+        const broken = 'decoder.onnx.data';
+        for (final f in nemotron.files) {
+          final from = FileModelStore(Directory(root!)).pathOf(modelFileUrl(nemotron, f.path));
+          final to = store.pathOf(modelFileUrl(nemotron, f.path));
+          Directory(File(to).parent.path).createSync(recursive: true);
+          if (f.path == broken) {
+            File(to).writeAsBytesSync(File(from).readAsBytesSync()..[100] ^= 1);
+          } else {
+            Link(to).createSync(from);
+          }
+        }
+        final engine = nativeSttEngine(nemotron, store);
+        await expectLater(
+          engine.transcribe(once, signal: AbortController().signal),
+          throwsA(isA<SttEngineError>().having((e) => e.kind, 'kind', 'missing')),
+        );
+        // Deleted once every file was hashed again (hundreds of MB: seconds).
+        final file = File(store.pathOf(modelFileUrl(nemotron, broken)));
+        for (var i = 0; i < 600 && file.existsSync(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        expect(file.existsSync(), isFalse);
+      } finally {
+        tmp.deleteSync(recursive: true);
+      }
+    },
+    skip: skipOf(nemotron),
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 
   test(
     'a stop ends the run at once, and the next one starts the runtime again',
@@ -91,7 +138,7 @@ void main() {
         engine.close();
       }
     },
-    skip: skip,
+    skip: skipOf(whisperBase),
     timeout: const Timeout(Duration(minutes: 5)),
   );
 
@@ -123,5 +170,5 @@ void main() {
     } finally {
       tmp.deleteSync(recursive: true);
     }
-  }, skip: skip);
+  }, skip: skipOf(moonshineBase));
 }

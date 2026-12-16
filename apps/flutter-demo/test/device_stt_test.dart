@@ -17,7 +17,7 @@ import 'package:dudko_agent_demo/app/voice_ui.dart';
 import 'package:dudko_agent_demo/search/device/catalog.dart';
 import 'package:dudko_agent_demo/search/device/device_ui.dart';
 import 'package:dudko_agent_demo/search/device/download.dart';
-import 'package:dudko_agent_demo/settings/controls.dart' show SelectBox;
+import 'package:dudko_agent_demo/settings/controls.dart' show LinkLine, SelectBox;
 import 'package:dudko_agent_demo/speech/stt_catalog.dart';
 import 'package:dudko_agent_demo/speech/stt_engine.dart';
 import 'package:dudko_agent_demo/speech/stt_model.dart';
@@ -294,7 +294,8 @@ void main() {
     await _pick(tester, 'stt-device-model', 'whisper-base');
     expect(find.byKey(const ValueKey('stt-pending')), findsOneWidget);
     expect(find.text(odConsentAsk(_base.label)), findsOneWidget);
-    expect(find.text(odLicense('Apache-2.0')), findsWidgets);
+    expect(find.text(odLicenceLead), findsWidgets);
+    expect(find.widgetWithText(LinkLine, 'Apache-2.0'), findsWidgets);
     expect(find.text('About 100 languages'), findsOneWidget);
     await tap(tester, find.text('Cancel').last);
     expect(find.byKey(const ValueKey('stt-pending')), findsNothing);

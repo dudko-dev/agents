@@ -309,11 +309,11 @@ What is downloaded to build or run it - every binary from Microsoft, pinned:
 | `ort.wasm.bundle.min.mjs`, `ort-wasm-simd-threaded.wasm` (web, 3.8 MB gzipped) | npm `onnxruntime-web` 1.31.0-dev.20260914-8d85527a0 - the app's own pinned dependency, nothing new downloaded - copied by `tool/ort_worker.mjs` (each file's SHA-256 pinned) into `web/ort/`, served from the site's own origin, loaded only when the model first runs | with `pnpm install` | MIT |
 | multilingual-e5-small (the four files above) | huggingface.co, revision-pinned, SHA-256 | at run time, only on your request | MIT |
 
-ONNX Runtime's LICENSE and ThirdPartyNotices.txt (copied from the NuGet package) and the model's
-licence are on the app's licence page (`lib/search/device/licences.dart`,
-`assets/licences/onnxruntime/`). The Android AAR also declares `ACCESS_NETWORK_STATE` and a
-telemetry initializer for its Java API; the app removes the initializer in its manifest and opens
-the native library itself, telemetry off.
+ONNX Runtime's LICENSE and ThirdPartyNotices.txt (copied from the NuGet package) are on the app's
+licence page (`lib/search/device/licences.dart`, `assets/licences/onnxruntime/`); the model's
+licence is named and linked on its row and in its consent. The Android AAR also declares
+`ACCESS_NETWORK_STATE` and a telemetry initializer for its Java API; the app removes the
+initializer in its manifest and opens the native library itself, telemetry off.
 
 **ONNX Runtime's telemetry is off before its library is loaded.** Microsoft's Linux, macOS and
 iOS libraries of 1.31.1 carry its 1DS telemetry client: creating the runtime's environment starts
@@ -587,8 +587,9 @@ nothing and Listen says so.
 speech model with its state (`Download · 76 MB`, `Downloading 42%`, `Downloaded`, `Needs download`),
 a model not here yet downloaded first - its consent (size, source, where it is kept, licence)
 attached under the picker, only its confirm downloads - and chosen once it is whole; the note of
-what happens to your voice (Whisper is told the app's language and detects no other; Moonshine
-understands English only); "Manage downloads" with Delete asked first. Chosen and gone, it says so
+what happens to your voice (Whisper and Canary are told the app's language and detect no other;
+Moonshine and Parakeet CTC understand English only; Parakeet TDT and Nemotron find the language by
+themselves among their own); "Manage downloads" with Delete asked first. Chosen and gone, it says so
 with one click to download it again: there is no speech to text until then, never a provider
 instead. With it, dictation and voice messages go through the model: nothing is sent, no provider is
 asked (the consent gate has no recipient for it), the text goes into the message.
@@ -602,10 +603,21 @@ guarded download as search by meaning's model:
 | Whisper base (the default) | `onnx-community/whisper-base` @ `27a07b4b…` | 76 MB | Apache-2.0 (OpenAI) |
 | Whisper small | `onnx-community/whisper-small` @ `36050c46…` | 240.2 MB | Apache-2.0 (OpenAI) |
 | Moonshine base (English) | `onnx-community/moonshine-base-ONNX` @ `b1e9b6aa…` | 63.8 MB | MIT (Useful Sensors) |
+| Parakeet CTC 0.6B (English) | `onnx-community/parakeet-ctc-0.6b-ONNX` @ `7df2cab7…` | 584.3 MB | CC-BY-4.0 (NVIDIA) |
+| Parakeet TDT 0.6B v3 (25 European languages, found by itself) | `istupakov/parakeet-tdt-0.6b-v3-onnx` @ `8f23f0c0…` | 639.6 MB | CC-BY-4.0 (NVIDIA) |
+| Canary 1B v2 (25 European languages, told the app's) | `istupakov/canary-1b-v2-onnx` @ `5ebc1520…` | 981.6 MB | CC-BY-4.0 (NVIDIA) |
+| Nemotron 3.5 ASR (35 languages, found by itself) | `jeffpeng3/nemotron-3.5-asr-streaming-0.6b-onnx-int4-dynamic` @ `7382e961…` | 823.7 MB | OpenMDW-1.1 (NVIDIA) |
 
-Whisper large v3 turbo is the app's on the graphics chip only (WebGPU), which the demo has no runtime
-for; the app's other speech models (Moonshine Streaming, NVIDIA's Parakeet and Canary, Nemotron,
-Cohere, Granite, Voxtral, Qwen3-ASR) run on code of their own there and are not here yet.
+Every row and every consent names the model's licence and links its text (CC-BY-4.0 at
+creativecommons.org, OpenMDW-1.1 at openmdw.ai, Apache-2.0, MIT - `licenceTexts` in
+`lib/search/device/catalog.dart`; any other at the model's own licence file), with the model's card
+beside it. A model downloaded on request is not part of the app, so it has no entry on the app's
+licence page: only what is built in (ONNX Runtime, misaki-js) has one.
+
+These are the app's speech models that run on WebAssembly (on the CPU). The ones the app runs on
+the graphics chip only (WebGPU) - Whisper large v3 turbo, Cohere Transcribe, Granite Speech,
+Voxtral Mini Realtime - are not offered: the demo has no WebGPU runtime. Moonshine Streaming and
+Qwen3-ASR run on WebAssembly in the app too, and are not here yet.
 
 **The model running** - transformers.js 4.3.2's pipeline, ported (`lib/speech/`): Whisper's log-mel
 features (`mel.dart`: reflect padding, a periodic Hann window, a mixed-radix FFT of 400, Slaney
@@ -626,6 +638,31 @@ decoding and merging, and the exact text of a public-domain recording once and t
 The web worker gives the same texts in Chrome, compiled by dart2js and by dart2wasm (the models put
 into the Cache API from a local mirror): Whisper base 5.0 s for the first run including loading, 8.6 s three times over;
 Moonshine base 2.6 s and 4.2 s - native ONNX Runtime 2.2 / 2.5 s and 1.9 / 1.2 s on the same machine.
+
+**NVIDIA's models** run on the app's own code for them, ported (`lib/speech/nemo_asr.dart`,
+`nemo_mel.dart`, `nemo_tokens.dart`), each in 30-second pieces joined with a space: Parakeet CTC as
+transformers.js' pipeline runs it (its feature extractor - pre-emphasis 0.97, a symmetric Hann window
+of 400 in 512 points, 80 Slaney bands, the natural log of x + 2^-24 in float32, each band normalised
+over the recording -, the one graph with its weights in a file of their own, the most likely token
+of every frame decoded by its tokenizer, nothing folded); Parakeet TDT, Canary and Nemotron as the
+app's `nemo.ts`: TDT's own preprocessor graph, its encoder and greedy TDT over the joint (durations
+0-4, at most ten tokens a frame); Canary on NeMo's 128 bands made here, its encoder once, then its
+decoder greedy on its own memories after Canary 2's prompt in the app's language; Nemotron chunk by
+chunk (9 frames of context, 112 new, time first, its three caches carried), its prediction network
+and joint, the language found by itself (its tag left out of the text). The runtime loads each
+model's parts by name (`DeviceSpeechModel.parts`) and a graph's weights kept apart beside it (off
+the web ONNX Runtime reads them from the file's folder; on the web the worker hands them over under
+the name the graph gives them, each checked by SHA-256 first). Held to the app's own code:
+`tool/gen_stt_nemo.mjs` imports the app's `nemo.ts` and transformers.js and writes
+`test/fixtures/stt_nemo*.json` - the features of three signals, the vocabularies' decoding, and the
+four models' exact text of the same recording once and three times over (the app's loaders on
+onnxruntime-node), which `test/stt_engine_test.dart` gets exactly from the native runtime: Parakeet
+CTC 9.8 s for the first run including loading, then 3.1 s three times over; Parakeet TDT 11.1 / 3.0 s;
+Canary 17.1 / 10.5 s; Nemotron 12.7 / 8.5 s (4 CPU threads).
+On the web the worker was checked graph by graph in Chromium against onnxruntime-node on the same
+inputs (TDT's preprocessor with its int64 lengths, its joint with int32 targets, Nemotron's joint
+with its weights in a file apart): the same outputs. A whole recording through these four models in
+a browser has not been run.
 
 ### Reading aloud on this device
 

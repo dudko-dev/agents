@@ -70,10 +70,10 @@ Float32List padReflect(Float32List x, int pad) {
   return out;
 }
 
-/// A complex FFT of a size made of small factors (400 = 2·2·2·2·5·5): mixed-radix, recursive,
+/// A complex FFT of a size made of small factors (400 = 2·2·2·2·5·5, 512 = 4·4·4·4·2): mixed-radix, recursive,
 /// with the twiddles computed once.
-class _Fft {
-  _Fft(this.n)
+class Fft {
+  Fft(this.n)
     : _cos = Float64List.fromList([for (var k = 0; k < n; k++) math.cos(-2 * math.pi * k / n)]),
       _sin = Float64List.fromList([for (var k = 0; k < n; k++) math.sin(-2 * math.pi * k / n)]);
   final int n;
@@ -150,7 +150,7 @@ class WhisperFeatures {
   final int mels;
   final List<Float32List> _filters;
   final Float64List _window;
-  final _fft = _Fft(whisperFft);
+  final _fft = Fft(whisperFft);
 
   Float32List call(Float32List samples) {
     // Padded with zeros (or cut) to 30 seconds, then by reflection for the centred frames.

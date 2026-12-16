@@ -1,8 +1,9 @@
 // A speech model off the web: an isolate of its own (never the UI's) that checks every file of the
-// model against its pinned SHA-256, opens its encoder and decoder as ONNX Runtime sessions on the
-// CPU (`ort_ffi.dart`, the library opened with its telemetry off first) and runs the model's loop
-// there (`asr.dart`). Stop, or a run past its bound, ends the isolate (the next dictation starts
-// it again). A file that is not its pinned self is deleted and the model reported missing.
+// model against its pinned SHA-256, opens its ONNX parts ([DeviceSpeechModel.parts]: each graph's
+// weights apart, if any, beside it as pinned) as ONNX Runtime sessions on the CPU (`ort_ffi.dart`,
+// the library opened with its telemetry off first) and runs the model's loop there (`asr.dart`,
+// `nemo_asr.dart`). Stop, or a run past its bound, ends the isolate (the next dictation starts it
+// again). A file that is not its pinned self is deleted and the model reported missing.
 
 import 'dart:async';
 import 'dart:ffi' show Pointer, Void;
@@ -182,8 +183,8 @@ class NativeSttSessions implements SttSessions {
         final name = names[i];
         final value = values[i];
         if (fetch.contains(name)) {
-          final r = ort.readFloats(value);
-          out[name] = SttTensor('float32', r.shape, r.values);
+          final r = ort.readTensor(value);
+          out[name] = SttTensor(r.values is Float32List ? 'float32' : 'int64', r.shape, r.values);
         }
         final as = keep[name];
         if (as != null) {
@@ -230,7 +231,9 @@ void _sttMain((SendPort, String, String, Map<String, ({String path, String sha25
         out.send({'op': 'dead', 'kind': 'missing'});
         return;
       }
-      final small = !name.endsWith('.onnx');
+      // The small files are read once (and hashed from those bytes); the graphs and their weights
+      // hashed as streams.
+      final small = model.texts.contains(name);
       final b = small ? await File(f.path).readAsBytes() : null;
       final got = b != null ? sha256.convert(b).toString() : await _sha256Of(f.path);
       if (got != f.sha256) {
@@ -244,17 +247,13 @@ void _sttMain((SendPort, String, String, Map<String, ({String path, String sha25
     final threads = Platform.numberOfProcessors ~/ 2 < 1
         ? 1
         : (Platform.numberOfProcessors ~/ 2 > 4 ? 4 : Platform.numberOfProcessors ~/ 2);
+    // ONNX Runtime reads a graph's external weights from beside it, by the name the graph gives:
+    // the store keeps each file at its pinned address's path, so they sit together.
     final sessions = NativeSttSessions(ort, {
-      'encoder': ort.createSession(env, files[sttEncoderPath]!.path, threads: threads),
-      'decoder': ort.createSession(env, files[sttDecoderPath]!.path, threads: threads),
+      for (final MapEntry(key: part, value: path) in model.parts.entries)
+        part: ort.createSession(env, files[path]!.path, threads: threads),
     });
-    transcribe = transcriberOf(
-      model,
-      sessions,
-      config: bytes[sttConfigPath]!,
-      generation: bytes[sttGenerationPath]!,
-      tokenizer: bytes[sttTokenizerPath]!,
-    );
+    transcribe = transcriberOf(model, sessions, bytes);
   } catch (_) {
     out.send({'op': 'dead', 'kind': 'failed'});
     return;

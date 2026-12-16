@@ -1,0 +1,22 @@
+{
+ "audio": {
+  "bytes": 352078,
+  "sha256": "efaaebd52950034f35ea3bad03e7f787ad0acd49d2d3639a93ead9fade0bfe5e"
+ },
+ "parakeet-ctc-0.6b": {
+  "once": "and so my fellow americans ask not what your country can do for you ask what you can do for your country",
+  "thrice": "and so my fellow americans ask not what your country can do for you ask what you can do for your country and so my fellow americans ask not what your country can do for you ask what you can do for your country and so my fellow americans ask not what your country can do for you ask what you can do for your country"
+ },
+ "parakeet-tdt-0.6b-v3": {
+  "once": "And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country.",
+  "thrice": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country. And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country."
+ },
+ "canary-1b-v2": {
+  "once": "And so, my fellow Americans, ask not what your country can do for you, ask what you can do for your country.",
+  "thrice": "And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country. And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country. And so, my fellow Americans, ask not what your country can do for you. Ask what you can do for your country."
+ },
+ "nemotron-3.5-asr": {
+  "once": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country.",
+  "thrice": "And so my fellow Americans ask not what your country can do for you ask what you can do for your country and so my fellow Americans ask not what your country can do for you ask what you can do for your country and so my fellow Americans ask not what your country can do for you. Ask what you can do for your country."
+ }
+}
