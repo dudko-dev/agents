@@ -1,14 +1,17 @@
 # Changelog
 
-## 0.2.0
-
-_2026-12-16_
+## Unreleased
 
 - MCP sign-in through an https app link: `McpServers`' default browser is now
   `flutterWebAuthBrowserFor(redirectUrl)`, which hands `flutter_web_auth_2` an https redirect's
   exact host and path (`mcpWebAuthOptionsFor`) and refuses an https callback where the system
   cannot catch one - iOS below 17.4, macOS below 14.4 (`mcpHttpsCallbackProblem`). A custom
   scheme works as before. `mcpLoopbackRedirectUrl` and `mcpLoopbackCallbackPath` are exported.
+
+## 0.2.0
+
+_2026-12-16_
+
 - MCP Apps on Linux and Windows: each app in a window of its own (`desktop_webview_window`,
   Apache-2.0, now a direct dependency - WebKitGTK 4.1 / WebView2), its page on `pageOrigin` as on
   a phone, the same shell, sandbox page and bridge (`McpAppWindowSurface`, `mcp_app_window.dart`:
