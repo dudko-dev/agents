@@ -418,6 +418,14 @@ export const newServer = (
   return headers ? { record, headers } : { record }
 }
 
+/**
+ * The app's one name to an MCP server: in `initialize` (clientInfo.name), in a dynamic
+ * registration (client_name) and in `public/oauth/client.json` (a test holds the three equal).
+ * The agent's own `clientName` (its OpenAI-compatible provider's name, its prompt-cache key) is
+ * an id, not this, and stays `agent.dudko.dev/app`.
+ */
+export const MCP_CLIENT_NAME = 'Agent (agent.dudko.dev)'
+
 /** The page the authorization server sends the person back to: the app itself, nothing after it. */
 export const oauthRedirectUrl = (origin: string, base: string): string => `${origin}${base}`
 

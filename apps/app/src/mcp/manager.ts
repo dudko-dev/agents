@@ -43,6 +43,7 @@ import {
   type ToolOutcome,
 } from './permissions.ts'
 import {
+  MCP_CLIENT_NAME,
   MCP_LIMITS,
   clientMetadataUrlFor,
   isLoopback,
@@ -155,8 +156,6 @@ const toolViewOf = (t: {
   ...(t.app ? { app: t.app } : {}),
   appCallable: t.appCallable,
 })
-
-const CLIENT_NAME = 'agent.dudko.dev/app'
 
 /**
  * MCP elicitation, on for every server (no switch): a server may ask the person a question in the
@@ -375,7 +374,7 @@ export class McpManager {
       // A host with its own flow (the Chrome extension: chrome.identity's chromiumapp.org
       // address) names the redirect; else the app's own address.
       redirectUrl: host.oauth?.redirectUrl() ?? oauthRedirectUrl(window.location.origin, base),
-      clientName: 'Agent (agent.dudko.dev)',
+      clientName: MCP_CLIENT_NAME,
       storage: new VaultOAuthStorage({ dbName: STORAGE.core }),
       ...(clientMetadataUrl ? { clientMetadataUrl } : {}),
     })
@@ -465,7 +464,7 @@ export class McpManager {
           },
         },
         {
-          clientName: CLIENT_NAME,
+          clientName: MCP_CLIENT_NAME,
           // Nothing of a connection is logged: an address may carry what a person pasted into it.
           onLog: () => {},
           // A server's questions to the person (forms only): `MCP_ELICITATION`.

@@ -18,6 +18,7 @@ import {
 } from '../src/mcp/oauth-return.ts'
 import {
   APP_CLIENT_METADATA_URL,
+  MCP_CLIENT_NAME,
   MCP_LIMITS,
   checkHeaders,
   checkServerUrl,
@@ -520,6 +521,12 @@ describe('the way back from a sign-in', () => {
     assert.equal(doc.client_id, APP_CLIENT_METADATA_URL)
     assert.deepEqual(doc.redirect_uris, [oauthRedirectUrl('https://agent.dudko.dev', '/app/')])
     assert.equal(doc.token_endpoint_auth_method, 'none')
+    // One name to a server: the document's, a dynamic registration's and initialize's clientInfo.
+    assert.equal(doc.client_name, MCP_CLIENT_NAME)
+    assert.equal(MCP_CLIENT_NAME, 'Agent (agent.dudko.dev)')
+    const manager = readFileSync(new URL('../src/mcp/manager.ts', import.meta.url), 'utf8')
+    assert.equal(manager.match(/clientName: MCP_CLIENT_NAME,/g)?.length, 2)
+    assert.doesNotMatch(manager, /clientName: '/)
     assert.equal(clientMetadataUrlFor('https://agent.dudko.dev', '/app/'), APP_CLIENT_METADATA_URL)
     // Anywhere else the page's address is not in the document: it registers itself instead.
     assert.equal(clientMetadataUrlFor('http://127.0.0.1:4174', '/app/'), undefined)
