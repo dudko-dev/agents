@@ -104,7 +104,7 @@ pub use subagent::DynamicSubagentsConfig;
 pub use subagent::{
     REMOTE_SUBAGENT_LIMITS, RemoteSubagentContext, RemoteSubagentDispatch, RemoteSubagentResult,
     RemoteSubagentTask, SubagentIsolation, SubagentProfile, SubagentToolOptions,
-    create_subagent_tool,
+    assert_worker_safe_config, create_subagent_tool,
 };
 pub use thinking::{Stage, ThinkingConfig};
 pub use tiers::{EscalationConfig, ModelTier, StepEscalation};

@@ -806,3 +806,107 @@ fn guard_a_refused_call_and_a_lost_lease_never_escalate_to_a_stronger_tier() {
         "ModelCallRefusedError"
     );
 }
+
+#[tokio::test]
+async fn guard_a_worker_subagent_asks_the_calling_runs_limits_over_its_channel() {
+    let (parent, child) = (delegating_server().await, plain_server().await);
+    let limits = Arc::new(Limits::default());
+    // The child's agent runs in a worker: the calling run's hooks are asked over the channel.
+    let lease = Arc::new(TestLease::new(Answer::Yes, Answer::Yes));
+    let mut child_config = config_on(&child);
+    child_config.model = spec(&child, "child-model").into();
+    child_config.run_lease = Some(lease.clone());
+    let mut tool = create_subagent_tool(SubagentToolOptions::worker(
+        "researcher",
+        "Looks things up.",
+        child_config,
+    ))
+    .unwrap();
+    tool.read_only = true;
+    let mut config = config_on(&parent);
+    config.shared_limits = Some(limits.clone());
+    config.run_lease = Some(lease.clone());
+    config.tools.insert("researcher".into(), tool);
+    let agent = create_agent(config).await.unwrap();
+    let (result, _) = run_logged(&agent, RunOptions::default()).await;
+    let result = result.unwrap();
+    assert_eq!(result.final_text, "the answer");
+    let before = limits.before.lock().unwrap().clone();
+    let child_calls: Vec<&ModelCall> = before
+        .iter()
+        .filter(|c| c.model_id == "child-model")
+        .collect();
+    assert_eq!(child_calls.len(), child.requests().len());
+    assert!(!child_calls.is_empty());
+    // Every call - the child's too - carries the root run's id, and each ended was told.
+    assert!(
+        before
+            .iter()
+            .all(|c| c.run_id.as_deref() == Some(result.run_id.as_str())),
+        "{before:?}"
+    );
+    for _ in 0..50 {
+        if limits.after.lock().unwrap().len() >= before.len() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let after = limits.after.lock().unwrap().clone();
+    assert!(
+        after
+            .iter()
+            .filter(|(c, _, ok)| c.model_id == "child-model" && *ok)
+            .all(|(c, _, _)| c.run_id.as_deref() == Some(result.run_id.as_str()))
+    );
+    assert_eq!(
+        after
+            .iter()
+            .filter(|(c, _, _)| c.model_id == "child-model")
+            .count(),
+        child_calls.len()
+    );
+    // The lease was taken once, by the run the host started: the child's copy was dropped.
+    assert_eq!(lease.acquired.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn guard_a_worker_subagents_call_the_calling_runs_limits_refuse_is_never_sent() {
+    let (parent, child) = (delegating_server().await, plain_server().await);
+    struct RefuseChild;
+    #[async_trait]
+    impl SharedLimits for RefuseChild {
+        async fn before_model_call(
+            &self,
+            call: &ModelCall,
+            _cancel: &CancellationToken,
+        ) -> dudko_agent::Result<()> {
+            if call.model_id == "child-model" {
+                return Err(Error::msg("the tenant's budget is spent"));
+            }
+            Ok(())
+        }
+    }
+    let limits = Arc::new(RefuseChild);
+    let mut child_config = config_on(&child);
+    child_config.model = spec(&child, "child-model").into();
+    let mut tool = create_subagent_tool(SubagentToolOptions::worker(
+        "researcher",
+        "Looks things up.",
+        child_config,
+    ))
+    .unwrap();
+    tool.read_only = true;
+    let mut config = config_on(&parent);
+    config.shared_limits = Some(limits.clone());
+    config.tools.insert("researcher".into(), tool);
+    let agent = create_agent(config).await.unwrap();
+    let (_, events) = run_logged(&agent, RunOptions::default()).await;
+    assert!(child.requests().is_empty(), "a refused call is never sent");
+    // The refusal reached the child's step, and its events came back to the calling run.
+    assert!(
+        of(&events, "subagent.event").iter().any(|e| e["event"]
+            .to_string()
+            .contains("refused by sharedLimits.beforeModelCall: the tenant's budget is spent")),
+        "{events:?}"
+    );
+}

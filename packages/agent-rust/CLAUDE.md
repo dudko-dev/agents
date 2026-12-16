@@ -115,8 +115,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/subagent/` — the rules of `spawn_subagent` (input, narrowing, depth, budgets, the event
   tree) and the tool itself: a privilege boundary. A helper runs on the run's models, its
   executor tiers included (`ExecutorTiers::as_config`). `tool.rs` is the Node core's
-  `createSubagentTool` (`create_subagent_tool`): profiles, in process or remote (`dispatch`), the
-  caps, the time limit on the calling run's clock (`HumanWaits` in `tools/wait_clock.rs` stops it
+  `createSubagentTool` (`create_subagent_tool`): profiles, in process, in a worker (`worker.rs`:
+  a thread and a tokio runtime of its own, messages only - events, host tool calls, shared limits
+  - and `assert_worker_safe_config`) or remote (`dispatch`), the caps, the time limit on the calling run's clock (`HumanWaits` in `tools/wait_clock.rs` stops it
   while the child waits for a person), a question routed through the calling run
   (`AgentConfig::ask_route`, out of band like the seed).
 - `src/pipeline/` — the graph engine: `limits` (the caps and ceilings), `matcher` (the
@@ -304,7 +305,14 @@ from its events; a failed dispatch's error that says what it spent - `Error::wit
 charged and named on `subagent.error`, a zero never: two layers, `Error::usage` and the tool's
 filter, a mutation check removes both); the host's `stop_subagent`; a child that may ask asks through the calling run
 (its channel, marked with the child); a helper and a graph node on the run's tiers, a node on the
-tier it names, the tiers in the graph's catalogue. A change to one needs its mutation check again.
+tier it names, the tiers in the graph's catalogue. A worker child (`subagent/worker.rs`, the
+`guard_a_worker*` tests in `tests/subagent_tool.rs` and `tests/scale_out.rs`): a config with a
+host hook (tools, a model object, a function) refused when the tool is made, and a profile's at
+the call; a host tool it calls runs in the calling run (a proxy in the child); each of its model
+calls asks the calling run's shared limits under the root run's id, and a refused call is never
+sent; its lease dropped; a stop given up on after the grace even when the child ignores it; a
+panic fails the call; its usage charged as it is spent; its result recorded (not
+`journal_rerun`). A change to one needs its mutation check again.
 
 Steering a running graph (`pipeline/agents.rs`, `orchestrator/mod.rs`, `tests/pipeline_control.rs`,
 `guard_*`): a pipeline's `send` reaches only the visits at work, and only the node named; a visit
