@@ -36,30 +36,38 @@ export const KEY_CIPHER = { name: 'AES-GCM', length: 256, ivBytes: 12 } as const
  */
 export const PASSPHRASE_MIN = 12
 
-const KEYS_FORMAT = `${BACKUP_FORMAT}/keys`
+/**
+ * The keys' format of a backup format: this app's, or the Flutter app's (`flutter.ts`: its
+ * `lib/backup/keys.dart` is this scheme, bound to ITS format). The format is in the additional
+ * data too, so one app's keys never open as the other's.
+ */
+export const keysFormatOf = (backupFormat: string): string => `${backupFormat}/keys`
+const KEYS_FORMAT = keysFormatOf(BACKUP_FORMAT)
 
 const b64 = z
   .string()
   .max(16 * 1024 * 1024)
   .regex(/^[A-Za-z0-9+/]*={0,2}$/)
 
-export const KeysEnvelopeSchema = z.strictObject({
-  format: z.literal(KEYS_FORMAT),
-  version: z.literal(1),
-  kdf: z.strictObject({
-    name: z.literal(KEY_KDF.name),
-    hash: z.literal(KEY_KDF.hash),
-    iterations: z.number().int().min(KEY_KDF.iterations).max(KEY_KDF.maxIterations),
-    salt: b64,
-  }),
-  cipher: z.strictObject({
-    name: z.literal(KEY_CIPHER.name),
-    length: z.literal(KEY_CIPHER.length),
-    iv: b64,
-  }),
-  data: b64,
-})
-export type KeysEnvelope = z.infer<typeof KeysEnvelopeSchema>
+const envelopeSchema = (keysFormat: string) =>
+  z.strictObject({
+    format: z.literal(keysFormat),
+    version: z.literal(1),
+    kdf: z.strictObject({
+      name: z.literal(KEY_KDF.name),
+      hash: z.literal(KEY_KDF.hash),
+      iterations: z.number().int().min(KEY_KDF.iterations).max(KEY_KDF.maxIterations),
+      salt: b64,
+    }),
+    cipher: z.strictObject({
+      name: z.literal(KEY_CIPHER.name),
+      length: z.literal(KEY_CIPHER.length),
+      iv: b64,
+    }),
+    data: b64,
+  })
+export const KeysEnvelopeSchema = envelopeSchema(KEYS_FORMAT)
+export type KeysEnvelope = Omit<z.infer<typeof KeysEnvelopeSchema>, 'format'> & { format: string }
 
 /** What is under the passphrase: each connected provider's fields, each MCP server's headers. */
 export interface KeysPlain {
@@ -115,7 +123,8 @@ const deriveKey = async (
   )
 }
 
-const aad = (backupId: string) => new TextEncoder().encode(`${KEYS_FORMAT}/1/${backupId}`)
+const aad = (backupId: string, keysFormat = KEYS_FORMAT) =>
+  new TextEncoder().encode(`${keysFormat}/1/${backupId}`)
 
 /** The keys, encrypted under `passphrase` for the backup `backupId`. */
 export const encryptKeys = async (
@@ -151,9 +160,12 @@ const KeysPlainSchema = z.strictObject({
   mcpHeaders: z.record(z.string().max(64), z.record(z.string().max(64), z.string().max(8192))),
 })
 
-/** The envelope as read from a file: checked, or `damaged`. */
-export const parseKeysEnvelope = (value: unknown): KeysEnvelope => {
-  const parsed = KeysEnvelopeSchema.safeParse(value)
+/**
+ * The envelope as read from a file: checked, or `damaged`. `backupFormat`: the backup's (this
+ * app's by default) - an envelope of another format is `damaged`.
+ */
+export const parseKeysEnvelope = (value: unknown, backupFormat = BACKUP_FORMAT): KeysEnvelope => {
+  const parsed = envelopeSchema(keysFormatOf(backupFormat)).safeParse(value)
   if (!parsed.success) throw new KeysError('damaged', 'not the keys of a backup')
   const { kdf, cipher, data } = parsed.data
   let salt: Uint8Array, iv: Uint8Array, bytes: Uint8Array
@@ -177,15 +189,20 @@ export const decryptKeys = async (
   envelope: KeysEnvelope,
   passphrase: string,
   backupId: string,
+  backupFormat = BACKUP_FORMAT,
 ): Promise<KeysPlain> => {
-  const checked = parseKeysEnvelope(envelope)
+  const checked = parseKeysEnvelope(envelope, backupFormat)
   const salt = fromBase64(checked.kdf.salt)
   const iv = fromBase64(checked.cipher.iv)
   const key = await deriveKey(passphrase, salt, checked.kdf.iterations, 'decrypt')
   let plain: ArrayBuffer
   try {
     plain = await subtle().decrypt(
-      { name: KEY_CIPHER.name, iv: iv as BufferSource, additionalData: aad(backupId) },
+      {
+        name: KEY_CIPHER.name,
+        iv: iv as BufferSource,
+        additionalData: aad(backupId, checked.format),
+      },
       key,
       fromBase64(checked.data) as BufferSource,
     )

@@ -543,6 +543,17 @@ const cs: Catalog = {
   'bk.part.lessons': 'Lekce: {count}',
   'bk.part.bad': 'Tato část neprošla kontrolou a vynechává se.',
   'bk.replaceSkills': 'Nahradit mé dovednosti stejného názvu: {names}',
+  'bk.fl.lead': 'Vytvořila ji aplikace ve Flutteru. Co tato aplikace nemá, zůstane stranou:',
+  'bk.fl.chatSource': 'Chaty s agentem na serveru, vrátí se jako běžné chaty: {count}',
+  'bk.fl.skillBuiltin': 'Dovednosti se jménem vestavěné dovednosti zde: {count}',
+  'bk.fl.sse': 'MCP servery přes starší protokol HTTP+SSE: {count}',
+  'bk.fl.deviceChat': 'Model chatu na onom zařízení: stáhněte si model zde.',
+  'bk.fl.backend': 'Server agenta: zde není poskytovatelem.',
+  'bk.fl.look': 'Vzhled: tato aplikace si ponechá svůj.',
+  'bk.fl.server': 'Adresa vašeho serveru se vrátí jen spolu s klíči.',
+  'bk.fl.settings':
+    'Vlastní přepínače aplikace ve Flutteru, povolené webové hostitele a ručně zadané modely.',
+  'bk.fl.keysLeft': 'Klíče bez poskytovatele zde, vynechány: {count}',
   'bk.merge':
     'Chaty a soubory se přidají vedle vašich a nic vašeho se nepřepíše. Chat, který je na obou místech, zůstane v novější verzi.',
   'bk.keysInside': 'Klíče jsou v této záloze, chráněné heslovou frází.',

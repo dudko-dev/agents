@@ -551,6 +551,17 @@ const ca: Catalog = {
   'bk.part.lessons': 'Lliçons: {count}',
   'bk.part.bad': 'Aquesta part no ha superat les comprovacions i queda fora.',
   'bk.replaceSkills': 'Substitueix les meves habilitats amb el mateix nom: {names}',
+  'bk.fl.lead': "Feta per l'app de Flutter. El que aquesta app no té es queda fora:",
+  'bk.fl.chatSource': 'Xats amb un agent en un servidor, tornen com a xats normals: {count}',
+  'bk.fl.skillBuiltin': "Habilitats amb el nom d'una habilitat integrada aquí: {count}",
+  'bk.fl.sse': "Servidors MCP amb l'antic protocol HTTP+SSE: {count}",
+  'bk.fl.deviceChat': "El model de xat d'aquell dispositiu: baixeu-ne un aquí.",
+  'bk.fl.backend': "El servidor de l'agent: aquí no és un proveïdor.",
+  'bk.fl.look': 'El seu aspecte: aquesta app conserva el seu.',
+  'bk.fl.server': "L'adreça del vostre servidor només torna amb les claus.",
+  'bk.fl.settings':
+    "Els interruptors propis de l'app de Flutter, els amfitrions web permesos i els models escrits a mà.",
+  'bk.fl.keysLeft': 'Claus sense proveïdor aquí, omeses: {count}',
   'bk.merge':
     'Els xats i els fitxers s’afegeixen al costat dels teus i no se sobreescriu res teu. Un xat que sigui als dos llocs queda en la versió més recent.',
   'bk.keysInside': 'Les claus són en aquesta còpia, protegides amb una frase de pas.',

@@ -531,6 +531,17 @@ const ht: Catalog = {
   'bk.part.lessons': 'Leson: {count}',
   'bk.part.bad': 'Pati sa a pa t pase verifikasyon yo, li rete deyò.',
   'bk.replaceSkills': 'Ranplase konpetans mwen ki gen menm non: {names}',
+  'bk.fl.lead': 'Se aplikasyon Flutter la ki fè l. Sa aplikasyon sa a pa genyen rete deyò:',
+  'bk.fl.chatSource': 'Chat ak yon ajan sou yon sèvè, yo tounen kòm chat òdinè: {count}',
+  'bk.fl.skillBuiltin': 'Konpetans ki gen non yon konpetans entegre isit la: {count}',
+  'bk.fl.sse': 'Sèvè MCP sou ansyen pwotokòl HTTP+SSE a: {count}',
+  'bk.fl.deviceChat': 'Modèl chat sou aparèy sa a: telechaje youn isit la.',
+  'bk.fl.backend': 'Sèvè ajan an: li pa yon founisè isit la.',
+  'bk.fl.look': 'Aparans li: aplikasyon sa a kenbe pa l.',
+  'bk.fl.server': 'Adrès sèvè ou a tounen sèlman ak kle yo.',
+  'bk.fl.settings':
+    'Pwòp bouton aplikasyon Flutter la, sit wèb ki otorize yo ak modèl ki tape alamen yo.',
+  'bk.fl.keysLeft': 'Kle ki pa gen founisè isit la, kite deyò: {count}',
   'bk.merge':
     'Chat ak fichye yo ajoute bò kote pa ou yo, epi anyen pa ou pa efase. Yon chat ki nan toude rete nan vèsyon ki pi resan an.',
   'bk.keysInside': 'Kle yo nan sovgad sa a, pwoteje ak yon fraz sekrè.',

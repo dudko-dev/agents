@@ -543,6 +543,17 @@ const sv: Catalog = {
   'bk.part.lessons': 'Lektioner: {count}',
   'bk.part.bad': 'Den här delen klarade inte kontrollerna och lämnas utanför.',
   'bk.replaceSkills': 'Ersätt mina färdigheter med samma namn: {names}',
+  'bk.fl.lead': 'Gjord av Flutter-appen. Det som den här appen inte har lämnas utanför:',
+  'bk.fl.chatSource': 'Chattar med en agent på en server, tillbaka som vanliga chattar: {count}',
+  'bk.fl.skillBuiltin': 'Färdigheter med namnet på en inbyggd färdighet här: {count}',
+  'bk.fl.sse': 'MCP-servrar över det äldre HTTP+SSE-protokollet: {count}',
+  'bk.fl.deviceChat': 'Chattmodellen på den enheten: ladda ned en här.',
+  'bk.fl.backend': 'Agentservern: den är inte en leverantör här.',
+  'bk.fl.look': 'Utseendet: den här appen behåller sitt eget.',
+  'bk.fl.server': 'Din servers adress kommer bara tillbaka med nycklarna.',
+  'bk.fl.settings':
+    'Flutter-appens egna reglage, tillåtna webbvärdar och modeller inskrivna för hand.',
+  'bk.fl.keysLeft': 'Nycklar utan leverantör här, utelämnade: {count}',
   'bk.merge':
     'Chattar och filer läggs bredvid dina, och inget av ditt skrivs över. En chatt som finns på båda ställena behålls i sin nyaste version.',
   'bk.keysInside': 'Nycklarna finns i den här säkerhetskopian, skyddade av en lösenfras.',

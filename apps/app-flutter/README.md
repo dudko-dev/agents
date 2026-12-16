@@ -162,7 +162,8 @@ has (the app's Voice is not here yet):
   your own is replaced only when you tick it, an MCP server already here (by its address) is
   kept, a key this device has is kept; the settings and the model choice are replaced. Then
   "Restart the app" reads every store again. Its own format (`agent.dudko.dev/flutter-demo-backup`):
-  a backup of the web app is not read here, nor the other way round. What differs: the
+  the web app (agent.dudko.dev/app) restores it - its parts mapped and checked by the web app's
+  own rules (its README's "Backup and restore"); a backup of the web app is not read here. What differs: the
   passphrase is not NFC-normalised, and on the web the key derivation runs on the page's thread
   (the dialog says "Working…" for a second or two).
 

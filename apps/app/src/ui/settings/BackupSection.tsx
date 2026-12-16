@@ -6,6 +6,11 @@ import {
   readLastBackup,
   writeLastBackup,
 } from '../../backup/app-io.ts'
+import {
+  FLUTTER_BACKUP_FORMAT,
+  checkFlutterKeys,
+  type FlutterLeftOut,
+} from '../../backup/flutter.ts'
 import { decryptKeys, KeysError, PASSPHRASE_MIN, passphraseStrength } from '../../backup/keys.ts'
 import {
   checkBackupSize,
@@ -283,12 +288,27 @@ const partLine = (
 }
 
 /** The result of a restore, one line per part. */
+/** What of a Flutter backup does not come back here, each said in words (`flutter.ts`). */
+const FLUTTER_LEFT_OUT: Record<FlutterLeftOut, MessageKey> = {
+  chatSource: 'bk.fl.chatSource',
+  skillBuiltin: 'bk.fl.skillBuiltin',
+  sse: 'bk.fl.sse',
+  deviceChat: 'bk.fl.deviceChat',
+  backend: 'bk.fl.backend',
+  look: 'bk.fl.look',
+  server: 'bk.fl.server',
+  serverInsecure: 'err.localUrlInsecure',
+  serverInvalid: 'err.localUrlInvalid',
+  settings: 'bk.fl.settings',
+}
+
 const resultLines = (
   result: RestoreResult,
   opened: OpenedBackup,
   keys: boolean,
   t: ReturnType<typeof useI18n>['t'],
   locale: string,
+  keysLeft = 0,
 ): { text: string; ok: boolean }[] => {
   const lines: { text: string; ok: boolean }[] = []
   const failed = (part: keyof PartChoice) => {
@@ -326,13 +346,14 @@ const resultLines = (
     if (r.keys.ok) lines.push({ text: t('bk.res.keys', r.keys.counts), ok: true })
     else lines.push({ text: `${t('bk.keysInside')} - ${t('bk.err.write')}`, ok: false })
   } else if (!keys) lines.push({ text: t('bk.res.noKeys'), ok: true })
+  if (keysLeft > 0) lines.push({ text: t('bk.fl.keysLeft', { count: keysLeft }), ok: true })
   return lines
 }
 
 type RestoreView =
   | { at: 'pick'; reading: boolean; problem?: MessageKey }
   | { at: 'summary'; busy: boolean; problem?: MessageKey }
-  | { at: 'done'; result: RestoreResult; keys: boolean }
+  | { at: 'done'; result: RestoreResult; keys: boolean; keysLeft: number }
 
 /**
  * "Restore from a backup": the person picks the file; it is read and checked whole (`read.ts`),
@@ -400,14 +421,28 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
     const field = form.current.elements.namedItem('backup-passphrase') as HTMLInputElement | null
     setView({ at: 'summary', busy: true })
     let keys: CheckedKeys | undefined
+    let keysLeft = 0
     if (withKeys && backup.keys?.ok) {
       const passphrase = field?.value ?? ''
       if (!passphrase)
         return setView({ at: 'summary', busy: false, problem: 'bk.err.needPassphrase' })
       try {
-        const plain = await decryptKeys(backup.keys.value, passphrase, backup.manifest.id)
+        // A Flutter backup's keys are bound to ITS format, and mapped to this app's before the
+        // same check (`checkFlutterKeys`).
+        const flutter = backup.flutter
+        const plain = await decryptKeys(
+          backup.keys.value,
+          passphrase,
+          backup.manifest.id,
+          flutter ? FLUTTER_BACKUP_FORMAT : undefined,
+        )
         const servers = chosen.mcp && backup.mcp?.ok ? backup.mcp.value : []
-        keys = checkKeys(servers.length ? plain : { ...plain, mcpHeaders: {} }, servers)
+        const opened = servers.length ? plain : { ...plain, mcpHeaders: {} }
+        if (flutter) {
+          const mapped = checkFlutterKeys(opened, servers, flutter)
+          keys = mapped.keys
+          keysLeft = mapped.leftOut
+        } else keys = checkKeys(opened, servers)
       } catch (err) {
         return setView({
           at: 'summary',
@@ -428,7 +463,7 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
     // Every other tab of the app holds what it read before: told, it starts again (this one does
     // when the dialog closes) - so none writes its older copy over what was restored.
     tellOtherTabs('restored')
-    setView({ at: 'done', result, keys: Boolean(keys) })
+    setView({ at: 'done', result, keys: Boolean(keys), keysLeft })
   }
 
   // After a restore the page holds what it read before: it starts again.
@@ -519,6 +554,21 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
               <span>{t('bk.replaceSkills', { names: clashes.join(', ') })}</span>
             </label>
           )}
+          {backup.flutter && Object.keys(backup.flutter.leftOut).length > 0 && (
+            <div className="note" data-testid="restore-flutter">
+              <p>{t('bk.fl.lead')}</p>
+              <ul role="list">
+                {(Object.keys(FLUTTER_LEFT_OUT) as FlutterLeftOut[]).map((kind) => {
+                  const count = backup.flutter?.leftOut[kind]
+                  return count ? (
+                    <li key={kind} data-left-out={kind}>
+                      {t(FLUTTER_LEFT_OUT[kind], { count })}
+                    </li>
+                  ) : null
+                })}
+              </ul>
+            </div>
+          )}
           <p className="hint">{t('bk.merge')}</p>
           {backup.manifest.contents.keys ? (
             backup.keys?.ok ? (
@@ -572,11 +622,13 @@ export const RestoreDialog = ({ onClose }: { onClose: () => void }) => {
         <div className="keyform" role="status">
           <p className="ok">{t('bk.done')}</p>
           <ul className="restore-result" role="list">
-            {resultLines(view.result, backup, view.keys, t, locale).map((line, i) => (
-              <li key={i} className={line.ok ? undefined : 'error'}>
-                {line.text}
-              </li>
-            ))}
+            {resultLines(view.result, backup, view.keys, t, locale, view.keysLeft).map(
+              (line, i) => (
+                <li key={i} className={line.ok ? undefined : 'error'}>
+                  {line.text}
+                </li>
+              ),
+            )}
           </ul>
           <div className="prow__actions dialog__actions">
             <button type="button" className="btn btn--primary" onClick={restart}>

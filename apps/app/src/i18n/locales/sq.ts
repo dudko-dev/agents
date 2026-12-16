@@ -540,6 +540,17 @@ const sq: Catalog = {
   'bk.part.lessons': 'Mësime: {count}',
   'bk.part.bad': 'Kjo pjesë nuk i kaloi kontrollet dhe lihet jashtë.',
   'bk.replaceSkills': 'Zëvendësoni aftësitë e mia me të njëjtin emër: {names}',
+  'bk.fl.lead': 'E bërë nga aplikacioni Flutter. Çfarë nuk ka ky aplikacion mbetet jashtë:',
+  'bk.fl.chatSource': 'Biseda me një agjent në server, kthehen si biseda të zakonshme: {count}',
+  'bk.fl.skillBuiltin': 'Aftësi me emrin e një aftësie të integruar këtu: {count}',
+  'bk.fl.sse': 'Serverë MCP me protokollin e vjetër HTTP+SSE: {count}',
+  'bk.fl.deviceChat': 'Modeli i bisedës në atë pajisje: shkarkoni një këtu.',
+  'bk.fl.backend': 'Serveri i agjentit: këtu nuk është ofrues.',
+  'bk.fl.look': 'Pamja: ky aplikacion mban të vetën.',
+  'bk.fl.server': 'Adresa e serverit tuaj kthehet vetëm bashkë me çelësat.',
+  'bk.fl.settings':
+    'Çelësat e vetë aplikacionit Flutter, hostet e lejuara të uebit dhe modelet e shkruara me dorë.',
+  'bk.fl.keysLeft': 'Çelësa pa ofrues këtu, të lëna jashtë: {count}',
   'bk.merge':
     'Bisedat dhe skedarët shtohen pranë tuajave dhe asgjë e juaja nuk mbishkruhet. Një bisedë që është në të dyja mbetet në versionin më të ri.',
   'bk.keysInside': 'Çelësat janë në këtë kopje, të mbrojtur me frazëkalim.',

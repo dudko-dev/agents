@@ -63,8 +63,8 @@ class KeysError implements Exception {
 final _b64 = RegExp(r'^[A-Za-z0-9+/]*={0,2}$');
 final _random = Random.secure();
 
-Uint8List _randomBytes(int n) =>
-    Uint8List.fromList([for (var i = 0; i < n; i++) _random.nextInt(256)]);
+Uint8List _randomBytes(int n, [Random? random]) =>
+    Uint8List.fromList([for (var i = 0; i < n; i++) (random ?? _random).nextInt(256)]);
 
 /// How the key is made from the passphrase; a seam for the tests (a cheaper derivation).
 typedef DeriveKey = Uint8List Function(String passphrase, Uint8List salt, int iterations);
@@ -93,11 +93,13 @@ Map<String, Object?> encryptKeys(
   String backupId, {
   required String backupFormat,
   DeriveKey derive = pbkdf2Sha256,
+  // Seeded only for the fixtures of the web app's tests; the secure generator otherwise.
+  Random? random,
 }) {
   if (passphrase.runes.length < passphraseMin) throw const KeysError('passphrase', 'too short');
   final format = keysFormatOf(backupFormat);
-  final salt = _randomBytes(KeyKdf.saltBytes);
-  final iv = _randomBytes(KeyCipher.ivBytes);
+  final salt = _randomBytes(KeyKdf.saltBytes, random);
+  final iv = _randomBytes(KeyCipher.ivBytes, random);
   final key = derive(passphrase, salt, KeyKdf.iterations);
   final data = _gcm(
     true,

@@ -537,6 +537,18 @@ const gn: Catalog = {
   'bk.part.lessons': 'Mbo’epy: {count}',
   'bk.part.bad': 'Ko párte ndohasái umi jehechajey ha opyta okápe.',
   'bk.replaceSkills': 'Emyengovia che katupyry oguerekóva upe téra: {names}',
+  'bk.fl.lead': 'Flutter aplicación ojapo. Ko aplicación ndorekóiva okápe opyta:',
+  'bk.fl.chatSource':
+    'Ñemongeta peteĩ agente ndive servidor-pe, ojevy ñemongeta jepiguáicha: {count}',
+  'bk.fl.skillBuiltin': "Katupyry oguerekóva peteĩ katupyry oĩmavape réra ko'ápe: {count}",
+  'bk.fl.sse': 'Servidor MCP protocolo HTTP+SSE ymaguarépe: {count}',
+  'bk.fl.deviceChat': "Ñemongeta modelo upe mba'e'okápe: emboguejy peteĩ ko'ápe.",
+  'bk.fl.backend': "Agente servidor: ko'ápe ndaha'éi me'ẽhára.",
+  'bk.fl.look': "Hechapyrã: ko aplicación oñongatu imba'e.",
+  'bk.fl.server': 'Nde servidor rape ojevy llave ndive añoite.',
+  'bk.fl.settings':
+    "Flutter aplicación mba'e jepokuaa, web host oñemoneĩva ha modelo ojehaíva pópe.",
+  'bk.fl.keysLeft': "Llave ndorekóiva me'ẽhára ko'ápe, opyta okápe: {count}",
   'bk.merge':
     'Chat ha archivo-kuéra oñembojoapy nde mba’e ykére, ha mba’eve nde mba’e ndojehaijeýi hi’ári. Peteĩ chat oĩva mokõivévape opyta ipyahuvévape.',
   'bk.keysInside': 'Umi clave oĩ ko copia-pe, oñemo’ã peteĩ ñe’ẽ ñemípe.',

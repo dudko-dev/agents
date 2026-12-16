@@ -555,6 +555,18 @@ const fr: Catalog = {
   'bk.part.lessons': 'Leçons : {count}',
   'bk.part.bad': 'Cette partie n’a pas passé les vérifications et est laissée de côté.',
   'bk.replaceSkills': 'Remplacer mes compétences du même nom : {names}',
+  'bk.fl.lead': "Faite par l'application Flutter. Ce que cette application n'a pas reste de côté :",
+  'bk.fl.chatSource':
+    'Conversations avec un agent sur un serveur, reprises comme conversations simples : {count}',
+  'bk.fl.skillBuiltin': "Compétences portant le nom d'une compétence intégrée ici : {count}",
+  'bk.fl.sse': "Serveurs MCP sur l'ancien protocole HTTP+SSE : {count}",
+  'bk.fl.deviceChat': 'Le modèle de chat de cet appareil-là : téléchargez-en un ici.',
+  'bk.fl.backend': "Le serveur d'agent : ce n'est pas un fournisseur ici.",
+  'bk.fl.look': 'Son apparence : cette application garde la sienne.',
+  'bk.fl.server': "L'adresse de votre serveur ne revient qu'avec les clés.",
+  'bk.fl.settings':
+    "Les réglages propres à l'application Flutter, les hôtes web autorisés et les modèles saisis à la main.",
+  'bk.fl.keysLeft': 'Clés sans fournisseur ici, laissées de côté : {count}',
   'bk.merge':
     'Les discussions et les fichiers s’ajoutent aux vôtres, rien des vôtres n’est écrasé. Une discussion présente des deux côtés reste dans sa version la plus récente.',
   'bk.keysInside': 'Les clés sont dans cette sauvegarde, protégées par une phrase secrète.',

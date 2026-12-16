@@ -1468,6 +1468,28 @@ A part that fails a check is left out whole and said so; the rest can still be r
   and counted.
 - **Settings** and **model choices** are the backup's.
 
+**A backup of the Flutter app** (AI Agent by dudko.dev on Android, iOS, the desktop and
+https://agent.dudko.dev/app-flutter/; its format `agent.dudko.dev/flutter-demo-backup`, version 1)
+is restored here too, with the same dialog: its keys open with ITS passphrase (the same scheme,
+bound to its format and the backup's id). Each part is mapped to this app's shape and then
+checked by the same checks as a part of this app's own backup - a part that fails is left out
+whole. A Flutter backup of a newer version is refused in words.
+
+| Flutter app | Here |
+| --- | --- |
+| Chats | the same records; a chat with the agent on a server comes back as a plain chat |
+| Settings | the same switches (helpers → helpers, learning → memory, its dictation by the platform → the browser's recognition), the thinking level, the language, its look (Standard, Glass, Paper, High contrast), the search, speech, read-aloud, picture and search-by-meaning providers with their models as roles, the run's limits, its skills switched off |
+| Model choice | its cloud provider is the chat's; "Your server" becomes one of your servers (named by its host), its address and key with the keys - only an address this app may call (https, or plain http on this computer) |
+| Skills | your own; one named as a built-in skill here is left out |
+| MCP servers | the list, a tool's rule by the tool's own name; a server over the older HTTP+SSE transport is left out |
+| Notes, lessons, files | as they are |
+| Keys | each provider's key, held to the address the Flutter app bound it to (Qwen and Kimi: their region), "Your server"'s, the MCP header values; the agent server's key has no provider here and is left out |
+
+What does not come back is said in the restore's preview: the chat model on that device, the
+agent server, a look that is not one of the four, the Flutter app's own switches, its allowed web
+hosts and models typed by hand. A Flutter backup carries no choice of a model per role, so the
+model of each role (Smart, Balanced, Fast) here starts on Auto.
+
 Each part is all or nothing: one that cannot be written (the browser's storage is full) is
 undone and said so. Then the app restarts. "Delete everything on this device" offers "Back up
 first".

@@ -542,6 +542,18 @@ const fi: Catalog = {
   'bk.part.lessons': 'Oppeja: {count}',
   'bk.part.bad': 'Tämä osa ei läpäissyt tarkistuksia, ja se jätetään pois.',
   'bk.replaceSkills': 'Korvaa samannimiset taitoni: {names}',
+  'bk.fl.lead': 'Flutter-sovelluksen tekemä. Mitä tässä sovelluksessa ei ole, jää pois:',
+  'bk.fl.chatSource':
+    'Keskustelut palvelimella olevan agentin kanssa, palaavat tavallisina keskusteluina: {count}',
+  'bk.fl.skillBuiltin': 'Taidot, joilla on täällä sisäänrakennetun taidon nimi: {count}',
+  'bk.fl.sse': 'MCP-palvelimet vanhemman HTTP+SSE-protokollan kautta: {count}',
+  'bk.fl.deviceChat': 'Sen laitteen keskustelumalli: lataa malli täällä.',
+  'bk.fl.backend': 'Agenttipalvelin: se ei ole palveluntarjoaja täällä.',
+  'bk.fl.look': 'Ulkoasu: tämä sovellus pitää omansa.',
+  'bk.fl.server': 'Palvelimesi osoite palaa vain avainten mukana.',
+  'bk.fl.settings':
+    'Flutter-sovelluksen omat kytkimet, sallitut verkkopalvelimet ja käsin kirjoitetut mallit.',
+  'bk.fl.keysLeft': 'Avaimet, joille ei ole palveluntarjoajaa täällä, jätetty pois: {count}',
   'bk.merge':
     'Keskustelut ja tiedostot lisätään omiesi rinnalle, eikä mitään omaasi kirjoiteta yli. Molemmissa oleva keskustelu jää uudempaan versioonsa.',
   'bk.keysInside': 'Avaimet ovat tässä varmuuskopiossa salalauseen suojaamina.',

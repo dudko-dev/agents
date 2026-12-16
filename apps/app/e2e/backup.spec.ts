@@ -245,6 +245,56 @@ test('a backup WITHOUT a passphrase holds no key; restored, everything but the k
   await expect(page.locator('.awr-history__title')).toHaveText(['A chat to keep'])
 })
 
+test('a backup of the FLUTTER app, with its keys, restored into an empty copy: what does not come back is said', async ({
+  page,
+}) => {
+  // A real Flutter backup, made by the Flutter app's own writer with fake keys
+  // (`apps/app-flutter/test/flutter_backup_fixtures_test.dart`).
+  const file = readFileSync(
+    new URL('../tests/fixtures/flutter-backup/v1_keys.zip', import.meta.url),
+  )
+  const googleKey = 'FAKE-google-key-not-real-0001'
+  await page.goto('./')
+  const empty = await rowsAtRest(page)
+  await page.getByRole('button', { name: 'Restore from a backup' }).click()
+  await pick(page, file)
+  const dialog = restoreDialog(page)
+  await expect(dialog.locator('[data-part="chats"]')).toContainText('Chats: 2')
+  await expect(dialog.locator('[data-part="skills"]')).toContainText('Skills: 2')
+  await expect(dialog.locator('[data-part="mcp"]')).toContainText('MCP servers: 2')
+  const notes = dialog.getByTestId('restore-flutter')
+  await expect(notes).toContainText('Made by the Flutter app.')
+  await expect(notes.locator('[data-left-out="sse"]')).toHaveText(
+    'MCP servers over the older HTTP+SSE transport: 1',
+  )
+  await expect(notes.locator('[data-left-out="skillBuiltin"]')).toHaveText(
+    'Skills named as a built-in skill here: 1',
+  )
+  await expect(notes.locator('[data-left-out="server"]')).toBeVisible()
+  await expect(dialog.getByText('Keys are in this backup, under a passphrase.')).toBeVisible()
+
+  // A wrong passphrase: nothing at all is written.
+  await dialog.getByLabel("The backup's passphrase").fill('not the passphrase at all')
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'This passphrase does not open the keys of this backup. Nothing was restored.',
+  )
+  expect(await rowsAtRest(page)).toEqual(empty)
+
+  await dialog.getByLabel("The backup's passphrase").fill('fake passphrase for tests only')
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click()
+  await expect(dialog.getByText('Restored. Restart the app to see everything.')).toBeVisible()
+  const result = dialog.getByRole('list').last()
+  await expect(result).toContainText('Chats: 2 added')
+  await expect(result).toContainText('Keys: 4 restored')
+  await expect(result).toContainText('Keys with no provider here, left out: 1')
+  expect(await findInReact(page, googleKey)).toEqual([])
+  await dialog.getByRole('button', { name: 'Restart the app' }).click()
+  // Its language came with the settings; the keys are only ciphertext at rest.
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  expect((await findAtRest(page, googleKey)).where).toEqual([])
+})
+
 test('a file that is not a backup, or a changed one, is refused in words; nothing is written', async ({
   page,
 }) => {

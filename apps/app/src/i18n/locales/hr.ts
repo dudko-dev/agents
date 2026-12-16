@@ -546,6 +546,18 @@ const hr: Catalog = {
   'bk.part.lessons': 'Lekcije: {count}',
   'bk.part.bad': 'Ovaj dio nije prošao provjere i izostavlja se.',
   'bk.replaceSkills': 'Zamijeni moje vještine istog naziva: {names}',
+  'bk.fl.lead': 'Izradila ju je aplikacija na Flutteru. Što ova aplikacija nema, ostaje izvan:',
+  'bk.fl.chatSource':
+    'Razgovori s agentom na poslužitelju, vraćaju se kao obični razgovori: {count}',
+  'bk.fl.skillBuiltin': 'Vještine s imenom ugrađene vještine ovdje: {count}',
+  'bk.fl.sse': 'MCP poslužitelji preko starijeg protokola HTTP+SSE: {count}',
+  'bk.fl.deviceChat': 'Model za razgovor na onom uređaju: preuzmite model ovdje.',
+  'bk.fl.backend': 'Poslužitelj agenta: ovdje nije pružatelj.',
+  'bk.fl.look': 'Izgled: ova aplikacija zadržava svoj.',
+  'bk.fl.server': 'Adresa vašeg poslužitelja vraća se samo zajedno s ključevima.',
+  'bk.fl.settings':
+    'Vlastiti prekidači aplikacije na Flutteru, dopušteni web-hostovi i ručno upisani modeli.',
+  'bk.fl.keysLeft': 'Ključevi bez pružatelja ovdje, izostavljeni: {count}',
   'bk.merge':
     'Razgovori i datoteke dodaju se uz vaše i ništa vaše se ne prepisuje. Razgovor koji postoji na oba mjesta ostaje u novijoj verziji.',
   'bk.keysInside': 'Ključevi su u ovoj sigurnosnoj kopiji, zaštićeni lozinkom-frazom.',

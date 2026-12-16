@@ -545,6 +545,18 @@ const hu: Catalog = {
   'bk.part.lessons': 'Leckék: {count}',
   'bk.part.bad': 'Ez a rész nem ment át az ellenőrzésen, ezért kimarad.',
   'bk.replaceSkills': 'Az azonos nevű készségeim cseréje: {names}',
+  'bk.fl.lead': 'A Flutter-alkalmazás készítette. Ami ebben az alkalmazásban nincs, kimarad:',
+  'bk.fl.chatSource':
+    'Csevegések egy szerveren futó ügynökkel, egyszerű csevegésként térnek vissza: {count}',
+  'bk.fl.skillBuiltin': 'Itt beépített készség nevét viselő készségek: {count}',
+  'bk.fl.sse': 'MCP-szerverek a régebbi HTTP+SSE protokollon: {count}',
+  'bk.fl.deviceChat': 'Annak az eszköznek a csevegőmodellje: töltsön le egyet itt.',
+  'bk.fl.backend': 'Az ügynökszerver: itt nem szolgáltató.',
+  'bk.fl.look': 'A megjelenés: ez az alkalmazás megtartja a sajátját.',
+  'bk.fl.server': 'A szervere címe csak a kulcsokkal együtt tér vissza.',
+  'bk.fl.settings':
+    'A Flutter-alkalmazás saját kapcsolói, az engedélyezett webhelyek és a kézzel beírt modellek.',
+  'bk.fl.keysLeft': 'Itt szolgáltató nélküli kulcsok, kihagyva: {count}',
   'bk.merge':
     'A csevegések és a fájlok az önéi mellé kerülnek, és semmi sem íródik felül. Az a csevegés, amely mindkét helyen megvan, az újabb változatában marad.',
   'bk.keysInside': 'A kulcsok ebben a mentésben vannak, jelmondattal védve.',

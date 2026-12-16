@@ -44,8 +44,8 @@ abstract class BackupSource {
 
 final _random = Random.secure();
 
-String _uuid() {
-  final b = [for (var i = 0; i < 16; i++) _random.nextInt(256)];
+String _uuid([Random? random]) {
+  final b = [for (var i = 0; i < 16; i++) (random ?? _random).nextInt(256)];
   b[6] = (b[6] & 0x0f) | 0x40;
   b[8] = (b[8] & 0x3f) | 0x80;
   final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
@@ -63,9 +63,11 @@ Future<({String name, Uint8List bytes})> makeBackup(
   DateTime? now,
   DeriveKey derive = pbkdf2Sha256,
   Future<void> Function()? pause,
+  // Fixtures made by this writer for the web app's tests: a seeded id, salt and IV.
+  Random? random,
 }) async {
   final at = now ?? DateTime.now();
-  final id = _uuid();
+  final id = _uuid(random);
   final entries = <(String, Uint8List)>[];
   final chats = await source.chats();
   for (final (i, chat) in chats.indexed) {
@@ -138,6 +140,7 @@ Future<({String name, Uint8List bytes})> makeBackup(
       id,
       backupFormat: backupFormat,
       derive: derive,
+      random: random,
     );
     entries.add((Entry.keys, _jsonBytes(envelope)));
     keys = true;

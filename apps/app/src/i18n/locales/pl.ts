@@ -547,6 +547,17 @@ const pl: Catalog = {
   'bk.part.lessons': 'Lekcje: {count}',
   'bk.part.bad': 'Ta część nie przeszła kontroli i zostaje pominięta.',
   'bk.replaceSkills': 'Zastąp moje umiejętności o tej samej nazwie: {names}',
+  'bk.fl.lead': 'Utworzona przez aplikację we Flutterze. Czego ta aplikacja nie ma, zostaje poza:',
+  'bk.fl.chatSource': 'Czaty z agentem na serwerze, wracają jako zwykłe czaty: {count}',
+  'bk.fl.skillBuiltin': 'Umiejętności o nazwie wbudowanej umiejętności tutaj: {count}',
+  'bk.fl.sse': 'Serwery MCP przez starszy protokół HTTP+SSE: {count}',
+  'bk.fl.deviceChat': 'Model czatu na tamtym urządzeniu: pobierz model tutaj.',
+  'bk.fl.backend': 'Serwer agenta: tutaj nie jest dostawcą.',
+  'bk.fl.look': 'Wygląd: ta aplikacja zachowuje własny.',
+  'bk.fl.server': 'Adres Twojego serwera wraca tylko razem z kluczami.',
+  'bk.fl.settings':
+    'Własne przełączniki aplikacji we Flutterze, dozwolone hosty WWW i modele wpisane ręcznie.',
+  'bk.fl.keysLeft': 'Klucze bez dostawcy tutaj, pominięte: {count}',
   'bk.merge':
     'Czaty i pliki zostaną dodane obok twoich, nic twojego nie zostanie nadpisane. Czat, który jest w obu miejscach, zostaje w nowszej wersji.',
   'bk.keysInside': 'Klucze są w tej kopii, chronione frazą hasła.',
