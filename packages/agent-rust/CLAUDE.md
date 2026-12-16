@@ -463,7 +463,12 @@ subagent and pipeline calls per round and per session (at the call and at the st
 item answered only in its session, while it waits, once; `admit` (after the credential, a
 refusal as it is, any other failure a bare 503) and `check_context` (only narrows); the CORS
 header names; a pipeline names only what the worker has and a node gets only what it names; the
-stored copy compacted to what is kept; a restarted turn's message remembered once; the page
+stored copy compacted to what is kept; a restarted turn's message remembered once; a
+failed turn tried again only up to `max_turn_attempts` (1 to 100), never after a refused call or
+refused credentials (`RunResult::failed_final`), and a stop while it waits ends it stopped; a
+session ends after `idle_timeout_ms` only with nothing running; a graph visit's stream
+(`graph-<turn>`) only for a visit that turn wrote, and a visit a restart cut short (a graph's or
+a pipeline call's) resumed from its own journal; the page
 context (an object, only its allowed keys); the `steer` switch; the file store (ids only for names, only what it wrote is loaded,
 `0700` / `0600`) and `/readyz` once a write failed. Visitor auth (`visitor.rs` and the
 `guard_*` tests after "Visitors" in `tests/gateway.rs`): the token's fields, signature, every

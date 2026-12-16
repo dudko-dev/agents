@@ -40,6 +40,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
@@ -77,6 +78,10 @@ pub(crate) struct SessionLimits {
     /// Pipeline calls: started per round of a turn, and per session.
     pub pipelines_per_round: usize,
     pub pipelines_per_session: usize,
+    /// A session with nothing to do ends after this long (0: never).
+    pub idle_timeout_ms: u64,
+    /// The attempts of one turn (at least 1).
+    pub max_turn_attempts: u32,
 }
 
 /// A pipeline's answer (and a node's text), at most (swarm-shared's `PIPELINE_TEXT_MAX_CHARS`).
@@ -87,6 +92,18 @@ pub(crate) const PIPELINE_ERROR_MAX_CHARS: usize = 2_000;
 /// A pipeline call's id for a client (swarm-shared's `pipelineWorkflowIdOf`).
 pub(crate) fn pipeline_workflow_id(session: &str, run_id: &str, item: &str) -> String {
     format!("pipeline-{session}-{run_id}-{item}")
+}
+
+/// The request id an orchestrated turn's graph goes by (`graph-<turn>`, swarm-shared's
+/// `graphItemIdOf`): its visits' streams are under it.
+pub(crate) fn graph_item(turn: u32) -> String {
+    format!("graph-{turn}")
+}
+
+fn is_graph_item(item: &str) -> bool {
+    item.strip_prefix("graph-").is_some_and(|n| {
+        !n.is_empty() && !n.starts_with('0') && n.bytes().all(|b| b.is_ascii_digit())
+    })
 }
 
 /// A node visit's stream key in the session (`<item>/<node>/<visit>`).
@@ -261,6 +278,9 @@ struct Parked {
     steered: Vec<Message>,
     /// The parked attempt's slot in the turn's order (the child markers go there).
     turn_attempt: u32,
+    /// The run's attempt base in the turn's order ([`RunningRec::attempt_base`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    attempt_base: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     thinking: Option<String>,
     /// The requests a child was started for, in start order, and how many markers came after.
@@ -374,6 +394,10 @@ struct RunningRec {
     resume: bool,
     #[serde(default = "one")]
     attempt: u32,
+    /// Added to the run's own attempt numbers in the turn's order: the attempts the turn's
+    /// earlier runs took (a run started again after a failure numbers its attempts from 1).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    attempt_base: u32,
     /// Steered messages from before a park: already the run's.
     #[serde(default)]
     steered_before: Vec<Message>,
@@ -388,6 +412,10 @@ struct RunningRec {
 
 fn one() -> u32 {
     1
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// What only the process has of a running turn.
@@ -416,6 +444,10 @@ struct Log {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct State {
+    /// When the session last had something to do (a message, an answer, a turn or a child that
+    /// ended): its idle time counts from here.
+    #[serde(default)]
+    active_at: u64,
     turn: u32,
     inbox: Vec<Message>,
     seen: VecDeque<String>,
@@ -542,6 +574,7 @@ impl Session {
             env,
             state: Mutex::new(State {
                 owner,
+                active_at: now_ms(),
                 ..State::default()
             }),
             rows: watch::channel(0).0,
@@ -725,6 +758,7 @@ impl Session {
                 self.save(&s);
                 return Ok(Accepted::Full);
             }
+            s.active_at = now_ms();
             s.seen.push_back(message.id.clone());
             while s.seen.len() > SEEN_KEPT {
                 s.seen.pop_front();
@@ -852,6 +886,7 @@ impl Session {
             if let Some(item) = s.items.get_mut(request_id) {
                 item.state = ItemState::Answered;
             }
+            s.active_at = now_ms();
             self.save(&s);
             drop(s);
             self.pump();
@@ -1162,6 +1197,7 @@ impl Session {
                     answers: Some(answers),
                     resume: true,
                     attempt: parked.turn_attempt,
+                    attempt_base: parked.attempt_base,
                     steered_before: parked.steered,
                     steering: vec![],
                     delivered: vec![],
@@ -1201,6 +1237,7 @@ impl Session {
                     answers: None,
                     resume: false,
                     attempt: 1,
+                    attempt_base: 0,
                     steered_before: vec![],
                     steering: vec![],
                     delivered: vec![],
@@ -1267,16 +1304,113 @@ impl Session {
     ) {
         let session = self.clone();
         tokio::spawn(async move {
-            let outcome = match plan {
-                Some(Plan::Done(outcome)) => outcome,
-                _ => {
-                    let result = session.run(None, turn, &start, cancel.clone(), Some(control));
-                    session.outcome_of(turn, result.await, cancel.is_cancelled())
+            let (mut start, mut plan, mut tries) = (start, plan, 1u32);
+            let outcome = loop {
+                let (outcome, final_failure) = match plan.take() {
+                    Some(Plan::Done(outcome)) => (outcome, true),
+                    _ => {
+                        let result = session
+                            .run(None, turn, &start, cancel.clone(), Some(control.clone()))
+                            .await;
+                        let final_failure = match &result {
+                            Ok(r) => r.failed_final,
+                            Err(e) => e.is_final(),
+                        };
+                        let outcome = session.outcome_of(turn, result, cancel.is_cancelled());
+                        (outcome, final_failure)
+                    }
+                };
+                let retry = matches!(outcome, Outcome::Failed(_))
+                    && !final_failure
+                    && tries < session.env.limits.max_turn_attempts
+                    && !cancel.is_cancelled();
+                if !retry {
+                    break outcome;
+                }
+                // Temporal's retry policy in the swarm: 1 s, doubled, at most 30 s.
+                let delay = (1_000u64 << (tries - 1).min(5)).min(30_000);
+                tokio::select! {
+                    _ = cancel.cancelled() => {
+                        break session.outcome_of(turn, Err(Error::aborted()), true);
+                    }
+                    _ = tokio::time::sleep(Duration::from_millis(delay)) => {}
+                }
+                tries += 1;
+                match session.next_attempt(turn, &start.run_id).await {
+                    Some((next, next_plan)) => {
+                        start = next;
+                        plan = next_plan;
+                    }
+                    None => break outcome,
                 }
             };
             session.finish_turn(turn, outcome);
             session.pump();
         });
+    }
+
+    /// The next attempt of a turn whose run failed: its run resumed from its snapshot, or -
+    /// with nothing of it to resume - a fresh run under the turn's next run id, its attempts
+    /// after the earlier run's in the turn's order. `None`: the turn is not running any more.
+    async fn next_attempt(&self, turn: u32, run_id: &str) -> Option<(Start, Option<Plan>)> {
+        let plan = self.plan_as(run_id, false, false, true).await;
+        let input = {
+            let s = self.state.lock().unwrap();
+            s.running.as_ref().filter(|r| r.turn == turn)?.input.clone()
+        };
+        if matches!(plan, Plan::Fresh) {
+            self.forget_unanswered(None, &self.id, &input).await;
+        }
+        let mut s = self.state.lock().unwrap();
+        let r = s.running.as_mut().filter(|r| r.turn == turn)?;
+        if let Some(live) = r.live.as_mut() {
+            live.failed = None;
+        }
+        match &plan {
+            Plan::Fresh => {
+                r.run_no += 1;
+                r.run_id = turn_run_id(&self.id, r.turn, r.run_no);
+                r.attempt_base = r.attempt;
+                r.resume = false;
+                r.answers = None;
+            }
+            Plan::Resume => {
+                r.resume = true;
+                r.answers = None;
+            }
+            Plan::Done(_) => {}
+        }
+        let start = Start {
+            run_id: r.run_id.clone(),
+            resume: r.resume,
+            input: r.input.clone(),
+            context: r.context.clone(),
+            thinking: r.thinking.clone(),
+            answers: None,
+        };
+        let limits = self.env.limits;
+        let (started, pipelines) = (s.subagents_started, s.pipelines_started);
+        // The new run's dispatch budget: what the session has left.
+        let mut budgets = self.env.budgets.lock().unwrap();
+        budgets.remove(run_id);
+        budgets.insert(
+            start.run_id.clone(),
+            TurnBudget {
+                subagents: Budget {
+                    per_round: limits.subagents_per_round,
+                    remaining: limits.subagents_per_session.saturating_sub(started),
+                    dispatched: 0,
+                },
+                pipelines: Budget {
+                    per_round: limits.pipelines_per_round,
+                    remaining: limits.pipelines_per_session.saturating_sub(pipelines),
+                    dispatched: 0,
+                },
+            },
+        );
+        drop(budgets);
+        self.save(&s);
+        Some((start, Some(plan)))
     }
 
     async fn run(
@@ -1382,7 +1516,8 @@ impl Session {
             return;
         };
         event["runId"] = json!(run_id);
-        running.attempt = envelope.attempt;
+        let attempt = running.attempt_base + envelope.attempt;
+        running.attempt = attempt;
         let own_id = event["id"].as_str().map(str::to_string);
         if let Some(live) = running.live.as_mut() {
             match (event["type"].as_str(), own_id) {
@@ -1404,15 +1539,24 @@ impl Session {
                 _ => {}
             }
         }
-        self.append(
-            &mut s,
-            (turn, envelope.attempt, envelope.seq as u32),
-            &event,
-        );
+        self.append(&mut s, (turn, attempt, envelope.seq as u32), &event);
+        // A node visit of an orchestrated turn's graph: its run's events on the visit's own
+        // stream too (`/pipelines/graph-<turn>/nodes/<node>/<visit>/events`).
+        if let (Some(node), Some(visit), Some("subagent.event")) = (
+            envelope.node_id.as_deref(),
+            envelope.visit,
+            event["type"].as_str(),
+        ) && let Some(seq) = event["event"]["seq"].as_u64()
+        {
+            let stream = visit_stream(&graph_item(turn), node, visit);
+            let inner = event["event"].clone();
+            self.append_to(&mut s, Some(&stream), (turn, attempt, seq as u32), &inner);
+        }
     }
 
     fn finish_turn(&self, turn: u32, outcome: Outcome) {
         let mut s = self.state.lock().unwrap();
+        s.active_at = now_ms();
         if let Some(r) = s.running.as_ref().filter(|r| r.turn == turn) {
             self.env.budgets.lock().unwrap().remove(&r.run_id);
         }
@@ -1592,6 +1736,7 @@ impl Session {
             started_at: running.started_at,
             steered: steered_all,
             turn_attempt: running.attempt,
+            attempt_base: running.attempt_base,
             thinking: running.thinking,
             children: vec![],
             ended: 0,
@@ -1928,6 +2073,7 @@ impl Session {
     /// the parent's stream (swarm-shared's `pipelineFinished`).
     fn pipeline_finished(&self, item: &str, call: &SubagentCall, outcome: PipelineOutcome) {
         let mut s = self.state.lock().unwrap();
+        s.active_at = now_ms();
         s.children.remove(item);
         s.pipeline_visits.remove(item);
         let name = &call.name;
@@ -2044,6 +2190,11 @@ impl Session {
     /// own (`None`), or a node visit's that was started.
     pub fn has_pipeline_stream(&self, item: &str, visit: Option<(&str, u32)>) -> bool {
         let s = self.state.lock().unwrap();
+        // An orchestrated turn's graph: only its visits' streams, and only those it wrote.
+        if is_graph_item(item) {
+            return visit
+                .is_some_and(|(node, n)| s.logs.contains_key(&Some(visit_stream(item, node, n))));
+        }
         if !s.items.get(item).is_some_and(|row| row.by == By::Pipeline) {
             return false;
         }
@@ -2377,6 +2528,7 @@ impl Session {
     /// over (stopped) or an item answered already. Swarm-shared's `childFinished`.
     fn child_finished(&self, item: &str, call: &SubagentCall, run_id: &str, outcome: Outcome) {
         let mut s = self.state.lock().unwrap();
+        s.active_at = now_ms();
         if matches!(outcome, Outcome::Interrupted) {
             return;
         }
@@ -2549,6 +2701,7 @@ impl Session {
                             r.run_id = turn_run_id(&session.id, r.turn, r.run_no);
                             r.resume = false;
                             r.answers = None;
+                            r.attempt_base = r.attempt;
                         }
                         Plan::Resume => r.resume = true,
                         Plan::Done(_) => {}
@@ -2620,6 +2773,18 @@ impl Session {
     /// unless the turn had its answers; a stopped one is stopped when the person stopped it (a
     /// shutdown is not a stop: it is resumed); anything else is resumed.
     async fn plan(&self, run_id: &str, stop_asked: bool, has_answers: bool) -> Plan {
+        self.plan_as(run_id, stop_asked, has_answers, false).await
+    }
+
+    /// [`Session::plan`]; with `retry` (another attempt of a turn whose run failed) a failed
+    /// run on record is resumed like an interrupted one, as the swarm's `planTurn` does.
+    async fn plan_as(
+        &self,
+        run_id: &str,
+        stop_asked: bool,
+        has_answers: bool,
+        retry: bool,
+    ) -> Plan {
         let snapshot = match self.env.runs.load_run(run_id).await {
             Ok(Some(s)) => s,
             Ok(None) => return Plan::Fresh,
@@ -2630,7 +2795,7 @@ impl Session {
                 text: snapshot.text.unwrap_or_default(),
                 usage: snapshot.usage,
             }),
-            RunStatus::Failed => Plan::Done(Outcome::Failed(
+            RunStatus::Failed if !retry => Plan::Done(Outcome::Failed(
                 snapshot.error.unwrap_or_else(|| "the run failed".into()),
             )),
             RunStatus::Cancelled if stop_asked => {
@@ -2643,6 +2808,47 @@ impl Session {
             _ if snapshot.remaining.is_empty() && snapshot.orchestrator.is_none() => Plan::Fresh,
             _ => Plan::Resume,
         }
+    }
+
+    /// End the session once it has had nothing to do for `idle_timeout_ms` (swarm's
+    /// `SESSION_IDLE_TIMEOUT_MS`): never while a turn or a child runs; a turn that waits for a
+    /// person then ends as stopped, as `end` does. Nothing with a timeout of 0.
+    pub fn watch_idle(self: &Arc<Self>) {
+        let idle = self.env.limits.idle_timeout_ms;
+        if idle == 0 {
+            return;
+        }
+        let weak = Arc::downgrade(self);
+        tokio::spawn(async move {
+            loop {
+                let wait = {
+                    let Some(session) = weak.upgrade() else {
+                        return;
+                    };
+                    let s = session.state.lock().unwrap();
+                    if s.ended || s.closing {
+                        return;
+                    }
+                    if s.running.is_some() || !s.children.is_empty() {
+                        // Busy: what ends it touches `active_at`, so look again a timeout later.
+                        Some(idle)
+                    } else {
+                        let due = s.active_at.saturating_add(idle);
+                        let now = now_ms();
+                        (now < due).then(|| due - now)
+                    }
+                };
+                match wait {
+                    Some(ms) => tokio::time::sleep(Duration::from_millis(ms.max(5))).await,
+                    None => {
+                        if let Some(session) = weak.upgrade() {
+                            let _ = session.accept_stop(true);
+                        }
+                        return;
+                    }
+                }
+            }
+        });
     }
 
     /// Stop what runs (the gateway closes). With a store, nothing of the session changes: what
@@ -2856,6 +3062,10 @@ impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
         let base = session.last_cursor(&stream).1;
         let ran = async {
             let agent = (session.env.node_agent_of)(self.pipeline.clone(), node_id.clone()).await?;
+            // The visit's run on the gateway's runs: one a restart cut short resumes from its
+            // own journal (swarm's visit workflow), its recorded calls not made again.
+            let (run_id, resume) =
+                visit_run(&*session.env.runs, &session.id, &self.item, &node_id, visit).await?;
             let failure: Arc<Mutex<Option<String>>> = Arc::default();
             let on_event = {
                 let (session, item, stream, seen) = (
@@ -2887,6 +3097,8 @@ impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
                     RunOptions {
                         cancel: Some(ctx.cancel.clone()),
                         on_event: Some(on_event),
+                        run_id: (!resume).then(|| run_id.clone()),
+                        resume_from_run_id: resume.then(|| run_id.clone()),
                         ..Default::default()
                     },
                 )
@@ -2962,6 +3174,43 @@ impl crate::pipeline::PipelineNodeRunner for GatewayNodes {
     }
 }
 
+/// A pipeline node visit's run: the latest run of the visit that a restart left unfinished is
+/// resumed; otherwise a fresh run under the visit's next free id. The id is the visit's own
+/// (`pv-<session>-<item>-<node>-<visit>`), a digest of it when that would be too long.
+async fn visit_run(
+    runs: &dyn RunPersistence,
+    session: &str,
+    item: &str,
+    node: &str,
+    visit: u32,
+) -> Result<(String, bool)> {
+    let mut base = format!("pv-{session}-{item}-{node}-{visit}");
+    if base.len() > 100 {
+        let digest = ring::digest::digest(&ring::digest::SHA256, base.as_bytes());
+        let hex: String = digest.as_ref()[..16]
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        base = format!("pv-{hex}");
+    }
+    for k in 1u32..=100 {
+        let id = if k == 1 {
+            base.clone()
+        } else {
+            format!("{base}-{k}")
+        };
+        let Some(snapshot) = runs.load_run(&id).await? else {
+            return Ok((id, false));
+        };
+        let unfinished = matches!(snapshot.status, RunStatus::Executing | RunStatus::Cancelled)
+            && (!snapshot.remaining.is_empty() || snapshot.orchestrator.is_some());
+        if unfinished {
+            return Ok((id, true));
+        }
+    }
+    Err(Error::msg("the visit has been run too many times"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2988,6 +3237,8 @@ mod tests {
                 child_ask_park: true,
                 pipelines_per_round: 2,
                 pipelines_per_session: 20,
+                idle_timeout_ms: 0,
+                max_turn_attempts: 1,
             },
             pipelines: HashMap::new(),
             node_agent_of: Arc::new(|_, _| {

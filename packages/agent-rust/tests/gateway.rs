@@ -150,6 +150,12 @@ async fn served_with(change: impl FnOnce(&mut GatewayOptions), setup: Setup) -> 
             openai_tool_call("write_note", json!({"text": "from the child"}))
         } else if text.contains("CHILD-NOTE") {
             say(seen, &format!("child wrote it: {}", last_tool_result(seen)))
+        } else if text.contains("JOURNAL-REVIEW") && tool_results(seen) == 0 {
+            openai_tool_call("review", json!({"task": "POLISH-WITH-NOTE"}))
+        } else if text.contains("JOURNAL-REVIEW") {
+            say(seen, &format!("review said {}", last_tool_result(seen)))
+        } else if text.contains("You polish.") && text.contains("POLISH-WITH-NOTE") && tool_results(seen) == 0 {
+            openai_tool_call("write_note", json!({"text": "polish note"}))
         } else if text.contains("ASK-REVIEW") && tool_results(seen) == 0 {
             openai_tool_call("review", json!({"task": "REVIEW-TASK"}))
         } else if text.contains("ASK-REVIEW") {
@@ -3271,6 +3277,55 @@ async fn a_pipeline_call_outlives_a_restart_and_its_finished_visits_are_not_run_
 }
 
 #[tokio::test]
+async fn guard_a_pipeline_visit_a_restart_cut_short_resumes_from_its_own_journal() {
+    let dir = store_dir("pipeline-journal");
+    let setup = Setup {
+        store: Some(dir.clone()),
+        ..review_setup()
+    };
+    let s = served_with(|_| {}, setup.clone()).await;
+    s.hold.store(true, Ordering::SeqCst);
+    let id = create(&s, "JOURNAL-REVIEW").await;
+    // polish asked for its tool, had its result, and waits on the model's next answer.
+    let after_tool = |s: &Served| {
+        node_requests(s, "You polish.")
+            .iter()
+            .filter(|r| tool_results(r) > 0)
+            .count()
+    };
+    for _ in 0..400 {
+        if after_tool(&s) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(after_tool(&s), 1);
+    let first_asks = |s: &Served| {
+        node_requests(s, "You polish.")
+            .iter()
+            .filter(|r| tool_results(r) == 0)
+            .count()
+    };
+    assert_eq!(first_asks(&s), 1);
+    let hold = s.hold.clone();
+    let s = restarted(s, setup).await;
+    hold.store(false, Ordering::SeqCst);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{last}");
+    assert!(
+        last["text"].as_str().unwrap().contains("POLISHED"),
+        "{last}"
+    );
+    // The visit's first reply (the tool call) and its tool's result came from the journal: the
+    // model was asked only what came after them.
+    assert_eq!(first_asks(&s), 1);
+    assert_eq!(after_tool(&s), 2);
+    drop(s);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
 async fn a_pipeline_cut_short_by_its_limit_answers_with_its_last_step_and_says_so() {
     let s = served_with(
         |_| {},
@@ -3368,5 +3423,404 @@ async fn an_orchestrated_turn_runs_its_graph_inside_the_turn_on_the_session_s_st
     // The graph ran inside the turn: no pipeline call, no child.
     let (_, listed) = get(&format!("{url}/sessions/{id}/pipelines")).await;
     assert_eq!(listed["pipelines"], json!([]));
+    // Each visit's run on a stream of its own, under the graph's request id `graph-<turn>`.
+    for (node, said) in [("draft", "drafted"), ("build", "the page is built")] {
+        let visit = events_until(
+            &format!("{url}/sessions/{id}/pipelines/graph-1/nodes/{node}/1/events"),
+            |e| e["type"] == "final",
+        )
+        .await;
+        assert_eq!(visit.first().unwrap()["type"], "run.start", "{visit:?}");
+        assert_eq!(visit.last().unwrap()["text"], said, "{visit:?}");
+    }
     shutdown.cancel();
+}
+
+#[tokio::test]
+async fn guard_a_graph_visit_a_restart_cut_short_resumes_from_its_own_journal() {
+    let hold = Arc::new(AtomicBool::new(true));
+    let held = hold.clone();
+    let model = Arc::new(
+        serve_with(move |_, seen| {
+            let user = seen.body["messages"].to_string();
+            if system_of(seen).contains("You are the Orchestrator") {
+                openai_json(
+                    &json!({
+                        "thought": "Draft, then build.",
+                        "entry": "draft",
+                        "nodes": [
+                            {"id": "draft", "role": "Drafts", "instructions": "Write a draft."},
+                            {"id": "build", "role": "Builds", "instructions": "Build the page.", "tools": ["count"]},
+                        ],
+                        "edges": [{"from": "draft", "to": "build"}],
+                    })
+                    .to_string(),
+                )
+            } else if user.contains("You are the node \\\"build\\\"") && tool_results(seen) == 0 {
+                openai_tool_call("count", json!({}))
+            } else if user.contains("You are the node \\\"build\\\"") && held.load(Ordering::SeqCst) {
+                Reply::hang()
+            } else if user.contains("You are the node \\\"build\\\"") {
+                say(seen, "the page is built")
+            } else {
+                say(seen, "drafted")
+            }
+        })
+        .await,
+    );
+    let counted = Arc::new(AtomicU32::new(0));
+    let dir = store_dir("graph-journal");
+    let open = |model: &common::Server| {
+        let mut config = config_of(model);
+        config.mode = AgentMode::Orchestrator;
+        let count = counted.clone();
+        config.tools.insert(
+            "count".into(),
+            define_tool(
+                "Count once.",
+                json!({"type": "object"}),
+                move |_input, _ctx| {
+                    count.fetch_add(1, Ordering::SeqCst);
+                    async { Ok(json!({"counted": true})) }
+                },
+            )
+            .read_only(true),
+        );
+        Gateway::builder(config, GatewayOptions::default())
+            .store(Arc::new(FileGatewayStore::new(&dir).unwrap()))
+    };
+    let build_asks = |model: &common::Server, after_tool: bool| {
+        model
+            .requests()
+            .iter()
+            .filter(|r| {
+                r.body["messages"]
+                    .to_string()
+                    .contains("You are the node \\\"build\\\"")
+            })
+            .filter(|r| (tool_results(r) > 0) == after_tool)
+            .count()
+    };
+    let gateway = open(&model).open().await.unwrap();
+    let options = GatewayOptions::default();
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    let (status, body) = post(
+        &format!("{url}/sessions"),
+        json!({"message": "Write a page."}),
+    )
+    .await;
+    assert_eq!(status, 201, "{body}");
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    for _ in 0..400 {
+        if build_asks(&model, true) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(build_asks(&model, true), 1);
+    assert_eq!(counted.load(Ordering::SeqCst), 1);
+    gateway.close();
+    gateway.flush().await;
+    shutdown.cancel();
+    drop(gateway);
+    // The same store after a restart.
+    hold.store(false, Ordering::SeqCst);
+    let gateway = open(&model).open().await.unwrap();
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    let events = events_until(&format!("{url}/sessions/{id}/events"), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(
+        (&last["status"], &last["text"]),
+        (&json!("completed"), &json!("the page is built")),
+        "{last}"
+    );
+    // build's first reply and its tool's result came from the turn's journal, under the
+    // visit's own place: the tool ran once, the model was asked only what came after.
+    assert_eq!(counted.load(Ordering::SeqCst), 1);
+    assert_eq!(build_asks(&model, false), 1);
+    assert_eq!(build_asks(&model, true), 2);
+    shutdown.cancel();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn guard_a_graph_s_visit_stream_is_only_one_its_turn_wrote() {
+    let model = serve_with(|_, seen| {
+        if system_of(seen).contains("You are the Orchestrator")
+            && seen.body["messages"].to_string().contains("OTHER")
+        {
+            // The other session's graph: nodes of other names.
+            openai_json(
+                &json!({
+                    "thought": "Two others.", "entry": "one",
+                    "nodes": [
+                        {"id": "one", "role": "One", "instructions": "One."},
+                        {"id": "two", "role": "Two", "instructions": "Two."},
+                    ],
+                    "edges": [{"from": "one", "to": "two"}],
+                })
+                .to_string(),
+            )
+        } else if system_of(seen).contains("You are the Orchestrator") {
+            openai_json(
+                &json!({
+                    "thought": "Draft, then check.", "entry": "draft",
+                    "nodes": [
+                        {"id": "draft", "role": "Drafts", "instructions": "Draft."},
+                        {"id": "check", "role": "Checks", "instructions": "Check."},
+                    ],
+                    "edges": [{"from": "draft", "to": "check"}],
+                })
+                .to_string(),
+            )
+        } else {
+            say(seen, "drafted")
+        }
+    })
+    .await;
+    let mut config = config_of(&model);
+    config.mode = AgentMode::Orchestrator;
+    let options = GatewayOptions::default();
+    let listener = bind(&options).await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let gateway = Gateway::new(config, options);
+    let shutdown = CancellationToken::new();
+    tokio::spawn(serve(gateway.clone(), listener, shutdown.clone()));
+    let (_, body) = post(&format!("{url}/sessions"), json!({"message": "Draft it."})).await;
+    let id = body["sessionId"].as_str().unwrap().to_string();
+    events_until(&format!("{url}/sessions/{id}/events"), ended).await;
+    let route = |path: &str| format!("{url}/sessions/{id}/pipelines/{path}/events");
+    let (status, _) = get(&route("graph-1/nodes/draft/1")).await;
+    assert_eq!(status, 200);
+    // Another node, another visit, another turn, the graph itself, a look-alike: none.
+    for path in [
+        "graph-1/nodes/build/1",
+        "graph-1/nodes/check/2",
+        "graph-1/nodes/draft/2",
+        "graph-2/nodes/draft/1",
+        "graph-01/nodes/draft/1",
+        "graph-1",
+    ] {
+        let (status, _) = get(&route(path)).await;
+        assert_eq!(status, 404, "{path}");
+    }
+    // Nor in another session.
+    let (_, other) = post(&format!("{url}/sessions"), json!({"message": "OTHER"})).await;
+    let other = other["sessionId"].as_str().unwrap();
+    let (status, _) = get(&format!(
+        "{url}/sessions/{other}/pipelines/graph-1/nodes/draft/1/events"
+    ))
+    .await;
+    assert_eq!(status, 404);
+    shutdown.cancel();
+}
+
+// ── retries of a failed turn (TURN_MAX_ATTEMPTS) and the idle timeout (SESSION_IDLE_TIMEOUT_MS) ──
+
+/// A gateway whose planner fails the first `fails` calls with `status`, then plans one step the
+/// executor answers "hello". (A run asks its planner twice before it fails: `fails` 2 is one
+/// failed run.)
+async fn flaky(status: u16, fails: u32, change: impl FnOnce(&mut GatewayOptions)) -> Served {
+    let planned = Arc::new(AtomicU32::new(0));
+    let model = serve_with(move |_, seen| {
+        if system_of(seen).contains("You are the PLANNER") {
+            if planned.fetch_add(1, Ordering::SeqCst) < fails {
+                return Reply::json(status, json!({"error": {"message": "the planner broke"}}));
+            }
+            say(
+                seen,
+                r#"{"thought": "", "steps": [{"description": "answer"}]}"#,
+            )
+        } else {
+            say(seen, "hello")
+        }
+    })
+    .await;
+    let setup = Setup {
+        planning: true,
+        ..Setup::default()
+    };
+    start(
+        Arc::new(model),
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicU32::new(0)),
+        change,
+        setup,
+    )
+    .await
+}
+
+/// The runs a turn's stream shows (its attempts).
+fn runs_of(events: &[Value]) -> usize {
+    events.iter().filter(|e| e["type"] == "run.start").count()
+}
+
+fn planner_calls(s: &Served) -> usize {
+    s.model
+        .requests()
+        .iter()
+        .filter(|r| system_of(r).contains("You are the PLANNER"))
+        .count()
+}
+
+#[tokio::test]
+async fn a_failed_turn_is_tried_again_under_its_next_run_id_until_it_succeeds() {
+    let s = flaky(400, 4, |o| o.max_turn_attempts = 3).await;
+    let id = create(&s, "hi").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    let last = events.last().unwrap();
+    assert_eq!(last["status"], "completed", "{events:?}");
+    assert_eq!(last["text"], "hello");
+    // Nothing of the failed runs could be resumed (they died in the planner): each attempt is a
+    // fresh run under the turn's next run id, its events after the earlier ones in the stream.
+    assert_eq!(last["runId"], format!("run-{id}-1-3"));
+    let starts: Vec<&Value> = events.iter().filter(|e| e["type"] == "run.start").collect();
+    assert_eq!(starts.len(), 3, "{events:?}");
+    assert_eq!(
+        starts
+            .iter()
+            .map(|e| e["runId"].clone())
+            .collect::<Vec<_>>(),
+        vec![
+            json!(format!("run-{id}-1")),
+            json!(format!("run-{id}-1-2")),
+            json!(format!("run-{id}-1-3"))
+        ]
+    );
+    let view = state_when(&s, &id, |v| v["status"] == "idle").await;
+    assert_eq!(view["turns"][0]["status"], "completed");
+}
+
+#[tokio::test]
+async fn guard_a_turn_is_not_tried_again_past_its_attempts() {
+    // The default: one attempt.
+    let s = flaky(400, 99, |_| {}).await;
+    let id = create(&s, "hi").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events.last().unwrap()["status"], "failed");
+    assert_eq!(runs_of(&events), 1);
+    // Two attempts: two, then failed.
+    let s = flaky(400, 99, |o| o.max_turn_attempts = 2).await;
+    let id = create(&s, "hi").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events.last().unwrap()["status"], "failed");
+    assert_eq!(runs_of(&events), 2);
+    let calls = planner_calls(&s);
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    assert_eq!(planner_calls(&s), calls, "nothing after the last attempt");
+}
+
+#[tokio::test]
+async fn guard_refused_credentials_are_never_tried_again() {
+    for status in [401, 403] {
+        let s = flaky(status, 99, |o| o.max_turn_attempts = 5).await;
+        let id = create(&s, "hi").await;
+        let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+        assert_eq!(events.last().unwrap()["status"], "failed", "{status}");
+        assert_eq!(runs_of(&events), 1, "{status}");
+    }
+}
+
+#[tokio::test]
+async fn guard_a_stop_while_a_failed_turn_waits_to_be_tried_again_ends_it_stopped() {
+    let s = flaky(400, 99, |o| o.max_turn_attempts = 5).await;
+    let id = create(&s, "hi").await;
+    for _ in 0..200 {
+        if planner_calls(&s) >= 2 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    // Inside the first second's wait.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let calls = planner_calls(&s);
+    let (status, _) = post(&format!("{}/sessions/{id}/stop", s.url), json!({})).await;
+    assert_eq!(status, 202);
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events.last().unwrap()["status"], "stopped");
+    assert_eq!(runs_of(&events), 1);
+    tokio::time::sleep(Duration::from_millis(1_500)).await;
+    assert_eq!(planner_calls(&s), calls, "no attempt after the stop");
+}
+
+#[tokio::test]
+async fn guard_max_turn_attempts_is_one_to_a_hundred() {
+    let model = serve_with(|_, seen| say(seen, "hello")).await;
+    for bad in [0, 101] {
+        let options = GatewayOptions {
+            max_turn_attempts: bad,
+            ..GatewayOptions::default()
+        };
+        let err = Gateway::builder(config_of(&model), options)
+            .open()
+            .await
+            .err()
+            .expect("refused");
+        assert!(err.to_string().contains("max_turn_attempts"), "{err}");
+    }
+}
+
+#[tokio::test]
+async fn guard_a_session_with_nothing_to_do_ends_after_its_idle_timeout() {
+    let s = served(|o| o.idle_timeout_ms = 400).await;
+    let id = create(&s, "hi").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    // A message within the timeout keeps it.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    let (status, _) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "again"}),
+    )
+    .await;
+    assert_eq!(status, 202);
+    state_when(&s, &id, |v| v["turn"] == 2 && v["status"] == "idle").await;
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    let (status, _) = get(&format!("{}/sessions/{id}", s.url)).await;
+    assert_eq!(status, 200, "not yet idle long enough");
+    // Then it ends: a message is refused.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let (status, body) = post(
+        &format!("{}/sessions/{id}/messages", s.url),
+        json!({"text": "late"}),
+    )
+    .await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(body["error"]["code"], "session_ended", "{body}");
+}
+
+#[tokio::test]
+async fn guard_a_session_never_ends_idle_while_its_turn_runs() {
+    let s = served(|o| o.idle_timeout_ms = 200).await;
+    let id = create(&s, "PLEASE-HOLD").await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    let (status, view) = get(&format!("{}/sessions/{id}", s.url)).await;
+    assert_eq!(status, 200);
+    assert_eq!(view["status"], "running", "{view}");
+}
+
+#[tokio::test]
+async fn guard_a_turn_that_waits_for_a_person_ends_stopped_when_its_session_runs_idle() {
+    let s = served(|o| o.idle_timeout_ms = 300).await;
+    let id = create(&s, "WRITE-THE-NOTE").await;
+    let events = events_until(&format!("{}/sessions/{id}/events", s.url), ended).await;
+    assert_eq!(events.last().unwrap()["status"], "stopped", "{events:?}");
+    assert_eq!(s.notes.load(Ordering::SeqCst), 0);
+    let (status, _) = get(&format!("{}/sessions/{id}", s.url)).await;
+    assert_eq!(status, 409);
+}
+
+#[tokio::test]
+async fn without_an_idle_timeout_a_session_stays() {
+    let s = served(|_| {}).await;
+    let id = create(&s, "hi").await;
+    state_when(&s, &id, |v| v["status"] == "idle").await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let (status, _) = get(&format!("{}/sessions/{id}", s.url)).await;
+    assert_eq!(status, 200);
 }

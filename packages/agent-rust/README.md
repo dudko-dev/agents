@@ -944,11 +944,31 @@ agent does not have, a model while the agent's model is a `ModelRef::Model`, or 
 answer the call's item (`409 answered_by_pipeline`); a stop gives up on it and stops the visit
 that runs. `pipelines_per_round` (2) / `pipelines_per_session` (20), as for subagents. After a
 restart the graph runs again and every visit that had finished is answered from its record, not
-run again; one that was running runs again from its start.
+run again; one that was running is resumed from its own journal (each visit's run is on the
+gateway's runs under the visit's id), its recorded model replies and tool results answered from
+the record.
 
 **An orchestrated turn** (`config.mode = AgentMode::Orchestrator`, or `Auto`): the core lays the
 turn out as a graph and runs it INSIDE the turn's run - `orchestrator.graph`, the engine's
-`pipeline.*` events and the nodes' work are on the session's stream, in that turn.
+`pipeline.*` events and the nodes' work are on the session's stream, in that turn. Each node
+visit also has a stream of its own, as the swarm's child workflow of a visit does:
+`/sessions/{id}/pipelines/graph-<turn>/nodes/<node>/<visit>/events` (swarm-shared's
+`graphItemIdOf`) carries that visit's events - its helper run's, from `run.start` to `final` -
+and is a 404 for a turn, node or visit that wrote none. Each visit's calls go into the turn's
+call journal under a place of their own (`g/<node>#<visit>`), so a visit that a restart cut
+short is resumed from its own journal when the turn resumes: its recorded model replies and
+tool results are answered from the record, nothing is made again; a finished visit is answered
+from the turn's snapshot.
+
+**Idle sessions and failed turns** (`GatewayOptions`): `idle_timeout_ms` (the swarm's
+`SESSION_IDLE_TIMEOUT_MS`; `0`, the default, never) ends a session that has had nothing to do
+for that long - no turn running, no child at work, no message, answer or finished turn since -
+as `end` would: a turn parked on a person's answer is stopped, and the session's stream ends
+(`session.ended`). `max_turn_attempts` (`TURN_MAX_ATTEMPTS`; 1 to 100, default 1) tries a
+failed turn again under its next run id (`run-<session>-<turn>-<n>`), with a backoff of 1 s,
+doubling, at most 30 s; a refused model call (`shared_limits`) or refused credentials (401 /
+403) are never tried again, a stop while the turn waits for its next attempt ends it
+`stopped`, and the turn's events go on under the new run id with the attempt counted on.
 
 **The host's hooks** (`Gateway::builder(..)`): `admit(hook)` (swarm-shared's `admit`) is asked
 about every write that can make the model work (create, message, answer) after the credential,
@@ -1058,20 +1078,20 @@ it does not do, or does otherwise:
   `createMemoryRateLimiter` only (this crate: `RateLimiter`, `MemoryRateLimiter`), and each
   platform's own (Postgres + Temporal, Durable Objects, Firestore, DynamoDB). There is no
   file-lock implementation in Node to port.
-- **An orchestrated turn's graph runs inside the turn's run**, not as child workflows: its
-  visits have no streams of their own (`/pipelines/graph-<turn>/nodes/...` is a 404 here), a
-  visit cut short by a restart is not resumed from its own journal (the turn resumes from its
-  snapshot), the graph versions are not recorded per session and turn (the swarm runs a node
-  only when it is byte for byte a recorded one), and the mode is the gateway's `config.mode`
-  (the swarm fixes `SESSION_MODE` per session).
-- **A pipeline node visit that a restart cut short runs again from its start** (the swarm's
-  resumes from the visit's journal); a finished one is answered from its record in both.
+- **An orchestrated turn's graph runs inside the turn's run**, not as child workflows: a visit
+  has a stream and a place in the journal of its own (above), but no session child or item of
+  its own - it is not listed as a child, its stream is written only while the turn's run is
+  live, a stop stops the turn (not one visit), and the turn's attempts are those of the turn.
+  The graph versions are not recorded per session and turn (the swarm runs a node only when it
+  is byte for byte a recorded one), and the mode is the gateway's `config.mode` (the swarm
+  fixes `SESSION_MODE` per session).
 - **A node that names one tool of an MCP server next to whole servers** (`mcpServers`) is
   refused: the allowlist here is by exact name, and the servers' tools are not known before
   they connect.
-- **No idle timeout** (`SESSION_IDLE_TIMEOUT_MS`): a session ends on `end` or when the memory
-  cap makes room. **No retries of a failed turn** (`TURN_MAX_ATTEMPTS`): a turn whose run fails
-  is `failed`.
+- **The defaults of `idle_timeout_ms` and `max_turn_attempts`** are the reference backend's
+  (never, 1), not the swarm deployment's (24 h, 5). A turn is tried again inside this process
+  (a restart in the backoff resumes the turn's last run); the swarm hands it to the platform's
+  retry.
 - The body's deadline is 10 s from the head (the reference has one 30 s deadline for the whole
   request).
 
@@ -1091,8 +1111,8 @@ Nothing of these is in the public API, half-made or as a stub:
   looked up by `node_resolver`, and an Orchestrator graph names the run's skills and the MCP
   servers behind its tools), human nodes (the planner is told there is no
   person to hand a node to - as in the Node core).
-- **Of the gateway**: an orchestrated turn's graph as child workflows with a stream per visit,
-  and a store several processes share (see "What still differs from the Node gateway").
+- **Of the gateway**: a store several processes share, and an orchestrated turn's visits as
+  session children of their own (see "What still differs from the Node gateway").
 - Of host-defined subagents in a worker: the Node core's `tool-wait` message (while a host
   tool the child called runs in the calling run, the child's clock follows the calling run's,
   so a step's time limit stands still while that run waits for a person): the child's clock

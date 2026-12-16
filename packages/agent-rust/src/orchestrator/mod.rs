@@ -510,6 +510,8 @@ pub(crate) struct NodeRun {
     pub route: crate::pipeline::agents::RouteParts,
     /// The run the host started and its shared limits: a node's calls are spent for it.
     pub outer: crate::shared_limits::OuterRun,
+    /// The run's journal: each visit journals its calls under a place of its own in it.
+    pub journal: Option<Arc<crate::agent::journal::JournalScope>>,
 }
 
 /// One visit's answer (`NodeAnswer`).
@@ -632,7 +634,16 @@ async fn run_agent_node(
     config.persistence = None;
     // A node runs under its run's lease, and is spent for it.
     config.run_lease = None;
-    config.outer_run = Some(run.outer.clone());
+    // Its calls go into the run's journal under the visit's own place: a resume replays an
+    // interrupted visit from them.
+    config.outer_run = Some(crate::shared_limits::OuterRun {
+        journal: run
+            .journal
+            .as_ref()
+            .map(|j| j.visit_call(&node_id, input.visit))
+            .or_else(|| run.outer.journal.clone()),
+        ..run.outer.clone()
+    });
     // A tier the graph named, else the run's models (its tiers included).
     let tier = crate::tiers::ModelTier::parse(s(node, "model"));
     match (tier, deps.tiers.as_deref()) {
