@@ -574,4 +574,58 @@ void main() {
       expect(opened.settings, isNotNull);
     });
   });
+
+  group('the passphrase, Unicode-normalised as the web app does', () {
+    // "Café" with the accent composed (NFC) and as e + a combining accent (NFD).
+    const nfc = 'Caf\u00e9 passphrase 2026';
+    const nfd = 'Cafe\u0301 passphrase 2026';
+    const id = '11111111-2222-4333-8444-555555555555';
+    const plain = KeysPlain(
+      providers: {
+        'app:google': {'key': 'FAKE-not-real-0001'},
+      },
+    );
+
+    test('guard: keys made with one form open with the other', () {
+      final envelope = encryptKeys(plain, nfd, id, backupFormat: backupFormat, derive: fastDerive);
+      final opened = decryptKeys(envelope, nfc, id, backupFormat: backupFormat, derive: fastDerive);
+      expect(opened.providers['app:google']?['key'], 'FAKE-not-real-0001');
+      final back = encryptKeys(plain, nfc, id, backupFormat: backupFormat, derive: fastDerive);
+      final reopened = decryptKeys(back, nfd, id, backupFormat: backupFormat, derive: fastDerive);
+      expect(reopened.providers['app:google']?['key'], 'FAKE-not-real-0001');
+    });
+
+    test('the key is made from the NFC form (what the web app derives from)', () {
+      final seen = <String>[];
+      Uint8List spy(String p, Uint8List salt, int n) {
+        seen.add(p);
+        return fastDerive(p, salt, n);
+      }
+
+      encryptKeys(plain, nfd, id, backupFormat: backupFormat, derive: spy);
+      expect(seen, [nfc]);
+    });
+
+    test('a backup made before the change (the passphrase as typed) still opens', () {
+      // The old writer derived from the passphrase as typed: an NFD passphrase made an NFD key.
+      Uint8List asTyped(String p, Uint8List salt, int n) => fastDerive(nfd, salt, n);
+      final old = encryptKeys(plain, nfd, id, backupFormat: backupFormat, derive: asTyped);
+      final opened = decryptKeys(old, nfd, id, backupFormat: backupFormat, derive: fastDerive);
+      expect(opened.providers['app:google']?['key'], 'FAKE-not-real-0001');
+    });
+
+    test('a wrong passphrase still opens nothing', () {
+      final envelope = encryptKeys(plain, nfc, id, backupFormat: backupFormat, derive: fastDerive);
+      expect(
+        () => decryptKeys(
+          envelope,
+          'another passphrase 1',
+          id,
+          backupFormat: backupFormat,
+          derive: fastDerive,
+        ),
+        throwsA(isA<KeysError>().having((e) => e.code, 'code', 'passphrase')),
+      );
+    });
+  });
 }

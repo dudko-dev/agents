@@ -1,0 +1,640 @@
+// A backup of the WEB app (`apps/app`) restored here (`lib/backup/web.dart`): the fixtures are
+// real web backups, made by the web app's own writer (`tool/gen_web_backups.mjs`, fake keys
+// only). Every part is mapped, then checked whole by this app's own rules before anything is
+// written; what this app does not have is left out and said.
+//
+// GUARDS (each `guard:` test has a mutation check, listed in the pull request):
+// - the web manifest: exactly its fields, each of its kind; no notes before version 2, no
+//   lessons before 3; a manifest that does not say what the archive holds: refused;
+// - a web settings field of another kind than the web's schema: settings and model choice left
+//   out whole;
+// - the web's chats through this app's chat check (an id it refuses: the chats left out whole);
+// - an MCP record with a field the web's format does not have, a rule for a tool whose name
+//   holds `__`, an address this app refuses: the servers left out whole;
+// - a lesson whose origin is not exactly one this app writes: the lessons left out whole;
+// - the keys: bound to the web format and to the backup's id; a credential with a field its
+//   provider does not have, a region the provider does not have, a server's address the vault
+//   refuses, header values for a server that is not in the backup or under other names: damaged,
+//   nothing of the keys restored;
+// - Qwen's and Kimi's keys bound to one of their regions' addresses only (`checkKeys`);
+// - a server renamed on restore keeps its tools' rules under its new name.
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:dudko_agent/dudko_agent.dart' show ToolPermission;
+import 'package:dudko_agent_app/backup/format.dart';
+import 'package:dudko_agent_app/backup/keys.dart';
+import 'package:dudko_agent_app/backup/read.dart';
+import 'package:dudko_agent_app/backup/restore.dart';
+import 'package:dudko_agent_app/backup/web.dart';
+import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sembast/sembast.dart';
+
+import 'backup_test.dart' show World, fastDerive, world;
+
+const webPassphrase = 'fake passphrase for tests only';
+final builtin = [for (final s in builtinSkills) s.name];
+
+Uint8List fixture(String name) => File('test/fixtures/web_backup/$name').readAsBytesSync();
+
+OpenedBackup open(Uint8List bytes) => openBackup(bytes, builtinSkills: builtin);
+
+/// The archive's entries.
+Map<String, Uint8List> entries(Uint8List archive) => {
+  for (final f in ZipDecoder().decodeBytes(archive).files)
+    if (f.isFile) f.name: Uint8List.fromList(f.content as List<int>),
+};
+
+/// The entries, edited, written again (stored).
+Uint8List rezip(Uint8List archive, void Function(Map<String, Uint8List> e) edit) {
+  final e = entries(archive);
+  edit(e);
+  final out = Archive();
+  for (final x in e.entries) {
+    out.addFile(ArchiveFile.noCompress(x.key, x.value.length, x.value));
+  }
+  return Uint8List.fromList(ZipEncoder().encode(out));
+}
+
+Object? jsonOf(Uint8List b) => jsonDecode(utf8.decode(b));
+Uint8List bytes(Object? v) => Uint8List.fromList(utf8.encode(jsonEncode(v)));
+
+/// A part's JSON edited in place.
+Uint8List edited(Uint8List archive, String entry, Object? Function(Object? v) edit) =>
+    rezip(archive, (e) => e[entry] = bytes(edit(jsonOf(e[entry]!))));
+
+Uint8List manifestEdited(Uint8List archive, void Function(Map<String, Object?> m) edit) =>
+    edited(archive, Entry.manifest, (v) {
+      final m = Map<String, Object?>.from(v! as Map);
+      edit(m);
+      return m;
+    });
+
+void refused(Uint8List archive, String code) =>
+    expect(() => open(archive), throwsA(isA<BackupError>().having((e) => e.code, 'code', code)));
+
+Future<Map<String, Object?>?> rolesOf(World w) async {
+  final v = await StoreRef<String, Object?>('model_listings').record('_roles').get(w.db);
+  return v is Map ? Map<String, Object?>.from(v) : null;
+}
+
+/// The web servers' records of the v3 fixture, as the web app keeps them.
+List<Map<String, Object?>> webServers() =>
+    (jsonOf(entries(fixture('v3.zip'))[Entry.mcp]!)! as List).cast<Map<String, Object?>>();
+
+void main() {
+  group('a web backup of version 3', () {
+    test('every part is read, mapped to this app', () {
+      final b = open(fixture('v3.zip'));
+      final notes = b.web!;
+      expect(notes.version, 3);
+      for (final p in [b.chats, b.settings, b.models, b.skills, b.mcp, b.facts, b.lessons]) {
+        expect(p!.ok, isTrue);
+      }
+      expect(b.files!.ok, isTrue);
+      expect(b.keys, isNull);
+
+      // Chats: what this app draws; the MCP App views, media and transcripts left out.
+      final chat = b.chats!.value!.firstWhere((c) => c.id == 'chat-web-0001');
+      final answer = chat.messages[1];
+      expect(answer['content'], 'Day one: Alfama. Day two: Belém.');
+      expect(answer['reasoning'], 'Short trip, two areas.');
+      expect(answer.containsKey('apps'), isFalse);
+      expect(answer.containsKey('media'), isFalse);
+      expect(answer.containsKey('transcripts'), isFalse);
+      final picture = b.chats!.value!.firstWhere((c) => c.title == 'A picture');
+      expect((picture.messages.first['attachments']! as List).single, containsPair('size', 70));
+
+      final s = b.settings!.value!;
+      expect(s['lang'], 'de');
+      expect(s['approvalMode'], 'ask-all');
+      expect(s['thinking'], 'high');
+      expect(s['helpers'], false);
+      expect(s['runJs'], false);
+      expect(s['webSearch'], true);
+      expect(s['searchProvider'], 'google');
+      expect(s['searchModel'], 'gemini-search-fake-1');
+      expect(s['pictures'], 'generate');
+      expect(s['imageProvider'], 'openai');
+      expect(s['imageModel'], 'gpt-image-fake-1');
+      expect(s['dictationEngine'], 'platform');
+      expect(s['voiceMessages'], false);
+      expect(s['sttProvider'], 'openai');
+      expect(s['sttModel'], 'whisper-fake-1');
+      expect(s['ttsVoice'], 'Kore');
+      expect(s['semanticSearch'], true);
+      expect(s['semanticProvider'], 'openai');
+      expect(s['semanticModel'], 'embed-fake-1');
+      expect(s['maxIterations'], 9);
+      expect(s['maxToolCalls'], 40);
+      expect([s['preset'], s['skin'], s['theme']], ['paper', 'default', 'light']);
+      expect(s['enabledSkills'], [...builtin, 'trip-planner']);
+
+      expect(b.models!.value!.single['id'], 'anthropic');
+      expect(notes.roles, {
+        'roles': {
+          'smart': {'provider': 'anthropic', 'id': 'claude-opus-fake-1'},
+          'medium': {'provider': 'google', 'id': 'gemini-flash-fake-1'},
+        },
+        'across': true,
+        'chat': {'provider': 'anthropic', 'id': 'claude-sonnet-fake-1'},
+      });
+      expect(notes.ownServer, 'local:srv00001');
+
+      // Skills: the description one line; the one named as a built-in here left out.
+      expect([for (final s in b.skills!.value!) s.name], ['trip-planner', 'notes-helper']);
+      expect(b.skills!.value!.first.description, 'Plans a trip day by day.');
+      expect(b.skills!.value!.first.files.single.path, 'notes/cities.md');
+
+      final maps = b.mcp!.value!.firstWhere((s) => s.spec.name == 'maps');
+      expect(maps.spec.protocol, 'auto');
+      expect(maps.spec.skills, isTrue);
+      expect(maps.spec.apps, isTrue);
+      expect(maps.spec.auth, McpAuthKind.headers);
+      expect(maps.headerNames, ['X-Api-Key']);
+      expect(maps.spec.toolPermissions, {
+        'maps__show': ToolPermission.allow,
+        'maps__delete_all': ToolPermission.deny,
+      });
+      final docs = b.mcp!.value!.firstWhere((s) => s.spec.name == 'docs');
+      expect(docs.spec.auth, McpAuthKind.oauth);
+      expect(docs.spec.enabled, isFalse);
+      expect(notes.serverNames, {'mcp-rec-0001': 'maps', 'mcp-rec-0002': 'docs'});
+
+      expect(b.facts!.value!.length, 2);
+      expect(b.lessons!.value!.single.name, 'csv-dates');
+      expect([for (final f in b.files!.value!) f.path], ['/media/dot.png', '/notes/lisbon.md']);
+
+      expect(notes.leftOut, {
+        'chatApps': 1,
+        'skillBuiltin': 1,
+        'servers': 1,
+        'roles': 1,
+        'settings': 1,
+      });
+    });
+
+    test('restored into this app: every part, the model choice and the role choices', () async {
+      final w = await world();
+      final b = open(fixture('v3.zip'));
+      final r = await restoreBackup(b, const RestoreChoice(), w.io);
+      for (final p in [
+        'chats',
+        'settings',
+        'models',
+        'skills',
+        'mcp',
+        'facts',
+        'lessons',
+        'files',
+      ]) {
+        expect(r[p]!.ok, isTrue, reason: p);
+      }
+      expect((await w.chats.get('chat-web-0001'))!.title, 'Trip to Lisbon');
+      expect((await w.io.currentModel())!['id'], 'anthropic');
+      expect(await rolesOf(w), b.web!.roles);
+      expect(w.mcp.servers.map((s) => s.spec.name), ['maps', 'docs']);
+      expect(r['mcp']!['noHeaders'], 1);
+      expect((await w.files.read('/notes/lisbon.md'))!.content, '# Lisbon\n\nTrams.');
+      final settings = await SettingsStore(w.db).load();
+      expect(settings.toStored()['set'], containsPair('lang', 'de'));
+    });
+
+    test('the keys, with the passphrase (the real key derivation), into the vaults', () async {
+      final w = await world();
+      final b = open(fixture('v3_keys.zip'));
+      expect(b.keys!.ok, isTrue);
+      final plain = decryptKeys(
+        b.keys!.value,
+        webPassphrase,
+        b.manifest.id,
+        backupFormat: keysFormatFor(true),
+      );
+      final checked = checkWebKeys(plain, b.mcp!.value!, b.web!);
+      // The other server and the device's chat are not keys here.
+      expect(checked.leftOut, 1);
+      expect(checked.model, {
+        'regions': {'qwen': 'cn'},
+        'ownServerUrl': 'https://llm.example.test/v1',
+      });
+      final r = await restoreBackup(
+        b,
+        RestoreChoice(
+          keys: (keys: checked.keys, headers: checked.headers),
+          modelPatch: checked.model,
+        ),
+        w.io,
+      );
+      expect(r['keys']!.ok, isTrue);
+      expect(r['keys']!['added'], 4);
+      expect(
+        await w.keys.keyFor('anthropic', providerType: 'anthropic'),
+        'FAKE-anthropic-key-not-real-0001',
+      );
+      expect(
+        await w.keys.keyFor(
+          'openrouter',
+          providerType: 'openai-compatible',
+          baseURL: 'https://openrouter.ai/api/v1',
+        ),
+        'FAKE-openrouter-key-not-real-0002',
+      );
+      expect(
+        await w.keys.keyFor(
+          'qwen',
+          providerType: 'qwen',
+          baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        ),
+        'FAKE-qwen-key-not-real-0003',
+      );
+      expect(
+        await w.keys.keyFor(
+          'openai-compatible',
+          providerType: 'openai-compatible',
+          baseURL: 'https://llm.example.test/v1',
+        ),
+        'FAKE-server-key-not-real-0004',
+      );
+      final model = ModelChoice.fromStored(await w.io.currentModel());
+      expect(model.id, 'anthropic');
+      expect(model.regions, {'qwen': 'cn'});
+      expect(model.ownServerUrl, 'https://llm.example.test/v1');
+      // The MCP header value, in the MCP vault bound to the server's address.
+      expect(
+        jsonDecode((await w.vault.getSecret(mcpHeadersKey('https://maps.example.test/mcp')))!),
+        {'X-Api-Key': 'FAKE-header-value-not-real-0005'},
+      );
+      expect(r['mcp']!['noHeaders'], 0);
+    });
+  });
+
+  group('older and broken web backups', () {
+    test('version 2: no lessons, settings of version 4 (`local` is the first server)', () {
+      final b = open(fixture('v2.zip'));
+      expect(b.web!.version, 2);
+      expect(b.lessons, isNull);
+      expect(b.facts!.ok, isTrue);
+      expect(b.settings!.ok, isTrue);
+      expect(b.models!.value!.single['id'], 'own-server');
+      expect(b.web!.ownServer, 'local:main');
+      expect(b.web!.roles!['roles'], {
+        'smart': {'provider': 'openai', 'id': 'gpt-fake-1'},
+      });
+      expect(b.web!.leftOut['roles'], 1);
+    });
+
+    test('version 1: no notes; settings of version 3, the roles in models.json', () {
+      final b = open(fixture('v1.zip'));
+      expect(b.web!.version, 1);
+      expect(b.facts, isNull);
+      expect(b.lessons, isNull);
+      expect(b.settings!.value!['lang'], 'fr');
+      expect(b.settings!.value!['imageGeneration'], false);
+      expect(b.models!.value!.single['id'], 'openai');
+      expect(b.web!.roles, {
+        'roles': {
+          'smart': {'provider': 'openai', 'id': 'gpt-fake-1'},
+          'medium': {'provider': 'openai', 'id': 'gpt-fake-mini'},
+        },
+        'chat': {'provider': 'openai', 'id': 'gpt-fake-1'},
+      });
+    });
+
+    test('a damaged file and a newer one are refused in words, a stranger is no backup', () {
+      refused(fixture('damaged.zip'), 'damaged');
+      refused(fixture('newer.zip'), 'newer');
+      refused(
+        manifestEdited(fixture('v3.zip'), (m) => m['format'] = 'agent.dudko.dev/other'),
+        'not-backup',
+      );
+    });
+  });
+
+  group('guards', () {
+    test('guard: the web manifest is exactly its fields, each of its kind', () {
+      expect(open(fixture('v3.zip')).web, isNotNull);
+      refused(manifestEdited(fixture('v3.zip'), (m) => m['extra'] = 1), 'damaged');
+      refused(
+        manifestEdited(fixture('v3.zip'), (m) => (m['app']! as Map)['settings'] = 'five'),
+        'damaged',
+      );
+      refused(manifestEdited(fixture('v3.zip'), (m) => m['id'] = 'not-a-uuid'), 'damaged');
+    });
+
+    test('guard: no notes before version 2, no lessons before version 3', () {
+      final v1 = fixture('v1.zip');
+      refused(
+        rezip(manifestEdited(v1, (m) => (m['contents']! as Map)['facts'] = 0), (e) {
+          e[Entry.facts] = bytes(<Object?>[]);
+        }),
+        'damaged',
+      );
+      refused(
+        manifestEdited(fixture('v2.zip'), (m) => (m['contents']! as Map)['lessons'] = 0),
+        'damaged',
+      );
+    });
+
+    test('guard: what the manifest counts is in the archive', () {
+      refused(rezip(fixture('v3.zip'), (e) => e.remove(Entry.mcp)), 'damaged');
+      refused(rezip(fixture('v3.zip'), (e) => e.remove(Entry.settings)), 'damaged');
+    });
+
+    test(
+      'guard: a settings field of another kind leaves the settings and the models out whole',
+      () {
+        final b = open(
+          edited(fixture('v3.zip'), Entry.settings, (v) => {...v! as Map, 'runJs': 'yes'}),
+        );
+        expect(b.settings!.ok, isFalse);
+        expect(b.models!.ok, isFalse);
+        expect(b.chats!.ok, isTrue);
+        final newer = open(
+          edited(fixture('v3.zip'), Entry.settings, (v) => {...v! as Map, 'v': 6}),
+        );
+        expect(newer.settings!.ok, isFalse);
+      },
+    );
+
+    test('guard: a web chat goes through this app\'s chat check', () {
+      final b = open(
+        edited(fixture('v3.zip'), chatEntry(1), (v) => {...v! as Map, 'id': '../escape'}),
+      );
+      expect(b.chats!.ok, isFalse);
+      expect(b.settings!.ok, isTrue);
+    });
+
+    test('guard: an MCP record that does not fit leaves the servers out whole', () {
+      Uint8List withServer(Map<String, Object?> Function(Map<String, Object?>) edit) => edited(
+        fixture('v3.zip'),
+        Entry.mcp,
+        (v) => [edit(Map<String, Object?>.from((v! as List).first as Map)), ...(v as List).skip(1)],
+      );
+      expect(open(withServer((s) => s)).mcp!.ok, isTrue);
+      expect(open(withServer((s) => {...s, 'extra': true})).mcp!.ok, isFalse);
+      expect(
+        open(
+          withServer(
+            (s) => {
+              ...s,
+              'toolPermissions': {'a__b': 'allow'},
+            },
+          ),
+        ).mcp!.ok,
+        isFalse,
+      );
+      expect(
+        open(
+          withServer(
+            (s) => {
+              ...s,
+              'toolPermissions': {'show': 'always'},
+            },
+          ),
+        ).mcp!.ok,
+        isFalse,
+      );
+      expect(
+        open(withServer((s) => {...s, 'url': 'http://maps.example.test/mcp'})).mcp!.ok,
+        isFalse,
+      );
+      expect(open(withServer((s) => {...s, 'name': 'bad name!'})).mcp!.ok, isFalse);
+    });
+
+    test(
+      'guard: a lesson whose origin is not exactly this app\'s leaves the lessons out whole',
+      () {
+        Uint8List withOrigin(Map<String, Object?> Function(Map<String, Object?>) edit) => edited(
+          fixture('v3.zip'),
+          Entry.lessons,
+          (v) => [
+            {
+              ...(v! as List).first as Map,
+              'origin': edit(
+                Map<String, Object?>.from(((v as List).first as Map)['origin'] as Map),
+              ),
+            },
+          ],
+        );
+        expect(open(withOrigin((o) => o)).lessons!.ok, isTrue);
+        expect(open(withOrigin((o) => {...o, 'by': 'someone'})).lessons!.ok, isFalse);
+        expect(open(withOrigin((o) => {...o, 'kind': 'operator'})).lessons!.ok, isFalse);
+      },
+    );
+
+    group('keys', () {
+      final b = open(fixture('v3.zip'));
+      final servers = b.mcp!.value!;
+      KeysPlain plain(
+        Map<String, Map<String, String>> providers, [
+        Map<String, Map<String, String>>? h,
+      ]) => KeysPlain(providers: providers, mcpHeaders: h ?? const {});
+      void damaged(KeysPlain p) => expect(
+        () => checkWebKeys(p, servers, b.web!),
+        throwsA(isA<BackupError>().having((e) => e.code, 'code', 'damaged')),
+      );
+
+      test('guard: bound to the web format and to the backup\'s id', () {
+        final envelope = encryptKeys(
+          plain({
+            'anthropic': {'apiKey': 'FAKE-1'},
+          }),
+          webPassphrase,
+          b.manifest.id,
+          backupFormat: webBackupFormat,
+          derive: fastDerive,
+        );
+        KeysPlain opened(String id, String format) =>
+            decryptKeys(envelope, webPassphrase, id, backupFormat: format, derive: fastDerive);
+        expect(opened(b.manifest.id, keysFormatFor(true)).providers.keys, ['anthropic']);
+        expect(
+          () => opened('00000000-0000-4000-8000-000000000000', keysFormatFor(true)),
+          throwsA(isA<KeysError>()),
+        );
+        expect(() => opened(b.manifest.id, keysFormatFor(false)), throwsA(isA<KeysError>()));
+        expect(
+          () => decryptKeys(
+            envelope,
+            'another passphrase here',
+            b.manifest.id,
+            backupFormat: webBackupFormat,
+            derive: fastDerive,
+          ),
+          throwsA(isA<KeysError>()),
+        );
+      });
+
+      test('guard: a credential with a field its provider does not have is damaged', () {
+        expect(
+          checkWebKeys(
+            plain({
+              'anthropic': {'apiKey': 'FAKE-1'},
+            }),
+            servers,
+            b.web!,
+          ).keys,
+          hasLength(1),
+        );
+        damaged(
+          plain({
+            'anthropic': {'apiKey': 'FAKE-1', 'baseUrl': 'https://evil.example'},
+          }),
+        );
+        damaged(plain({'anthropic': {}}));
+        damaged(
+          plain({
+            'anthropic': {'apiKey': ' FAKE-1'},
+          }),
+        );
+        damaged(
+          plain({
+            'local:srv00001': {'baseUrl': 'https://a.example/v1', 'cookie': 'x'},
+          }),
+        );
+        damaged(
+          plain({
+            'webllm': {'apiKey': 'FAKE-1'},
+          }),
+        );
+        // A value is one trimmed line, also in a field that is not a key.
+        damaged(
+          plain({
+            'local:srv00001': {'baseUrl': 'https://llm.example.test/v1', 'tools': 'native\n'},
+          }),
+        );
+      });
+
+      test('guard: a region the provider does not have is damaged', () {
+        final ok = checkWebKeys(
+          plain({
+            'kimi': {'apiKey': 'FAKE-1', 'region': 'cn'},
+          }),
+          servers,
+          b.web!,
+        );
+        expect(ok.keys.single.origin, 'https://api.moonshot.cn');
+        damaged(
+          plain({
+            'qwen': {'apiKey': 'FAKE-1', 'region': 'moon'},
+          }),
+        );
+      });
+
+      test('guard: a server\'s address the vault refuses is damaged', () {
+        damaged(
+          plain({
+            'local:srv00001': {'baseUrl': 'http://llm.example.test/v1'},
+          }),
+        );
+        damaged(
+          plain({
+            'local:srv00001': {'baseUrl': 'https://user:pw@llm.example.test/v1'},
+          }),
+        );
+        final ok = checkWebKeys(
+          plain({
+            'local:srv00001': {'baseUrl': 'http://127.0.0.1:8080/v1'},
+          }),
+          servers,
+          b.web!,
+        );
+        expect(ok.keys, isEmpty);
+        expect(ok.model['ownServerUrl'], 'http://127.0.0.1:8080/v1');
+      });
+
+      test('guard: header values only for a server of the backup, under exactly its names', () {
+        final ok = checkWebKeys(
+          plain(const {}, {
+            'mcp-rec-0001': {'X-Api-Key': 'FAKE-h'},
+          }),
+          servers,
+          b.web!,
+        );
+        expect(ok.headers, {
+          'maps': {'X-Api-Key': 'FAKE-h'},
+        });
+        damaged(
+          plain(const {}, {
+            'mcp-rec-9999': {'X-Api-Key': 'FAKE-h'},
+          }),
+        );
+        damaged(
+          plain(const {}, {
+            'mcp-rec-0002': {'X-Api-Key': 'FAKE-h'},
+          }),
+        );
+        damaged(
+          plain(const {}, {
+            'mcp-rec-0001': {'X-Other': 'FAKE-h'},
+          }),
+        );
+        damaged(
+          plain(const {}, {
+            'mcp-rec-0001': {'X-Api-Key': 'FAKE\r\nh'},
+          }),
+        );
+      });
+    });
+
+    test('guard: Qwen and Kimi keys only at one of their regions\' addresses', () {
+      final qwen = checkKeys(
+        {
+          'qwen': {
+            'provider': 'qwen',
+            'origin': 'https://dashscope-intl.aliyuncs.com',
+            'key': 'FAKE-1',
+          },
+        },
+        const {},
+        const [],
+      );
+      expect(qwen.keys.single.provider, 'qwen');
+      expect(
+        () => checkKeys(
+          {
+            'qwen': {'provider': 'qwen', 'origin': 'https://evil.example', 'key': 'FAKE-1'},
+          },
+          const {},
+          const [],
+        ),
+        throwsA(isA<BackupError>()),
+      );
+      expect(
+        () => checkKeys(
+          {
+            'kimi': {
+              'provider': 'kimi',
+              'origin': 'https://dashscope.aliyuncs.com',
+              'key': 'FAKE-1',
+            },
+          },
+          const {},
+          const [],
+        ),
+        throwsA(isA<BackupError>()),
+      );
+    });
+
+    test('guard: a server renamed on restore keeps its tools\' rules under its new name', () async {
+      final w = await world();
+      await w.mcp.add(
+        const McpServerSpec(name: 'maps', url: 'https://other.example.test/mcp', enabled: false),
+      );
+      await restoreBackup(open(fixture('v3.zip')), const RestoreChoice(), w.io);
+      final renamed = w.mcp.servers.firstWhere(
+        (s) => s.spec.url == 'https://maps.example.test/mcp',
+      );
+      expect(renamed.spec.name, isNot('maps'));
+      expect(renamed.spec.toolPermissions, {
+        '${renamed.spec.name}__show': ToolPermission.allow,
+        '${renamed.spec.name}__delete_all': ToolPermission.deny,
+      });
+      expect(webServers(), hasLength(2));
+    });
+  });
+}

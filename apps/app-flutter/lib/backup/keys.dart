@@ -12,12 +12,16 @@
 // On reading, the rounds are taken only between [KeyKdf.iterations] and [KeyKdf.maxIterations] -
 // a file that asks for a billion would hang the app.
 //
-// Unlike the app, the passphrase is not Unicode-normalised (Dart has no NFC): one typed with
-// accents composed differently on another device does not open the keys.
+// The passphrase is Unicode-normalised to NFC before the key is made, as the app does
+// (`passphrase.normalize('NFC')`, through `unorm_dart`, MIT): one typed with accents composed
+// differently - on another device, or in the web app - opens the same keys. Backups made before
+// this normalised nothing, so a passphrase that is not NFC is also tried as it was typed.
 
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
+
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'package:pointycastle/export.dart';
 
@@ -100,7 +104,7 @@ Map<String, Object?> encryptKeys(
   final format = keysFormatOf(backupFormat);
   final salt = _randomBytes(KeyKdf.saltBytes, random);
   final iv = _randomBytes(KeyCipher.ivBytes, random);
-  final key = derive(passphrase, salt, KeyKdf.iterations);
+  final key = derive(unorm.nfc(passphrase), salt, KeyKdf.iterations);
   final data = _gcm(
     true,
     key,
@@ -202,11 +206,26 @@ KeysPlain decryptKeys(
   DeriveKey derive = pbkdf2Sha256,
 }) {
   final checked = parseKeysEnvelope(envelope, backupFormat: backupFormat);
-  final key = derive(passphrase, checked.salt, checked.iterations);
-  final Uint8List plain;
-  try {
-    plain = _gcm(false, key, checked.iv, _aad(keysFormatOf(backupFormat), backupId), checked.data);
-  } on Object {
+  final aad = _aad(keysFormatOf(backupFormat), backupId);
+  final normalised = unorm.nfc(passphrase);
+  Uint8List? plain;
+  // NFC first (the web app and this app since the change); then, only when it differs, the
+  // passphrase as typed (a backup this app made before it normalised).
+  for (final p in {normalised, passphrase}) {
+    try {
+      plain = _gcm(
+        false,
+        derive(p, checked.salt, checked.iterations),
+        checked.iv,
+        aad,
+        checked.data,
+      );
+      break;
+    } on Object {
+      continue;
+    }
+  }
+  if (plain == null) {
     throw const KeysError('passphrase', 'the passphrase does not open these keys');
   }
   final Object? value;

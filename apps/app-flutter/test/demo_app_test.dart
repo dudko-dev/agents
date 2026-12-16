@@ -9,6 +9,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_app/tts/tts_model.dart' show DeviceTts;
@@ -180,6 +181,7 @@ Future<DemoAppState> pumpApp(
   DeviceModelController? embeddingModel,
   DeviceSpeech? speechModels,
   DeviceTts? voiceModels,
+  DeriveKey? backupDerive,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -203,7 +205,7 @@ Future<DemoAppState> pumpApp(
         saveBackup: saveBackup,
         pickBackup: pickBackup,
         // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
-        backupDerive: (p, salt, _) => pbkdf2Sha256(p, salt, 1),
+        backupDerive: backupDerive ?? (p, salt, _) => pbkdf2Sha256(p, salt, 1),
         remoteClient: remoteClient,
         openLink: openLink ?? (_) async {},
         distribution: distribution,
@@ -928,6 +930,52 @@ void main() {
     expect(find.byKey(const ValueKey('start-screen')), findsNothing);
     expect(app2.settings.approvalMode, 'autopilot');
     expect(await tester.runAsync(() => h2.keys.keyFor('google', providerType: 'google')), fakeKey);
+  });
+
+  testWidgets('backup: a backup of the web app, with its keys, restored into a new copy', (
+    tester,
+  ) async {
+    // A real web backup, made by the web app's writer (tool/gen_web_backups.mjs, fake keys).
+    final file = File('test/fixtures/web_backup/v3_keys.zip').readAsBytesSync();
+    final h = await harness(tester, googleKey: false);
+    // The real key derivation: the web's file was made with 600,000 rounds.
+    final app = await pumpApp(tester, h, pickBackup: () async => file, backupDerive: pbkdf2Sha256);
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('restore-start-open')));
+    await tap(tester, find.byKey(const ValueKey('restore-choose')));
+    expect(find.byKey(const ValueKey('restore-made')), findsOneWidget);
+    expect(find.text('Keys are in this backup, under a passphrase.'), findsOneWidget);
+    // What this app does not have is said, in words, before anything is written.
+    expect(find.byKey(const ValueKey('restore-web-left-out')), findsOneWidget);
+    expect(find.textContaining('A backup of the web app'), findsOneWidget);
+    expect(find.textContaining('this app keeps one "Your server"'), findsOneWidget);
+    expect(find.textContaining('the chats come back without them'), findsOneWidget);
+    // A wrong passphrase: refused, and nothing written.
+    await tester.enterText(_secret('restore-passphrase'), 'not the passphrase');
+    await tap(tester, find.byKey(const ValueKey('restore-now')));
+    expect(
+      find.text('This passphrase does not open the keys of this backup. Nothing was restored.'),
+      findsOneWidget,
+    );
+    expect(await tester.runAsync(h.keys.bindings), isEmpty);
+    await tester.enterText(_secret('restore-passphrase'), 'fake passphrase for tests only');
+    await tap(tester, find.byKey(const ValueKey('restore-now')));
+    await settle(tester);
+    expect(find.text('Restored. Restart the app to see everything.'), findsOneWidget);
+    expect(find.text('Keys: 4 restored, 0 kept (this device has its own).'), findsOneWidget);
+    expect(
+      find.text('Keys of 1 provider or server this app does not have were left out.'),
+      findsOneWidget,
+    );
+    await tap(tester, find.byKey(const ValueKey('restore-restart')));
+    await settle(tester);
+    // A key is here: the chat, not the start screen; the web's settings, mapped.
+    expect(find.byKey(const ValueKey('start-screen')), findsNothing);
+    expect(app.settings.approvalMode, 'ask-all');
+    expect(
+      await tester.runAsync(() => h.keys.keyFor('anthropic', providerType: 'anthropic')),
+      'FAKE-anthropic-key-not-real-0001',
+    );
   });
 
   testWidgets('delete everything offers "Back up first"', (tester) async {
