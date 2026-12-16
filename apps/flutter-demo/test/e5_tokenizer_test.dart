@@ -170,14 +170,14 @@ void main() {
     test('mean pooling over the mask, then unit length; another shape refused', () {
       // 2 rows × 2 columns × 2 dims; the second row's second column is padding.
       final hidden = Float32List.fromList([1, 0, 3, 0, 0, 2, 9, 9]);
-      final mask = Int64List.fromList([1, 1, 1, 0]);
+      final mask = Int32List.fromList([1, 1, 1, 0]);
       final out = meanPool(hidden, mask, rows: 2, columns: 2, dims: 2);
       expect(out[0], [1.0, 0.0]);
       expect(out[1], [0.0, 1.0]);
       expect(() => meanPool(hidden, mask, rows: 2, columns: 2, dims: 3), throwsArgumentError);
       // More numbers than the shape (no index out of range to give it away): refused too.
       expect(
-        () => meanPool(hidden, Int64List.fromList([1, 1]), rows: 1, columns: 2, dims: 2),
+        () => meanPool(hidden, Int32List.fromList([1, 1]), rows: 1, columns: 2, dims: 2),
         throwsArgumentError,
       );
     });

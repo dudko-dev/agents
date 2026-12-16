@@ -35,6 +35,7 @@ import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:dudko_agent_demo/engines/pdf_engine.dart';
 import 'package:dudko_agent_demo/settings/demo_settings.dart';
 import 'package:dudko_agent_demo/skills/skills_section.dart';
+import 'package:dudko_agent_demo/speech/stt_model.dart' show DeviceSpeech;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -175,6 +176,7 @@ Future<DemoAppState> pumpApp(
   CreateAudioCapture? capture,
   PdfTextEngine? pdf,
   DeviceModelController? embeddingModel,
+  DeviceSpeech? speechModels,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -211,6 +213,7 @@ Future<DemoAppState> pumpApp(
         listOnOpen: listOnOpen,
         pdf: pdf,
         embeddingModel: embeddingModel,
+        speechModels: speechModels,
         createAgentWith: (config) {
           h.built.add(config);
           return createAgent(alter?.call(config) ?? config);

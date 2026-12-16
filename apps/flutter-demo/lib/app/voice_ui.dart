@@ -2,9 +2,9 @@
 // speech to text - the provider that recognises, its model attached under it, what is sent and
 // what it costs -, the Dictation switch and who recognises it, Voice messages, and Read aloud -
 // the Listen switch and who reads (this device's voices, or a provider's voice with its model and
-// voice). English as the app's `en.ts` (`voice.*`). What the demo does not have is not drawn: the
-// models on this device, the person's own servers' and cloned voices; dictation through a
-// provider (a recording recognizer) comes with the record button.
+// voice). English as the app's `en.ts` (`voice.*`). "Recognised by" is `speech/stt_ui.dart`'s
+// picker: the providers and the speech models on this device. What the demo does not have is not
+// drawn: the voice models on this device, the person's own servers' and cloned voices.
 //
 // Keys mirror the app's test ids: `stt`, `stt-model`, `stt-sends`, `stt-none`,
 // `dictation-engine`, `browser-note`, `tts`, `tts-model`, `tts-voice`, `tts-sends`,
@@ -14,8 +14,10 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart' show SpeechVoice, voiceFor, voicesOf;
 import 'package:material_ui/material_ui.dart';
 
+import '../search/device/device_ui.dart' show odTitle;
 import '../settings/controls.dart';
 import '../settings/look.dart';
+import '../speech/stt_ui.dart';
 import 'controls.dart';
 import 'voice.dart';
 
@@ -155,6 +157,7 @@ class VoiceSection extends StatelessWidget {
     required this.onDeviceVoice,
     required this.locale,
     this.canProvide = true,
+    this.deviceStt,
   });
   final List<String> connected;
   final String Function(String provider) nameOf;
@@ -208,6 +211,9 @@ class VoiceSection extends StatelessWidget {
 
   /// Whether a provider's voice can be played here (a player was given).
   final bool canProvide;
+
+  /// Speech to text on this device: absent where this build runs no model on the device.
+  final DeviceSttOptions? deviceStt;
 
   @override
   Widget build(BuildContext context) {
@@ -302,8 +308,11 @@ class VoiceSection extends StatelessWidget {
             'stt-model',
           );
 
-    // Dictation by the provider: recorded here, recognised there.
-    final byProvider = stt != null && canRecord;
+    // On this device: the speech model chosen (nothing sent).
+    final onDevice = deviceStt?.onDevice ?? false;
+    final hasStt = stt != null || onDevice;
+    // Dictation by the provider (or the model on this device): recorded here, recognised there.
+    final byProvider = hasStt && canRecord;
     final engineInUse = recognition == null
         ? 'provider'
         : !byProvider
@@ -354,26 +363,18 @@ class VoiceSection extends StatelessWidget {
           Gapped(
             gap: 12,
             children: [
-              if (sttAble.isEmpty)
+              if (sttAble.isEmpty && deviceStt == null)
                 const AppNote(sttNone, key: ValueKey('stt-none'))
               else
-                Gapped(
-                  gap: 8,
-                  children: [
-                    field(
-                      engineLabel,
-                      SelectBox<String>(
-                        key: const ValueKey('stt-provider'),
-                        app: true,
-                        value: stt ?? '',
-                        semanticLabel: engineLabel,
-                        options: [
-                          if (stt == null) const SelectOption('', '—'),
-                          for (final id in sttAble) SelectOption(id, nameOf(id)),
-                        ],
-                        onChanged: onSttProvider,
-                      ),
-                    ),
+                SttPicker(
+                  label: engineLabel,
+                  able: sttAble,
+                  nameOf: nameOf,
+                  provider: stt,
+                  onProvider: onSttProvider,
+                  device: deviceStt,
+                  locale: locale,
+                  providerParts: [
                     if (stt != null) ...[
                       ?sttModelSelect,
                       AppNote(sttSends(sttName), key: const ValueKey('stt-sends')),
@@ -397,7 +398,7 @@ class VoiceSection extends StatelessWidget {
                           if (byProvider)
                             _Choice(
                               key: const ValueKey('dictation-provider'),
-                              label: engineProviderLabel(sttName),
+                              label: onDevice ? odTitle : engineProviderLabel(sttName),
                               selected: engineInUse == 'provider',
                               onSelect: () => onDictationEngine('provider'),
                             ),
@@ -423,14 +424,14 @@ class VoiceSection extends StatelessWidget {
                 ),
               if (dictation && !byProvider && recognition == null)
                 AppNote(noDictationNote, key: const ValueKey('no-dictation')),
-              if (stt != null) ...[
+              if (hasStt) ...[
                 across(
                   messagesLabel,
                   voiceMessages,
                   onVoiceMessages,
                   const ValueKey('voice-messages'),
                 ),
-                Text(messagesNote(sttName), style: small),
+                Text(onDevice ? odMessagesNote : messagesNote(sttName), style: small),
               ],
             ],
           ),

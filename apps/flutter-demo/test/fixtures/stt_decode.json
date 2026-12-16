@@ -1,0 +1,1275 @@
+{
+ "tokenizers": {
+  "whisper": {
+   "model": {
+    "vocab": {
+     ",": 11,
+     ".": 13,
+     "?": 30,
+     "c": 66,
+     "n": 77,
+     "Ġ": 220,
+     "Ĥ": 224,
+     "Ļ": 247,
+     "ľ": 250,
+     "Ŀ": 251,
+     "Ġa": 257,
+     "es": 279,
+     "Ġyou": 291,
+     "Ġand": 293,
+     "Ġit": 309,
+     "'s": 311,
+     "Ġfor": 337,
+     "qu": 358,
+     "Ġdo": 360,
+     "Ġso": 370,
+     "'t": 380,
+     "Ġcan": 393,
+     "ĠAnd": 400,
+     "Ġnot": 406,
+     "Ġyour": 428,
+     "Ġwhat": 437,
+     "Ġmy": 452,
+     "ĠIt": 467,
+     "Ġone": 472,
+     "Ġhere": 510,
+     "Ã©": 526,
+     "Ġtwo": 732,
+     "Ġdifferent": 819,
+     "âĢ": 913,
+     "Ġask": 1029,
+     "Ġthree": 1045,
+     "ĠâĢ": 1059,
+     "ĠYes": 1079,
+     "Ġtogether": 1214,
+     "Ġfour": 1451,
+     "Ġtest": 1500,
+     "ĠâĢĵ": 1662,
+     "Ġfive": 1732,
+     "Ġcountry": 1941,
+     "Ġisn": 1943,
+     "Ġten": 2064,
+     "Ġwords": 2283,
+     "Ġ!": 2298,
+     "Ġsix": 2309,
+     "Ġ?": 2506,
+     "Ġcompletely": 2584,
+     "ãģ®": 2972,
+     "ĠÐºÐ°Ðº": 3014,
+     "Ġeight": 3180,
+     "Ġ,": 3182,
+     "ãģ¨": 3193,
+     "Ġseven": 3407,
+     "ĠâĢĶ": 3466,
+     "Ġnine": 4949,
+     "ĠAmericans": 6280,
+     "Ġfellow": 7177,
+     "ĠðŁ": 7385,
+     "Ġdash": 8240,
+     "ĠÃľ": 10713,
+     "Ġtwelve": 14390,
+     "Ã¯": 15487,
+     "ãĤŃ": 15535,
+     "ĠÑħÐ¾ÑĢÐ¾ÑĪÐ¾": 16977,
+     "otes": 17251,
+     "Ġeleven": 21090,
+     "ãĥĨ": 22985,
+     "æĹ¥æľ¬": 27311,
+     "ĠÐĴÑģÑĳ": 29661,
+     "Ã¶d": 29747,
+     "èªŀ": 31348,
+     "Ġthirteen": 31534,
+     "Ġemoji": 31595,
+     "Ġfourteen": 32253,
+     "ĠÐŁÑĢÐ¸Ð²ÐµÑĤ": 38932,
+     "ãĤ¹ãĥĪ": 40498,
+     "ĠÐ´ÐµÐ»Ð°": 46157,
+     "<|endoftext|>": 50257
+    }
+   },
+   "added_tokens": [
+    {
+     "id": 50257,
+     "content": "<|endoftext|>",
+     "special": true
+    },
+    {
+     "id": 50258,
+     "content": "<|startoftranscript|>",
+     "special": true
+    },
+    {
+     "id": 50259,
+     "content": "<|en|>",
+     "special": true
+    },
+    {
+     "id": 50260,
+     "content": "<|zh|>",
+     "special": true
+    },
+    {
+     "id": 50261,
+     "content": "<|de|>",
+     "special": true
+    },
+    {
+     "id": 50262,
+     "content": "<|es|>",
+     "special": true
+    },
+    {
+     "id": 50263,
+     "content": "<|ru|>",
+     "special": true
+    },
+    {
+     "id": 50264,
+     "content": "<|ko|>",
+     "special": true
+    },
+    {
+     "id": 50265,
+     "content": "<|fr|>",
+     "special": true
+    },
+    {
+     "id": 50266,
+     "content": "<|ja|>",
+     "special": true
+    },
+    {
+     "id": 50267,
+     "content": "<|pt|>",
+     "special": true
+    },
+    {
+     "id": 50268,
+     "content": "<|tr|>",
+     "special": true
+    },
+    {
+     "id": 50269,
+     "content": "<|pl|>",
+     "special": true
+    },
+    {
+     "id": 50270,
+     "content": "<|ca|>",
+     "special": true
+    },
+    {
+     "id": 50271,
+     "content": "<|nl|>",
+     "special": true
+    },
+    {
+     "id": 50272,
+     "content": "<|ar|>",
+     "special": true
+    },
+    {
+     "id": 50273,
+     "content": "<|sv|>",
+     "special": true
+    },
+    {
+     "id": 50274,
+     "content": "<|it|>",
+     "special": true
+    },
+    {
+     "id": 50275,
+     "content": "<|id|>",
+     "special": true
+    },
+    {
+     "id": 50276,
+     "content": "<|hi|>",
+     "special": true
+    },
+    {
+     "id": 50277,
+     "content": "<|fi|>",
+     "special": true
+    },
+    {
+     "id": 50278,
+     "content": "<|vi|>",
+     "special": true
+    },
+    {
+     "id": 50279,
+     "content": "<|he|>",
+     "special": true
+    },
+    {
+     "id": 50280,
+     "content": "<|uk|>",
+     "special": true
+    },
+    {
+     "id": 50281,
+     "content": "<|el|>",
+     "special": true
+    },
+    {
+     "id": 50282,
+     "content": "<|ms|>",
+     "special": true
+    },
+    {
+     "id": 50283,
+     "content": "<|cs|>",
+     "special": true
+    },
+    {
+     "id": 50284,
+     "content": "<|ro|>",
+     "special": true
+    },
+    {
+     "id": 50285,
+     "content": "<|da|>",
+     "special": true
+    },
+    {
+     "id": 50286,
+     "content": "<|hu|>",
+     "special": true
+    },
+    {
+     "id": 50287,
+     "content": "<|ta|>",
+     "special": true
+    },
+    {
+     "id": 50288,
+     "content": "<|no|>",
+     "special": true
+    },
+    {
+     "id": 50289,
+     "content": "<|th|>",
+     "special": true
+    },
+    {
+     "id": 50290,
+     "content": "<|ur|>",
+     "special": true
+    },
+    {
+     "id": 50291,
+     "content": "<|hr|>",
+     "special": true
+    },
+    {
+     "id": 50292,
+     "content": "<|bg|>",
+     "special": true
+    },
+    {
+     "id": 50293,
+     "content": "<|lt|>",
+     "special": true
+    },
+    {
+     "id": 50294,
+     "content": "<|la|>",
+     "special": true
+    },
+    {
+     "id": 50295,
+     "content": "<|mi|>",
+     "special": true
+    },
+    {
+     "id": 50296,
+     "content": "<|ml|>",
+     "special": true
+    },
+    {
+     "id": 50297,
+     "content": "<|cy|>",
+     "special": true
+    },
+    {
+     "id": 50298,
+     "content": "<|sk|>",
+     "special": true
+    },
+    {
+     "id": 50299,
+     "content": "<|te|>",
+     "special": true
+    },
+    {
+     "id": 50300,
+     "content": "<|fa|>",
+     "special": true
+    },
+    {
+     "id": 50301,
+     "content": "<|lv|>",
+     "special": true
+    },
+    {
+     "id": 50302,
+     "content": "<|bn|>",
+     "special": true
+    },
+    {
+     "id": 50303,
+     "content": "<|sr|>",
+     "special": true
+    },
+    {
+     "id": 50304,
+     "content": "<|az|>",
+     "special": true
+    },
+    {
+     "id": 50305,
+     "content": "<|sl|>",
+     "special": true
+    },
+    {
+     "id": 50306,
+     "content": "<|kn|>",
+     "special": true
+    },
+    {
+     "id": 50307,
+     "content": "<|et|>",
+     "special": true
+    },
+    {
+     "id": 50308,
+     "content": "<|mk|>",
+     "special": true
+    },
+    {
+     "id": 50309,
+     "content": "<|br|>",
+     "special": true
+    },
+    {
+     "id": 50310,
+     "content": "<|eu|>",
+     "special": true
+    },
+    {
+     "id": 50311,
+     "content": "<|is|>",
+     "special": true
+    },
+    {
+     "id": 50312,
+     "content": "<|hy|>",
+     "special": true
+    },
+    {
+     "id": 50313,
+     "content": "<|ne|>",
+     "special": true
+    },
+    {
+     "id": 50314,
+     "content": "<|mn|>",
+     "special": true
+    },
+    {
+     "id": 50315,
+     "content": "<|bs|>",
+     "special": true
+    },
+    {
+     "id": 50316,
+     "content": "<|kk|>",
+     "special": true
+    },
+    {
+     "id": 50317,
+     "content": "<|sq|>",
+     "special": true
+    },
+    {
+     "id": 50318,
+     "content": "<|sw|>",
+     "special": true
+    },
+    {
+     "id": 50319,
+     "content": "<|gl|>",
+     "special": true
+    },
+    {
+     "id": 50320,
+     "content": "<|mr|>",
+     "special": true
+    },
+    {
+     "id": 50321,
+     "content": "<|pa|>",
+     "special": true
+    },
+    {
+     "id": 50322,
+     "content": "<|si|>",
+     "special": true
+    },
+    {
+     "id": 50323,
+     "content": "<|km|>",
+     "special": true
+    },
+    {
+     "id": 50324,
+     "content": "<|sn|>",
+     "special": true
+    },
+    {
+     "id": 50325,
+     "content": "<|yo|>",
+     "special": true
+    },
+    {
+     "id": 50326,
+     "content": "<|so|>",
+     "special": true
+    },
+    {
+     "id": 50327,
+     "content": "<|af|>",
+     "special": true
+    },
+    {
+     "id": 50328,
+     "content": "<|oc|>",
+     "special": true
+    },
+    {
+     "id": 50329,
+     "content": "<|ka|>",
+     "special": true
+    },
+    {
+     "id": 50330,
+     "content": "<|be|>",
+     "special": true
+    },
+    {
+     "id": 50331,
+     "content": "<|tg|>",
+     "special": true
+    },
+    {
+     "id": 50332,
+     "content": "<|sd|>",
+     "special": true
+    },
+    {
+     "id": 50333,
+     "content": "<|gu|>",
+     "special": true
+    },
+    {
+     "id": 50334,
+     "content": "<|am|>",
+     "special": true
+    },
+    {
+     "id": 50335,
+     "content": "<|yi|>",
+     "special": true
+    },
+    {
+     "id": 50336,
+     "content": "<|lo|>",
+     "special": true
+    },
+    {
+     "id": 50337,
+     "content": "<|uz|>",
+     "special": true
+    },
+    {
+     "id": 50338,
+     "content": "<|fo|>",
+     "special": true
+    },
+    {
+     "id": 50339,
+     "content": "<|ht|>",
+     "special": true
+    },
+    {
+     "id": 50340,
+     "content": "<|ps|>",
+     "special": true
+    },
+    {
+     "id": 50341,
+     "content": "<|tk|>",
+     "special": true
+    },
+    {
+     "id": 50342,
+     "content": "<|nn|>",
+     "special": true
+    },
+    {
+     "id": 50343,
+     "content": "<|mt|>",
+     "special": true
+    },
+    {
+     "id": 50344,
+     "content": "<|sa|>",
+     "special": true
+    },
+    {
+     "id": 50345,
+     "content": "<|lb|>",
+     "special": true
+    },
+    {
+     "id": 50346,
+     "content": "<|my|>",
+     "special": true
+    },
+    {
+     "id": 50347,
+     "content": "<|bo|>",
+     "special": true
+    },
+    {
+     "id": 50348,
+     "content": "<|tl|>",
+     "special": true
+    },
+    {
+     "id": 50349,
+     "content": "<|mg|>",
+     "special": true
+    },
+    {
+     "id": 50350,
+     "content": "<|as|>",
+     "special": true
+    },
+    {
+     "id": 50351,
+     "content": "<|tt|>",
+     "special": true
+    },
+    {
+     "id": 50352,
+     "content": "<|haw|>",
+     "special": true
+    },
+    {
+     "id": 50353,
+     "content": "<|ln|>",
+     "special": true
+    },
+    {
+     "id": 50354,
+     "content": "<|ha|>",
+     "special": true
+    },
+    {
+     "id": 50355,
+     "content": "<|ba|>",
+     "special": true
+    },
+    {
+     "id": 50356,
+     "content": "<|jw|>",
+     "special": true
+    },
+    {
+     "id": 50357,
+     "content": "<|su|>",
+     "special": true
+    },
+    {
+     "id": 50358,
+     "content": "<|translate|>",
+     "special": true
+    },
+    {
+     "id": 50359,
+     "content": "<|transcribe|>",
+     "special": true
+    },
+    {
+     "id": 50360,
+     "content": "<|startoflm|>",
+     "special": true
+    },
+    {
+     "id": 50361,
+     "content": "<|startofprev|>",
+     "special": true
+    },
+    {
+     "id": 50362,
+     "content": "<|nocaptions|>",
+     "special": true
+    },
+    {
+     "id": 50363,
+     "content": "<|notimestamps|>",
+     "special": true
+    },
+    {
+     "id": 50364,
+     "content": "<|0.00|>",
+     "special": false
+    }
+   ]
+  },
+  "moonshine": {
+   "model": {
+    "vocab": {
+     "<s>": 1,
+     "</s>": 2,
+     "<0x61>": 100,
+     "<0x82>": 133,
+     "<0x99>": 156,
+     "<0x9F>": 162,
+     "<0xC5>": 200,
+     "<0xF0>": 243,
+     "▁▁": 259,
+     "▁and": 322,
+     "▁for": 363,
+     "▁you": 366,
+     "▁do": 437,
+     "▁not": 451,
+     "▁can": 508,
+     "▁so": 577,
+     "▁my": 590,
+     "▁your": 596,
+     "▁—": 813,
+     "▁what": 825,
+     "▁And": 1126,
+     "▁ask": 2244,
+     "▁ü": 2505,
+     "▁ми": 4157,
+     "▁country": 4234,
+     "▁При": 7203,
+     "вет": 7616,
+     "▁spaces": 8162,
+     "▁leading": 8236,
+     "öd": 9289,
+     "▁fellow": 10404,
+     "▁Americans": 23035,
+     "▁trailing": 25053,
+     "▁": 29871,
+     "n": 29876,
+     "c": 29883,
+     ",": 29892,
+     "р": 29927,
+     "é": 29948,
+     "ï": 30085
+    }
+   },
+   "added_tokens": [
+    {
+     "id": 1,
+     "content": "<s>",
+     "special": true
+    },
+    {
+     "id": 2,
+     "content": "</s>",
+     "special": true
+    },
+    {
+     "id": 32005,
+     "content": "<<ST_5>>",
+     "special": true
+    }
+   ]
+  }
+ },
+ "whisper": [
+  {
+   "ids": [
+    400,
+    370,
+    452,
+    7177,
+    6280,
+    11,
+    1029,
+    406,
+    437,
+    428,
+    1941,
+    393,
+    360,
+    337,
+    291,
+    13
+   ],
+   "text": " And so my fellow Americans, ask not what your country can do for you."
+  },
+  {
+   "ids": [
+    50258,
+    50259,
+    50359,
+    50363,
+    400,
+    370,
+    452,
+    7177,
+    6280,
+    11,
+    1029,
+    406,
+    437,
+    428,
+    1941,
+    393,
+    360,
+    337,
+    291,
+    13,
+    50257
+   ],
+   "text": "<|startoftranscript|><|en|><|transcribe|><|notimestamps|> And so my fellow Americans, ask not what your country can do for you.<|endoftext|>"
+  },
+  {
+   "ids": [
+    38932,
+    11,
+    3014,
+    46157,
+    30,
+    29661,
+    16977,
+    13
+   ],
+   "text": " Привет, как дела? Всё хорошо."
+  },
+  {
+   "ids": [
+    50258,
+    50259,
+    50359,
+    50363,
+    38932,
+    11,
+    3014,
+    46157,
+    30,
+    29661,
+    16977,
+    13,
+    50257
+   ],
+   "text": "<|startoftranscript|><|en|><|transcribe|><|notimestamps|> Привет, как дела? Всё хорошо.<|endoftext|>"
+  },
+  {
+   "ids": [
+    467,
+    311,
+    257,
+    1500,
+    3182,
+    1943,
+    380,
+    309,
+    2506,
+    1079,
+    2298
+   ],
+   "text": " It's a test, isn't it? Yes!"
+  },
+  {
+   "ids": [
+    50258,
+    50259,
+    50359,
+    50363,
+    467,
+    311,
+    257,
+    1500,
+    3182,
+    1943,
+    380,
+    309,
+    2506,
+    1079,
+    2298,
+    50257
+   ],
+   "text": "<|startoftranscript|><|en|><|transcribe|><|notimestamps|> It's a test, isn't it? Yes!<|endoftext|>"
+  },
+  {
+   "ids": [
+    220,
+    27311,
+    31348,
+    2972,
+    22985,
+    15535,
+    40498,
+    3193,
+    31595,
+    7385,
+    247,
+    224,
+    1214,
+    13
+   ],
+   "text": " 日本語のテキストと emoji 🙂 together."
+  },
+  {
+   "ids": [
+    50258,
+    50259,
+    50359,
+    50363,
+    220,
+    27311,
+    31348,
+    2972,
+    22985,
+    15535,
+    40498,
+    3193,
+    31595,
+    7385,
+    247,
+    224,
+    1214,
+    13,
+    50257
+   ],
+   "text": "<|startoftranscript|><|en|><|transcribe|><|notimestamps|> 日本語のテキストと emoji 🙂 together.<|endoftext|>"
+  },
+  {
+   "ids": [
+    10713,
+    77,
+    15487,
+    66,
+    29747,
+    526,
+    3466,
+    8240,
+    279,
+    1662,
+    293,
+    1059,
+    250,
+    358,
+    17251,
+    913,
+    251,
+    13
+   ],
+   "text": " Ünïcödé — dashes – and “quotes”."
+  },
+  {
+   "ids": [
+    50258,
+    50259,
+    50359,
+    50363,
+    10713,
+    77,
+    15487,
+    66,
+    29747,
+    526,
+    3466,
+    8240,
+    279,
+    1662,
+    293,
+    1059,
+    250,
+    358,
+    17251,
+    913,
+    251,
+    13,
+    50257
+   ],
+   "text": "<|startoftranscript|><|en|><|transcribe|><|notimestamps|> Ünïcödé — dashes – and “quotes”.<|endoftext|>"
+  },
+  {
+   "ids": [
+    7385
+   ],
+   "text": " �"
+  }
+ ],
+ "merges": [
+  {
+   "chunks": [
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      472,
+      732,
+      1045,
+      1451,
+      1732,
+      2309,
+      3407,
+      3180,
+      50257
+     ],
+     "stride": [
+      30,
+      0,
+      5
+     ]
+    },
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      2309,
+      3407,
+      3180,
+      4949,
+      2064,
+      21090,
+      14390,
+      50257
+     ],
+     "stride": [
+      30,
+      5,
+      5
+     ]
+    },
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      21090,
+      14390,
+      31534,
+      32253,
+      50257
+     ],
+     "stride": [
+      12,
+      5,
+      0
+     ]
+    }
+   ],
+   "text": " one two three four five six seven eight nine ten eleven twelve thirteen fourteen"
+  },
+  {
+   "chunks": [
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      472,
+      732,
+      1045,
+      1451,
+      1732,
+      2309,
+      3407,
+      3180,
+      50257
+     ],
+     "stride": [
+      30,
+      0,
+      5
+     ]
+    },
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      50257
+     ],
+     "stride": [
+      30,
+      5,
+      5
+     ]
+    },
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      21090,
+      14390,
+      31534,
+      32253,
+      50257
+     ],
+     "stride": [
+      12,
+      5,
+      0
+     ]
+    }
+   ],
+   "text": " one two three four five six seven eight eleven twelve thirteen fourteen"
+  },
+  {
+   "chunks": [
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      50257
+     ],
+     "stride": [
+      30,
+      0,
+      5
+     ]
+    },
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      50257
+     ],
+     "stride": [
+      12,
+      5,
+      0
+     ]
+    }
+   ],
+   "text": ""
+  },
+  {
+   "chunks": [
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      472,
+      732,
+      1045,
+      1451,
+      1732,
+      2309,
+      3407,
+      3180,
+      50257
+     ],
+     "stride": [
+      20,
+      0,
+      0
+     ]
+    }
+   ],
+   "text": " one two three four five six seven eight"
+  },
+  {
+   "chunks": [
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      472,
+      732,
+      1045,
+      1451,
+      1732,
+      2309,
+      3407,
+      3180,
+      50257
+     ],
+     "stride": [
+      30,
+      0,
+      5
+     ]
+    },
+    {
+     "tokens": [
+      50258,
+      50259,
+      50359,
+      50363,
+      2584,
+      819,
+      2283,
+      510,
+      50257
+     ],
+     "stride": [
+      12,
+      5,
+      0
+     ]
+    }
+   ],
+   "text": " one two three four five six seven eight completely different words here"
+  }
+ ],
+ "moonshine": [
+  {
+   "ids": [
+    1126,
+    577,
+    590,
+    10404,
+    23035,
+    2244,
+    451,
+    825,
+    596,
+    4234,
+    508,
+    437,
+    363,
+    366
+   ],
+   "text": "And so my fellow Americans ask not what your country can do for you"
+  },
+  {
+   "ids": [
+    1,
+    1126,
+    577,
+    590,
+    10404,
+    23035,
+    2244,
+    451,
+    825,
+    596,
+    4234,
+    508,
+    437,
+    363,
+    366,
+    2
+   ],
+   "text": "And so my fellow Americans ask not what your country can do for you"
+  },
+  {
+   "ids": [
+    7203,
+    7616,
+    29892,
+    4157,
+    29927,
+    813,
+    2505,
+    29876,
+    30085,
+    29883,
+    9289,
+    29948,
+    29871,
+    243,
+    162,
+    156,
+    133
+   ],
+   "text": "Привет, мир — ünïcödé 🙂"
+  },
+  {
+   "ids": [
+    1,
+    7203,
+    7616,
+    29892,
+    4157,
+    29927,
+    813,
+    2505,
+    29876,
+    30085,
+    29883,
+    9289,
+    29948,
+    29871,
+    243,
+    162,
+    156,
+    133,
+    2
+   ],
+   "text": "Привет, мир — ünïcödé 🙂"
+  },
+  {
+   "ids": [
+    259,
+    8236,
+    8162,
+    322,
+    25053,
+    259
+   ],
+   "text": "  leading spaces and trailing  "
+  },
+  {
+   "ids": [
+    1,
+    259,
+    8236,
+    8162,
+    322,
+    25053,
+    259,
+    2
+   ],
+   "text": "  leading spaces and trailing  "
+  },
+  {
+   "ids": [
+    29871,
+    243
+   ],
+   "text": "�"
+  },
+  {
+   "ids": [
+    1,
+    100,
+    32005,
+    200,
+    2
+   ],
+   "text": "a�"
+  }
+ ]
+}

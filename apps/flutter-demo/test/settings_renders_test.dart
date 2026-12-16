@@ -11,8 +11,11 @@ import 'dart:ui' as ui;
 
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_demo/demo_app.dart';
+import 'package:dudko_agent_demo/search/device/download.dart';
+import 'package:dudko_agent_demo/settings/controls.dart' show SelectBox;
 import 'package:dudko_agent_demo/settings/demo_settings.dart';
 import 'package:dudko_agent_demo/settings/models.dart';
+import 'package:dudko_agent_demo/speech/stt_model.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -63,6 +66,18 @@ Future<void> _loadFonts() async {
     '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',
   ]);
   await family('MaterialIcons', ['$dir/MaterialIcons-Regular.otf']);
+}
+
+/// A store with nothing in it: every model needs a download.
+class _NoFiles implements ModelFileStore {
+  @override
+  Future<int?> sizeOf(String url) async => null;
+  @override
+  Future<ModelFileSink> create(String url) => throw StateError('nothing is written');
+  @override
+  Future<List<String>> keys() async => const [];
+  @override
+  Future<void> delete(String url) async {}
 }
 
 void main() {
@@ -121,6 +136,7 @@ void main() {
     Map<String, Object?> settings = const {},
     String model = defaultModelId,
     LocalModelController<OnDeviceLanguageModel>? device,
+    DeviceSpeech? speechModels,
   }) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
@@ -149,6 +165,7 @@ void main() {
             vault: vault,
             mcp: McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth'),
             device: device,
+            speechModels: speechModels,
             openLink: (_) async {},
           ),
         ),
@@ -191,6 +208,31 @@ void main() {
           await tap(tester, find.byKey(ValueKey('tab-$tab')));
           await save(tester, 'settings-$tab-$w$suffix');
         }
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('render: Voice, "On this device", $w px $look', skip: skip != null, (
+        tester,
+      ) async {
+        final speech = DeviceSpeech.of(
+          store: () async => _NoFiles(),
+          fetch: (_, _) async => throw StateError('no download in a picture'),
+          engineOf: (_, _) => throw StateError('no runtime in a picture'),
+        );
+        addTearDown(speech.dispose);
+        await page(tester, tall, key: true, settings: settings, speechModels: speech);
+        await tap(tester, find.byKey(const ValueKey('open-settings')));
+        await tap(tester, find.byKey(const ValueKey('tab-voice')));
+        tester.widget<SelectBox<String>>(find.byKey(const ValueKey('stt-provider'))).onChanged!(
+          'device',
+        );
+        await settle(tester);
+        await save(tester, 'voice-device-$w$suffix');
+        tester.widget<SelectBox<String>>(find.byKey(const ValueKey('stt-device-model'))).onChanged!(
+          'whisper-base',
+        );
+        await settle(tester);
+        await save(tester, 'voice-consent-$w$suffix');
         expect(tester.takeException(), isNull);
       });
     }

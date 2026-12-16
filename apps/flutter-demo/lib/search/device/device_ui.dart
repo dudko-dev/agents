@@ -76,21 +76,29 @@ class DeviceChoice {
     required this.runtimeNote,
     required this.keptWhere,
     required this.onOpenLink,
+    this.deleteAsk = odDeleteAskSearch,
+    this.detail,
   });
-  final DeviceModelController controller;
+  final DeviceFilesController controller;
 
   /// Where the runtime comes from, and where the files are kept, on this platform.
   final String runtimeNote;
   final String keptWhere;
   final void Function(String href) onOpenLink;
 
-  DeviceEmbeddingModel get model => controller.model;
+  /// What Delete asks first (search by meaning's words by default).
+  final String Function(String model, String size) deleteAsk;
+
+  /// A line about the model under its name (speech to text's languages), if any.
+  final String? detail;
+
+  DeviceModel get model => controller.model;
   DeviceModelStatus get status => controller.status;
   Listenable get listenable => controller;
 }
 
 /// A model's row in the picker, in words (the app's `deviceStateText`).
-String deviceRowText(DeviceEmbeddingModel model, DeviceModelStatus status, {required bool chosen}) {
+String deviceRowText(DeviceModel model, DeviceModelStatus status, {required bool chosen}) {
   final size = formatModelSize(model.bytes);
   final state = switch (status.phase) {
     'unknown' => pickChecking,
@@ -106,7 +114,7 @@ String deviceRowText(DeviceEmbeddingModel model, DeviceModelStatus status, {requ
 /// The licence's line: "Licence: MIT." and its holder, a link to the model card.
 class LicenceLine extends StatelessWidget {
   const LicenceLine({super.key, required this.model, required this.onOpenLink});
-  final DeviceEmbeddingModel model;
+  final DeviceModel model;
   final void Function(String href) onOpenLink;
   @override
   Widget build(BuildContext context) {
@@ -158,6 +166,8 @@ class _DeviceDownloadCardState extends State<DeviceDownloadCard> {
               gap: 6,
               children: [
                 Text(m.label, style: look.text(size: 15, weight: const FontWeight(600))),
+                if (d.detail case final detail?)
+                  Text(detail, key: const ValueKey('device-detail'), style: muted),
                 Text(odDownload(size), key: const ValueKey('device-size'), style: muted),
                 LicenceLine(model: m, onOpenLink: d.onOpenLink),
                 if (_asking && phase != 'downloading')
@@ -271,89 +281,107 @@ class _DeviceDownloadCardState extends State<DeviceDownloadCard> {
   }
 }
 
-/// "Manage downloads": the model on the device, its size and Delete (asked first, in place).
+/// "Manage downloads": each model with its licence, what it takes here, and Delete (asked first).
 class DeviceManage extends StatefulWidget {
-  const DeviceManage({super.key, required this.device});
+  const DeviceManage({super.key, required this.device, this.id = 'semantic-manage'})
+    : others = const [];
+
+  /// Several models (speech to text's): [device] first, then [others].
+  const DeviceManage.of({super.key, required this.device, required this.others, required this.id});
   final DeviceChoice device;
+  final List<DeviceChoice> others;
+
+  /// Its key (the app's test id).
+  final String id;
   @override
   State<DeviceManage> createState() => _DeviceManageState();
 }
 
 class _DeviceManageState extends State<DeviceManage> {
   var _open = false;
-  var _deleting = false;
+
+  /// The model whose Delete is being asked.
+  String? _deleting;
 
   @override
   Widget build(BuildContext context) {
     final look = DemoLook.read(context);
-    final d = widget.device;
-    final m = d.model;
-    final size = formatModelSize(m.bytes);
+    final all = [widget.device, ...widget.others];
+    final many = all.length > 1;
     return DetailsCard(
-      key: const ValueKey('semantic-manage'),
+      key: ValueKey(widget.id),
       open: _open,
       onToggle: (v) => setState(() => _open = v),
       summary: Text(pickManage, style: look.text(size: 15, weight: const FontWeight(550))),
       children: [
-        Gapped(
-          gap: 6,
-          children: [
-            Text(m.label, style: look.text(size: 15, weight: const FontWeight(600))),
-            LicenceLine(model: m, onOpenLink: d.onOpenLink),
-            if (d.status.ready)
-              Text(
-                odReady(size),
-                key: const ValueKey('device-ready'),
-                style: look.text(size: 14, color: look.ok),
-              ),
-            if (_deleting)
-              Container(
-                key: const ValueKey('device-delete-ask'),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: look.panel2,
-                  border: Border.all(color: look.border),
-                  borderRadius: BorderRadius.circular(look.radiusSm),
-                ),
-                child: Gapped(
-                  gap: 8,
-                  children: [
-                    Text(odDeleteAskSearch(m.label, size), style: look.text(size: 14)),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        AppButton(
-                          label: 'Cancel',
-                          onPressed: () => setState(() => _deleting = false),
-                        ),
-                        AppButton(
-                          key: const ValueKey('device-delete-confirm'),
-                          label: odDelete,
-                          danger: true,
-                          onPressed: () {
-                            setState(() => _deleting = false);
-                            d.controller.delete();
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              )
-            else if (d.status.phase != 'downloading')
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: AppButton(
-                  key: const ValueKey('device-delete'),
-                  label: odDelete,
-                  danger: true,
-                  onPressed: () => setState(() => _deleting = true),
-                ),
-              ),
-          ],
-        ),
+        Gapped(gap: 16, children: [for (final d in all) _one(look, d, many)]),
       ],
+    );
+  }
+
+  Widget _one(DemoLook look, DeviceChoice d, bool many) {
+    final m = d.model;
+    final size = formatModelSize(m.bytes);
+    final asking = _deleting == m.id;
+    String key(String k) => many ? '$k-${m.id}' : k;
+    return ListenableBuilder(
+      listenable: d.listenable,
+      builder: (context, _) => Gapped(
+        key: many ? ValueKey('device-manage-${m.id}') : null,
+        gap: 6,
+        children: [
+          Text(m.label, style: look.text(size: 15, weight: const FontWeight(600))),
+          LicenceLine(model: m, onOpenLink: d.onOpenLink),
+          if (d.status.ready)
+            Text(
+              odReady(size),
+              key: ValueKey(key('device-ready')),
+              style: look.text(size: 14, color: look.ok),
+            ),
+          if (asking)
+            Container(
+              key: ValueKey(key('device-delete-ask')),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: look.panel2,
+                border: Border.all(color: look.border),
+                borderRadius: BorderRadius.circular(look.radiusSm),
+              ),
+              child: Gapped(
+                gap: 8,
+                children: [
+                  Text(d.deleteAsk(m.label, size), style: look.text(size: 14)),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      AppButton(label: 'Cancel', onPressed: () => setState(() => _deleting = null)),
+                      AppButton(
+                        key: ValueKey(key('device-delete-confirm')),
+                        label: odDelete,
+                        danger: true,
+                        onPressed: () {
+                          setState(() => _deleting = null);
+                          d.controller.delete();
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            )
+          else if (d.status.phase != 'downloading' && (!many || d.status.ready))
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AppButton(
+                key: ValueKey(key('device-delete')),
+                label: odDelete,
+                danger: true,
+                onPressed: () => setState(() => _deleting = m.id),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -158,7 +158,7 @@ class _NativeEngine implements E5Engine {
 }
 
 /// A file the engine found not to be its pinned self: deleted, so the model reads as not here.
-Future<void> deleteBroken(DeviceEmbeddingModel model, FileModelStore store) async {
+Future<void> deleteBroken(DeviceModel model, FileModelStore store) async {
   for (final f in model.files) {
     final path = store.pathOf(modelFileUrl(model, f.path));
     try {
@@ -213,8 +213,8 @@ void _engineMain((SendPort, String, String, String, String, String, int) args) a
       final inputs = <String, Int64List>{
         for (final name in inputNames)
           name: switch (name) {
-            'input_ids' => batch.ids,
-            'attention_mask' => batch.mask,
+            'input_ids' => Int64List.fromList(batch.ids),
+            'attention_mask' => Int64List.fromList(batch.mask),
             _ => Int64List(batch.ids.length), // token_type_ids: all zero
           },
       };

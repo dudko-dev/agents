@@ -15,6 +15,7 @@ import 'package:sembast/sembast.dart';
 import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
 import '../distribution.dart';
+import '../speech/stt_catalog.dart' show deviceSpeechModels;
 import 'models.dart';
 
 /// The panel's thinking levels: the web demo's seven, in menu order. `off` leaves the provider's
@@ -186,6 +187,12 @@ class DemoSettings {
   /// ('' : one of the text's language).
   String get sttProvider => _v('sttProvider');
   String get sttModel => _v('sttModel');
+
+  /// Who turns speech into text: 'provider' (the default: the provider above, with your key) or
+  /// 'device' (a model on this device, [deviceSttModel] - nothing sent). Chosen and gone, it needs
+  /// a download, and there is no speech to text until then - never a provider instead.
+  String get sttEngine => _v('sttEngine');
+  String get deviceSttModel => _v('deviceSttModel');
   bool get voiceMessages => _v('voiceMessages');
 
   /// Who recognises dictation: 'provider' (the default, as the app's: the speech-to-text
@@ -331,6 +338,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   // this device's voices; the providers, models and voices the app's pick.
   'sttProvider': '',
   'sttModel': '',
+  'sttEngine': 'provider',
+  'deviceSttModel': 'whisper-base',
   'voiceMessages': true,
   'dictationEngine': 'provider',
   'readAloud': true,
@@ -401,6 +410,8 @@ bool _valid(String key, Object? value) => switch (key) {
   'ttsProvider' => value == '' || _oneOf(value, ttsProviderIds),
   'readAloudEngine' => _oneOf(value, const ['device', 'provider']),
   'dictationEngine' => _oneOf(value, const ['provider', 'platform']),
+  'sttEngine' => _oneOf(value, const ['provider', 'device']),
+  'deviceSttModel' => _oneOf(value, [for (final m in deviceSpeechModels) m.id]),
   // A model id, a voice's name or a device voice's id: short, and never a credential pasted
   // into the wrong box.
   'sttModel' ||

@@ -1,6 +1,7 @@
-// A thin `dart:ffi` binding over ONNX Runtime's C API (MIT, Microsoft) - only what an embedding
-// model needs: an environment, a session from a model file on the CPU, int64 tensors in, float
-// tensors out. ORT's native library is Microsoft's own build, from Microsoft's channels only
+// A thin `dart:ffi` binding over ONNX Runtime's C API (MIT, Microsoft) - only what the models on the
+// device need: an environment, a session from a model file on the CPU, int64 tensors in and float
+// tensors out (the embedding model), and tensors of float, int64 and bool of any shape held by ORT
+// between runs (the speech models' encoder output and their decoders' caches). ORT's native library is Microsoft's own build, from Microsoft's channels only
 // (Linux / Windows: Microsoft's GitHub release archives, pinned by version and SHA-256 in
 // `linux/` / `windows/`'s CMake; Android: Maven's `com.microsoft.onnxruntime:onnxruntime-android`,
 // pinned in `android/app/build.gradle.kts`; iOS / macOS: the NuGet package
@@ -36,6 +37,7 @@ const _sessionGetInputCount = 30;
 const _sessionGetOutputCount = 31;
 const _sessionGetInputName = 36;
 const _sessionGetOutputName = 37;
+const _createTensorAsOrtValue = 48;
 const _createTensorWithDataAsOrtValue = 49;
 const _getTensorMutableData = 51;
 const _getTensorElementType = 60;
@@ -56,6 +58,7 @@ const _releaseSessionOptions = 100;
 // ONNX tensor element types and ORT enums.
 const _float = 1;
 const _int64 = 7;
+const _bool = 9;
 const _loggingError = 3;
 const _optimizeAll = 99;
 const _deviceAllocator = 0;
@@ -414,6 +417,161 @@ class OrtLibrary {
     }
   });
 
+  late final _allocator = using((arena) {
+    final alloc = arena<Pointer<Void>>();
+    check(
+      _fn<_Status Function(Pointer<Pointer<Void>>)>(
+        _getAllocatorWithDefaultOptions,
+      ).asFunction<_Status Function(Pointer<Pointer<Void>>)>()(alloc),
+    );
+    return alloc.value;
+  });
+
+  /// A tensor ORT owns (its memory from ORT's allocator), [data] copied into it: `float32`
+  /// (Float32List), `int64` (Int64List) or `bool` (Uint8List of 0 / 1). Released with
+  /// [releaseValue].
+  Pointer<Void> tensor(String type, List<int> shape, TypedData data) => using((arena) {
+    final (code, size) = switch (type) {
+      'float32' => (_float, 4),
+      'int64' => (_int64, 8),
+      'bool' => (_bool, 1),
+      _ => throw OrtError('a tensor of $type'),
+    };
+    final n = shape.fold(1, (a, b) => a * b);
+    if (data.lengthInBytes != n * size) throw OrtError('an input of another shape');
+    final dims = arena<Int64>(shape.isEmpty ? 1 : shape.length);
+    for (var i = 0; i < shape.length; i++) {
+      dims[i] = shape[i];
+    }
+    final out = arena<Pointer<Void>>();
+    check(
+      _fn<_Status Function(Pointer<Void>, Pointer<Int64>, Size, Int32, Pointer<Pointer<Void>>)>(
+            _createTensorAsOrtValue,
+          )
+          .asFunction<
+            _Status Function(Pointer<Void>, Pointer<Int64>, int, int, Pointer<Pointer<Void>>)
+          >()(_allocator, dims, shape.length, code, out),
+    );
+    if (n > 0) {
+      final at = arena<Pointer<Uint8>>();
+      try {
+        check(
+          _fn<_Status Function(Pointer<Void>, Pointer<Pointer<Uint8>>)>(
+            _getTensorMutableData,
+          ).asFunction<_Status Function(Pointer<Void>, Pointer<Pointer<Uint8>>)>()(out.value, at),
+        );
+        at.value
+            .asTypedList(n * size)
+            .setAll(0, data.buffer.asUint8List(data.offsetInBytes, n * size));
+      } catch (_) {
+        releaseValue(out.value);
+        rethrow;
+      }
+    }
+    return out.value;
+  });
+
+  /// Run [session] on [inputs] (by name; the caller keeps and releases them) and return the
+  /// [outputs] asked for, in that order - ORT's values, each released by the caller.
+  List<Pointer<Void>> runValues(
+    Pointer<Void> session,
+    Map<String, Pointer<Void>> inputs,
+    List<String> outputs,
+  ) => using((arena) {
+    final names = arena<Pointer<Utf8>>(inputs.isEmpty ? 1 : inputs.length);
+    final values = arena<Pointer<Void>>(inputs.isEmpty ? 1 : inputs.length);
+    var i = 0;
+    for (final MapEntry(:key, :value) in inputs.entries) {
+      names[i] = key.toNativeUtf8(allocator: arena);
+      values[i] = value;
+      i++;
+    }
+    final outNames = arena<Pointer<Utf8>>(outputs.length);
+    final outValues = arena<Pointer<Void>>(outputs.length);
+    for (var k = 0; k < outputs.length; k++) {
+      outNames[k] = outputs[k].toNativeUtf8(allocator: arena);
+      outValues[k] = nullptr;
+    }
+    check(
+      _fn<
+            _Status Function(
+              Pointer<Void>,
+              Pointer<Void>,
+              Pointer<Pointer<Utf8>>,
+              Pointer<Pointer<Void>>,
+              Size,
+              Pointer<Pointer<Utf8>>,
+              Size,
+              Pointer<Pointer<Void>>,
+            )
+          >(_run)
+          .asFunction<
+            _Status Function(
+              Pointer<Void>,
+              Pointer<Void>,
+              Pointer<Pointer<Utf8>>,
+              Pointer<Pointer<Void>>,
+              int,
+              Pointer<Pointer<Utf8>>,
+              int,
+              Pointer<Pointer<Void>>,
+            )
+          >()(session, nullptr, names, values, inputs.length, outNames, outputs.length, outValues),
+    );
+    return [for (var k = 0; k < outputs.length; k++) outValues[k]];
+  });
+
+  /// A float32 tensor's shape and values, copied out of ORT.
+  ({List<int> shape, Float32List values}) readFloats(Pointer<Void> value) => using((arena) {
+    final typeShape = arena<Pointer<Void>>();
+    check(
+      _fn<_Status Function(Pointer<Void>, Pointer<Pointer<Void>>)>(
+        _getTensorTypeAndShape,
+      ).asFunction<_Status Function(Pointer<Void>, Pointer<Pointer<Void>>)>()(value, typeShape),
+    );
+    final dims = <int>[];
+    try {
+      final type = arena<Int32>();
+      check(
+        _fn<_Status Function(Pointer<Void>, Pointer<Int32>)>(
+          _getTensorElementType,
+        ).asFunction<_Status Function(Pointer<Void>, Pointer<Int32>)>()(typeShape.value, type),
+      );
+      if (type.value != _float) throw OrtError('the output is not float');
+      final count = arena<Size>();
+      check(
+        _fn<_Status Function(Pointer<Void>, Pointer<Size>)>(
+          _getDimensionsCount,
+        ).asFunction<_Status Function(Pointer<Void>, Pointer<Size>)>()(typeShape.value, count),
+      );
+      final d = arena<Int64>(count.value == 0 ? 1 : count.value);
+      check(
+        _fn<_Status Function(Pointer<Void>, Pointer<Int64>, Size)>(
+          _getDimensions,
+        ).asFunction<_Status Function(Pointer<Void>, Pointer<Int64>, int)>()(
+          typeShape.value,
+          d,
+          count.value,
+        ),
+      );
+      for (var k = 0; k < count.value; k++) {
+        dims.add(d[k]);
+      }
+    } finally {
+      _release(_releaseTensorTypeAndShapeInfo, typeShape.value);
+    }
+    final n = dims.fold(1, (a, b) => a * b);
+    if (n == 0) return (shape: dims, values: Float32List(0));
+    final data = arena<Pointer<Float>>();
+    check(
+      _fn<_Status Function(Pointer<Void>, Pointer<Pointer<Float>>)>(
+        _getTensorMutableData,
+      ).asFunction<_Status Function(Pointer<Void>, Pointer<Pointer<Float>>)>()(value, data),
+    );
+    return (shape: dims, values: Float32List.fromList(data.value.asTypedList(n)));
+  });
+
+  void releaseValue(Pointer<Void> value) => _release(_releaseValue, value);
   void releaseSession(Pointer<Void> session) => _release(_releaseSession, session);
   void releaseEnv(Pointer<Void> env) => _release(_releaseEnv, env);
 }

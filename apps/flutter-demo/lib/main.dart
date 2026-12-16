@@ -22,6 +22,8 @@ import 'search/device/catalog.dart';
 import 'search/device/licences.dart';
 import 'search/device/model.dart';
 import 'search/device/platform.dart';
+import 'speech/stt_model.dart';
+import 'speech/stt_platform.dart';
 import 'device_models.dart';
 import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
@@ -132,6 +134,16 @@ Future<void> main() async {
                 store: openDeviceModelStore,
                 fetch: deviceModelFetch(),
                 engineOf: deviceEngine,
+              )
+            : null,
+        // Speech to text on this device: Whisper base / small and Moonshine base, downloaded only
+        // on the person's yes, run by the same ONNX Runtime off the UI isolate (a worker on the
+        // web). None where this build has no runtime for it.
+        speechModels: deviceRuntimeOffered()
+            ? DeviceSpeech.of(
+                store: openDeviceModelStore,
+                fetch: deviceModelFetch(),
+                engineOf: deviceSttEngine,
               )
             : null,
       ),
