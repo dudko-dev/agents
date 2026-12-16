@@ -24,8 +24,9 @@
       "inputs": ["default"]
     },
     "flutter:gen-check": {
-      "command": "node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_providers.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_search_text.mjs --check && node tool/gen_e5.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_tts.mjs --check",
+      "command": "node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_providers.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_search_text.mjs --check && node tool/gen_e5.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_tts.mjs --check && node --experimental-strip-types --disable-warning=ExperimentalWarning tool/gen_web_backups.mjs --check",
       "options": { "cwd": "apps/app-flutter" },
+      "dependsOn": [{ "target": "build", "projects": ["@dudko.dev/agent-web"] }],
       "cache": false
     },
     "flutter:test": {

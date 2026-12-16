@@ -20,6 +20,7 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
 import '../memory/facts.dart';
+import '../settings/demo_settings.dart';
 import '../skills/import.dart';
 import 'format.dart';
 import 'read.dart';
@@ -34,6 +35,14 @@ abstract class RestoreTarget {
 
   Future<void> writeSettings(Map<String, Object?> set);
   Future<void> writeModel(Map<String, Object?> stored);
+
+  /// The model choice as stored here, or null: none yet.
+  Future<Map<String, Object?>?> currentModel();
+
+  /// The role choices (`ModelListings`' `_roles` record) as stored here, and written ([value]
+  /// null: removed).
+  Future<Map<String, Object?>?> roleChoices();
+  Future<void> writeRoleChoices(Map<String, Object?>? value);
 
   Future<List<SkillDraft>> ownSkills();
 
@@ -83,6 +92,7 @@ class RestoreChoice {
     this.files = true,
     this.replaceSkills = false,
     this.keys,
+    this.modelPatch = const {},
   });
   final bool chats;
   final bool settings;
@@ -96,6 +106,11 @@ class RestoreChoice {
 
   /// What the passphrase opened, checked (`checkKeys`).
   final ({List<BackupKey> keys, Map<String, Map<String, String>> headers})? keys;
+
+  /// A web backup's keys carry what this app keeps in the model choice (`checkWebKeys`): the
+  /// regions of Qwen and Kimi (`regions`) and your server's address (`ownServerUrl`). Each is
+  /// written only with its key (a key kept here keeps its own region and address).
+  final Map<String, Object?> modelPatch;
 }
 
 /// One part's outcome: its counts, or failed (nothing of it kept).
@@ -274,7 +289,17 @@ Future<RestoreResult> restoreBackup(
             ? mcpServerNameOf(server.spec.name, server.spec.url, names)
             : server.spec.name;
         names.add(name);
-        final spec = McpServerSpec.fromJson({...server.spec.toJson(), 'name': name})!;
+        // A server renamed here: its tools' rules follow its new name (`<server>__<tool>`).
+        final old = '${server.spec.name}__';
+        final spec = McpServerSpec.fromJson({
+          ...server.spec.toJson(),
+          'name': name,
+          'toolPermissions': {
+            for (final e in server.spec.toolPermissions.entries)
+              (e.key.startsWith(old) ? '${name}__${e.key.substring(old.length)}' : e.key):
+                  e.value.name,
+          },
+        })!;
         Map<String, String>? headers;
         if (spec.auth == McpAuthKind.headers) {
           headers = choice.keys?.headers[server.spec.name];
@@ -335,7 +360,25 @@ Future<RestoreResult> restoreBackup(
     });
   }
   final models = backup.models;
-  if (choice.models && models != null && models.ok && models.value!.isNotEmpty) {
+  final web = backup.web;
+  if (choice.models && web != null && models != null && models.ok) {
+    // A web backup: the chat's provider into the model choice kept here (its typed ids, server
+    // and regions stay), and the role choices of the providers this app lists.
+    result.parts['models'] = await _allOrNothing((undo) async {
+      final before = await target.currentModel();
+      final roles = await target.roleChoices();
+      undo(() async {
+        await target.writeModel(before ?? const ModelChoice().toStored());
+        await target.writeRoleChoices(roles);
+      });
+      if (models.value!.isNotEmpty) {
+        final id = ModelChoice.fromStored(models.value!.single).id;
+        await target.writeModel(ModelChoice.fromStored(before).copyWith(id: id).toStored());
+      }
+      if (web.roles != null) await target.writeRoleChoices(web.roles);
+      return {'restored': 1};
+    });
+  } else if (choice.models && models != null && models.ok && models.value!.isNotEmpty) {
     result.parts['models'] = await _allOrNothing((undo) async {
       await target.writeModel(models.value!.single);
       return {'restored': 1};
@@ -361,6 +404,32 @@ Future<RestoreResult> restoreBackup(
         undo(() => target.deleteKey(key.ref));
         await target.saveKey(key);
         c['added'] = c['added']! + 1;
+      }
+      final patch = choice.modelPatch;
+      if (patch.isNotEmpty) {
+        final added = {
+          for (final k in keys.keys)
+            if (!here.contains(k.ref)) k.ref,
+        };
+        final before = await target.currentModel();
+        final model = ModelChoice.fromStored(before);
+        final regions = {
+          ...model.regions,
+          if (patch['regions'] case final Map<String, String> r)
+            for (final e in r.entries)
+              if (added.contains(e.key)) e.key: e.value,
+        };
+        final url = patch['ownServerUrl'];
+        final ownKey = keys.keys.any((k) => k.ref == 'openai-compatible');
+        final ownServerUrl =
+            url is String &&
+                (added.contains('openai-compatible') || (!ownKey && model.ownServerUrl.isEmpty))
+            ? url
+            : model.ownServerUrl;
+        undo(() => target.writeModel(before ?? const ModelChoice().toStored()));
+        await target.writeModel(
+          model.copyWith(regions: regions, ownServerUrl: ownServerUrl).toStored(),
+        );
       }
       return c;
     });

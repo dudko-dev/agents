@@ -167,6 +167,21 @@ class DemoBackupIo implements BackupIo {
       _settings.saveModel(ModelChoice.fromStored(stored));
 
   @override
+  Future<Map<String, Object?>?> currentModel() => models();
+
+  final _roles = StoreRef<String, Object?>('model_listings').record('_roles');
+
+  @override
+  Future<Map<String, Object?>?> roleChoices() async {
+    final v = await _roles.get(db);
+    return v is Map ? {for (final e in v.entries) '${e.key}': e.value} : null;
+  }
+
+  @override
+  Future<void> writeRoleChoices(Map<String, Object?>? value) =>
+      value == null ? _roles.delete(db) : _roles.put(db, value);
+
+  @override
   Future<List<SkillDraft>> ownSkills() async {
     await skillStore.load();
     return [

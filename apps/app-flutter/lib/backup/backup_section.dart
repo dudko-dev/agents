@@ -19,6 +19,7 @@ import 'format.dart';
 import 'keys.dart';
 import 'read.dart';
 import 'restore.dart';
+import 'web.dart';
 import 'write.dart';
 import '../skills/import.dart' show SkillDraft;
 import 'zip_write.dart';
@@ -76,7 +77,44 @@ const _withKeys =
     'it nobody can read them, not even this app. Keep the passphrase apart from the file.';
 const _oauthNote = 'Sign-ins to MCP servers are never in a backup: after a restore, sign in again.';
 const _restoreLead =
-    'Choose a backup file this app made. Nothing is written before you have seen what is in it.';
+    'Choose a backup file this app or the web app (agent.dudko.dev/app) made. Nothing is written '
+    'before you have seen what is in it.';
+const _fromWeb =
+    'A backup of the web app: what this app has comes back. Not restored, because this app does '
+    'not have it:';
+
+/// What of a web backup does not come back here, each in words (`WebNotes.leftOut`).
+List<String> webLeftOutLines(WebNotes notes) {
+  String n(int count, String one, String many) => count == 1 ? one : many;
+  return [
+    for (final e in notes.leftOut.entries)
+      switch (e.key) {
+        'chatApps' =>
+          'The views of MCP Apps in ${e.value} ${n(e.value, 'chat', 'chats')}: the chats come '
+              'back without them.',
+        'skillBuiltin' =>
+          '${e.value} ${n(e.value, 'skill', 'skills')} with the name of a built-in skill of this '
+              'app.',
+        'deviceChat' =>
+          'The web app\'s "Chat on this device": its models stay in that browser. This app has '
+              'its own models on the device.',
+        'servers' =>
+          '${e.value} of your servers: this app keeps one "Your server" (the chat\'s, else the '
+              'first).',
+        'roles' =>
+          '${e.value} model ${n(e.value, 'choice', 'choices')} on one of your servers or on the '
+              'device: those roles are Automatic here.',
+        'voices' => 'Your own and cloned voices.',
+        'semantic' =>
+          'Search by meaning: its provider is not one this app embeds with, so it stays off.',
+        'settings' =>
+          'Settings this app does not have: pinned and recent models, the fine settings of each '
+              'model, decisions, pictures on the device.',
+        _ => 'Something else this app does not have.',
+      },
+  ];
+}
+
 const _merge =
     'Chats and files are added beside yours, and nothing of yours is overwritten. A chat that is '
     'in both stays in its newer version.';
@@ -664,7 +702,12 @@ bool? _okOf(OpenedBackup b, String part) => switch (part) {
 }
 
 /// The result of a restore, a line per part (`resultLines`).
-List<({String text, bool ok})> resultLines(RestoreResult r, OpenedBackup b, {required bool keys}) {
+List<({String text, bool ok})> resultLines(
+  RestoreResult r,
+  OpenedBackup b, {
+  required bool keys,
+  int keysLeftOut = 0,
+}) {
   final lines = <({String text, bool ok})>[];
   void said(String part, String Function(Outcome o) text) {
     final o = r[part];
@@ -741,6 +784,14 @@ List<({String text, bool ok})> resultLines(RestoreResult r, OpenedBackup b, {req
   } else if (!keys) {
     lines.add((text: 'No keys were restored: enter them again in Settings, Providers.', ok: true));
   }
+  if (keysLeftOut > 0) {
+    lines.add((
+      text:
+          'Keys of $keysLeftOut ${keysLeftOut == 1 ? 'provider or server' : 'providers or servers'} '
+          'this app does not have were left out.',
+      ok: true,
+    ));
+  }
   return lines;
 }
 
@@ -785,6 +836,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
   final _passphrase = TextEditingController();
   RestoreResult? _result;
   bool _withKeys = false;
+  int _keysLeftOut = 0;
 
   @override
   void dispose() {
@@ -841,6 +893,8 @@ class _RestoreBodyState extends State<_RestoreBody> {
     });
     await _turn();
     ({List<BackupKey> keys, Map<String, Map<String, String>> headers})? keys;
+    var modelPatch = const <String, Object?>{};
+    var keysLeftOut = 0;
     final envelope = backup.keys;
     if (withKeys && envelope != null && envelope.ok) {
       final passphrase = _passphrase.text;
@@ -852,17 +906,32 @@ class _RestoreBodyState extends State<_RestoreBody> {
         return;
       }
       try {
+        final web = backup.web;
         final plain = decryptKeys(
           envelope.value,
           passphrase,
           backup.manifest.id,
-          backupFormat: backupFormat,
+          backupFormat: keysFormatFor(web != null),
           derive: widget.deps.derive,
         );
         final servers = _chosen['mcp']! && (backup.mcp?.ok ?? false)
             ? backup.mcp!.value!
             : const <BackupServer>[];
-        keys = checkKeys(plain.providers, servers.isEmpty ? const {} : plain.mcpHeaders, servers);
+        if (web != null) {
+          final checked = checkWebKeys(
+            KeysPlain(
+              providers: plain.providers,
+              mcpHeaders: servers.isEmpty ? const {} : plain.mcpHeaders,
+            ),
+            servers,
+            web,
+          );
+          keys = (keys: checked.keys, headers: checked.headers);
+          modelPatch = checked.model;
+          keysLeftOut = checked.leftOut;
+        } else {
+          keys = checkKeys(plain.providers, servers.isEmpty ? const {} : plain.mcpHeaders, servers);
+        }
       } on KeysError catch (err) {
         setState(() {
           _problem = err.code == 'passphrase'
@@ -893,6 +962,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
         files: _chosen['files']!,
         replaceSkills: _replaceSkills,
         keys: keys,
+        modelPatch: modelPatch,
       ),
       widget.deps.io,
     );
@@ -901,6 +971,7 @@ class _RestoreBodyState extends State<_RestoreBody> {
     setState(() {
       _result = result;
       _withKeys = keys != null;
+      _keysLeftOut = keysLeftOut;
       _at = 'done';
       _setBusy(false);
     });
@@ -975,6 +1046,15 @@ class _RestoreBodyState extends State<_RestoreBody> {
             onChanged: _busy ? null : (v) => setState(() => _replaceSkills = v),
           ),
         _line(context, _merge),
+        if (b.web case final web? when web.leftOut.isNotEmpty)
+          Gapped(
+            key: const ValueKey('restore-web-left-out'),
+            gap: 2,
+            children: [
+              _line(context, _fromWeb),
+              for (final l in webLeftOutLines(web)) _line(context, '• $l'),
+            ],
+          ),
         if (!keysInside)
           const AppNote('Keys are not in this backup - you will enter them again.')
         else if (keysOk) ...[
@@ -1018,7 +1098,12 @@ class _RestoreBodyState extends State<_RestoreBody> {
           key: const ValueKey('restore-result'),
           gap: 0,
           children: [
-            for (final l in resultLines(_result!, _backup!, keys: _withKeys))
+            for (final l in resultLines(
+              _result!,
+              _backup!,
+              keys: _withKeys,
+              keysLeftOut: _keysLeftOut,
+            ))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: l.ok
