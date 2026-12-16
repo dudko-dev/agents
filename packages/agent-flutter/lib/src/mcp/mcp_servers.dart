@@ -295,6 +295,7 @@ class McpServers extends ChangeNotifier {
     this.httpClient,
     this.clientName = 'dudko-agent-flutter',
     this.clientMetadataUrl,
+    this.clientMetadata,
     this.elicitation = const McpElicitationOptions(),
     this.connectTimeoutMs,
     this.onLog,
@@ -328,6 +329,11 @@ class McpServers extends ChangeNotifier {
 
   /// A client ID metadata document of the app's (CIMD), when it hosts one.
   final String? clientMetadataUrl;
+
+  /// More of the app's client metadata for a dynamic registration (DCR), e.g. `client_uri` and
+  /// `logo_uri`: added to what the provider sends (`client_name` is [clientName]). Not sent where
+  /// the server takes [clientMetadataUrl] - that document says who the client is.
+  final Map<String, Object?>? clientMetadata;
 
   /// The servers' questions: on unless null (then a server cannot ask).
   final McpElicitationOptions? elicitation;
@@ -438,6 +444,7 @@ class McpServers extends ChangeNotifier {
       redirectUrl: loopbackSignIn ? mcpLoopbackRedirectUrl : redirectUrl,
       storage: VaultOAuthStorage(vault),
       clientName: clientName,
+      clientMetadata: clientMetadata,
       clientMetadataUrl: clientMetadataUrl,
     ),
   );

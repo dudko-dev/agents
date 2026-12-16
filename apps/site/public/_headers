@@ -39,10 +39,16 @@
 /app-flutter/auth
   X-Robots-Tag: noindex
 
-# The demo's OAuth client ID metadata document (CIMD): an authorization server fetches it, server
+# The demo's and Studio's OAuth client ID metadata document (CIMD): an authorization server fetches it, server
 # side, to learn who the client is. Its address IS the client's ID; short cache, so a change of
 # redirect addresses reaches them within minutes.
 /oauth/client.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=300
+
+# The Flutter app's CIMD (apps/app-flutter, lib/oauth_client.dart): its own name, and its web
+# build's sign-in page (/app-flutter/auth.html) as its one redirect address.
+/oauth/app-flutter.json
   Content-Type: application/json
   Cache-Control: public, max-age=300
 

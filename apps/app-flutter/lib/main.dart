@@ -97,9 +97,11 @@ Future<void> main() async {
         mcp: McpServers(
           vault: defaultVault(namespace: 'dudko-agent-demo-mcp'),
           redirectUrl: redirect,
-          // On the site the demo has a client document (oauth_client.dart); elsewhere it
-          // registers.
-          clientMetadataUrl: demoClientMetadataUrlFor(redirect),
+          // Its own name to MCP servers (oauth_client.dart): on the site its own client
+          // document; elsewhere it registers under that name.
+          clientName: appClientName,
+          clientMetadata: appClientMetadata,
+          clientMetadataUrl: appClientMetadataUrlFor(redirect),
         ),
         // A model ON this device. Off the web: llama.cpp with the picker of small models (a
         // consent, then a download kept under the app's support directory) or the person's own
