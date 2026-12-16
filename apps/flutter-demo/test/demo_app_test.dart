@@ -291,6 +291,9 @@ Future<ChatMessageView> runTo(WidgetTester tester, AgentController c, String tex
     // The consent before the first message to each recipient (privacy_test.dart): Continue.
     final consent = find.byKey(const ValueKey('consent-continue'));
     if (consent.evaluate().isNotEmpty) {
+      // Scrolled into view first, whatever the screen's size (the buttons stay under the words).
+      await tester.ensureVisible(consent);
+      await tester.pump();
       await tester.tap(consent);
       await tester.pump();
       least = i + 4;
