@@ -1,7 +1,8 @@
 // A thin `dart:ffi` binding over ONNX Runtime's C API (MIT, Microsoft) - only what the models on the
-// device need: an environment, a session from a model file on the CPU, int64 tensors in and float
-// tensors out (the embedding model), and tensors of float, int64 and bool of any shape held by ORT
-// between runs (the speech models' encoder output and their decoders' caches). ORT's native library is Microsoft's own build, from Microsoft's channels only
+// device need: an environment, a session from a model file on the CPU (its external weights read
+// by ORT from beside it), int64 tensors in and float tensors out (the embedding model), float /
+// int64 tensors out and float, int64, int32 and bool tensors in of any shape, held by ORT between
+// runs (the speech models' encoder output and their decoders' caches). ORT's native library is Microsoft's own build, from Microsoft's channels only
 // (Linux / Windows: Microsoft's GitHub release archives, pinned by version and SHA-256 in
 // `linux/` / `windows/`'s CMake; Android: Maven's `com.microsoft.onnxruntime:onnxruntime-android`,
 // pinned in `android/app/build.gradle.kts`; iOS / macOS: the NuGet package
@@ -57,6 +58,7 @@ const _releaseSessionOptions = 100;
 
 // ONNX tensor element types and ORT enums.
 const _float = 1;
+const _int32 = 6;
 const _int64 = 7;
 const _bool = 9;
 const _loggingError = 3;
@@ -428,12 +430,13 @@ class OrtLibrary {
   });
 
   /// A tensor ORT owns (its memory from ORT's allocator), [data] copied into it: `float32`
-  /// (Float32List), `int64` (Int64List) or `bool` (Uint8List of 0 / 1). Released with
-  /// [releaseValue].
+  /// (Float32List), `int64` (Int64List), `int32` (Int32List) or `bool` (Uint8List of 0 / 1).
+  /// Released with [releaseValue].
   Pointer<Void> tensor(String type, List<int> shape, TypedData data) => using((arena) {
     final (code, size) = switch (type) {
       'float32' => (_float, 4),
       'int64' => (_int64, 8),
+      'int32' => (_int32, 4),
       'bool' => (_bool, 1),
       _ => throw OrtError('a tensor of $type'),
     };
@@ -522,7 +525,15 @@ class OrtLibrary {
   });
 
   /// A float32 tensor's shape and values, copied out of ORT.
-  ({List<int> shape, Float32List values}) readFloats(Pointer<Void> value) => using((arena) {
+  ({List<int> shape, Float32List values}) readFloats(Pointer<Void> value) {
+    final t = readTensor(value);
+    if (t.values is! Float32List) throw OrtError('the output is not float');
+    return (shape: t.shape, values: t.values as Float32List);
+  }
+
+  /// A float32 or int64 tensor's shape and values, copied out of ORT: the int64 as an Int32List
+  /// (lengths and counts; one past 32 bits is refused, never cut).
+  ({List<int> shape, TypedData values}) readTensor(Pointer<Void> value) => using((arena) {
     final typeShape = arena<Pointer<Void>>();
     check(
       _fn<_Status Function(Pointer<Void>, Pointer<Pointer<Void>>)>(
@@ -530,6 +541,7 @@ class OrtLibrary {
       ).asFunction<_Status Function(Pointer<Void>, Pointer<Pointer<Void>>)>()(value, typeShape),
     );
     final dims = <int>[];
+    final int element;
     try {
       final type = arena<Int32>();
       check(
@@ -537,7 +549,8 @@ class OrtLibrary {
           _getTensorElementType,
         ).asFunction<_Status Function(Pointer<Void>, Pointer<Int32>)>()(typeShape.value, type),
       );
-      if (type.value != _float) throw OrtError('the output is not float');
+      element = type.value;
+      if (element != _float && element != _int64) throw OrtError('an output of type $element');
       final count = arena<Size>();
       check(
         _fn<_Status Function(Pointer<Void>, Pointer<Size>)>(
@@ -561,14 +574,24 @@ class OrtLibrary {
       _release(_releaseTensorTypeAndShapeInfo, typeShape.value);
     }
     final n = dims.fold(1, (a, b) => a * b);
-    if (n == 0) return (shape: dims, values: Float32List(0));
-    final data = arena<Pointer<Float>>();
+    if (n == 0) return (shape: dims, values: element == _float ? Float32List(0) : Int32List(0));
+    final data = arena<Pointer<Uint8>>();
     check(
-      _fn<_Status Function(Pointer<Void>, Pointer<Pointer<Float>>)>(
+      _fn<_Status Function(Pointer<Void>, Pointer<Pointer<Uint8>>)>(
         _getTensorMutableData,
-      ).asFunction<_Status Function(Pointer<Void>, Pointer<Pointer<Float>>)>()(value, data),
+      ).asFunction<_Status Function(Pointer<Void>, Pointer<Pointer<Uint8>>)>()(value, data),
     );
-    return (shape: dims, values: Float32List.fromList(data.value.asTypedList(n)));
+    if (element == _float) {
+      return (shape: dims, values: Float32List.fromList(data.value.cast<Float>().asTypedList(n)));
+    }
+    final wide = data.value.cast<Int64>().asTypedList(n);
+    final out = Int32List(n);
+    for (var i = 0; i < n; i++) {
+      final v = wide[i];
+      if (v < -0x80000000 || v > 0x7fffffff) throw OrtError('an int64 output past 32 bits');
+      out[i] = v;
+    }
+    return (shape: dims, values: out);
   });
 
   void releaseValue(Pointer<Void> value) => _release(_releaseValue, value);

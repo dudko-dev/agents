@@ -1,20 +1,25 @@
 // Speech to text on this device, on the web: a module Web Worker of the demo's own that runs a
-// speech model's two ONNX parts (its encoder and merged decoder) on onnxruntime-web's WebAssembly
-// (MIT, Microsoft) and keeps tensors between runs (the encoder's output, the decoder's cache). The
-// model's loop runs in the page (lib/speech/asr.dart): this worker only runs what it is handed. A
+// speech model's ONNX parts (an encoder and a decoder; NVIDIA's models a preprocessor, a joint...:
+// the parts of PARTS only) on onnxruntime-web's WebAssembly (MIT, Microsoft) and keeps tensors
+// between runs (the encoder's output, the decoder's cache). The model's loop runs in the page
+// (lib/speech/asr.dart, lib/speech/nemo_asr.dart): this worker only runs what it is handed. A
 // TEMPLATE: tool/ort_worker.mjs writes it to web/ort/stt-worker.js with the runtime's SHA-256
 // filled in, next to the runtime it shares with the embedding model's worker.
 //
 // Nothing is fetched from anywhere else: the runtime from next to this file (checked against its
 // SHA-256 before it is compiled), the model from the page's Cache API (the files the download put
-// there, checked against their SHA-256 before a session is made). Plain WebAssembly on one thread.
+// there, checked against their SHA-256 before a session is made - a graph's weights kept apart,
+// `data`, too, handed to onnxruntime under the name the graph gives them). Plain WebAssembly on one
+// thread.
 //
-// Messages: in  {op: 'load', cache, parts: {encoder: {url, sha256}, decoder: {url, sha256}}}
+// Messages: in  {op: 'load', cache, parts: {<part>: {url, sha256, data?: {url, sha256, path}}}}
 //               {op: 'run', id, part, feeds: [{name, type, dims, data} | {name, kept}],
 //                fetch: [name], keep: [[name, as]]}
 //               {op: 'clear'}
 //           out {op: 'ready'} | {op: 'dead', kind: 'missing' | 'failed'}
-//               | {op: 'ok', id, outputs: [{name, dims, data: Float32Array}]} | {op: 'error', id}
+//               | {op: 'ok', id, outputs: [{name, type, dims, data}]} | {op: 'error', id}
+//               (an output float32 as a Float32Array, int64 as an Int32Array - lengths and counts:
+//               one past 32 bits is an error, never cut)
 import * as ort from './ort.wasm.bundle.min.mjs'
 
 const RUNTIME_SHA256 = '%RUNTIME_SHA256%'
@@ -45,6 +50,10 @@ const runtime = async () => {
   return bytes
 }
 
+// The parts a model of the catalogue has (lib/speech/stt_catalog.dart; test/stt_worker_test.dart
+// holds the two lists equal): anything else is refused before a byte is read.
+const PARTS = ['encoder', 'decoder', 'model', 'preprocessor', 'decoder_joint', 'joint']
+
 const sessions = {}
 const kept = new Map()
 
@@ -53,15 +62,23 @@ const load = async ({ cache, parts }) => {
   ort.env.wasm.numThreads = 1
   ort.env.wasm.proxy = false
   const store = await caches.open(cache)
-  for (const [part, { url, sha256: expected }] of Object.entries(parts)) {
-    if (part !== 'encoder' && part !== 'decoder') throw new Dead('failed')
+  for (const part of Object.keys(parts)) if (!PARTS.includes(part)) throw new Dead('failed')
+  const read = async (url, expected) => {
     const file = await store.match(url)
     if (!file) throw new Dead('missing')
-    const model = new Uint8Array(await file.arrayBuffer())
-    if ((await sha256(model)) !== expected) throw new Dead('missing')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if ((await sha256(bytes)) !== expected) throw new Dead('missing')
+    return bytes
+  }
+  for (const [part, { url, sha256: expected, data }] of Object.entries(parts)) {
+    const model = await read(url, expected)
+    const externalData = data
+      ? [{ path: String(data.path), data: await read(data.url, data.sha256) }]
+      : undefined
     sessions[part] = await ort.InferenceSession.create(model, {
       executionProviders: ['wasm'],
       graphOptimizationLevel: 'all',
+      ...(externalData ? { externalData } : {}),
     })
   }
 }
@@ -69,6 +86,7 @@ const load = async ({ cache, parts }) => {
 const tensorOf = ({ type, dims, data }) => {
   if (type === 'float32') return new ort.Tensor('float32', data, dims)
   if (type === 'int64') return new ort.Tensor('int64', BigInt64Array.from(data, (x) => BigInt(x)), dims)
+  if (type === 'int32') return new ort.Tensor('int32', Int32Array.from(data), dims)
   if (type === 'bool') return new ort.Tensor('bool', Uint8Array.from(data), dims)
   throw new Error('type')
 }
@@ -90,8 +108,20 @@ const run = async ({ part, feeds, fetch: wanted, keep }) => {
   const outputs = []
   for (const name of wanted) {
     const t = out[name]
-    if (!t || t.type !== 'float32') throw new Error('output')
-    outputs.push({ name, dims: Array.from(t.dims), data: new Float32Array(t.data) })
+    if (!t) throw new Error('output')
+    if (t.type === 'float32') {
+      outputs.push({ name, type: 'float32', dims: Array.from(t.dims), data: new Float32Array(t.data) })
+    } else if (t.type === 'int64') {
+      const ints = new Int32Array(t.data.length)
+      for (let i = 0; i < ints.length; i++) {
+        const v = t.data[i]
+        if (v > 2147483647n || v < -2147483648n) throw new Error('output')
+        ints[i] = Number(v)
+      }
+      outputs.push({ name, type: 'int64', dims: Array.from(t.dims), data: ints })
+    } else {
+      throw new Error('output')
+    }
   }
   const fed = new Set(Object.values(inputs))
   for (const [name, as] of keep) {

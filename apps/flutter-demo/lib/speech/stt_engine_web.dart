@@ -1,9 +1,10 @@
 // A speech model on the web: onnxruntime-web's WebAssembly (MIT, Microsoft; the app's pinned
 // version) in a module Web Worker of the demo's own - `web/ort/stt-worker.js`, put there with the
 // runtime by `tool/ort_worker.mjs`, served from the demo's own origin and started only when the
-// model first runs. The worker reads the encoder and decoder from the Cache API and checks their
-// SHA-256 (and the runtime's) before sessions are made, and keeps the tensors between runs; the
-// model's loop runs here (`asr.dart`), its small files read from the cache and checked here. Stop,
+// model first runs. The worker reads the model's ONNX parts ([DeviceSpeechModel.parts], with their
+// weights kept apart, if any) from the Cache API and checks their SHA-256 (and the runtime's)
+// before sessions are made, and keeps the tensors between runs; the model's loop runs here
+// (`asr.dart`, `nemo_asr.dart`), its small files read from the cache and checked here. Stop,
 // or a run past its bound, ends the worker (the next dictation starts it again).
 
 import 'dart:async';
@@ -20,6 +21,7 @@ import '../search/device/store_web.dart';
 import 'asr.dart';
 import 'stt_catalog.dart';
 import 'stt_engine.dart';
+import 'stt_worker_parts.dart';
 
 /// The worker, relative to the page (the base href).
 const sttWorkerUrl = 'ort/stt-worker.js';
@@ -49,31 +51,20 @@ class _WebSttEngine implements SttEngine {
   }
 
   Future<void> _start() async {
-    final config = await _small(sttConfigPath);
-    final generation = await _small(sttGenerationPath);
-    final tokenizer = await _small(sttTokenizerPath);
+    final texts = {for (final path in model.texts) path: await _small(path)};
     final sessions = _WorkerSessions();
     _sessions = sessions;
     try {
-      await sessions.load(store.name, {
-        for (final (part, path) in const [('encoder', sttEncoderPath), ('decoder', sttDecoderPath)])
-          part: (url: modelFileUrl(model, path), sha256: model.file(path).sha256),
-      });
+      await sessions.load(store.name, workerParts(model));
     } on SttEngineError catch (e) {
       if (e.kind == 'missing') {
-        for (final path in const [sttEncoderPath, sttDecoderPath]) {
+        for (final path in [...model.parts.values, ...model.externalData.values]) {
           await store.delete(modelFileUrl(model, path));
         }
       }
       rethrow;
     }
-    _transcribe = transcriberOf(
-      model,
-      sessions,
-      config: config,
-      generation: generation,
-      tokenizer: tokenizer,
-    );
+    _transcribe = transcriberOf(model, sessions, texts);
   }
 
   void _end() {
@@ -168,8 +159,11 @@ class _WorkerSessions implements SttSessions {
               for (final d in (o.getProperty<JSAny?>('dims'.toJS) as JSArray<JSNumber>).toDart)
                 d.toDartInt,
             ];
-            final data = (o.getProperty<JSAny?>('data'.toJS) as JSFloat32Array).toDart;
-            out[name] = SttTensor('float32', dims, data);
+            final type = (o.getProperty<JSAny?>('type'.toJS) as JSString?)?.toDart;
+            final data = o.getProperty<JSAny?>('data'.toJS);
+            out[name] = type == 'int64'
+                ? SttTensor('int64', dims, (data as JSInt32Array).toDart)
+                : SttTensor('float32', dims, (data as JSFloat32Array).toDart);
           }
           _waiting.remove(id)?.complete(out);
         case 'error':
@@ -194,15 +188,23 @@ class _WorkerSessions implements SttSessions {
     _worker.terminate();
   }
 
-  Future<void> load(String cache, Map<String, ({String url, String sha256})> parts) {
+  Future<void> load(String cache, Map<String, WorkerPart> parts) {
     final p = JSObject();
     parts.forEach((part, f) {
-      p.setProperty(
-        part.toJS,
-        JSObject()
-          ..setProperty('url'.toJS, f.url.toJS)
-          ..setProperty('sha256'.toJS, f.sha256.toJS),
-      );
+      final o = JSObject()
+        ..setProperty('url'.toJS, f.url.toJS)
+        ..setProperty('sha256'.toJS, f.sha256.toJS);
+      final data = f.data;
+      if (data != null) {
+        o.setProperty(
+          'data'.toJS,
+          JSObject()
+            ..setProperty('url'.toJS, data.url.toJS)
+            ..setProperty('sha256'.toJS, data.sha256.toJS)
+            ..setProperty('path'.toJS, data.path.toJS),
+        );
+      }
+      p.setProperty(part.toJS, o);
     });
     _worker.postMessage(
       JSObject()

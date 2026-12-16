@@ -8,6 +8,9 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart' show AbortSignal;
 
 import 'asr.dart';
+import 'nemo_asr.dart';
+import 'nemo_mel.dart';
+import 'nemo_tokens.dart';
 import 'stt_catalog.dart';
 import 'stt_tokens.dart';
 
@@ -29,36 +32,50 @@ abstract class SttEngine {
   void close();
 }
 
-/// A model's transcriber over [sessions], from its own config, generation config and tokenizer
-/// (their bytes already checked against their pinned SHA-256).
+/// A model's transcriber over [sessions], from its small files ([DeviceSpeechModel.texts], by path:
+/// their bytes already checked against their pinned SHA-256).
 typedef Transcribe =
     Future<String> Function(Float32List samples, {String? language, required AbortSignal signal});
 
 Transcribe transcriberOf(
   DeviceSpeechModel model,
-  SttSessions sessions, {
-  required Uint8List config,
-  required Uint8List generation,
-  required Uint8List tokenizer,
-}) {
-  Map<String, Object?> json(Uint8List b) => jsonDecode(utf8.decode(b)) as Map<String, Object?>;
-  final c = json(config);
-  final g = json(generation);
-  final t = json(tokenizer);
+  SttSessions sessions,
+  Map<String, Uint8List> texts,
+) {
+  Uint8List bytes(String path) => texts[path] ?? (throw ArgumentError('no $path'));
+  Map<String, Object?> json(String path) =>
+      jsonDecode(utf8.decode(bytes(path))) as Map<String, Object?>;
+  List<String> vocab() => nemoVocab(utf8.decode(bytes('vocab.txt')));
   switch (model.arch) {
     case SttArch.whisper:
       final w = WhisperTranscriber(
         sessions,
-        WhisperSettings.fromJson(c, g),
-        WhisperTokens.fromJson(t),
+        WhisperSettings.fromJson(json(sttConfigPath), json(sttGenerationPath)),
+        WhisperTokens.fromJson(json(sttTokenizerPath)),
       );
       return w.transcribe;
     case SttArch.moonshine:
       final m = MoonshineTranscriber(
         sessions,
-        MoonshineSettings.fromJson(c, g),
-        MoonshineTokens.fromJson(t),
+        MoonshineSettings.fromJson(json(sttConfigPath), json(sttGenerationPath)),
+        MoonshineTokens.fromJson(json(sttTokenizerPath)),
       );
       return (samples, {language, required signal}) => m.transcribe(samples, signal: signal);
+    case SttArch.parakeetCtc:
+      final c = ParakeetCtcTranscriber(
+        sessions,
+        ParakeetFeatures.fromJson(json('preprocessor_config.json')),
+        ParakeetTokens.fromJson(json('tokenizer.json')),
+      );
+      return (samples, {language, required signal}) => c.transcribe(samples, signal: signal);
+    case SttArch.parakeetTdt:
+      final t = ParakeetTdtTranscriber(sessions, vocab());
+      return (samples, {language, required signal}) => t.transcribe(samples, signal: signal);
+    case SttArch.canary:
+      final c = CanaryTranscriber(sessions, vocab());
+      return c.transcribe;
+    case SttArch.nemotron:
+      final n = NemotronTranscriber(sessions, vocab());
+      return (samples, {language, required signal}) => n.transcribe(samples, signal: signal);
   }
 }

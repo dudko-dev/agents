@@ -101,7 +101,8 @@ void main() {
     final what = tester.widget<Text>(find.byKey(const ValueKey('device-consent-text'))).data!;
     expect(what, contains(formatModelSize(model.bytes)));
     expect(what, contains('huggingface.co'));
-    expect(find.text(odLicense('MIT')), findsWidgets);
+    expect(find.text(odLicenceLead), findsWidgets);
+    expect(find.widgetWithText(LinkLine, 'MIT'), findsWidgets);
     expect(hub.asked, isEmpty);
     // Cancel: nothing fetched, nothing chosen.
     await tap(tester, find.text('Cancel').last);
@@ -274,7 +275,7 @@ void main() {
     expect(r.tokens, 0);
   });
 
-  testWidgets('ONNX Runtime\'s notices and the model\'s licence on the licence page', (
+  testWidgets('ONNX Runtime\'s notices on the licence page, and no model downloaded on request', (
     tester,
   ) async {
     final files = {
@@ -285,12 +286,10 @@ void main() {
     final entries = await tester.runAsync(() => LicenseRegistry.licenses.toList());
     final names = {for (final e in entries!) ...e.packages};
     expect(names, containsAll(['ONNX Runtime', 'onnxruntime-web']));
-    expect(names, contains('${e5Small.label} (downloaded on request)'));
-    for (final m in deviceSpeechModels) {
-      final e = entries.firstWhere(
-        (e) => e.packages.contains('${m.label} (downloaded on request)'),
-      );
-      expect(e.paragraphs.single.text, contains('${m.license} License (${m.licenseHolder}'));
+    // guard: a model is not part of the build - its licence is on its row and its consent, not
+    // here (the owner's decision).
+    for (final DeviceModel m in [...deviceEmbeddingModels, ...deviceSpeechModels]) {
+      expect(names.where((n) => n.contains(m.label)), isEmpty, reason: m.id);
     }
     final ort = entries.firstWhere((e) => e.packages.contains('ONNX Runtime'));
     expect(ort.paragraphs.map((p) => p.text).join('\n'), contains('Microsoft Corporation'));
