@@ -140,7 +140,11 @@ has (the app's Voice is not here yet):
   Agent by dudko.dev": the name it registers under (and tells the server it connects to), and at
   https://agent.dudko.dev/app-flutter/ its own client document,
   `https://agent.dudko.dev/oauth/app-flutter.json`, which a server that reads such documents
-  takes as its client ID (`lib/oauth_client.dart`).
+  takes as its client ID (`lib/oauth_client.dart`). On Android, iOS, macOS, Linux and Windows the
+  sign-in comes back to the app's own scheme, `dudkoagent://oauth`, the one redirect of a native
+  document of its own, `https://agent.dudko.dev/oauth/app-flutter-native.json` - so a server whose
+  sign-in service takes only such documents (no registration) works there too. A server that reads
+  no such documents gets a registration, on every platform.
   A server's apps (MCP Apps: "Its apps" in the add form, off until turned on, where the build
   has them - `lib/mcp_apps.dart`) are drawn in the answer: on the web in a frame, on Android, iOS and
   macOS in a web view (none in the iOS / macOS store builds), on Linux and Windows in a window of its own (the frame says so; closing
@@ -202,7 +206,7 @@ The web build is published at **https://agent.dudko.dev/app-flutter/**. `web/ind
 what the page is before the app's first frame and to a reader that runs no script;
 `web/flutter_bootstrap.js` starts the app (no service worker); `web/auth.html` is where an MCP
 server's OAuth sign-in comes back - the one redirect address of the app's client document
-(`/oauth/app-flutter.json` on the site); anywhere else the app registers itself. Served under another path, build it with that path:
+(`/oauth/app-flutter.json` on the site); served anywhere else, the web build registers itself. Served under another path, build it with that path:
 `flutter build web --wasm --base-href /your/path/`.
 
 ## SQL tables

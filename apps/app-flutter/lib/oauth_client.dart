@@ -7,15 +7,28 @@
 // and registers nothing; one that does not gets a dynamic registration (DCR) with the name and
 // metadata below.
 //
-// Anywhere else (`flutter run`, a preview, another host, the other platforms) the redirect is not
-// in that document, so the app registers itself (DCR) - under the same name. The same rule as the
-// web demo's apps/demo/src/oauth-client.ts, with a document of the app's own (the demo's
-// oauth/client.json is the demo's and Studio's only).
+// On Android, iOS, macOS, Linux and Windows the sign-in comes back to the app's own scheme,
+// `dudkoagent://oauth` (lib/main.dart; flutter_web_auth_2 on every one of them - a desktop's web
+// view catches that address too, no loopback listener). That redirect has a document of its own,
+// apps/site/public/oauth/app-flutter-native.json (`application_type` "native", the same name):
+// an authorization server that offers CIMD and no registration endpoint is signed in to with it.
+//
+// Anywhere else (`flutter run` on the web, a preview, another host) the redirect is in neither
+// document, so the app registers itself (DCR) - under the same name. A server without CIMD gets a
+// registration on every platform, as before. The same rule as the web demo's
+// apps/demo/src/oauth-client.ts, with documents of the app's own (the demo's oauth/client.json is
+// the demo's and Studio's only).
 
 const appClientMetadataUrl = 'https://agent.dudko.dev/oauth/app-flutter.json';
 
 /// The one page whose redirect that document lists.
 const appSiteRedirect = 'https://agent.dudko.dev/app-flutter/auth.html';
+
+/// The native builds' document (Android, iOS, macOS, Linux, Windows).
+const appNativeClientMetadataUrl = 'https://agent.dudko.dev/oauth/app-flutter-native.json';
+
+/// The redirects that document lists: the app's own scheme, exactly as lib/main.dart sends it.
+const appNativeRedirects = ['dudkoagent://oauth'];
 
 /// The app's name to MCP servers: the DCR `client_name` and the MCP `clientInfo.name` (the
 /// document's `client_name` says the same).
@@ -28,6 +41,9 @@ const appClientMetadata = <String, Object?>{
 };
 
 /// The CIMD URL for a sign-in that comes back to [redirectUrl], or null when that address is not
-/// the one the document lists (compared whole: scheme, host, port, path).
-String? appClientMetadataUrlFor(String redirectUrl) =>
-    redirectUrl == appSiteRedirect ? appClientMetadataUrl : null;
+/// one a document lists (compared whole, as a string: scheme, host, port, path, query).
+String? appClientMetadataUrlFor(String redirectUrl) {
+  if (redirectUrl == appSiteRedirect) return appClientMetadataUrl;
+  if (appNativeRedirects.contains(redirectUrl)) return appNativeClientMetadataUrl;
+  return null;
+}

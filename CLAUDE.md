@@ -227,9 +227,11 @@ package, six private apps and private examples (with their shared package):
   that page's head and its words before / without the canvas, `web/flutter_bootstrap.js` starts
   the app with no service worker, `web/auth.html` is the MCP sign-in's redirect page (the one
   redirect of the app's OWN client document, the site's `oauth/app-flutter.json` - client_name "AI
-  Agent by dudko.dev"; `lib/oauth_client.dart` names that document for that address only, and the
-  same name and metadata for a dynamic registration elsewhere; the demo's `oauth/client.json` is
-  the demo's and Studio's only). `flutter-sdk.json` there is THE pin of the Flutter SDK (version, the archive's SHA-256).
+  Agent by dudko.dev"; the native builds' - Android, iOS, macOS, Linux, Windows, all signing in
+  through `flutter_web_auth_2` to `dudkoagent://oauth` - is `oauth/app-flutter-native.json`
+  (`application_type` "native", that one redirect); `lib/oauth_client.dart` names each document for
+  the redirects it lists only, and the same name and metadata for a dynamic registration elsewhere
+  or with a server without CIMD; the demo's `oauth/client.json` is the demo's and Studio's only). `flutter-sdk.json` there is THE pin of the Flutter SDK (version, the archive's SHA-256).
   The STORE build (`--dart-define=STORE=true`, read only in `lib/distribution.dart`): no agent on a
   server, MCP Apps gone on iOS / macOS and off by default on Android, `run_js` off by default. In
   every build a consent per provider / own server / MCP server before the first message, enforced

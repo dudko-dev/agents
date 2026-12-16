@@ -179,6 +179,25 @@ test('guard: the OAuth redirect - the app’s own client document lists the page
   assert.match(auth, /here\.pathname \+= '\.html'/)
 })
 
+test('guard: the native builds’ client document lists the app scheme they come back to', () => {
+  const own = `${SITE}/oauth/app-flutter-native.json`
+  const redirect = 'dudkoagent://oauth'
+  const cimd = JSON.parse(readFileSync(join(dist, 'oauth/app-flutter-native.json'), 'utf8'))
+  const web = JSON.parse(readFileSync(join(dist, 'oauth/app-flutter.json'), 'utf8'))
+  assert.equal(cimd.client_id, own)
+  assert.equal(cimd.client_name, web.client_name)
+  assert.equal(cimd.client_uri, web.client_uri)
+  assert.equal(cimd.logo_uri, web.logo_uri)
+  assert.deepEqual(cimd.redirect_uris, [redirect])
+  assert.equal(cimd.application_type, 'native')
+  assert.equal(cimd.token_endpoint_auth_method, 'none')
+  // What the app sends off the web, and the document it names for it.
+  assert.ok(read('apps/app-flutter/lib/main.dart').includes(`if (!kIsWeb) return '${redirect}';`))
+  const dart = read('apps/app-flutter/lib/oauth_client.dart')
+  assert.ok(dart.includes(`'${redirect}'`) && dart.includes(`'${own}'`))
+  assert.match(block('/oauth/app-flutter-native.json'), /Content-Type: application\/json/)
+})
+
 test('guard: nothing of Flutter loads on the other pages; the home page and the footer link it', () => {
   const pages = walk(dist).filter(
     (f) => f.endsWith('.html') && !relative(dist, f).startsWith('app-flutter'),

@@ -462,8 +462,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         The live demo offers a sample MCP server of ours (<code>/mcp/demo</code> on this site) to
         try: if you connect to it, what the agent sends its tools reaches it; it keeps nothing
         between requests and logs no input. The demos' sign-in to an MCP server uses a public
-        description of the demo (<code>/oauth/client.json</code>), and the Flutter app's web
-        version a description of its own (<code>/oauth/app-flutter.json</code>), that the server's
+        description of the demo (<code>/oauth/client.json</code>), and the Flutter app descriptions of
+        its own (<code>/oauth/app-flutter.json</code> on the web,
+        <code>/oauth/app-flutter-native.json</code> on Android, iOS and desktops), that the server's
         sign-in service reads; they carry nothing about you.
       </p>
 

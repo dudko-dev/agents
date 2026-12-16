@@ -113,8 +113,8 @@ Future<void> runAgentApp({
         mcp: McpServers(
           vault: mcpVault ?? defaultVault(namespace: 'dudko-agent-demo-mcp'),
           redirectUrl: redirect,
-          // Its own name to MCP servers (oauth_client.dart): on the site its own client
-          // document; elsewhere it registers under that name.
+          // Its own name to MCP servers (oauth_client.dart): its own client document on the
+          // site and in the native builds; elsewhere it registers under that name.
           clientName: appClientName,
           clientMetadata: appClientMetadata,
           clientMetadataUrl: appClientMetadataUrlFor(redirect),

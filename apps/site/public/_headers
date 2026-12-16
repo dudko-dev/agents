@@ -52,6 +52,12 @@
   Content-Type: application/json
   Cache-Control: public, max-age=300
 
+# The Flutter app's native CIMD (Android, iOS, macOS, Linux, Windows; lib/oauth_client.dart): the
+# same name, and the app's own scheme (dudkoagent://oauth) as its one redirect address.
+/oauth/app-flutter-native.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=300
+
 # The VS Code extension's CIMD (apps/vscode, vscode-mcp.ts): its redirect addresses are the
 # desktop's vscode:// and vscode-insiders:// URIs of the extension.
 /oauth/vscode.json
