@@ -1,7 +1,8 @@
 // The ranking (apps/app's `knowledge/rank.ts`): BM25F over two fields of each chunk - its BODY
 // (the chunk's words) and its TITLE (the file's path or the chat's title, and the heading the
-// chunk is under) - in memory. Pure. (The app's "Search by meaning" joins a second ranking here;
-// the demo has none.)
+// chunk is under) - in memory. Pure. "Search by meaning" joins a second ranking here: the
+// vectors' cosine similarity (`vectors.dart`) as a list of the same chunk ids, and [fuseRankings]
+// joins them by reciprocal rank fusion. Without the second list BM25F's comes back as it is.
 
 import 'dart:math' as math;
 
@@ -204,6 +205,27 @@ class SearchIndex {
 
 /// JavaScript's string order (UTF-16 code units), as the app sorts.
 int _jsCompare(String a, String b) => a.compareTo(b);
+
+/// Reciprocal rank fusion (the app's `fuseRankings`): each list gives a chunk `1 / (k + rank)`,
+/// the sums ordered best first. One list (or none that is not empty) comes back as it is.
+List<Scored> fuseRankings(List<List<Scored>> rankings, {int k = 60}) {
+  final lists = rankings.where((r) => r.isNotEmpty).toList();
+  if (lists.length <= 1) return [...?lists.firstOrNull];
+  final fused = <String, Scored>{};
+  for (final list in lists) {
+    for (var i = 0; i < list.length; i++) {
+      final s = list[i];
+      final was = fused[s.id];
+      fused[s.id] = (id: s.id, doc: s.doc, score: (was?.score ?? 0) + 1 / (k + i + 1));
+    }
+  }
+  final out = fused.values.toList()
+    ..sort((a, b) {
+      final by = b.score.compareTo(a.score);
+      return by != 0 ? by : _jsCompare(a.id, b.id);
+    });
+  return out;
+}
 
 /// The best of a ranking, at most [perDoc] chunks of one document, at most [limit] in all.
 List<Scored> topHits(List<Scored> ranked, int limit, int perDoc) {
