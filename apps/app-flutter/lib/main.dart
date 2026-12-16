@@ -73,7 +73,17 @@ String? _option(String name) {
 
 const _optionNames = ['backend', 'ask', 'preset', 'theme', 'lang', 'mcp', 'mcpTry'];
 
-Future<void> main() async {
+Future<void> main() => runAgentApp();
+
+/// Starts the app with the platform's parts. The store screenshots
+/// (`integration_test/store_screenshots_test.dart`) run it as it is, handing only [vault] (their
+/// fake keys in memory, never the keychain), [databaseName] (a database of their own) and
+/// [options] (start-up options on top of the build's own).
+Future<void> runAgentApp({
+  SecretVault? vault,
+  String databaseName = 'dudko-agent-demo.db',
+  Map<String, String> options = const {},
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   // The native model engine's notices, in the app's licence page (nothing on the web).
   registerEngineLicences();
@@ -83,7 +93,7 @@ Future<void> main() async {
   registerPdfLicences();
   // ONNX Runtime's notices and the on-device embedding model's licence.
   registerDeviceModelLicences();
-  final db = await openAgentDatabase(name: 'dudko-agent-demo.db');
+  final db = await openAgentDatabase(name: databaseName);
   final redirect = _mcpRedirect();
   final host = nativeDeviceHost();
   final runtime = deviceRuntime();
@@ -91,7 +101,7 @@ Future<void> main() async {
     DemoApp(
       deps: DemoDeps(
         db: db,
-        vault: defaultVault(namespace: 'dudko-agent-demo'),
+        vault: vault ?? defaultVault(namespace: 'dudko-agent-demo'),
         // An attached PDF's text: pdfrx on PDFium, off the UI isolate (`engines/pdf_engine.dart`).
         pdf: PdfrxTextEngine(),
         mcp: McpServers(
@@ -124,7 +134,7 @@ Future<void> main() async {
             : defaultTargetPlatform == TargetPlatform.linux
             ? linuxVoiceWords
             : deviceVoiceWords,
-        options: {for (final name in _optionNames) name: ?_option(name)},
+        options: {for (final name in _optionNames) name: ?_option(name), ...options},
         pickSkillFile: pickSkillFile,
         saveBackup: saveBackupFile,
         pickBackup: pickBackupFile,

@@ -73,6 +73,12 @@ dev_dependencies:
   flutter_secure_storage: ^11.2.0
   flutter_test:
     sdk: flutter
+  # The store screenshots (integration_test/store_screenshots_test.dart, run by
+  # .github/workflows/store-screenshots.yml on the iOS simulators and macOS): never in the app.
+  integration_test:
+    sdk: flutter
+  flutter_driver:
+    sdk: flutter
   lints: ^6.1.0
   speech_to_text_platform_interface: ^2.5.0
 
