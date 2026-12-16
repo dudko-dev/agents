@@ -98,7 +98,9 @@ test('the honeypot: out of the tab order and of the accessibility tree', () => {
 test('the Turnstile keys: the site key on the site, the documented test key elsewhere', () => {
   const root = tagOf(/<div[^>]*\sdata-contact(?=[\s>])[^>]*>/)
   assert.match(root, /data-host="agent\.dudko\.dev"/)
-  assert.match(root, new RegExp(`data-sitekey="${constant('CONTACT_TURNSTILE_SITE_KEY')}"`))
+  // One widget for the site: the form uses the support chat's site key (its own action).
+  assert.match(data, /export const CONTACT_TURNSTILE_SITE_KEY = TURNSTILE_SITE_KEY\n/)
+  assert.match(root, new RegExp(`data-sitekey="${constant('TURNSTILE_SITE_KEY')}"`))
   assert.match(root, /data-testkey="1x00000000000000000000AA"/)
   // Turnstile's script is not in the page's HTML: the page's script adds it.
   assert.doesNotMatch(html, /<script[^>]*challenges\.cloudflare\.com/)

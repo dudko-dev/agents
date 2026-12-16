@@ -98,16 +98,12 @@ export const PRIVACY_UPDATED = '2026-12-16'
 export const SUPPORT_EMAIL = 'support@dudko.dev'
 
 /**
- * The contact form (`/contact/`, src/pages/contact.astro): the public site key of ITS Cloudflare
- * Turnstile widget (action "contact"), whose secret is the root Worker's `TURNSTILE_SECRET`
- * (apps/worker, `/api/contact`).
- *
- * TODO(owner): create a Turnstile widget for agent.dudko.dev and put its site key here (the
- * secret goes to the Worker: `wrangler secret put TURNSTILE_SECRET`, or the dashboard). While
- * this is the placeholder, the form on agent.dudko.dev says it is not available and shows the
- * address instead; on any other host (localhost, the e2e) the page uses Cloudflare's test key.
+ * The contact form (`/contact/`, src/pages/contact.astro) uses the support chat's Turnstile widget
+ * (its own action, "contact"): one widget for the site. Its secret must also be the root Worker's
+ * `TURNSTILE_SECRET` (apps/worker, `/api/contact`; `wrangler secret put TURNSTILE_SECRET` or the
+ * dashboard). On any other host (localhost, the e2e) the page uses Cloudflare's test key.
  */
-export const CONTACT_TURNSTILE_SITE_KEY = 'TODO-contact-turnstile-site-key'
+export const CONTACT_TURNSTILE_SITE_KEY = TURNSTILE_SITE_KEY
 /** Cloudflare's documented always-passes TEST site key: every host but the site's own. */
 export const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA'
 export const TITLE = 'Planning AI agents for Node and the browser'
