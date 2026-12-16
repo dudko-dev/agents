@@ -168,7 +168,7 @@ test('guard: the OAuth redirect - the client document lists the page the app com
   assert.match(auth, /here\.pathname \+= '\.html'/)
 })
 
-test('guard: nothing of Flutter loads on the other pages, and only the home page links it', () => {
+test('guard: nothing of Flutter loads on the other pages; the home page and the footer link it', () => {
   const pages = walk(dist).filter(
     (f) => f.endsWith('.html') && !relative(dist, f).startsWith('app-flutter'),
   )
@@ -183,13 +183,21 @@ test('guard: nothing of Flutter loads on the other pages, and only the home page
       )
     }
   }
-  // And the site links it from ONE page, the home page: a separate app, no cross-links from the
-  // docs, the 404 page, the footer or the other apps.
-  const home = readFileSync(join(dist, 'index.html'), 'utf8')
-  assert.equal(home.match(/href="\/app-flutter\/"/g)?.length, 1, 'the home page links it once')
-  for (const file of pages.filter((f) => relative(dist, f) !== 'index.html')) {
-    assert.doesNotMatch(readFileSync(file, 'utf8'), /href="[^"]*\/app-flutter\//, file)
+  // And the site links it from the home page (in its text) and from the site's footer (every page
+  // with it, once) - nowhere else: not the docs (their own footer), the app, the demo or the Studio.
+  let footers = 0
+  for (const file of pages) {
+    const html = readFileSync(file, 'utf8')
+    const footer = /<nav class="footer__links"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
+    if (footer) {
+      footers += 1
+      assert.equal(footer.match(/href="\/app-flutter\/"/g)?.length, 1, `${file}: the footer`)
+    }
+    const rest = footer ? html.replace(footer, '') : html
+    const want = relative(dist, file) === 'index.html' ? 1 : 0
+    assert.equal(rest.match(/href="[^"]*\/app-flutter\//g)?.length ?? 0, want, file)
   }
+  assert.ok(footers > 3, 'the site footer is on the site pages')
 })
 
 test('guard: the old address /demo-flutter/ is gone, with no redirect - the site 404s there', () => {
