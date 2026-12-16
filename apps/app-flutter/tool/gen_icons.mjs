@@ -38,8 +38,16 @@ function markBody() {
  * 'mac' (Apple's 824 / 1024 rounded rect on transparency), 'none' (the mark alone).
  * scale: the mark's size against the box (1 = as the site's icon draws it).
  */
-function svgFor({ shape, scale }) {
-  const mark = `<g transform="translate(32 32) scale(${scale}) translate(-32 -32)">${markBody()}</g>`
+function svgFor({ shape, scale, fit, shift = 0 }) {
+  let transform = `translate(32 32) scale(${scale}) translate(-32 -32)`
+  if (fit) {
+    // As the web app draws its icons (apps/app/scripts/icons.mjs): the mark's INK box centred,
+    // its longer side `fit` of the tile, then moved right by `shift` of the tile (optical centring).
+    if (!INK) throw new Error('the ink box is measured before rendering')
+    const k = (64 * fit) / INK.side
+    transform = `translate(${32 + 64 * shift} 32) scale(${k}) translate(${-INK.cx} ${-INK.cy})`
+  }
+  const mark = `<g transform="${transform}">${markBody()}</g>`
   let plate = ''
   if (shape === 'square') plate = `<rect width="64" height="64" fill="${BACKGROUND}"/>`
   if (shape === 'rounded') plate = `<rect width="64" height="64" rx="12" fill="${BACKGROUND}"/>`
@@ -52,13 +60,27 @@ function svgFor({ shape, scale }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${plate}${mark}</svg>`
 }
 
+// The web app's Apple touch icon: the ink box at 0.68 of the side, moved 0.04 right
+// (MARK_ANY and OPTICAL_SHIFT in apps/app/scripts/icons.mjs) - so the installed web app and the
+// native app look the same on a home screen (the owner's call).
+const WEB_FIT = 0.68
+const WEB_SHIFT = 0.04
+// Apple's macOS plate is 824 of 1024: the same proportions inside it.
+const MAC_PLATE = 824 / 1024
+// The part of Android's 108 dp adaptive foreground a launcher shows.
+const ADAPTIVE_SHOWN = 72 / 108
+
 const STYLES = {
-  ios: { shape: 'square', scale: 0.78, opaque: true },
-  mac: { shape: 'mac', scale: 0.62 },
-  legacy: { shape: 'rounded', scale: 0.74 },
-  foreground: { shape: 'none', scale: 0.7 },
-  web: { shape: 'square', scale: 1, opaque: true },
-  maskable: { shape: 'square', scale: 0.74, opaque: true },
+  ios: { shape: 'square', fit: WEB_FIT, shift: WEB_SHIFT, opaque: true },
+  mac: { shape: 'mac', fit: WEB_FIT * MAC_PLATE, shift: WEB_SHIFT * MAC_PLATE },
+  legacy: { shape: 'rounded', fit: WEB_FIT, shift: WEB_SHIFT },
+  // Android's adaptive foreground is 108 dp of which the launcher shows the middle 72: the web
+  // icon's proportions in those 72 (the farthest point at 0.86 of the half side, inside the
+  // 66 dp safe zone).
+  foreground: { shape: 'none', fit: WEB_FIT * ADAPTIVE_SHOWN, shift: WEB_SHIFT * ADAPTIVE_SHOWN },
+  web: { shape: 'square', fit: WEB_FIT, shift: WEB_SHIFT, opaque: true },
+  // The web app's maskable icons (MARK_MASKABLE in apps/app/scripts/icons.mjs).
+  maskable: { shape: 'square', fit: 0.6, shift: WEB_SHIFT, opaque: true },
   favicon: { shape: 'none', scale: 1.2 },
 }
 
@@ -161,6 +183,36 @@ function encodeIco(pngs) {
   return Buffer.concat([head, ...pngs.map((p) => p.data)])
 }
 
+/** The mark's ink box in its 64 x 64 units (stroke included), as the browser draws it. */
+let INK = null
+
+async function measureInk(page) {
+  const box = await page.evaluate((svg) => {
+    const host = document.createElement('div')
+    host.innerHTML = svg
+    document.body.append(host)
+    let x0 = Infinity
+    let y0 = Infinity
+    let x1 = -Infinity
+    let y1 = -Infinity
+    for (const el of host.querySelectorAll('path, circle')) {
+      const b = el.getBBox()
+      const pad = el.getAttribute('stroke') === 'none' ? 0 : 5.5 / 2
+      x0 = Math.min(x0, b.x - pad)
+      y0 = Math.min(y0, b.y - pad)
+      x1 = Math.max(x1, b.x + b.width + pad)
+      y1 = Math.max(y1, b.y + b.height + pad)
+    }
+    host.remove()
+    return { x0, y0, x1, y1 }
+  }, readFileSync(SITE_MARK, 'utf8'))
+  INK = {
+    cx: (box.x0 + box.x1) / 2,
+    cy: (box.y0 + box.y1) / 2,
+    side: Math.max(box.x1 - box.x0, box.y1 - box.y0),
+  }
+}
+
 // ---- render ----------------------------------------------------------------------------------
 
 async function render(page, style, px) {
@@ -213,6 +265,7 @@ async function main() {
   try {
     const page = await browser.newPage()
     await page.setContent('<!doctype html><body></body>')
+    await measureInk(page)
     for (const { file, px, style } of PNGS) {
       const rgba = await render(page, style, px)
       const path = join(demo, file)
@@ -256,7 +309,7 @@ async function main() {
       const adaptive = ['50%', '22%', '0']
         .map(
           (r) =>
-            `<figure><div class="tile"><div style="width:160px;height:160px;border-radius:${r};overflow:hidden;background:${BACKGROUND};display:grid;place-items:center"><img src="${fg(fgFile)}" style="width:235px;height:235px"></div></div><figcaption>Android adaptive, mask ${r}</figcaption></figure>`,
+            `<figure><div class="tile"><div style="width:160px;height:160px;border-radius:${r};overflow:hidden;background:${BACKGROUND};position:relative"><img src="${fg(fgFile)}" style="position:absolute;left:50%;top:50%;width:235px;height:235px;max-width:none;max-height:none;transform:translate(-50%,-50%)"></div></div><figcaption>Android adaptive, mask ${r}</figcaption></figure>`,
         )
         .join('')
       await page.setViewportSize({ width: 1200, height: 900 })
