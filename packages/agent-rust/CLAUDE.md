@@ -35,6 +35,15 @@ README. When a later stage ports what a scenario needs, add its name to that lis
 - `src/attachments.rs` — a run's attachments (`RunFile`; the caps, the media-type allow-list,
   the strict base64, the URL rules, `attachment_parts`), what a model takes (`accepts`,
   `supports_images`, `supports_pdf`: the browser core's capability table), the memory mark.
+- `src/media/` — `config.media` (the Node core's `media.ts` / `media-shared.ts`): `shared`
+  (the constants, the byte sniffing and accept checks, reference pictures, `view_generated`'s
+  picture desk, the file names, the budget, the transcripts' fencing), `models` (the
+  `ImageModel` / `SpeechModel` / `TranscriptionModel` traits and the OpenAI / Gemini models over
+  plain HTTP, `build_media_model`), `mod` (`MediaConfig`, `create_media`, the three tools, the
+  run's directory, audio attachments). The runner owns the run's directory
+  (`RunShared.sandbox_dir`, removed at the end unless `keep_sandbox`); the executor opens the
+  picture desk per step (`stages.rs`, `PictureDesk`) and the tool loop shows a waiting picture
+  once (`tool_loop.rs`, `show_pictures`).
 - `src/decision.rs` — the decision model (`DecisionModel`, `ask_decision_model`: the threshold,
   the options, the range, the time limit, the fallback; the event and the usage); asked from
   `agent/stages.rs` (the replanner's and the triage's questions) and `pipeline/agents.rs` (a
@@ -478,6 +487,15 @@ not made again (before the budget and the gate; read-only and built-in tools nev
 a refusal, a budget, a cut, a stop, a 401 / 403 / 429 never escalate; the caps per step and per
 run; a built-in provider type is never replaced by `register_provider`. A change to one needs
 its mutation check again.
+
+The media stack (`src/media/`, `tests/media.rs`, `guard_*`) is a security boundary: what a file
+is decided by its bytes (no SVG), the caps (a prompt, a text, a file, an answer, the attached
+audio's count), a generated name is the tool's and never carries a separator, a file created new
+and never replaced, a path read only when it resolves (symlinks followed on both sides) inside
+the run's directory or `media.dir`, sizes checked before a byte is read, the per-run call cap and
+the time limit, a provider's error as its status only, the key in a header only, audio without a
+transcription model refused before any event, a picture shown only to a model that reads it and
+only once. A change to one needs its mutation check again.
 
 Never put a key in a test, a fixture or a log: `ProviderModelSpec`'s `Debug` leaves the key and the
 headers out, and the secret-scan test builds its key-shaped strings at run time.

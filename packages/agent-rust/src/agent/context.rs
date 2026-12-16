@@ -377,7 +377,7 @@ pub(crate) fn context_overflow_of(err: Error, model: &dyn LanguageModel) -> Erro
 /// The tokens a failed call spent, when the failure knows.
 pub(crate) fn usage_of_error(err: &Error) -> Usage {
     match err {
-        Error::NoObjectGenerated { usage, .. } => *usage,
+        Error::NoObjectGenerated { usage, .. } => **usage,
         _ => Usage::default(),
     }
 }
@@ -394,7 +394,7 @@ pub(crate) fn with_cap_hint(ctx: &RunCtx, stage: Stage, err: Error) -> Error {
     {
         return Error::NoObjectGenerated {
             message: format!("{message} - {notice}"),
-            usage: *usage,
+            usage: usage.clone(),
             finish_reason: finish_reason.clone(),
         };
     }
@@ -442,7 +442,7 @@ where
             if !ctx.cut_while_reasoning(stage, finish_reason.as_deref(), usage) {
                 return Err(err);
             }
-            (message.clone(), *usage)
+            (message.clone(), **usage)
         }
     };
     wasted.add(&spent);

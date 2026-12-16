@@ -293,7 +293,7 @@ impl LanguageModel for LimitedModel {
             }
             Err(err) => {
                 let usage = match &err {
-                    Error::NoObjectGenerated { usage, .. } => *usage,
+                    Error::NoObjectGenerated { usage, .. } => **usage,
                     _ => Usage::default(),
                 };
                 after(self.hooks.clone(), call, usage, false, self.warn.clone());

@@ -555,6 +555,12 @@ pub(crate) async fn execute_step(
     options.temperature = ctx.config.temperature;
     options.cancel = ctx.cancel.clone();
     options.max_tool_output_chars = ctx.r.compaction.max_tool_output_chars;
+    // media.view_generated: the pictures `generate_image` makes in this step are shown to its
+    // model once, when that model reads pictures; the desk closes with the step.
+    let desk = PictureDesk::open(ctx, model);
+    if desk.0 {
+        options.pictures = Some(ctx.shared.media.clone());
+    }
     let mut observer = StepObserver {
         ctx,
         step,
@@ -1173,5 +1179,49 @@ pub(crate) async fn triage(
                 decision_usage,
             })
         }
+    }
+}
+
+/// One step's picture desk (`media.view_generated`): open while the step runs on a model that
+/// sees the pictures `generate_image` makes, closed (and emptied) when the step ends.
+struct PictureDesk<'a>(bool, &'a RunCtx);
+
+impl<'a> PictureDesk<'a> {
+    fn open(ctx: &'a RunCtx, model: &dyn crate::LanguageModel) -> Self {
+        let setting = ctx.config.media.as_ref().map(|m| m.view_generated);
+        let open = match setting {
+            Some(setting) if ctx.tools.contains_key(crate::media::GENERATE_IMAGE_TOOL) => {
+                crate::media::views_generated_pictures(
+                    model.provider(),
+                    setting,
+                    Some(crate::media::reads_pictures_by_name(
+                        model.provider(),
+                        model.model_id(),
+                    )),
+                )
+            }
+            _ => false,
+        };
+        let mut desk = ctx
+            .shared
+            .media
+            .pictures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        desk.close();
+        desk.open = open;
+        Self(open, ctx)
+    }
+}
+
+impl Drop for PictureDesk<'_> {
+    fn drop(&mut self) {
+        self.1
+            .shared
+            .media
+            .pictures
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .close();
     }
 }

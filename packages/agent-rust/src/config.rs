@@ -267,6 +267,15 @@ pub struct AgentConfig {
     pub http: HttpSettings,
     /// Warnings of the agent (`None`: dropped).
     pub on_warning: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+    /// Three optional modalities as tools (`generate_image`, `generate_speech`,
+    /// `transcribe_audio`) and the transcription of audio a run is given (`media`). Each exists
+    /// only when its model is set; with none, nothing is created and no prompt changes.
+    pub media: Option<crate::media::MediaConfig>,
+    /// The root of the runs' own directories: each run gets `<sandbox_root>/<run_id>/`, made the
+    /// first time a tool writes there (`sandboxRoot`). Default `<temp dir>/agent-sandbox`.
+    pub sandbox_root: Option<std::path::PathBuf>,
+    /// Keep a run's directory after it ends (`keepSandbox`). Default false: removed.
+    pub keep_sandbox: bool,
     /// How a run is carried out: a plan of steps (the default), a graph of agents, or decided
     /// per request (`Auto`).
     pub mode: crate::orchestrator::AgentMode,
@@ -365,6 +374,9 @@ impl AgentConfig {
             output_sanitizer: None,
             http: HttpSettings::default(),
             on_warning: None,
+            media: None,
+            sandbox_root: None,
+            keep_sandbox: false,
             mode: Default::default(),
             orchestrator: None,
             persistence: None,

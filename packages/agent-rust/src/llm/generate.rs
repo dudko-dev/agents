@@ -140,7 +140,7 @@ pub async fn generate_structured(
     let r = guarded(&options.cancel, options.timeout_ms, model.do_generate(call)).await?;
     let fail = |what: &str| Error::NoObjectGenerated {
         message: format!("No object generated: {what}"),
-        usage: r.usage,
+        usage: Box::new(r.usage),
         finish_reason: Some(r.finish_reason.as_str().to_string()),
     };
     if r.text.trim().is_empty() {

@@ -392,6 +392,17 @@ fn part_value(part: &ContentPart) -> Value {
             "type": "tool-call", "toolCallId": tool_call_id, "toolName": tool_name,
             "input": input, "signature": signature,
         }),
+        // A generate_image result is hashed without its output (the cores'
+        // `withoutGeneratedPictures`): its picture is in the request after the call and in no
+        // other, and a replayed call shows none - the output itself is the tool's own, recorded.
+        ContentPart::ToolResult {
+            tool_call_id,
+            tool_name,
+            ..
+        } if tool_name == crate::media::GENERATE_IMAGE_TOOL => json!({
+            "type": "tool-result", "toolCallId": tool_call_id, "toolName": tool_name,
+            "output": {"type": "text", "value": format!("[{tool_name} result]")},
+        }),
         ContentPart::ToolResult {
             tool_call_id,
             tool_name,
