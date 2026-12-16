@@ -16,6 +16,7 @@ import '../app/images.dart' show imageProviderIds, pictureChoices;
 import '../app/voice.dart' show sttProviderIds, ttsProviderIds;
 import '../distribution.dart';
 import '../speech/stt_catalog.dart' show deviceSpeechModels;
+import '../tts/tts_catalog.dart' show deviceTtsModels;
 import 'models.dart';
 
 /// The panel's thinking levels: the web demo's seven, in menu order. `off` leaves the provider's
@@ -200,7 +201,15 @@ class DemoSettings {
   /// or the device's own speech service).
   String get dictationEngine => _v('dictationEngine');
   bool get readAloud => _v('readAloud');
+
+  /// Who reads aloud: 'device' (the device's voices), 'provider' (a provider's voice) or 'model'
+  /// (a voice model on this device, [readModel] in its voice [readModelVoice] - nothing sent; a
+  /// language it does not have is read by the device's voices).
   String get readAloudEngine => _v('readAloudEngine');
+  String get readModel => _v('readModel');
+
+  /// One of [readModel]'s voices ('' : its first).
+  String get readModelVoice => _v('readModelVoice');
   String get ttsProvider => _v('ttsProvider');
   String get ttsModel => _v('ttsModel');
   String get ttsVoice => _v('ttsVoice');
@@ -344,6 +353,8 @@ final Map<String, Object?> baseSettings = Map.unmodifiable({
   'dictationEngine': 'provider',
   'readAloud': true,
   'readAloudEngine': 'device',
+  'readModel': 'kokoro-82m-en',
+  'readModelVoice': '',
   'ttsProvider': '',
   'ttsModel': '',
   'ttsVoice': '',
@@ -408,7 +419,10 @@ bool _valid(String key, Object? value) => switch (key) {
   'pictures' => _oneOf(value, pictureChoices),
   'sttProvider' => value == '' || _oneOf(value, sttProviderIds),
   'ttsProvider' => value == '' || _oneOf(value, ttsProviderIds),
-  'readAloudEngine' => _oneOf(value, const ['device', 'provider']),
+  'readAloudEngine' => _oneOf(value, const ['device', 'provider', 'model']),
+  'readModel' => _oneOf(value, [for (final m in deviceTtsModels) m.id]),
+  // One of a model's voices, by name.
+  'readModelVoice' => value == '' || _oneOf(value, [for (final m in deviceTtsModels) ...m.voices]),
   'dictationEngine' => _oneOf(value, const ['provider', 'platform']),
   'sttEngine' => _oneOf(value, const ['provider', 'device']),
   'deviceSttModel' => _oneOf(value, [for (final m in deviceSpeechModels) m.id]),

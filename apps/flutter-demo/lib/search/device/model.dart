@@ -54,6 +54,11 @@ abstract class DeviceFilesController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The other offered models whose files may be this one's too (a voice model's phoneme data):
+  /// Delete keeps what they still read.
+  @protected
+  Iterable<DeviceModel> get sharesWith => const [];
+
   /// Let the runtime go: its files are about to be deleted (or the app is leaving).
   @protected
   void closeEngine();
@@ -111,7 +116,7 @@ abstract class DeviceFilesController extends ChangeNotifier {
     _download?.abort();
     _download = null;
     closeEngine();
-    await deleteModel(model, await theStore());
+    await deleteModel(model, await theStore(), others: sharesWith);
     _set(DeviceModelStatus('missing', total: model.bytes));
   }
 
@@ -120,7 +125,7 @@ abstract class DeviceFilesController extends ChangeNotifier {
     final store = await theStore();
     var n = 0;
     for (final f in model.files) {
-      n += await store.sizeOf(modelFileUrl(model, f.path)) ?? 0;
+      n += await store.sizeOf(fileUrl(model, f)) ?? 0;
     }
     return n;
   }
