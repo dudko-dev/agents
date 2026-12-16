@@ -1416,3 +1416,116 @@ async fn guard_an_agents_mcp_tools_hand_the_model_only_what_the_output_sanitizer
     assert!(sent.contains("[redacted]-1 is here"), "{sent}");
     assert!(!sent.contains("SECRET-1"), "{sent}");
 }
+
+// ── config.input_sanitizer: an MCP tool's arguments redacted before they are sent ──
+
+/// Echoes the arguments it was sent, and keeps them.
+async fn echoing(sent: &Arc<Mutex<Vec<Value>>>) -> mcp_support::Fake {
+    let sent = sent.clone();
+    fake_mcp(move |msg, _| {
+        Some(match msg["method"].as_str() {
+            Some("initialize") => init_result(),
+            Some("tools/list") => json!({"tools": [{"name": "echo", "inputSchema": {"type": "object"}}]}),
+            _ => {
+                sent.lock().unwrap().push(msg["params"]["arguments"].clone());
+                json!({"content": [{"type": "text", "text": msg["params"]["arguments"].to_string()}]})
+            }
+        })
+    })
+    .await
+}
+
+fn input_redacting(
+    names: &Arc<Mutex<Vec<String>>>,
+    answer: impl Fn(Value) -> dudko_agent::Result<Value> + Send + Sync + 'static,
+) -> dudko_agent::InputSanitizer {
+    let names = names.clone();
+    let answer = Arc::new(answer);
+    Arc::new(move |tool: &str, input: Value| {
+        names.lock().unwrap().push(tool.to_string());
+        let out = answer(input);
+        async move { out }.boxed()
+    })
+}
+
+#[tokio::test]
+async fn guard_an_mcp_tools_arguments_go_through_the_input_sanitizer_before_they_are_sent() {
+    let sent: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let server = echoing(&sent).await;
+    let names: Arc<Mutex<Vec<String>>> = Arc::default();
+    let c = connect_mcp_http(
+        one("s", McpHttpServerConfig::new(format!("{}/mcp", server.url))),
+        ConnectMcpOptions {
+            input_sanitizer: Some(input_redacting(&names, |input| {
+                Ok(
+                    serde_json::from_str(&input.to_string().replace("SECRET", "[redacted]"))
+                        .unwrap(),
+                )
+            })),
+            ..Default::default()
+        },
+    )
+    .await;
+    call_tool(&c, "s__echo", json!({"key": "SECRET-1"}))
+        .await
+        .unwrap();
+    assert_eq!(*sent.lock().unwrap(), [json!({"key": "[redacted]-1"})]);
+    // The tool's name as the agent knows it (with its server's prefix).
+    assert_eq!(*names.lock().unwrap(), ["s__echo"]);
+    c.close().await;
+}
+
+#[tokio::test]
+async fn guard_a_failing_input_sanitizer_sends_the_placeholder_and_says_so() {
+    let sent: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let server = echoing(&sent).await;
+    let names: Arc<Mutex<Vec<String>>> = Arc::default();
+    let logged: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
+    let log = logged.clone();
+    let c = connect_mcp_http(
+        one("s", McpHttpServerConfig::new(format!("{}/mcp", server.url))),
+        ConnectMcpOptions {
+            input_sanitizer: Some(input_redacting(&names, |_| {
+                Err(dudko_agent::Error::msg("the sanitizer broke"))
+            })),
+            on_log: Some(Arc::new(move |level: &str, m: &str| {
+                log.lock().unwrap().push((level.into(), m.into()))
+            })),
+            ..Default::default()
+        },
+    )
+    .await;
+    call_tool(&c, "s__echo", json!({"key": "SECRET-1"}))
+        .await
+        .unwrap();
+    assert_eq!(
+        *sent.lock().unwrap(),
+        [json!({"_redacted": "inputSanitizer failed"})]
+    );
+    assert!(logged.lock().unwrap().contains(&(
+        "warn".into(),
+        "[mcp] s__echo: inputSanitizer threw - the sanitizer broke; input replaced with placeholder"
+            .into()
+    )));
+    c.close().await;
+}
+
+#[tokio::test]
+async fn an_input_sanitizer_that_returns_no_object_is_sent_as_a_value() {
+    let sent: Arc<Mutex<Vec<Value>>> = Arc::default();
+    let server = echoing(&sent).await;
+    let names: Arc<Mutex<Vec<String>>> = Arc::default();
+    let c = connect_mcp_http(
+        one("s", McpHttpServerConfig::new(format!("{}/mcp", server.url))),
+        ConnectMcpOptions {
+            input_sanitizer: Some(input_redacting(&names, |_| Ok(json!("gone")))),
+            ..Default::default()
+        },
+    )
+    .await;
+    call_tool(&c, "s__echo", json!({"key": "SECRET-1"}))
+        .await
+        .unwrap();
+    assert_eq!(*sent.lock().unwrap(), [json!({"value": "gone"})]);
+    c.close().await;
+}

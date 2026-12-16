@@ -178,9 +178,26 @@ pub struct RunShared {
     pub(crate) media: Arc<crate::media::MediaRunState>,
     /// The run's usage so far (a resumed run's earlier spend included).
     pub(crate) usage_now: Arc<dyn Fn() -> Usage + Send + Sync>,
+    /// `config.input_sanitizer`: what an approval request and a parked item show of an input.
+    pub(crate) input_sanitizer: Option<crate::config::InputSanitizer>,
 }
 
 impl RunShared {
+    /// The input as a request or a parked item shows it: after `input_sanitizer` (idempotent);
+    /// a sanitizer that fails leaves the placeholder, never the raw input.
+    pub(crate) async fn shown_input(
+        &self,
+        name: &str,
+        input: &serde_json::Value,
+    ) -> serde_json::Value {
+        match &self.input_sanitizer {
+            None => input.clone(),
+            Some(sanitize) => sanitize(name, input.clone()).await.unwrap_or_else(|_| {
+                serde_json::Value::String(crate::config::INPUT_SANITIZER_PLACEHOLDER.into())
+            }),
+        }
+    }
+
     /// The MCP skills this run acts on, and those of the run that started it: while there is
     /// one, a tool that runs code is always asked.
     pub(crate) fn mcp_skills_acting(&self) -> Vec<String> {
@@ -269,6 +286,7 @@ impl ToolRun {
                 sandbox_dir: None,
                 media: Arc::default(),
                 usage_now: Arc::new(Usage::default),
+                input_sanitizer: None,
             }),
         })
     }
@@ -523,11 +541,13 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                             let emit3 = shared.emit.clone();
                             let parked_name = name.clone();
                             let _pause = shared.clock.pause();
+                            // The request shows the input after input_sanitizer.
+                            let shown_input = shared.shown_input(&name, &input).await;
                             gate_tool_call_in(
                                 &shared.approval,
                                 GatedCall {
                                     tool_name: &name,
-                                    input: &input,
+                                    input: &shown_input,
                                     read_only,
                                     step: step.clone(),
                                     run_id: Some(shared.run_id.clone()),
@@ -619,6 +639,8 @@ pub fn wrap_tools_for_run(tools: &ToolSet, shared: &Arc<RunShared>) -> ToolSet {
                         let (Some(journal), Some(at), true) = (&journal, &at, journaled) else {
                             return Err(Error::defer_refused(&name));
                         };
+                        // The parked item shows the input after input_sanitizer.
+                        let deferred_input = shared.shown_input(&name, &deferred_input).await;
                         journal
                             .defer_call(
                                 at,

@@ -56,12 +56,14 @@ pub use agent::{
 };
 pub use attachments::{AgentInputs, AttachmentKind, RunFile, RunFileData};
 pub use config::{
-    AgentConfig, ExecutorTiersConfig, LoggerSink, OUTPUT_SANITIZER_PLACEHOLDER, OutputSanitizer,
-    Planning, PromptCacheOptions, ReplanAfter, Synthesize, ToolSelectionStrategy,
+    AgentConfig, ExecutorTiersConfig, INPUT_SANITIZER_PLACEHOLDER, InputSanitizer, LoggerSink,
+    OUTPUT_SANITIZER_PLACEHOLDER, OutputSanitizer, Planning, PromptCacheOptions, ReplanAfter,
+    Synthesize, ToolSelectionStrategy,
 };
 pub use decision::{
-    DecisionAnswer, DecisionConfig, DecisionModel, DecisionOption, DecisionQuestion, DecisionUsage,
-    FunctionDecisionModel,
+    ApiDecisionOptions, DecisionAnswer, DecisionApiAnswer, DecisionApiCall, DecisionApiModel,
+    DecisionApiQuestion, DecisionApiResult, DecisionConfig, DecisionModel, DecisionOption,
+    DecisionQuestion, DecisionUsage, FunctionDecisionModel, decision_model_from_api,
 };
 pub use decision_provider::{DecisionModelSpec, parse_decision_model_spec, resolve_decision_model};
 pub use error::{Error, Result};
@@ -87,6 +89,7 @@ pub use pipeline::{
     validate_pipeline,
 };
 pub use providers::anthropic::AnthropicModel;
+pub use providers::bedrock::{AwsCredentials, BedrockAuth, BedrockModel};
 pub use providers::google::GoogleModel;
 pub use providers::openai_compatible::OpenAICompatibleModel;
 pub use providers::registry::{

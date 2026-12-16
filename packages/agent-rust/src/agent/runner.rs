@@ -299,6 +299,7 @@ pub async fn create_agent(mut config: AgentConfig) -> Result<Agent> {
         on_elicitation: config.on_elicitation.clone(),
         elicitation: config.elicitation,
         output_sanitizer: config.output_sanitizer.clone(),
+        input_sanitizer: config.input_sanitizer.clone(),
         ..Default::default()
     };
     let mcp = crate::mcp::connect_mcp_servers(servers.clone(), options.clone()).await;
@@ -948,9 +949,8 @@ impl Run<'_> {
             _ => store.on_step_complete(&snapshot).await,
         };
         if let Err(err) = written {
-            self.ctx.warn(&format!(
-                "persistence.{hook} threw — the run carries on: {err}"
-            ));
+            self.ctx
+                .warn_event(&format!("[persistence] {hook} threw: {err}"));
         }
     }
 
@@ -1542,6 +1542,7 @@ impl Agent {
             Arc::new(move || *usage.lock().unwrap())
         };
         let shared = Arc::new(RunShared {
+            input_sanitizer: config.input_sanitizer.clone(),
             sandbox_dir: Some(sandbox_dir.clone()),
             media: Arc::default(),
             usage_now,
@@ -2131,7 +2132,7 @@ impl Run<'_> {
                 {
                     self.check_abort()?;
                     self.ctx
-                        .warn(&format!("[skills] {name} is not loaded: {e}"));
+                        .warn_event(&format!("[skills] {name} is not loaded: {e}"));
                     continue;
                 }
                 book.activate(state, name);
@@ -2256,9 +2257,8 @@ impl Run<'_> {
                     .await
                     {
                         self.check_abort()?;
-                        if let Some(w) = &self.ctx.config.on_warning {
-                            w(&format!("[skills] {name} is not loaded: {e}"));
-                        }
+                        self.ctx
+                            .warn_event(&format!("[skills] {name} is not loaded: {e}"));
                     }
                     if book.activate(state, name) {
                         emit(AgentEvent::SkillActivated {
@@ -2597,9 +2597,11 @@ impl Run<'_> {
                             self.ctx.log(
                                 "warn",
                                 &format!(
-                                    "the {} model failed on step {index}, retrying on {}: {err}",
+                                    "[step] the {} model failed on step \"{}\", retrying on {}: {}",
                                     tier.as_str(),
-                                    next.as_str()
+                                    step.id,
+                                    next.as_str(),
+                                    clip(&err.to_string(), 300)
                                 ),
                             );
                         }
@@ -2808,6 +2810,10 @@ impl Run<'_> {
                 }
             };
             if let Some(error) = &decision.error {
+                self.ctx.warn_event(&format!(
+                    "[replan] the replanner failed, continuing with the existing plan: {}",
+                    clip(error, 300)
+                ));
                 emit(AgentEvent::Error {
                     phase: "replan".into(),
                     error: error.clone(),
@@ -2846,6 +2852,16 @@ impl Run<'_> {
                     p.revisions += 1;
                 }
                 revised = true;
+                if decision.plan.len() > r.max_plan_steps {
+                    self.ctx.log(
+                        "warn",
+                        &format!(
+                            "[replan] revised plan has {} steps; truncated to hard cap {}",
+                            decision.plan.len(),
+                            r.max_plan_steps
+                        ),
+                    );
+                }
                 let cap = r.max_plan_steps.min((max_iterations - p.iter) as usize);
                 p.remaining = decision
                     .plan

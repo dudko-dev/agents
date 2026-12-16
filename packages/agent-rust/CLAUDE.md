@@ -49,8 +49,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   `agent/stages.rs` (the replanner's and the triage's questions) and `pipeline/agents.rs` (a
   node's route). `src/decision_provider.rs` (`DecisionModelSpec`, `resolve_decision_model`,
   `decision_egress_policy`, `DecisionPost` - the safe fetch under that policy -, the Decisions
-  APIs over HTTP, `parse_decision_model_spec`) and `src/decision_logprobs.rs` (an
-  OpenAI-compatible server's logprobs as a decision model).
+  APIs over HTTP - TypeSafe's at `/systemone` -, `parse_decision_model_spec`) and
+  `src/decision_logprobs.rs` (an OpenAI-compatible server's logprobs as a decision model);
+  `decision_model_from_api` (in `decision.rs`) adapts a host's `DecisionApiModel`.
 - `src/tiers.rs` — executor tiers and escalation, pure: `pick_tier`, `next_stronger_tier`,
   `resolve_escalation`, `escalation_reason_of`, `is_escalatable_error`, the earlier attempts'
   text, and `StepWrites` (the write-replay guard; its place in a call is `tools/wrap.rs`).
@@ -62,7 +63,9 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   stream, structured output), `tool_loop` (native + prompted),
   `context_editing` (`ToolResultClearer`: a step's stale tool results as stubs, sticky; never
   under Anthropic's manual thinking).
-- `src/providers/` — `openai_compatible`, `anthropic`, `google`, `registry` (`ProviderModelSpec`,
+- `src/providers/` — `openai_compatible`, `anthropic`, `google`, `bedrock` (Converse /
+  ConverseStream, `sign_v4` - SigV4 with `ring` -, the event-stream decoder; `tests/bedrock.rs`),
+  `registry` (`ProviderModelSpec`,
   `StageOverride`, `CredentialStore`), `http_util` (JSON POST with the retry rule, the SSE
   reader), `reasoning` and `tables` (COPIES of the AI SDK's tables as the Dart port carries them:
   update them from there, never from memory), and `mod`'s `media_sniff` (a COPY of the AI SDK's
@@ -321,6 +324,19 @@ answer (and an `ask_user` answer's words) goes through it before it is recorded 
 result's raw content and structured content each go through it, the failure read first; a
 sanitizer that fails leaves the placeholder, never the output, and an MCP failure stays one. A
 change to one needs its mutation check again.
+
+The host's `input_sanitizer` (`tests/input_sanitizer.rs`, `tests/mcp.rs`, `guard_*`): an MCP
+tool's arguments go through it before they are sent; a step's `step.tool-call` events and trace,
+an approval request and a parked item show what it returns; a sanitizer that fails leaves the
+placeholder (MCP: `{"_redacted": ...}`), never the raw input. A change to one needs its mutation
+check again.
+
+Amazon Bedrock's credentials (`src/providers/bedrock.rs`, `tests/bedrock.rs`, `guard_*`): the
+secret access key goes into the SigV4 signing key only - never into a header, the URL or the
+body; the factory options (`region`, `accessKeyId`, `secretAccessKey`, `sessionToken`) are taken
+out of the spec's `provider_options` before they could reach a call; `Debug` prints neither a
+secret, a session token nor a key. `sign_v4` is held to AWS's own test vectors. A change to one
+needs its mutation check again.
 
 MCP (`src/mcp/`, and the agent's side of MCP skills) is a security boundary: a token, a code, a
 verifier, an ID token or a client credential travels in its requests. Its guards, each with a

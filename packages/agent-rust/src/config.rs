@@ -120,6 +120,17 @@ pub type OutputSanitizer = Arc<
         + Sync,
 >;
 
+/// The host's redaction of a tool's input (`inputSanitizer`): the tool's name and its input
+/// in, the input that may be shown and sent out. Applied to an MCP tool's arguments before they
+/// are sent, and to the input every event, trace entry, approval request and parked item shows.
+/// It must be IDEMPOTENT (it is applied more than once to one call). An `Err` replaces what was
+/// shown with [`INPUT_SANITIZER_PLACEHOLDER`] (and an MCP call's arguments with
+/// `{"_redacted": "inputSanitizer failed"}`). A native tool runs on the raw input.
+pub type InputSanitizer = OutputSanitizer;
+
+/// What a sanitizer that failed leaves in place of a shown input (the Node core's words).
+pub const INPUT_SANITIZER_PLACEHOLDER: &str = "[input redacted: sanitizer failed]";
+
 /// What a sanitizer that failed leaves in place of the output (the Node core's words).
 pub const OUTPUT_SANITIZER_PLACEHOLDER: &str = "[output redacted: sanitizer failed]";
 
@@ -263,6 +274,8 @@ pub struct AgentConfig {
     /// recorded and shown). Native tools bypass it, as in the Node core. A failure replaces the
     /// output with [`OUTPUT_SANITIZER_PLACEHOLDER`]; an MCP failure stays a failure.
     pub output_sanitizer: Option<OutputSanitizer>,
+    /// The host's redaction of tool input (`inputSanitizer`, see [`InputSanitizer`]).
+    pub input_sanitizer: Option<InputSanitizer>,
     /// How the built-in providers send requests (the HTTP client, the retries).
     pub http: HttpSettings,
     /// Warnings of the agent (`None`: dropped).
@@ -372,6 +385,7 @@ impl AgentConfig {
             on_elicitation: None,
             elicitation: None,
             output_sanitizer: None,
+            input_sanitizer: None,
             http: HttpSettings::default(),
             on_warning: None,
             media: None,

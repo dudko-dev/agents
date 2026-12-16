@@ -375,7 +375,7 @@ pub(crate) async fn create_graph_plan(
     };
     let warn = |lines: &[String]| {
         for line in lines {
-            ctx.warn(&format!("[orchestrator] {line}"));
+            ctx.warn_event(&format!("[orchestrator] {line}"));
         }
     };
     let failed = |err: Error, reason: &str, issues: Option<&[GraphIssue]>| {
@@ -1481,7 +1481,7 @@ impl PipelineReviser for GraphReviser {
         };
         let edits = self.edits();
         if edits >= settings.max_edits as usize {
-            ctx.warn(&format!(
+            ctx.warn_event(&format!(
                 "[orchestrator] no edits left (orchestrator.maxEdits = {}): the graph goes on as it is",
                 settings.max_edits
             ));
@@ -1596,7 +1596,7 @@ impl PipelineReviser for GraphReviser {
             settings.max_node_visits,
         );
         for message in &applied.warnings {
-            ctx.warn(&format!("[orchestrator] {message}"));
+            ctx.warn_event(&format!("[orchestrator] {message}"));
         }
         let mut issues = messages(&applied.issues);
         if graph_secret_kind(&reason).is_some() {

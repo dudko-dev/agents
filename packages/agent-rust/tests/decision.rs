@@ -538,3 +538,139 @@ fn the_replan_event_carries_the_confidence_only_when_set() {
     };
     assert_eq!(serde_json::to_value(&e).unwrap()["confidence"], json!(0.9));
 }
+
+// ── decision_model_from_api (the Node core's decisionModelFromAiSdk) ──
+
+/// A Decisions API's model object: it keeps the calls and answers what it was given.
+struct FakeApi {
+    calls: Mutex<Vec<DecisionApiCall>>,
+    answer: Option<DecisionApiAnswer>,
+}
+
+#[async_trait::async_trait]
+impl DecisionApiModel for FakeApi {
+    fn provider(&self) -> &str {
+        "mock"
+    }
+    fn model_id(&self) -> &str {
+        "adapted-llm"
+    }
+    async fn do_decide(
+        &self,
+        call: DecisionApiCall,
+        _cancel: CancellationToken,
+    ) -> dudko_agent::Result<DecisionApiResult> {
+        self.calls.lock().unwrap().push(call);
+        match &self.answer {
+            None => Err(dudko_agent::Error::msg("the API is down")),
+            Some(a) => Ok(DecisionApiResult {
+                answers: vec![("decision".into(), a.clone())],
+                usage: Some(DecisionUsage {
+                    input_tokens: Some(9),
+                    output_tokens: Some(0),
+                }),
+            }),
+        }
+    }
+}
+
+fn api(answer: Option<DecisionApiAnswer>) -> Arc<FakeApi> {
+    Arc::new(FakeApi {
+        calls: Mutex::default(),
+        answer,
+    })
+}
+
+fn route_question(context: Option<&str>) -> DecisionQuestion {
+    DecisionQuestion {
+        id: "route".into(),
+        prompt: "Which?".into(),
+        options: vec![
+            DecisionOption::new("approve", Some("The work is done.")),
+            DecisionOption::new("revise", None),
+        ],
+        context: context.map(str::to_string),
+    }
+}
+
+#[tokio::test]
+async fn an_api_model_is_asked_one_question_and_its_probability_is_the_confidence() {
+    let fake = api(Some(DecisionApiAnswer {
+        choice: "approve".into(),
+        probabilities: vec![("approve".into(), 0.97), ("revise".into(), 0.03)],
+    }));
+    let model = decision_model_from_api(fake.clone(), ApiDecisionOptions::default());
+    assert_eq!(model.name().as_deref(), Some("mock:adapted-llm"));
+    let outcome = ask_decision_model(&*model, &route_question(Some("the draft")), None, None)
+        .await
+        .unwrap();
+    assert!(outcome.accepted, "{outcome:?}");
+    assert_eq!(outcome.choice.as_deref(), Some("approve"));
+    assert_eq!(outcome.confidence, Some(0.97));
+    assert_eq!(outcome.usage.unwrap().input_tokens, Some(9));
+    let calls = fake.calls.lock().unwrap().clone();
+    assert_eq!(
+        calls,
+        [DecisionApiCall {
+            state: "the draft".into(),
+            questions: vec![(
+                "decision".into(),
+                DecisionApiQuestion {
+                    instructions: "Which?".into(),
+                    criteria: vec![
+                        ("approve".into(), "The work is done.".into()),
+                        // An option without a description is described by its id.
+                        ("revise".into(), "revise".into()),
+                    ],
+                },
+            )],
+        }]
+    );
+}
+
+#[tokio::test]
+async fn an_api_model_without_a_distribution_gets_confidence_zero_and_is_never_used() {
+    let fake = api(Some(DecisionApiAnswer {
+        choice: "approve".into(),
+        probabilities: vec![],
+    }));
+    let model = decision_model_from_api(
+        fake.clone(),
+        ApiDecisionOptions {
+            name: Some("router".into()),
+        },
+    );
+    assert_eq!(model.name().as_deref(), Some("router"));
+    // No context: the question is its own subject.
+    let q = route_question(None);
+    let answer = model.decide(&q, CancellationToken::new()).await.unwrap();
+    assert_eq!(
+        (answer.choice, answer.confidence),
+        (json!("approve"), json!(0.0))
+    );
+    assert_eq!(fake.calls.lock().unwrap()[0].state, "Which?");
+    let outcome = ask_decision_model(&*model, &q, None, None).await.unwrap();
+    assert!(!outcome.accepted);
+    assert_eq!(outcome.reason.as_deref(), Some("low-confidence"));
+}
+
+#[tokio::test]
+async fn an_api_model_that_fails_or_picks_no_option_falls_back() {
+    let model = decision_model_from_api(api(None), ApiDecisionOptions::default());
+    let outcome = ask_decision_model(&*model, &route_question(Some("x")), None, None)
+        .await
+        .unwrap();
+    assert_eq!(outcome.reason.as_deref(), Some("error"));
+    let model = decision_model_from_api(
+        api(Some(DecisionApiAnswer {
+            choice: "publish-anyway".into(),
+            probabilities: vec![("publish-anyway".into(), 0.99)],
+        })),
+        ApiDecisionOptions::default(),
+    );
+    let outcome = ask_decision_model(&*model, &route_question(Some("x")), None, None)
+        .await
+        .unwrap();
+    assert!(!outcome.accepted);
+    assert_eq!(outcome.reason.as_deref(), Some("invalid-choice"));
+}
