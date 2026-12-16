@@ -521,7 +521,8 @@ class OrtLibrary {
     return [for (var k = 0; k < outputs.length; k++) outValues[k]];
   });
 
-  /// A float32 tensor's shape and values, copied out of ORT.
+  /// A float32 tensor's shape and values, copied out of ORT - or an int64 tensor's, as floats (the
+  /// durations a voice model gives: small whole numbers, exact as floats).
   ({List<int> shape, Float32List values}) readFloats(Pointer<Void> value) => using((arena) {
     final typeShape = arena<Pointer<Void>>();
     check(
@@ -530,6 +531,7 @@ class OrtLibrary {
       ).asFunction<_Status Function(Pointer<Void>, Pointer<Pointer<Void>>)>()(value, typeShape),
     );
     final dims = <int>[];
+    var int64 = false;
     try {
       final type = arena<Int32>();
       check(
@@ -537,7 +539,8 @@ class OrtLibrary {
           _getTensorElementType,
         ).asFunction<_Status Function(Pointer<Void>, Pointer<Int32>)>()(typeShape.value, type),
       );
-      if (type.value != _float) throw OrtError('the output is not float');
+      if (type.value != _float && type.value != _int64) throw OrtError('the output is not float');
+      int64 = type.value == _int64;
       final count = arena<Size>();
       check(
         _fn<_Status Function(Pointer<Void>, Pointer<Size>)>(
@@ -562,6 +565,16 @@ class OrtLibrary {
     }
     final n = dims.fold(1, (a, b) => a * b);
     if (n == 0) return (shape: dims, values: Float32List(0));
+    if (int64) {
+      final longs = arena<Pointer<Int64>>();
+      check(
+        _fn<_Status Function(Pointer<Void>, Pointer<Pointer<Int64>>)>(
+          _getTensorMutableData,
+        ).asFunction<_Status Function(Pointer<Void>, Pointer<Pointer<Int64>>)>()(value, longs),
+      );
+      final l = longs.value.asTypedList(n);
+      return (shape: dims, values: Float32List.fromList([for (final v in l) v.toDouble()]));
+    }
     final data = arena<Pointer<Float>>();
     check(
       _fn<_Status Function(Pointer<Void>, Pointer<Pointer<Float>>)>(

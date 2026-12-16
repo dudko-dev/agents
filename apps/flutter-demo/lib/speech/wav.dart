@@ -88,3 +88,40 @@ Float32List resample(Float32List samples, int rate) {
   }
   return out;
 }
+
+/// 16-bit mono PCM WAV of [parts] (samples in [-1, 1], clamped; anything not finite as silence)
+/// at [rate] - the app's `wavOf`, what reading aloud plays.
+Uint8List encodeWav(List<Float32List> parts, int rate) {
+  final n = parts.fold(0, (s, p) => s + p.length);
+  final out = Uint8List(44 + n * 2);
+  final v = ByteData.sublistView(out);
+  void ascii(int at, String s) {
+    for (var i = 0; i < s.length; i++) {
+      out[at + i] = s.codeUnitAt(i);
+    }
+  }
+
+  ascii(0, 'RIFF');
+  v.setUint32(4, 36 + n * 2, Endian.little);
+  ascii(8, 'WAVE');
+  ascii(12, 'fmt ');
+  v.setUint32(16, 16, Endian.little);
+  v.setUint16(20, 1, Endian.little);
+  v.setUint16(22, 1, Endian.little);
+  v.setUint32(24, rate, Endian.little);
+  v.setUint32(28, rate * 2, Endian.little);
+  v.setUint16(32, 2, Endian.little);
+  v.setUint16(34, 16, Endian.little);
+  ascii(36, 'data');
+  v.setUint32(40, n * 2, Endian.little);
+  var at = 44;
+  for (final p in parts) {
+    for (final x in p) {
+      final c = x.isFinite ? (x < -1 ? -1.0 : (x > 1 ? 1.0 : x)) : 0.0;
+      // Math.round: halves up.
+      v.setInt16(at, (c * 32767 + 0.5).floor(), Endian.little);
+      at += 2;
+    }
+  }
+  return out;
+}

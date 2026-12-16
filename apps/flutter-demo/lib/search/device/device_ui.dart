@@ -49,7 +49,17 @@ String odConsentWhat(String size, {required String keptWhere, required String ru
     'text of your files and chats are not sent anywhere for it. What it makes goes on like '
     'anything you write: a transcript into your message, the passages a search finds to the '
     'chat’s model. $runtime';
+
+/// The app's `od.consentReader` (a voice model that reads aloud), as [odConsentWhat] is built.
+String odConsentReader(String size, {required String keptWhere, required String runtime}) =>
+    '$size from Hugging Face (huggingface.co), $keptWhere. It runs here: the text it reads is not '
+    'sent anywhere for it, and it is free. $runtime';
 String odLicense(String license) => 'Licence: $license.';
+
+/// The consent's word on the licence (every model): it comes with it.
+String odLicenceTaken(String license) =>
+    'The model comes under its own licence ($license), from its authors: by downloading it you '
+    'take it under that licence.';
 String odDownload(String size) => 'Download ($size)';
 String odStart(String size) => 'Download the model ($size)…';
 const odResume = 'Continue the download';
@@ -78,8 +88,14 @@ class DeviceChoice {
     required this.onOpenLink,
     this.deleteAsk = odDeleteAskSearch,
     this.detail,
+    this.consentWhat = odConsentWhat,
+    this.useRestrictions,
   });
   final DeviceFilesController controller;
+
+  /// What its licence forbids, said in the consent before the yes (OpenRAIL-M's Attachment A), if
+  /// it limits use.
+  final String? useRestrictions;
 
   /// Where the runtime comes from, and where the files are kept, on this platform.
   final String runtimeNote;
@@ -91,6 +107,11 @@ class DeviceChoice {
 
   /// A line about the model under its name (speech to text's languages), if any.
   final String? detail;
+
+  /// What the consent says the download is and does (search's and speech to text's words by
+  /// default; reading aloud's `od.consentReader`).
+  final String Function(String size, {required String keptWhere, required String runtime})
+  consentWhat;
 
   DeviceModel get model => controller.model;
   DeviceModelStatus get status => controller.status;
@@ -218,11 +239,26 @@ class _DeviceDownloadCardState extends State<DeviceDownloadCard> {
           ),
         ),
         Text(
-          odConsentWhat(size, keptWhere: d.keptWhere, runtime: d.runtimeNote),
+          d.consentWhat(size, keptWhere: d.keptWhere, runtime: d.runtimeNote),
           key: const ValueKey('device-consent-text'),
           style: look.text(size: 14).copyWith(height: 1.55),
         ),
-        LicenceLine(model: d.model, onOpenLink: d.onOpenLink),
+        Text(
+          odLicenceTaken(d.model.license),
+          key: const ValueKey('device-consent-licence'),
+          style: look.text(size: 13, color: look.muted).copyWith(height: 1.5),
+        ),
+        if (d.useRestrictions != null)
+          Text(
+            d.useRestrictions!,
+            key: const ValueKey('device-use-restrictions'),
+            style: look.text(size: 13, color: look.muted).copyWith(height: 1.5),
+          ),
+        LicenceLine(
+          key: const ValueKey('device-consent-licence-link'),
+          model: d.model,
+          onOpenLink: d.onOpenLink,
+        ),
         Wrap(
           spacing: 8,
           runSpacing: 8,

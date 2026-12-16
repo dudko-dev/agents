@@ -160,7 +160,7 @@ class _NativeEngine implements E5Engine {
 /// A file the engine found not to be its pinned self: deleted, so the model reads as not here.
 Future<void> deleteBroken(DeviceModel model, FileModelStore store) async {
   for (final f in model.files) {
-    final path = store.pathOf(modelFileUrl(model, f.path));
+    final path = store.pathOf(fileUrl(model, f));
     try {
       if (await _sha256Of(path) != f.sha256) await File(path).delete();
     } catch (_) {}

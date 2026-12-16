@@ -86,10 +86,13 @@ test('the built page: its base, its words without the canvas, no service worker,
   assert.match(bootstrap, /flutter-first-frame/)
   for (const file of ['main.dart.wasm', 'main.dart.mjs', 'main.dart.js', 'canvaskit/skwasm.wasm'])
     assert.ok(existsSync(join(here, file)), file)
-  // Search by meaning's runtime on the device, served from the demo's own origin: the worker and
-  // onnxruntime-web's files tool/ort_worker.mjs pins (never a CDN).
+  // The runtime of the models on the device (search by meaning, speech to text, reading aloud),
+  // served from the demo's own origin: the workers and onnxruntime-web's files tool/ort_worker.mjs
+  // pins (never a CDN).
   for (const file of [
     'ort/e5-worker.js',
+    'ort/stt-worker.js',
+    'ort/tts-worker.js',
     'ort/ort.wasm.bundle.min.mjs',
     'ort/ort-wasm-simd-threaded.wasm.gz',
   ])
@@ -116,8 +119,10 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   // Measured: 38 MB in all (three renderers' engines; a visitor loads one), and 5.2 MB more for
   // the PDF engine (pdfrx's pdfium.wasm, loaded only when a PDF is attached), 3.8 MB for search
   // by meaning's runtime on the device (ort/: onnxruntime-web's WebAssembly gzipped, loaded only
-  // when the model first runs; the model itself is never part of the build). Cloudflare's limit
-  // is 25 MiB a file; the app's own code is ~5 MB of wasm.
+  // when the model first runs; the model itself is never part of the build), 2.8 MB for reading
+  // aloud's English phonemes (assets/g2p/: misaki-js' tagger and spaCy's tokenizer rules, gzipped;
+  // the voice models themselves are downloaded on request) - 54.9 MB measured with it. Cloudflare's
+  // limit is 25 MiB a file; the app's own code is ~5 MB of wasm.
   assert.ok(total < 56 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)
     assert.ok(size < 12 * 2 ** 20, `${name} is ${(size / 2 ** 20).toFixed(1)} MB`)

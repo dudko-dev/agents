@@ -571,9 +571,10 @@ Settings → Voice, as the app has it (`lib/app/voice.dart`, `lib/app/voice_ui.d
 - **Dictation**: the composer's microphone button (below), recognised by the platform's own
   service, a provider's speech to text, or a model on this device (below).
 - **Listen** (on by default): a button under each finished answer reads it aloud - by the
-  device's voices (free; the default), or by a provider's voice you choose (Google's Gemini TTS
+  device's voices (free; the default), by a provider's voice you choose (Google's Gemini TTS
   models, OpenAI's GPT TTS and `tts-1`; the answer's text goes to that provider with your key at
-  each press, and nothing is retried). Code blocks are not read. Pause, Resume and Stop.
+  each press, and nothing is retried), or by a voice model on this device (below). Code blocks are
+  not read. Pause, Resume and Stop.
 
 Consent (Settings → App and data → Privacy): the speech-to-text provider is one of the recipients
 the consent gate asks about before a run while voice messages are on - a model on this device
@@ -625,6 +626,58 @@ decoding and merging, and the exact text of a public-domain recording once and t
 The web worker gives the same texts in Chrome, compiled by dart2js and by dart2wasm (the models put
 into the Cache API from a local mirror): Whisper base 5.0 s for the first run including loading, 8.6 s three times over;
 Moonshine base 2.6 s and 4.2 s - native ONNX Runtime 2.2 / 2.5 s and 1.9 / 1.2 s on the same machine.
+
+### Reading aloud on this device
+
+"On this device" in "Read by", as the app's picker draws it (`lib/tts/tts_ui.dart`): every voice
+model with its state, a model not here yet downloaded first - its consent attached under the picker
+(the size, Hugging Face as the source, where the files are kept, the model's licence named with a
+link to it, and that you take the model under that licence; for Supertonic 3 also what its licence
+forbids), only its confirm downloads - and chosen once it is whole; its voices; "Manage downloads"
+with Delete asked first. Chosen and gone, it says so with one click to download it again; until
+then the device's voices read. With it, Listen reads each answer through the model and plays the
+audio through the same player as a provider's voice (`audioplayers`): nothing is sent, no provider
+is asked. A piece in a language the model does not speak is read by the device's voices, and a bar
+above the composer says so once.
+
+**The models** (`lib/tts/tts_catalog.dart`), the app's entries exactly - files, sizes and SHA-256 at
+a pinned revision, from `https://huggingface.co` only, never bundled, through the same guarded
+download (now also for files of another repository, each at its own pinned commit: misaki's
+lexicons from the dataset `hexgrad/misaki` and the G2P fallback from `PeterReid/graphemes_to_phonemes_en_us`
+/ `_gb`, downloaded with the model that reads phonemes; Delete keeps what another voice model still
+reads):
+
+| Model | Repository @ revision | Size | Licence | Languages, voices |
+| --- | --- | --- | --- | --- |
+| Supertonic 3 | `open-world-group/Supertonic-3-ONNX` @ `0642207f…` | 198.3 MB | OpenRAIL-M (Supertone) | 31 languages, 10 voices |
+| Kokoro-82M | `onnx-community/Kokoro-82M-v1.0-ONNX` @ `1939ad2a…` | 119.8 MB | Apache-2.0 (hexgrad) | English, 28 voices (American, British) |
+| Kitten TTS 2 Mini | `KittenML/kitten-tts-2-mini` @ `8e89ae2a…` | 93.1 MB | Apache-2.0 (KittenML) | English, 11 voices |
+| Phonon 31M | `onnx-community/phonon-31m-en-ONNX` @ `4f0cda7c…` | 160.3 MB | Apache-2.0 (Gradium) | English, 25 voices |
+
+Each voice file was checked on its own card: Kokoro's English voices, Kitten's voice packs, Phonon's
+(`gradium/phonon-voices`) are Apache-2.0, Supertonic's ten are in its repository under its
+OpenRAIL-M. Not offered: Kokoro's Japanese and French voices (CC BY), Kitten's other languages
+(their phonemes are eSpeak NG's - GPL), the app's Qwen3-TTS and VoxCPM2 (the graphics chip only,
+which the demo has no runtime for) and its voice clones. No eSpeak NG anywhere: Kokoro and Kitten
+read misaki's phonemes, from a Dart port of misaki-js (`lib/tts/g2p/`: the normaliser, spaCy's
+tokenizer rules, the tagger, the lexicons with their rules and the BART fallback), its tokenizer
+rules and tagger shipped as assets (`assets/g2p/`, 2.8 MB; Apache-2.0 and MIT, their notices on the
+licence page). Supertonic reads the text itself (its own tokenizer, ported: NFKD and its rules).
+
+**The models running** - the app's adapters, ported (`lib/tts/sayers.dart`, `lib/tts/supertonic.dart`):
+Kokoro's phonemes and style row, Kitten's voice pack and trim, Phonon's flow with its caches and
+its Mimi decoder, Supertonic's text encoder, five denoising steps and vocoder at 44.1 kHz; an answer
+cut into pieces of 300 characters (120 in Korean and Japanese), written as one WAV. The runtime is
+the same ONNX Runtime: an isolate off the web (`tts_engine_native.dart`, every file's SHA-256
+checked again before the sessions are made), a module Web Worker on the web (`tool/ort/tts-worker.js`).
+A stop, or a piece past its bound (90 s and a second a character), ends it. Held to the app's own
+output: `tool/gen_tts.mjs` runs the app's code (misaki-js, transformers.js, the adapters) on the same
+inputs and writes `test/fixtures/tts_*.json` - misaki's phonemes for a corpus in both accents, each
+model's ids, and real runs; with the native runtime (`DUDKO_ORT_LIBRARY`, `DUDKO_TTS_ROOT`) the
+demo's audio matches the app's sample by sample within 5e-7 for Kokoro, Phonon and Supertonic (the
+same seeded noise), and in length and loudness for Kitten, whose graph draws its own noise. Tested
+with a fake engine and player in the widget tests; **not yet heard on a device's speakers**, and the
+web worker has not run these models in a browser yet.
 
 What reads and plays, per platform:
 

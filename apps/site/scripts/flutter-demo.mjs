@@ -102,6 +102,8 @@ const main = async () => {
     'sqlite/sqlite3.wasm',
     'sandbox/sandbox-worker.js',
     'ort/e5-worker.js',
+    'ort/stt-worker.js',
+    'ort/tts-worker.js',
     'ort/ort.wasm.bundle.min.mjs',
     'ort/ort-wasm-simd-threaded.wasm.gz',
   ]) {

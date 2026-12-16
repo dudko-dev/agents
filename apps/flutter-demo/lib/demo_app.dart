@@ -78,6 +78,8 @@ import 'skills/skills_section.dart';
 import 'skills/store.dart';
 import 'speech/stt_model.dart';
 import 'speech/stt_ui.dart';
+import 'tts/tts_model.dart';
+import 'tts/tts_ui.dart';
 
 /// What the app is given by its platform (and a test by its fakes).
 class DemoDeps {
@@ -106,6 +108,7 @@ class DemoDeps {
     this.pdf,
     this.embeddingModel,
     this.speechModels,
+    this.voiceModels,
     Distribution? distribution,
   }) : distribution = distribution ?? Distribution.current;
 
@@ -140,6 +143,10 @@ class DemoDeps {
   /// Speech to text's models on this device (Whisper base / small, Moonshine base on ONNX
   /// Runtime, `speech/`): null where this build runs none - no "On this device" in Voice there.
   final DeviceSpeech? speechModels;
+
+  /// Reading aloud's voice models on this device (Kokoro-82M, Kitten TTS 2 Mini, Phonon 31M on
+  /// ONNX Runtime, `tts/`): null where this build runs none - no "On this device" in Read by there.
+  final DeviceTts? voiceModels;
 
   /// Dictation through the platform's speech recognition (null: the chat's default).
   final SpeechRecognizerLike Function()? recognizer;
@@ -354,6 +361,12 @@ class DemoAppState extends State<DemoApp> {
     // deleted turns search by meaning off, one whole on the device lets it embed.
     _deps.embeddingModel?.addListener(_embeddingModelChanged);
     unawaited(_deps.embeddingModel?.refresh());
+    // Reading aloud's models on this device: their state read now, and followed - the one chosen
+    // reads only while it is whole on the device (the device's voices otherwise).
+    for (final c in _deps.voiceModels?.controllers.values ?? const <DeviceTtsController>[]) {
+      c.addListener(_changed);
+      unawaited(c.refresh());
+    }
     _deps.models?.device.addListener(_changed);
     _listings.addListener(_listingsChanged);
     _facts.addListener(_factsChanged);
@@ -1074,16 +1087,22 @@ class DemoAppState extends State<DemoApp> {
     return t == null ? 'off' : '${t.provider}/${t.modelId}';
   }
 
-  /// What reads the answers aloud: the device's voices (the default) or the provider's voice
-  /// chosen - one speaker while nothing about it changes, so a reading under way goes on.
+  /// What reads the answers aloud: the device's voices (the default), the provider's voice chosen
+  /// or a voice model on this device - one speaker while nothing about it changes, so a reading
+  /// under way goes on.
   ReadAloudOptions? _readAloud() {
     if (!_settings.readAloud) return null;
     final tts = _ttsChoice;
     final player = _deps.audioPlayer;
     final spec = tts == null || player == null ? null : _specOn(tts.provider, tts.modelId);
     final engine = _deps.speechEngine;
+    final reader = _readModel;
     final String key;
     SpeakText Function() make;
+    SpeakText deviceSpeaker() => createDeviceSpeaker(
+      engine!,
+      voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
+    );
     if (tts != null && spec != null && spec.credentialRef != null) {
       key = 'provider:${tts.provider}/${tts.modelId}/${tts.voice}';
       final synthesize = synthesizeWith(tts, spec, _keys, client: _imageClient);
@@ -1097,12 +1116,30 @@ class DemoAppState extends State<DemoApp> {
         },
         player: player!,
       );
-    } else if (_settings.readAloudEngine == 'device' && engine != null) {
+    } else if (reader != null && player != null) {
+      // A voice model on this device: nothing is sent; a language it does not have is read by
+      // the device's voices, said once.
+      final voice = reader.model.voiceOf(_settings.readModelVoice);
+      key = 'model:${reader.model.id}/$voice/${_settings.deviceVoice}';
+      make = () {
+        final own = createAudioSpeaker(
+          synthesize: reader.synthesize(voice, locale: _settings.lang),
+          player: player,
+        );
+        return byModelLanguage(
+          reader.model,
+          own,
+          engine == null ? own : deviceSpeaker(),
+          _settings.lang,
+          () {
+            if (mounted && _readOther == null) setState(() => _readOther = reader.model.label);
+          },
+        );
+      };
+    } else if (_settings.readAloudEngine != 'provider' && engine != null) {
+      // The device's voices - also while the model chosen is not on this device.
       key = 'device:${_settings.deviceVoice}';
-      make = () => createDeviceSpeaker(
-        engine,
-        voice: _settings.deviceVoice.isEmpty ? null : _settings.deviceVoice,
-      );
+      make = deviceSpeaker;
     } else {
       return null;
     }
@@ -1112,6 +1149,20 @@ class DemoAppState extends State<DemoApp> {
     }
     return ReadAloudOptions(speak: _speak!, lang: _settings.lang);
   }
+
+  /// Reading aloud's model on this device, while Read by is set to it and it is here (chosen and
+  /// gone, Settings says so; the answers are not read until it is downloaded again).
+  DeviceTtsController? get _readModel {
+    final models = _deps.voiceModels;
+    if (models == null || _settings.readAloudEngine != 'model') return null;
+    final c = models.of(_settings.readModel);
+    return c.status.ready ? c : null;
+  }
+
+  /// A piece read by the device's voices because the model on this device does not speak its
+  /// language: the model's name, said above the composer until dismissed (the app's
+  /// `read-other-language`).
+  String? _readOther;
 
   String? _speakKey;
   SpeakText? _speak;
@@ -1767,6 +1818,9 @@ class DemoAppState extends State<DemoApp> {
     _deps.device?.removeListener(_changed);
     _deps.models?.removeListener(_changed);
     _deps.embeddingModel?.removeListener(_embeddingModelChanged);
+    for (final c in _deps.voiceModels?.controllers.values ?? const <DeviceTtsController>[]) {
+      c.removeListener(_changed);
+    }
     _deps.models?.device.removeListener(_changed);
     _listings.removeListener(_listingsChanged);
     _listings.dispose();
@@ -2566,6 +2620,20 @@ class DemoAppState extends State<DemoApp> {
                 keptWhere: deviceKeptWhere,
                 onOpenLink: (href) => _openLink(href),
               ),
+        // Its audio plays through the same player as a provider's voice: none without one.
+        deviceTts: _deps.voiceModels == null || _deps.audioPlayer == null
+            ? null
+            : DeviceTtsOptions(
+                tts: _deps.voiceModels!,
+                onDevice: s.readAloudEngine == 'model',
+                model: s.readModel,
+                voice: s.readModelVoice,
+                onPick: (id) => _update({'readAloudEngine': 'model', 'readModel': id}),
+                onVoice: (v) => _update({'readModelVoice': v}),
+                runtimeNote: deviceRuntimeNote,
+                keptWhere: deviceKeptWhere,
+                onOpenLink: (href) => _openLink(href),
+              ),
       ),
     );
   }
@@ -3123,8 +3191,24 @@ class DemoAppState extends State<DemoApp> {
             ? ComposerLongText(maxInputChars: 4000, excerptChars: s.workspace ? 4000 : null)
             : null,
         showMic: s.dictation,
-        // A Listen button on each answer (Settings → Voice): the device's voices, or a provider's.
+        // A Listen button on each answer (Settings → Voice): the device's voices, a provider's,
+        // or a voice model on this device.
         readAloud: _readAloud(),
+        // A piece the model on this device could not read (another language): said above the
+        // composer until dismissed.
+        composerBuilder: _readOther == null
+            ? null
+            : (context, _, fallback) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ReadOtherNotice(
+                    model: _readOther!,
+                    onDismiss: () => setState(() => _readOther = null),
+                  ),
+                  fallback,
+                ],
+              ),
         speech: recognizer == null || route == null
             ? null
             : ComposerSpeechOptions(createRecognizer: recognizer),
