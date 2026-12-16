@@ -1,0 +1,2243 @@
+// The app's shell: the start screen while nothing is connected, a provider's Connect screen,
+// Settings with its tabs - each control changing the config the agent is BUILT with
+// (`createAgentWith` records it) or the chat's own props -, the model chip switching the model
+// without a new chat, a model on this device through the scripted runtime, the settings kept
+// across a restart, and no overflow at 320 px.
+//
+// GUARD (with `settings_store_test.dart`): a key typed into the page goes to the vault and
+// nowhere else - not the demo's database, not a log line.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/tts/tts_model.dart' show DeviceTts;
+import 'package:dudko_agent_app/search/device/model.dart' show DeviceModelController;
+import 'package:dudko_agent_app/app/images.dart';
+import 'package:dudko_agent_app/app/images_ui.dart';
+import 'package:dudko_agent_app/app/tools_ui.dart';
+import 'package:dudko_agent_app/app/voice.dart'
+    show readNotAllowed, dictationNotAllowed, dictationFailedText;
+import 'package:dudko_agent_app/app/voice_ui.dart';
+import 'package:dudko_agent_sqlite/sql_tools.dart';
+import 'package:dudko_agent_app/app/controls.dart';
+import 'package:dudko_agent_app/app/empty_state.dart';
+import 'package:dudko_agent_app/app/screens.dart';
+import 'package:dudko_agent_app/backup/backup_section.dart';
+import 'package:dudko_agent_app/backup/keys.dart';
+import 'package:dudko_agent_app/demo_app.dart';
+import 'package:dudko_agent_app/device_models.dart';
+import 'package:dudko_agent_app/distribution.dart';
+import 'package:dudko_agent_app/search/tools.dart';
+import 'package:dudko_agent_app/settings/agent_config.dart';
+import 'package:dudko_agent_app/settings/controls.dart';
+import 'package:dudko_agent_app/settings/models.dart';
+import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
+import 'package:dudko_agent_app/engines/pdf_engine.dart';
+import 'package:dudko_agent_app/settings/demo_settings.dart';
+import 'package:dudko_agent_app/skills/skills_section.dart';
+import 'package:dudko_agent_app/speech/stt_model.dart' show DeviceSpeech;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sembast/sembast_memory.dart' hide Finder;
+
+import 'helpers/fake_device.dart';
+import 'helpers/fake_listings.dart';
+import 'helpers/scripted_gemini.dart';
+
+/// The device's voices, scripted: what was read, in order.
+class FakeSpeechEngine implements DeviceSpeechEngine {
+  final said = <String>[];
+  var cancelled = 0;
+  @override
+  Future<List<SpeechVoice>> voices() async => const [
+    SpeechVoice(id: 'Samantha|en-US', name: 'Samantha', lang: 'en-US'),
+    SpeechVoice(id: 'Daniel|en-GB', name: 'Daniel', lang: 'en-GB'),
+  ];
+  @override
+  Future<void> say(
+    String text, {
+    String? lang,
+    SpeechVoice? voice,
+    double rate = 1,
+    void Function()? onStart,
+  }) async {
+    said.add('${voice?.id ?? '-'}: $text');
+    onStart?.call();
+  }
+
+  @override
+  void cancel() => cancelled++;
+  @override
+  bool pause() => false;
+  @override
+  void resume() {}
+}
+
+/// A player that plays nothing (a provider's voice offered).
+class SilentPlayer extends SpeechAudioPlayer {
+  @override
+  Future<void> play(
+    SpeechAudio audio, {
+    required void Function() onEnded,
+    required void Function(Object error) onError,
+  }) async => onEnded();
+  @override
+  void pause() {}
+  @override
+  Future<void> resume() async {}
+  @override
+  Future<void> stop() async {}
+}
+
+/// A microphone that hands back a second of silence as WAV, counting what it was told.
+class FakeCapture implements AudioCaptureLike {
+  static final made = <FakeCapture>[];
+  FakeCapture() {
+    made.add(this);
+  }
+  var started = 0;
+  var stopped = 0;
+  var cancelled = 0;
+  @override
+  Future<void> start() async => started += 1;
+  @override
+  Future<CapturedAudio> stop() async {
+    stopped += 1;
+    return CapturedAudio(bytes: Uint8List(32000), mediaType: 'audio/wav');
+  }
+
+  @override
+  Future<void> cancel() async => cancelled += 1;
+}
+
+// Shaped like a key, made here: no real credential is in this file.
+final fakeKey = 'AIza${'Zz09' * 9}';
+final fakeToken = 'tok-${'q7Wx' * 8}';
+
+/// The image model the app picks from Google's recorded listing.
+const ImageChoice nanoBanana = (
+  provider: 'google',
+  modelId: 'gemini-3.1-flash-image',
+  label: 'Nano Banana 2',
+  references: true,
+);
+
+class Harness {
+  Harness(this.db, this.vault);
+  final Database db;
+  final MemoryVaultForTests vault;
+  final built = <AgentConfig>[];
+  final logs = <String>[];
+  final listings = FakeListings();
+  late final keys = ProviderCredentialStore(vault);
+
+  AgentConfig get config => built.last;
+
+  Future<String> dump() async {
+    final records = await StoreRef<String, Object?>.main().find(db);
+    return jsonEncode({for (final r in records) r.key: '${r.value}'});
+  }
+}
+
+var _dbs = 0;
+
+Future<Harness> harness(WidgetTester tester, {bool googleKey = true}) async {
+  final db = (await tester.runAsync(() => databaseFactoryMemory.openDatabase('app-${_dbs++}')))!;
+  final h = Harness(db, MemoryVaultForTests());
+  if (googleKey) {
+    await h.keys.saveKey(ref: 'google', providerType: 'google', apiKey: fakeKey);
+  }
+  return h;
+}
+
+Future<DemoAppState> pumpApp(
+  WidgetTester tester,
+  Harness h, {
+  Size size = const Size(390, 844),
+  DeviceModels? models,
+  LocalModelController<OnDeviceLanguageModel>? device,
+  Map<String, String> options = const {},
+  PickSkillFile? pickSkillFile,
+  SaveBackupFile? saveBackup,
+  PickBackupFile? pickBackup,
+  http.Client? remoteClient,
+  McpServers? servers,
+  bool listOnOpen = true,
+  Distribution? distribution,
+  AgentConfig Function(AgentConfig config)? alter,
+  Future<void> Function(Uri url)? openLink,
+  http.Client? modelClient,
+  DeviceSpeechEngine? speechEngine,
+  SpeechAudioPlayer Function()? audioPlayer,
+  DeviceVoiceWords? voiceWords,
+  CreateAudioCapture? capture,
+  PdfTextEngine? pdf,
+  DeviceModelController? embeddingModel,
+  DeviceSpeech? speechModels,
+  DeviceTts? voiceModels,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final mcp =
+      servers ?? McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth');
+  final print = debugPrint;
+  debugPrint = (String? message, {int? wrapWidth}) => h.logs.add('$message');
+  addTearDown(() => debugPrint = print);
+  await tester.pumpWidget(
+    DemoApp(
+      key: UniqueKey(),
+      deps: DemoDeps(
+        db: h.db,
+        vault: h.vault,
+        mcp: mcp,
+        models: models,
+        device: device,
+        options: options,
+        pickSkillFile: pickSkillFile,
+        saveBackup: saveBackup,
+        pickBackup: pickBackup,
+        // One round of the key derivation (the real 600,000 run in `backup_test.dart`).
+        backupDerive: (p, salt, _) => pbkdf2Sha256(p, salt, 1),
+        remoteClient: remoteClient,
+        openLink: openLink ?? (_) async {},
+        distribution: distribution,
+        listingClient: h.listings.client,
+        modelClient: modelClient,
+        speechEngine: speechEngine,
+        audioPlayer: audioPlayer,
+        capture: capture,
+        voiceWords: voiceWords,
+        listOnOpen: listOnOpen,
+        pdf: pdf,
+        embeddingModel: embeddingModel,
+        speechModels: speechModels,
+        voiceModels: voiceModels,
+        createAgentWith: (config) {
+          h.built.add(config);
+          return createAgent(alter?.call(config) ?? config);
+        },
+      ),
+    ),
+  );
+  await settle(tester);
+  return tester.state<DemoAppState>(find.byType(DemoApp));
+}
+
+/// The page's own work (the database, the vault, the agent's creation) is real async.
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Settings on [tab], from the chat's gear (or the tab of Settings already open).
+Future<void> openSettings(WidgetTester tester, String tab) async {
+  // From a Connect screen above Settings: one level up.
+  if (find.byKey(const ValueKey('settings-screen')).evaluate().isEmpty &&
+      find.byKey(const ValueKey('open-settings')).evaluate().isEmpty) {
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+  }
+  if (find.byKey(const ValueKey('settings-screen')).evaluate().isEmpty) {
+    await tap(tester, find.byKey(const ValueKey('open-settings')));
+  }
+  await tap(tester, find.byKey(ValueKey('tab-$tab')));
+}
+
+/// A provider's Connect screen, from Settings → Providers.
+Future<void> openConnect(WidgetTester tester, String provider) async {
+  await openSettings(tester, 'providers');
+  await tap(tester, find.byKey(ValueKey('connect-$provider')));
+}
+
+Future<void> tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder.first);
+  await tester.pump();
+  await tester.tap(finder.first);
+  await settle(tester);
+}
+
+Future<void> choose(WidgetTester tester, String key, String label) async {
+  await tap(tester, find.byKey(ValueKey(key)));
+  // A long menu unfolds item by item: its last rows once it is open.
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.ensureVisible(find.text(label).last);
+  await tester.pump();
+  await tester.tap(find.text(label).last);
+  await settle(tester);
+}
+
+Future<void> type(WidgetTester tester, String key, String text) async {
+  final field = find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(TextField));
+  await tester.ensureVisible(field);
+  await tester.enterText(field, text);
+  await settle(tester);
+}
+
+/// A provider's key typed into its Connect screen's form and connected: checked by its listing,
+/// stored, then the roles screen - and "Start chatting" back to the chat.
+Future<void> connectKey(WidgetTester tester, String key, {bool start = true}) async {
+  await type(tester, 'key-input', key);
+  await tap(tester, find.byKey(const ValueKey('key-connect')));
+  await settle(tester);
+  if (start && find.byKey(const ValueKey('roles-continue')).evaluate().isNotEmpty) {
+    await tap(tester, find.byKey(const ValueKey('roles-continue')));
+  }
+}
+
+/// The chat, also under a screen above it.
+/// Send [text] and wait for its run to end (the scripted provider answers at once; a retry's
+/// wait runs on the test's clock, 100 ms a turn).
+Future<ChatMessageView> runTo(WidgetTester tester, AgentController c, String text) async {
+  unawaited(c.run(text));
+  // At least a few frames after the last consent answered: the next one may follow it.
+  var least = 2;
+  for (var i = 0; i < 600 && (i < least || c.value.isRunning); i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+    await tester.pump(const Duration(milliseconds: 100));
+    // The consent before the first message to each recipient (privacy_test.dart): Continue.
+    final consent = find.byKey(const ValueKey('consent-continue'));
+    if (consent.evaluate().isNotEmpty) {
+      // Scrolled into view first, whatever the screen's size (the buttons stay under the words).
+      await tester.ensureVisible(consent);
+      await tester.pump();
+      await tester.tap(consent);
+      await tester.pump();
+      least = i + 4;
+    }
+  }
+  expect(c.value.isRunning, isFalse);
+  return c.value.messages.lastWhere((m) => !m.isUser);
+}
+
+AgentChat chatOf(WidgetTester tester) =>
+    tester.widget<AgentChat>(find.byType(AgentChat, skipOffstage: false));
+
+void main() {
+  testWidgets('opens on the start screen while nothing is connected', (tester) async {
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h);
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+    expect(find.byType(AgentChat), findsNothing);
+    for (final id in [
+      'google',
+      'anthropic',
+      'openai',
+      'openrouter',
+      'deepseek',
+      'qwen',
+      'kimi',
+      'own-server',
+      'backend',
+    ]) {
+      expect(find.byKey(ValueKey('provider-$id')), findsOneWidget, reason: id);
+    }
+    expect(h.built, isEmpty, reason: 'no key, no agent yet');
+    // A provider's card opens its Connect screen; its key, saved, opens the chat on it.
+    await tap(tester, find.byKey(const ValueKey('provider-anthropic')));
+    expect(find.text('Connect Anthropic'), findsOneWidget);
+    await connectKey(tester, 'test-anthropic');
+    expect(app.screens, isEmpty);
+    expect(find.byType(AgentChat), findsOneWidget);
+    expect((h.config.model as ProviderModelSpec).providerType, 'anthropic');
+    expect(app.choice.id, 'anthropic');
+  });
+
+  testWidgets('a key typed into the page is in the vault and nowhere else', (tester) async {
+    final h = await harness(tester, googleKey: false);
+    await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('provider-google')));
+    await connectKey(tester, fakeKey);
+    expect(h.vault.raw.values.join('\n'), contains(fakeKey), reason: 'the vault has it');
+    expect(await tester.runAsync(h.dump), isNot(contains(fakeKey)), reason: 'the database');
+    expect(h.logs.join('\n'), isNot(contains(fakeKey)), reason: 'the log');
+    expect(find.textContaining(fakeKey, findRichText: true), findsNothing, reason: 'the screen');
+    // And the agent is built on the model the key is for, the key by its name in the vault.
+    final model = h.config.model as ProviderModelSpec;
+    expect(model.providerType, 'google');
+    expect(model.credentialRef, 'google');
+    expect('${h.config}', isNot(contains(fakeKey)));
+    // The provider says so in Settings; its form says the key is kept, and its field is empty.
+    await openSettings(tester, 'providers');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('prow-google')),
+        matching: find.text('Connected'),
+      ),
+      findsOneWidget,
+    );
+    await tap(tester, find.byKey(const ValueKey('connect-google')));
+    expect(find.byKey(const ValueKey('key-stored')), findsOneWidget);
+    for (final field in tester.widgetList<EditableText>(find.byType(EditableText))) {
+      expect(field.controller.text, isNot(contains(fakeKey)), reason: 'a field on the screen');
+    }
+    // Changing settings afterwards writes none of it either.
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('check-showUsage')));
+    expect(await tester.runAsync(h.dump), isNot(contains(fakeKey)));
+  });
+
+  testWidgets('Settings: Back one level up, Close and Esc back to the chat', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('open-settings')));
+    expect(app.screens, ['settings']);
+    await tap(tester, find.byKey(const ValueKey('tab-skills')));
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    expect(find.byType(AgentChat), findsOneWidget);
+    // Two levels: Back goes to Settings, Close to the chat.
+    await openConnect(tester, 'openai');
+    expect(app.screens, ['settings', 'connect']);
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, ['settings']);
+    expect(find.byKey(const ValueKey('settings-screen')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('connect-openai')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(app.screens, isEmpty);
+    // The system's Back (Android's gesture) is one level too.
+    await openConnect(tester, 'openai');
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(app.screens, ['settings']);
+    // Esc closes as Close does.
+    await tap(tester, find.byKey(const ValueKey('connect-openai')));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(app.screens, isEmpty);
+  });
+
+  testWidgets('typed text not saved: leaving asks first', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openConnect(tester, 'openai');
+    await tester.enterText(find.byType(TextField).first, 'sk-not-saved');
+    await tester.pump();
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
+    expect(
+      find.text('Close without saving? What you typed in the form will be lost.'),
+      findsOneWidget,
+    );
+    // Esc answers the dialog, not the screen: still there, the text kept.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
+    expect(app.screens, ['settings', 'connect']);
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    expect(app.screens, ['settings']);
+    // A skill's review form is typed text too.
+    await pumpApp(tester, h, pickSkillFile: _pick('tone.md', _toneMd));
+    await openSettings(tester, 'skills');
+    await tap(tester, find.byKey(const ValueKey('skill-add')));
+    expect(find.byKey(const ValueKey('skill-review')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    // Cancelled form: no question.
+    await tap(tester, find.byKey(const ValueKey('skill-review-cancel')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
+  });
+
+  testWidgets('web search: off until turned on, then Google\'s own with its bound key', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    expect(h.config.search, isNull);
+    await openSettings(tester, 'search');
+    expect(find.text('Search the web'), findsWidgets);
+    // Off: what a search would send, to whom, and its cost - no model picker yet.
+    expect(find.byKey(const ValueKey('search-sends')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-cost')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search-model')), findsNothing);
+    await tap(tester, find.byKey(const ValueKey('search-on')));
+    expect(app.settings.webSearch, isTrue);
+    final search = h.config.search!;
+    expect((search.provider, search.credentialRef), ('google', 'google'));
+    expect(find.byKey(const ValueKey('search-model')), findsOneWidget);
+    // Google's key by name, from the vault - bound to Google - and never in the config's text.
+    expect(await h.config.credentials!.getApiKey('google'), fakeKey);
+    expect('${h.config}', isNot(contains(fakeKey)));
+    await tap(tester, find.byKey(const ValueKey('search-on')));
+    expect(h.config.search, isNull);
+  });
+
+  testWidgets('Images: Google\'s image model with its bound key, four a run; Off means absent', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On by default: the app's pick of the connected provider's listing, through the core's media.
+    expect(app.settings.imageGeneration, isTrue);
+    final media = h.config.media!;
+    final model = media.imageModel! as ImageModel;
+    expect((model.provider, model.modelId), ('google.image', 'gemini-3.1-flash-image'));
+    expect((media.maxCalls, media.imageInputs), (4, true));
+    expect(media.files, isNotNull);
+    // The picture rule of "Ask me" with the model's name, and the one about the person's photo.
+    expect(h.config.systemPrompt, contains(pictureRule('ask', 'Nano Banana 2')));
+    expect(h.config.systemPrompt, contains(referenceRule('Nano Banana 2', true)));
+    expect('${h.config}', isNot(contains(fakeKey)));
+
+    await openSettings(tester, 'images');
+    expect(find.text(imagesLead), findsOneWidget);
+    expect(find.text('Automatic: Nano Banana 2'), findsOneWidget);
+    expect(find.text(imagesReferences('Google AI')), findsOneWidget);
+    expect(find.text(imagesPicturesNote), findsOneWidget);
+    // "Always generate": the rule changes, the agent is built again.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('image-pictures-generate')));
+    expect(app.settings.pictures, 'generate');
+    expect(h.built.length, greaterThan(built));
+    expect(h.config.systemPrompt, contains(pictureRule('generate', 'Nano Banana 2')));
+    // Another of the provider's image models.
+    await choose(tester, 'image-model', 'Nano Banana Pro · gemini-3-pro-image');
+    expect(app.settings.imageModel, 'gemini-3-pro-image');
+    expect((h.config.media!.imageModel! as ImageModel).modelId, 'gemini-3-pro-image');
+    // Off: no generate_image, no rule - the drawing stays - and the choice is kept.
+    await choose(tester, 'image-provider', 'Off');
+    expect(app.settings.imageGeneration, isFalse);
+    // The media stays for voice messages (Settings → Voice): only the image model goes.
+    expect(h.config.media?.imageModel, isNull);
+    expect(h.config.media?.transcriptionModel, isNotNull);
+    expect(h.config.systemPrompt, isNot(contains('When the user asks for a picture, make it')));
+    expect(h.config.systemPrompt, contains(generateSentence));
+    expect(find.text(imagesLeadOff), findsOneWidget);
+    expect(find.byKey(const ValueKey('image-model')), findsNothing);
+    expect(find.byKey(const ValueKey('image-pictures')), findsNothing);
+    await choose(tester, 'image-provider', 'Google AI');
+    expect(app.settings.imageModel, 'gemini-3-pro-image');
+    expect((h.config.media!.imageModel! as ImageModel).modelId, 'gemini-3-pro-image');
+  });
+
+  testWidgets('Voice: voice messages through OpenAI\'s speech-to-text, with its bound key', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final openaiKey = 'sk-${'Hv8r' * 10}';
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: openaiKey);
+    final app = await pumpApp(tester, h, audioPlayer: SilentPlayer.new);
+    // On by default, on the chat's provider: the app's pick of Google's listing.
+    expect(app.settings.voiceMessages, isTrue);
+    final google = h.config.media!.transcriptionModel! as TranscriptionModel;
+    expect((google.provider, google.modelId), ('google.transcription', 'gemini-3.5-transcribe'));
+    await openSettings(tester, 'voice');
+    expect(find.byKey(const ValueKey('stt-none')), findsNothing);
+    // OpenAI chosen: the app's pick of its listing as `media.transcriptionModel`, built again.
+    await choose(tester, 'stt-provider', 'OpenAI');
+    expect(app.settings.sttProvider, 'openai');
+    final stt = h.config.media!.transcriptionModel! as TranscriptionModel;
+    expect((stt.provider, stt.modelId), ('openai.transcription', 'gpt-4o-transcribe'));
+    expect('${h.config}', isNot(contains(openaiKey)));
+    expect(find.text(sttSends('OpenAI')), findsOneWidget);
+    // Another of its models: the agent is built again with it.
+    await choose(tester, 'stt-model', 'whisper-1');
+    expect(app.settings.sttModel, 'whisper-1');
+    expect((h.config.media!.transcriptionModel! as TranscriptionModel).modelId, 'whisper-1');
+    // Off: no transcription model (the image model stays).
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('voice-messages')));
+    expect(app.settings.voiceMessages, isFalse);
+    expect(h.built.length, greaterThan(built));
+    expect(h.config.media?.transcriptionModel, isNull);
+    // Read by OpenAI's voice: the words of what it sends, its voices.
+    await choose(tester, 'tts-provider', readProviderLabel('OpenAI'));
+    expect((app.settings.readAloudEngine, app.settings.ttsProvider), ('provider', 'openai'));
+    expect(find.text(readSends('OpenAI')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tts-voice')), findsOneWidget);
+    expect(chatOf(tester).readAloud, isNotNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Voice: a key that turns no speech into text says so; nothing that reads, said so', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    await h.keys.saveKey(
+      ref: 'anthropic',
+      providerType: 'anthropic',
+      apiKey: 'sk-ant-${'Wm5p' * 9}',
+    );
+    await pumpApp(tester, h);
+    await openSettings(tester, 'voice');
+    expect(find.text(sttNone), findsOneWidget);
+    // No device engine and no player: nothing reads, said so.
+    expect(find.text(browserVoiceWords.cannotRead), findsOneWidget);
+    expect(find.byKey(const ValueKey('tts-provider')), findsNothing);
+  });
+
+  testWidgets('Voice: Listen reads the answer with the device voice chosen; off means no button', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final engine = FakeSpeechEngine();
+    final gemini = ScriptedGemini();
+    final app = await pumpApp(
+      tester,
+      h,
+      modelClient: gemini.client,
+      speechEngine: engine,
+      voiceWords: linuxVoiceWords,
+      size: const Size(1280, 900),
+    );
+    // The device's voices are the default; the platform's words about them.
+    await openSettings(tester, 'voice');
+    expect(find.text(linuxVoiceWords.note), findsOneWidget);
+    await choose(tester, 'device-voice', 'Daniel');
+    expect(app.settings.deviceVoice, 'Daniel|en-GB');
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    final speak = chatOf(tester).readAloud!.speak;
+    final c = chatOf(tester).controller;
+    final answer = await runTo(tester, c, 'What is the capital of France?');
+    await settle(tester);
+    // The same speaker while nothing about it changed (a run rebuilds the chat).
+    expect(identical(chatOf(tester).readAloud!.speak, speak), isTrue);
+    await tap(tester, find.byKey(ValueKey('read-aloud-${answer.id}')));
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(engine.said, isNotEmpty);
+    expect(engine.said.first, startsWith('Daniel|en-GB: '));
+    expect(engine.said.join(' '), contains('Paris'));
+    // Off: no Listen button at all.
+    await openSettings(tester, 'voice');
+    await tap(tester, find.byKey(const ValueKey('read-aloud')));
+    expect(app.settings.readAloud, isFalse);
+    expect(chatOf(tester).readAloud, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  /// [f] shown, within a few frames of real time (a consent asked from a future).
+  Future<void> waitFor(WidgetTester tester, Finder f) async {
+    for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(f, findsWidgets);
+  }
+
+  Finder askedFor(String name) => find.descendant(
+    of: find.byKey(const ValueKey('consent-dialog')),
+    matching: find.textContaining(name),
+  );
+
+  testWidgets('GUARD: Listen by a provider\'s voice asks first; a no sends it nothing', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
+    final gemini = ScriptedGemini();
+    final hosts = <String>[];
+    final client = MockClient((r) async {
+      hosts.add(r.url.host);
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    final app = await pumpApp(
+      tester,
+      h,
+      modelClient: client,
+      audioPlayer: SilentPlayer.new,
+      size: const Size(1280, 900),
+    );
+    await openSettings(tester, 'voice');
+    await choose(tester, 'tts-provider', readProviderLabel('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    final answer = await runTo(tester, chatOf(tester).controller, 'What is the capital of France?');
+    await settle(tester);
+    // OpenAI's consent (its models help the chat) withdrawn: the next text to it asks again.
+    await openSettings(tester, 'app');
+    if (find.byKey(const ValueKey('withdraw-provider:openai')).evaluate().isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('withdraw-provider:openai')));
+    }
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, isEmpty);
+    hosts.clear();
+    await tap(tester, find.byKey(ValueKey('read-aloud-${answer.id}')));
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    await waitFor(tester, find.text(readNotAllowed('OpenAI')));
+    expect(hosts, isEmpty);
+    // Allowed: the text goes, once, to OpenAI's speech endpoint.
+    await tap(
+      tester,
+      find.descendant(
+        of: find.byKey(ValueKey('read-aloud-${answer.id}')),
+        matching: find.text('Listen'),
+      ),
+    );
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    for (var i = 0; i < 20 && hosts.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(hosts, ['api.openai.com']);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('GUARD: dictation by a provider asks first; a no sends it nothing', (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'openai', providerType: 'openai', apiKey: 'sk-${'Hv8r' * 10}');
+    final gemini = ScriptedGemini();
+    final hosts = <String>[];
+    final client = MockClient((r) async {
+      hosts.add(r.url.host);
+      if (r.url.host == 'api.openai.com' && r.url.path.endsWith('/audio/transcriptions')) {
+        return http.Response(
+          jsonEncode({'text': ' hello   from the mic '}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      final copy = http.Request(r.method, r.url)
+        ..headers.addAll(r.headers)
+        ..bodyBytes = r.bodyBytes;
+      return http.Response.fromStream(await gemini.client.send(copy));
+    });
+    FakeCapture.made.clear();
+    final app = await pumpApp(
+      tester,
+      h,
+      modelClient: client,
+      capture: FakeCapture.new,
+      size: const Size(1280, 900),
+    );
+    await openSettings(tester, 'voice');
+    await choose(tester, 'stt-provider', 'OpenAI');
+    // No recognition of this platform in the test (as on Linux): the provider's, said why.
+    expect(find.byKey(const ValueKey('dictation-provider')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dictation-platform')), findsNothing);
+    expect(find.text(noRecognitionNote), findsOneWidget);
+    while (app.screens.isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+    }
+    final mic = find.byKey(const ValueKey('composer-mic'));
+    expect(mic, findsOneWidget);
+    expect(FakeCapture.made, isEmpty, reason: 'the microphone is asked for on the tap');
+    hosts.clear();
+    await tap(tester, mic);
+    expect(FakeCapture.made.single.started, 1);
+    await tap(tester, mic);
+    await waitFor(tester, askedFor('OpenAI'));
+    expect(FakeCapture.made.single.stopped, 1, reason: 'the microphone goes before the ask');
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    await waitFor(tester, find.text(dictationNotAllowed('OpenAI')));
+    expect(hosts, isEmpty);
+    // Allowed: the recording goes, once, to OpenAI's speech-to-text; the words into the box.
+    await tap(tester, mic);
+    await tap(tester, mic);
+    await waitFor(tester, askedFor('OpenAI'));
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    for (var i = 0; i < 20 && hosts.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await settle(tester);
+    expect(hosts, ['api.openai.com']);
+    final box = tester.widget<TextField>(find.byKey(const ValueKey('composer-input')));
+    expect(box.controller!.text, 'hello from the mic');
+    // Asked once: the next dictation goes without a dialog.
+    hosts.clear();
+    await tap(tester, mic);
+    await tap(tester, mic);
+    for (var i = 0; i < 20 && hosts.isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byKey(const ValueKey('consent-dialog')), findsNothing);
+    expect(hosts, ['api.openai.com']);
+    expect(dictationFailedText(StateError('x')), startsWith('Speech to text did not work: '));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dictation: the platform\'s or the provider\'s, as chosen; voice messages', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    FakeCapture.made.clear();
+    final app = await pumpApp(tester, h, capture: FakeCapture.new, size: const Size(1280, 900));
+    // Voice messages on (the default) and a provider that transcribes: the wave button.
+    expect(find.byKey(const ValueKey('composer-voice')), findsOneWidget);
+    await openSettings(tester, 'voice');
+    expect(app.settings.dictationEngine, 'provider');
+    expect(find.text(engineProviderLabel('Google AI')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('voice-messages')));
+    while (app.screens.isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+    }
+    expect(find.byKey(const ValueKey('composer-voice')), findsNothing);
+    expect(FakeCapture.made, isEmpty);
+  });
+
+  testWidgets('no microphone in this build: no wave, dictation says what it needs', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h, size: const Size(1280, 900));
+    expect(find.byKey(const ValueKey('composer-voice')), findsNothing);
+    expect(find.byKey(const ValueKey('composer-mic')), findsNothing);
+    await openSettings(tester, 'voice');
+    expect(find.byKey(const ValueKey('no-dictation')), findsOneWidget);
+    expect(app.settings.dictation, isTrue);
+  });
+
+  testWidgets('GUARD: a model on this device - voice messages ask before the first run', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final device = LocalModelController('tiny', createOnDeviceEngine(FakeHost()));
+    addTearDown(device.dispose);
+    final app = await pumpApp(tester, h, device: device, size: const Size(1280, 900));
+    await openConnect(tester, 'device');
+    await tap(tester, find.text('Start the built-in model'));
+    await settle(tester);
+    expect(h.config.model, same(device.model));
+    if (app.screens.isNotEmpty) await tap(tester, find.byKey(const ValueKey('screen-back')));
+    // Voice messages on (the default): a recording would go to Google's speech-to-text.
+    expect(h.config.media?.transcriptionModel, isNotNull);
+    final c = chatOf(tester).controller;
+    unawaited(c.run('Hello'));
+    await waitFor(tester, askedFor('Google AI'));
+    await tap(tester, find.byKey(const ValueKey('consent-cancel')));
+    expect(c.value.isRunning, isFalse);
+    // Off: the model on this device sends to nobody - nothing asked.
+    await openSettings(tester, 'voice');
+    await tap(tester, find.byKey(const ValueKey('voice-messages')));
+    while (app.screens.isNotEmpty) {
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+    }
+    final again = chatOf(tester).controller;
+    unawaited(again.run('Hello'));
+    for (var i = 0; i < 100 && (i < 4 || again.value.isRunning); i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const ValueKey('consent-dialog')), findsNothing);
+    }
+    expect(again.value.messages.where((m) => !m.isUser), isNotEmpty);
+  });
+
+  testWidgets('Images: a key that can make none says so', (tester) async {
+    final h = await harness(tester, googleKey: false);
+    await h.keys.saveKey(
+      ref: 'anthropic',
+      providerType: 'anthropic',
+      apiKey: 'sk-ant-${'Wm5p' * 9}',
+    );
+    await pumpApp(tester, h);
+    await openSettings(tester, 'images');
+    expect(find.text(imagesNone), findsOneWidget);
+    expect(find.byKey(const ValueKey('image-provider')), findsNothing);
+  });
+
+  testWidgets('backup: made under a passphrase, restored into a new copy of the app', (
+    tester,
+  ) async {
+    const passphrase = 'correct horse battery staple';
+    final h = await harness(tester);
+    Uint8List? file;
+    await pumpApp(
+      tester,
+      h,
+      saveBackup: (name, bytes) async {
+        expect(name, endsWith('.zip'));
+        file = bytes;
+        return true;
+      },
+    );
+    await openSettings(tester, 'app');
+    // A setting of the person's own, to see it come back.
+    await tap(tester, find.text('Autopilot'));
+    expect(find.text('Last backup: never'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('backup-open')));
+    expect(find.textContaining('Without a passphrase the keys are not'), findsOneWidget);
+    await tester.enterText(_secret('backup-passphrase'), passphrase);
+    await tester.enterText(_secret('backup-passphrase-again'), 'something else entirely');
+    await settle(tester);
+    expect(find.textContaining('encrypted with this passphrase'), findsOneWidget);
+    expect(find.text('Strength: strong'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('backup-download')));
+    expect(find.text('The two passphrases are not the same.'), findsOneWidget);
+    expect(file, isNull);
+    await tester.enterText(_secret('backup-passphrase-again'), passphrase);
+    await tap(tester, find.byKey(const ValueKey('backup-download')));
+    await settle(tester);
+    expect(file, isNotNull);
+    expect(find.byKey(const ValueKey('backup-saved')), findsOneWidget);
+    // The passphrase leaves its fields.
+    expect(tester.widget<EditableText>(_secret('backup-passphrase')).controller.text, isEmpty);
+    await tap(tester, find.byKey(const ValueKey('backup-cancel')));
+    expect(find.text('Last backup: never'), findsNothing);
+    expect(find.textContaining('Last backup: '), findsOneWidget);
+
+    // A new copy: nothing connected, the start screen offers the restore.
+    final h2 = await harness(tester, googleKey: false);
+    final app2 = await pumpApp(tester, h2, pickBackup: () async => file);
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('restore-start-open')));
+    await tap(tester, find.byKey(const ValueKey('restore-choose')));
+    expect(find.byKey(const ValueKey('restore-made')), findsOneWidget);
+    expect(find.text('Settings (yours are replaced)'), findsOneWidget);
+    expect(find.text('Keys are in this backup, under a passphrase.'), findsOneWidget);
+    // A wrong passphrase: refused, and nothing written.
+    await tester.enterText(_secret('restore-passphrase'), 'not the passphrase');
+    await tap(tester, find.byKey(const ValueKey('restore-now')));
+    expect(
+      find.text('This passphrase does not open the keys of this backup. Nothing was restored.'),
+      findsOneWidget,
+    );
+    expect(await tester.runAsync(h2.keys.bindings), isEmpty);
+    expect(
+      await tester.runAsync(() => StoreRef<String, Object?>.main().record('settings').get(h2.db)),
+      isNull,
+    );
+    await tester.enterText(_secret('restore-passphrase'), passphrase);
+    await tap(tester, find.byKey(const ValueKey('restore-now')));
+    await settle(tester);
+    expect(find.text('Restored. Restart the app to see everything.'), findsOneWidget);
+    expect(find.text('Keys: 1 restored, 0 kept (this device has its own).'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('restore-restart')));
+    await settle(tester);
+    // The key is here again: the chat, not the start screen.
+    expect(find.byKey(const ValueKey('start-screen')), findsNothing);
+    expect(app2.settings.approvalMode, 'autopilot');
+    expect(await tester.runAsync(() => h2.keys.keyFor('google', providerType: 'google')), fakeKey);
+  });
+
+  testWidgets('delete everything offers "Back up first"', (tester) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h, saveBackup: (_, _) async => true);
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('delete-all')));
+    await tap(tester, find.byKey(const ValueKey('confirm-first')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsNothing);
+    expect(find.byKey(const ValueKey('backup-dialog')), findsOneWidget);
+    expect(await tester.runAsync(h.keys.bindings), hasLength(1));
+  });
+
+  testWidgets('SQL tables: on by default, the app\'s words; off means absent', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On: the three tools (sql_load_file on the workspace), read-only, and the app's lines.
+    expect(app.settings.runSql, isTrue);
+    for (final name in sqlTools) {
+      expect(h.config.tools![name]?.readOnly, isTrue, reason: name);
+    }
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
+    expect(h.config.tools![runSqlTool]!.description, runSqlDescription());
+    await openSettings(tester, 'app');
+    expect(find.byKey(const ValueKey('tools-setting')), findsOneWidget);
+    expect(find.text(toolsTitle.toUpperCase()), findsOneWidget);
+    expect(find.text(toolsLead), findsOneWidget);
+    expect(find.text(runSqlName), findsOneWidget);
+    expect(find.text(runSqlLead), findsOneWidget);
+    // Off: no tool, no word of it in the instruction - and the agent built again without them.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(app.settings.runSql, isFalse);
+    expect(h.built.length, greaterThan(built));
+    for (final name in sqlTools) {
+      expect(h.config.tools!.containsKey(name), isFalse, reason: name);
+    }
+    expect(h.config.systemPrompt ?? '', isNot(contains('run_sql')));
+    expect(h.config.systemPrompt, contains(computeInstruction(runJs: true, runSql: false)));
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(h.config.tools!.keys, containsAll(sqlTools));
+  });
+
+  testWidgets('Run JavaScript: on by default with the app\'s limits; off means no sandbox', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On: the core's sandbox with the app's limits and an engine of this platform, the app's lines.
+    expect(app.settings.runJs, isTrue);
+    final sandbox = h.config.sandbox! as SandboxConfig;
+    expect(
+      (sandbox.timeoutMs, sandbox.memoryLimitBytes, sandbox.maxOutputChars, sandbox.maxCodeChars),
+      (10000, 64 * 1024 * 1024, 8000, 20000),
+    );
+    expect(sandbox.worker, isNotNull);
+    expect(h.config.excludedTools ?? const <String>[], isNot(contains(runJsTool)));
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
+    await openSettings(tester, 'app');
+    expect(find.text(runJsName), findsOneWidget);
+    expect(find.text(runJsLead), findsOneWidget);
+    // The app's order: Run JavaScript, then SQL tables.
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('runjs-setting'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('runsql-setting'))).dy),
+    );
+    // Off: no sandbox, run_js excluded as a second lock, not a word of it in the instruction -
+    // and the agent built again.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('runjs-switch')));
+    expect(app.settings.runJs, isFalse);
+    expect(h.built.length, greaterThan(built));
+    expect(h.config.sandbox, isNull);
+    expect(h.config.excludedTools, contains(runJsTool));
+    expect(h.config.systemPrompt ?? '', isNot(contains('run_js')));
+    expect(h.config.systemPrompt, contains(sqlInstruction));
+    // Both off: no "How you compute" at all.
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(h.config.systemPrompt ?? '', isNot(contains('How you compute')));
+    await tap(tester, find.byKey(const ValueKey('runjs-switch')));
+    await tap(tester, find.byKey(const ValueKey('runsql-switch')));
+    expect(h.config.sandbox, isA<SandboxConfig>());
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
+  });
+
+  testWidgets('PDFs: every one read as text, the rest read as the settings let the model', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h, pdf: _PdfPages());
+    final pdf = PickedFile(
+      name: 'big.pdf',
+      mediaType: 'application/pdf',
+      bytes: Uint8List.fromList(utf8.encode('%PDF-1.7')),
+    );
+    Future<String> converted() async =>
+        (await tester.runAsync(() => chatOf(tester).convertFile!(pdf)))!.text;
+    expect(chatOf(tester).convert, 'always');
+    expect(await converted(), contains("with run_js (await fs.readFile('/attachments/big.md')"));
+    // run_js off: fs_read.
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('runjs-switch')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(await converted(), contains("with fs_read ('/attachments/big.md', a range of lines)"));
+    // Files off: nothing kept.
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('workspace-switch')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    expect(await converted(), contains('The rest is not kept: files are off'));
+    // Anything but a PDF is not the converter's.
+    final other = PickedFile(
+      name: 'a.bin',
+      mediaType: 'application/octet-stream',
+      bytes: Uint8List(3),
+    );
+    expect(await tester.runAsync(() => chatOf(tester).convertFile!(other)), isNull);
+  });
+
+  testWidgets('PDFs: no engine, no converter', (tester) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    expect(chatOf(tester).convertFile, isNull);
+  });
+
+  testWidgets('Files: on by default, the app\'s words; off means absent, and deletes nothing', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    // On: the workspace's tools, sql_load_file, search_files; attachments kept, the Files panel.
+    expect(app.settings.workspace, isTrue);
+    expect(h.config.tools!.keys, containsAll(['fs_list', 'fs_read', 'fs_write', 'sql_load_file']));
+    expect(h.config.tools!.keys, contains(searchFilesTool));
+    expect(h.config.excludedTools ?? const <String>[], isNot(contains('transcribe_audio')));
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
+    expect(h.config.systemPrompt, contains(picturesLines(runJs: true)));
+    expect(h.config.systemPrompt, contains(localSearchLine));
+    expect(h.config.media!.imageInputs, isTrue);
+    var chat = chatOf(tester);
+    expect(chat.files, isNotNull);
+    expect((chat.showFiles, chat.keepAttachments), (true, true));
+    expect(chat.longText?.excerptChars, 4000);
+    await tester.runAsync(() => chat.files!.write('/notes/kept.md', 'mine'));
+    await openSettings(tester, 'app');
+    expect(find.text(workspaceName), findsOneWidget);
+    expect(find.text(workspaceLead), findsOneWidget);
+    // The app's order: Run JavaScript, SQL tables, Files.
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('runsql-setting'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('workspace-setting'))).dy),
+    );
+    // Off: no tool on a file, the core's own transcribe_audio excluded, the app's files-off lines,
+    // no panel, attachments not kept - and the agent built again.
+    final built = h.built.length;
+    await tap(tester, find.byKey(const ValueKey('workspace-switch')));
+    expect(app.settings.workspace, isFalse);
+    expect(h.built.length, greaterThan(built));
+    final tools = h.config.tools!.keys;
+    expect(tools.where((n) => n.startsWith('fs_')), isEmpty);
+    expect(tools, isNot(contains('sql_load_file')));
+    expect(tools, isNot(contains(searchFilesTool)));
+    expect(tools, containsAll(['run_sql', 'sql_tables', searchChatsTool, readChatTool]));
+    expect(h.config.excludedTools, contains('transcribe_audio'));
+    final prompt = h.config.systemPrompt!;
+    expect(prompt, contains(noFilesLines));
+    expect(prompt, contains(noFilesPictureRule('Nano Banana 2')));
+    expect(prompt, contains(noFilesReferenceLine));
+    expect(prompt, contains(localSearchChatsLine));
+    expect(prompt, contains(computeInstruction(runJs: true, runSql: true, files: false)));
+    for (final gone in ['fs_list', 'fs_write', 'sql_load_file', 'search_files', '/media']) {
+      expect(prompt, isNot(contains(gone)), reason: gone);
+    }
+    expect(h.config.media!.imageInputs, isFalse);
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    chat = chatOf(tester);
+    expect((chat.showFiles, chat.keepAttachments), (false, false));
+    expect(chat.longText?.excerptChars, isNull);
+    // Deletes nothing: the file is there, and back in the tools when Files is on again.
+    expect(chat.files, isNotNull);
+    expect((await tester.runAsync(() => chat.files!.read('/notes/kept.md')))!.content, 'mine');
+    await openSettings(tester, 'app');
+    await tap(tester, find.byKey(const ValueKey('workspace-switch')));
+    expect(h.config.tools!.keys, containsAll(['fs_read', 'sql_load_file', searchFilesTool]));
+    expect(h.config.systemPrompt, contains(computeAllInstruction));
+  });
+
+  testWidgets('tool consent: applied live, the agent is not built again', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    final built = h.built.length;
+    expect(built, greaterThan(0));
+    expect(h.config.toolApproval?.mode, ToolApprovalMode.askWrites);
+    await openSettings(tester, 'app');
+    await tap(tester, find.text('Autopilot'));
+    expect(app.settings.approvalMode, 'autopilot');
+    expect(app.controller!.value.approvalMode, 'autopilot');
+    expect(h.built, hasLength(built));
+    // The chat's own switch is the same setting.
+    app.controller!.setApprovalMode('read-only');
+    await settle(tester);
+    expect(app.settings.approvalMode, 'read-only');
+  });
+
+  testWidgets('Search my files and chats: on by default, its switch takes the tools away', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    expect(app.settings.localSearch, isTrue);
+    expect(h.config.tools!.keys, containsAll(localSearchTools));
+    for (final name in localSearchTools) {
+      expect(h.config.tools![name]!.readOnly, isTrue, reason: name);
+    }
+    expect(h.config.systemPrompt, contains(localSearchLine));
+    await openSettings(tester, 'memory');
+    expect(find.byKey(const ValueKey('local-search')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('check-localSearch')));
+    expect(app.settings.localSearch, isFalse);
+    expect(h.config.tools!.keys, isNot(contains('search_files')));
+    expect(h.config.systemPrompt ?? '', isNot(contains(localSearchLine)));
+    expect(find.textContaining('Off: the assistant cannot search your files'), findsOneWidget);
+  });
+
+  testWidgets('what the agent can do: each switch in its tab reaches the config', (tester) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    expect(h.config.learning, isNotNull);
+    expect(h.config.subagents?.dynamic, isTrue);
+    expect(h.config.askUser, isNotNull);
+    expect((h.config.decisionModel! as DecisionModelSpec).model, decisionModelId);
+    expect(h.config.tools!.keys, containsAll(['remember_fact', 'forget_fact']));
+    // The app's order: how it computes, the pictures, the search line, the notes last (data about
+    // the person).
+    final pictures = imagesInstruction(choice: 'ask', image: nanoBanana, runJs: true);
+    expect(
+      h.config.systemPrompt,
+      startsWith('$computeAllInstruction\n$pictures\n\n$localSearchLine\n\n'),
+    );
+    expect(h.config.systemPrompt, contains('\n\nHow you keep notes:'));
+    expect(h.config.toolApproval!.rules!['remember_fact'], ToolPermission.allow);
+    await openSettings(tester, 'memory');
+    await tap(tester, find.byKey(const ValueKey('check-learning')));
+    expect(h.config.learning, isNull);
+    // Off: no notes in the instruction (only the compute lines and the search's), no note tools.
+    expect(h.config.tools!.keys, isNot(contains('remember_fact')));
+    expect(h.config.systemPrompt, '$computeAllInstruction\n$pictures\n\n$localSearchLine');
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('check-helpers')));
+    expect(h.config.subagents, isNull);
+    // The web: the hosts typed are the policy's list; the switch takes the tool away.
+    expect((h.config.egress! as EgressPolicy).allow, ['en.wikipedia.org', 'api.github.com']);
+    await type(tester, 'input-egressAllow', 'example.com');
+    expect((h.config.egress! as EgressPolicy).allow, ['example.com']);
+    await tap(tester, find.byKey(const ValueKey('check-egress')));
+    expect(h.config.egress, isNull);
+    expect(find.byKey(const ValueKey('input-egressAllow')), findsNothing);
+    await tap(tester, find.byKey(const ValueKey('check-askUser')));
+    expect(h.config.askUser, isNull);
+    await tap(tester, find.byKey(const ValueKey('check-decision')));
+    expect(h.config.decisionModel, isNull);
+  });
+
+  testWidgets('the roles: Fast and Smart as the tiers, escalation from one to the other', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    final tiers = h.config.executorTiers!;
+    expect((tiers[ModelTier.light]! as ProviderModelSpec).model, isNot(isEmpty));
+    expect(tiers.keys, containsAll([ModelTier.light, ModelTier.strong]));
+    expect(
+      (tiers[ModelTier.strong]! as ProviderModelSpec).model,
+      (h.config.planner! as ProviderModelSpec).model,
+    );
+  });
+
+  testWidgets('Advanced: thinking live, the limits in the config', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    final before = h.built.length;
+    await choose(tester, 'select-thinking', 'high');
+    expect(app.controller!.value.thinking, 'high');
+    expect(h.built, hasLength(before), reason: 'thinking is applied live');
+    await choose(tester, 'select-maxTotalTokens', '100k');
+    expect(h.config.limits?.maxTotalTokens, 100000);
+    await choose(tester, 'select-maxToolCalls', '25');
+    expect(h.config.maxToolCalls, 25);
+    await type(tester, 'input-maxIterations', '9');
+    expect(h.config.maxIterations, 9);
+    await type(tester, 'input-maxStepsPerTask', '2');
+    expect(h.config.maxStepsPerTask, 2);
+    await choose(tester, 'select-contextWindowTokens', '32k');
+    expect(h.config.compaction?.contextWindowTokens, 32000);
+    await tap(tester, find.byKey(const ValueKey('check-autoCompact')));
+    expect(h.config.compaction?.auto, isFalse);
+    await tap(tester, find.byKey(const ValueKey('check-fastAnswers')));
+    expect(h.config.replan, isFalse);
+    expect(h.config.synthesize, isFalse);
+  });
+
+  testWidgets('App and data: the chat\'s parts, its language and its look', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    final built = h.built.length;
+    var chat = chatOf(tester);
+    expect(chat.transcript.showThoughts, isTrue);
+    expect(chat.transcript.showToolCalls, isTrue);
+    expect(chat.transcript.showUsage, isTrue);
+    expect(chat.history, isNotNull);
+    expect(chat.showFiles, isTrue);
+    expect(chat.longText?.maxInputChars, 4000);
+    expect(chat.locale, 'en');
+    await openSettings(tester, 'app');
+    // Standard is the look of a first visit.
+    expect(find.byKey(const ValueKey('look-standard')), findsOneWidget);
+    for (final key in [
+      'showThoughts',
+      'showToolCalls',
+      'showUsage',
+      'history',
+      'filesPanel',
+      'messageLimit',
+    ]) {
+      await tap(tester, find.byKey(ValueKey('check-$key')));
+    }
+    await choose(tester, 'select-lang', 'Deutsch');
+    await tap(tester, find.byKey(const ValueKey('look-glass')));
+    expect(app.settings.skin, 'glass');
+    await tap(tester, find.byKey(const ValueKey('look-paper')));
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    chat = chatOf(tester);
+    expect(chat.transcript.showThoughts, isFalse);
+    expect(chat.transcript.showToolCalls, isFalse);
+    expect(chat.transcript.showUsage, isFalse);
+    expect(chat.showTotalUsage, isFalse);
+    expect(chat.history, isNull);
+    expect(chat.showFiles, isFalse);
+    expect(chat.longText, isNull);
+    expect(chat.locale, 'de');
+    expect(chat.preset, 'paper');
+    expect(chat.skin, 'default');
+    expect(chat.theme, 'light');
+    expect(h.built, hasLength(built), reason: 'the chat\'s look builds no agent');
+  });
+
+  testWidgets('skills: switched off, added from a file after a review, removed', (tester) async {
+    final h = await harness(tester);
+    var picked = _pick('tone.md', _toneMd);
+    await pumpApp(tester, h, pickSkillFile: () => picked());
+    expect(h.config.skills?.map((s) => s.name), ['precise-answers']);
+    await openSettings(tester, 'skills');
+    await tap(tester, find.byKey(const ValueKey('skill-precise-answers')));
+    expect(h.config.skills, isNull);
+    await tap(tester, find.byKey(const ValueKey('skill-add')));
+    expect(find.byKey(const ValueKey('skill-review')), findsOneWidget);
+    expect(h.config.skills, isNull, reason: 'nothing added before the review is saved');
+    await tap(tester, find.byKey(const ValueKey('skill-review-save')));
+    expect(h.config.skills?.map((s) => s.name), ['tone']);
+    expect(h.config.skills!.single.content, 'Short answers.');
+    // The same name again: not kept until "Replace" is ticked.
+    await tap(tester, find.byKey(const ValueKey('skill-add')));
+    expect(find.byKey(const ValueKey('skill-draft-replace-0')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('skill-review-save')));
+    expect(find.byKey(const ValueKey('skill-review')), findsOneWidget, reason: 'Add is off');
+    await tap(tester, find.byKey(const ValueKey('skill-review-cancel')));
+    // A file that is no skill is refused in words and changes nothing.
+    picked = _pick('notes.txt', 'hello');
+    await tap(tester, find.byKey(const ValueKey('skill-add')));
+    expect(find.byKey(const ValueKey('skill-error')), findsOneWidget);
+    expect(find.text('Choose a .md, .zip or .skill file.'), findsOneWidget);
+    expect(h.config.skills?.map((s) => s.name), ['tone']);
+    await tap(tester, find.byKey(const ValueKey('skill-delete-tone')));
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    expect(h.config.skills, isNull);
+  });
+
+  testWidgets('reset brings the defaults back', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    await type(tester, 'input-maxIterations', '9');
+    await openSettings(tester, 'app');
+    await tap(tester, find.text('Autopilot'));
+    expect(h.config.maxIterations, 9);
+    await tap(tester, find.byKey(const ValueKey('reset')));
+    expect(app.settings.overrides, isEmpty);
+    expect(h.config.maxIterations, 6);
+    expect(app.controller!.value.approvalMode, 'ask-writes');
+  });
+
+  testWidgets('delete everything: keys, settings, chats and servers leave the device', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openSettings(tester, 'app');
+    await tap(tester, find.text('Autopilot'));
+    await tap(tester, find.byKey(const ValueKey('delete-all')));
+    expect(find.byKey(const ValueKey('confirm-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    await settle(tester);
+    expect(h.vault.raw, isEmpty, reason: 'no key is left');
+    expect(app.settings.overrides, isEmpty);
+    expect(await tester.runAsync(() => StoreRef<String, Object?>('settings').count(h.db)), 0);
+    expect(find.byKey(const ValueKey('start-screen')), findsOneWidget);
+  });
+
+  // The chat's model menu at the BOTTOM of the chat (the app's composer quick menu). Before it
+  // took the app's shape, a model picked there named a static entry ("Gemini 3.1 Pro") while the
+  // agent kept running on the listing's Auto roles (`_roles` won over the choice whenever a
+  // listing was read): the chip said one model, every call went to another.
+  testWidgets('the chat\'s menu: one model for everything, the next run on it, kept', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h);
+    final controller = app.controller;
+    var chip = chatOf(tester).model!;
+    expect(chip.value, Quick.across, reason: 'two providers: Auto across by default');
+    final ids = chip.options.map((o) => o.id).toList();
+    expect(ids.take(2), [Quick.auto, Quick.across]);
+    expect(ids, contains(Quick.all));
+    // A Google model that is none of the roles: it answers everything.
+    final auto = h.config;
+    final rows = [
+      for (final o in chip.options)
+        if (parseQuickId(o.id) case (kind: 'model', :final choice?)) (option: o, choice: choice),
+    ];
+    final roleIds = {
+      for (final spec in [auto.model, auto.planner, ...?auto.executorTiers?.values])
+        (spec! as ProviderModelSpec).model,
+    };
+    final pick = rows.firstWhere(
+      (r) => r.choice.provider == 'google' && !roleIds.contains(r.choice.id),
+    );
+    chip.onSelect!(pick.option.id);
+    await settle(tester);
+    for (final spec in [h.config.model, h.config.planner, h.config.synthesizer]) {
+      final s = spec! as ProviderModelSpec;
+      expect(s.model, pick.choice.id, reason: 'every call on the model chosen');
+      expect(s.providerType, 'google');
+      expect(s.credentialRef, 'google');
+    }
+    expect(h.config.executorTiers, isNull, reason: 'one model: no tiers');
+    expect(app.controller, same(controller), reason: 'the same chat: no new controller');
+    chip = chatOf(tester).model!;
+    expect(chip.value, pick.option.id);
+    expect(chip.label, 'Google AI · ${pick.option.label}');
+    // Another provider's model, with ITS key.
+    final claude = rows.firstWhere((r) => r.choice.provider == 'anthropic');
+    chip.onSelect!(claude.option.id);
+    await settle(tester);
+    final c = h.config.model as ProviderModelSpec;
+    expect(
+      (c.providerType, c.model, c.credentialRef),
+      ('anthropic', claude.choice.id, 'anthropic'),
+    );
+    // Settings → Models says so.
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('single-model')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('screen-close')));
+    // Kept across a restart: the listing too, no request.
+    final requests = h.listings.requests.length;
+    await pumpApp(tester, h);
+    expect((h.config.model as ProviderModelSpec).model, claude.choice.id);
+    expect(chatOf(tester).model!.value, claude.option.id);
+    expect(h.listings.requests.length, requests);
+  });
+
+  testWidgets('the chat\'s menu: Auto and Auto across providers give the roles back', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    final app = await pumpApp(tester, h);
+    final across = h.config;
+    final one = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.kind == 'model');
+    chatOf(tester).model!.onSelect!(one.id);
+    await settle(tester);
+    expect(h.config.executorTiers, isNull);
+    // Auto: the chat provider's own three - Google's, every one with Google's key.
+    chatOf(tester).model!.onSelect!(Quick.auto);
+    await settle(tester);
+    expect(chatOf(tester).model!.value, Quick.auto);
+    expect(chatOf(tester).model!.label, 'Google AI · Auto');
+    final c = h.config;
+    for (final s in [c.model, c.planner, c.synthesizer].cast<ProviderModelSpec>()) {
+      expect((s.providerType, s.credentialRef), ('google', 'google'));
+    }
+    expect((c.planner! as ProviderModelSpec).model, isNot((c.model as ProviderModelSpec).model));
+    // Auto across providers: the roles picked from both, as before the one model.
+    chatOf(tester).model!.onSelect!(Quick.across);
+    await settle(tester);
+    expect(chatOf(tester).model!.value, Quick.across);
+    String ids(AgentConfig c) => [
+      for (final s in [c.model, c.planner, c.synthesizer]) (s! as ProviderModelSpec).model,
+    ].join(',');
+    expect(ids(h.config), ids(across));
+    // "All models…" opens the roles.
+    chatOf(tester).model!.onSelect!(Quick.all);
+    await settle(tester);
+    expect(app.screens, ['tiers']);
+  });
+
+  testWidgets('the chat\'s menu: your own server, and back to a provider\'s model', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    final chip = chatOf(tester).model!;
+    expect(chip.options.map((o) => o.id), contains(ownServerModelOptionId));
+    expect(chip.options.map((o) => o.id), isNot(contains('anthropic')), reason: 'not connected');
+    chip.onSelect!(ownServerModelOptionId);
+    await settle(tester);
+    expect(app.choice.id, ownServerModelOptionId);
+    // No address yet: the chat stays on Google's Auto, and the chip says so.
+    expect(chatOf(tester).model!.value, Quick.auto);
+    final one = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.kind == 'model');
+    chatOf(tester).model!.onSelect!(one.id);
+    await settle(tester);
+    expect(app.choice.id, 'google', reason: 'the chat goes back to the provider');
+    expect((h.config.model as ProviderModelSpec).model, parseQuickId(one.id)!.choice!.id);
+  });
+
+  testWidgets('a region: Qwen\'s key and calls go to the region chosen', (tester) async {
+    // Qwen alone (with a second provider, Auto across may pick the other's models).
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('provider-qwen')));
+    await choose(tester, 'key-region', 'China (Beijing)');
+    await connectKey(tester, 'test-qwen');
+    expect(app.choice.regions, {'qwen': 'cn'});
+    expect(h.listings.requests.where((r) => r.key == 'test-qwen').map((r) => r.host).toSet(), {
+      Uri.parse(regionBaseUrl('qwen', 'cn')).host,
+    }, reason: 'the key checked at its region only');
+    final model = h.config.model as ProviderModelSpec;
+    expect(model.providerType, 'qwen');
+    expect(model.baseURL, regionBaseUrl('qwen', 'cn'));
+    final binding = (await tester.runAsync(h.keys.bindings))!.firstWhere((b) => b.ref == 'qwen');
+    expect(binding.origin, Uri.parse(regionBaseUrl('qwen', 'cn')).origin);
+  });
+
+  testWidgets('a model on this device: the scripted runtime, one direct step', (tester) async {
+    final h = await harness(tester);
+    final device = LocalModelController('tiny', createOnDeviceEngine(FakeHost()));
+    addTearDown(device.dispose);
+    final app = await pumpApp(tester, h, device: device);
+    await openConnect(tester, 'device');
+    expect(find.text('Start the built-in model'), findsOneWidget);
+    final before = h.built.length;
+    await tap(tester, find.text('Start the built-in model'));
+    await settle(tester);
+    expect(h.built.length, greaterThan(before));
+    expect(h.config.model, same(device.model));
+    expect(h.config.planning, isFalse);
+    expect(h.config.subagents, isNull);
+    expect(h.config.executorTiers, isNull);
+    expect(app.choice.id, deviceModelOptionId);
+  });
+
+  testWidgets(
+    'the models on this device: the picker on its Connect screen, the loaded one the chat',
+    (tester) async {
+      final h = await harness(tester);
+      final smol = curatedDeviceModels[0];
+      final host = FakeHost()
+        ..disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
+      final models = DeviceModels(host: host);
+      addTearDown(models.dispose);
+      await pumpApp(tester, h, size: const Size(320, 640), models: models);
+      await openConnect(tester, 'device');
+      expect(find.text('API key'), findsNothing, reason: 'no key for a model on the device');
+      expect(find.text('Models on this device'), findsOneWidget);
+      expect(host.loads, isEmpty, reason: 'opening the screen loads nothing');
+      final before = h.built.length;
+      await tap(tester, find.text('Load'));
+      await settle(tester);
+      expect(h.built.length, greaterThan(before));
+      expect(h.config.model, same(models.device.model));
+      expect(selectToolMode(models.device.model!), 'prompted');
+      expect(h.config.planning, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('the empty chat: three things to try, each sent; a failure in the app\'s words', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    expect(find.text('How can I help?'), findsOneWidget);
+    for (final words in chatSuggestions) {
+      expect(find.text(words), findsOneWidget);
+    }
+    final c = chatOf(tester).controller;
+    expect(c.value.isReady, isTrue);
+    await tap(tester, find.byKey(const ValueKey('try-0')));
+    // The first message to Google: the consent first (`privacy_test.dart`).
+    expect(find.byKey(const ValueKey('consent-dialog')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('consent-continue')));
+    // The provider is not reachable from a test (every request answers 400): the run fails.
+    for (var i = 0; i < 20 && c.value.isRunning; i++) {
+      await settle(tester);
+    }
+    expect(find.text(chatSuggestions[0]), findsOneWidget, reason: 'sent as the message');
+    expect(find.text('How can I help?'), findsNothing);
+    final failed = c.value.messages.lastWhere((m) => !m.isUser);
+    expect(failed.error, isTrue);
+    final said = find.byKey(ValueKey('run-error-${failed.id}'));
+    expect(said, findsOneWidget);
+    expect(tester.widget<Text>(said).data, startsWith('The answer could not be finished.'));
+    expect(find.textContaining('Error: '), findsNothing, reason: 'never the raw text');
+    expect(tester.takeException(), isNull);
+    // The model calls' own time limits run out with the test's clock.
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets(
+    'a model the free key cannot use (Gemini\'s 429, limit 0): said as the app says it, asked once',
+    (tester) async {
+      final h = await harness(tester);
+      final gemini = ScriptedGemini(refused: {'gemini-4-carbon'});
+      final app = await pumpApp(tester, h, modelClient: gemini.client);
+      expect((h.config.planner as ProviderModelSpec).model, 'gemini-4-carbon');
+      final c = chatOf(tester).controller;
+      final failed = await runTo(tester, c, 'What is the capital of France?');
+      await settle(tester);
+      expect(failed.error, isTrue);
+      // GUARD: no retry of a quota that is zero - the planner's call and its prompted salvage,
+      // as the app's two (the core used to ask six times, 2 s and 4 s apart: 14 s for nothing).
+      expect(gemini.callsTo('gemini-4-carbon'), 2);
+      expect(gemini.calls.map((x) => x.stage).toSet(), {'planner'});
+      // GUARD: the app's words, the model and its role named - in place of the general sentence.
+      expect(find.text('Gemini 4 Carbon (Smart) is not available with this key.'), findsOneWidget);
+      expect(find.byKey(ValueKey('run-error-${failed.id}')), findsNothing);
+      // Never the provider's text, on the screen or in what the chat keeps.
+      expect(find.textContaining('quota'), findsNothing);
+      expect(failed.content, isNot(contains('quota')));
+      expect(failed.content, contains('not available with this key [provider google 429'));
+      // The way out: the roles, to choose another model.
+      await tap(tester, find.byKey(const ValueKey('model-unavailable-choose')));
+      expect(app.screens, ['tiers']);
+      expect(tester.takeException(), isNull);
+      // The model calls' own time limits run out with the test's clock.
+      await tester.pump(const Duration(minutes: 3));
+    },
+  );
+
+  testWidgets('an ordinary rate limit is still asked again, and said in the general words', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini(limited: {'gemini-4-carbon'});
+    await pumpApp(tester, h, modelClient: gemini.client);
+    final c = chatOf(tester).controller;
+    final failed = await runTo(tester, c, 'What is the capital of France?');
+    await settle(tester);
+    expect(failed.error, isTrue);
+    // GUARD: a quota above zero is not "unavailable": the core's retry rule (two more tries)
+    // for the planner's call and again for its salvage.
+    expect(gemini.callsTo('gemini-4-carbon'), 6);
+    expect(find.byKey(const ValueKey('model-unavailable')), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(ValueKey('run-error-${failed.id}'))).data,
+      startsWith('The answer could not be finished.'),
+    );
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('a role the key cannot use while the run goes on: said above the answer', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    final gemini = ScriptedGemini(refused: {'gemini-4-neon'});
+    await pumpApp(tester, h, modelClient: gemini.client, size: const Size(1280, 900));
+    final c = chatOf(tester).controller;
+    final answer = await runTo(tester, c, 'What is the capital of France?');
+    await settle(tester);
+    expect(answer.error, isFalse);
+    expect(answer.content, contains('Paris'));
+    // Asked once; the step went on on the stronger model (the core's escalation).
+    expect(gemini.callsTo('gemini-4-neon'), 1);
+    expect(find.text('Gemini 4 Neon (Balanced) is not available with this key.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('model-unavailable-choose')), findsOneWidget);
+    // The next run starts clean: nothing of this one under its answer.
+    gemini.refused.clear();
+    await runTo(tester, c, 'And of Italy?');
+    await settle(tester);
+    expect(find.byKey(const ValueKey('model-unavailable')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(minutes: 3));
+  });
+
+  testWidgets('Settings → Memory: a note told, a refused one said, deleted; the agent reads them', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    await pumpApp(tester, h);
+    await openSettings(tester, 'memory');
+    expect(find.text('Remember between chats'), findsOneWidget);
+    expect(find.text('Notes: 0 of 100'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('memory-add')));
+    await type(tester, 'memory-add-input', 'my card 4111 1111 1111 1111');
+    await tap(tester, find.byKey(const ValueKey('memory-add-save')));
+    expect(find.text('This looks like a card number. Memory never keeps one.'), findsOneWidget);
+    await type(tester, 'memory-add-input', 'I use metric units');
+    await tap(tester, find.byKey(const ValueKey('memory-add-save')));
+    expect(find.text('I use metric units'), findsOneWidget);
+    expect(find.textContaining('Told by you'), findsOneWidget);
+    // The form stays open for the next note, its field cleared (the app's `AddNote`).
+    expect(find.byKey(const ValueKey('memory-add-input')), findsOneWidget);
+    expect(find.text('Notes: 1 of 100'), findsOneWidget);
+    // The agent is built again on the new instruction (between runs).
+    expect(h.config.systemPrompt, contains('- I use metric units'));
+    expect(find.text('Lessons: 0 of 50'), findsOneWidget);
+    // Edit in place, through the same checks: a key refused, a correction kept.
+    Finder byPrefix(String prefix) => find.byWidgetPredicate(
+      (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(prefix),
+    );
+    await tap(tester, byPrefix('memory-edit-'));
+    final edit = byPrefix('memory-edit-input-');
+    await tester.enterText(
+      find.descendant(of: edit, matching: find.byType(TextField)),
+      'sk-${'q7Wx' * 10}',
+    );
+    await settle(tester);
+    await tap(tester, byPrefix('memory-edit-save-'));
+    expect(
+      find.text('This looks like a password or a key. Memory never keeps one.'),
+      findsOneWidget,
+    );
+    await tester.enterText(
+      find.descendant(of: byPrefix('memory-edit-input-'), matching: find.byType(TextField)),
+      'I use metric units and Celsius',
+    );
+    await settle(tester);
+    await tap(tester, byPrefix('memory-edit-save-'));
+    expect(find.text('I use metric units and Celsius'), findsOneWidget);
+    expect(h.config.systemPrompt, contains('- I use metric units and Celsius'));
+    await tap(
+      tester,
+      find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('memory-delete-'),
+      ),
+    );
+    expect(find.text('I use metric units'), findsNothing);
+    expect(h.config.systemPrompt, isNot(contains('metric')));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the settings and the model are kept across a restart', (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(ref: 'anthropic', providerType: 'anthropic', apiKey: 'test-anthropic');
+    await pumpApp(tester, h);
+    final claude = chatOf(
+      tester,
+    ).model!.options.firstWhere((o) => parseQuickId(o.id)?.choice?.provider == 'anthropic');
+    chatOf(tester).model!.onSelect!(claude.id);
+    await settle(tester);
+    await openSettings(tester, 'models');
+    await tap(tester, find.byKey(const ValueKey('check-helpers')));
+    await tap(tester, find.text('Advanced'));
+    await type(tester, 'input-maxIterations', '9');
+    await openSettings(tester, 'app');
+    await choose(tester, 'select-lang', 'Deutsch');
+    await tester.pumpWidget(const SizedBox());
+    h.built.clear();
+    final again = await pumpApp(tester, h);
+    expect(chatOf(tester).model!.value, claude.id);
+    expect(again.settings.maxIterations, 9);
+    expect(again.settings.helpers, isFalse);
+    expect(chatOf(tester).locale, 'de');
+    expect((h.config.model as ProviderModelSpec).providerType, 'anthropic');
+    expect(h.config.maxIterations, 9);
+    expect(h.config.subagents, isNull);
+  });
+
+  testWidgets('a server: its address connects the chat; what it decides says so', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openConnect(tester, 'backend');
+    await type(tester, 'backend', 'ftp://agents.example');
+    await tap(tester, find.text('Connect'));
+    expect(app.controller, isA<LocalAgentController>(), reason: 'not an http(s) address');
+    await type(tester, 'backend', 'https://agents.example/api');
+    await tap(tester, find.text('Connect'));
+    expect(app.controller, isA<RemoteAgentController>());
+    expect(app.screens, isEmpty, reason: 'connected: the chat');
+    // What the server decides stays in its place and says so.
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('tiers-by-server')), findsOneWidget);
+    expect(find.byKey(const ValueKey('check-helpers')), findsNothing);
+    expect(find.text('Set by the server.'), findsNWidgets(2));
+    await tap(tester, find.text('Advanced'));
+    expect(find.byKey(const ValueKey('select-thinking')), findsOneWidget);
+    expect(find.byKey(const ValueKey('select-maxTotalTokens')), findsNothing);
+    for (final tab in ['memory', 'skills', 'mcp']) {
+      await openSettings(tester, tab);
+      expect(find.text('Set by the server.'), findsOneWidget, reason: tab);
+    }
+    expect(find.byKey(const ValueKey('mcp-by-server')), findsOneWidget);
+    expect(find.byType(McpServersPanel), findsNothing);
+    await openSettings(tester, 'app');
+    expect(find.byKey(const ValueKey('group-consent')), findsOneWidget);
+    expect(find.byKey(const ValueKey('check-orchestrate')), findsNothing);
+    expect(find.byKey(const ValueKey('check-filesPanel')), findsNothing);
+    expect(find.byKey(const ValueKey('chatui-by-server')), findsOneWidget);
+  });
+
+  testWidgets('a server: http only on this computer', (tester) async {
+    final h = await harness(tester);
+    final app = await pumpApp(tester, h);
+    await openConnect(tester, 'backend');
+    await type(tester, 'backend', 'http://agents.example/api');
+    await tap(tester, find.text('Connect'));
+    expect(app.controller, isA<LocalAgentController>(), reason: 'a token would go in the clear');
+    expect(find.textContaining('http only for this computer'), findsOneWidget);
+    await type(tester, 'backend', 'http://127.0.0.1:8787');
+    await tap(tester, find.text('Connect'));
+    expect(app.controller, isA<RemoteAgentController>());
+  });
+
+  testWidgets('a server\'s token: in the vault, in the header, nowhere else', (tester) async {
+    final h = await harness(tester);
+    final seen = <http.BaseRequest>[];
+    final client = MockClient((request) async {
+      seen.add(request);
+      return http.Response('{"error":{"code":"unauthorized","message":"no"}}', 401);
+    });
+    final app = await pumpApp(tester, h, remoteClient: client);
+    await openConnect(tester, 'backend');
+    const url = 'https://agents.example/api';
+    await type(tester, 'backend', url);
+    // The token is typed into the page, like a key.
+    await tester.enterText(
+      find.descendant(of: find.byType(ApiKeyForm), matching: find.byType(TextField)),
+      fakeToken,
+    );
+    await tester.pump();
+    await tap(tester, find.text('Save'));
+    expect(h.vault.raw.values.join('\n'), contains(fakeToken), reason: 'the vault has it');
+    await tap(tester, find.text('Connect'));
+    final remote = app.controller! as RemoteAgentController;
+    await tester.runAsync(() async {
+      try {
+        await remote.run('hello');
+      } on Object catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await settle(tester);
+    expect(seen, isNotEmpty);
+    for (final request in seen) {
+      expect(request.headers['authorization'], 'Bearer $fakeToken');
+      expect('${request.url}', isNot(contains(fakeToken)), reason: 'never in the address');
+    }
+    expect(await tester.runAsync(h.dump), isNot(contains(fakeToken)), reason: 'the database');
+    expect(h.logs.join('\n'), isNot(contains(fakeToken)), reason: 'the log');
+    expect('${remote.value.error}', isNot(contains(fakeToken)));
+    expect(find.textContaining(fakeToken, findRichText: true), findsNothing, reason: 'the screen');
+    for (final field in tester.widgetList<EditableText>(find.byType(EditableText))) {
+      expect(field.controller.text, isNot(contains(fakeToken)));
+    }
+  });
+
+  testWidgets('a server\'s token goes to its own server only', (tester) async {
+    final h = await harness(tester);
+    await h.keys.saveKey(
+      ref: serverCredentialRef,
+      providerType: serverCredentialType,
+      baseURL: 'https://agents.example/api',
+      apiKey: fakeToken,
+    );
+    final seen = <http.BaseRequest>[];
+    final client = MockClient((request) async {
+      seen.add(request);
+      return http.Response('{}', 500);
+    });
+    final app = await pumpApp(tester, h, remoteClient: client);
+    await openConnect(tester, 'backend');
+    await type(tester, 'backend', 'https://other.example/api');
+    await tap(tester, find.text('Connect'));
+    final remote = app.controller! as RemoteAgentController;
+    await tester.runAsync(() async {
+      try {
+        await remote.run('hello');
+      } on Object catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    expect(seen, isNotEmpty);
+    for (final request in seen) {
+      expect(request.headers.containsKey('authorization'), isFalse);
+    }
+  });
+
+  testWidgets('a server: the session last open is asked for again', (tester) async {
+    final h = await harness(tester);
+    const url = 'https://agents.example/api';
+    await tester.runAsync(
+      () => SettingsStore(h.db).saveModel(
+        const ModelChoice(id: serverModelOptionId, backend: url, sessions: {url: 'sess-1'}),
+      ),
+    );
+    final seen = <String>[];
+    final client = MockClient((request) async {
+      seen.add(request.url.path);
+      return http.Response('{}', 500);
+    });
+    final app = await pumpApp(tester, h, remoteClient: client);
+    await openConnect(tester, 'backend');
+    await tap(tester, find.text('Connect'));
+    expect(app.controller, isA<RemoteAgentController>());
+    await settle(tester);
+    expect(seen.where((p) => p.contains('/sessions/sess-1/')), isNotEmpty);
+  });
+
+  testWidgets('every feature of the chat has a switch in its tab that takes it away', (
+    tester,
+  ) async {
+    final h = await harness(tester);
+    // A server of the person's with a rule for one of its tools: the rule is in the agent's
+    // consent gate while MCP is on.
+    final servers = McpServers(
+      vault: MemoryVaultForTests(),
+      redirectUrl: 'dudkoagent://oauth',
+      httpClient: MockClient((_) async => http.Response('', 500)),
+    );
+    await tester.runAsync(() async {
+      try {
+        await servers.add(
+          const McpServerSpec(
+            name: 'notes',
+            url: 'https://mcp.example/mcp',
+            toolPermissions: {'notes__write': ToolPermission.ask},
+          ),
+        );
+      } on Object catch (_) {}
+    });
+    await pumpApp(tester, h, size: const Size(1280, 800), servers: servers);
+    expect(h.config.toolApproval?.rules?.keys, contains('notes__write'));
+    await openSettings(tester, 'models');
+    await tap(tester, find.text('Advanced'));
+    await choose(tester, 'select-maxTotalTokens', '20k');
+    var chat = chatOf(tester);
+    expect(chat.showThinking, isTrue);
+    expect(chat.textOnly, isFalse);
+    expect(chat.showMic, isTrue);
+    expect(chat.showCommands, isTrue);
+    expect(chat.commands.map((c) => c.name), contains('orchestrate'));
+    expect(chat.showContext, 20000);
+    expect(chat.mcp, isNotNull);
+    expect(chat.showApps, isTrue);
+    final built = h.built.length;
+    await openSettings(tester, 'app');
+    for (final key in [
+      'thinkingChip',
+      'attachments',
+      'dictation',
+      'commands',
+      'orchestrate',
+      'contextMeter',
+    ]) {
+      await tap(tester, find.byKey(ValueKey('check-$key')));
+    }
+    await openSettings(tester, 'mcp');
+    expect(find.byType(McpServersPanel), findsOneWidget);
+    // The app's lead and its words for the form (English).
+    expect(find.byKey(const ValueKey('mcp-lead')), findsOneWidget);
+    final list = find.descendant(
+      of: find.byType(McpServersPanel),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('mcp-add-open')),
+      200,
+      scrollable: list.first,
+    );
+    await tap(tester, find.byKey(const ValueKey('mcp-add-open')));
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('mcp-save')),
+      200,
+      scrollable: list.first,
+    );
+    expect(find.text('Address'), findsOneWidget);
+    expect(find.text('Name (optional)'), findsOneWidget);
+    expect(find.text('Connect'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('mcp-cancel')));
+    await tap(tester, find.byKey(const ValueKey('check-mcpApps')));
+    chat = chatOf(tester);
+    expect(chat.showThinking, isFalse);
+    expect(chat.textOnly, isTrue);
+    expect(chat.showMic, isFalse);
+    expect(chat.speech, isNull);
+    expect(chat.showCommands, isFalse);
+    expect(chat.commands, isEmpty);
+    expect(chat.showContext, isNull);
+    expect(chat.showApps, isFalse);
+    expect(h.built.length, built, reason: 'the chat\'s parts: the agent is not built again');
+    // MCP off: no questions, no panel, and the agent is built without its servers.
+    await tap(tester, find.byKey(const ValueKey('check-mcp')));
+    chat = chatOf(tester);
+    expect(chat.mcp, isNull);
+    expect(find.byType(McpServersPanel), findsNothing);
+    expect(find.byKey(const ValueKey('check-mcpApps')), findsNothing);
+    expect(h.built.length, built + 1);
+    expect(h.config.toolApproval?.rules?.keys ?? const <String>[], isNot(contains('notes__write')));
+  });
+
+  // ── the roles, from the providers' own listings ───────────────────────────
+
+  Future<RolePicks> picksOf(Harness h, String provider, String key) async {
+    final listing = await listModels(
+      provider,
+      ListingConfig(
+        enabled: {provider},
+        credentials: MapCredentialStore({provider: key}),
+        client: h.listings.client,
+      ),
+    );
+    return providerPicks(provider, listing.models)!;
+  }
+
+  testWidgets('GUARD: a key the provider refuses is said in words and never stored', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('provider-google')));
+    // Nothing typed: the field asks for it, nothing is sent.
+    await tap(tester, find.byKey(const ValueKey('key-connect')));
+    expect(find.text('Fill in this field.'), findsOneWidget);
+    expect(h.listings.requests, isEmpty);
+    await connectKey(tester, 'bad-key-${'x' * 8}', start: false);
+    expect(
+      find.text('The provider did not accept the key (401). Check that it was copied whole.'),
+      findsOneWidget,
+    );
+    expect(h.vault.raw, isEmpty, reason: 'a refused key never reaches the vault');
+    expect(await tester.runAsync(h.dump), isNot(contains('model_listings')));
+    expect(app.screens, ['connect'], reason: 'the form stays, with the error');
+    // The key went to Google only, in its header.
+    expect(h.listings.requests.map((r) => r.host).toSet(), {'generativelanguage.googleapis.com'});
+  });
+
+  testWidgets('a key checked by its listing: stored, the roles screen, the roles in the config', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h, size: const Size(1280, 1800));
+    await tap(tester, find.byKey(const ValueKey('provider-google')));
+    // No provider yet: no chat to close back to - Back only (the app's ScreenHead).
+    expect(find.byKey(const ValueKey('screen-close')), findsNothing);
+    expect(find.byKey(const ValueKey('screen-back')), findsOneWidget);
+    // The key is hidden until the eye shows it.
+    await type(tester, 'key-input', fakeKey);
+    expect(tester.widget<TextField>(find.byType(TextField).first).obscureText, isTrue);
+    await tap(tester, find.byKey(const ValueKey('key-reveal')));
+    expect(tester.widget<TextField>(find.byType(TextField).first).obscureText, isFalse);
+    await tap(tester, find.byKey(const ValueKey('key-connect')));
+    expect(app.screens, ['tiers'], reason: 'where a connected key lands');
+    expect(h.vault.raw.values.join(), contains(fakeKey));
+    final picks = (await tester.runAsync(() => picksOf(h, 'google', fakeKey)))!;
+    for (final t in tiers) {
+      expect(
+        tester.widget<Text>(find.byKey(ValueKey('tier-model-$t'))).data,
+        picks[t].model.label,
+        reason: t,
+      );
+    }
+    expect(find.text('Start chatting'), findsOneWidget);
+    expect(find.byKey(const ValueKey('listing-google')), findsOneWidget);
+    expect(find.byKey(const ValueKey('screen-close')), findsOneWidget);
+    // "Fine-tune <model>" opens that model's fine settings; Back returns to the roles.
+    expect(find.text('Fine-tune ${picks.smart.model.label}'), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('tune-smart')));
+    expect(app.screens, ['tiers', 'tune']);
+    expect(find.text('Fine settings'), findsOneWidget);
+    expect(find.text(picks.smart.model.label.toUpperCase()), findsOneWidget);
+    expect(find.text('GOOGLE AI'), findsOneWidget);
+    // Every field on Auto, each saying what Auto gives; nothing to reset yet.
+    for (final f in ['window', 'thinking', 'cap', 'tools']) {
+      expect(find.byKey(ValueKey('tune-$f')), findsOneWidget, reason: f);
+    }
+    expect(find.byKey(const ValueKey('tune-reset-all')), findsNothing);
+    // A number that is not one, or out of its bounds, is refused in words and not kept.
+    await type(tester, 'window-input', 'lots');
+    await tap(tester, find.byKey(const ValueKey('window-save')));
+    expect(find.text('Type a whole number.'), findsOneWidget);
+    await type(tester, 'window-input', '100');
+    await tap(tester, find.byKey(const ValueKey('window-save')));
+    expect(find.text('Use a number from 2,048 to 10,000,000.'), findsOneWidget);
+    expect(app.listings.tunings, isEmpty);
+    // A window and an output cap saved: kept, "Reset to Auto" beside them.
+    await type(tester, 'window-input', '50,000');
+    await tap(tester, find.byKey(const ValueKey('window-save')));
+    await type(tester, 'outputCap-input', '4096');
+    await tap(tester, find.byKey(const ValueKey('outputCap-save')));
+    final key = 'google|${picks.smart.model.id}';
+    expect(app.listings.tunings[key]?.toJson(), {'window': 50000, 'outputCap': 4096});
+    expect(find.byKey(const ValueKey('window-reset')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tune-reset-all')), findsOneWidget);
+    // Thinking: a level, then a token budget with its own field.
+    await choose(tester, 'thinking-select', 'Low');
+    expect(app.listings.tunings[key]?.thinking, 'low');
+    await choose(tester, 'thinking-select', 'A token budget');
+    expect(app.listings.tunings[key]?.toJson()['thinking'], {'budget': 8000});
+    expect(find.byKey(const ValueKey('tune-budget')), findsOneWidget);
+    await choose(tester, 'thinking-select', 'Auto');
+    expect(app.listings.tunings[key]?.thinking, isNull);
+    await tap(tester, find.byKey(const ValueKey('screen-back')));
+    expect(app.screens, ['tiers']);
+    await tap(tester, find.byKey(const ValueKey('roles-continue')));
+    expect(app.screens, isEmpty);
+    // Balanced runs the steps, Smart plans and answers, Fast and Smart are the tiers.
+    final c = h.config;
+    expect((c.model as ProviderModelSpec).model, picks.medium.model.id);
+    expect((c.planner! as ProviderModelSpec).model, picks.smart.model.id);
+    expect((c.synthesizer! as ProviderModelSpec).model, picks.smart.model.id);
+    if (picks.distinct > 1) {
+      expect((c.executorTiers![ModelTier.light]! as ProviderModelSpec).model, picks.cheap.model.id);
+      expect(
+        (c.executorTiers![ModelTier.strong]! as ProviderModelSpec).model,
+        picks.smart.model.id,
+      );
+    }
+    for (final spec in [c.model, c.planner, c.synthesizer]) {
+      expect((spec! as ProviderModelSpec).credentialRef, 'google');
+    }
+    // The Smart model's fine settings reach the stages it runs: its output cap, and the run's
+    // window is never over the one typed.
+    expect(c.limits?.perCall?.planner, 4096);
+    expect(c.limits?.perCall?.synthesizer, 4096);
+    expect(c.compaction?.contextWindowTokens, lessThanOrEqualTo(50000));
+    expect(c.stageThinking, isNull, reason: 'thinking went back to Auto');
+    // Settings → Models: the In use card names the three; a role chosen by hand reaches the
+    // config, and Automatic gives it back.
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('in-use-roles')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('roles-open')));
+    final other = picks.cheap.model;
+    await choose(tester, 'tier-select-smart', other.label);
+    expect((h.config.planner! as ProviderModelSpec).model, other.id);
+    expect(find.textContaining('your choice'), findsWidgets);
+    await choose(tester, 'tier-select-smart', 'Automatic');
+    expect((h.config.planner! as ProviderModelSpec).model, picks.smart.model.id);
+    // The choice is kept across a restart (the listing too: no request).
+    await choose(tester, 'tier-select-smart', other.label);
+    final before = h.listings.requests.length;
+    await pumpApp(tester, h, size: const Size(1280, 1800));
+    expect((h.config.planner! as ProviderModelSpec).model, other.id);
+    expect(h.listings.requests.length, before);
+  });
+
+  testWidgets('two providers: Auto across, each call with its own key, a provider\'s models', (
+    tester,
+  ) async {
+    final h = await harness(tester, googleKey: false);
+    final app = await pumpApp(tester, h);
+    await tap(tester, find.byKey(const ValueKey('provider-google')));
+    await connectKey(tester, fakeKey);
+    await openConnect(tester, 'anthropic');
+    await connectKey(tester, 'test-anthropic', start: false);
+    expect(app.screens, ['settings', 'tiers']);
+    // With a second provider "Auto across providers" is on by default.
+    expect(find.byKey(const ValueKey('across')), findsOneWidget);
+    final across = tester.widget<AppSwitch>(
+      find.descendant(of: find.byKey(const ValueKey('across')), matching: find.byType(AppSwitch)),
+    );
+    expect(across.value, isTrue);
+    await tap(tester, find.byKey(const ValueKey('roles-continue')));
+    final c = h.config;
+    final specs = [c.model, c.planner, c.synthesizer, ...?c.executorTiers?.values];
+    for (final s in specs.cast<ProviderModelSpec>()) {
+      // Every model with ITS provider's key: never a key on another provider's model.
+      expect(s.credentialRef, s.providerType == 'anthropic' ? 'anthropic' : 'google');
+    }
+    // A provider's own models: its card's Models; a role on the other says which.
+    await openSettings(tester, 'models');
+    expect(find.byKey(const ValueKey('provider-models-google')), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('models-anthropic')));
+    expect(find.text('Anthropic models'), findsOneWidget);
+    expect(find.text('Roles across all providers'), findsOneWidget);
+    // Removing a key takes its listing with it; the roles are the other provider's again.
+    await openSettings(tester, 'providers');
+    await tap(tester, find.byKey(const ValueKey('remove-key-anthropic')));
+    await tap(tester, find.byKey(const ValueKey('confirm-yes')));
+    expect(await tester.runAsync(h.dump), isNot(contains('claude-')));
+  });
+
+  for (final size in const [Size(320, 640), Size(390, 844), Size(1280, 800)]) {
+    testWidgets('no overflow, no sideways scroll at ${size.width.round()} px', (tester) async {
+      final h = await harness(tester, googleKey: false);
+      // Every layout error, in words (an overflow names its widget).
+      final problems = <String>[];
+      final report = FlutterError.onError;
+      FlutterError.onError = (details) => problems.add('$details');
+      addTearDown(() => FlutterError.onError = report);
+      final app = await pumpApp(
+        tester,
+        h,
+        size: size,
+        pickSkillFile: _pick('tone.md', _toneMd),
+        saveBackup: (_, _) async => true,
+        pickBackup: () async => null,
+      );
+      void inside(String where) {
+        for (final finder in [find.byType(AppCard), find.byType(ProviderCard)]) {
+          for (final e in finder.evaluate()) {
+            final box = e.renderObject! as RenderBox;
+            if (!box.attached || !box.hasSize) continue;
+            final left = box.localToGlobal(Offset.zero).dx;
+            expect(left, greaterThanOrEqualTo(-0.5), reason: where);
+            expect(left + box.size.width, lessThanOrEqualTo(size.width + 0.5), reason: where);
+          }
+        }
+      }
+
+      inside('start');
+      await tap(tester, find.byKey(const ValueKey('provider-qwen')));
+      inside('connect');
+      await tap(tester, find.byKey(const ValueKey('screen-back')));
+      await tap(tester, find.byKey(const ValueKey('provider-google')));
+      await connectKey(tester, fakeKey);
+      expect(app.screens, isEmpty);
+      for (final tab in ['providers', 'models', 'memory', 'skills', 'mcp', 'app']) {
+        await openSettings(tester, tab);
+        if (tab == 'models') await tap(tester, find.text('Advanced'));
+        if (tab == 'skills') await tap(tester, find.byKey(const ValueKey('skill-add')));
+        inside(tab);
+      }
+      // The backup's two dialogs.
+      await tap(tester, find.byKey(const ValueKey('backup-open')));
+      await tester.enterText(_secret('backup-passphrase'), 'a' * 40);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('backup-dialog')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('dialog-close')));
+      await tap(tester, find.byKey(const ValueKey('restore-open')));
+      expect(find.byKey(const ValueKey('restore-dialog')), findsOneWidget);
+      await tap(tester, find.byKey(const ValueKey('dialog-close')));
+      FlutterError.onError = report;
+      expect(problems, isEmpty);
+    });
+  }
+
+  // The chat's header at a phone's width with the longest it carries: a model on this device
+  // loaded (its long name in the chip), the saved chats, the files, the gear - and after an answer
+  // its total. The package's header gives way part by part (`AgentChat`'s header row).
+  // (844 px tall at both widths: the header is the subject, and the first message's consent
+  // dialog then shows its Continue without a scroll.)
+  for (final size in const [Size(320, 844), Size(390, 844)]) {
+    testWidgets(
+      'a model on this device and an answer: the header fits at ${size.width.round()} px',
+      (tester) async {
+        final h = await harness(tester);
+        final smol = curatedDeviceModels[0];
+        final host = FakeHost()
+          ..disk[smol.id] = DeviceModelOnDisk(DeviceModelPresence.ready, smol.bytes);
+        final models = DeviceModels(host: host);
+        addTearDown(models.dispose);
+        final problems = <String>[];
+        final report = FlutterError.onError;
+        FlutterError.onError = (details) => problems.add('$details');
+        addTearDown(() => FlutterError.onError = report);
+        final app = await pumpApp(tester, h, size: size, models: models);
+        await openConnect(tester, 'device');
+        await tap(tester, find.text('Load'));
+        await settle(tester);
+        for (var i = 0; i < 5 && app.screens.isNotEmpty; i++) {
+          await tap(tester, find.byKey(const ValueKey('screen-back')));
+        }
+        // Where a part of the header is out of its pill, in words (checked after the handler is
+        // given back: an `expect` before that hides the overflow's own report).
+        final edges = <String>[];
+        void fits(String where) {
+          final header = tester.getRect(find.byKey(const ValueKey('chat-header')));
+          if (header.left < -0.5 || header.right > size.width + 0.5) {
+            edges.add('$where: the header $header');
+          }
+          for (final key in ['history-toggle', 'open-settings']) {
+            final r = tester.getRect(find.byKey(ValueKey(key)));
+            if (r.right > header.right + 0.5) edges.add('$where: $key $r');
+          }
+        }
+
+        fits('loaded');
+        final c = chatOf(tester).controller;
+        final answer = await runTo(tester, c, 'Hello');
+        await settle(tester);
+        fits('after an answer');
+        FlutterError.onError = report;
+        expect(h.config.model, same(models.device.model));
+        expect(answer.error, isFalse);
+        expect(c.value.totalUsage.isEmpty, isFalse, reason: 'the total the header shows');
+        expect(edges, isEmpty);
+        expect(problems, isEmpty);
+        await tester.pump(const Duration(minutes: 3));
+      },
+    );
+  }
+}
+
+Finder _secret(String key) =>
+    find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EditableText));
+
+const _toneMd = '---\nname: tone\ndescription: Be brief.\n---\nShort answers.';
+
+PickSkillFile _pick(String name, String text) {
+  final bytes = Uint8List.fromList(utf8.encode(text));
+  return () async => PickedSkillFile(name: name, length: bytes.length, read: () async => bytes);
+}
+
+/// A PDF engine that reads a long document (over the 40,000 characters a message takes).
+class _PdfPages implements PdfTextEngine {
+  @override
+  Future<PdfPages> read(Uint8List bytes, {required int maxPages}) async =>
+      (pageCount: 1, pages: ['w' * 45000]);
+}

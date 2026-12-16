@@ -26,7 +26,7 @@ jobs:
   checks:
     name: Checks (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
-    # The site's build compiles the Flutter demo (apps/site/scripts/flutter-demo.mjs): a few
+    # The site's build compiles the Flutter app (apps/site/scripts/flutter-app.mjs): a few
     # minutes more than the JavaScript alone.
     timeout-minutes: 25
     strategy:
@@ -42,7 +42,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
-      # The site's build needs Flutter (the Flutter demo at /app-flutter/): the pinned SDK.
+      # The site's build needs Flutter (the Flutter app at /app-flutter/): the pinned SDK.
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       # Every package and the demo: typecheck, format, build, unit + integration tests. nx orders
@@ -228,7 +228,7 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-      # The site's build compiles the Flutter demo (/app-flutter/), which these tests open too.
+      # The site's build compiles the Flutter app (/app-flutter/), which these tests open too.
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
@@ -236,7 +236,7 @@ jobs:
       # The site's support chat on the built site under its own headers (nx builds the site
       # first): the button, the lazy load, the phone sheet; the support Worker and Turnstile are
       # routes in the test - nothing leaves the runner. And the site's own pages: the header, the
-      # redirects, the service bar, the Flutter demo at /app-flutter/.
+      # redirects, the service bar, the Flutter app at /app-flutter/.
       - run: pnpm nx run site:test:e2e
       - name: Upload traces on failure
         if: failure()
@@ -376,7 +376,7 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-      # `pnpm nx build site` is the whole site, the Flutter demo included.
+      # `pnpm nx build site` is the whole site, the Flutter app included.
       - uses: ./.github/actions/flutter-sdk
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium
@@ -462,11 +462,11 @@ jobs:
   # format, its unit and widget tests - with agent-protocol's client traces replayed frame by
   # frame and the gateway's conformance flows played through its remote controller against the
   # reference backend (Node, started by the test) - and the web vault's tests in Chrome; then the
-  # demo app (apps/flutter-demo): analyze, format, tests, `flutter build web --wasm` and
-  # `flutter build linux`. Flutter is pinned (apps/flutter-demo/flutter-sdk.json: the SDK's own
+  # app (apps/app-flutter, "AI Agent by dudko.dev"): analyze, format, tests, `flutter build web --wasm` and
+  # `flutter build linux`. Flutter is pinned (apps/app-flutter/flutter-sdk.json: the SDK's own
   # archive, checked against its SHA-256, no third-party action - .github/actions/flutter-sdk); the
-  # nx targets are `flutter:*`, never run by the Checks job (the site's build compiles the demo for
-  # /app-flutter/ itself: its own target `site:flutter-demo`).
+  # nx targets are `flutter:*`, never run by the Checks job (the site's build compiles the app for
+  # /app-flutter/ itself: its own target `site:flutter-app`).
   flutter:
     name: Flutter
     needs: changes
@@ -481,20 +481,20 @@ jobs:
           node-version: '24'
           cache: pnpm
       - uses: ./.github/actions/flutter-sdk
-      # The action's pub cache (~/.pub-cache, keyed on the demo's pubspec.lock) also holds, inside
-      # llamadart's own folder, the native llama.cpp bundle its build hook downloads: the demo's
+      # The action's pub cache (~/.pub-cache, keyed on the app's pubspec.lock) also holds, inside
+      # llamadart's own folder, the native llama.cpp bundle its build hook downloads: the app's
       # `flutter test` and `flutter build linux` both run that hook and share one download.
       - run: pnpm install --frozen-lockfile
-      - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter flutter-demo --parallel=1
-      # The demo's providers are generated from the app's (`tool/gen_providers.mjs`): stale = red.
-      - run: pnpm nx run flutter-demo:flutter:gen-check
+      - run: pnpm nx run-many -t flutter:analyze flutter:format-check -p agent-flutter app-flutter --parallel=1
+      # The Flutter app's providers are generated from apps/app's (`tool/gen_providers.mjs`): stale = red.
+      - run: pnpm nx run app-flutter:flutter:gen-check
       - run: pnpm nx run agent-flutter:flutter:test
       - run: pnpm nx run agent-flutter:flutter:test-web
-      - run: pnpm nx run flutter-demo:flutter:test
+      - run: pnpm nx run app-flutter:flutter:test
       # The store build (`--dart-define=STORE=true`, lib/distribution.dart): its guards as built.
-      - run: pnpm nx run flutter-demo:flutter:test-store
-      - run: pnpm nx run flutter-demo:flutter:test-web
-      - run: pnpm nx run flutter-demo:flutter:build-web
+      - run: pnpm nx run app-flutter:flutter:test-store
+      - run: pnpm nx run app-flutter:flutter:test-web
+      - run: pnpm nx run app-flutter:flutter:build-web
       - name: Install the Linux desktop toolchain
         run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update -q && sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
-      - run: pnpm nx run flutter-demo:flutter:build-linux
+      - run: pnpm nx run app-flutter:flutter:build-linux

@@ -1,12 +1,12 @@
 # The pinned Flutter SDK on a Linux runner, for every job that builds the site (its build compiles
-# the Flutter demo for /app-flutter/) and for the Flutter job. The pin is ONE file,
-# apps/flutter-demo/flutter-sdk.json (the version and the SHA-256 of the SDK's own archive);
+# the Flutter app for /app-flutter/) and for the Flutter job. The pin is ONE file,
+# apps/app-flutter/flutter-sdk.json (the version and the SHA-256 of the SDK's own archive);
 # apps/site/scripts/flutter-sdk.mjs downloads the archive from the SDK's own bucket, checks the
 # hash and unpacks it - the same code Cloudflare's build of the site runs, so a broken download
 # path is red here first. No third-party action. The unpacked SDK and the pub cache are kept
 # between runs.
 name: Flutter SDK (pinned)
-description: Installs the Flutter SDK pinned in apps/flutter-demo/flutter-sdk.json and puts it on PATH.
+description: Installs the Flutter SDK pinned in apps/app-flutter/flutter-sdk.json and puts it on PATH.
 runs:
   using: composite
   steps:
@@ -14,15 +14,15 @@ runs:
       uses: actions/cache@v6
       with:
         path: ~/.cache/dudko-agents/flutter-sdk
-        key: flutter-sdk-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/flutter-demo/flutter-sdk.json') }}
+        key: flutter-sdk-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/app-flutter/flutter-sdk.json') }}
     - name: The pub cache
       uses: actions/cache@v6
       with:
         path: ~/.pub-cache
-        key: flutter-pub-site-${{ runner.os }}-${{ hashFiles('apps/flutter-demo/flutter-sdk.json', 'apps/flutter-demo/pubspec.lock', 'packages/agent-flutter/pubspec.yaml', 'packages/agent-dart/pubspec.yaml') }}
+        key: flutter-pub-site-${{ runner.os }}-${{ hashFiles('apps/app-flutter/flutter-sdk.json', 'apps/app-flutter/pubspec.lock', 'packages/agent-flutter/pubspec.yaml', 'packages/agent-dart/pubspec.yaml') }}
         restore-keys: |
           flutter-pub-site-${{ runner.os }}-
-    - name: Install Flutter (apps/flutter-demo/flutter-sdk.json)
+    - name: Install Flutter (apps/app-flutter/flutter-sdk.json)
       shell: bash
       run: |
         set -euo pipefail

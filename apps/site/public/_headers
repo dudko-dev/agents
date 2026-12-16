@@ -12,7 +12,7 @@
 /demo/assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# The Flutter demo (/app-flutter/, apps/flutter-demo built by scripts/flutter-demo.mjs). Flutter
+# The Flutter app (/app-flutter/, apps/app-flutter built by scripts/flutter-app.mjs). Flutter
 # names its files without a hash (main.dart.wasm, main.dart.js, canvaskit/skwasm.wasm, assets/...):
 # the same address holds another build after every deploy, so NOTHING there is immutable - each is
 # kept by the browser and checked again before use (a conditional request, 304 while it has not
@@ -30,7 +30,7 @@
 /app-flutter/manifest.json
   Content-Type: application/manifest+json
 
-# The Flutter demo's OAuth redirect page (the MCP sign-in comes back to it): not a page to find.
+# The Flutter app's OAuth redirect page (the MCP sign-in comes back to it): not a page to find.
 # Cloudflare answers /app-flutter/auth.html with a redirect to /app-flutter/auth (the query
 # kept), which is the address the page is served at.
 /app-flutter/auth.html

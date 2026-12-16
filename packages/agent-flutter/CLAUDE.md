@@ -147,7 +147,7 @@ avoided goes in the README.
   `widgets/messages.dart`. Tests: `test/read_aloud_test.dart` (the TS cases, fake engine and player).
   The composer's microphone button (`showMic`, `ComposerSpeechOptions`) is in
   `widgets/composer.dart`. NO engine is a dependency of this package - no native LLM runtime, no
-  speech plugin, no permission: an engine is the host's (the demo's `lib/engines/`). Tests:
+  speech plugin, no permission: an engine is the host's (the Flutter app's `lib/engines/`). Tests:
   `test/local_model_test.dart`, `test/voice_test.dart` (a scripted engine and recognizer),
   `test/web/browser_recognizer_web_test.dart` (Chrome, a stand-in constructor).
 - `lib/src/widgets/notebook.dart` — `LearnedSkills` (the notebook) and `MemoryCard` (a fact with
@@ -183,9 +183,9 @@ pnpm nx run agent-flutter:flutter:conformance # the traces + the reference scena
 
 The targets are named `flutter:*` ON PURPOSE: the machines that run `pnpm check` have no Flutter.
 CI runs them in `ci.yml`'s "Flutter" job (Flutter pinned there, `FLUTTER_VERSION`, from the SDK's
-own archive), which also builds the demo for the web and Linux; `flutter-platforms.yml` builds the
-demo for Android, iOS, macOS and Windows (a job per platform, the same pin - bump both; not a
-required check) when this package, the Dart core or the demo changes: a plugin added or bumped
+own archive), which also builds the Flutter app for the web and Linux; `flutter-platforms.yml` builds the Flutter
+app for Android, iOS, macOS and Windows (a job per platform, the same pin - bump both; not a
+required check) when this package, the Dart core or the Flutter app changes: a plugin added or bumped
 here is proved to build on every platform there. Dart's formatter, page width 100; `flutter analyze --fatal-infos` clean.
 
 ## Conformance

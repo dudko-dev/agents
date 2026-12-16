@@ -1,9 +1,9 @@
-// The Flutter SDK the site's build compiles the Flutter demo with (scripts/flutter-demo.mjs):
-// ONE pinned version, named in apps/flutter-demo/flutter-sdk.json - the version, and the SHA-256
+// The Flutter SDK the site's build compiles the Flutter app with (scripts/flutter-app.mjs):
+// ONE pinned version, named in apps/app-flutter/flutter-sdk.json - the version, and the SHA-256
 // of the SDK's own Linux archive (storage.googleapis.com/flutter_infra_release, the address and
 // the hash from its releases_linux.json). The workflows that install Flutter themselves
 // (flutter-platforms.yml, publish-pub.yml: macOS / Windows runners, a publish) carry the same
-// version in `FLUTTER_VERSION`; tests/flutter-demo.test.ts holds them to this file.
+// version in `FLUTTER_VERSION`; tests/app-flutter.test.ts holds them to this file.
 //
 // `flutter` on PATH is used when it IS that version (a developer's machine, a sandbox). Anywhere
 // else - Cloudflare's build machine has Node and pnpm, no Flutter - the archive is downloaded
@@ -30,7 +30,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const PIN_FILE = resolve(here, '../../flutter-demo/flutter-sdk.json')
+const PIN_FILE = resolve(here, '../../app-flutter/flutter-sdk.json')
 const ARCHIVE_HOST = 'https://storage.googleapis.com/flutter_infra_release/releases'
 const ATTEMPTS = 3
 

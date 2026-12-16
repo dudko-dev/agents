@@ -151,13 +151,14 @@ package, six private apps and private examples (with their shared package):
   are C (native code never calls into Dart), extensions compiled out - a `guard:` test per guard,
   mutation-checked. Its nx targets are `dart:*`; its checks run in `dart-sqlite.yml` (Linux, not
   required), none in `ci.yml`. Its own `CLAUDE.md` has the rules.
-- `apps/flutter-demo` — `flutter-demo` (the Flutter app `dudko_agent_demo`, private, never published;
-  no `package.json`): the demo of `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
+- `apps/app-flutter` — `app-flutter` (the Flutter app "AI Agent by dudko.dev" - short name "AI Agent",
+  bundle id / applicationId `dev.dudko.agent` -, the Dart package `dudko_agent_app`, never on pub.dev;
+  no `package.json`): the app on `agent-flutter` for Android, iOS, macOS, Linux, Windows and the
   web (CanvasKit / skwasm, `flutter build web --wasm`) - drawn as `apps/app`'s shell
   (`lib/demo_app.dart` + `lib/app/`): its start screen (a card per provider the Dart core has,
   "Your server", "Chat on this device", "A server (agent backend)"), a provider's Connect screen,
   Settings as a screen with pill tabs (Providers, Models, Memory, Skills, MCP servers, App and
-  data - no tab for a feature the demo lacks), one page per level (Back one level up, Close / Esc
+  data - no tab for a feature the app lacks), one page per level (Back one level up, Close / Esc
   to the chat, typed text not saved asked about first: `app/unsaved.dart`), its service bar as
   the chat's header, its four looks (`app/look.dart`: Standard, Glass, Paper, High contrast on the
   package's presets) and its palette as host tokens; the controls (`app/controls.dart`, and
@@ -181,15 +182,15 @@ package, six private apps and private examples (with their shared package):
   in `apps/demo/src/models.ts` starts at 4B for the same reason), a consent before a byte is fetched, the download's progress with
   Stop, Delete, a file of the person's own, the files under the app's support directory, and the
   engine's MIT notices in the app's licences; `lib/engines/llama_runtime.dart` is the DOWNLOAD
-  POLICY the demo hands the engine package (only an offered model, only after the consent and
+  POLICY the app hands the engine package (only an offered model, only after the consent and
   once, only `huggingface.co` / `*.hf.co`, the model's exact size, its SHA-256): a security
   boundary, a `guard:` test per line in `test/llama_runtime_test.dart`, mutation-checked. It
-  raises the DEMO's Apple minimums to iOS 16.4 / macOS 14.0 (never the package's), and
+  raises the APP's Apple minimums to iOS 16.4 / macOS 14.0 (never the package's), and
   `hooks.user_defines` in its pubspec narrows llamadart's build hook to llama.cpp + CPU. That hook
   DOWNLOADS native libraries whenever the app is built - and on `flutter test` too (Flutter runs
   the hooks of every package in the graph for the host; no switch on the stable channel), so the
   "Flutter" job caches pub's cache, where the hook keeps its bundle; on a machine that must not
-  download native code the demo's tests are run in a copy without `llamadart` in the graph (the
+  download native code the app's tests are run in a copy without `llamadart` in the graph (the
   tests import neither `engines/llama.dart` nor `llama_native.dart`: keep it so). Nobody has run
   the app with a model on a real device: its README says what was built and what was run - and
   dictation through the
@@ -205,7 +206,7 @@ package, six private apps and private examples (with their shared package):
   from `huggingface.co` only after its consent (a security boundary: a `guard:` test per line in
   `test/device_embedding_test.dart`, mutation-checked), the XLM-R Unigram tokenizer in Dart held to
   the app's by fixtures (`tool/gen_e5.mjs`, its `--check` in `flutter:gen-check`), run by ONNX
-  Runtime (MIT) off the UI isolate - the demo's own `dart:ffi` binding over the C API with
+  Runtime (MIT) off the UI isolate - the app's own `dart:ffi` binding over the C API with
   Microsoft's binaries ONLY, pinned by SHA-256 (GitHub releases for Linux / Windows in
   `linux|windows/onnxruntime.cmake`, the Maven AAR for Android, the NuGet package for iOS (a
   static library linked into Runner) and macOS (Apple silicon) through `tool/ort_apple.sh`, a build
@@ -214,7 +215,7 @@ package, six private apps and private examples (with their shared package):
   pinned copy into git-ignored `web/ort/`, loaded only when the model first runs). Its nx targets are `flutter:*`;
   CI's "Flutter" job runs its tests (the web engine's in Chrome too) and builds web and Linux; `flutter-platforms.yml` builds
   Android, iOS, macOS and Windows. Its web build is a page of the site, https://agent.dudko.dev/app-flutter/,
-  compiled by the SITE's build (`apps/site/scripts/flutter-demo.mjs`, below): `web/index.html` is
+  compiled by the SITE's build (`apps/site/scripts/flutter-app.mjs`, below): `web/index.html` is
   that page's head and its words before / without the canvas, `web/flutter_bootstrap.js` starts
   the app with no service worker, `web/auth.html` is the MCP sign-in's redirect page (listed in
   the site's `oauth/client.json`; `lib/oauth_client.dart` names that document for that address
@@ -294,15 +295,15 @@ package, six private apps and private examples (with their shared package):
   built demo mounted under `/demo/`, the app under `/app/` and Pipeline Studio under `/studio/`
   (`scripts/assemble.mjs` copies them from `apps/demo/dist`, `apps/app/dist` and
   `apps/studio/dist` and adds `/demo/`, `/app/` and `/studio/` to the sitemap; it refuses a build in
-  which one of them is `noindex` or lacks its own canonical), and the FLUTTER demo under
-  `/app-flutter/`: the site's nx target `flutter-demo` (`scripts/flutter-demo.mjs`, which `build`
+  which one of them is `noindex` or lacks its own canonical), and the FLUTTER app under
+  `/app-flutter/`: the site's nx target `flutter-app` (`scripts/flutter-app.mjs`, which `build`
   depends on) runs `flutter build web --wasm --release --base-href /app-flutter/
-  --no-web-resources-cdn` into `apps/flutter-demo/build/site` with the PINNED Flutter
+  --no-web-resources-cdn` into `apps/app-flutter/build/site` with the PINNED Flutter
   (`scripts/flutter-sdk.mjs`: `flutter` on PATH when it is the version of
-  `apps/flutter-demo/flutter-sdk.json`, else the SDK's own archive downloaded into
+  `apps/app-flutter/flutter-sdk.json`, else the SDK's own archive downloaded into
   `~/.cache/dudko-agents/flutter-sdk` - or `$FLUTTER_SDK_CACHE` - and checked against the pinned
   SHA-256 before it is unpacked: Cloudflare's build machine has no Flutter), and `assemble.mjs`
-  mounts it. The build FAILS when the demo cannot be compiled - never a site without it, never
+  mounts it. The build FAILS when the Flutter app cannot be compiled - never a site without it, never
   built Flutter output in git, never an artefact built elsewhere. Flutter's files have no hash in
   their names: `/app-flutter/*` is revalidated, never `immutable`; no COOP / COEP there
   (`_headers` says why); no service worker; its manifest's scope is `/app-flutter/`; its
@@ -312,7 +313,7 @@ package, six private apps and private examples (with their shared package):
   a separate app with no cross-links: on the site ONLY the home page links it (no footer, docs
   sidebar, 404 or header entry; the app and the demo do not link it, and it links neither them
   nor the web demo); `llms.txt` and the sitemap still list it (files for machines). The old
-  address `/demo-flutter/` is gone with no redirect: the site's 404. `tests/flutter-demo.test.ts` and `e2e/app-flutter.spec.ts` hold all of it. Every public page - the landing page,
+  address `/demo-flutter/` is gone with no redirect: the site's 404. `tests/app-flutter.test.ts` and `e2e/app-flutter.spec.ts` hold all of it. Every public page - the landing page,
   the docs, the app, the demo, the Studio - is indexable, in `sitemap.xml` (robots.txt names it),
   with its own title (≤ 60), description (120-160, unique), canonical, Open Graph with its part's
   card, JSON-LD and one h1 in the HTML; the app, the demo and the Studio carry a static description
@@ -359,16 +360,16 @@ package, six private apps and private examples (with their shared package):
   (`scrollbar-gutter: stable`). `e2e/service-bar.spec.ts` holds them equal at 1280 and 390 -
   change the bar everywhere or nowhere. Width tests at phone widths run as phones (touch).
   The link-preview cards (`public/og.png` for the landing page, and `public/og/<part>.png` for
-  the docs, the demo, the Flutter demo, the app, the Studio, support, the terms and the licence: a card per part)
+  the docs, the demo, the Flutter app, the app, the Studio, support, the terms and the licence: a card per part)
   are rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`
   (`--only og/app.png,...` for some; Chromium and the Inter font; not part of the Cloudflare
   build) - run it after a visible change to one of those pages and commit the PNGs. A card's words
   sit in the centre 630×630 square (the crop Telegram and WhatsApp show); the script measures them
   and refuses a card whose words leave it (`scripts/og-safe.mjs`, pinned by `tests/seo.test.ts`).
   `/privacy/` (`src/pages/privacy.astro`, its effective date `PRIVACY_UPDATED`, its contact
-  `SUPPORT_EMAIL`) is the privacy policy of the mobile app (AI Agent by dudko.dev, `apps/flutter-demo`
+  `SUPPORT_EMAIL`) is the privacy policy of the mobile app (AI Agent by dudko.dev, `apps/app-flutter`
   on Android and iOS), the extensions (the stores link it), the web apps and the site: what each
-  keeps, reads and sends where - a change to that in `apps/flutter-demo`, `packages/agent-flutter`,
+  keeps, reads and sends where - a change to that in `apps/app-flutter`, `packages/agent-flutter`,
   `apps/chrome`, `apps/vscode`, `apps/app` or the support Worker changes the page in the same PR.
   Every page's footer links it (`Base.astro`, and the docs' `DocsFooter.astro`);
   `tests/privacy.test.ts` and `e2e/privacy.spec.ts` hold its key statements and the links.
@@ -619,7 +620,7 @@ pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `flutter-demo`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
+`@dudko.dev/test-servers`, `@dudko.dev/agent-protocol`, `agent-dart`, `agent-dart-quickjs`, `agent-dart-sqlite`, `agent-rust`, `agent-flutter`, `agent-flutter-llamadart`, `app-flutter`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
 (and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
@@ -715,7 +716,7 @@ nobody looks for an hour, hand-off, push again).
 - Do not push to `main` directly; work on a branch and open a pull request.
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
-- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Rust core (`packages/agent-rust`: clippy, rustfmt, the dependencies' licences, tests, the core scenarios it has ported, the gateway scenarios against its gateway), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its demo (`apps/flutter-demo`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
+- Workflows: `ci.yml` (checks, the Dart core (`packages/agent-dart`: analyze, format, tests, agent-protocol's core scenarios), the Rust core (`packages/agent-rust`: clippy, rustfmt, the dependencies' licences, tests, the core scenarios it has ported, the gateway scenarios against its gateway), the Flutter package (`packages/agent-flutter`: analyze, format, unit + widget tests with the client traces and the reference backend, the web vault in Chrome) and its app (`apps/app-flutter`: tests, `flutter build web --wasm`, `flutter build linux`) + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
   under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb), Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `codeql.yml` (CodeQL's advanced setup: what it scans is `.github/codeql/codeql-config.yml` - the shipped sources, not tests, e2e, scripts or fixtures; GitHub's default setup must stay off for it); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
@@ -737,14 +738,14 @@ nobody looks for an hour, hand-off, push again).
   `fmt` / `validate` - local only, no Google credentials, it never deploys); `swarm-aws.yml` (the AWS
   port's unit and end-to-end tests against DynamoDB Local, its image built without a push,
   Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys);
-  `flutter-platforms.yml` (the Flutter demo built for Android - a debug apk -, iOS - no codesign -,
+  `flutter-platforms.yml` (the Flutter app built for Android - a debug apk -, iOS - no codesign -,
   macOS and Windows, a job per platform on its own runner, on changes to `packages/agent-dart`,
-  `packages/agent-flutter`, `packages/agent-flutter-llamadart` or `apps/flutter-demo`; Flutter from
+  `packages/agent-flutter`, `packages/agent-flutter-llamadart` or `apps/app-flutter`; Flutter from
   the SDK's own archive with its own
-  `FLUTTER_VERSION`, as `publish-pub.yml` has: the pin is `apps/flutter-demo/flutter-sdk.json`
+  `FLUTTER_VERSION`, as `publish-pub.yml` has: the pin is `apps/app-flutter/flutter-sdk.json`
   (`ci.yml`'s Linux jobs install it through `.github/actions/flutter-sdk`, the site's build
   reads it) - bump the file (version, archive path, SHA-256 and size from the SDK's
-  `releases_linux.json`) and those two together, `apps/site/tests/flutter-demo.test.ts` fails
+  `releases_linux.json`) and those two together, `apps/site/tests/app-flutter.test.ts` fails
   while they differ; no secrets, no signing, nothing uploaded; not a required check);
   `pipelines.yml` (the pipelines executor's end-to-end tests against `wrangler dev` with a scripted
   model, on changes to it, the ui package's format, swarm-cloudflare, swarm-shared or
@@ -777,8 +778,8 @@ nobody looks for an hour, hand-off, push again).
   environment; the same goes for `publish-vscode.yml`'s and `publish-chrome.yml`'s names and environment, and for `publish-pub.yml`'s tag patterns and its `pub.dev` environment.
 - The site and the demo are built and deployed by Cloudflare (Workers Builds: `pnpm nx build site`,
   then `wrangler.jsonc` publishes `apps/site/dist`), not by a workflow here. That build compiles
-  the Flutter demo too, on a machine with no Flutter: it downloads the pinned SDK (1.5 GB, from
-  storage.googleapis.com; `curl`, `tar` with xz or `python3`) and the demo's packages (pub.dev)
+  the Flutter app too, on a machine with no Flutter: it downloads the pinned SDK (1.5 GB, from
+  storage.googleapis.com; `curl`, `tar` with xz or `python3`) and the Flutter app's packages (pub.dev)
   on every build - nothing of it is in Workers Builds' cache - which adds minutes to a build
   whose limit is 20. Every job here that builds the site (`Checks`, `Browser (site)`, `Browser
   (app under the site's headers)`) installs the same SDK first (`.github/actions/flutter-sdk`,

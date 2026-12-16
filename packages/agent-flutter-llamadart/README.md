@@ -86,7 +86,7 @@ final controller = LocalModelController(modelId, createOnDeviceEngine(runtime));
 
 A whole app around it - a picker of pinned models, the consent before a download, the progress
 with Stop, Delete, a file of the person's own, the platform set-up and the licence notices - is
-the Flutter demo: [`apps/flutter-demo`](../../apps/flutter-demo) (`lib/engines/llama_runtime.dart`
+the Flutter app: [`apps/app-flutter`](../../apps/app-flutter) (`lib/engines/llama_runtime.dart`
 is its download policy; its README, "A model on this device", says what each platform needs).
 
 ### What the runtime does
@@ -154,7 +154,7 @@ From `llamadart` 0.29 (check its README when you upgrade it):
 | macOS | **14.0** | the same companion package in a Flutter app |
 | Linux | x64 / arm64, glibc | plain `dart test` / `dart run` work; the libraries link the system's `libgomp.so.1` and `libstdc++.so.6` (not bundled) |
 | Windows | x64 / arm64 | the bundle carries Microsoft's Visual C++ runtime DLLs |
-| Web | not supported by this package | use the browser's own model (the demo's Prompt API engine) |
+| Web | not supported by this package | use the browser's own model (`apps/app-flutter`'s Prompt API engine) |
 
 The Apple minimums are your APP's: this package raises them, `dudko_agent_flutter` does not.
 
@@ -178,9 +178,9 @@ temperature 0, so its runs are near-copies of each other (6 of 6 drove the tool)
 prompted mode - not how often models do.
 
 A Flutter app with this package BUILDS for Android, iOS, macOS, Windows, Linux and the web (the
-web without it): the demo app, in `ci.yml`'s "Flutter" job and `flutter-platforms.yml`.
+web without it): `apps/app-flutter`, in `ci.yml`'s "Flutter" job and `flutter-platforms.yml`.
 
-Not verified: Android, iOS, macOS and Windows (nothing here was run on them - the demo is built
+Not verified: Android, iOS, macOS and Windows (nothing here was run on them - `apps/app-flutter` is built
 for them, never started), any GPU backend.
 
 ## Licences

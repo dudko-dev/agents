@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test.ts'
 
-// The Flutter demo at /app-flutter/ on the BUILT site, served as Cloudflare serves it
+// The Flutter app at /app-flutter/ on the BUILT site, served as Cloudflare serves it
 // (e2e/serve.mjs: public/_headers, public/_redirects, the static assets' html handling): the page
 // says what it is before and without the app, Flutter starts and shows the chat under its
 // settings, nothing is fetched from another host, an unknown path there is a real 404, the
@@ -39,7 +39,7 @@ test('the page in its HTML: head, one h1, the description and links, a <noscript
   const html = await res.text()
   expect(html).toContain('<html lang="en">')
   expect(html).toContain('<base href="/app-flutter/">')
-  expect(html).toContain('<title>Flutter demo · dudko.dev agents</title>')
+  expect(html).toContain('<title>AI Agent by dudko.dev · the agent chat as a Flutter app</title>')
   expect(html).toContain('<link rel="canonical" href="https://agent.dudko.dev/app-flutter/">')
   expect(html).toContain('content="https://agent.dudko.dev/og/app-flutter.png"')
   expect(html.match(/<h1[\s>]/g)).toHaveLength(1)
@@ -62,11 +62,11 @@ test('without JavaScript the page still says what it is (320 px, no sideways scr
   })
   const page = await context.newPage()
   await page.goto(BASE)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Flutter demo/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/AI Agent by dudko.dev/)
   // (Playwright's text selectors skip <noscript>: the element itself is asked.)
   const noscript = page.locator('#intro noscript p')
   await expect(noscript).toBeVisible()
-  await expect(noscript).toContainText('The demo needs JavaScript and WebAssembly')
+  await expect(noscript).toContainText('The app needs JavaScript and WebAssembly')
   // A separate app: no link to the web demo or the app.
   await expect(page.getByRole('link', { name: 'The web demo' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'The Flutter package on pub.dev' })).toBeVisible()
@@ -76,7 +76,7 @@ test('without JavaScript the page still says what it is (320 px, no sideways scr
   await context.close()
 })
 
-test('while the app loads the page is not blank: its words and "Loading the demo…"', async ({
+test('while the app loads the page is not blank: its words and "Loading the app…"', async ({
   page,
 }) => {
   await refuseOtherHosts(page)
@@ -88,8 +88,8 @@ test('while the app loads the page is not blank: its words and "Loading the demo
     await route.abort()
   })
   await page.goto(BASE)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Flutter demo/)
-  await expect(page.getByRole('status')).toHaveText('Loading the demo…')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/AI Agent by dudko.dev/)
+  await expect(page.getByRole('status')).toHaveText('Loading the app…')
   release()
 })
 

@@ -18,7 +18,7 @@ const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudk
 
 - [Agent](${SITE}/app/): a calm AI assistant in the browser on your own key - Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi - or a model on the device; what you do stays on your device.
 - [Live demo](${SITE}/demo/): a planning AI agent in a browser tab that edits a sticky-notes board, calls your MCP servers and plays chess.
-- [Flutter demo](${SITE}/app-flutter/): the agent chat as a Flutter app compiled to WebAssembly, on your own provider key or an agent server, with your MCP servers.
+- [AI Agent by dudko.dev](${SITE}/app-flutter/): the agent chat as a Flutter app compiled to WebAssembly, on your own provider key or an agent server, with your MCP servers.
 - [Pipeline Studio](${SITE}/studio/): draw pipelines of AI agents on a canvas, save versions and run them in the browser or on your own executor.
 
 ## Start here

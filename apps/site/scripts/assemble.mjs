@@ -1,7 +1,7 @@
 // The site is one directory as it is served: the Astro build, the demo under /demo/, the app under
-// /app/, Pipeline Studio under /studio/ and the Flutter demo under /app-flutter/. The demo is
-// built by apps/demo (nx runs it first: `demo` is a dependency of this project); the Flutter demo
-// by scripts/flutter-demo.mjs (this project's nx target `flutter-demo`, which `build` depends on). The app is apps/app (also a dependency), its own Vite project
+// /app/, Pipeline Studio under /studio/ and the Flutter app under /app-flutter/. The demo is
+// built by apps/demo (nx runs it first: `demo` is a dependency of this project); the Flutter app
+// by scripts/flutter-app.mjs (this project's nx target `flutter-app`, which `build` depends on). The app is apps/app (also a dependency), its own Vite project
 // with base /app/. The pipeline editor that was at /pipeline/ is Pipeline Studio now:
 // public/_redirects sends /pipeline/ there (301), and nothing may be built at /pipeline/ again.
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -77,12 +77,12 @@ if (/<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/i.test(studio
   throw new Error('the Studio page has an inline script: its Content-Security-Policy refuses it')
 }
 
-// The Flutter demo: apps/flutter-demo/build/site as a whole, under /app-flutter/ - the build
-// scripts/flutter-demo.mjs made for that address (`--base-href /app-flutter/`, the engine served
+// The Flutter app: apps/app-flutter/build/site as a whole, under /app-flutter/ - the build
+// scripts/flutter-app.mjs made for that address (`--base-href /app-flutter/`, the engine served
 // from the page's own canvaskit/ and not from a CDN). A public page like the demo: in the sitemap,
 // indexable. Flutter's files carry no hash in their names, so nothing of it is cached as immutable
 // (public/_headers). Not copied: the engine's `.symbols` (debug symbol tables, ~10 MB nobody loads).
-const flutterBuilt = resolve(here, '../../flutter-demo/build/site')
+const flutterBuilt = resolve(here, '../../app-flutter/build/site')
 const FLUTTER_BASE = '/app-flutter/'
 for (const file of [
   'index.html',
@@ -97,7 +97,7 @@ for (const file of [
 ]) {
   if (!existsSync(resolve(flutterBuilt, file))) {
     throw new Error(
-      `the Flutter demo is not built (${flutterBuilt}/${file} is missing): run \`pnpm nx build site\` (its target \`flutter-demo\` builds it; Flutter is downloaded when it is not on PATH)`,
+      `the Flutter app is not built (${flutterBuilt}/${file} is missing): run \`pnpm nx build site\` (its target \`flutter-app\` builds it; Flutter is downloaded when it is not on PATH)`,
     )
   }
 }
@@ -110,18 +110,18 @@ cpSync(flutterBuilt, flutterTarget, {
 const flutterPage = readFileSync(resolve(flutterTarget, 'index.html'), 'utf8')
 if (!flutterPage.includes(`<base href="${FLUTTER_BASE}">`)) {
   throw new Error(
-    `the Flutter demo was not built for ${FLUTTER_BASE} (its index.html has another <base href>): scripts/flutter-demo.mjs builds it`,
+    `the Flutter app was not built for ${FLUTTER_BASE} (its index.html has another <base href>): scripts/flutter-app.mjs builds it`,
   )
 }
 // Everything the page names is relative to that base, and in the site.
 for (const [, url] of flutterPage.matchAll(/<(?:link|script)\b[^>]*\b(?:src|href)="([^"]+)"/g)) {
   if (/^(?:[a-z]+:)?\/\//.test(url) || url === FLUTTER_BASE) continue
   if (!existsSync(resolve(flutterTarget, url)))
-    throw new Error(`the Flutter demo's page names ${url}, which is not in the site`)
+    throw new Error(`the Flutter app's page names ${url}, which is not in the site`)
 }
 // What a reader without the canvas gets: the page's own words, and no page left blank.
 if (!/<h1[\s>]/.test(flutterPage) || !/<noscript>/.test(flutterPage)) {
-  throw new Error('the Flutter demo page must describe itself in its HTML (an h1, a <noscript>)')
+  throw new Error('the Flutter app page must describe itself in its HTML (an h1, a <noscript>)')
 }
 // No service worker: Flutter's is deprecated (it only unregisters itself), and one registered
 // here must never reach past /app-flutter/ - the app's own worker has the scope /app/.
@@ -130,18 +130,18 @@ const flutterBootstrap = readFileSync(resolve(flutterTarget, 'flutter_bootstrap.
 // one call hands it nothing.
 const flutterLoads = flutterBootstrap.match(/_flutter\.loader\.load\([^)]*\)/g) ?? []
 if (flutterLoads.join() !== '_flutter.loader.load()') {
-  throw new Error('the Flutter demo must not register a service worker (web/flutter_bootstrap.js)')
+  throw new Error('the Flutter app must not register a service worker (web/flutter_bootstrap.js)')
 }
 // The engine comes from the page's own directory: no request to gstatic.com.
 if (!/"useLocalCanvasKit"\s*:\s*true/.test(flutterBootstrap)) {
-  throw new Error('the Flutter demo must be built with --no-web-resources-cdn')
+  throw new Error('the Flutter app must be built with --no-web-resources-cdn')
 }
 // Its manifest (an installed copy): scoped to /app-flutter/ and nothing wider.
 const flutterManifest = JSON.parse(readFileSync(resolve(flutterTarget, 'manifest.json'), 'utf8'))
 for (const key of ['id', 'scope', 'start_url']) {
   const at = new URL(flutterManifest[key] ?? '', `${SITE}${FLUTTER_BASE}manifest.json`)
   if (flutterManifest[key] === undefined || at.href !== `${SITE}${FLUTTER_BASE}`) {
-    throw new Error(`apps/flutter-demo/web/manifest.json: ${key} must resolve to ${FLUTTER_BASE}`)
+    throw new Error(`apps/app-flutter/web/manifest.json: ${key} must resolve to ${FLUTTER_BASE}`)
   }
 }
 // The only other page there is the OAuth redirect (auth.html): never indexed, never in the sitemap.
@@ -150,14 +150,14 @@ const flutterPages = readdirSync(flutterTarget, { recursive: true })
   .filter((f) => f.endsWith('.html'))
   .sort()
 if (flutterPages.join() !== 'auth.html,index.html') {
-  throw new Error(`the Flutter demo has pages the site does not know: ${flutterPages.join(', ')}`)
+  throw new Error(`the Flutter app has pages the site does not know: ${flutterPages.join(', ')}`)
 }
 if (
   !/<meta[^>]+name="robots"[^>]+noindex/i.test(
     readFileSync(resolve(flutterTarget, 'auth.html'), 'utf8'),
   )
 ) {
-  throw new Error("the Flutter demo's auth.html (the OAuth redirect) must be noindex")
+  throw new Error("the Flutter app's auth.html (the OAuth redirect) must be noindex")
 }
 
 // /pipeline/ moved to /studio/ (public/_redirects): a page built there would never be reached.
@@ -189,7 +189,7 @@ if (rewrites.length !== DEEP_LINKS.length || rewrites.some((line) => line.includ
   throw new Error(`_redirects may rewrite only the deep links: ${rewrites.join(', ')}`)
 }
 
-// The pages Astro did not build - the demo, the Flutter demo, the app and the Studio - are public
+// The pages Astro did not build - the demo, the Flutter app, the app and the Studio - are public
 // pages of the site: indexable, each with its own canonical. A `noindex` here would hide one from
 // search.
 const MOUNTED = ['/demo/', '/app-flutter/', '/app/', '/studio/']
@@ -222,7 +222,7 @@ writeFileSync(resolve(dist, 'sitemap.xml'), xml)
 // server takes its address as the client's ID and sends the user back only to the addresses it
 // lists. It must name itself, and the pages that sign in to MCP servers with it - the demo and
 // Pipeline Studio, exactly the redirect address the React hooks compute there (origin + path), and
-// the Flutter demo, whose sign-in comes back to its own auth.html (apps/flutter-demo/lib/main.dart:
+// the Flutter app, whose sign-in comes back to its own auth.html (apps/app-flutter/lib/main.dart:
 // the page's base + `auth.html`; lib/oauth_client.dart names the document for that address only).
 const cimdUrl = `${SITE}/oauth/client.json`
 const cimdPath = resolve(dist, 'oauth/client.json')
@@ -246,10 +246,10 @@ for (const client of ['demo', 'studio']) {
   }
 }
 
-const flutterOAuth = readFileSync(resolve(here, '../../flutter-demo/lib/oauth_client.dart'), 'utf8')
+const flutterOAuth = readFileSync(resolve(here, '../../app-flutter/lib/oauth_client.dart'), 'utf8')
 for (const address of [cimdUrl, `${SITE}${FLUTTER_BASE}auth.html`]) {
   if (!flutterOAuth.includes(`'${address}'`)) {
-    throw new Error(`apps/flutter-demo/lib/oauth_client.dart does not name ${address}`)
+    throw new Error(`apps/app-flutter/lib/oauth_client.dart does not name ${address}`)
   }
 }
 if (!existsSync(resolve(dist, `.${FLUTTER_BASE}auth.html`))) {
@@ -283,5 +283,5 @@ if (
 }
 
 console.log(
-  `assembled: the demo is under dist/demo/, the app under dist/app/, the Studio under dist/studio/, the Flutter demo under dist/app-flutter/`,
+  `assembled: the demo is under dist/demo/, the app under dist/app/, the Studio under dist/studio/, the Flutter app under dist/app-flutter/`,
 )

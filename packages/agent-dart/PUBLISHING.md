@@ -77,7 +77,7 @@ name is taken for good.
 1. A release pull request (its own, as for the npm packages) that, for the package(s) to publish:
    - bumps `version` in `pubspec.yaml`;
    - adds a `## <version>` entry at the top of `CHANGELOG.md`;
-   - runs `flutter pub get` in `packages/agent-flutter` and `apps/flutter-demo` when the core's
+   - runs `flutter pub get` in `packages/agent-flutter` and `apps/app-flutter` when the core's
      version changed (their `pubspec.lock` records it) and commits the result;
    - when the Flutter package needs the new core, raises its `dudko_agent: ^…` constraint. Below
      1.0.0 a caret stops at the next MINOR: `^0.1.0` does not accept `0.2.0`, so a core 0.2.0 needs
@@ -107,8 +107,8 @@ in the `pub.dev` environment. A failed run is re-run from the Actions tab: the t
 `packages/agent-flutter/pubspec.yaml` asks for `dudko_agent: ^<version>` from pub.dev - a published
 package may depend only on hosted and SDK packages. `pubspec_overrides.yaml` beside it points at
 `../agent-dart`, so everything in the monorepo (nx, CI) runs on the local copy; pub never puts that
-file in an archive, and reads it only where the package is the root of the resolution. The demo app
-(`apps/flutter-demo`) has the same override in its own `pubspec.yaml`. `pub publish` mentions the
+file in an archive, and reads it only where the package is the root of the resolution. The Flutter app
+(`apps/app-flutter`) has the same override in its own `pubspec.yaml`. `pub publish` mentions the
 override as a hint ("Non-dev dependencies are overridden in pubspec_overrides.yaml"): expected.
 
 ## What ships
