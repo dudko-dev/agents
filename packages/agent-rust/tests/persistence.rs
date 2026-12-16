@@ -663,7 +663,7 @@ async fn a_store_that_fails_does_not_end_the_run() {
     let warnings = warnings.lock().unwrap().join("\n");
     for hook in ["onRunStart", "onStepComplete", "onRunComplete"] {
         assert!(
-            warnings.contains(&format!("persistence.{hook} threw")),
+            warnings.contains(&format!("[persistence] {hook} threw")),
             "{hook}: {warnings}"
         );
     }

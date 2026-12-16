@@ -84,7 +84,7 @@ async fn ask(model: &Arc<dyn DecisionModel>) -> DecisionOutcome {
 
 #[tokio::test]
 async fn each_decisions_api_gets_its_documented_request_and_its_answer_is_read() {
-    for provider in ["google", "openai", "openrouter"] {
+    for provider in ["google", "openai", "openrouter", "typesafe"] {
         let p = provider.to_string();
         let server = serve_with(move |_, _| {
             if p == "openai" {
@@ -136,7 +136,13 @@ async fn each_decisions_api_gets_its_documented_request_and_its_answer_is_read()
         assert_eq!(a.usage.unwrap().input_tokens, Some(12), "{provider}");
         let sent = server.requests();
         assert_eq!(sent.len(), 1);
-        assert_eq!(sent[0].path, "/api/decisions");
+        // TypeSafe's Jev answers at its own path.
+        let path = if provider == "typesafe" {
+            "/api/systemone"
+        } else {
+            "/api/decisions"
+        };
+        assert_eq!(sent[0].path, path);
         let body = &sent[0].body;
         assert_eq!(body["model"], "decider-1");
         match provider {
@@ -166,6 +172,21 @@ async fn each_decisions_api_gets_its_documented_request_and_its_answer_is_read()
                             {"value": "finish", "description": "finish"},
                         ],
                     }])
+                );
+            }
+            "typesafe" => {
+                assert_eq!(
+                    sent[0].header("authorization"),
+                    Some(&*format!("Bearer {}", key()))
+                );
+                // The state as one string, the question by its key, the criteria by option.
+                assert_eq!(body["state"], json!("ctx"));
+                assert_eq!(
+                    body["questions"],
+                    json!({"decision": {
+                        "type": "choice", "instructions": "What next?",
+                        "criteria": {"continue": "Go on.", "finish": "finish"},
+                    }})
                 );
             }
             _ => {
@@ -441,6 +462,11 @@ fn a_decision_model_in_one_line() {
         (s.provider_type.as_str(), s.model.as_str()),
         ("google", "gemini-decision-1")
     );
+    let s = parse_decision_model_spec("typesafe:jev-latest").unwrap();
+    assert_eq!(
+        (s.provider_type.as_str(), s.model.as_str()),
+        ("typesafe", "jev-latest")
+    );
     let s = parse_decision_model_spec("openai-compatible:http://127.0.0.1:8080/v1#small").unwrap();
     assert_eq!(
         (s.model.as_str(), s.base_url.as_deref()),
@@ -495,6 +521,12 @@ fn guard_each_api_by_its_exact_host_scheme_and_port_post_only_no_redirect() {
     check(
         policy("openrouter", None),
         "openrouter.ai",
+        EgressProtocol::Https,
+        443,
+    );
+    check(
+        policy("typesafe", None),
+        "api.typesafe.ai",
         EgressProtocol::Https,
         443,
     );

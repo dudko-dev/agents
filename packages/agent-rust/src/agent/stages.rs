@@ -405,7 +405,7 @@ impl ToolLoopObserver for StepObserver<'_> {
         self.ctx.log(
             "info",
             &format!(
-                "cleared {} stale tool result(s) from the step's context",
+                "[executor] cleared {} stale tool result(s) from the step's context",
                 info.cleared
             ),
         );
@@ -557,6 +557,31 @@ pub(crate) async fn execute_step(
     options.max_tool_output_chars = ctx.r.compaction.max_tool_output_chars;
     // media.view_generated: the pictures `generate_image` makes in this step are shown to its
     // model once, when that model reads pictures; the desk closes with the step.
+    // config.input_sanitizer: the input the step's events and trace show. A sanitizer that
+    // fails leaves the placeholder, never the raw input (the MCP call is redacted on its own).
+    let show_input = ctx.config.input_sanitizer.clone().map(|sanitize| {
+        let logger = ctx.clone();
+        move |name: &str, input: Value| -> futures::future::BoxFuture<'static, Value> {
+            let (sanitize, logger, name) = (sanitize.clone(), logger.clone(), name.to_string());
+            Box::pin(async move {
+                match sanitize(&name, input).await {
+                    Ok(v) => v,
+                    Err(e) => {
+                        logger.log(
+                            "warn",
+                            &format!(
+                                "[executor] inputSanitizer threw for {name} - {e}; event input redacted"
+                            ),
+                        );
+                        Value::String(crate::config::INPUT_SANITIZER_PLACEHOLDER.into())
+                    }
+                }
+            })
+        }
+    });
+    if let Some(show) = &show_input {
+        options.show_input = Some(show);
+    }
     let desk = PictureDesk::open(ctx, model);
     if desk.0 {
         options.pictures = Some(ctx.shared.media.clone());
@@ -1170,9 +1195,13 @@ pub(crate) async fn triage(
             if ctx.aborted() || err.is_abort() {
                 return Err(err);
             }
+            let why = clip(&err.to_string(), 300);
+            ctx.warn_event(&format!(
+                "[triage] could not decide whether the request needs a plan, planning it: {why}"
+            ));
             Ok(TriageOutcome {
                 planning: true,
-                reason: format!("could not decide: {}", clip(&err.to_string(), 300)),
+                reason: format!("could not decide: {why}"),
                 by: "fallback",
                 mode: None,
                 usage: usage_of_error(&err),

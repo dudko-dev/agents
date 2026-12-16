@@ -6,6 +6,7 @@ use crate::error::{Error, Result};
 use crate::llm::model::LanguageModel;
 use crate::llm::model::{CallOptions, ModelResponse, PartStream};
 use crate::providers::anthropic::AnthropicModel;
+use crate::providers::bedrock::{BedrockModel, bedrock_auth_of};
 use crate::providers::google::GoogleModel;
 use crate::providers::http_util::HttpSettings;
 use crate::providers::openai_compatible::OpenAICompatibleModel;
@@ -130,14 +131,21 @@ pub enum StageModel {
     Override(StageOverride),
 }
 
-pub const PROVIDER_TYPES: [&str; 6] = [
+pub const PROVIDER_TYPES: [&str; 7] = [
     "openai",
     "xai",
     "deepseek",
     "openai-compatible",
     "anthropic",
     "google",
+    "amazon-bedrock",
 ];
+
+/// The factory options of `amazon-bedrock` in a spec's `provider_options` (the Node core spreads
+/// them into `createAmazonBedrock`): read when the model is built, never laid under a call's
+/// options, so a secret key goes nowhere but into the signing key.
+const BEDROCK_FACTORY_KEYS: [&str; 4] =
+    ["region", "accessKeyId", "secretAccessKey", "sessionToken"];
 
 /// What a provider factory is handed besides the spec and its key.
 pub struct ProviderBuild<'a> {
@@ -316,6 +324,17 @@ async fn resolve_api_key(
     }
 }
 
+/// The provider options a spec lays under every call of its model: its `provider_options`,
+/// without a provider's factory options (`amazon-bedrock`'s region and AWS credentials), which
+/// are read when the model is built and must never travel with a call.
+pub fn call_provider_options(spec: &ProviderModelSpec) -> Map<String, Value> {
+    let mut options = spec.provider_options.clone();
+    if spec.provider_type == "amazon-bedrock" {
+        options.retain(|k, _| !BEDROCK_FACTORY_KEYS.contains(&k.as_str()));
+    }
+    options
+}
+
 /// Build the model a resolved stage names.
 pub async fn build_model(
     resolved: &ModelRef,
@@ -338,12 +357,13 @@ pub async fn build_model(
     }
     let key = resolve_api_key(spec, credentials, warn).await?;
     let built = build_of(spec, ty, key, registered, client_name, http)?;
-    Ok(if spec.provider_options.is_empty() {
+    let options = call_provider_options(spec);
+    Ok(if options.is_empty() {
         built
     } else {
         Arc::new(WithProviderOptions {
             inner: built,
-            options: spec.provider_options.clone(),
+            options,
         })
     })
 }
@@ -368,6 +388,17 @@ fn build_of(
                 m = m.base_url(url);
             }
             m.api_key = key;
+            Arc::new(m)
+        }
+        "amazon-bedrock" => {
+            let env = |var: &str| std::env::var(var).ok();
+            let (region, auth) = bedrock_auth_of(&spec.provider_options, key, &env)?;
+            let mut m = BedrockModel::new(&spec.model, region, auth)
+                .headers(spec.headers.clone())
+                .http(http.clone());
+            if let Some(url) = spec.base_url.as_deref().filter(|u| !u.is_empty()) {
+                m = m.base_url(url);
+            }
             Arc::new(m)
         }
         "google" => {

@@ -6,7 +6,7 @@
 //! `allow_private_network` - whatever the agent's own `egress` is. A security boundary: every
 //! guard has a test (`tests/decision_provider.rs`, `guard_*`) and a mutation check.
 //!
-//! Built in: Google's and OpenAI's Decisions APIs, OpenRouter's, and an OpenAI-compatible server
+//! Built in: Google's and OpenAI's Decisions APIs, OpenRouter's, TypeSafe's Jev, and an OpenAI-compatible server
 //! of yours that returns token logprobs (`decision_logprobs.rs`). The Node core reaches the first
 //! three through the AI SDK's providers; here they are spoken over plain HTTP, the same requests
 //! and answers as the Dart port's.
@@ -21,14 +21,21 @@ use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
-/// `google` | `openai` | `openrouter` | `openai-compatible`
-pub const DECISION_PROVIDERS: [&str; 4] = ["google", "openai", "openrouter", "openai-compatible"];
+/// `google` | `openai` | `openrouter` | `typesafe` | `openai-compatible`
+pub const DECISION_PROVIDERS: [&str; 5] = [
+    "google",
+    "openai",
+    "openrouter",
+    "typesafe",
+    "openai-compatible",
+];
 
 fn public_base(provider: &str) -> Option<&'static str> {
     match provider {
         "google" => Some("https://generativelanguage.googleapis.com/v1beta"),
         "openai" => Some("https://api.openai.com/v1"),
         "openrouter" => Some("https://openrouter.ai/api/alpha"),
+        "typesafe" => Some("https://api.typesafe.ai/v1"),
         _ => None,
     }
 }
@@ -274,7 +281,12 @@ impl HttpDecisionModel {
         HttpDecisionModel {
             provider_type: provider_type.to_string(),
             model: model.to_string(),
-            url: format!("{base}/decisions"),
+            // TypeSafe's Jev answers at `/systemone`; the others at `/decisions`.
+            url: if provider_type == "typesafe" {
+                format!("{base}/systemone")
+            } else {
+                format!("{base}/decisions")
+            },
             post,
             api_key: api_key.filter(|k| !k.is_empty()),
             headers,
@@ -311,6 +323,16 @@ impl HttpDecisionModel {
                         "description": criterion(o),
                     })).collect::<Vec<_>>(),
                 }],
+            }),
+            // TypeSafe takes the state as one string.
+            "typesafe" => json!({
+                "model": self.model,
+                "state": state,
+                "questions": {QUESTION_KEY: {
+                    "type": "choice",
+                    "instructions": question.prompt,
+                    "criteria": criteria,
+                }},
             }),
             _ => json!({
                 "model": self.model,

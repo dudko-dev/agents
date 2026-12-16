@@ -95,20 +95,43 @@ failure, the step is reported as blocked and the replanner decides what is next.
   control: nothing that approves or widens anything asks it.
 - **Decision-model specs** (`decision_model_spec`: a `DecisionModelSpec`, built by
   `create_agent` - a spec that cannot work fails there): Google's (`google`), OpenAI's
-  (`openai`) and OpenRouter's (`openrouter`) Decisions APIs, and a server of yours that returns
+  (`openai`) and OpenRouter's (`openrouter`) Decisions APIs, TypeSafe's own (`typesafe`: Jev at
+  `https://api.typesafe.ai/v1/systemone`, the state as one string), and a server of yours that returns
   token logprobs (`openai-compatible`: the question as a lettered choice cut to one token; a
   server without logprobs is said so once and never asked again). The key by `credential_ref`
   (the agent's `CredentialStore`) or `api_key`; `parse_decision_model_spec` reads the one-line
   form (`google:<model>`, `openai-compatible:<base URL>#<model>`). Every request goes through
   the safe fetch under `decision_egress_policy`: exactly the API's host, scheme and port, POST
   only, no redirect, 1 MB and 15 s, no private address unless `allow_private_network` -
-  whatever `egress` is.
+  whatever `egress` is. A Decisions API's own model object - a vendor's client, or yours - is
+  a `DecisionApiModel` (`do_decide`: the state and the questions by key in, the choice and its
+  distribution out); `decision_model_from_api` makes the agent's `DecisionModel` of it (the Node
+  core's `decisionModelFromAiSdk`: one question under the key `decision`, the state the
+  question's context or else its prompt, an option without a description described by its id,
+  the confidence the probability of the option chosen - 0 when the API gives no distribution, so
+  such an answer is never used).
 - **Providers over plain HTTP** (`reqwest`, rustls with the system's roots): OpenAI-compatible
   Chat Completions (`openai`, `xai`, `deepseek`, `openai-compatible`), Anthropic Messages, Google
-  Gemini - streaming, tool calls, structured output, thinking (a level mapped per model: the
+  Gemini, Amazon Bedrock's Converse API (`amazon-bedrock`, see below) - streaming, tool calls, structured output, thinking (a level mapped per model: the
   copies of the AI SDK's tables the Dart port carries), 408 / 409 / 429 / 5xx and network
   failures sent again (`Retry-After` honoured), a stop that ends a call at once. The seam is the
   `LanguageModel` trait: `ModelRef::Model(Arc<dyn LanguageModel>)` takes a host's own model.
+- **Amazon Bedrock** (`provider_type: "amazon-bedrock"`, `BedrockModel`): Converse and
+  ConverseStream (AWS's binary event stream, its checksums verified) at
+  `https://bedrock-runtime.<region>.amazonaws.com` or the spec's `base_url`. Authorized as the
+  Node core's `@ai-sdk/amazon-bedrock` is: a Bedrock API key (the spec's key or
+  `AWS_BEARER_TOKEN_BEDROCK`) as a Bearer token, else AWS credentials - `region`,
+  `accessKeyId`, `secretAccessKey`, `sessionToken` in the spec's `provider_options` (read when
+  the model is built, never put into a call's options) or `AWS_REGION`, `AWS_ACCESS_KEY_ID`,
+  `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` - with every request signed by Signature
+  Version 4 in the crate (`sign_v4`: HMAC-SHA256 from `ring`, held to AWS's own test vectors;
+  the secret goes into the signing key only, and `Debug` prints neither it nor a key).
+  Pictures and documents as bytes, tool results with pictures, structured output as a forced
+  `json` tool, a thinking level on Anthropic's models as Anthropic's budget
+  (`additionalModelRequestFields.thinking`; `bedrock.reasoningConfig` too), and
+  `bedrock.additionalModelRequestFields` / `guardrailConfig` / `performanceConfig` passed on.
+  No cache points: the Node core's caching marks Anthropic's breakpoints only, which its
+  Bedrock provider does not read.
 - **Tools**: `define_tool` with a JSON Schema (inputs checked against it, unknown keys of a closed
   schema dropped), native function calling, and the prompted fallback with the JSON salvage
   parser for models without it (`tool_mode`); `tool_selection_strategy` with `find_tools`.
@@ -753,6 +776,15 @@ result - without holding a process: it parks, and a later resume goes on with th
   first. An `Err` leaves `OUTPUT_SANITIZER_PLACEHOLDER` (`[output redacted: sanitizer failed]`)
   in place of the output; an MCP failure stays a failure. Native tools bypass it, as in the Node
   core.
+- `input_sanitizer` (the Node core's `inputSanitizer`, the same `(tool name, input) -> input`,
+  async, idempotent) is the host's redaction of a tool's input. An MCP tool's arguments go
+  through it before they are sent (anything but an object is sent as `{"value": ...}`; an `Err`
+  sends `{"_redacted": "inputSanitizer failed"}` and logs `[mcp] <tool>: inputSanitizer threw -
+  ...; input replaced with placeholder`). What a step's `step.tool-call` events and its trace
+  show, an approval request and a parked item show the sanitized input; an `Err` there leaves
+  `INPUT_SANITIZER_PLACEHOLDER` (`[input redacted: sanitizer failed]`), the executor's with a
+  `log` warning (`[executor] inputSanitizer threw for <tool> - ...; event input redacted`). A
+  tool defined in code runs on the input the model gave, as in the Node core.
 
 ### Resuming a graph
 
@@ -1024,9 +1056,8 @@ it does not do, or does otherwise:
   is `failed`.
 - The body's deadline is 10 s from the head (the reference has one 30 s deadline for the whole
   request).
-- **Not ported from the Node core** that the gateway would carry: `inputSanitizer` (a tool's
-  input redacted before it runs and before it is shown); a subagent child in a worker thread (in
-  process or remote here).
+- **Not ported from the Node core** that the gateway would carry: a subagent child in a worker
+  thread (in process or remote here).
 
 ## Not yet (later stages)
 
@@ -1046,13 +1077,9 @@ Nothing of these is in the public API, half-made or as a stub:
   person to hand a node to - as in the Node core).
 - **Of the gateway**: an orchestrated turn's graph as child workflows with a stream per visit,
   and a store several processes share (see "What still differs from the Node gateway").
-  **Of the sanitizers**: the Node core's `inputSanitizer` (`output_sanitizer` is ported). Of the
-  shared limits: a subagent child's calls in a
-  worker thread (the Node core asks the calling run's hooks over the worker's port; there is
+  Of the shared limits: a subagent child's calls in a worker thread (the Node core asks the calling run's hooks over the worker's port; there is
   no worker isolation here, and a remote dispatch is the host's - the Node core asks no hooks
   for it either).
-- Of the decision model: the Node core's `typesafe` provider (TypeSafe's own API) and
-  `decisionModelFromAiSdk` (a decision model from a model object).
 - Of host-defined subagents: the Node core's `worker` isolation (a worker thread; its default):
   a child here runs in process or remote.
 - Of the media stack: xAI's and an OpenAI-compatible server's speech and transcription (the
@@ -1060,12 +1087,15 @@ Nothing of these is in the public API, half-made or as a stub:
   crate itself (`media.fit_reference` is the host's function, as in the Node core: without
   one a picture over the bounds is refused or not shown, saying so). Of tiers: a
   tier's own output cap and context window (the browser core's: a model that knows its own
-  window - the Node core has none). Of providers: Amazon Bedrock (and so its cache points; the
-  Node core's caching sets none either). Of the logger: the Node core's warnings as `log`
-  events (the browser core's logger-only warnings are kept; see "Where the Rust port differs"),
-  and its stage messages that belong to its own behaviour (unknown `suggestedTools` stripped, unknown skills dropped, a
-  thought rewritten mid-stream, `onStepStart`, `inputSanitizer`, signed thinking dropped) -
-  this crate's planner and executor do not do those things. A tool that runs
+  window - the Node core has none). Of Amazon Bedrock: the AWS SDK's other credential sources
+  (profiles, SSO, instance and container roles - the Node core's provider takes them through
+  the AWS SDK's chain only when a host passes a `credentialProvider`; here a host builds the
+  `BedrockModel` with credentials it got itself), and documents or pictures by S3 location. Of
+  the logger: the Node core's stage messages that belong to its own behaviour (unknown
+  `suggestedTools` stripped, unknown skills dropped, a thought rewritten mid-stream,
+  `onStepStart`, signed thinking dropped) - this crate's planner and executor do not do those
+  things - and the lifecycle's close warnings (the Node core logs them as the agent's, outside
+  a run; this crate has no agent-level event sink: they go to `on_warning` and the logger). A tool that runs
   code (the sandbox): none. On-device models, any UI, crates.io.
 
 ## Where the Rust port differs
@@ -1119,9 +1149,16 @@ Nothing of these is in the public API, half-made or as a stub:
 - **The logger is a function** `(level, message)` with `log_level`, as in the Dart port; a
   warning goes to `on_warning` and to the logger - not to the events, as in the browser core
   (agent-protocol's core scenarios pin it: the output-cap notice). The Node core's own stage
-  messages this crate has the behaviour for are `log` events too: the planner's hard cap
-  (`[plan] model returned N steps; truncated to hard cap C`, warn) and a resume's
-  `[resume] continuing run ...` (info).
+  messages this crate has the behaviour for are `log` events too, with its words: the
+  planner's hard cap (`[plan] model returned N steps; truncated to hard cap C`) and a revised
+  plan's (`[replan] revised plan has N steps; ...`), a triage that could not decide
+  (`[triage] could not decide whether the request needs a plan, planning it: ...`), a replanner
+  that failed (`[replan] the replanner failed, continuing with the existing plan: ...`), a
+  persistence hook that failed (`[persistence] <hook> threw: ...`), a skill that did not load,
+  an executor tier retried on the next (`[step] the <tier> model failed on step "<id>",
+  retrying on <next>: ...`), stale tool results cleared (`[executor] cleared ...`), the
+  Orchestrator's warnings (`[orchestrator] ...`), an input sanitizer that failed - all warn -
+  and a resume's `[resume] continuing run ...` (info).
 - **Optional config fields are `Option`s**; enums replace the TypeScript unions of strings and
   booleans (`Planning::Auto` for `planning: 'auto'`, `Synthesize`, `ToolSelectionStrategy`,
   `ToolApprovalMode`); their wire names are unchanged.

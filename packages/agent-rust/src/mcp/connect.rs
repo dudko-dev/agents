@@ -258,6 +258,10 @@ pub struct ConnectMcpOptions {
     /// [`crate::config::OutputSanitizer`]): the raw content and the structured content, each in a
     /// call of its own, before the content is flattened. Whether the call failed is read first.
     pub output_sanitizer: Option<crate::config::OutputSanitizer>,
+    /// The host's redaction of a tool's arguments before they are sent (`inputSanitizer`, see
+    /// [`crate::config::InputSanitizer`]): what it returns is sent (anything but an object as
+    /// `{"value": ...}`); a sanitizer that fails sends `{"_redacted": "inputSanitizer failed"}`.
+    pub input_sanitizer: Option<crate::config::InputSanitizer>,
 }
 
 /// Hard stop for a server whose pagination never ends.
@@ -1006,7 +1010,23 @@ async fn execute(
     input: Value,
     ctx: ToolCallContext,
 ) -> crate::error::Result<Value> {
-    let args = if input.is_object() { input } else { json!({}) };
+    let mut args = if input.is_object() { input } else { json!({}) };
+    if let Some(sanitize) = &shared.opts.input_sanitizer {
+        args = match sanitize(&key, args).await {
+            // The arguments stay a JSON object.
+            Ok(v @ Value::Object(_)) => v,
+            Ok(other) => json!({"value": other}),
+            Err(e) => {
+                shared.log(
+                    "warn",
+                    &format!(
+                        "[mcp] {key}: inputSanitizer threw - {e}; input replaced with placeholder"
+                    ),
+                );
+                json!({"_redacted": "inputSanitizer failed"})
+            }
+        };
+    }
     let res = call_tool(&shared, &server, &key, &tool_name, args, &ctx).await?;
     let mut note = None;
     if let Some(schema) = &output_schema

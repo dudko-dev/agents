@@ -117,6 +117,147 @@ impl DecisionModel for FunctionDecisionModel {
     }
 }
 
+/// One choice question as a Decisions API takes it (the AI SDK's `Experimental_DecisionModel`
+/// call, its `choice` questions only): the criteria are option id -> when it applies.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DecisionApiQuestion {
+    pub instructions: String,
+    pub criteria: Vec<(String, String)>,
+}
+
+/// A call of a [`DecisionApiModel`]: the state the questions are about, the questions by key.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DecisionApiCall {
+    pub state: String,
+    pub questions: Vec<(String, DecisionApiQuestion)>,
+}
+
+/// One answer of a Decisions API: the option chosen and the distribution it gave (empty when it
+/// gives none).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DecisionApiAnswer {
+    pub choice: String,
+    pub probabilities: Vec<(String, f64)>,
+}
+
+/// What a [`DecisionApiModel`] answers: the answers by question key, the tokens billed.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DecisionApiResult {
+    pub answers: Vec<(String, DecisionApiAnswer)>,
+    pub usage: Option<DecisionUsage>,
+}
+
+/// A model object of a Decisions API (the AI SDK's `Experimental_DecisionModel`): a vendor's
+/// own client, or one of yours. [`decision_model_from_api`] makes the agent's
+/// [`DecisionModel`] of it.
+#[async_trait::async_trait]
+pub trait DecisionApiModel: Send + Sync {
+    fn provider(&self) -> &str;
+    fn model_id(&self) -> &str;
+    async fn do_decide(
+        &self,
+        call: DecisionApiCall,
+        cancel: CancellationToken,
+    ) -> Result<DecisionApiResult>;
+}
+
+/// Options of [`decision_model_from_api`] (`IAiSdkDecisionOptions`).
+#[derive(Debug, Clone, Default)]
+pub struct ApiDecisionOptions {
+    /// For events and logs. Default: `<provider>:<model id>`.
+    pub name: Option<String>,
+}
+
+/// The one question key sent to the API: the agent's own ids could break a vendor's key rules,
+/// and the model never sees the key.
+pub const DECISION_API_QUESTION_KEY: &str = "decision";
+
+struct ApiDecisionModel {
+    model: std::sync::Arc<dyn DecisionApiModel>,
+    name: String,
+}
+
+#[async_trait::async_trait]
+impl DecisionModel for ApiDecisionModel {
+    fn name(&self) -> Option<String> {
+        Some(self.name.clone())
+    }
+    async fn decide(
+        &self,
+        question: &DecisionQuestion,
+        cancel: CancellationToken,
+    ) -> Result<DecisionAnswer> {
+        // An API refuses an empty state, and a question asked without a context is its own
+        // subject.
+        let state = match question.context.as_deref().map(str::trim) {
+            Some(c) if !c.is_empty() => question.context.clone().unwrap_or_default(),
+            _ => question.prompt.clone(),
+        };
+        let criteria = question
+            .options
+            .iter()
+            .map(|o| {
+                let when = o
+                    .description
+                    .as_deref()
+                    .filter(|d| !d.trim().is_empty())
+                    .unwrap_or(&o.id);
+                (o.id.clone(), when.to_string())
+            })
+            .collect();
+        let result = self
+            .model
+            .do_decide(
+                DecisionApiCall {
+                    state,
+                    questions: vec![(
+                        DECISION_API_QUESTION_KEY.to_string(),
+                        DecisionApiQuestion {
+                            instructions: question.prompt.clone(),
+                            criteria,
+                        },
+                    )],
+                },
+                cancel,
+            )
+            .await?;
+        let answer = result
+            .answers
+            .into_iter()
+            .find(|(k, _)| k == DECISION_API_QUESTION_KEY)
+            .map(|(_, a)| a)
+            .unwrap_or_default();
+        let probability = answer
+            .probabilities
+            .iter()
+            .find(|(k, _)| *k == answer.choice)
+            .map(|(_, p)| *p);
+        Ok(DecisionAnswer {
+            choice: Value::String(answer.choice),
+            // No distribution: confidence 0, so the answer is never used (a threshold needs a
+            // probability, not a guess at one).
+            confidence: serde_json::json!(probability.unwrap_or(0.0)),
+            usage: result.usage,
+        })
+    }
+}
+
+/// A [`DecisionModel`] over a Decisions API's model object (`decisionModelFromAiSdk`). The
+/// confidence is the probability the API gave the option it chose; an API that gives no
+/// distribution gets confidence 0, so its answers are never used.
+pub fn decision_model_from_api(
+    model: std::sync::Arc<dyn DecisionApiModel>,
+    options: ApiDecisionOptions,
+) -> std::sync::Arc<dyn DecisionModel> {
+    let described = format!("{}:{}", model.provider(), model.model_id())
+        .trim_matches(':')
+        .to_string();
+    std::sync::Arc::new(ApiDecisionModel {
+        name: options.name.unwrap_or(described),
+        model,
+    })
+}
+
 /// `config.decision` (`IDecisionConfig`).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DecisionConfig {

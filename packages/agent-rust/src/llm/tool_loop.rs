@@ -71,6 +71,20 @@ pub struct ToolLoopOptions<'a> {
     /// `media.view_generated`: the run's pictures that `generate_image` made in this step, each
     /// shown ONCE to the model, in the request right after its call (native mode only).
     pub pictures: Option<std::sync::Arc<crate::media::MediaRunState>>,
+    /// `config.input_sanitizer`: the input a call's event and its record show (the tool itself
+    /// runs on the raw input).
+    pub show_input: Option<&'a ShowInput>,
+}
+
+/// The input of a call as it is shown (see [`ToolLoopOptions::show_input`]).
+pub type ShowInput =
+    dyn Fn(&str, Value) -> futures::future::BoxFuture<'static, Value> + Send + Sync;
+
+async fn shown_input(o: &ToolLoopOptions<'_>, name: &str, input: &Value) -> Value {
+    match o.show_input {
+        Some(show) => show(name, input.clone()).await,
+        None => input.clone(),
+    }
 }
 
 impl<'a> ToolLoopOptions<'a> {
@@ -96,6 +110,7 @@ impl<'a> ToolLoopOptions<'a> {
             clear_tool_results: None,
             cache_messages: false,
             pictures: None,
+            show_input: None,
         }
     }
 }
@@ -132,6 +147,8 @@ pub async fn run_tool_loop(
 struct Parsed {
     call: ModelToolCall,
     input: Value,
+    /// The input as the event and the record show it.
+    shown: Value,
     error: Option<Error>,
 }
 
@@ -280,10 +297,12 @@ async fn run_native(
                     (_, Some(input)) => (input, None),
                 }
             };
-            observer.tool_call(&c.tool_name, &input);
+            let shown = shown_input(&o, &c.tool_name, &input).await;
+            observer.tool_call(&c.tool_name, &shown);
             parsed.push(Parsed {
                 call: c,
                 input,
+                shown,
                 error,
             });
         }
@@ -329,7 +348,7 @@ async fn run_native(
             observer.tool_result(&p.call.tool_name, &output, ok);
             out.tool_calls.push(ToolCall {
                 name: p.call.tool_name.clone(),
-                input: p.input.clone(),
+                input: p.shown.clone(),
                 output,
                 ok,
             });
@@ -537,10 +556,14 @@ async fn run_prompted(
             if o.cancel.is_cancelled() {
                 break;
             }
-            observer.tool_call(&action.tool, &Value::Object(action.args.clone()));
+            let shown = shown_input(&o, &action.tool, &Value::Object(action.args.clone())).await;
+            observer.tool_call(&action.tool, &shown);
             let rec = dispatch(action, &callable(), &o.cancel, None).await;
             observer.tool_result(&rec.name, &rec.output, rec.ok);
-            out.tool_calls.push(rec.clone());
+            out.tool_calls.push(ToolCall {
+                input: shown,
+                ..rec.clone()
+            });
             results.push(rec);
         }
         if round == max_rounds || o.cancel.is_cancelled() {

@@ -139,9 +139,17 @@ impl AgentInner {
         self.life.lock().unwrap().active
     }
 
+    /// A warning of the agent's own, outside a run (the Node core's agent-level `log` event):
+    /// `on_warning` and the logger.
     fn warn(&self, message: &str) {
-        if let Some(w) = &self.core().config.on_warning {
+        let config = &self.core().config;
+        if let Some(w) = &config.on_warning {
             w(message)
+        }
+        if let Some(sink) = &config.logger
+            && crate::config::log_passes(config.log_level.as_deref(), "warn")
+        {
+            sink("warn", message)
         }
     }
 
