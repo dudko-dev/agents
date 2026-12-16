@@ -60,7 +60,10 @@ var _n = 0;
 Future<World> world() async {
   final db = await databaseFactoryMemory.openDatabase('backup-${_n++}');
   final vault = MemoryVaultForTests();
-  final mcp = McpServers(vault: vault, redirectUrl: 'dudkoagent://oauth');
+  final mcp = McpServers(
+    vault: vault,
+    redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
+  );
   await mcp.load();
   final facts = FactsStore(db);
   final skills = UserSkillsStore(db, [for (final s in builtinSkills) s.name]);

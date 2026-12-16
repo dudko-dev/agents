@@ -4,9 +4,18 @@
 // by scripts/flutter-app.mjs (this project's nx target `flutter-app`, which `build` depends on). The app is apps/app (also a dependency), its own Vite project
 // with base /app/. The pipeline editor that was at /pipeline/ is Pipeline Studio now:
 // public/_redirects sends /pipeline/ there (301), and nothing may be built at /pipeline/ again.
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { appLinkFiles } from './app-links.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const built = resolve(here, '../../demo/dist')
@@ -144,20 +153,31 @@ for (const key of ['id', 'scope', 'start_url']) {
     throw new Error(`apps/app-flutter/web/manifest.json: ${key} must resolve to ${FLUTTER_BASE}`)
   }
 }
-// The only other page there is the OAuth redirect (auth.html): never indexed, never in the sitemap.
+// The only other pages there are the OAuth redirects: the web build's (auth.html) and the phones'
+// app link (oauth-native.html, served at /app-flutter/oauth-native) - never indexed, never in the
+// sitemap.
 const flutterPages = readdirSync(flutterTarget, { recursive: true })
   .map((f) => String(f).split('\\').join('/'))
   .filter((f) => f.endsWith('.html'))
   .sort()
-if (flutterPages.join() !== 'auth.html,index.html') {
+if (flutterPages.join() !== 'auth.html,index.html,oauth-native.html') {
   throw new Error(`the Flutter app has pages the site does not know: ${flutterPages.join(', ')}`)
 }
+for (const page of ['auth.html', 'oauth-native.html']) {
+  if (
+    !/<meta[^>]+name="robots"[^>]+noindex/i.test(readFileSync(resolve(flutterTarget, page), 'utf8'))
+  ) {
+    throw new Error(`the Flutter app's ${page} (an OAuth redirect) must be noindex`)
+  }
+}
+// The app link's page is what a browser shows WITHOUT the app: words only - no script, nothing
+// loaded, no referrer (its address carries a code).
+const appLinkPage = readFileSync(resolve(flutterTarget, 'oauth-native.html'), 'utf8')
 if (
-  !/<meta[^>]+name="robots"[^>]+noindex/i.test(
-    readFileSync(resolve(flutterTarget, 'auth.html'), 'utf8'),
-  )
+  /<script|<link|<img|<iframe|\bsrc=|url\(/i.test(appLinkPage) ||
+  !/<meta name="referrer" content="no-referrer"/.test(appLinkPage)
 ) {
-  throw new Error("the Flutter app's auth.html (the OAuth redirect) must be noindex")
+  throw new Error("the Flutter app's oauth-native.html must load nothing and send no referrer")
 }
 
 // /pipeline/ moved to /studio/ (public/_redirects): a page built there would never be reached.
@@ -279,15 +299,18 @@ if (!existsSync(resolve(dist, `.${FLUTTER_BASE}auth.html`))) {
 }
 
 // The Flutter app's NATIVE CIMD (public/oauth/app-flutter-native.json): the same name, a native
-// client with no secret, and the app's own scheme - what lib/main.dart sends off the web on
-// Android, iOS, macOS, Linux and Windows - as its one redirect; lib/oauth_client.dart names the
-// document for that address only.
+// client with no secret, and its two redirects - never a custom scheme (any app may claim one):
+// the phones' https app link (Android App Links, iOS Universal Links) and the desktops' loopback
+// listener without a port (RFC 8252: the authorization server takes any port there).
+// lib/oauth_client.dart names the document for exactly these addresses.
 const nativeCimdUrl = `${SITE}/oauth/app-flutter-native.json`
 const nativeCimdPath = resolve(dist, 'oauth/app-flutter-native.json')
 if (!existsSync(nativeCimdPath))
   throw new Error('oauth/app-flutter-native.json is missing from the build')
 const nativeCimd = JSON.parse(readFileSync(nativeCimdPath, 'utf8'))
-const nativeRedirects = ['dudkoagent://oauth']
+const appLinks = JSON.parse(readFileSync(resolve(here, '../../app-flutter/app-links.json'), 'utf8'))
+const appLinkRedirect = `https://${appLinks.host}${appLinks.path}`
+const nativeRedirects = [appLinkRedirect, 'http://127.0.0.1/callback']
 if (nativeCimd.client_id !== nativeCimdUrl) {
   throw new Error(
     `oauth/app-flutter-native.json: client_id must be its own address, ${nativeCimdUrl}`,
@@ -316,10 +339,30 @@ for (const address of [nativeCimdUrl, ...nativeRedirects]) {
     throw new Error(`apps/app-flutter/lib/oauth_client.dart does not name ${address}`)
   }
 }
-const flutterMain = readFileSync(resolve(here, '../../app-flutter/lib/main.dart'), 'utf8')
-if (!flutterMain.includes(`if (!kIsWeb) return '${nativeRedirects[0]}';`)) {
-  throw new Error(`apps/app-flutter/lib/main.dart does not send ${nativeRedirects[0]} off the web`)
+// The app link's page is in the site, at the address Cloudflare serves it (no extension).
+if (!existsSync(resolve(dist, `.${appLinks.path}.html`))) {
+  throw new Error(`the app link ${appLinks.path} has no page in the site (web/oauth-native.html)`)
 }
+// Android catches exactly that address (an App Link, verified), and nothing of a custom scheme.
+const androidManifest = readFileSync(
+  resolve(here, '../../app-flutter/android/app/src/main/AndroidManifest.xml'),
+  'utf8',
+)
+if (
+  !androidManifest.includes(`<data android:host="${appLinks.host}"/>`) ||
+  !androidManifest.includes(`<data android:path="${appLinks.path}"/>`) ||
+  !androidManifest.includes('android:autoVerify="true"') ||
+  /android:path(Prefix|Pattern|AdvancedPattern|Suffix)=|dudkoagent/.test(androidManifest)
+) {
+  throw new Error(`the Android manifest must catch ${appLinkRedirect} exactly, as an App Link`)
+}
+// The site vouches for the app at that path (/.well-known): only what the config can prove.
+const { files: wellKnown, missing } = appLinkFiles(appLinks)
+for (const [path, json] of Object.entries(wellKnown)) {
+  mkdirSync(dirname(resolve(dist, path)), { recursive: true })
+  writeFileSync(resolve(dist, path), `${JSON.stringify(json, null, 2)}\n`)
+}
+for (const what of missing) console.warn(`app links NOT configured - ${what}`)
 
 // The VS Code extension's CIMD (public/oauth/vscode.json): names itself, the extension's ONE
 // redirect - the loopback literal without a port, `http://127.0.0.1/callback` (RFC 8252: the

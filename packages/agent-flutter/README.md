@@ -537,11 +537,15 @@ connects what is on.
   `dudko-agent-flutter`; also the `clientInfo.name` the MCP server is told) with `clientMetadata`'s
   extra fields (`client_uri`, `logo_uri`, ...). `signIn(name)` opens the authorization page in the
   platform's browser through `flutter_web_auth_2` (a system sheet on Android / iOS, a popup on the
-  web) and reads only an address on the app's own `redirectUrl` when it comes back - a custom
-  scheme (`dudkoagent://oauth`) on a device; on the web a page of the app's own origin
-  (`web/auth.html`, below) that posts the address back to the app. The same on every platform, desktops
-  included (the owner's choice: one sign-in everywhere). Opt-in, `McpServers(loopbackSignIn: true)`
-  on a desktop is RFC 8252's native-app flow instead: the page opens in
+  web) and reads only an address on the app's own `redirectUrl` (its scheme, host, port and path)
+  when it comes back - on a device an https app link of the app's (an Android App Link, an iOS
+  Universal Link: `flutterWebAuthBrowserFor` hands `flutter_web_auth_2` its exact host and path,
+  `mcpWebAuthOptionsFor`; iOS 17.4 / macOS 14.4 catch an https callback, older systems are refused
+  before anything opens - `mcpHttpsCallbackProblem`) or a custom scheme; on the web a page of the
+  app's own origin (`web/auth.html`, below) that posts the address back to the app. A custom scheme
+  can be claimed by any app (RFC 8252, section 8.6), and an authorization server that takes only
+  client ID metadata documents may refuse one: prefer an app link or the loopback.
+  `McpServers(loopbackSignIn: true)` on a desktop is RFC 8252's native-app flow: the page opens in
   the SYSTEM browser (`url_launcher`, no web view in the app) and the answer comes back to a
   listener of the app's on `http://127.0.0.1:<a port the system picks>/callback` - bound to
   127.0.0.1 only, taking ONE `GET /callback` whose `state` is the request's own (anything else a

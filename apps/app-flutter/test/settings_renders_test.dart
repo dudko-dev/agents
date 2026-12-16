@@ -174,7 +174,10 @@ void main() {
           deps: DemoDeps(
             db: db,
             vault: vault,
-            mcp: McpServers(vault: MemoryVaultForTests(), redirectUrl: 'dudkoagent://oauth'),
+            mcp: McpServers(
+              vault: MemoryVaultForTests(),
+              redirectUrl: 'https://agent.dudko.dev/app-flutter/oauth-native',
+            ),
             device: device,
             speechModels: speechModels,
             decisionModel: decisionModel,

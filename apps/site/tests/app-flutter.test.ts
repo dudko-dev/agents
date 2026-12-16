@@ -146,8 +146,15 @@ test('guard: headers - Flutter’s unhashed files are revalidated, never immutab
     }
   }
   assert.match(block('/app-flutter/manifest.json'), /Content-Type: application\/manifest\+json/)
-  for (const rule of ['/app-flutter/auth.html', '/app-flutter/auth'])
+  for (const rule of [
+    '/app-flutter/auth.html',
+    '/app-flutter/auth',
+    '/app-flutter/oauth-native.html',
+    '/app-flutter/oauth-native',
+  ])
     assert.match(block(rule), /^\s+X-Robots-Tag: noindex$/m, rule)
+  for (const rule of ['/app-flutter/oauth-native.html', '/app-flutter/oauth-native'])
+    assert.match(block(rule), /^\s+Referrer-Policy: no-referrer$/m, rule)
   // Cross-origin isolation would cut the sign-in pop-up's way back (window.opener).
   const rules = headers.split('\n').filter((l) => !l.trim().startsWith('#'))
   assert.doesNotMatch(rules.join('\n'), /Cross-Origin-(Opener|Embedder)-Policy/i)
@@ -179,23 +186,40 @@ test('guard: the OAuth redirect - the app’s own client document lists the page
   assert.match(auth, /here\.pathname \+= '\.html'/)
 })
 
-test('guard: the native builds’ client document lists the app scheme they come back to', () => {
+test('guard: the native builds’ client document lists the app link and the loopback, no scheme', () => {
   const own = `${SITE}/oauth/app-flutter-native.json`
-  const redirect = 'dudkoagent://oauth'
+  const appLink = `${SITE}/app-flutter/oauth-native`
+  const loopback = 'http://127.0.0.1/callback'
   const cimd = JSON.parse(readFileSync(join(dist, 'oauth/app-flutter-native.json'), 'utf8'))
   const web = JSON.parse(readFileSync(join(dist, 'oauth/app-flutter.json'), 'utf8'))
   assert.equal(cimd.client_id, own)
   assert.equal(cimd.client_name, web.client_name)
   assert.equal(cimd.client_uri, web.client_uri)
   assert.equal(cimd.logo_uri, web.logo_uri)
-  assert.deepEqual(cimd.redirect_uris, [redirect])
+  assert.deepEqual(cimd.redirect_uris, [appLink, loopback])
   assert.equal(cimd.application_type, 'native')
   assert.equal(cimd.token_endpoint_auth_method, 'none')
-  // What the app sends off the web, and the document it names for it.
-  assert.ok(read('apps/app-flutter/lib/main.dart').includes(`if (!kIsWeb) return '${redirect}';`))
+  // What the app registers, and the document it names for it.
   const dart = read('apps/app-flutter/lib/oauth_client.dart')
-  assert.ok(dart.includes(`'${redirect}'`) && dart.includes(`'${own}'`))
+  for (const address of [own, appLink, loopback]) assert.ok(dart.includes(`'${address}'`), address)
   assert.match(block('/oauth/app-flutter-native.json'), /Content-Type: application\/json/)
+  // The app link's page: there, for nobody's search, loading nothing.
+  const page = readFileSync(join(here, 'oauth-native.html'), 'utf8')
+  assert.match(page, /name="robots" content="noindex"/)
+  assert.match(page, /name="referrer" content="no-referrer"/)
+  assert.doesNotMatch(page, /<script|<link|<img|<iframe|\bsrc=/i)
+  // The well-known files: JSON, and only what the config proves (scripts/app-links.mjs).
+  for (const rule of ['/.well-known/apple-app-site-association', '/.well-known/assetlinks.json'])
+    assert.match(block(rule), /Content-Type: application\/json/, rule)
+  const config = JSON.parse(read('apps/app-flutter/app-links.json'))
+  assert.equal(
+    existsSync(join(dist, '.well-known/apple-app-site-association')),
+    config.appleTeamId !== '',
+  )
+  assert.equal(
+    existsSync(join(dist, '.well-known/assetlinks.json')),
+    config.androidSha256CertFingerprints.length > 0,
+  )
 })
 
 test('guard: nothing of Flutter loads on the other pages; the home page and the footer link it', () => {

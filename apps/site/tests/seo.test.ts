@@ -88,10 +88,13 @@ const pages = walk(dist)
   .filter((f) => f.endsWith('.html'))
   .map(parse)
 const notFound = pages.find((p) => p.path === '/404.html')
-// Not a page to find: the Flutter app's OAuth redirect (the MCP sign-in comes back to it).
+// Not pages to find: the Flutter app's OAuth redirects (the MCP sign-in comes back to them) - the
+// web build's page and the phones' app link.
 const OAUTH_REDIRECT = '/app-flutter/auth.html'
+const APP_LINK = '/app-flutter/oauth-native.html'
 const oauthRedirect = pages.find((p) => p.path === OAUTH_REDIRECT)
-const indexable = pages.filter((p) => p !== notFound && p !== oauthRedirect)
+const appLink = pages.find((p) => p.path === APP_LINK)
+const indexable = pages.filter((p) => p !== notFound && p !== oauthRedirect && p !== appLink)
 
 /** The parts of the site, each with its own link-preview card. */
 const PARTS: [prefix: string, card: string][] = [
@@ -246,13 +249,16 @@ test('the 404 page stays out of search: noindex, no canonical', () => {
   assert.ok(!locs.some((l) => l.includes('404')))
 })
 
-test('guard: the one other page kept out is the Flutter app’s OAuth redirect: noindex, unlisted', () => {
+test('guard: the other pages kept out are the Flutter app’s OAuth redirects: noindex, unlisted', () => {
   assert.ok(oauthRedirect, `${OAUTH_REDIRECT} is not built`)
-  assert.equal(oauthRedirect.noindex, true)
-  assert.equal(oauthRedirect.canonical, undefined)
-  assert.ok(!locs.some((l) => l.includes('auth')))
+  assert.ok(appLink, `${APP_LINK} is not built`)
+  for (const page of [oauthRedirect, appLink]) {
+    assert.equal(page.noindex, true, page.path)
+    assert.equal(page.canonical, undefined, page.path)
+  }
+  assert.ok(!locs.some((l) => l.includes('auth') || l.includes('oauth-native')))
   // Nothing else is exempt: every other .html file of the build is a public page checked above.
-  assert.equal(pages.length, indexable.length + 2)
+  assert.equal(pages.length, indexable.length + 3)
 })
 
 test('llms.txt names the parts, and every link of the site in it resolves to the build', () => {

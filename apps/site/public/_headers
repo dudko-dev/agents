@@ -39,6 +39,16 @@
 /app-flutter/auth
   X-Robots-Tag: noindex
 
+# The phones' MCP sign-in redirect, an app link (web/oauth-native.html, served at
+# /app-flutter/oauth-native): the app takes the address; a browser without the app shows the page.
+/app-flutter/oauth-native.html
+  X-Robots-Tag: noindex
+  Referrer-Policy: no-referrer
+
+/app-flutter/oauth-native
+  X-Robots-Tag: noindex
+  Referrer-Policy: no-referrer
+
 # The demo's and Studio's OAuth client ID metadata document (CIMD): an authorization server fetches it, server
 # side, to learn who the client is. Its address IS the client's ID; short cache, so a change of
 # redirect addresses reaches them within minutes.
@@ -53,7 +63,8 @@
   Cache-Control: public, max-age=300
 
 # The Flutter app's native CIMD (Android, iOS, macOS, Linux, Windows; lib/oauth_client.dart): the
-# same name, and the app's own scheme (dudkoagent://oauth) as its one redirect address.
+# same name, the phones' app link (/app-flutter/oauth-native) and the desktops' loopback listener
+# (http://127.0.0.1/callback, any port) as its redirect addresses - no custom scheme.
 /oauth/app-flutter-native.json
   Content-Type: application/json
   Cache-Control: public, max-age=300
@@ -69,6 +80,17 @@
 /oauth/chrome.json
   Content-Type: application/json
   Cache-Control: public, max-age=300
+
+# The app links of the Flutter app (scripts/app-links.mjs, from apps/app-flutter/app-links.json;
+# published only once the owner filled in the Team ID / the signing fingerprints): JSON, the Apple
+# file without an extension. Apple's CDN and Google's verifier fetch them, no redirect allowed.
+/.well-known/apple-app-site-association
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
+
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
 
 # The app (/app/, apps/app): everything it loads is its own (scripts, styles, the workers, the
 # WebAssembly of SQLite and QuickJS - compiled, hence 'wasm-unsafe-eval'). It may connect to any

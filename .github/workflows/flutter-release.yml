@@ -314,7 +314,18 @@ jobs:
           uuid="$(pb UUID)"
           team="$(pb TeamIdentifier:0)"
           appid="$(pb "Entitlements:$appid_key")"
+          # The iOS app claims Associated Domains (ios/Runner/Runner.entitlements: the MCP
+          # sign-in's Universal Link). A profile made before the App ID had that capability would
+          # fail the archive with Xcode's own words; say it here, plainly, before anything builds.
+          domains=""
+          if [ "$PLATFORM" = ios ]; then
+            domains="$(pb Entitlements:com.apple.developer.associated-domains 2>/dev/null || true)"
+          fi
           rm -f "$plist"
+          if [ "$PLATFORM" = ios ] && ! printf '%s' "$domains" | grep -Eq '(^|[[:space:]])(\*|applinks:agent\.dudko\.dev)([[:space:]]|$)'; then
+            echo "::error::The iOS profile lacks the Associated Domains entitlement (applinks:agent.dudko.dev). Turn on Associated Domains for the App ID $BUNDLE_ID, regenerate the App Store profile and upload it as IOS_PROFILE."
+            exit 1
+          fi
           if [ "${appid#*.}" != "$BUNDLE_ID" ]; then
             echo "::error::The $PLATFORM profile is for ${appid#*.}, not $BUNDLE_ID."
             exit 1

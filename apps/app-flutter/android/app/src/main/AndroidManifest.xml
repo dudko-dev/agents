@@ -41,17 +41,22 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- The MCP sign-in comes back here: flutter_web_auth_2 takes the redirect to the app's
-             own scheme (`dudkoagent://oauth`, McpServers' redirectUrl in lib/main.dart). -->
+        <!-- The MCP sign-in comes back here: an Android App Link, exactly
+             https://agent.dudko.dev/app-flutter/oauth-native (lib/oauth_client.dart,
+             `appLinkRedirect`), verified through the site's /.well-known/assetlinks.json
+             (autoVerify). flutter_web_auth_2's Auth Tab closes on that host and path; one exact
+             path, never a prefix or a pattern, and no custom scheme (any app may claim one). -->
         <activity
             android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
             android:exported="true"
             android:taskAffinity="">
-            <intent-filter android:label="flutter_web_auth_2">
+            <intent-filter android:label="flutter_web_auth_2" android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="dudkoagent"/>
+                <data android:scheme="https"/>
+                <data android:host="agent.dudko.dev"/>
+                <data android:path="/app-flutter/oauth-native"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

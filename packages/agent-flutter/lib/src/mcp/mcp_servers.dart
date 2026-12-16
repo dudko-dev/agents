@@ -26,6 +26,7 @@ import '../vault/vault.dart';
 import 'elicitation_form.dart';
 import 'loopback_redirect.dart';
 import 'mcp_app_host.dart' show McpAppHost;
+import 'os_version.dart';
 
 /// How a server is reached: no authorization, headers from the vault, OAuth (a person signs in),
 /// or enterprise-managed authorization (ID-JAG through the organization's identity provider: no
@@ -212,6 +213,67 @@ Future<void> launchSystemBrowser(Uri url) async {
 Future<String> flutterWebAuthBrowser(Uri url, String callbackUrlScheme) =>
     FlutterWebAuth2.authenticate(url: '$url', callbackUrlScheme: callbackUrlScheme);
 
+/// Why a sign-in that comes back to an https address (an app link: a Universal Link, an Android
+/// App Link) cannot be caught on [platform] at [osVersion] (`Platform.operatingSystemVersion`), or
+/// null. Apple's `ASWebAuthenticationSession` catches an https callback from iOS 17.4 / macOS 14.4
+/// on; before that the authorization page would load the address and the sheet never close. A
+/// version that cannot be read is not refused.
+String? mcpHttpsCallbackProblem(TargetPlatform platform, String osVersion) {
+  final (min, name) = switch (platform) {
+    TargetPlatform.iOS => ((17, 4), 'iOS 17.4'),
+    TargetPlatform.macOS => ((14, 4), 'macOS 14.4'),
+    _ => (null, ''),
+  };
+  if (min == null) return null;
+  final m = RegExp(r'(\d+)\.(\d+)').firstMatch(osVersion);
+  if (m == null) return null;
+  final major = int.parse(m.group(1)!);
+  final minor = int.parse(m.group(2)!);
+  if (major > min.$1 || (major == min.$1 && minor >= min.$2)) return null;
+  return 'signing in to this server needs $name or newer';
+}
+
+/// `flutter_web_auth_2`'s options for a sign-in that comes back to [redirectUrl]: for an https
+/// redirect (an app link) its EXACT host and path - the only address the system sheet (iOS,
+/// macOS) or Auth Tab (Android) closes on; a custom scheme needs none.
+FlutterWebAuth2Options mcpWebAuthOptionsFor(String redirectUrl) {
+  final u = Uri.parse(redirectUrl);
+  if (u.scheme != 'https') return const FlutterWebAuth2Options();
+  if (u.host.isEmpty || u.path.isEmpty || u.hasQuery || u.hasFragment || u.userInfo.isNotEmpty) {
+    throw ArgumentError('an https redirect is a host and a path, nothing else: $redirectUrl');
+  }
+  return FlutterWebAuth2Options(httpsHost: u.host, httpsPath: u.path);
+}
+
+/// The default browser for a sign-in that comes back to [redirectUrl]: `FlutterWebAuth2` with
+/// [mcpWebAuthOptionsFor]; an https redirect on a system too old to catch it
+/// ([mcpHttpsCallbackProblem]) is refused before anything opens.
+McpAuthBrowser flutterWebAuthBrowserFor(
+  String redirectUrl, {
+  TargetPlatform? platform,
+  String Function()? osVersion,
+}) {
+  return (url, callbackUrlScheme) async {
+    // On the web the page's redirect (`web/auth.html`) answers; nothing below applies there.
+    if (kIsWeb) {
+      return FlutterWebAuth2.authenticate(url: '$url', callbackUrlScheme: callbackUrlScheme);
+    }
+    final options = mcpWebAuthOptionsFor(redirectUrl);
+    if (callbackUrlScheme == 'https') {
+      final problem = mcpHttpsCallbackProblem(
+        platform ?? defaultTargetPlatform,
+        (osVersion ?? mcpOperatingSystemVersion)(),
+      );
+      if (problem != null) throw UnsupportedError(problem);
+    }
+    return FlutterWebAuth2.authenticate(
+      url: '$url',
+      callbackUrlScheme: callbackUrlScheme,
+      options: options,
+    );
+  };
+}
+
 /// The core's OAuth storage in the vault. Its keys are the core's (`mcp-oauth:<origin><path>:...`):
 /// a token is filed under the server it was issued for.
 class VaultOAuthStorage implements McpOAuthStorage {
@@ -307,7 +369,7 @@ class McpServers extends ChangeNotifier {
   }) : loopbackSignIn = loopbackSignIn ?? false,
        systemBrowser = systemBrowser ?? launchSystemBrowser,
        _appsSupported = appsSupported,
-       browser = browser ?? flutterWebAuthBrowser,
+       browser = browser ?? flutterWebAuthBrowserFor(redirectUrl),
        callbackUrlScheme = callbackUrlScheme ?? Uri.parse(redirectUrl).scheme {
     _questions = ElicitationQueue(
       timeoutMs: () => elicitationTimeoutOf(elicitation),
@@ -319,8 +381,10 @@ class McpServers extends ChangeNotifier {
 
   final SecretVault vault;
 
-  /// Where the authorization server sends the person back: a custom scheme on mobile / desktop
-  /// (`dudkoagent://oauth`), the app's `auth.html` on the web.
+  /// Where the authorization server sends the person back: on a phone an https app link of the
+  /// app's (a Universal Link / Android App Link - its host and path are all the sheet closes on)
+  /// or a custom scheme, the app's `auth.html` on the web. With [loopbackSignIn] it is not used:
+  /// the sign-in comes back to [mcpLoopbackRedirectUrl].
   final String redirectUrl;
   final String callbackUrlScheme;
   final McpAuthBrowser browser;
