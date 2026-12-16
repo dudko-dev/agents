@@ -212,6 +212,19 @@ const fileSyncMaxMessageBytes = 8 * 1024 * 1024;
 
 final _messageName = RegExp(r'^(\d{16})-([A-Za-z0-9_-]{1,64})-(\d{10})\.json$');
 
+// The posts of every channel in this isolate not yet renamed into a mailbox.
+final Set<Future<void>> _pendingWrites = {};
+
+/// Completes once every message posted so far by this isolate's channels is in its mailbox (or
+/// was given up on). A post returns at once and its file is written after it: a process that
+/// exits right after a post - a window that closes on its last notice - awaits this first, or the
+/// message dies with it.
+Future<void> flushFileSync() async {
+  while (_pendingWrites.isNotEmpty) {
+    await Future.wait([..._pendingWrites]);
+  }
+}
+
 /// A broadcast channel over a mailbox directory.
 class FileSyncChannel implements SyncChannel {
   FileSyncChannel(this.directory, this.tabId, {this.options = const FileSyncOptions()});
@@ -254,7 +267,14 @@ class FileSyncChannel implements SyncChannel {
         // Best-effort, as a BroadcastChannel post is.
       }
     });
+    final pending = _writes;
+    _pendingWrites.add(pending);
+    unawaited(pending.whenComplete(() => _pendingWrites.remove(pending)));
   }
+
+  /// Completes once every message this channel posted so far is in the mailbox (or was given up
+  /// on). [close] does not drop them: they still land.
+  Future<void> flush() => _writes;
 
   @override
   set onMessage(void Function(Object? data)? handler) {
