@@ -447,7 +447,10 @@ package, six private apps and private examples (with their shared package):
   storage (its origin: nothing shared with agent.dudko.dev); without the PWA, "Chat on this
   device" (WebLLM downloads model code) and the two licensed converters (neither in the build at
   all); with the models on this device bundled (onnxruntime's WebAssembly in the package) and the
-  MCP sign-in through `chrome.identity.launchWebAuthFlow`. The host adds tools for the browser's tabs
+  MCP sign-in through `chrome.identity.launchWebAuthFlow` (as the site's `oauth/chrome.json` - client_name
+  "Agent by dudko.dev", the one redirect `https://<store id>.chromiumapp.org/mcp`, `application_type`
+  "web" - named by `src/oauth-client.ts` for that exact address only; any other id registers
+  itself). The host adds tools for the browser's tabs
   and windows, each a thin wrapper over `chrome.tabs` / `chrome.windows` in the service worker,
   reached by a message (`src/protocol.ts`; the worker answers `app/index.html` only), with consent
   rules over the app's (closing asks every time); and PAGES: a snapshot with element refs and

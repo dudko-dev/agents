@@ -347,6 +347,49 @@ if (
   throw new Error(`apps/vscode/src/vscode-mcp.ts does not name ${vscodeCimdUrl}`)
 }
 
+// The Chrome extension's CIMD (public/oauth/chrome.json): names itself, the store's name of the
+// extension, no secret, and ONE redirect - the chromiumapp.org address of the published id (the
+// item publish-chrome.yml uploads to). apps/chrome/src/oauth-client.ts names the document for
+// that exact address only; any other build of the extension registers itself.
+const chromeCimdUrl = `${SITE}/oauth/chrome.json`
+const chromeCimdPath = resolve(dist, 'oauth/chrome.json')
+if (!existsSync(chromeCimdPath)) throw new Error('oauth/chrome.json is missing from the build')
+const chromeCimd = JSON.parse(readFileSync(chromeCimdPath, 'utf8'))
+const chromeOAuth = readFileSync(resolve(here, '../../chrome/src/oauth-client.ts'), 'utf8')
+const chromeId = /^export const STORE_EXTENSION_ID = '([a-p]{32})'$/m.exec(chromeOAuth)?.[1]
+if (!chromeId) throw new Error('apps/chrome/src/oauth-client.ts: STORE_EXTENSION_ID not found')
+const publishChrome = readFileSync(
+  resolve(here, '../../../.github/workflows/publish-chrome.yml'),
+  'utf8',
+)
+if (!publishChrome.includes(`vars.CWS_ITEM_ID || '${chromeId}'`)) {
+  throw new Error(`publish-chrome.yml does not publish ${chromeId}, the id oauth/chrome.json lists`)
+}
+const chromeRedirects = [`https://${chromeId}.chromiumapp.org/mcp`]
+const chromeManifest = JSON.parse(readFileSync(resolve(here, '../../chrome/manifest.json'), 'utf8'))
+if (chromeCimd.client_id !== chromeCimdUrl) {
+  throw new Error(`oauth/chrome.json: client_id must be its own address, ${chromeCimdUrl}`)
+}
+if (chromeCimd.client_name !== chromeManifest.name) {
+  throw new Error(
+    `oauth/chrome.json: client_name must be the extension's, "${chromeManifest.name}"`,
+  )
+}
+if (JSON.stringify(chromeCimd.redirect_uris) !== JSON.stringify(chromeRedirects)) {
+  throw new Error(`oauth/chrome.json: redirect_uris must be ${chromeRedirects.join(', ')}`)
+}
+if (chromeCimd.token_endpoint_auth_method !== 'none') {
+  throw new Error(
+    'oauth/chrome.json: an extension holds no secret - token_endpoint_auth_method "none"',
+  )
+}
+if (chromeCimd.application_type !== 'web') {
+  throw new Error('oauth/chrome.json: an https redirect - application_type must be "web"')
+}
+if (!chromeOAuth.includes(`'${chromeCimdUrl}'`)) {
+  throw new Error(`apps/chrome/src/oauth-client.ts does not name ${chromeCimdUrl}`)
+}
+
 console.log(
   `assembled: the demo is under dist/demo/, the app under dist/app/, the Studio under dist/studio/, the Flutter app under dist/app-flutter/`,
 )

@@ -582,6 +582,19 @@ describe("a host's own sign-in flow (the Chrome extension: chrome.identity)", ()
     assert.match(src, /hostedOAuthReturn\(returned, hosted\.redirectUrl\(\), url\.href\)/)
     assert.equal(src.match(/finishSignIn\(/g)?.length, 3, 'its definition, the load, the host')
   })
+  test("a host's flow sends the host's own client document or none - never the app's, whose redirect is the app's page (mutation: the app's document for a host → fail)", () => {
+    const src = readFileSync(new URL('../src/mcp/manager.ts', import.meta.url), 'utf8').replace(
+      /\s+/g,
+      ' ',
+    )
+    assert.ok(
+      src.includes(
+        'const clientMetadataUrl = host.oauth ? host.oauth.clientMetadataUrl?.() : clientMetadataUrlFor(window.location.origin, base)',
+      ),
+    )
+    assert.equal(src.match(/clientMetadataUrlFor\(/g)?.length, 1)
+    assert.equal(src.match(/redirectUrl: host\.oauth\?\.redirectUrl\(\) \?\? /g)?.length, 1)
+  })
 })
 
 describe('the Content-Security-Policy of /app/*, and what it relies on', () => {

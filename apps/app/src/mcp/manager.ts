@@ -368,7 +368,10 @@ export class McpManager {
 
   private provider(record: McpServerRecord): BrowserOAuthProvider {
     const base = import.meta.env.BASE_URL
-    const clientMetadataUrl = clientMetadataUrlFor(window.location.origin, base)
+    // A host with its own flow names its own document (or none); the app's only on its own page.
+    const clientMetadataUrl = host.oauth
+      ? host.oauth.clientMetadataUrl?.()
+      : clientMetadataUrlFor(window.location.origin, base)
     return new BrowserOAuthProvider({
       serverUrl: record.url,
       // A host with its own flow (the Chrome extension: chrome.identity's chromiumapp.org

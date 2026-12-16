@@ -42,7 +42,14 @@ The README is the manual; this file is the why.
   `chrome.identity.getRedirectURL('mcp')` = `https://<id>.chromiumapp.org/mcp`; what comes back
   is taken only from that address and with the request's `state` - the app's `hostedOAuthReturn`,
   tested with mutation checks - before the core checks the state again and exchanges the code;
-  the `identity` permission, owner-approved 2026-12-01). It turns OFF: the PWA, "Chat on this
+  the `identity` permission, owner-approved 2026-12-01). The client: `src/oauth-client.ts` -
+  for the published id's address EXACTLY (`STORE_EXTENSION_ID`, the store item
+  `publish-chrome.yml` uploads to) the client ID metadata document
+  `https://agent.dudko.dev/oauth/chrome.json` (the site's `public/oauth/chrome.json`, checked by
+  its `assemble.mjs`; client_name the manifest's name, that one redirect, `application_type`
+  "web"); any other id (an unpacked build) sends no document and registers itself (DCR), as does
+  every build with a server without CIMD (`AppHost.oauth.clientMetadataUrl`; the app never sends
+  its own document with a host's redirect). A new id means a new redirect in that document first. It turns OFF: the PWA, "Chat on this
   device" (WebLLM downloads model libraries - code; none of its modules, nor its catalogue of the
   libraries' addresses, is in the build: `AppHost.deviceChat` is the web host's only) and the
   document converters (licensed to agent.dudko.dev/app/ only). The host
