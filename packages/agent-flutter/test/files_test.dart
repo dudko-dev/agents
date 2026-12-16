@@ -346,6 +346,33 @@ void main() {
     expect(find.byType(FilesPanel), findsOneWidget);
   });
 
+  testWidgets('glass: the Files panel blurs what is behind it, over a narrow chat too', (
+    tester,
+  ) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('Done.'));
+    await pumpChat(tester, AgentChat(controller: c, files: vfs, title: 'A', skin: 'glass'));
+    await settle(tester);
+    tester.widget<MessageList>(find.byType(MessageList)).onOpenFile!('/r.csv');
+    await tester.pumpAndSettle();
+    await settle(tester);
+    final panel = find.byType(FilesPanel);
+    expect(panel, findsOneWidget);
+    expect(find.ancestor(of: panel, matching: find.byType(BackdropFilter)), findsOneWidget);
+  });
+
+  testWidgets('the default skin: the Files panel is opaque, nothing blurred', (tester) async {
+    final vfs = (await tester.runAsync(workspace))!;
+    final c = FakeController()..events(run('Done.'));
+    await pumpChat(tester, AgentChat(controller: c, files: vfs, title: 'A'));
+    await settle(tester);
+    tester.widget<MessageList>(find.byType(MessageList)).onOpenFile!('/r.csv');
+    await tester.pumpAndSettle();
+    await settle(tester);
+    final panel = find.byType(FilesPanel);
+    expect(find.ancestor(of: panel, matching: find.byType(BackdropFilter)), findsNothing);
+  });
+
   testWidgets('showFileChips false: no chips under the answer, the panel still there', (
     tester,
   ) async {

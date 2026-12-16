@@ -10,11 +10,31 @@
 //   Store Review Guidelines 2.5.2, 4.7) and off until switched on elsewhere (Android);
 // - `run_js` starts off (once the app has it: its setting is named `runJs`).
 // Without the define nothing changes.
+//
+// The name in the bar is "AI Agent" in every app on a device (iOS, Android, macOS, Windows,
+// Linux) and "Agent Flutter" on the web (the site's /app-flutter, beside its other builds). The
+// one exception is `--dart-define=BRAND_NATIVE=true` TOGETHER with STORE=true: a web build made
+// only to take the stores' screenshots (README, "Store builds"), named as the apps are. The
+// site is never built with it, and without STORE=true it is ignored.
 
 import 'package:flutter/foundation.dart';
 
 /// `--dart-define=STORE=true`: a build for an app store.
 const bool storeBuild = bool.fromEnvironment('STORE');
+
+/// `--dart-define=BRAND_NATIVE=true`: with [storeBuild], a web build named as the apps on a
+/// device are - for the stores' screenshots only.
+const bool brandNativeBuild = bool.fromEnvironment('BRAND_NATIVE');
+
+/// The name in the bar: two words, the second in the accent. [wholeWhenNarrow]: a narrow bar
+/// keeps both words (else it keeps the first alone).
+typedef AppName = ({String lead, String accent, bool wholeWhenNarrow});
+
+/// The apps on a device.
+const AppName nativeAppName = (lead: 'AI', accent: 'Agent', wholeWhenNarrow: true);
+
+/// The web build on the site, beside the site's other builds of the app.
+const AppName webAppName = (lead: 'Agent', accent: 'Flutter', wholeWhenNarrow: false);
 
 /// The settings a store build starts with OFF (the person can still turn on the ones it shows).
 /// A name the settings do not have yet is skipped: `runJs` arrives with the app's `run_js`.
@@ -23,13 +43,18 @@ const storeOffByDefault = {'mcpApps', 'runJs'};
 /// What this build offers. [current] is the build's own; a test makes the other one.
 @immutable
 class Distribution {
-  const Distribution({required bool store, required this.platform}) : _store = store;
+  const Distribution({required bool store, required this.platform, bool brandNative = false})
+    : _store = store,
+      _brandNative = brandNative;
 
   /// This build, on this platform ([platform] null: the web).
   static Distribution get current =>
       Distribution(store: storeBuild, platform: kIsWeb ? null : defaultTargetPlatform);
 
   final bool _store;
+
+  /// [brandNativeBuild], or a test's: honoured only in a store build.
+  final bool _brandNative;
 
   /// The platform (null: the web).
   final TargetPlatform? platform;
@@ -38,6 +63,12 @@ class Distribution {
   bool get store => storeBuild || _store;
 
   bool get _apple => platform == TargetPlatform.iOS || platform == TargetPlatform.macOS;
+
+  /// The name in the bar: the apps' on a device; on the web the site's, unless this is a store
+  /// build for screenshots ([brandNativeBuild]).
+  AppName get name => platform != null || (store && (_brandNative || brandNativeBuild))
+      ? nativeAppName
+      : webAppName;
 
   /// An agent on a server (agent-protocol) can be connected.
   bool get serverMode => !store;

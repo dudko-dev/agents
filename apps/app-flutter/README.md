@@ -136,8 +136,10 @@ has (the app's Voice is not here yet):
   `web/auth.html`) - switch them off, connect again, set a rule per tool. Their tools go to an
   agent on this device; their questions show as a card in the chat.
 - **App and data**: the language (the chat's 33), the appearance - the app's four looks,
-  Standard, Glass, Paper and High contrast, each a combination of the package's presets, skin
-  and light / dark -, Tools ("Run JavaScript", "SQL tables" and "Files", below: each on until you
+  Standard, Glass (the default), Paper and High contrast, each a combination of the package's
+  presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who
+  never picked one, and Glass is drawn solid (as Standard) while the system asks for more contrast
+  or, in a browser, for less transparency -, Tools ("Run JavaScript", "SQL tables" and "Files", below: each on until you
   switch it off - off, the assistant does not get the tool at all), tool consent (Autopilot / Ask before changes / Ask always / Read-only,
   applied at once, mid-run even; the composer's own switch is the same setting; this app starts
   on "Ask before changes"), a switch for every part of the chat (thoughts, tool calls, token
@@ -818,6 +820,16 @@ one place, `lib/distribution.dart` (`Distribution`); without it nothing changes.
 - **MCP Apps**: removed on iOS and macOS (an app is someone else's code in a web view), off by
   default on Android (the switch stays).
 - **`run_js`**: off by default (its setting's default; the person can turn it on).
+
+The bar names the app "AI Agent" on every device (iOS, Android, macOS, Windows, Linux), store
+build or not, and "Agent Flutter" on the web (the site's `/app-flutter/`). The stores' screenshots
+are taken from a web build, so one more define names that build as the apps are:
+`--dart-define=BRAND_NATIVE=true`, honoured only together with `STORE=true` (the site is never built
+with either):
+
+```bash
+flutter build web --wasm --release --dart-define=STORE=true --dart-define=BRAND_NATIVE=true
+```
 
 The tests run both ways: `flutter test` (the default) and `flutter test --dart-define=STORE=true
 test/privacy_test.dart test/store_files_test.dart` (the nx target `flutter:test-store`, in CI's

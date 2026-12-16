@@ -229,6 +229,25 @@ void main() {
     }
   });
 
+  test(
+    'Glass is the look of a first start and of whoever never picked one; a pick is kept',
+    () async {
+      expect(appearanceOf(DemoSettings()), Appearance.glass);
+      final store = SettingsStore(db);
+      expect(appearanceOf(await store.load()), Appearance.glass, reason: 'a fresh install');
+      // Someone who changed other settings but never the look: nothing stored for it.
+      await store.save(DemoSettings({'lang': 'de', 'helpers': false}));
+      final untouched = await store.load();
+      expect(untouched.overrides.containsKey('skin'), isFalse);
+      expect(appearanceOf(untouched), Appearance.glass);
+      // A look picked is stored, Standard included, and comes back as it was.
+      for (final a in Appearance.values) {
+        await store.save(untouched.update(a.patch));
+        expect(appearanceOf(await store.load()), a, reason: a.label);
+      }
+    },
+  );
+
   test('a look is a combination of the settings, and none is guessed', () {
     for (final a in Appearance.values) {
       expect(appearanceOf(DemoSettings(a.patch)), a, reason: a.label);

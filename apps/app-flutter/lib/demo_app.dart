@@ -32,6 +32,7 @@ import 'app/search.dart';
 import 'app/search_ui.dart';
 import 'app/tools_ui.dart';
 import 'app/screens.dart';
+import 'app/solid.dart';
 import 'app/tune_screen.dart';
 import 'app/tuning.dart';
 import 'app/unavailable.dart';
@@ -371,6 +372,7 @@ class DemoAppState extends State<DemoApp> {
     _listings.addListener(_listingsChanged);
     _facts.addListener(_factsChanged);
     _skills.addListener(_skillsChanged);
+    systemAsksSolid.addListener(_lookChanged);
     unawaited(_open());
   }
 
@@ -383,9 +385,12 @@ class DemoAppState extends State<DemoApp> {
     await _facts.load();
     await _consent.load();
     settings = await _moveOldSkills(settings);
-    // A link's options: for this visit, on top of what is kept.
+    // A link's options: for this visit, on top of what is kept. A link's preset is drawn on its
+    // own skin, not on the default Glass, unless the person picked a skin.
+    final linkPreset = chatPresetIdOf(o['preset']);
     settings = settings.update({
-      'preset': ?chatPresetIdOf(o['preset']),
+      'preset': ?linkPreset,
+      if (linkPreset != null && !settings.overrides.containsKey('skin')) 'skin': 'default',
       'theme': ?o['theme'],
       'lang': ?o['lang'],
     });
@@ -716,6 +721,11 @@ class DemoAppState extends State<DemoApp> {
   void _embeddingModelChanged() {
     if (!mounted || !_loaded) return;
     setState(_settleSemantic);
+  }
+
+  /// The system's ask for a solid look changed (`app/solid.dart`): only the look is drawn again.
+  void _lookChanged() {
+    if (mounted) setState(() {});
   }
 
   void _changed() {
@@ -1826,6 +1836,7 @@ class DemoAppState extends State<DemoApp> {
     _listings.dispose();
     _facts.removeListener(_factsChanged);
     _skills.removeListener(_skillsChanged);
+    systemAsksSolid.removeListener(_lookChanged);
     _facts.dispose();
     _consent.dispose();
     _skills.dispose();
@@ -2023,17 +2034,26 @@ class DemoAppState extends State<DemoApp> {
     await _keysChanged();
   }
 
+  /// Glass turns solid when the system asks for more contrast or less transparency
+  /// (`app/solid.dart`): drawn as Standard - the page and the chat - while Settings keeps Glass
+  /// chosen.
+  bool _solidGlass(BuildContext context) =>
+      _settings.skin == 'glass' &&
+      ((MediaQuery.maybeHighContrastOf(context) ?? false) || systemAsksSolid.value);
+
   @override
   Widget build(BuildContext context) {
     final s = _settings;
     final platform = View.of(context).platformDispatcher.platformBrightness;
-    final appearance = appearanceOf(s);
+    final solid = _solidGlass(context);
+    final chosen = appearanceOf(s);
+    final appearance = solid && chosen == Appearance.glass ? Appearance.standard : chosen;
     final tokens = chatTokensOf(appearance);
     final chat = AgentChatTheme.resolve(
       platformBrightness: platform,
       preset: s.preset == 'default' ? null : s.preset,
       theme: s.theme == 'auto' ? null : s.theme,
-      skin: s.skin,
+      skin: solid ? 'default' : s.skin,
       extra: tokens,
     );
     final look = appLookOf(appearance, chat);
@@ -2055,7 +2075,10 @@ class DemoAppState extends State<DemoApp> {
           theme: chat,
           child: DemoLookScope(
             look: look,
-            child: UnsavedInputScope(input: _unsaved, child: child!),
+            child: AppNameScope(
+              name: _deps.distribution.name,
+              child: UnsavedInputScope(input: _unsaved, child: child!),
+            ),
           ),
         ),
       ),
@@ -3246,7 +3269,7 @@ class DemoAppState extends State<DemoApp> {
         showContext: s.contextMeter && s.maxTotalTokens > 0 ? s.maxTotalTokens : null,
         preset: s.preset == 'default' ? null : s.preset,
         theme: s.theme,
-        skin: s.skin,
+        skin: _solidGlass(context) ? 'default' : s.skin,
         tokens: tokens,
         locale: s.lang,
       ),

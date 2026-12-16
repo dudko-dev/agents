@@ -811,21 +811,36 @@ class _AgentChatState extends State<AgentChat> {
           tooltip: l.t('close'),
           onPressed: onClose,
         );
-        Widget aside(Widget child, {required double width, required bool start}) => Container(
-          // The web's width is the content's (content-box): its 1 px line comes on top.
-          width: narrow ? over : width + 1,
-          decoration: BoxDecoration(
-            color: t.isGlass ? t.composerBg : t.subtle,
-            border: Border(
-              right: start ? BorderSide(color: t.border) : BorderSide.none,
-              left: start ? BorderSide.none : BorderSide(color: t.border),
+        const shadow = [BoxShadow(color: Color(0x2e000000), offset: Offset(0, 8), blurRadius: 24)];
+        Widget aside(Widget child, {required double width, required bool start}) {
+          final pane = Container(
+            // The web's width is the content's (content-box): its 1 px line comes on top.
+            width: narrow ? over : width + 1,
+            decoration: BoxDecoration(
+              color: t.isGlass ? t.composerBg : t.subtle,
+              border: Border(
+                right: start ? BorderSide(color: t.border) : BorderSide.none,
+                left: start ? BorderSide.none : BorderSide(color: t.border),
+              ),
+              boxShadow: narrow && !t.isGlass ? shadow : null,
             ),
-            boxShadow: narrow
-                ? const [BoxShadow(color: Color(0x2e000000), offset: Offset(0, 8), blurRadius: 24)]
-                : null,
-          ),
-          child: ChatPanelScope(bar: narrow, child: child),
-        );
+            child: ChatPanelScope(bar: narrow, child: child),
+          );
+          if (!t.isGlass) return pane;
+          // Glass (`.awr-chat__sidebar` / `.awr-chat__files`: `backdrop-filter`): the pane blurs
+          // what is behind it - over a narrow chat, the transcript would read through it.
+          return DecoratedBox(
+            key: const ValueKey('chat-aside-glass'),
+            decoration: BoxDecoration(boxShadow: narrow ? shadow : null),
+            child: ClipRect(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: t.glassBlur / 2, sigmaY: t.glassBlur / 2),
+                child: pane,
+              ),
+            ),
+          );
+        }
+
         final sidebar = historyOpen
             ? aside(
                 width: t.sidebarWidth,
