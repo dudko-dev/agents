@@ -260,6 +260,9 @@ class _Scenes {
       final c = HttpClient();
       try {
         final req = await c.postUrl(Uri.parse('$_shotUrl?name=${Uri.encodeQueryComponent(name)}'));
+        // A length, not chunks: the capture server reads exactly content-length bytes.
+        req.contentLength = png.length;
+        req.persistentConnection = false;
         req.headers.contentType = ContentType('image', 'png');
         req.add(png);
         final res = await req.close();

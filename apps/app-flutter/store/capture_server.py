@@ -35,7 +35,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not re.fullmatch(r'[A-Za-z0-9._-]{1,80}', name):
             self.send_error(400, 'bad name')
             return
-        body = self.rfile.read(int(self.headers.get('content-length', '0')))
+        length = int(self.headers.get('content-length') or '0')
+        if length <= 0:
+            self.send_error(411, 'a content-length is needed')
+            return
+        body = self.rfile.read(length)
         with open(os.path.join(args.out, 'flutter', name + '.png'), 'wb') as f:
             f.write(body)
         status = 200
@@ -50,6 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         print(f'shot {name} ({len(body)} bytes)', flush=True)
         self.send_response(status)
         self.send_header('content-length', '0')
+        self.send_header('connection', 'close')
         self.end_headers()
 
     def log_message(self, *a):
