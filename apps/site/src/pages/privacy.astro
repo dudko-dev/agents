@@ -283,6 +283,18 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         you set up. It contains no analytics, advertising or crash-reporting library.
       </p>
       <p>
+        <strong>An MCP server's app</strong> (its interface, a switch of that server, off by
+        default; not in the iOS app): when you turn one on, the app is shown in a web view - in the
+        answer on Android, in a window of its own in the desktop builds for Linux and Windows - that
+        loads a page of ours on another site (<code>agent-demo-apps.dudko.workers.dev</code>), which
+        keeps nothing. The web view's own page carries this site's address
+        (<code>agent.dudko.dev</code>); on Linux and Windows the window asks this site for one
+        address that does not exist (<code>/mcp-app-window</code>, a request with nothing of yours
+        in it) and puts the page in its place. The app
+        in it cannot read your chat, your keys or your files; what it asks the agent to do waits for
+        your answer, and its requests to your AI provider wait for the same consent as a message.
+      </p>
+      <p>
         <strong>Search by meaning on this device</strong> (Settings → Memory, off until you turn it
         on): instead of a provider's embeddings you can choose "On this device". Its model,
         multilingual-e5-small (129.1 MB), is downloaded from Hugging Face (<code>huggingface.co</code>)

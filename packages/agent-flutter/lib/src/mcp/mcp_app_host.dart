@@ -124,8 +124,8 @@ McpAppRpcError _refused(String message) => McpAppRpcError(mcpAppRefused, message
 /// The host of MCP Apps for a chat. [connectionOf] gives the apps' side of a server's connection
 /// (`McpServers.appsOf`); [approve] is the agent's consent gate for an app's tool calls.
 class McpAppHost extends ChangeNotifier {
-  /// Whether this platform can show an MCP App (the web, Android, iOS, macOS; not Linux or
-  /// Windows, which have no embedded web view). Where it cannot, the MCP Apps extension
+  /// Whether this platform can show an MCP App (the web, Android, iOS and macOS in the chat; Linux
+  /// and Windows in a window of its own, having no web view Flutter can embed). Where it cannot, the MCP Apps extension
   /// (`io.modelcontextprotocol/ui`) is NOT declared to a server (`McpServers`, both protocol
   /// revisions): by the extension's own negotiation the server then answers with its text results,
   /// and no tool meant for an app alone is offered. The seam a host (or a test) sets: [supportedOverride].
@@ -165,7 +165,8 @@ class McpAppHost extends ChangeNotifier {
   final String? sandboxUrl;
 
   /// The origin the frame's page has (the sandbox page's allowed hosts must include it). On the
-  /// web, the page's own; on a device, the origin the WebView's page is given.
+  /// web, the page's own; on a device, the origin the WebView's page is given - on Linux and
+  /// Windows the origin of the app window's top document (https, or http on loopback).
   final String? pageOrigin;
   final int? sandboxTimeoutMs;
 

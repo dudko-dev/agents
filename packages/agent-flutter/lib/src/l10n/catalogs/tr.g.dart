@@ -521,6 +521,8 @@ const Map<String, Object> catalogTr = {
   'elicitUrlDone': 'Orada işimi bitirdim',
   'elicitUrlRefused': 'Bu bağlantı güvenli bir adres (https) değil, bu yüzden buradan açılmıyor.',
   'appReason.platform': 'bu cihazda onu çalıştıracak bir web görünümü yok',
+  'appWindow': 'Kendi penceresinde çalışır.',
+  'appWindowClosed': 'Penceresi kapatıldı. Yeniden açmak için yeniden yükleyin.',
   'appFullscreenBadge': 'tam ekran',
   'appFullscreenExit': 'Tam ekrandan çık',
   'appDownloadLead': '“{server}” uygulaması cihazınıza bir dosya kaydetmek istiyor',

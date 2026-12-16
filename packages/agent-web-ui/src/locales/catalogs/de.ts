@@ -544,6 +544,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlRefused:
     'Dieser Link ist keine sichere Adresse (https) und wird daher von hier aus nicht geöffnet.',
   'appReason.platform': 'dieses Gerät hat keine Webansicht, in der sie laufen könnte',
+  appWindow: 'Sie läuft in einem eigenen Fenster.',
+  appWindowClosed: 'Ihr Fenster wurde geschlossen. Neu laden öffnet es wieder.',
   appFullscreenBadge: 'Vollbild',
   appFullscreenExit: 'Vollbild beenden',
   appDownloadLead: 'Die App „{server}“ möchte eine Datei auf Ihrem Gerät speichern',

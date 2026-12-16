@@ -587,6 +587,8 @@ const Map<String, Object> catalogPl = {
   'elicitUrlRefused':
       'Ten link nie jest bezpiecznym adresem (https), więc nie jest stąd otwierany.',
   'appReason.platform': 'to urządzenie nie ma widoku internetowego, w którym mogłaby działać',
+  'appWindow': 'Działa we własnym oknie.',
+  'appWindowClosed': 'Jej okno zostało zamknięte. Wczytaj ponownie, aby otworzyć je jeszcze raz.',
   'appFullscreenBadge': 'pełny ekran',
   'appFullscreenExit': 'Zamknij pełny ekran',
   'appDownloadLead': 'Aplikacja „{server}” chce zapisać plik na Twoim urządzeniu',

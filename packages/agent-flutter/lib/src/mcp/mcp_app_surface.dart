@@ -6,10 +6,11 @@
 // - on Android, iOS and macOS, a WebView (`webview_flutter`) whose page - given the host's
 //   `pageOrigin` - holds that same `<iframe>` and a relay that hands each message to Dart with
 //   whether it came from the proxy's window and from which origin, and posts to the proxy to an
-//   exact origin. Navigation of the WebView's page itself is refused after it loaded.
-//
-// Linux and Windows have no embedded web view in Flutter: there an app is not shown (said in the
-// frame), never run another way.
+//   exact origin. Navigation of the WebView's page itself is refused after it loaded;
+// - on Linux and Windows, which have no web view Flutter can embed, a WINDOW of its own per app
+//   (`desktop_webview_window`: WebKitGTK, WebView2) whose top document, on the host's
+//   `pageOrigin`, is the same page with the relay over the plugin's bridge (`mcp_app_window.dart`).
+//   The frame in the chat says where the app is.
 import 'dart:async';
 import 'dart:convert';
 
@@ -48,15 +49,15 @@ abstract class McpAppSurface {
   void dispose();
 }
 
-/// Makes the surface of this platform, or null where none exists (Linux, Windows).
+/// Makes the surface of this platform, or null where none exists.
 typedef McpAppSurfaceFactory = McpAppSurface? Function();
 
-/// The surface of this platform: an `<iframe>` on the web, a WebView on Android / iOS / macOS,
-/// none elsewhere.
+/// The surface of this platform: an `<iframe>` on the web, a WebView on Android / iOS / macOS, a
+/// window of its own on Linux / Windows (`McpAppWindowSurface`), none elsewhere.
 McpAppSurface? createMcpAppSurface() => impl.createPlatformSurface();
 
-/// Whether this platform can draw an MCP App at all (the web, Android, iOS, macOS - not Linux or
-/// Windows): what `McpAppHost.supported` answers by default.
+/// Whether this platform can draw an MCP App at all (the web, Android, iOS, macOS, Linux, Windows):
+/// what `McpAppHost.supported` answers by default.
 bool mcpAppSurfaceSupported() => impl.platformSurfaceSupported();
 
 /// The page's own origin on the web; null on a device (the host gives one: `McpAppHost.pageOrigin`).
@@ -74,29 +75,31 @@ const mcpAppHostRelay =
     'f.addEventListener("load",function(){DudkoMcpApp.postMessage(JSON.stringify({loaded:true}))});'
     "window.__ddPost=function(m,o){var p=proxy();if(p&&typeof o==='string'&&o!=='*')p.postMessage(m,o)}})()";
 
-/// The WebView's page: its policy first (inline script for the relay only, frames from the proxy's
-/// exact URL), the shell as the `srcdoc` of one `allow-scripts allow-same-origin` frame (the web's
-/// page → shell → proxy, the same tokens), then the relay.
-String buildMcpAppHostPage(String shell, String proxyUrl) {
-  final policy = [
-    "default-src 'none'",
-    "script-src 'unsafe-inline'",
-    "style-src 'unsafe-inline'",
-    'frame-src $proxyUrl',
-    "child-src 'none'",
-    "worker-src 'none'",
-    "object-src 'none'",
-    "form-action 'none'",
-    "base-uri 'none'",
-  ].join('; ');
-  return '<!doctype html><html><head>${cspMetaTag(policy)}'
-      '<meta name="viewport" content="width=device-width,initial-scale=1">'
-      '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}'
-      'iframe{display:block;border:0;width:100%;height:100%}</style></head><body>'
-      '<iframe id="shell" sandbox="$mcpAppSandboxFrameTokens" referrerpolicy="no-referrer" '
-      'srcdoc="${escapeAttribute(shell)}"></iframe>'
-      '<script>$mcpAppHostRelay</script></body></html>';
-}
+/// The policy of the page around the shell (the WebView's, the window's): inline script for the
+/// relay only, frames from the proxy's exact URL, nothing else.
+String mcpAppHostPageCsp(String proxyUrl) => [
+  "default-src 'none'",
+  "script-src 'unsafe-inline'",
+  "style-src 'unsafe-inline'",
+  'frame-src $proxyUrl',
+  "child-src 'none'",
+  "worker-src 'none'",
+  "object-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+].join('; ');
+
+/// The WebView's page: its policy first ([mcpAppHostPageCsp]), the shell as the `srcdoc` of one
+/// `allow-scripts allow-same-origin` frame (the web's page → shell → proxy, the same tokens), then
+/// the relay.
+String buildMcpAppHostPage(String shell, String proxyUrl) =>
+    '<!doctype html><html><head>${cspMetaTag(mcpAppHostPageCsp(proxyUrl))}'
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    '<style>html,body{margin:0;height:100%;overflow:hidden;background:transparent}'
+    'iframe{display:block;border:0;width:100%;height:100%}</style></head><body>'
+    '<iframe id="shell" sandbox="$mcpAppSandboxFrameTokens" referrerpolicy="no-referrer" '
+    'srcdoc="${escapeAttribute(shell)}"></iframe>'
+    '<script>$mcpAppHostRelay</script></body></html>';
 
 /// What the relay hands Dart, read (null: not one of its messages).
 ({bool loaded, McpAppSurfaceMessage? message})? readRelayMessage(String raw) {

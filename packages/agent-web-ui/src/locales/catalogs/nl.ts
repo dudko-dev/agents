@@ -535,6 +535,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlRefused:
     'Deze link is geen beveiligd adres (https) en wordt daarom niet vanaf hier geopend.',
   'appReason.platform': 'dit apparaat heeft geen webweergave om de app in te draaien',
+  appWindow: 'Ze draait in een eigen venster.',
+  appWindowClosed: 'Het venster is gesloten. Laad opnieuw om het weer te openen.',
   appFullscreenBadge: 'volledig scherm',
   appFullscreenExit: 'Volledig scherm verlaten',
   appDownloadLead: 'De app ‘{server}’ wil een bestand op je apparaat opslaan',

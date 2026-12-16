@@ -529,6 +529,8 @@ const Map<String, Object> catalogSv = {
   'elicitUrlRefused':
       'Den här länken är inte en säker adress (https), så den öppnas inte härifrån.',
   'appReason.platform': 'den här enheten har ingen webbvy att köra den i',
+  'appWindow': 'Den körs i ett eget fönster.',
+  'appWindowClosed': 'Dess fönster stängdes. Läs in igen för att öppna det på nytt.',
   'appFullscreenBadge': 'helskärm',
   'appFullscreenExit': 'Lämna helskärm',
   'appDownloadLead': 'Appen ”{server}” vill spara en fil på din enhet',

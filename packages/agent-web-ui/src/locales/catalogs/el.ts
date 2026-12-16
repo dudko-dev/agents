@@ -538,6 +538,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlRefused:
     'Αυτός ο σύνδεσμος δεν είναι ασφαλής διεύθυνση (https), οπότε δεν ανοίγει από εδώ.',
   'appReason.platform': 'αυτή η συσκευή δεν έχει προβολή ιστού για να την εκτελέσει',
+  appWindow: 'Εκτελείται σε δικό της παράθυρο.',
+  appWindowClosed: 'Το παράθυρό της έκλεισε. Φορτώστε ξανά για να ανοίξει πάλι.',
   appFullscreenBadge: 'πλήρης οθόνη',
   appFullscreenExit: 'Έξοδος από πλήρη οθόνη',
   appDownloadLead: 'Η εφαρμογή «{server}» θέλει να αποθηκεύσει ένα αρχείο στη συσκευή σας',

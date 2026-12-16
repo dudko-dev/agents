@@ -571,6 +571,8 @@ const Map<String, Object> catalogFrCA = {
   'elicitUrlRefused':
       'Ce lien n’est pas une adresse sécurisée (https) : il n’est donc pas ouvert depuis ici.',
   'appReason.platform': 'cet appareil n’a pas de vue web pour l’exécuter',
+  'appWindow': 'Elle s’exécute dans une fenêtre à elle.',
+  'appWindowClosed': 'Sa fenêtre a été fermée. Rechargez pour la rouvrir.',
   'appFullscreenBadge': 'plein écran',
   'appFullscreenExit': 'Quitter le plein écran',
   'appDownloadLead': 'L’app « {server} » veut enregistrer un fichier sur votre appareil',

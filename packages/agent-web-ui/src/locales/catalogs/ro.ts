@@ -544,6 +544,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlRefused:
     'Acest link nu este o adresă securizată (https), așa că nu se deschide de aici.',
   'appReason.platform': 'acest dispozitiv nu are o vizualizare web în care să ruleze',
+  appWindow: 'Rulează într-o fereastră proprie.',
+  appWindowClosed: 'Fereastra ei a fost închisă. Reîncărcați pentru a o deschide din nou.',
   appFullscreenBadge: 'ecran complet',
   appFullscreenExit: 'Ieșiți din ecranul complet',
   appDownloadLead: 'Aplicația „{server}” vrea să salveze un fișier pe dispozitivul dvs.',

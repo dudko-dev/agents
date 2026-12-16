@@ -542,6 +542,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Završio sam ondje',
   elicitUrlRefused: 'Ova poveznica nije sigurna adresa (https), pa se ne otvara odavde.',
   'appReason.platform': 'ovaj uređaj nema web-prikaz u kojem bi radila',
+  appWindow: 'Radi u vlastitom prozoru.',
+  appWindowClosed: 'Njezin prozor je zatvoren. Ponovno učitajte da biste ga opet otvorili.',
   appFullscreenBadge: 'cijeli zaslon',
   appFullscreenExit: 'Izađi iz cijelog zaslona',
   appDownloadLead: 'Aplikacija „{server}” želi spremiti datoteku na vaš uređaj',

@@ -516,6 +516,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Jeg er ferdig der',
   elicitUrlRefused: 'Denne lenken er ikke en sikker adresse (https), så den åpnes ikke herfra.',
   'appReason.platform': 'denne enheten har ingen nettvisning å kjøre den i',
+  appWindow: 'Den kjører i sitt eget vindu.',
+  appWindowClosed: 'Vinduet ble lukket. Last inn på nytt for å åpne det igjen.',
   appFullscreenBadge: 'fullskjerm',
   appFullscreenExit: 'Avslutt fullskjerm',
   appDownloadLead: 'Appen «{server}» vil lagre en fil på enheten din',

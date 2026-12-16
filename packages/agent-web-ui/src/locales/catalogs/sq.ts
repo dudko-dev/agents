@@ -528,6 +528,8 @@ export const catalog: AgentLabelCatalog = {
   elicitUrlDone: 'Mbarova atje',
   elicitUrlRefused: 'Kjo lidhje nuk është adresë e sigurt (https), ndaj nuk hapet nga këtu.',
   'appReason.platform': 'kjo pajisje nuk ka një pamje uebi ku ta ekzekutojë',
+  appWindow: 'Ekzekutohet në një dritare të vetën.',
+  appWindowClosed: 'Dritarja e tij u mbyll. Ringarkojeni për ta hapur sërish.',
   appFullscreenBadge: 'ekran i plotë',
   appFullscreenExit: 'Dil nga ekrani i plotë',
   appDownloadLead: 'Aplikacioni “{server}” dëshiron të ruajë një skedar në pajisjen tuaj',

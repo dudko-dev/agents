@@ -5,11 +5,13 @@
 // A consent is kept per recipient (a provider by its id, an MCP server by its origin) in the
 // demo's database, until the person withdraws it (Settings → App and data → Your data) or deletes
 // everything. It is ENFORCED in the send path, not only in the UI: `ConsentedAgentController`
-// asks [ConsentGate.ensure] before every run, resume and compaction, and nothing reaches the
+// asks [ConsentGate.ensure] before every run, resume and compaction, and before an MCP App's tool
+// call or sampling request, and nothing reaches the
 // agent while one is missing - a GUARD, tested in `test/privacy_test.dart`.
 
 import 'dart:async';
 
+import 'package:dudko_agent/dudko_agent.dart' show AbortSignal, AppSamplingView, AppToolCallRequest;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sembast/sembast.dart';
@@ -185,4 +187,37 @@ class ConsentedAgentController extends LocalAgentController {
     if (!await gate.ensure() || disposed) return null;
     return super.compact();
   }
+
+  /// An MCP App's tool call goes to its server: the same consent first (refused: the app is told
+  /// no, nothing is called).
+  @override
+  Future<void> approveAppToolCall(
+    AppToolCallRequest call, {
+    String? frame,
+    AbortSignal? signal,
+  }) async {
+    if (!await gate.ensure() || disposed) throw StateError(_notAllowed);
+    return super.approveAppToolCall(call, frame: frame, signal: signal);
+  }
+
+  /// An MCP App's sampling request goes to the provider: the same consent first.
+  @override
+  Future<Map<String, Object?>> sampleForApp({
+    required String server,
+    required String resourceUri,
+    required Object? params,
+    required Future<bool> Function(AppSamplingView view) approve,
+    AbortSignal? signal,
+  }) async {
+    if (!await gate.ensure() || disposed) throw StateError(_notAllowed);
+    return super.sampleForApp(
+      server: server,
+      resourceUri: resourceUri,
+      params: params,
+      approve: approve,
+      signal: signal,
+    );
+  }
 }
+
+const _notAllowed = 'The person has not allowed sending to every recipient of this chat';

@@ -571,6 +571,8 @@ const Map<String, Object> catalogPt = {
   'elicitUrlRefused':
       'Esta ligação não é um endereço seguro (https), por isso não é aberta a partir daqui.',
   'appReason.platform': 'este dispositivo não tem uma vista web onde a executar',
+  'appWindow': 'Corre numa janela própria.',
+  'appWindowClosed': 'A janela dela foi fechada. Recarregue para a abrir de novo.',
   'appFullscreenBadge': 'ecrã inteiro',
   'appFullscreenExit': 'Sair do ecrã inteiro',
   'appDownloadLead': 'A app «{server}» quer guardar um ficheiro no seu dispositivo',

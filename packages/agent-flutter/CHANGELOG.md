@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- MCP Apps on Linux and Windows: each app in a window of its own (`desktop_webview_window`,
+  Apache-2.0, now a direct dependency - WebKitGTK 4.1 / WebView2), its page on `pageOrigin` as on
+  a phone, the same shell, sandbox page and bridge (`McpAppWindowSurface`, `mcp_app_window.dart`:
+  the window's address once, the relay's channel and origin, never `*`). `McpAppHost.supported`
+  is true there now. Two labels: `appWindow`, `appWindowClosed`.
 - `McpServers(clientMetadata:)`: more of the app's client metadata for a dynamic registration
   (`client_uri`, `logo_uri`, ...), added to what the Dart core's OAuth provider sends; null
   (default) as before.

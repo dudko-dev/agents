@@ -573,6 +573,8 @@ const Map<String, Object> catalogCs = {
   'elicitUrlDone': 'Tam mám hotovo',
   'elicitUrlRefused': 'Tento odkaz není zabezpečená adresa (https), takže se odsud neotevírá.',
   'appReason.platform': 'toto zařízení nemá webové zobrazení, ve kterém by mohla běžet',
+  'appWindow': 'Běží ve vlastním okně.',
+  'appWindowClosed': 'Její okno bylo zavřeno. Načtěte ji znovu a okno se opět otevře.',
   'appFullscreenBadge': 'celá obrazovka',
   'appFullscreenExit': 'Ukončit celou obrazovku',
   'appDownloadLead': 'Aplikace „{server}“ chce uložit soubor do vašeho zařízení',

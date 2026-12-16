@@ -4,8 +4,10 @@
 //
 // An app ALWAYS runs on an origin of its own here: the sandbox page (`McpAppHost.sandboxUrl`) on
 // another origin than the frame's page, through the shell - a WebView on Android / iOS / macOS,
-// an `<iframe>` on the web. There is no opaque fallback: without a usable sandbox page, or on a
-// platform without a web view (Linux, Windows), the frame says so and the app does not run.
+// an `<iframe>` on the web, a window of its own on Linux / Windows (`McpAppWindowSurface`: the
+// frame then says the app is in its window, offers no full screen, and stops the app when the
+// person closes the window). There is no opaque fallback: without a usable sandbox page, or on a
+// platform without a web view, the frame says so and the app does not run.
 import 'dart:async';
 
 import 'package:dudko_agent/dudko_agent.dart' show AbortController, McpAppResource, AppSamplingView;
@@ -19,6 +21,7 @@ import '../l10n/labels.dart';
 import '../mcp/mcp_app.dart';
 import '../mcp/mcp_app_host.dart';
 import '../mcp/mcp_app_surface.dart';
+import '../mcp/mcp_app_window.dart';
 import '../state/types.dart';
 import '../theme/theme.dart';
 import 'parts.dart';
@@ -345,7 +348,11 @@ List<Widget> _samplingTurns(
 }
 
 /// Where a frame stands.
-enum _Phase { loading, unavailable, failed, cannotRun, running, broken }
+enum _Phase { loading, unavailable, failed, cannotRun, running, broken, windowClosed }
+
+/// How long a window of its own (Linux, Windows) may take before the sandbox answers: a native
+/// window and its web engine start first (WebView2's cold start takes seconds).
+const mcpAppWindowTimeoutMs = 15000;
 
 /// An MCP App in the chat: read from its own server, drawn on an origin of its own through the
 /// sandbox page, its requests through the [host]. Its JSON-RPC conversation is agent-web-ui's
@@ -406,6 +413,9 @@ class _McpAppFrameState extends State<McpAppFrame> {
 
   McpAppRef get app => widget.app;
   McpAppHost get host => widget.host;
+
+  /// The app is in a window of its own (Linux, Windows), not drawn in the chat.
+  bool get _inWindow => _surface is McpAppWindowSurface;
 
   @override
   void initState() {
@@ -541,6 +551,8 @@ class _McpAppFrameState extends State<McpAppFrame> {
     }
     final scheme = _scheme ?? 'light';
     final shell = buildMcpAppSandboxShell(proxyUrl, scheme);
+    final window = surface is McpAppWindowSurface ? surface : null;
+    window?.title = AgentLabels.of(context).t('appFrom', {'server': app.server});
     final abort = AbortController();
     final link = McpAppSandboxLink(
       origin: target.origin!,
@@ -586,7 +598,10 @@ class _McpAppFrameState extends State<McpAppFrame> {
         },
         'theme': scheme,
         'displayMode': 'inline',
-        'availableDisplayModes': host.allowFullscreen ? ['inline', 'fullscreen'] : ['inline'],
+        // A window of its own is not offered full screen: the person sizes the window.
+        'availableDisplayModes': host.allowFullscreen && window == null
+            ? ['inline', 'fullscreen']
+            : ['inline'],
         'containerDimensions': {'maxHeight': _cap},
         'platform': kIsWeb
             ? 'web'
@@ -612,9 +627,25 @@ class _McpAppFrameState extends State<McpAppFrame> {
       _cannot('appReason.noAnswer');
     }
 
+    final waitMs = host.sandboxTimeoutMs ?? mcpAppSandboxTimeoutMs;
     _timers.add(
-      Timer(Duration(milliseconds: host.sandboxTimeoutMs ?? mcpAppSandboxTimeoutMs), giveUp),
+      Timer(
+        Duration(
+          milliseconds: window != null && waitMs < mcpAppWindowTimeoutMs
+              ? mcpAppWindowTimeoutMs
+              : waitMs,
+        ),
+        giveUp,
+      ),
     );
+    // The window went away: closed by the person (the app stops; Reload opens it again), or it
+    // could not be opened (no web engine on this device).
+    window?.ended.then((end) {
+      if (!mounted || !identical(_surface, surface)) return;
+      _stop();
+      if (end == McpAppWindowEnd.failed) return _cannot('appReason.platform');
+      setState(() => _phase = _Phase.windowClosed);
+    });
     _subs.add(
       surface.loaded.listen((_) {
         _timers.add(Timer(const Duration(milliseconds: mcpAppSandboxGraceMs), giveUp));
@@ -760,8 +791,13 @@ class _McpAppFrameState extends State<McpAppFrame> {
         );
       case _Phase.broken:
         return _note(Icons.error_outline, l.t('appSandboxBroken'), color: t.danger);
+      case _Phase.windowClosed:
+        return _note(Icons.close, l.t('appWindowClosed'));
       case _Phase.running:
         final s = _surface;
+        if (s is McpAppWindowSurface) {
+          return KeyedSubtree(key: _surfaceKey, child: _note(Icons.open_in_new, l.t('appWindow')));
+        }
         return KeyedSubtree(
           key: _surfaceKey,
           child: Semantics(
@@ -860,10 +896,10 @@ class _McpAppFrameState extends State<McpAppFrame> {
           _note(Icons.visibility_off_outlined, l.t('appHidden'))
         else ...[
           if (!full)
-            SizedBox(height: running ? _height.toDouble() : null, child: _body())
+            SizedBox(height: running && !_inWindow ? _height.toDouble() : null, child: _body())
           else
             SizedBox(height: _height.toDouble()),
-          if (_overflow && !full)
+          if (_overflow && !full && !_inWindow)
             Padding(
               padding: EdgeInsets.symmetric(horizontal: t.gap(8)),
               child: Text(

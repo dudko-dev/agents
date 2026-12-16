@@ -1,5 +1,6 @@
 // MCP Apps only where the platform can show them (`McpAppHost.supported`: the web, Android, iOS,
-// macOS - not Linux or Windows): elsewhere the extension `io.modelcontextprotocol/ui` is never
+// macOS in the chat, Linux and Windows in a window of their own): elsewhere - or where a host says
+// no (`supportedOverride`, `McpServers(appsSupported:)`) - the extension `io.modelcontextprotocol/ui` is never
 // declared to a server, in either protocol revision, so it answers with text and its tools for an
 // app alone are not offered. Against the real test server, every request body recorded. A guard:
 // mutation-checked (declare it anyway / ignore the seam: these fail).
@@ -33,10 +34,16 @@ void main() {
   tearDown(() => McpAppHost.supportedOverride = null);
 
   test('the seam: the platform decides unless overridden; McpServers follows it', () {
-    // This test runs on the VM of a desktop or CI machine (Linux): no surface, so not supported.
+    // This test runs on the VM of a desktop or CI machine: Linux and Windows open a window per
+    // app, macOS draws it in a WebView - every desktop has a surface.
     expect(McpAppHost.supported, mcpAppSurfaceSupported());
-    if (Platform.isLinux || Platform.isWindows) expect(mcpAppSurfaceSupported(), isFalse);
-    if (Platform.isMacOS) expect(mcpAppSurfaceSupported(), isTrue);
+    if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+      expect(mcpAppSurfaceSupported(), isTrue);
+      final surface = createMcpAppSurface();
+      expect(surface, isNotNull);
+      if (!Platform.isMacOS) expect(surface, isA<McpAppWindowSurface>());
+      surface?.dispose();
+    }
     McpAppHost.supportedOverride = true;
     expect(McpAppHost.supported, isTrue);
     final m = McpServers(vault: MemoryVaultForTests(), redirectUrl: _redirect);

@@ -533,6 +533,8 @@ const Map<String, Object> catalogBg = {
   'elicitUrlDone': 'Приключих там',
   'elicitUrlRefused': 'Тази връзка не е защитен адрес (https), затова не се отваря оттук.',
   'appReason.platform': 'това устройство няма уеб изглед, в който да работи',
+  'appWindow': 'Работи в собствен прозорец.',
+  'appWindowClosed': 'Прозорецът му беше затворен. Презаредете, за да го отворите отново.',
   'appFullscreenBadge': 'цял екран',
   'appFullscreenExit': 'Изход от цял екран',
   'appDownloadLead': 'Приложението „{server}“ иска да запази файл на устройството ви',

@@ -139,6 +139,13 @@ has (the app's Voice is not here yet):
   https://agent.dudko.dev/app-flutter/ its own client document,
   `https://agent.dudko.dev/oauth/app-flutter.json`, which a server that reads such documents
   takes as its client ID (`lib/oauth_client.dart`).
+  A server's apps (MCP Apps: "Its apps" in the add form, off until turned on, where the build
+  has them - `lib/mcp_apps.dart`) are drawn in the answer: on the web in a frame, on Android, iOS and
+  macOS in a web view (none in the iOS / macOS store builds), on Linux and Windows in a window of its own (the frame says so; closing
+  the window stops the app, Reload opens it again) - always on the web app's sandbox page,
+  `https://agent-demo-apps.dudko.workers.dev/sandbox/v1/<policy>`, with the device's page on
+  `https://agent.dudko.dev`. An app's tool calls and sampling requests wait for the same consent
+  as a message. Linux needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`), Windows the WebView2 runtime.
 - **App and data**: the language (the chat's 33), the appearance - the app's four looks,
   Standard, Glass (the default), Paper and High contrast, each a combination of the package's
   presets, skin and light / dark; only a look you pick is stored, so Glass reaches everyone who

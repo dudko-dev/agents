@@ -118,7 +118,10 @@ avoided goes in the README.
   display modes, `PromptArming`, a WHATWG-href subset that is stricter than a browser, never looser),
   `mcp_app_host.dart` (`McpAppHost`, a port of the React package's `useMcpAppHost`),
   `mcp_app_surface*.dart` (the drawing surface: a WebView page with the shell and a relay on
-  Android / iOS / macOS, an `<iframe>` on the web, none on Linux / Windows); widgets
+  Android / iOS / macOS, an `<iframe>` on the web, a window of its own on Linux / Windows -
+  `mcp_app_window.dart`, pure Dart over a `McpAppNativeWindow` seam, `desktop_webview_window`
+  behind it in `mcp_app_surface_io.dart`; `test/mcp_app_window_test.dart`, its start script and
+  relay run in Node); widgets
   `widgets/mcp_app.dart` (`McpAppFrame`, `AppRequestPrompt`, `ArmedButton`). A change to those
   TypeScript files is made here too: `tool/gen_mcp_app_fixtures.mjs` writes
   `test/generated/mcp_app_cases.json` (each function and scripted bridge / link / arming
@@ -260,7 +263,11 @@ cap and order, nothing but `ping` before `ui/initialize`, links / messages / dow
 a linked file read from the app's own server and judged again, full screen only declared and on a
 press, every "yes" an `ArmedButton` (shown, uncovered and still 500 ms; a held key never counts),
 an app's tool call through the agent's gate with its frame, one request per app at a time, no app
-without an origin of its own), the sandboxed frame's (never
+without an origin of its own; the desktop window: its address on `pageOrigin` only (https, loopback
+http), the start script in the top frame at that exact address only and once per window, the
+window's navigation to that address once and after it only the page's frames (`about:srcdoc`,
+`about:blank`, the sandbox page's exact URL), the relay heard on its channel from `pageOrigin` only, posts never to `*`, the
+page's policy, the window closed with the frame, a closed window stopping the app), the sandboxed frame's (never
 `allow-same-origin` or a navigation / popup / form / modal / download token, the policy first and
 with no network source, the shell's `frame-src 'none'`, the document escaped into its `srcdoc`, the
 device page's own policy, its navigation refused once loaded, JavaScript off without scripts, no
