@@ -28,6 +28,7 @@ import 'dart:typed_data';
 import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 
+import '../app/providers.g.dart';
 import '../memory/facts.dart';
 import '../memory/store.dart';
 import '../settings/demo_settings.dart';
@@ -546,8 +547,7 @@ class BackupKey {
     final key = f['key'];
     if (!RegExp(r'^[A-Za-z0-9._-]{1,64}$').hasMatch(e.key)) throw damaged;
     if (f.length != 3 || provider == null || origin == null || key == null) throw damaged;
-    if (provider != 'openai-compatible' && !providerOrigins.containsKey(provider)) throw damaged;
-    if (credentialOriginOf(provider, origin) != origin) throw damaged;
+    if (!_knownBinding(provider, origin)) throw damaged;
     if (key.trim().isEmpty || key.trim() != key || !headerValueOk(key)) throw damaged;
     keys.add(BackupKey(e.key, provider, origin, key));
   }
@@ -563,6 +563,18 @@ class BackupKey {
     headers[e.key] = {...e.value};
   }
   return (keys: keys, headers: headers);
+}
+
+/// A key's binding this app makes: your server's (any address the vault takes), a provider's own
+/// address, or for a provider with regions (Qwen, Kimi) one of its regions' addresses.
+bool _knownBinding(String provider, String origin) {
+  if (credentialOriginOf(provider, origin) != origin) return false;
+  if (provider == 'openai-compatible' || providerOrigins.containsKey(provider)) return true;
+  if (!regionProviders.contains(provider)) return false;
+  return appProviders
+      .where((p) => p.id == provider)
+      .expand((p) => p.regions)
+      .any((r) => credentialOriginOf(provider, r.baseUrl) == origin);
 }
 
 /// UTF-8 text, or null.

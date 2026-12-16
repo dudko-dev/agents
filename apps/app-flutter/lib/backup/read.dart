@@ -15,6 +15,7 @@ import '../skills/import.dart';
 import '../skills/unzip.dart';
 import 'format.dart';
 import 'keys.dart';
+import 'web.dart';
 
 class OpenedBackup {
   OpenedBackup(this.manifest, this.archive);
@@ -33,6 +34,10 @@ class OpenedBackup {
 
   /// The envelope, checked; the keys are opened only with the passphrase.
   Part<Object?>? keys;
+
+  /// A backup of the WEB app (`web.dart`): what of it does not come back here, and what its
+  /// mapping needs later. Null: a backup of this app.
+  WebNotes? web;
 }
 
 ({bool ok, Object? value}) _json(Uint8List? bytes) {
@@ -95,17 +100,31 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
   // The manifest first: a newer version is said to be one before anything else of it is read.
   final head = _json(_unzip(archive, (n) => n == Entry.manifest)[Entry.manifest]);
   final headValue = head.value;
-  if (!head.ok || headValue is! Map || headValue['format'] != backupFormat) {
+  // This app's own format, or the web app's (`web.dart`): anything else is not a backup here.
+  final web = headValue is Map && headValue['format'] == webBackupFormat;
+  if (!head.ok || headValue is! Map || (headValue['format'] != backupFormat && !web)) {
     throw const BackupError('not-backup', 'no manifest of a backup');
   }
   final version = headValue['version'];
   if (version is! int || version < 1) throw const BackupError('not-backup', 'no version');
-  if (version > backupVersion) throw BackupError('newer', 'version $version');
+  if (version > (web ? webBackupVersion : backupVersion)) {
+    throw BackupError('newer', 'version $version');
+  }
   // Every entry is one a backup has: anything else, and this is not a backup of this demo.
   final kinds = names.map(entryKind).toList();
   if (kinds.any((k) => k == null)) throw const BackupError('not-backup', 'not a backup');
-  final manifest = checkManifest(headValue);
-  if (manifest == null) throw const BackupError('damaged', 'the manifest does not fit');
+  final Manifest manifest;
+  WebNotes? notes;
+  if (web) {
+    final checked = checkWebManifest(headValue);
+    if (checked == null) throw const BackupError('damaged', 'the manifest does not fit');
+    manifest = checked.manifest;
+    notes = WebNotes(checked.version);
+  } else {
+    final checked = checkManifest(headValue);
+    if (checked == null) throw const BackupError('damaged', 'the manifest does not fit');
+    manifest = checked;
+  }
   final json = _unzip(archive, (n) => entryKind(n)?.kind != 'file' && n != Entry.manifest);
 
   // What the manifest says is what the archive has.
@@ -120,7 +139,11 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
   bool hasAll(int count, String Function(int) entry) =>
       [for (var i = 1; i <= count; i++) entry(i)].every(names.contains);
   bool has(String entry) => names.contains(entry);
-  if (chatNumbers.length != manifest['chats'] ||
+  if (notes != null) {
+    if (!webManifestFits(manifest, notes.version, names, chatNumbers, fileNumbers)) {
+      throw const BackupError('damaged', 'the manifest does not say what is in the archive');
+    }
+  } else if (chatNumbers.length != manifest['chats'] ||
       !hasAll(manifest['chats'], chatEntry) ||
       fileNumbers.length != manifest['files'] ||
       !hasAll(manifest['files'], fileEntry) ||
@@ -135,14 +158,14 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
     throw const BackupError('damaged', 'the manifest does not say what is in the archive');
   }
 
-  final opened = OpenedBackup(manifest, archive);
+  final opened = OpenedBackup(manifest, archive)..web = notes;
   if (manifest['chats'] > 0) {
     final values = <Object?>[];
     var ok = true;
     for (var n = 1; n <= manifest['chats'] && ok; n++) {
       final read = _json(json[chatEntry(n)]);
       if (read.ok) {
-        values.add(read.value);
+        values.add(notes != null ? webChat(read.value, notes) : read.value);
       } else {
         ok = false;
       }
@@ -154,24 +177,28 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
     return read.ok ? read.value : const _Bad();
   }
 
-  if (has(Entry.settings)) {
-    final v = partOf(Entry.settings);
-    opened.settings = v is _Bad ? const Part.fail() : checkSettings(v);
-  }
-  if (has(Entry.models)) {
-    final v = partOf(Entry.models);
-    opened.models = _counted(v is _Bad ? const Part.fail() : checkModels(v), manifest['models']);
-  }
-  if (has(Entry.skills)) {
-    final v = partOf(Entry.skills);
-    opened.skills = _counted(
-      v is _Bad ? const Part.fail() : checkSkills(v, builtinSkills),
-      manifest['skills'],
-    );
-  }
-  if (has(Entry.mcp)) {
-    final v = partOf(Entry.mcp);
-    opened.mcp = _counted(v is _Bad ? const Part.fail() : checkMcp(v), manifest['mcp']);
+  if (notes != null) {
+    _openWeb(opened, notes, partOf, builtinSkills);
+  } else {
+    if (has(Entry.settings)) {
+      final v = partOf(Entry.settings);
+      opened.settings = v is _Bad ? const Part.fail() : checkSettings(v);
+    }
+    if (has(Entry.models)) {
+      final v = partOf(Entry.models);
+      opened.models = _counted(v is _Bad ? const Part.fail() : checkModels(v), manifest['models']);
+    }
+    if (has(Entry.skills)) {
+      final v = partOf(Entry.skills);
+      opened.skills = _counted(
+        v is _Bad ? const Part.fail() : checkSkills(v, builtinSkills),
+        manifest['skills'],
+      );
+    }
+    if (has(Entry.mcp)) {
+      final v = partOf(Entry.mcp);
+      opened.mcp = _counted(v is _Bad ? const Part.fail() : checkMcp(v), manifest['mcp']);
+    }
   }
   if (has(Entry.facts)) {
     final v = partOf(Entry.facts);
@@ -179,7 +206,10 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
   }
   if (has(Entry.lessons)) {
     final v = partOf(Entry.lessons);
-    opened.lessons = _counted(v is _Bad ? const Part.fail() : checkLessons(v), manifest['lessons']);
+    opened.lessons = _counted(
+      v is _Bad ? const Part.fail() : (notes != null ? webLessons(v) : checkLessons(v)),
+      manifest['lessons'],
+    );
   }
   if (has(Entry.files)) {
     final v = partOf(Entry.files);
@@ -215,7 +245,7 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
     final v = partOf(Entry.keys);
     try {
       if (v is _Bad) throw const KeysError('damaged', 'not JSON');
-      parseKeysEnvelope(v, backupFormat: backupFormat);
+      parseKeysEnvelope(v, backupFormat: keysFormatFor(notes != null));
       opened.keys = Part.ok(v);
     } on KeysError {
       opened.keys = const Part.fail();
@@ -226,6 +256,47 @@ OpenedBackup openBackup(Uint8List archive, {required Iterable<String> builtinSki
 
 class _Bad {
   const _Bad();
+}
+
+/// The parts of a web backup that differ from this app's (`web.dart`): each mapped, then checked
+/// by this app's rules; a count the manifest says is held to the web's list as it is in the file.
+void _openWeb(
+  OpenedBackup opened,
+  WebNotes notes,
+  Object? Function(String entry) partOf,
+  Iterable<String> builtinSkills,
+) {
+  final manifest = opened.manifest;
+  bool counted(Object? v, String part) => v is List && v.length == manifest[part];
+  Object? read(String entry, String? part) {
+    final v = partOf(entry);
+    if (v is _Bad || (part != null && !counted(v, part))) return const _Bad();
+    return v;
+  }
+
+  final hasSkills = manifest['skills'] > 0;
+  final skillsRaw = hasSkills ? read(Entry.skills, 'skills') : null;
+  if (hasSkills) {
+    opened.skills = skillsRaw is _Bad
+        ? const Part.fail()
+        : webSkills(skillsRaw, builtinSkills, notes);
+  }
+  final models = manifest['models'] > 0 ? read(Entry.models, 'models') : const <Object?>[];
+  if (manifest['settings'] == 1) {
+    final v = read(Entry.settings, null);
+    final skillNames = [for (final s in opened.skills?.value ?? const <SkillDraft>[]) s.name];
+    if (v is _Bad || models is _Bad) {
+      opened.settings = const Part.fail();
+      opened.models = const Part.fail();
+    } else {
+      opened.settings = webSettings(v, models, skillNames, notes);
+      opened.models = opened.settings!.ok ? webModelChoice(v) : const Part.fail();
+    }
+  }
+  if (manifest['mcp'] > 0) {
+    final v = read(Entry.mcp, 'mcp');
+    opened.mcp = v is _Bad ? const Part.fail() : webMcp(v, notes);
+  }
 }
 
 /// The files of a checked backup, unpacked again one by one as they are written.
