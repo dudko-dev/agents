@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+_2026-12-16_
 
 - MCP Apps on Linux and Windows: each app in a window of its own (`desktop_webview_window`,
   Apache-2.0, now a direct dependency - WebKitGTK 4.1 / WebView2), its page on `pageOrigin` as on
@@ -31,6 +33,37 @@
   web, an OS file lock and a mailbox directory on a desktop, one instance on Android / iOS - and
   `sync:` on `ChatStore`, `SembastContextStore`, `SembastSkillStore`, `SembastRunStore`,
   `SembastVfsStore` and `ProviderCredentialStore` (notices without the data).
+- The chat drawn one to one with the web chat (the React package's `<AgentChat>` with
+  agent-web-ui's `styles.css`) instead of Material controls: the web's icons, buttons, chips,
+  menus, cards and side panels, the saved chats and the files as side panels (a sheet over a narrow
+  chat), the consent mode and the model / thinking level as chips in the composer's toolbar, the
+  web's control sizes by pointer (`coarsePointer`). New: `defaultHistoryOpen` /
+  `defaultFilesOpen`, `stoppableSubagents`; `TranscriptOptions`' `showTiers`, `showDecisions`,
+  `showReplanFailed`, `showSubagents`, `showNotes`; `AgentComposer`'s `approvalMode` /
+  `onApprovalMode`, `showTimer`, `toolbarEnd`, `compactWidth`; the parts as public widgets
+  (`AwrIcon`, `ChatButton`, `ChatIconButton`, `ToolbarChip`, `ChatMenuAnchor`, `ChatCard`, ...).
+- `AgentChat`'s header takes a host's own parts: `headerStart` (before the title), `headerEnd`
+  (after the files button) and `headerStyle` (`ChatHeaderStyle`); on a glass preset a host's
+  header part is a pane of its own.
+- `AgentChat.contentBuilder`: an answer's text drawn the host's way (the React package's
+  `renderContent`), the bubble kept.
+- Read aloud (`AgentChat.readAloud`, `ReadAloudControl`, `ReadAloudController`): a Listen button
+  under each finished answer, the answer read as words in its own language - through the device's
+  voices (`createDeviceSpeaker`; the browser's `speechSynthesis` on the web) or a provider's voice
+  (`createAudioSpeaker`). No speech or audio plugin comes with this package.
+- Voice messages (`AgentChat.voiceMessage`, `ComposerVoiceMessageOptions`): a wave button records
+  a message and attaches it; dictation through a provider's speech-to-text
+  (`createRecordingRecognizer`). The microphone is a seam you supply (`AudioCaptureLike`);
+  `AudioRecorderController` is the logic without the composer.
+- `AgentChat.showFiles: false` drops the Files panel and its button while the file chips stay;
+  `showFileChips` and `keepAttachments` added.
+- `LocalAgentController(pageContext:)`: what is on the screen, handed to the core's page context
+  with each message the person sends.
+- The MCP servers screen drawn as the app draws it (cards, a switch per server, the tools behind a
+  disclosure, Add a server as a form); `mcpServerNameOf` names a server from what was typed or
+  its host.
+- The model chip shows a short label when the full one would be cut on a narrow toolbar.
+- Needs `dudko_agent` 0.2.0.
 
 ## 0.1.0
 

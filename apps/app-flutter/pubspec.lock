@@ -191,14 +191,14 @@ packages:
       path: "../../packages/agent-dart"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   dudko_agent_flutter:
     dependency: "direct main"
     description:
       path: "../../packages/agent-flutter"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "0.2.0"
   dudko_agent_flutter_llamadart:
     dependency: "direct main"
     description:
