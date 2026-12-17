@@ -9,6 +9,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
 import 'package:dudko_agent/dudko_agent.dart';
+import 'package:dudko_agent_app/device_chat/built_in.dart';
 import 'package:dudko_agent_app/engines/prompt_api_web.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -56,6 +57,34 @@ List<String> logOf(JSObject s) => [
 ];
 
 void main() {
+  test('availability: the API asked, nothing created (so nothing downloaded)', () async {
+    final s = scope(availability: 'downloading');
+    expect(await PromptApiRuntime(s).availability(), BuiltInAvailability.downloading);
+    expect(logOf(s), ['availability']);
+    expect(
+      await PromptApiRuntime(_eval('({})') as JSObject).availability(),
+      BuiltInAvailability.none,
+    );
+  });
+
+  test('which model: by the browser’s brands, else its user agent', () {
+    JSObject nav(String code) => _eval('({ navigator: $code })') as JSObject;
+    expect(
+      PromptApiRuntime(
+        nav(
+          "{ userAgentData: { brands: [{ brand: 'Chromium' }, { brand: 'Microsoft Edge' }] }, userAgent: '' }",
+        ),
+      ).browserModel,
+      edgeModel,
+    );
+    expect(
+      PromptApiRuntime(
+        nav("{ userAgent: 'Mozilla/5.0 AppleWebKit/537.36 Chrome/148.0.0.0' }"),
+      ).browserModel,
+      chromeModel,
+    );
+    expect(PromptApiRuntime(_eval('({})') as JSObject).browserModel, isNull);
+  });
   test('no Prompt API in the browser: unsupported, and a load asks nothing', () async {
     final runtime = PromptApiRuntime(_eval('({})') as JSObject);
     expect(runtime.supported, isFalse);

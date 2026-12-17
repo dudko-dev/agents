@@ -63,6 +63,8 @@ import 'search/device/device_ui.dart';
 import 'search/device/model.dart';
 import 'search/device/platform.dart';
 import 'decisions/classifier.dart';
+import 'device_chat/built_in.dart';
+import 'device_chat/web_chat.dart';
 import 'decisions/decision_ui.dart';
 import 'ondevice/device_option_picker.dart';
 import 'pictures/device_image_line.dart';
@@ -97,6 +99,8 @@ class DemoDeps {
     required this.vault,
     required this.mcp,
     this.device,
+    this.builtIn,
+    this.webChat,
     this.models,
     this.recognizer,
     this.capture,
@@ -143,6 +147,13 @@ class DemoDeps {
 
   /// The browser's built-in model (the web build).
   final LocalModelController<OnDeviceLanguageModel>? device;
+
+  /// Which model the browser has and whether it is on this device (the web build).
+  final BuiltInProbe? builtIn;
+
+  /// WebLLM's catalogue on WebGPU (the web build; `device_chat/web_chat.dart`): its models go
+  /// through [device] too.
+  final WebDeviceChat? webChat;
 
   /// The models on this device with their picker (llama.cpp, off the web).
   final DeviceModels? models;
@@ -2327,6 +2338,8 @@ class DemoAppState extends State<DemoApp> {
             onKeyChange: () => _afterKey(p),
             ready: connected,
             device: _deps.models == null ? _deps.device : null,
+            builtIn: _deps.builtIn,
+            webChat: _deps.webChat,
             deviceModels: _deps.models,
             onDeviceStart: _apply,
             serverConnected: _controller is RemoteAgentController,

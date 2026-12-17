@@ -344,6 +344,15 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         their descriptions are sent nowhere and no provider is asked. A picture made goes into your
         workspace on the device and, like any picture, to the chat's model when it reads pictures.
       </p>
+      <p>
+        <strong>Chat on this device, in the Flutter web build</strong> (chosen only by you): the
+        browser's own model where it has one (Chrome's Gemini Nano, Edge's Phi-4-mini - the browser
+        downloads and keeps it, the app fetches nothing for it), or a model of WebLLM's list,
+        downloaded from Hugging Face (<code>huggingface.co</code>) with its model library from
+        GitHub (<code>raw.githubusercontent.com</code>) only after you allow it (its size stated),
+        kept in the browser's storage until you delete it. Either way what you write to it is sent
+        nowhere: it answers on the device.
+      </p>
 
       <h3 id="chrome">The Chrome extension</h3>
       <p>

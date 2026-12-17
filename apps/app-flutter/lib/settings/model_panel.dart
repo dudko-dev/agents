@@ -9,6 +9,10 @@ import 'package:dudko_agent/dudko_agent.dart';
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../device_chat/built_in.dart';
+import '../device_chat/built_in_panel.dart';
+import '../device_chat/web_chat.dart';
+import '../device_chat/web_chat_panel.dart';
 import '../device_models.dart';
 import '../app/providers.dart';
 import '../device_models_panel.dart';
@@ -33,6 +37,8 @@ class ModelPanel extends StatefulWidget {
     required this.onKeyChange,
     required this.ready,
     this.device,
+    this.builtIn,
+    this.webChat,
     this.deviceModels,
     this.onDeviceStart,
     this.serverConnected = false,
@@ -70,6 +76,12 @@ class ModelPanel extends StatefulWidget {
 
   /// The browser's built-in model (the web build).
   final LocalModelController<OnDeviceLanguageModel>? device;
+
+  /// Which model the browser has and whether it is here (the web build).
+  final BuiltInProbe? builtIn;
+
+  /// WebLLM's catalogue on WebGPU (the web build), under the browser's own model.
+  final WebDeviceChat? webChat;
 
   /// The models on this device with their picker (llama.cpp, off the web).
   final DeviceModels? deviceModels;
@@ -284,13 +296,48 @@ class _ModelPanelState extends State<ModelPanel> {
       ];
     }
     final loader = widget.device!;
+    final probe = widget.builtIn;
+    void started() {
+      widget.onDeviceStart?.call();
+      setState(() => _userOpen = false);
+    }
+
+    final webChat = widget.webChat;
+    if (probe != null || webChat != null) {
+      // The web build: the browser's own model, then WebLLM's catalogue - one loader for both.
+      return [
+        Gapped(
+          gap: 20,
+          children: [
+            if (probe != null)
+              BuiltInModelPanel(
+                loader: loader,
+                probe: probe,
+                modelId: webChat == null ? null : browserBuiltInModelId,
+                loaderOwned: webChat == null || loader.modelId == browserBuiltInModelId,
+                onStart: started,
+              ),
+            if (webChat != null)
+              WebChatPanel(
+                chat: webChat,
+                loader: loader,
+                onStart: started,
+                onOpenLink: widget.onOpenLink,
+              ),
+          ],
+        ),
+      ];
+    }
     final window = loader.contextWindow;
     return [
       Gapped(
         gap: 8,
         children: [
           if (!loader.supported)
-            Note(loader.engine.unsupportedMessage ?? tr('fl.dev.noBuiltIn'), tone: NoteTone.warn),
+            Note(
+              loader.engine.unsupportedMessage ?? tr('fl.prompt.unsupported'),
+              tone: NoteTone.warn,
+            ),
           if (loader.error != null) Note(loader.error!, tone: NoteTone.warn),
           if (loader.loading)
             ModelLoadBar(progress: loader.progress, text: loader.text)

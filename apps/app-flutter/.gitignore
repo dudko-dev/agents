@@ -61,3 +61,7 @@ app.*.map.json
 # The web build's picture worker on WebGPU (transformers.js and onnxruntime-web's WebGPU build,
 # pinned, with the web app's flux.ts / sana.ts), written by tool/picture_worker.mjs.
 /web/pictures/
+
+# The web build's "Chat on this device" from WebLLM's catalogue (the web app's device-chat worker
+# and page module, WebLLM 0.2.89 pinned), written by tool/device_chat_worker.mjs.
+/web/device-chat/

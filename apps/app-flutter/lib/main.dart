@@ -13,6 +13,7 @@
 
 import 'dart:async';
 
+import 'package:dudko_agent/dudko_agent.dart' show OnDeviceRuntime;
 import 'package:dudko_agent_flutter/dudko_agent_flutter.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +38,8 @@ import 'distribution.dart';
 import 'mcp_apps.dart';
 import 'engines/llama.dart';
 import 'engines/prompt_api.dart';
+import 'device_chat/web_chat.dart';
+import 'device_chat/web_chat_platform.dart';
 import 'engines/js.dart';
 import 'engines/pdf_engine.dart';
 import 'engines/pdf_licences.dart';
@@ -103,7 +106,14 @@ Future<void> runAgentApp({
   // loopback listener on a desktop - never a custom scheme.
   final signIn = appMcpSignInFor(web: kIsWeb, platform: defaultTargetPlatform);
   final host = nativeDeviceHost();
-  final runtime = deviceRuntime();
+  // The web build's chat models on the device: the browser's own (the Prompt API) and WebLLM's
+  // catalogue on WebGPU (its page module and worker loaded only when first used), one loader.
+  final webChat = webChatPlatform();
+  final webLlm = webChat == null ? null : WebLlmClient(webChat.openPort);
+  final builtInRuntime = deviceRuntime();
+  final OnDeviceRuntime? runtime = webLlm == null
+      ? builtInRuntime
+      : BrowserDeviceRuntime(builtIn: builtInRuntime, webLlm: WebLlmRuntime(webLlm));
   runApp(
     DemoApp(
       deps: DemoDeps(
@@ -133,6 +143,12 @@ Future<void> runAgentApp({
         device: runtime == null
             ? null
             : LocalModelController(deviceModelId, createOnDeviceEngine(runtime)),
+        // Which model the browser has, and whether it is on this device (asking downloads nothing).
+        builtIn: builtInProbe(),
+        // WebLLM's catalogue: what WebGPU can run here, the consent, the download, Stop, Delete.
+        webChat: webChat == null || webLlm == null
+            ? null
+            : WebDeviceChat(openHost: webChat.openHost, client: webLlm),
         // Dictation: the platform's own speech recognition where the plugin has one; null leaves
         // the composer its default.
         recognizer: pluginRecognizerFactory(),

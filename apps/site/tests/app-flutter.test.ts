@@ -99,6 +99,10 @@ test('the built page: its base, its words without the canvas, no service worker,
     // WebAssembly (tool/picture_worker.mjs, its pinned copy).
     'pictures/picture-worker.js',
     'pictures/ort-wasm-simd-threaded.asyncify.wasm.gz',
+    // Chat on this device from WebLLM's catalogue: the web app's device-chat worker and its page
+    // module (tool/device_chat_worker.mjs, WebLLM pinned).
+    'device-chat/device-chat-worker.js',
+    'device-chat/device-chat-page.js',
   ])
     assert.ok(existsSync(join(here, file)), file)
 })
@@ -128,10 +132,13 @@ test('guard: what is deployed has a budget - no debug symbols, every file far un
   // the voice models themselves are downloaded on request) - 54.9 MB measured locally with it,
   // 56.5 MB in CI's build -, and 6.8 MB for pictures on the graphics chip (pictures/: the picture
   // worker and onnxruntime-web's WebGPU WebAssembly gzipped, loaded only when such a model first
-  // runs; the models themselves are downloaded on request) - about 63.4 MB. The budget leaves room
-  // for the next on-device stage, not for drift.
+  // runs; the models themselves are downloaded on request) - about 63.4 MB -, and 6.3 MB for chat
+  // on the graphics chip (device-chat/: WebLLM's worker, loaded only at a download or a chat, and
+  // its page module, loaded when that connect screen first opens) - about 69.7 MB locally, 73.2 MB
+  // in CI's build. The budget
+  // leaves room for the next on-device stage, not for drift.
   // Cloudflare's limit is 25 MiB a file; the app's own code is ~5 MB of wasm.
-  assert.ok(total < 72 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
+  assert.ok(total < 76 * 2 ** 20, `/app-flutter/ is ${(total / 2 ** 20).toFixed(1)} MB`)
   for (const [name, size] of sizes)
     assert.ok(size < 12 * 2 ** 20, `${name} is ${(size / 2 ** 20).toFixed(1)} MB`)
   const wasm = statSync(join(here, 'main.dart.wasm')).size
