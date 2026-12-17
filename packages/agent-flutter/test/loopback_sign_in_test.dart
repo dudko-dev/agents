@@ -15,6 +15,46 @@ import 'package:http/http.dart' as http;
 
 import 'helpers/mcp_servers.dart';
 
+/// A browser sheet inside the app (iOS before 17.4): [onOpen] plays the person's browser; the
+/// sheet stays "shown" until [close] or [dismiss] (the person's Cancel).
+class _Sheet implements McpSignInSheet {
+  _Sheet(this.onOpen);
+  final Future<void> Function(Uri url) onOpen;
+  final opened = <Uri>[];
+  var closes = 0;
+  Completer<void>? _shown;
+  bool get shown => _shown != null && !_shown!.isCompleted;
+
+  @override
+  Future<void> open(Uri url) {
+    opened.add(url);
+    final shown = _shown = Completer<void>();
+    unawaited(onOpen(url));
+    return shown.future;
+  }
+
+  void dismiss() => _shown?.completeError(StateError('CANCELED'));
+
+  @override
+  Future<void> close() async {
+    closes += 1;
+    if (shown) _shown!.complete();
+  }
+}
+
+/// Follows the authorization server's redirect to the listener, as the person's browser does.
+Future<void> _follow(Uri url) async {
+  final c = http.Client();
+  try {
+    final req = http.Request('GET', url)..followRedirects = false;
+    final res = await c.send(req);
+    expect(res.statusCode, 302);
+    await c.get(Uri.parse(res.headers['location']!));
+  } finally {
+    c.close();
+  }
+}
+
 Future<int> _get(Uri url, {String method = 'GET'}) async {
   final client = HttpClient();
   try {
@@ -215,4 +255,111 @@ void main() {
       expect(((await mcp.state())['grants'] as List).length, before);
     });
   });
+
+  group('an iOS sign-in below 17.4: the loopback answer in a sheet inside the app', () {
+    late LocalMcp mcp;
+    setUpAll(() async => mcp = await LocalMcp.start({'requireAuth': true}));
+    tearDownAll(() => mcp.close());
+
+    test('the sheet, the loopback answer, the sheet closed, connected', () async {
+      final vault = MemoryVaultForTests();
+      var systemBrowserUsed = false;
+      late _Sheet sheet;
+      sheet = _Sheet((url) async {
+        await _follow(url);
+      });
+      final m = McpServers(
+        vault: vault,
+        redirectUrl: 'https://agent.example/app/oauth-native',
+        loopbackSignIn: true,
+        signInSheet: sheet,
+        systemBrowser: (_) async => systemBrowserUsed = true,
+      );
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'crm', url: mcp.url, auth: McpAuthKind.oauth));
+      await m.signIn('crm');
+      expect(m.server('crm')!.status, McpServerStatus.connected, reason: m.server('crm')!.error);
+      expect(systemBrowserUsed, isFalse);
+      final redirect = Uri.parse(sheet.opened.single.queryParameters['redirect_uri']!);
+      expect(redirect.host, '127.0.0.1');
+      expect(redirect.path, '/callback');
+      expect(sheet.shown, isFalse);
+      expect(sheet.closes, 1);
+      expect(vault.raw['${mcpOAuthNamespace(mcp.url)}:tokens'], contains('access-'));
+    });
+
+    test('guard: the person closing the sheet ends the sign-in; nothing listens after', () async {
+      Uri? redirect;
+      late _Sheet sheet;
+      sheet = _Sheet((url) async {
+        redirect = Uri.parse(url.queryParameters['redirect_uri']!);
+        sheet.dismiss();
+      });
+      final m = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: 'https://agent.example/app/oauth-native',
+        loopbackSignIn: true,
+        signInSheet: sheet,
+      );
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'x', url: mcp.url, auth: McpAuthKind.oauth));
+      await expectLater(m.signIn('x'), throwsStateError);
+      expect(m.server('x')!.status, McpServerStatus.needsAuthorization);
+      await expectLater(
+        _get(redirect!.replace(queryParameters: {'code': 'c', 'state': 's'})),
+        throwsA(isA<SocketException>()),
+      );
+    });
+
+    test('guard: a sheet that goes away by itself before the answer ends the sign-in', () async {
+      final m = McpServers(
+        vault: MemoryVaultForTests(),
+        redirectUrl: 'https://agent.example/app/oauth-native',
+        loopbackSignIn: true,
+        signInSheet: _ClosingSheet(),
+        loopbackTimeout: const Duration(seconds: 30),
+      );
+      addTearDown(m.dispose);
+      await m.add(McpServerSpec(name: 'y', url: mcp.url, auth: McpAuthKind.oauth));
+      await expectLater(
+        m.signIn('y').timeout(const Duration(seconds: 10)),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('closed'))),
+      );
+    });
+
+    test(
+      'guard: a forged state through the sheet is never exchanged; the timeout closes it',
+      () async {
+        final before = ((await mcp.state())['grants'] as List).length;
+        final sheet = _Sheet((url) async {
+          final redirect = Uri.parse(url.queryParameters['redirect_uri']!);
+          expect(
+            await _get(redirect.replace(queryParameters: {'code': 'stolen', 'state': 'forged'})),
+            400,
+          );
+        });
+        final m = McpServers(
+          vault: MemoryVaultForTests(),
+          redirectUrl: 'https://agent.example/app/oauth-native',
+          loopbackSignIn: true,
+          signInSheet: sheet,
+          loopbackTimeout: const Duration(milliseconds: 500),
+        );
+        addTearDown(m.dispose);
+        await m.add(McpServerSpec(name: 'z', url: mcp.url, auth: McpAuthKind.oauth));
+        await expectLater(m.signIn('z'), throwsA(isA<TimeoutException>()));
+        expect(sheet.shown, isFalse);
+        expect(sheet.closes, 1);
+        expect(((await mcp.state())['grants'] as List).length, before);
+      },
+    );
+  });
+}
+
+/// A sheet that is gone at once, with no error (the host could not keep it up).
+class _ClosingSheet implements McpSignInSheet {
+  @override
+  Future<void> open(Uri url) async {}
+  @override
+  Future<void> close() async {}
 }

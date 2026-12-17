@@ -36,6 +36,7 @@ export 'src/mcp/mcp_app_surface.dart';
 export 'src/mcp/mcp_app_window.dart';
 export 'src/mcp/loopback_redirect.dart' show mcpLoopbackCallbackPath, mcpLoopbackRedirectUrl;
 export 'src/mcp/mcp_servers.dart';
+export 'src/mcp/os_version.dart' show mcpOperatingSystemVersion;
 export 'src/l10n/labels.dart';
 export 'src/local_model/local_model.dart';
 export 'src/store/chat_binding.dart';

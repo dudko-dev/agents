@@ -147,9 +147,12 @@ has (the app's Voice is not here yet):
   browser and comes back to the app on `http://127.0.0.1:<port>/callback` (RFC 8252's loopback
   redirect); on Android and iOS it opens in the system's sign-in sheet and comes back through the
   app link `https://agent.dudko.dev/app-flutter/oauth-native` (an Android App Link, an iOS
-  Universal Link). On iOS that needs iOS 17.4 or newer: below it the app says so instead of
-  opening a sheet that could not come back. A server that reads no such documents gets a
-  registration, on every platform.
+  Universal Link). On iOS 16.4 to 17.3, whose sign-in sheet cannot come back to an https address,
+  the app signs in the desktop way inside the app: the page opens in the system's sign-in sheet
+  over the app, comes back to the app's one-time address on the phone itself
+  (`http://127.0.0.1:<port>/callback`, listened to only while that sign-in waits), and the app
+  closes the sheet; closing it yourself cancels the sign-in. A server that reads no such
+  documents gets a registration, on every platform.
   A server's apps (MCP Apps: "Its apps" in the add form, off until turned on, where the build
   has them - `lib/mcp_apps.dart`) are drawn in the answer: on the web in a frame, on Android, iOS and
   macOS in a web view, on Linux and Windows in a window of its own (the frame says so; closing

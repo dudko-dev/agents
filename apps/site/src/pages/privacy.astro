@@ -477,6 +477,9 @@ const PROVIDERS: [name: string, what: string, href: string][] = [
         (<code>127.0.0.1</code>), on a phone through an address on this site
         (<code>/app-flutter/oauth-native</code>) that your phone hands straight to the app - the
         page there is opened only when the app is not installed, loads nothing and keeps nothing.
+        On an iPhone or iPad with iOS older than 17.4 it comes back, as on a computer, to an address
+        on the phone itself (<code>127.0.0.1</code>), which the app listens to only while that
+        sign-in waits.
         Your phone's system checks that the app may take that address by reading two public files
         of this site (<code>/.well-known/apple-app-site-association</code>,
         <code>/.well-known/assetlinks.json</code>), which name the app and nothing about you.

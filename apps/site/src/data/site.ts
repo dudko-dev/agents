@@ -93,7 +93,7 @@ export const APPS = [
 
 export const TERMS_UPDATED = '2026-12-16'
 /** The date of the privacy policy (`/privacy/`, its effective date): change it with the text. */
-export const PRIVACY_UPDATED = '2026-12-16'
+export const PRIVACY_UPDATED = '2026-12-17'
 /** Where to write about privacy (`/privacy/`, "Contact"), and the contact form's fallback. */
 export const SUPPORT_EMAIL = 'support@dudko.dev'
 

@@ -202,6 +202,21 @@ typedef McpAuthBrowser = Future<String> Function(Uri url, String callbackUrlSche
 /// loopback listener, not to this call).
 typedef McpSystemBrowser = Future<void> Function(Uri url);
 
+/// A browser sheet INSIDE the app for a loopback sign-in, where the system browser would take the
+/// person out of the app while the listener waits (iOS before 17.4, whose system sheet cannot come
+/// back to an https app link: the host's own sheet - an `ASWebAuthenticationSession` that watches
+/// for no callback at all - shows the authorization page, the in-app loopback listener takes the
+/// answer, and the sign-in closes the sheet).
+abstract interface class McpSignInSheet {
+  /// Show [url]. Completes when the sheet is gone: after [close], or - normally or with an error -
+  /// when the person closed it (Cancel) or it could not be shown. Before the listener's answer,
+  /// that ends the sign-in.
+  Future<void> open(Uri url);
+
+  /// Close the sheet, if it is shown (the sign-in has its answer, gave up or timed out).
+  Future<void> close();
+}
+
 /// The default system browser: `url_launcher`'s external application.
 Future<void> launchSystemBrowser(Uri url) async {
   if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
@@ -364,6 +379,7 @@ class McpServers extends ChangeNotifier {
     this.enterpriseProvider,
     bool? loopbackSignIn,
     McpSystemBrowser? systemBrowser,
+    this.signInSheet,
     this.loopbackTimeout = const Duration(minutes: 5),
     bool? appsSupported,
   }) : loopbackSignIn = loopbackSignIn ?? false,
@@ -430,13 +446,19 @@ class McpServers extends ChangeNotifier {
           ? null
           : McpServerView(spec: _specs[name]!, status: McpServerStatus.off));
 
-  /// Sign in through the system browser and a loopback listener (RFC 8252) instead of [browser]:
-  /// by default on Linux, Windows and macOS. The redirect registered for such a server is
-  /// [mcpLoopbackRedirectUrl] (any port, section 7.3); each sign-in listens on a port of its own.
+  /// Sign in through the system browser (or [signInSheet]) and a loopback listener (RFC 8252)
+  /// instead of [browser]: on Linux, Windows and macOS, and on iOS before 17.4 with a sheet. The
+  /// redirect registered for such a server is [mcpLoopbackRedirectUrl] (any port, section 7.3);
+  /// each sign-in listens on a port of its own.
   final bool loopbackSignIn;
 
   /// Opens the authorization page for a loopback sign-in (default: [launchSystemBrowser]).
   final McpSystemBrowser systemBrowser;
+
+  /// Opens the authorization page for a loopback sign-in in a sheet inside the app instead of
+  /// [systemBrowser], and closes it when the listener has the answer (or the sign-in ends): the
+  /// iOS sign-in below 17.4. Null: [systemBrowser].
+  final McpSignInSheet? signInSheet;
 
   /// How long a loopback sign-in waits for its answer.
   final Duration loopbackTimeout;
@@ -811,8 +833,7 @@ class McpServers extends ChangeNotifier {
         throw StateError('the authorization request has no state');
       }
       listener.expect(state);
-      await systemBrowser(url);
-      final back = await listener.answer;
+      final back = await _openForLoopback(url, listener);
       final callback = readOAuthCallback('$back');
       if (callback == null) throw StateError('the sign-in came back without a code');
       await finishMcpOAuth(provider, callback, client: client);
@@ -820,6 +841,26 @@ class McpServers extends ChangeNotifier {
     } finally {
       provider.redirectPort = null;
       await listener.close();
+    }
+  }
+
+  /// The authorization page opened for a loopback sign-in, and the listener's answer: in the
+  /// system browser, or in [signInSheet] - closed once the answer came (or the sign-in failed), and
+  /// a sheet the person closed first ends the sign-in.
+  Future<Uri> _openForLoopback(Uri url, McpLoopbackRedirect listener) async {
+    final sheet = signInSheet;
+    if (sheet == null) {
+      await systemBrowser(url);
+      return listener.answer;
+    }
+    final gone = sheet
+        .open(url)
+        .then<Uri>((_) => throw StateError('the sign-in was closed before it finished'));
+    try {
+      // The first to come: the listener's one answer, or the sheet closed without it.
+      return await Future.any([listener.answer, gone]);
+    } finally {
+      await sheet.close().catchError((Object _) {});
     }
   }
 
