@@ -387,6 +387,8 @@ void main() {
         'Read a message of an earlier',
       ],
       'lib/settings/demo_settings.dart': ['Answer from tool results', 'provider'],
+      // The self-check's tool, read by the model on the device and never shown.
+      'lib/device_models.dart': ['Look up an order by its id'],
       // The brand, in every language.
       'lib/demo_app.dart': ['AI Agent by dudko.dev'],
       // Placeholders that are addresses, keys or code, the same in every language.

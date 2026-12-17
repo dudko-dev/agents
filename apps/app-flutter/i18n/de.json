@@ -219,6 +219,8 @@
   "fl.dmw.unsupported": "Dieses Gerät kann dieses Modell nicht ausführen.",
   "fl.dmw.starting": "Modell wird gestartet",
   "fl.dmw.tooBig": "Zu groß für dieses Gerät: Es braucht mindestens {gb} GB Arbeitsspeicher.",
+  "fl.dmw.checking": "Wir prüfen, ob das Modell auf diesem Gerät ein Werkzeug aufrufen kann. Das dauert ein, zwei Minuten.",
+  "fl.dmw.checkFailed": "Auf diesem Gerät hat das Modell bei der Prüfung kein Werkzeug aufgerufen: Der Agent antwortet womöglich ohne seine Werkzeuge.",
   "fl.dmw.consent": "{size} werden von {host} heruntergeladen und im eigenen Speicher dieser App auf diesem Gerät aufbewahrt. Sonst wird nichts gesendet. Über eine mobile oder getaktete Verbindung verbraucht das Daten: Die App prüft nicht, womit Sie verbunden sind. Sie können den Download jederzeit stoppen und das Modell hier löschen.",
   "fl.dmw.checked": "Vor der Nutzung wird die Datei gegen ihre erfasste Größe und SHA-256 geprüft.",
   "fl.try.notJson": "Die Argumente sind kein JSON.",
