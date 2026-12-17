@@ -411,6 +411,53 @@ address, no WinHTTP / WinINet / socket imports: only ETW's TraceLogging provider
 the machine). onnxruntime-web has no telemetry (its only `fetch` loads its own files, which the
 worker hands it instead).
 
+**Graphics chip and accelerators off the web** (`lib/ondevice/accelerator.dart`): automatic, no
+setting. A model's part is opened first on an execution provider that Microsoft's library of the
+platform already carries - nothing new is downloaded or pinned - and on the CPU whenever that
+provider does not load, does not take the graph or fails a run (the run is made again on the CPU,
+and the part stays there): the feature never fails for it. Telemetry stays off as above.
+
+| Model (part) | iOS / macOS | Android | Linux / Windows |
+| --- | --- | --- | --- |
+| multilingual-e5-small | CPU | CPU | CPU |
+| mDeBERTa-v3 XNLI (Decisions) | CPU | CPU | CPU |
+| LCM-Dreamshaper v7: text encoder, UNet | CPU | CPU | CPU |
+| LCM-Dreamshaper v7: VAE decoder | CoreML, CPU and GPU | XNNPACK | CPU |
+| SANA-Sprint 0.6B (computers only) | CPU (macOS) | - | CPU |
+| speech to text, voices | CPU | CPU | CPU |
+
+Why so:
+
+- **The 8-bit models stay on the CPU.** multilingual-e5-small, mDeBERTa and LCM's UNet are
+  dynamically quantized (their work is `MatMulInteger` / `ConvInteger` after
+  `DynamicQuantizeLinear`), which neither CoreML, XNNPACK nor NNAPI takes: an accelerator would
+  only cut the graph into pieces around the CPU's kernels. So their numbers - and the Decisions
+  role's 0.7 threshold, measured on them - are exactly what they were (a `guard:` test holds every
+  one of them to the CPU).
+- **LCM's VAE decoder** is float32 convolutions - 8.8 s of a 45 s picture on this machine's CPU
+  (two threads), about a fifth. On iOS / macOS it is a CoreML ML Program on the CPU and the GPU
+  (`MLComputeUnits` `CPUAndGPU`): never the Neural Engine, which computes in float16, and no
+  low-precision accumulation. On Android XNNPACK (float32 kernels on the CPU's SIMD, in ONNX
+  Runtime's own threads). Its free dimensions are fixed to the one shape the painter runs (a 64 ×
+  64 latent), so the provider sees static shapes.
+- **Not NNAPI** (in the AAR too): deprecated since Android 15, ONNX Runtime's NNAPI provider refuses
+  dynamic shapes, and per vendor driver it drops to the slow `nnapi-reference` CPU or to float16.
+- **SANA-Sprint** stays on the CPU: its text encoder is 4-bit (`MatMulNBits`, which CoreML does not
+  take) and its 1.2 GB float16 transformer has not been seen to compile under CoreML.
+- **Windows stays on the CPU.** DirectML needs Microsoft's `Microsoft.AI.DirectML` redistributable
+  (`DirectML.dll`), under the Microsoft Software License Terms - a proprietary licence (Windows and
+  Xbox only, no reverse engineering, its own data-collection clause), not an open-source one - and
+  `Microsoft.ML.OnnxRuntime.DirectML` stops at 1.24.4, older than the app's 1.31.1. **Linux** stays
+  on the CPU: Microsoft's GPU builds are CUDA's, hundreds of megabytes.
+
+Checked: the choice and the fall back over fakes (`test/ort_accelerator_test.dart`, mutation-checked);
+on the real Linux library (`test/ort_accelerator_real_test.dart`, `DUDKO_ORT_LIBRARY`, and
+`DUDKO_LCM_VAE` for the decoder) CoreML and XNNPACK are refused ("not supported in this build") and
+the same graph runs on the CPU with the same output; on macOS CI's "macOS" job runs it on the app's
+own dylib: CoreML opens, and LCM's decoder on it is held to the CPU's picture (within a level of
+255 on average; the runner has no GPU, so CoreML computes on its CPU there). Built only, never run:
+CoreML on iOS, XNNPACK on Android - nobody has run them on a phone yet.
+
 ## Run JavaScript
 
 `run_js`, as the app has it: the core's sandbox, a small JavaScript program for an exact result
@@ -463,7 +510,7 @@ device" under "On this device" in Images' Provider; one that does not run here i
 | Model | Web build | macOS / Linux / Windows | Android / iOS |
 | --- | --- | --- | --- |
 | Janus-Pro-1B (DeepSeek Model License), 384 px, 1.5 GB | WebGPU | web build only | web build only |
-| LCM-Dreamshaper v7 (CreativeML OpenRAIL-M), 512 px, 1.4 GB | processor (WebAssembly) | processor (ONNX Runtime) | processor (ONNX Runtime) |
+| LCM-Dreamshaper v7 (CreativeML OpenRAIL-M), 512 px, 1.4 GB | processor (WebAssembly) | processor (ONNX Runtime); the decoder on CoreML on macOS | processor (ONNX Runtime); the decoder on CoreML (iOS) / XNNPACK (Android) |
 | FLUX.2 klein 4B (Apache-2.0), 512 px, 6.1 GB | WebGPU with shader-f16 | web build only | web build only |
 | SANA-Sprint 0.6B (Apache-2.0; its text encoder under Gemma's terms), 1024 px, 3 GB | WebGPU with shader-f16 | processor (ONNX Runtime), about 6 GB of memory | computers only |
 
@@ -482,7 +529,8 @@ by row from the file, then the encoder, the transformer's two steps and the deco
 runtime started and let go in turn - on a computer only, since its stages need several gigabytes.
 Janus-Pro's generation loop is transformers.js' own and FLUX.2 klein's transformer alone is 4.1 GB
 of 8-bit weights with 16-bit math for the graphics chip: neither is offered off the web. ONNX
-Runtime off the web is Microsoft's CPU build: no GPU execution provider is enabled yet. Not run on
+Runtime off the web runs on the CPU but for LCM's decoder (CoreML on iOS / macOS, XNNPACK on
+Android: "Graphics chip and accelerators off the web" above). Not run on
 a real graphics chip or with SANA-Sprint's real weights from this app yet; the stages, the worker's
 protocol, the consents and the guards are tested over fakes (`test/device_picture_models_test.dart`).
 
@@ -504,7 +552,8 @@ stops that picture only: the tool tells the model the person stopped it, and the
 
 **The model** (`lib/pictures/picture_catalog.dart`): the app's entry exactly -
 `davidb727/lcm-dreamshaper-v7-int8` @ `d3bc0838…`, the text encoder, the UNet (with its external
-data) and the VAE decoder at int8, the CLIP vocabulary and merges; sizes and SHA-256 pinned, from
+data; the one part at int8 - the encoder and the decoder are float32) and the VAE decoder, the CLIP
+vocabulary and merges; sizes and SHA-256 pinned, from
 `https://huggingface.co` only, through the same guarded download as search by meaning. Licence:
 CreativeML OpenRAIL-M (SimianLuo/LCM_Dreamshaper_v7).
 

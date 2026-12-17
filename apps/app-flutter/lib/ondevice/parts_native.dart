@@ -1,11 +1,13 @@
 // A model's ONNX parts off the web: an isolate of its own (never the UI's) that checks every file
-// of the model against its pinned SHA-256, opens its parts as ONNX Runtime sessions on the CPU
-// (`ort_ffi.dart`, the library opened with its telemetry off first; a graph's weights read from
-// beside it, where the store keeps them) and runs what the loop hands it. [PartsRuntime.close]
-// kills the isolate at once. A file that is not its pinned self is deleted and the model reported
-// missing.
+// of the model against its pinned SHA-256, opens its parts as ONNX Runtime sessions - on the CPU,
+// or first on the execution provider `accelerator.dart` picks for a part, the CPU when that one
+// does not open or fails a run (`ort_ffi.dart`, the library opened with its telemetry off first; a
+// graph's weights read from beside it, where the store keeps them) - and runs what the loop hands
+// it. [PartsRuntime.close] kills the isolate at once. A file that is not its pinned self is
+// deleted and the model reported missing.
 
 import 'dart:async';
+import 'dart:ffi' show Pointer, Void;
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -18,6 +20,7 @@ import '../search/device/ort_ffi.dart';
 import '../search/device/store_native.dart';
 import '../speech/asr.dart';
 import '../speech/stt_engine_native.dart' show NativeSttSessions;
+import 'accelerator.dart';
 import 'parts.dart';
 
 PartsRuntime nativePartsRuntime(OrtPartsModel model, FileModelStore store) =>
@@ -80,7 +83,7 @@ class _NativeParts extends PartsRuntime {
     };
     _isolate = await Isolate.spawn(
       _partsMain,
-      (from.sendPort, lib, files, model.parts, model.texts),
+      (from.sendPort, lib, files, model.parts, model.texts, model.id, Platform.operatingSystem),
       errorsAreFatal: true,
       onExit: from.sendPort,
     );
@@ -152,10 +155,23 @@ int _threads() {
 }
 
 void _partsMain(
-  (SendPort, String, Map<String, (String, String)>, Map<String, String>, List<String>) args,
+  (
+    SendPort,
+    String,
+    Map<String, (String, String)>,
+    Map<String, String>,
+    List<String>,
+    String,
+    String,
+  )
+  args,
 ) async {
-  final (out, lib, files, parts, texts) = args;
+  final (out, lib, files, parts, texts, modelId, os) = args;
   final NativeSttSessions sessions;
+  final OrtLibrary ort;
+  final Pointer<Void> env;
+  // The parts open on an accelerator: a run that fails there is run again on the CPU.
+  final accelerated = <String>{};
   final small = <String, TransferableTypedData>{};
   try {
     // Every file as pinned, or nothing runs.
@@ -172,14 +188,21 @@ void _partsMain(
       }
       if (bytes != null) small[name] = TransferableTypedData.fromList([bytes]);
     }
-    final ort = OrtLibrary.open(lib);
-    final env = ort.createEnv();
+    ort = OrtLibrary.open(lib);
+    env = ort.createEnv();
     // ONNX Runtime reads a graph's external weights from beside it, by the name the graph gives:
     // the store keeps each file at its pinned address's path, so they sit together.
-    sessions = NativeSttSessions(ort, {
-      for (final MapEntry(key: part, value: path) in parts.entries)
-        part: ort.createSession(env, files[path]!.$1, threads: _threads()),
-    });
+    final opened = <String, Pointer<Void>>{};
+    for (final MapEntry(key: part, value: path) in parts.entries) {
+      final got = openWithFallback(
+        acceleratorFor(os: os, model: modelId, part: part),
+        (provider) =>
+            ort.createSession(env, files[path]!.$1, threads: _threads(), provider: provider),
+      );
+      opened[part] = got.session;
+      if (got.provider != null) accelerated.add(part);
+    }
+    sessions = NativeSttSessions(ort, opened);
   } catch (_) {
     out.send({'op': 'dead', 'kind': 'failed'});
     return;
@@ -200,10 +223,20 @@ void _partsMain(
             ),
           ),
       };
-      final got = await sessions.run(
-        message['part'] as String,
-        feeds,
-        fetch: (message['fetch'] as List).cast<String>(),
+      final part = message['part'] as String;
+      final fetch = (message['fetch'] as List).cast<String>();
+      final got = await runWithFallback(
+        accelerated,
+        part,
+        () => sessions.run(part, feeds, fetch: fetch),
+        reopenOnCpu: () {
+          ort.releaseSession(sessions.parts[part]!);
+          sessions.parts[part] = ort.createSession(
+            env,
+            files[parts[part]!]!.$1,
+            threads: _threads(),
+          );
+        },
       );
       out.send({
         'op': 'ok',
