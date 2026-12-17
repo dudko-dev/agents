@@ -31,6 +31,8 @@ pub(crate) struct TierModel {
     pub prompted: bool,
     /// The model's id, as events name it.
     pub id: String,
+    /// The window its output cap is judged against (`tier_window`).
+    pub window_tokens: u64,
 }
 
 /// The executor's tiers, when `executor_tiers` is on.
@@ -104,6 +106,8 @@ pub(crate) struct RunCtx {
     /// Said to the model when this message carries no file but an earlier one did.
     pub attachments_note: Option<String>,
     pub tiers: Option<Arc<ExecutorTiers>>,
+    /// On an attempt on a tier: the window the executor's output cap is judged against.
+    pub executor_window: Option<u64>,
     /// The run's page context, cleaned; a message's own context replaces it when delivered.
     pub page_context: Arc<Mutex<Option<crate::page_context::CleanPageContext>>>,
 }
@@ -183,6 +187,7 @@ impl RunCtx {
         let mut ctx = self.clone();
         ctx.executor_model = t.model.clone();
         ctx.executor_prompted = t.prompted;
+        ctx.executor_window = Some(t.window_tokens);
         Some(ctx)
     }
 
@@ -227,18 +232,31 @@ impl RunCtx {
         self.r.compaction.context_window_tokens
     }
 
+    /// The window a stage's cap is judged against: the run's, or the tier's for the executor.
+    pub fn cap_window(&self, stage: Stage) -> u64 {
+        match (stage, self.executor_window) {
+            (Stage::Executor, Some(w)) => w,
+            _ => self.window(),
+        }
+    }
+
     pub fn cap(&self, stage: Stage) -> OutputCap {
         stage_output_cap(
             &self.config,
             stage,
-            self.window(),
+            self.cap_window(stage),
             &self.reasoning.lock().unwrap(),
         )
     }
 
     /// What to say when a call of `stage` was cut off at its cap.
     pub fn cap_notice(&self, stage: Stage, finish_reason: Option<&str>) -> Option<String> {
-        output_cap_notice(self.cap(stage), stage, self.window(), finish_reason)
+        output_cap_notice(
+            self.cap(stage),
+            stage,
+            self.cap_window(stage),
+            finish_reason,
+        )
     }
 
     /// A call a DEFAULT cap cut off while the model reasoned: the stage is not capped from now

@@ -1316,3 +1316,149 @@ fn manual_thinking_is_told_apart() {
     )]);
     assert!(is_manual_thinking(&gpt, None, &budget));
 }
+
+// ── a model's own window, and a tier's ───────────────────────────────────────────────────────
+
+/// A model that says its own window (a local server the host built it for).
+struct Windowed(OpenAICompatibleModel, u64);
+
+#[async_trait::async_trait]
+impl LanguageModel for Windowed {
+    fn provider(&self) -> &str {
+        self.0.provider()
+    }
+    fn model_id(&self) -> &str {
+        self.0.model_id()
+    }
+    fn context_window_tokens(&self) -> Option<u64> {
+        Some(self.1)
+    }
+    async fn do_stream(
+        &self,
+        options: CallOptions,
+    ) -> dudko_agent::Result<dudko_agent::llm::model::PartStream> {
+        self.0.do_stream(options).await
+    }
+}
+
+#[test]
+fn guard_fit_compaction_to_window_caps_the_window_and_everything_sized_from_it() {
+    use dudko_agent::context_window::fit_compaction_to_window;
+    use dudko_agent::memory::compress::resolve_compaction;
+    let configured = CompactionConfig {
+        context_window_tokens: Some(8000),
+        threshold_tokens: Some(6000),
+        ..Default::default()
+    };
+    let fitted = fit_compaction_to_window(
+        resolve_compaction(Some(&configured)),
+        Some(&configured),
+        Some(4096),
+    );
+    assert_eq!(fitted.context_window_tokens, 4096);
+    // A threshold set for a larger window comes down to 95% of the model's real one ...
+    assert_eq!(fitted.threshold_tokens, 3891);
+    // ... and an unset one is the default share (85%) of it.
+    let bare = fit_compaction_to_window(resolve_compaction(None), None, Some(4096));
+    assert_eq!(bare.threshold_tokens, 3481);
+    assert_eq!(fitted.clear_tool_results_after_tokens, 1024);
+    assert_eq!(fitted.max_tool_output_chars, 4096);
+    assert_eq!(fitted.keep_tool_results, 1);
+    // A larger model window does not raise what the host chose.
+    let roomy = fit_compaction_to_window(
+        resolve_compaction(Some(&configured)),
+        Some(&configured),
+        Some(32768),
+    );
+    assert_eq!(roomy.context_window_tokens, 8000);
+    // No known model window: the configuration stands as it is.
+    let cloud = resolve_compaction(Some(&configured));
+    assert_eq!(
+        fit_compaction_to_window(cloud, Some(&configured), None),
+        cloud
+    );
+    // "Never" stays never.
+    let never = CompactionConfig {
+        clear_tool_results_after_tokens: Some(0),
+        max_tool_output_chars: Some(0),
+        ..Default::default()
+    };
+    let kept = fit_compaction_to_window(resolve_compaction(Some(&never)), Some(&never), Some(4096));
+    assert_eq!(kept.clear_tool_results_after_tokens, 0);
+    assert_eq!(kept.max_tool_output_chars, 0);
+    // The ratio follows the window of the model that is really there.
+    let ratio = CompactionConfig {
+        threshold_ratio: Some(0.9),
+        ..Default::default()
+    };
+    assert_eq!(
+        fit_compaction_to_window(resolve_compaction(Some(&ratio)), Some(&ratio), Some(4096))
+            .threshold_tokens,
+        3686
+    );
+}
+
+#[test]
+fn guard_a_tiers_window_is_its_own_never_past_the_stated_never_below_the_runs() {
+    use dudko_agent::context_window::tier_window;
+    // Its own window, bounded by the one the host stated.
+    assert_eq!(tier_window(16_384, Some(16_384), Some(64_000)), 16_384);
+    assert_eq!(tier_window(16_384, Some(200_000), Some(64_000)), 64_000);
+    assert_eq!(tier_window(16_384, Some(32_768), None), 32_768);
+    // A model that does not know its window writes into the stated one, else the run's.
+    assert_eq!(tier_window(16_384, None, Some(64_000)), 64_000);
+    assert_eq!(tier_window(16_384, None, None), 16_384);
+    // Never less than the run's: the step's prompt was sized for that one.
+    assert_eq!(tier_window(16_384, Some(4_096), Some(64_000)), 16_384);
+}
+
+#[tokio::test]
+async fn guard_each_tier_writes_into_its_own_window_and_the_smallest_bounds_the_run() {
+    let plan = json!({"thought": "", "steps": [
+        {"description": "look it up", "complexity": "low"},
+        {"description": "write it"},
+    ]});
+    let (server, mut config) = scripted(plan, |seen| say(seen, "done")).await;
+    let light = Windowed(
+        OpenAICompatibleModel::named("local", "light-model", format!("{}/v1", server.url)),
+        16_384,
+    );
+    config.executor_tiers = Some(ExecutorTiersConfig {
+        light: Some(StageModel::Full(dudko_agent::ModelRef::Model(Arc::new(
+            light,
+        )))),
+        standard: None,
+        strong: None,
+    });
+    config.compaction = Some(CompactionConfig {
+        context_window_tokens: Some(64_000),
+        ..Default::default()
+    });
+    let (_, events) = run_with(config, RunOptions::default()).await;
+    assert!(!events.iter().any(|e| e["type"] == "error"), "{events:?}");
+    let caps: Vec<(String, String, Value)> = server
+        .requests()
+        .iter()
+        .map(|s| {
+            (
+                stage_of(s).to_string(),
+                model_of(s),
+                s.body["max_tokens"].clone(),
+            )
+        })
+        .collect();
+    let cap = |stage: &str, model: &str| {
+        caps.iter()
+            .find(|(s, m, _)| s == stage && m == model)
+            .map(|(_, _, c)| c.clone())
+            .unwrap_or_else(|| panic!("no {stage} call on {model}: {caps:?}"))
+    };
+    // The run fits the smallest window in play (16384): the planner's and the synthesizer's
+    // shares of it.
+    assert_eq!(cap("planner", "test-model"), json!(256));
+    assert_eq!(cap("synthesizer", "test-model"), json!(512));
+    // The light tier writes into its own 16384 tokens (3/320 of it, at least 384) ...
+    assert_eq!(cap("executor", "light-model"), json!(384));
+    // ... the standard tier, which does not know its window, into the 64000 the host stated.
+    assert_eq!(cap("executor", "test-model"), json!(600));
+}

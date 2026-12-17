@@ -198,6 +198,17 @@ failure, the step is reported as blocked and the replanner decides what is next.
   snapshot's `escalations`). The stronger model is told what was done; a write that already
   succeeded in an earlier attempt is not made again whatever it decides. A refusal by the
   person, a budget, a stop, a 401 / 403 / 429 never escalate. Triage runs on the light tier.
+- **A model's own window** (`LanguageModel::context_window_tokens`, `None` by default; the
+  browser core's `contextWindowOf`): a model that knows its window - one on the device, a local
+  server the host built it for - says it. The run's window is the stated one
+  (`compaction.context_window_tokens`) capped by the smallest window of the models in play, the
+  tiers' included, and every size derived from it shrinks with it
+  (`context_window::fit_compaction_to_window`: the threshold at most 95% of it, a quarter for
+  clearing and for one tool result, fewer results kept verbatim; a known window compacts by
+  tokens even without `compaction`). Each executor tier writes into ITS OWN window
+  (`context_window::tier_window`): its model's window bounded by the stated one, else the
+  stated one, never less than the run's - its default output cap (and the cap's notice) is a
+  share of that window, not the run's.
 - **Context editing** (`compaction.clear_tool_results_after_tokens`, default a quarter of the
   window, 0 = never; `keep_tool_results`, default 3): inside one step's tool loop the oldest
   tool results become one-line stubs once the conversation passes the threshold
@@ -1265,10 +1276,8 @@ Nothing of these is in the public API, half-made or as a stub:
 - Of the media stack: xAI's and an OpenAI-compatible server's speech and transcription (the
   Node core has none either), and a reference picture or a generated one made to fit by the
   crate itself (`media.fit_reference` is the host's function, as in the Node core: without
-  one a picture over the bounds is refused or not shown, saying so). Of tiers: a
-  tier's own output cap and context window (the browser core's: a model that knows its own
-  window - the Node core has none). Of Amazon Bedrock: the AWS SDK's other credential sources
-  (profiles, SSO, instance and container roles - the Node core's provider takes them through
+  one a picture over the bounds is refused or not shown, saying so). Of Amazon
+  Bedrock: the AWS SDK's other credential sources (profiles, SSO, instance and container roles - the Node core's provider takes them through
   the AWS SDK's chain only when a host passes a `credentialProvider`; here a host builds the
   `BedrockModel` with credentials it got itself), and documents or pictures by S3 location. Of
   the logger: the Node core's stage messages that belong to its own behaviour (unknown

@@ -452,9 +452,14 @@ pub fn resolve_config(c: &AgentConfig) -> Result<ResolvedConfig> {
         compaction_budget: c
             .compaction
             .and_then(|k| k.summary_max_tokens)
-            .unwrap_or_else(|| share(compaction.context_window_tokens, 1, 125, 256, 4096)),
+            .unwrap_or_else(|| compaction_share(compaction.context_window_tokens)),
         compaction,
     })
+}
+
+/// The compaction summary's default budget: a share of the window.
+pub(crate) fn compaction_share(window: u64) -> u32 {
+    share(window, 1, 125, 256, 4096)
 }
 
 fn share(window: u64, num: u64, den: u64, min: u32, max: u32) -> u32 {

@@ -32,6 +32,10 @@ README. When a later stage ports what a scenario needs, add its name to that lis
   the caps, `render_page_context` (the quoted block a stage's USER prompt carries), the note
   memory keeps, `copy_page_context` (a queued message's). The runner holds the run's context
   (`RunCtx.page_context`); the snapshot keeps it.
+- `src/context_window.rs` — a model's own window (`context_window_of`, from
+  `LanguageModel::context_window_tokens`), `fit_compaction_to_window` (the run's window and the
+  sizes from it) and `tier_window` (the window a tier's output cap is judged against; `RunCtx`'s
+  `executor_window` on a tier's attempt, `cap_window`).
 - `src/attachments.rs` — a run's attachments (`RunFile`; the caps, the media-type allow-list,
   the strict base64, the URL rules, `attachment_parts`), what a model takes (`accepts`,
   `supports_images`, `supports_pdf`: the browser core's capability table), the memory mark.

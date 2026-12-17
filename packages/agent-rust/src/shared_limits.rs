@@ -229,6 +229,10 @@ impl LanguageModel for LimitedModel {
         self.inner.model_id()
     }
 
+    fn context_window_tokens(&self) -> Option<u64> {
+        self.inner.context_window_tokens()
+    }
+
     async fn do_stream(&self, options: CallOptions) -> Result<PartStream> {
         let call = self.call_of(&options);
         self.before(&call, &options.cancel).await?;
