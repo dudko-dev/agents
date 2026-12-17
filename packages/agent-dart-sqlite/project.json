@@ -18,7 +18,7 @@
       "inputs": ["default", { "input": "default", "projects": ["agent-dart"] }]
     },
     "dart:format-check": {
-      "command": "dart format --output=none --set-exit-if-changed lib test hook",
+      "command": "dart format --output=none --set-exit-if-changed lib test hook example",
       "options": { "cwd": "packages/agent-dart-sqlite" },
       "cache": true,
       "inputs": ["default"]

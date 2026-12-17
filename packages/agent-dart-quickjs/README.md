@@ -1,6 +1,6 @@
 # dudko_agent_quickjs
 
-The JavaScript engine of [`dudko_agent`](../agent-dart)'s `run_js` sandbox on the Dart VM: Android,
+The JavaScript engine of [`dudko_agent`](https://pub.dev/packages/dudko_agent)'s `run_js` sandbox on the Dart VM: Android,
 iOS, macOS, Linux, Windows and a server. [QuickJS](https://github.com/quickjs-ng/quickjs)
 (quickjs-ng, MIT) by FFI, compiled from source when your app is built. Each run gets its own
 isolate, and the engine holds the run's time, memory and stack limits itself.
@@ -13,11 +13,8 @@ the VM only, and it does not build for the web.
 
 ```yaml
 dependencies:
-  dudko_agent: ^0.1.0
-  dudko_agent_quickjs:
-    git:
-      url: https://github.com/dudko-dev/agents
-      path: packages/agent-dart-quickjs
+  dudko_agent: ^0.2.0
+  dudko_agent_quickjs: ^0.1.0
 ```
 
 ```dart
@@ -34,8 +31,6 @@ final agent = createAgent(AgentConfig(
 isolate, a fresh QuickJS runtime and a fresh context. Nothing carries over from one run to the
 next. `runQuickJsGuest` is the engine itself (a `SandboxGuest`), for a host that builds its own
 worker.
-
-The package isn't on pub.dev (`publish_to: none`), so take it from git or by path.
 
 ### Building
 
@@ -94,10 +89,10 @@ runtime. `liveQuickJsRuntimes()` counts the runtimes that are not freed yet.
 
 ## Licences
 
-This package is MIT ([LICENSE](LICENSE)). QuickJS (quickjs-ng 0.18.0, unmodified, see
-[third_party/quickjs-ng/VERSION.md](third_party/quickjs-ng/VERSION.md)) is MIT
-([third_party/quickjs-ng/LICENSE](third_party/quickjs-ng/LICENSE)). Its Unicode tables carry
+This package is MIT ([LICENSE](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart-quickjs/LICENSE)). QuickJS (quickjs-ng 0.18.0, unmodified, see
+[third_party/quickjs-ng/VERSION.md](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart-quickjs/third_party/quickjs-ng/VERSION.md)) is MIT
+([third_party/quickjs-ng/LICENSE](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart-quickjs/third_party/quickjs-ng/LICENSE)). Its Unicode tables carry
 data under the Unicode License v3.
 
 An app that ships this package ships QuickJS: add its licence to your app's licences, as
-[NOTICE](NOTICE) says.
+[NOTICE](https://github.com/dudko-dev/agents/tree/main/packages/agent-dart-quickjs/NOTICE) says.

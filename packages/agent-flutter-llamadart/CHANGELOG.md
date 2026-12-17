@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+_2026-12-17_
+
 - The first version: `LlamadartRuntime`, an `OnDeviceRuntime` of the Dart core `dudko_agent` over
   [`llamadart`](https://pub.dev/packages/llamadart) (llama.cpp) - a GGUF model from a file or from
   an https address, the window, streamed generation with the model's own chat template, a stop

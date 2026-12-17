@@ -3,9 +3,6 @@ description: >-
   A native on-device model for the dudko_agent LLM agent: llama.cpp through llamadart as an
   OnDeviceRuntime, with a guarded model download. Android, iOS, macOS, Linux and Windows.
 version: 0.1.0
-# Not on pub.dev yet: the owner publishes it (packages/agent-dart/PUBLISHING.md has the steps of
-# its siblings; this package is not in publish-pub.yml).
-publish_to: none
 homepage: https://agent.dudko.dev
 repository: https://github.com/dudko-dev/agents/tree/main/packages/agent-flutter-llamadart
 issue_tracker: https://github.com/dudko-dev/agents/issues

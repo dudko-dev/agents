@@ -3,15 +3,18 @@ name: Tag a pub.dev release
 # Tags a Dart package's new version on main and starts its publish, so a release needs no tag
 # pushed by hand:
 #
-#   packages/agent-dart     dudko_agent-v<version>
-#   packages/agent-flutter  dudko_agent_flutter-v<version>
+#   packages/agent-dart               dudko_agent-v<version>
+#   packages/agent-flutter            dudko_agent_flutter-v<version>
+#   packages/agent-dart-quickjs       dudko_agent_quickjs-v<version>
+#   packages/agent-dart-sqlite        dudko_agent_sqlite-v<version>
+#   packages/agent-flutter-llamadart  dudko_agent_flutter_llamadart-v<version>
 #
 # A push to main that changes a package's pubspec.yaml (a release pull request, merged) is looked
 # at: a version that has a changelog entry and no tag yet is tagged on that commit. A tag made
 # with the workflow token starts no workflow, so publish-pub.yml is started here, on the tag
-# (`workflow_dispatch`). The core goes first; the Flutter package's tag waits for it when the core
-# is being published in the same release (publish-pub.yml's last job starts it), because the
-# Flutter package is checked against the core ON pub.dev.
+# (`workflow_dispatch`). The core goes first; the other four depend on it, so their tags wait for it
+# when the core is being published in the same release (publish-pub.yml's last job starts them),
+# because each is checked against the core ON pub.dev.
 #
 # This workflow publishes nothing and holds no publishing permission: publish-pub.yml does every
 # check again and publishes in the `pub.dev` environment, whose protection rules (the owner's
@@ -22,6 +25,9 @@ on:
     paths:
       - 'packages/agent-dart/pubspec.yaml'
       - 'packages/agent-flutter/pubspec.yaml'
+      - 'packages/agent-dart-quickjs/pubspec.yaml'
+      - 'packages/agent-dart-sqlite/pubspec.yaml'
+      - 'packages/agent-flutter-llamadart/pubspec.yaml'
   # By hand (on main): tags whatever version is not tagged yet, e.g. one published by hand.
   workflow_dispatch:
 
@@ -59,6 +65,16 @@ jobs:
               *) echo "::error::pub.dev answered $status for $1 $2."; exit 1 ;;
             esac
           }
+          # package -> 0 when pub.dev has the package at all (any version).
+          package_on_pub() {
+            local status
+            status=$(curl -sS -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$1")
+            case "$status" in
+              200) return 0 ;;
+              404) return 1 ;;
+              *) echo "::error::pub.dev answered $status for $1."; exit 1 ;;
+            esac
+          }
           version_of() { sed -n 's/^version:[[:space:]]*//p' "$1/pubspec.yaml"; }
 
           # tag_package <package> <directory>: sets TAG and TAGGED (new | existing | none).
@@ -67,6 +83,13 @@ jobs:
             TAG=""; TAGGED=none
             if grep -q '^publish_to:' "$dir/pubspec.yaml"; then
               echo "$package: publish_to is set, not a pub.dev package."; return 0
+            fi
+            # A package pub.dev does not have yet cannot be published from a workflow (automated
+            # publishing is enabled per package, once it exists): its first version is the owner's,
+            # by hand. Not tagged here; once it is on pub.dev, run this workflow by hand to tag it.
+            if ! package_on_pub "$package"; then
+              echo "::notice::$package is not on pub.dev yet: its first version is published by hand (packages/agent-dart/PUBLISHING.md), then run this workflow by hand to tag it."
+              return 0
             fi
             version=$(version_of "$dir")
             if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
@@ -98,15 +121,23 @@ jobs:
             fi
           fi
 
-          tag_package dudko_agent_flutter packages/agent-flutter
-          if [ "$TAGGED" = new ]; then
-            FLUTTER_VERSION=$(version_of packages/agent-flutter)
-            if on_pub dudko_agent_flutter "$FLUTTER_VERSION"; then
-              echo "dudko_agent_flutter $FLUTTER_VERSION is on pub.dev already: tagged only."
-            elif [ "$CORE_WAITS" = true ]; then
-              echo "::notice::dudko_agent_flutter $FLUTTER_VERSION is tagged; its publish starts when the core's has finished."
-            else
-              gh workflow run publish-pub.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
-              echo "::notice::Started the publish of dudko_agent_flutter $FLUTTER_VERSION."
+          # The packages on the core: after it.
+          for entry in \
+            dudko_agent_flutter:packages/agent-flutter \
+            dudko_agent_quickjs:packages/agent-dart-quickjs \
+            dudko_agent_sqlite:packages/agent-dart-sqlite \
+            dudko_agent_flutter_llamadart:packages/agent-flutter-llamadart; do
+            package=${entry%%:*}; dir=${entry#*:}
+            tag_package "$package" "$dir"
+            if [ "$TAGGED" = new ]; then
+              VERSION=$(version_of "$dir")
+              if on_pub "$package" "$VERSION"; then
+                echo "$package $VERSION is on pub.dev already: tagged only."
+              elif [ "$CORE_WAITS" = true ]; then
+                echo "::notice::$package $VERSION is tagged; its publish starts when the core's has finished."
+              else
+                gh workflow run publish-pub.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+                echo "::notice::Started the publish of $package $VERSION."
+              fi
             fi
-          fi
+          done

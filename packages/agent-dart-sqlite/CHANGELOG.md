@@ -2,6 +2,8 @@
 
 ## 0.1.0
 
+_2026-12-17_
+
 - The first version: SQLite (3.55.0, the official amalgamation, public domain) as the engine of
   the SQL tools on the Dart VM - `run_sql`, `sql_tables` and `sql_load_file` as the browser app
   (`apps/app/src/tools/sql`) has them, their descriptions and every sentence word for word.

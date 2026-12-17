@@ -108,7 +108,7 @@ jobs:
       # Node and no pnpm install for a Dart package. Keep the two the same.
       - run: dart pub get
       - run: dart analyze --fatal-infos
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: dart format --output=none --set-exit-if-changed lib test example
 
       # The first `dart test` runs llamadart's build hook: the native libraries are downloaded here.
       - name: Unit tests (a fake engine, a scripted HTTP client)

@@ -4,8 +4,10 @@ The Dart package `dudko_agent_flutter_llamadart`: an `OnDeviceRuntime` of the Da
 (`dudko_agent`) over [`llamadart`](https://pub.dev/packages/llamadart) (llama.cpp, GGUF models).
 Pure Dart - no Flutter, no `dudko_agent_flutter`: the seam it implements is the core's, so a CLI
 and plain `dart test` can run it, and a Flutter host passes the same runtime to
-`createOnDeviceEngine`. `publish_to: none` until the owner sets up pub.dev; not in
-`publish-pub.yml`, not in `release-plan.mjs`.
+`createOnDeviceEngine`. Not in `release-plan.mjs`. On pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` on a
+`dudko_agent_flutter_llamadart-v<version>` tag (its first version by the owner, by hand) - `../agent-dart/PUBLISHING.md`. It
+asks for the hosted `dudko_agent`; `pubspec_overrides.yaml` (never in the archive) resolves the
+local copy here. `.pubignore` keeps `test/` out of the archive.
 
 It exists as its OWN package so that `dudko_agent` and `dudko_agent_flutter` never depend on a
 native LLM runtime. Never add `llamadart` to either of them.

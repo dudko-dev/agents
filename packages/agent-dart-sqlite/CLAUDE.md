@@ -1,5 +1,10 @@
 # dudko_agent_sqlite - instructions for Claude
 
+On pub.dev under the publisher `dudko.dev`, published only by `publish-pub.yml` on a
+`dudko_agent_sqlite-v<version>` tag (its first version by the owner, by hand) - `../agent-dart/PUBLISHING.md`. It
+asks for the hosted `dudko_agent`; `pubspec_overrides.yaml` (never in the archive) resolves the
+local copy here. `.pubignore` keeps `test/` out of the archive.
+
 The browser app's SQL tools (`apps/app/src/tools/sql`: `run_sql`, `sql_tables`, `sql_load_file`)
 ported to Dart, with SQLite as their engine on the Dart VM. It must behave as the app does,
 sentence for sentence: the descriptions, the refusals, the error texts and the caps are the app's.

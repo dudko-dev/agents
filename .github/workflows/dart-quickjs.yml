@@ -51,6 +51,6 @@ jobs:
       # Node and no pnpm install for a Dart package. Keep the two the same.
       - run: dart pub get
       - run: dart analyze --fatal-infos
-      - run: dart format --output=none --set-exit-if-changed lib test hook
+      - run: dart format --output=none --set-exit-if-changed lib test hook example
       # The first `dart test` runs the build hook: QuickJS is compiled here.
       - run: dart test --concurrency=1
