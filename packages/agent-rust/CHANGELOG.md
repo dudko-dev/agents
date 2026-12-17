@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+_2026-12-17_
 
 - The gateway: an orchestrated turn's graph is a child of the session and each node visit a
   child of the graph, with the swarm's ids and markers - `pipeline.node.started` names the
